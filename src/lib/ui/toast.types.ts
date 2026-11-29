@@ -10,7 +10,7 @@ export type ToastCoalesceItem = { id: string; label: string };
 
 // A routine toast with the same key as the toast currently displayed merges into it;
 // `compose` rebuilds the user-facing parts from the accumulated items.
-export type ToastCoalesce = {
+type ToastCoalesce = {
   key: string;
   items: ToastCoalesceItem[];
   compose: (items: ToastCoalesceItem[]) => Pick<ToastData, "message" | "actions">;
