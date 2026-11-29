@@ -68,7 +68,7 @@ export function AppToastView({
   hideClose = false,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
-  const { message, progress, actions, variant, severity } = toastMessage;
+  const { message, progress, actions, variant, severity, coalesce } = toastMessage;
   const messageSegments = segmentToastMessage(message, i18n.language);
   let segmentOffset = 0;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
@@ -113,7 +113,13 @@ export function AppToastView({
               className={toastSeverityIconVariants({ severity })}
             />
           )}
-          <span className="min-w-0 flex-1 break-keep whitespace-normal [overflow-wrap:anywhere]">
+          <span
+            className={cn(
+              "min-w-0 flex-1 break-keep whitespace-normal [overflow-wrap:anywhere]",
+              // Only a coalesced toast can grow long enough (every kept name is listed) to need a scroll cap.
+              coalesce && "max-h-32 overflow-y-auto",
+            )}
+          >
             {messageSegments
               ? messageSegments.map((segment, index) => {
                   const startOffset = segmentOffset;
