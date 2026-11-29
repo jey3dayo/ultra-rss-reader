@@ -66,7 +66,12 @@ export function useSubscriptionActionRail({
         ],
       });
       const items = [{ id: row.feed.id, label: row.feed.title }];
-      showToast({ ...compose(items), coalesce: { key: REVIEW_KEEP_TOAST_KEY, items, compose } });
+      // The undo closure is bound to the account the toast was composed in, so coalescing
+      // must stay within one account; otherwise a merged undo would target the wrong account.
+      showToast({
+        ...compose(items),
+        coalesce: { key: `${REVIEW_KEEP_TOAST_KEY}:${row.feed.account_id}`, items, compose },
+      });
     },
     onUnkeep: (row) => unkeepFeed(row.feed.id),
     onEdit: editSelectedFeed,
