@@ -1,7 +1,9 @@
 use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension};
 
-use super::{article_body_text, row_to_article, SqliteArticleRepository, SELECT_COLS};
+use super::{
+    article_body_text, row_to_article, SqliteArticleRepository, CONTENT_TEXT_VERSION, SELECT_COLS,
+};
 use crate::domain::article::Article;
 use crate::domain::error::DomainResult;
 use crate::domain::types::{AccountId, ArticleId};
@@ -66,11 +68,13 @@ impl ArticleMaintenanceRepository for SqliteArticleRepository<'_> {
             "UPDATE articles
              SET content_sanitized = ?1,
                  content_text = ?2,
-                 sanitizer_version = ?3
-             WHERE id = ?4",
+                 content_text_version = ?3,
+                 sanitizer_version = ?4
+             WHERE id = ?5",
             params![
                 sanitized,
                 article_body_text(sanitized, summary.as_deref()),
+                CONTENT_TEXT_VERSION,
                 version,
                 id.0
             ],

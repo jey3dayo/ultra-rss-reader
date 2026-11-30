@@ -1132,3 +1132,51 @@ fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
     );
     assert_eq!(unread_count, 1);
 }
+
+#[test]
+fn startup_reconcile_derives_legitimately_empty_content_text_only_once() {
+    let db = DbManager::new_in_memory().unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO accounts (id, kind, name) VALUES ('a1', 'Local', 'Test')",
+            [],
+        )
+        .unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO feeds (id, account_id, title, url, unread_count) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml', 0)",
+            [],
+        )
+        .unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO articles (
+                id, feed_id, title, content_raw, content_sanitized, content_text,
+                sanitizer_version, published_at, fetched_at, is_read
+             ) VALUES (
+                'art-empty', 'f1', 'Empty', '', '', '',
+                1, '2026-04-14T00:00:00Z', '2026-04-14T00:00:00Z', 0
+             )",
+            [],
+        )
+        .unwrap();
+
+    assert_eq!(db.reconcile_article_content_text().unwrap(), 1);
+    assert_eq!(
+        db.reconcile_article_content_text().unwrap(),
+        0,
+        "a stamped row must not be re-derived on the next startup"
+    );
+    let content_text_version: i32 = db
+        .reader()
+        .query_row(
+            "SELECT content_text_version FROM articles WHERE id = 'art-empty'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        content_text_version,
+        super::super::sqlite_article::CONTENT_TEXT_VERSION as i32
+    );
+}

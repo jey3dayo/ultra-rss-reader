@@ -1,6 +1,6 @@
 use super::super::consts::*;
 use super::super::*;
-use super::{migrate_to_v19, migrate_to_v29, migrate_to_v31, open_in_memory};
+use super::{migrate_to_v19, migrate_to_v29, migrate_to_v31, migrate_to_v32, open_in_memory};
 
 #[test]
 fn version_skip_v1_to_latest() {
@@ -363,5 +363,46 @@ fn v32_keeps_an_explicit_created_at_on_insert() {
     assert_eq!(
         feed_created_at(&conn, "feed-1").as_deref(),
         Some("2020-01-01T00:00:00.000Z")
+    );
+}
+
+fn article_content_text_version(conn: &rusqlite::Connection, article_id: &str) -> i32 {
+    conn.query_row(
+        "SELECT content_text_version FROM articles WHERE id = ?1",
+        [article_id],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn v33_stamps_articles_with_stored_text_as_processed() {
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    assert_eq!(get_schema_version(&conn), 32);
+    conn.execute_batch(
+        "INSERT INTO accounts (id, kind, name) VALUES ('acc-1', 'Local', 'Test');
+         INSERT INTO feeds (id, account_id, title, url, site_url)
+         VALUES ('feed-1', 'acc-1', 'One', 'https://example.com/one.xml', 'https://example.com');
+         INSERT INTO articles (id, feed_id, title, content_sanitized, content_text, published_at, fetched_at)
+         VALUES ('art-derived', 'feed-1', 'Derived', '<p>Body</p>', 'Body', '2026-04-14T00:00:00Z', '2026-04-14T00:00:00Z');
+         INSERT INTO articles (id, feed_id, title, content_sanitized, content_text, published_at, fetched_at)
+         VALUES ('art-empty', 'feed-1', 'Empty', '', '', '2026-04-14T00:00:00Z', '2026-04-14T00:00:00Z');",
+    )
+    .unwrap();
+
+    let result = run_migrations(&mut conn).unwrap();
+    assert_eq!(result.from_version, 32);
+    assert_eq!(result.to_version, 33);
+
+    assert_eq!(
+        article_content_text_version(&conn, "art-derived"),
+        1,
+        "non-empty stored text was produced by the derivation and counts as processed"
+    );
+    assert_eq!(
+        article_content_text_version(&conn, "art-empty"),
+        0,
+        "empty rows stay pending so the startup repair derives and stamps them once"
     );
 }

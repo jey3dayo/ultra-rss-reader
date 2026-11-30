@@ -17,6 +17,7 @@ const IN_MEMORY_JOURNAL_MODE: &str = "memory";
 const ARTICLES_FTS_TRIGGER_COUNT: i32 = 3;
 const ARTICLES_FTS_TRIGGER_SQL_MARKER: &str = "content_text";
 const STARTUP_SANITIZER_REPAIR_BATCH_LIMIT: usize = 500;
+const STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT: usize = 500;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DatabaseInfo {

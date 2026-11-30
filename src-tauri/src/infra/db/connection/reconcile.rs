@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::domain::error::DomainResult;
@@ -6,7 +7,7 @@ use crate::infra::sanitizer;
 
 use super::{
     DbManager, ARTICLES_FTS_TRIGGER_COUNT, ARTICLES_FTS_TRIGGER_SQL_MARKER,
-    STARTUP_SANITIZER_REPAIR_BATCH_LIMIT,
+    STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT, STARTUP_SANITIZER_REPAIR_BATCH_LIMIT,
 };
 
 impl DbManager {
@@ -88,8 +89,9 @@ impl DbManager {
                 "UPDATE articles
                  SET content_sanitized = ?1,
                      content_text = ?2,
-                     sanitizer_version = ?3
-                 WHERE id = ?4",
+                     content_text_version = ?3,
+                     sanitizer_version = ?4
+                 WHERE id = ?5",
             )?;
             for (id, content_raw, existing_sanitized, summary) in pending {
                 let content_source = if content_raw.trim().is_empty() {
@@ -105,6 +107,7 @@ impl DbManager {
                 update.execute(rusqlite::params![
                     content_sanitized,
                     content_text,
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
                     sanitizer::SANITIZER_VERSION,
                     id
                 ])?;
@@ -128,53 +131,90 @@ impl DbManager {
         } else {
             "1 = 1".to_string()
         };
-        let count_visible_unread = format!(
-            "SELECT COUNT(*)
-             FROM articles
-             WHERE articles.feed_id = feeds.id
-               AND articles.is_read = 0
-               AND {visible_unread_clause}"
-        );
-        let sql = format!(
-            "UPDATE feeds
-             SET unread_count = ({count_visible_unread})
-             WHERE unread_count != ({count_visible_unread})"
-        );
-        let updated_rows = self.writer.execute(&sql, [])?;
 
-        if updated_rows > 0 {
-            tracing::info!("Reconciled unread counts for {updated_rows} feed(s) on startup");
+        let visible_counts: HashMap<String, i64> = {
+            let mut stmt = self.writer.prepare(&format!(
+                "SELECT feed_id, COUNT(*)
+                 FROM articles
+                 WHERE articles.is_read = 0
+                   AND {visible_unread_clause}
+                 GROUP BY feed_id"
+            ))?;
+            stmt.query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+            })?
+            .collect::<Result<HashMap<_, _>, _>>()?
+        };
+
+        let stale_counts: Vec<(String, i64)> = {
+            let mut stmt = self.writer.prepare("SELECT id, unread_count FROM feeds")?;
+            let stored_counts = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            stored_counts
+                .into_iter()
+                .filter_map(|(feed_id, stored_count)| {
+                    let visible_count = visible_counts.get(&feed_id).copied().unwrap_or(0);
+                    (visible_count != stored_count).then_some((feed_id, visible_count))
+                })
+                .collect()
+        };
+
+        if stale_counts.is_empty() {
+            return Ok(0);
         }
+
+        let updated_rows = stale_counts.len();
+        let tx = self.writer.unchecked_transaction()?;
+        {
+            let mut update = tx.prepare("UPDATE feeds SET unread_count = ?1 WHERE id = ?2")?;
+            for (feed_id, visible_count) in &stale_counts {
+                update.execute(rusqlite::params![visible_count, feed_id])?;
+            }
+        }
+        tx.commit()?;
+
+        tracing::info!("Reconciled unread counts for {updated_rows} feed(s) on startup");
 
         Ok(updated_rows)
     }
 
     pub(super) fn reconcile_article_content_text(&self) -> DomainResult<usize> {
-        let has_content_text: i32 = self.writer.query_row(
+        let has_content_text_version: i32 = self.writer.query_row(
             "SELECT COUNT(*)
              FROM pragma_table_info('articles')
-             WHERE name = 'content_text'",
+             WHERE name = 'content_text_version'",
             [],
             |row| row.get(0),
         )?;
-        if has_content_text == 0 {
+        if has_content_text_version == 0 {
             return Ok(0);
         }
 
         let mut stmt = self.writer.prepare(
             "SELECT id, content_sanitized, summary
              FROM articles
-             WHERE trim(coalesce(content_text, '')) = ''",
+             WHERE content_text_version < ?1
+             ORDER BY content_text_version ASC, fetched_at ASC, id ASC
+             LIMIT ?2",
         )?;
 
         let pending = stmt
-            .query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            })?
+            .query_map(
+                rusqlite::params![
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
+                    STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT as i64
+                ],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )?
             .collect::<Result<Vec<_>, _>>()?;
         let repaired_rows = pending.len();
 
@@ -184,13 +224,22 @@ impl DbManager {
 
         let tx = self.writer.unchecked_transaction()?;
         {
-            let mut update = tx.prepare("UPDATE articles SET content_text = ?1 WHERE id = ?2")?;
+            let mut update = tx.prepare(
+                "UPDATE articles
+                 SET content_text = ?1,
+                     content_text_version = ?2
+                 WHERE id = ?3",
+            )?;
             for (id, content_sanitized, summary) in pending {
                 let content_text = super::super::sqlite_article::article_body_text(
                     &content_sanitized,
                     summary.as_deref(),
                 );
-                update.execute(rusqlite::params![content_text, id])?;
+                update.execute(rusqlite::params![
+                    content_text,
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
+                    id
+                ])?;
             }
         }
         tx.commit()?;
