@@ -6,18 +6,19 @@ use crate::commands::dto::AppError;
 use crate::commands::sync_providers::{GReaderSession, SessionError};
 use crate::commands::AppState;
 use crate::domain::account::Account;
+use crate::domain::error::DomainError;
 use crate::domain::feed::Feed;
 use crate::domain::provider::{FeedIdentifier, ProviderKind, RemoteEntry};
 use crate::domain::types::{AccountId, FeedId};
 use crate::domain::url_policy::validate_user_provided_feed_url;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
-use crate::infra::db::sqlite_article::SqliteArticleRepository;
+use crate::infra::db::sqlite_article::{reassign_ids_in_transaction, SqliteArticleRepository};
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
 use crate::infra::provider::traits::FeedProvider;
 use crate::repository::account::AccountRepository;
-use crate::repository::article::{ArticleMutationRepository, ArticleReadRepository, Pagination};
+use crate::repository::article::Pagination;
 use crate::repository::feed::FeedRepository;
 use crate::service::article_materializer::article_from_remote_entry;
 
@@ -276,7 +277,11 @@ pub(crate) fn update_feed_url_in_db(
     feed: &Feed,
     url: &str,
 ) -> Result<(), AppError> {
-    let feed_repo = SqliteFeedRepository::new(db.reader());
+    let tx = db
+        .writer()
+        .unchecked_transaction()
+        .map_err(DomainError::from)?;
+    let feed_repo = SqliteFeedRepository::new(&tx);
     for existing in [
         feed_repo.find_by_url(&feed.account_id, url)?,
         feed_repo.find_by_remote_id(&feed.account_id, url)?,
@@ -295,14 +300,15 @@ pub(crate) fn update_feed_url_in_db(
     // the IDs the materializer will produce for the same entries fetched
     // from the new URL. Otherwise the next sync would insert them again as
     // unread duplicates.
-    let article_repo = SqliteArticleRepository::new(db.reader());
+    let article_repo = SqliteArticleRepository::new(&tx);
     let mut id_pairs = Vec::new();
     let mut moved_feed = feed.clone();
     moved_feed.url = url.to_string();
     moved_feed.remote_id = Some(url.to_string());
     let mut offset = 0;
     loop {
-        let page = article_repo.find_by_feed(&feed.id, &Pagination { offset, limit: 500 })?;
+        let page =
+            article_repo.find_stored_by_feed(&feed.id, &Pagination { offset, limit: 500 })?;
         let page_len = page.len();
         for article in page {
             let entry = RemoteEntry {
@@ -332,11 +338,10 @@ pub(crate) fn update_feed_url_in_db(
         offset += page_len;
     }
 
-    let feed_repo = SqliteFeedRepository::new(db.writer());
+    tx.pragma_update(None, "defer_foreign_keys", true)
+        .map_err(DomainError::from)?;
     feed_repo.update_url(&feed.id, url)?;
-    if !id_pairs.is_empty() {
-        let article_repo = SqliteArticleRepository::new(db.writer());
-        article_repo.reassign_ids(&id_pairs)?;
-    }
+    reassign_ids_in_transaction(&tx, &id_pairs)?;
+    tx.commit().map_err(DomainError::from)?;
     Ok(())
 }

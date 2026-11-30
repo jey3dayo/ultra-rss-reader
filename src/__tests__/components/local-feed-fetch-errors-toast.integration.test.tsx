@@ -18,6 +18,7 @@ import i18n from "@/lib/i18n";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 import { useUiStore } from "@/stores/ui-store";
 
 const originalViewportWidth = window.innerWidth;
@@ -143,7 +144,7 @@ async function mountSubscriptionsPage() {
   return environment;
 }
 
-describe("fetch error toast navigation", () => {
+describe("subscription workspace toast actions", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("ja");
     queryClient.clear();
@@ -154,6 +155,7 @@ describe("fetch error toast navigation", () => {
       subscriptionsWorkspace: { kind: "index", accountId: "acc-a" },
     });
     usePreferencesStore.setState({ prefs: {}, loaded: true });
+    useSubscriptionReviewStore.setState({ kept: new Map() });
     vi.spyOn(accountCommands, "listAccounts").mockResolvedValue(Result.succeed(accounts));
   });
 
@@ -163,6 +165,50 @@ describe("fetch error toast navigation", () => {
     vi.restoreAllMocks();
     queryClient.clear();
     useUiStore.setState(useUiStore.getInitialState());
+    useSubscriptionReviewStore.setState({ kept: new Map() });
+  });
+
+  it("undoes combined review exclusions only within the account that made them", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const excludeFeed = async (name: RegExp) => {
+      const row = await screen.findByRole("button", { name });
+      await user.click(row);
+      await user.click(screen.getByRole("button", { name: "見直し対象外にする" }));
+    };
+    const exclusionChip = (name: RegExp) =>
+      within(screen.getByRole("button", { name })).queryByText("見直し対象外", { exact: true });
+    const undo = () => within(screen.getByTestId("test-toast-host")).getByRole("button", { name: "元に戻す" });
+    const switchAccount = async (accountId: string) => {
+      await user.click(screen.getByRole("button", { name: "閉じる" }));
+      act(() => useUiStore.getState().openSubscriptionsIndex(undefined, undefined, accountId));
+    };
+
+    await mountSubscriptionsPage();
+    await excludeFeed(/^A Keep Feed\b/);
+    await excludeFeed(/^A Keep Two Feed\b/);
+    expect(exclusionChip(/^A Keep Feed\b/)).toBeInTheDocument();
+    expect(exclusionChip(/^A Keep Two Feed\b/)).toBeInTheDocument();
+    expect(screen.getByTestId("test-toast-host")).toHaveTextContent(
+      "A Keep Feed、A Keep Two Feed を見直し対象外にしました",
+    );
+
+    await user.click(undo());
+    expect(exclusionChip(/^A Keep Feed\b/)).not.toBeInTheDocument();
+    expect(exclusionChip(/^A Keep Two Feed\b/)).not.toBeInTheDocument();
+
+    await excludeFeed(/^A Keep Feed\b/);
+    await switchAccount("acc-b");
+    await excludeFeed(/^B Review Feed\b/);
+    expect(exclusionChip(/^B Review Feed\b/)).toBeInTheDocument();
+    expect(screen.getByTestId("test-toast-host")).toHaveTextContent("B Review Feed を見直し対象外にしました");
+    expect(screen.getByTestId("test-toast-host")).not.toHaveTextContent("A Keep Feed");
+
+    await user.click(undo());
+    expect(exclusionChip(/^B Review Feed\b/)).not.toBeInTheDocument();
+    await switchAccount("acc-a");
+    await screen.findByRole("button", { name: /^A Keep Feed\b/ });
+    expect(exclusionChip(/^A Keep Feed\b/)).toBeInTheDocument();
   });
 
   it("applies fetch errors in place without losing review decisions or group disclosure", async () => {

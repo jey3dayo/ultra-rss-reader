@@ -507,71 +507,231 @@ fn update_feed_url_command_updates_local_feed_url_and_remote_id() {
     );
 }
 
-#[test]
-fn update_feed_url_command_rekeys_articles_to_the_new_url() {
-    let db = Mutex::new(test_db());
-    let account_id = {
-        let guard = db.lock().unwrap();
-        insert_test_account(&guard, "Primary")
-    };
-    let feed_id = {
-        let guard = db.lock().unwrap();
-        insert_test_feed_with_url(&guard, &account_id, "http://example.com/old.xml")
-    };
-    let old_article_id = crate::domain::article::generate_entry_id(
-        &account_id.0,
-        Some("entry-1"),
-        "http://example.com/old.xml",
-        Some("https://example.com/posts/1"),
-        Some("First Post"),
+const URL_CHANGE_TAG: &str = "Saved tag";
+const URL_CHANGE_VIEWED_AT: &str = "2026-01-01T00:00:00Z";
+
+fn save_url_change_article_activity(db: &DbManager, account_id: &AccountId, article_id: &str) {
+    let conn = db.writer();
+    conn.execute(
+        "UPDATE articles SET is_read = 1, is_starred = 1 WHERE id = ?1",
+        [article_id],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO tags (id, name) VALUES ('saved-tag', ?1)",
+        [URL_CHANGE_TAG],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO article_tags (article_id, tag_id) VALUES (?1, 'saved-tag')",
+        [article_id],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO article_view_history (account_id, article_id, viewed_at) VALUES (?1, ?2, ?3)",
+        params![account_id.0, article_id, URL_CHANGE_VIEWED_AT],
+    )
+    .unwrap();
+}
+
+fn assert_url_change_article_activity(db: &DbManager, account_id: &AccountId, article_id: &str) {
+    let activity = db
+        .reader()
+        .query_row(
+            "SELECT a.is_read, a.is_starred, t.name, h.viewed_at
+             FROM articles a
+             JOIN article_tags at ON at.article_id = a.id
+             JOIN tags t ON t.id = at.tag_id
+             JOIN article_view_history h ON h.article_id = a.id
+             WHERE a.id = ?1 AND h.account_id = ?2",
+            params![article_id, account_id.0],
+            |row| {
+                Ok((
+                    row.get::<_, bool>(0)?,
+                    row.get::<_, bool>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .expect("the saved article, tag, and viewing history should still be linked");
+    assert_eq!(
+        activity,
+        (
+            true,
+            true,
+            URL_CHANGE_TAG.into(),
+            URL_CHANGE_VIEWED_AT.into()
+        )
     );
-    {
+}
+
+fn stored_article_keys(db: &DbManager, feed_id: &FeedId) -> Vec<(String, String)> {
+    db.reader()
+        .prepare("SELECT remote_id, id FROM articles WHERE feed_id = ?1 ORDER BY remote_id, id")
+        .unwrap()
+        .query_map([&feed_id.0], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn update_feed_url_command_rekeys_articles_to_the_new_url() {
+    use crate::commands::sync_providers::sync_local_feed;
+
+    let mut server = mockito::Server::new_async().await;
+    let old_url = format!("{}/old.xml", server.url());
+    let new_url = format!("{}/new.xml", server.url());
+    let old_rss = SAMPLE_RSS.replace(
+        "</channel>",
+        "<item><title>Muted entry</title><guid>muted-guid</guid></item></channel>",
+    );
+    let new_rss = old_rss.replace(
+        "</channel>",
+        "<item><title>New entry</title><guid>new-guid</guid></item></channel>",
+    );
+    let old_response = server
+        .mock("GET", "/old.xml")
+        .with_body(old_rss)
+        .create_async()
+        .await;
+    let new_response = server
+        .mock("GET", "/new.xml")
+        .with_body(new_rss)
+        .create_async()
+        .await;
+
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let feed_id = insert_test_feed_with_url(&db, &account_id, &old_url);
+    let feed = SqliteFeedRepository::new(db.reader())
+        .find_by_id(&feed_id)
+        .unwrap()
+        .unwrap();
+    let db = Mutex::new(db);
+    let provider = LocalProvider::new();
+    sync_local_feed(&db, &provider, &account_id, &feed)
+        .await
+        .expect("the original feed should sync");
+    old_response.assert_async().await;
+
+    let old_keys = {
         let guard = db.lock().unwrap();
+        let keys = stored_article_keys(&guard, &feed_id);
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].0, "local-guid-1");
+        assert_eq!(keys[1].0, "muted-guid");
+        save_url_change_article_activity(&guard, &account_id, &keys[0].1);
         guard
             .writer()
             .execute(
-                "INSERT INTO articles (id, feed_id, remote_id, title, url, published_at, fetched_at, is_read, is_starred)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 1, 1)",
-                params![
-                    old_article_id.0,
-                    feed_id.0,
-                    "entry-1",
-                    "First Post",
-                    "https://example.com/posts/1",
-                    "2026-01-01T00:00:00Z"
-                ],
+                "INSERT INTO mute_keywords (id, keyword, scope, created_at, updated_at)
+                 VALUES ('mute-entry', 'Muted entry', 'title', ?1, ?1)",
+                [URL_CHANGE_VIEWED_AT],
             )
             .unwrap();
-    }
-    let syncing = AtomicBool::new(false);
+        keys
+    };
 
     update_feed_url_with_boundary(
         &db,
-        &syncing,
+        &AtomicBool::new(false),
         feed_id.0.clone(),
-        "https://example.com/new.xml".to_string(),
+        new_url.clone(),
     )
-    .expect("local feed URL update should succeed");
+    .expect("changing the URL should preserve articles with tag and history references");
 
-    let expected_article_id = crate::domain::article::generate_entry_id(
-        &account_id.0,
-        Some("entry-1"),
-        "https://example.com/new.xml",
-        Some("https://example.com/posts/1"),
-        Some("First Post"),
-    );
+    let (saved_feed, moved_keys) = {
+        let guard = db.lock().unwrap();
+        let saved_feed = SqliteFeedRepository::new(guard.reader())
+            .find_by_id(&feed_id)
+            .unwrap()
+            .expect("the updated feed should remain stored");
+        assert_eq!(saved_feed.url, new_url);
+        assert_eq!(saved_feed.remote_id.as_deref(), Some(new_url.as_str()));
+
+        let keys = stored_article_keys(&guard, &feed_id);
+        assert_eq!(keys.len(), old_keys.len());
+        for ((guid, id), (old_guid, old_id)) in keys.iter().zip(&old_keys) {
+            assert_eq!(guid, old_guid);
+            assert_ne!(id, old_id, "{guid} should be rekeyed");
+        }
+        assert_url_change_article_activity(&guard, &account_id, &keys[0].1);
+        (saved_feed, keys)
+    };
+
+    sync_local_feed(&db, &provider, &account_id, &saved_feed)
+        .await
+        .expect("the saved URL should sync");
+    new_response.assert_async().await;
+
     let guard = db.lock().unwrap();
-    let (article_id, is_read, is_starred): (String, i64, i64) = guard
-        .reader()
-        .query_row(
-            "SELECT id, is_read, is_starred FROM articles WHERE feed_id = ?1",
-            params![feed_id.0],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    let synced_keys = stored_article_keys(&guard, &feed_id);
+    assert_eq!(synced_keys.len(), 3);
+    assert_eq!(&synced_keys[..2], moved_keys.as_slice());
+    assert_eq!(synced_keys[2].0, "new-guid");
+    assert_url_change_article_activity(&guard, &account_id, &synced_keys[0].1);
+}
+
+#[test]
+fn update_feed_url_command_leaves_database_unchanged_when_rekeying_fails() {
+    let dir = tempfile::tempdir().expect("fixture DB directory should open");
+    let path = dir.path().join("reader.sqlite");
+    let db = DbManager::new(&path).expect("fixture DB should open");
+    let account_id = insert_test_account(&db, "Primary");
+    let old_url = "https://example.com/old.xml";
+    let new_url = "https://example.com/new.xml";
+    let feed_id = insert_test_feed_with_url(&db, &account_id, old_url);
+    let other_feed_id =
+        insert_test_feed_with_url(&db, &account_id, "https://example.com/other.xml");
+    db.writer()
+        .execute(
+            "INSERT INTO articles (id, feed_id, remote_id, title, published_at, fetched_at)
+             VALUES ('old-article', ?1, 'entry-1', 'First Post', ?2, ?2)",
+            params![feed_id.0, URL_CHANGE_VIEWED_AT],
         )
         .unwrap();
-    assert_eq!(article_id, expected_article_id.0);
-    assert_eq!(is_read, 1);
-    assert_eq!(is_starred, 1);
+    save_url_change_article_activity(&db, &account_id, "old-article");
+    db.writer()
+        .execute_batch(
+            "CREATE TRIGGER fail_article_rekey BEFORE UPDATE OF id ON articles
+             BEGIN SELECT RAISE(ABORT, 'fixture rejected article ID change'); END;",
+        )
+        .unwrap();
+    let db = Mutex::new(db);
+    let syncing = AtomicBool::new(false);
+
+    let error = update_feed_url_with_boundary(&db, &syncing, feed_id.0.clone(), new_url.into())
+        .expect_err("an article ID update failure should reject the URL change");
+    assert!(error
+        .to_string()
+        .contains("fixture rejected article ID change"));
+    drop(db);
+
+    let db = DbManager::new(&path).expect("fixture DB should reopen");
+    let saved_feed = SqliteFeedRepository::new(db.reader())
+        .find_by_id(&feed_id)
+        .unwrap()
+        .expect("the original feed should remain stored");
+    assert_eq!(saved_feed.url, old_url);
+    assert_eq!(saved_feed.remote_id.as_deref(), Some(old_url));
+    assert_eq!(
+        stored_article_keys(&db, &feed_id),
+        [("entry-1".into(), "old-article".into())]
+    );
+    assert_url_change_article_activity(&db, &account_id, "old-article");
+
+    let db = Mutex::new(db);
+    update_feed_url_with_boundary(&db, &syncing, other_feed_id.0.clone(), new_url.into())
+        .expect("the failed update should leave the target URL available in the same account");
+    let guard = db.lock().unwrap();
+    let other_feed = SqliteFeedRepository::new(guard.reader())
+        .find_by_id(&other_feed_id)
+        .unwrap()
+        .expect("the second feed should remain stored");
+    assert_eq!(other_feed.url, new_url);
+    assert_eq!(other_feed.remote_id.as_deref(), Some(new_url));
 }
 
 #[test]
