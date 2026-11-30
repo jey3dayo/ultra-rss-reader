@@ -217,7 +217,7 @@ async fn sync_greader_account_guards_pushed_and_retrying_pending_state() {
     let pushed_mutation_mock = server
         .mock("POST", "/api/greader.php/reader/api/0/edit-tag")
         .match_header("Authorization", "GoogleLogin auth=tok")
-        .match_body("i=entry-pushed&a=user%2F-%2Fstate%2Fcom.google%2Fread")
+        .match_body("i=entry-pushed&r=user%2F-%2Fstate%2Fcom.google%2Fread")
         .with_status(200)
         .with_header("content-type", "text/html")
         .with_body("OK")
@@ -252,7 +252,9 @@ async fn sync_greader_account_guards_pushed_and_retrying_pending_state() {
             Matcher::UrlEncoded("s".into(), "user/-/state/com.google/read".into()),
         ]))
         .match_header("Authorization", "GoogleLogin auth=tok")
-        .with_provider_response(ProviderHttpResponseFixture::empty_item_refs())
+        .with_provider_response(ProviderHttpResponseFixture::json(
+            r#"{"itemRefs":[{"id":"entry-pushed"}]}"#,
+        ))
         .create_async()
         .await;
     server
@@ -324,7 +326,7 @@ async fn sync_greader_account_guards_pushed_and_retrying_pending_state() {
                     author: None,
                     published_at: now,
                     thumbnail: None,
-                    is_read: true,
+                    is_read: false,
                     is_starred: false,
                     fetched_at: now,
                 },
@@ -351,7 +353,7 @@ async fn sync_greader_account_guards_pushed_and_retrying_pending_state() {
             .save(&PendingMutation {
                 id: None,
                 account_id: account.id.clone(),
-                mutation_type: PendingMutationType::MarkRead,
+                mutation_type: PendingMutationType::MarkUnread,
                 remote_entry_id: "entry-pushed".to_string(),
                 created_at: "2026-05-23T00:00:00Z".to_string(),
             })
@@ -400,7 +402,7 @@ async fn sync_greader_account_guards_pushed_and_retrying_pending_state() {
                 .map(|remote_id| (remote_id.as_str(), article.is_read))
         })
         .collect::<HashMap<_, _>>();
-    assert_eq!(read_by_remote_id.get("entry-pushed"), Some(&true));
+    assert_eq!(read_by_remote_id.get("entry-pushed"), Some(&false));
     assert_eq!(read_by_remote_id.get("entry-retry"), Some(&true));
 
     let pending = pending_repo.find_by_account(&account.id).unwrap();
