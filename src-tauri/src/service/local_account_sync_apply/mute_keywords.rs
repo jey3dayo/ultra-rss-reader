@@ -6,10 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::domain::error::DomainResult;
 use crate::domain::local_account_sync::LocalSyncMuteKeywordState;
 
-use super::{
-    file_wins, format_change_time, local_removal_is_newer, parse_change_time,
-    LocalAccountSyncApplyReport,
-};
+use super::{file_wins, local_removal_is_newer, parse_change_time, LocalAccountSyncApplyReport};
 
 pub(super) fn apply_mute_keywords(
     conn: &Connection,

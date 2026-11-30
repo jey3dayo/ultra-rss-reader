@@ -12,8 +12,7 @@ use crate::domain::types::{AccountId, ArticleId, FeedId};
 
 use super::tags::find_tag_by_normalized_name;
 use super::{
-    file_wins, format_change_time, local_removal_is_newer, parse_change_time,
-    LocalAccountSyncApplyReport,
+    format_change_time, local_removal_is_newer, parse_change_time, LocalAccountSyncApplyReport,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
