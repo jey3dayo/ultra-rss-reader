@@ -11,7 +11,7 @@ workflows:
         - 'jdx/mise-action@v5.3.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
-        - 'taiki-e/install-action@v2.87.28'
+        - 'taiki-e/install-action@v2.90.11'
     '.github/workflows/deploy-site.yml':
         - 'actions/checkout@v6.1.0'
         - 'jdx/mise-action@v5.3.0'
@@ -106,9 +106,9 @@ dependencies:
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
         owner_id: 580492
         repo_id: 298565987
-    'taiki-e/install-action@v2.87.28':
-        ref: 'v2.87.28'
-        commit: 'sha1-1168f6810a3cb30a3514bf5756a3b7f0422c6df8'
+    'taiki-e/install-action@v2.90.11':
+        ref: 'v2.90.11'
+        commit: 'sha1-073e1fd0bc889c9aee68dbaaa927cde1b5653a83'
         owner_id: 43724913
         repo_id: 442947557
     'tauri-apps/tauri-action@v0.6.2':
