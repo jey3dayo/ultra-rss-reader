@@ -126,7 +126,14 @@ describe("Design-themed UI primitives", () => {
       </>,
     );
 
-    expect(screen.getByRole("textbox", { name: "Feed URL" })).toHaveClass("bg-surface-1", "border-border");
+    const input = screen.getByRole("textbox", { name: "Feed URL" });
+    expect(input).toHaveClass(
+      "bg-surface-1",
+      "border-border",
+      "selection:bg-text-selection",
+      "selection:text-text-selection-foreground",
+    );
+    expect(input).not.toHaveClass("selection:bg-primary");
     expect(screen.getByRole("combobox", { name: "Theme" })).toHaveClass("bg-surface-1", "border-border");
     expectGlobalCssToContainMotionContract();
     expectMotionCssToContain(

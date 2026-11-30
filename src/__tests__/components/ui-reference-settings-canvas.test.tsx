@@ -171,7 +171,8 @@ describe("UI Reference canvases", () => {
 
     expect(darkStripElement).toHaveClass("dark", "bg-[#191712]");
     expect(darkStripElement).toHaveStyle("--primary: #f54e00");
-    expect(darkStripElement).toHaveStyle("--ring: rgba(245, 78, 0, 0.38)");
+    expect(darkStripElement).toHaveStyle("--ring: rgba(159, 187, 224, 0.42)");
+    expect(darkStripElement).toHaveStyle("--focus-ring: #8fa5bb");
     expect(readButton).toHaveAttribute("aria-pressed", "false");
     expect(starButton).toHaveAttribute("aria-pressed", "true");
     expect(previewButton).toHaveAttribute("aria-pressed", "true");
