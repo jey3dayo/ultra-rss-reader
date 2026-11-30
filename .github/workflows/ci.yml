@@ -597,7 +597,7 @@ jobs:
 
       - name: Install cargo-audit
         # cargo-audit 0.22.2 pinned
-        uses: taiki-e/install-action@v2.87.28
+        uses: taiki-e/install-action@v2.90.11
         with:
           tool: cargo-audit@0.22.2
 
