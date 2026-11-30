@@ -571,7 +571,7 @@ const extractYamlScalarBlockEntries = (block: string): Record<string, string> =>
 };
 
 const extractTauriActionBlock = (source: string): string => {
-  const value = source.match(/- uses: tauri-apps\/tauri-action@v0\.6\.2[^\n]*\n(?<block>(?: {8}.+\n?)*)/)?.groups
+  const value = source.match(/- uses: tauri-apps\/tauri-action@v1\.0\.0[^\n]*\n(?<block>(?: {8}.+\n?)*)/)?.groups
     ?.block;
   if (!value) {
     throw new Error("Missing release tauri-action block");
@@ -582,7 +582,7 @@ const extractTauriActionBlock = (source: string): string => {
 const assertReleaseTokenUseScope = (source: string): void => {
   const bindings = new Map([
     ["name: Reject duplicate or published release builds", "GH_TOKEN: $" + "{{ github.token }}"],
-    ["uses: tauri-apps/tauri-action@v0.6.2", "GITHUB_TOKEN: $" + "{{ secrets.GITHUB_TOKEN }}"],
+    ["uses: tauri-apps/tauri-action@v1.0.0", "GITHUB_TOKEN: $" + "{{ secrets.GITHUB_TOKEN }}"],
     ...[
       "Upload Linux release provenance",
       "Upload updater asset checksums",

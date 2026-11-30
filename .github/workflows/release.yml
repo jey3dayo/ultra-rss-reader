@@ -357,7 +357,7 @@ jobs:
           security default-keychain -d user -s "$keychain_path"
           security find-identity -v -p codesigning "$keychain_path"
 
-      - uses: tauri-apps/tauri-action@v0.6.2
+      - uses: tauri-apps/tauri-action@v1.0.0
         id: tauri-build
         if: steps.signing-preflight.outputs.should_build == 'true'
         env:
