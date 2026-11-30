@@ -25,12 +25,12 @@ vi.mock("@/components/reader/feed-edit-dialog-view", () => ({
       value: string;
       onChange: (value: string) => void;
     };
+    onTitleChange: (value: string) => void;
+    onDisplayModeChange: (value: string) => void;
     urlFields: Array<{
       label: string;
       value: string;
     }>;
-    onTitleChange: (value: string) => void;
-    onDisplayModeChange: (value: string) => void;
     folderSelectProps?: {
       canCreateFolder: boolean;
       isCreatingFolder: boolean;
@@ -75,18 +75,18 @@ vi.mock("@/components/reader/feed-edit-dialog-view", () => ({
         ) : null}
         {props.titleErrorMessage ? <p>{props.titleErrorMessage}</p> : null}
         {props.saveErrorMessages?.length ? <div role="alert">{props.saveErrorMessages.join(" / ")}</div> : null}
-        {props.urlFields.map((field) => (
-          <div key={field.label}>
-            <span>{field.label}</span>
-            <span>{field.value}</span>
-          </div>
-        ))}
         <button type="button" onClick={() => props.onDisplayModeChange("preview")}>
           Set preview
         </button>
         <button type="button" onClick={() => props.onDisplayModeChange("custom")}>
           Set custom mode
         </button>
+        {props.urlFields.map((field) => (
+          <div key={field.label}>
+            <span>{field.label}</span>
+            <span>{field.value}</span>
+          </div>
+        ))}
         <div data-testid="folder-create-enabled">{String(props.folderSelectProps?.canCreateFolder)}</div>
         <button type="button" onClick={() => props.folderSelectProps?.onValueChange("folder-2")}>
           Move to folder 2

@@ -33,7 +33,7 @@ export function buildDetailLinks(
   contentUrlHref: string | null,
   feedUrlLabel: string,
   contentUrlLabel: string,
-  feedUrlValue: string | null,
+  feedUrlValue: string,
 ) {
   return [
     ...(contentUrlHref && contentUrlHref !== feedUrlHref
@@ -52,7 +52,7 @@ export function buildDetailLinks(
             href: feedUrlHref,
             label: feedUrlLabel,
             icon: Rss,
-            value: feedUrlValue ?? undefined,
+            value: feedUrlValue,
           },
         ]
       : []),
