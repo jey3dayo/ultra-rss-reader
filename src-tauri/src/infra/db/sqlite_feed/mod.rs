@@ -30,6 +30,14 @@ impl<'a> SqliteFeedRepository<'a> {
         Self { conn }
     }
 
+    pub(crate) fn has_feeds_for_account(&self, account_id: &str) -> DomainResult<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM feeds WHERE account_id = ?1)",
+            params![account_id],
+            |row| row.get::<_, bool>(0),
+        )?)
+    }
+
     fn validate_display_mode(name: &str, mode: &str) -> DomainResult<()> {
         if matches!(mode, "inherit" | "on" | "off") {
             Ok(())
