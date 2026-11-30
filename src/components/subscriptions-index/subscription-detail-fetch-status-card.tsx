@@ -41,20 +41,18 @@ const RETRY_OUTCOME_PRESENTATION = {
 function FeedRetryOutcomeMessage({
   outcome,
   message,
-  inline = false,
+  className,
 }: {
   outcome: FeedRetryOutcomeKind;
   message: string;
-  inline?: boolean;
+  className?: string;
 }) {
+  const { role, tone } = RETRY_OUTCOME_PRESENTATION[outcome];
   return (
     <p
-      role={RETRY_OUTCOME_PRESENTATION[outcome].role}
+      role={role}
       data-testid="subscriptions-fetch-error-retry-outcome"
-      className={retryOutcomeVariants({
-        tone: RETRY_OUTCOME_PRESENTATION[outcome].tone,
-        className: cn(!inline && "mt-2"),
-      })}
+      className={retryOutcomeVariants({ tone, className })}
     >
       {message}
     </p>
@@ -81,7 +79,7 @@ export function SubscriptionFeedReloadAction({
   if (!label) return null;
 
   return (
-    <div data-testid="feed-detail-header-action" className="mt-3 flex flex-wrap items-start gap-2">
+    <div className="mt-3 flex flex-wrap items-start gap-2">
       <Button
         type="button"
         size="sm"
@@ -97,7 +95,7 @@ export function SubscriptionFeedReloadAction({
         {label}
       </Button>
       {!hasFetchError && retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
-        <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} inline />
+        <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} />
       ) : null}
     </div>
   );
@@ -167,7 +165,11 @@ function FetchErrorDetailCard({
           <p className="mt-1 text-xs text-foreground-soft">{labels.errorCount(errorCount)}</p>
         ) : null}
         {retryOutcome ? (
-          <FeedRetryOutcomeMessage outcome={retryOutcome} message={labels.retryOutcome(retryOutcome)} />
+          <FeedRetryOutcomeMessage
+            outcome={retryOutcome}
+            message={labels.retryOutcome(retryOutcome)}
+            className="mt-2"
+          />
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">

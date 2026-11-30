@@ -259,7 +259,7 @@ describe("SubscriptionsIndexPage", () => {
     async ({ accountKind }) => {
       const user = userEvent.setup();
       const syncResult = createDeferred<SyncResultDto>();
-      const syncFeedIds: string[] = [];
+      const syncFeedIds: unknown[] = [];
       setupTauriMocks((cmd, args) => {
         if (cmd === "list_accounts") {
           return createSampleAccounts().map((account) =>
@@ -268,7 +268,7 @@ describe("SubscriptionsIndexPage", () => {
         }
         if (cmd === "list_feeds") return feedRows;
         if (cmd === "trigger_sync_feed") {
-          syncFeedIds.push(String(args.feedId));
+          syncFeedIds.push(args.feedId);
           return syncResult.promise;
         }
         return undefined;
@@ -278,8 +278,8 @@ describe("SubscriptionsIndexPage", () => {
 
       await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
       expect(await screen.findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
-      const headerAction = await screen.findByTestId("feed-detail-header-action");
-      const reloadButton = within(headerAction).getByRole("button", { name: "フィードを再取得" });
+      const detailPane = screen.getByRole("region", { name: i18n.t("subscriptions:detail_heading") });
+      const reloadButton = within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload") });
       await user.click(reloadButton);
 
       await waitFor(() => expect(syncFeedIds).toEqual(["feed-2"]));
@@ -291,7 +291,7 @@ describe("SubscriptionsIndexPage", () => {
       });
 
       expect(await screen.findByTestId("test-toast-host")).toHaveTextContent(
-        "同期処理中です。完了後に再取得してください。",
+        i18n.t("subscriptions:fetch_error_retry_busy"),
       );
     },
   );
