@@ -1625,6 +1625,11 @@ async fn feed_parser_boundary_handles_charset_bom_and_xml_declaration_corpus() {
                 br#"<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title></title><link>https://example.com/</link><item><title>Empty Title Article</title><link>https://example.com/empty-title</link><guid>empty-title</guid></item></channel></rss>"#.to_vec(),
                 "",
             ),
+            (
+                "/empty-cdata-title.xml",
+                br#"<rss version="2.0"><channel><title><![CDATA[]]></title></channel></rss>"#.to_vec(),
+                "",
+            ),
         ];
 
     let mut server = mockito::Server::new_async().await;
@@ -1673,12 +1678,44 @@ async fn feed_parser_boundary_falls_back_to_feed_url_when_invalid_bytes_drop_tit
     let provider = local_provider();
     let subscription = provider.create_subscription(&feed_url, None).await.unwrap();
 
-    // feed-rs >=2.4 drops the invalid-byte title entirely (None instead of
-    // empty text), so the missing-title fallback applies: the subscription
-    // title falls back to the feed URL, matching
-    // create_subscription_uses_feed_url_when_feed_title_and_site_link_are_missing.
     assert_eq!(subscription.title, feed_url);
     assert_eq!(subscription.site_url, "https://example.com/");
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn feed_parser_boundary_reads_declared_shift_jis_during_subscription_and_sync() {
+    let shift_jis_feed = [
+        br#"<?xml version="1.0" encoding="Shift_JIS"?><rss label=""#.as_slice(),
+        b"\x93\xFA\x96\x7B\x8C\xEA",
+        br#"" version="2.0"><channel><title>"#,
+        b"\x93\xFA\x96\x7B\x8C\xEA\x83\x74\x83\x42\x81\x5B\x83\x68",
+        br#"</title><item><title>"#,
+        b"\x93\xFA\x96\x7B\x8C\xEA\x82\xCC\x8B\x4C\x8E\x96",
+        br#"</title><link>https://example.com/shift-jis</link><guid>shift-jis</guid></item></channel></rss>"#,
+    ]
+    .concat();
+    let mut server = mockito::Server::new_async().await;
+    let feed_url = format!("{}/shift-jis.xml", server.url());
+    let mock = server
+        .mock("GET", "/shift-jis.xml")
+        .with_body(shift_jis_feed)
+        .with_header("content-type", "application/rss+xml; charset=Shift_JIS")
+        .expect(2)
+        .create_async()
+        .await;
+
+    let provider = local_provider();
+    let subscription = provider.create_subscription(&feed_url, None).await.unwrap();
+    assert_eq!(subscription.title, "日本語フィード");
+    let scope = PullScope::Feed(FeedIdentifier::Local { feed_url });
+    let result = provider.pull_entries(scope, None).await.unwrap();
+    let titles: Vec<_> = result
+        .entries
+        .iter()
+        .map(|entry| entry.title.as_str())
+        .collect();
+    assert_eq!(titles, ["日本語の記事"]);
     mock.assert_async().await;
 }
 

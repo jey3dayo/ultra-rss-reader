@@ -1,4 +1,5 @@
 use reqwest::header::{ETAG, LAST_MODIFIED};
+use std::borrow::Cow;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
@@ -141,9 +142,7 @@ impl LocalProvider {
         normalize_http_last_modified_validator(Self::header_value_to_string(headers, LAST_MODIFIED))
     }
 
-    pub(super) async fn response_bytes_with_limit(
-        response: reqwest::Response,
-    ) -> DomainResult<(Vec<u8>, FeedResponseContentType)> {
+    pub(super) async fn response_feed_body(response: reqwest::Response) -> DomainResult<Vec<u8>> {
         let content_type = feed_response_content_type(response.headers())?;
 
         let bytes = http_defaults::response_bytes_with_decoded_cap(
@@ -155,10 +154,18 @@ impl LocalProvider {
         .await?;
         validate_feed_response_body_against_content_type(&bytes, content_type)?;
 
-        Ok((bytes, content_type))
+        Self::reject_xml_doctype_declaration(&bytes)?;
+        match super::xml::prepare_feed_body(&bytes)? {
+            Cow::Borrowed(_) => Ok(bytes),
+            Cow::Owned(body) => {
+                validate_feed_response_body_against_content_type(&body, content_type)?;
+                Self::reject_xml_doctype_declaration(&body)?;
+                Ok(body)
+            }
+        }
     }
 
-    pub(super) fn reject_xml_doctype_declaration(feed_body: &[u8]) -> DomainResult<()> {
+    fn reject_xml_doctype_declaration(feed_body: &[u8]) -> DomainResult<()> {
         let has_doctype = feed_body
             .windows(XML_DOCTYPE_DECLARATION.len())
             .any(|window| window.eq_ignore_ascii_case(XML_DOCTYPE_DECLARATION));
