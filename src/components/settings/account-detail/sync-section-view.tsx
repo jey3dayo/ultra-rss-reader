@@ -108,7 +108,7 @@ export function AccountSyncSectionView(props: AccountSyncSectionViewProps) {
       <SyncSaveStatus status={syncOnWake.status} />
       <AccountSelectRow control={keepReadItems} />
       {statusRows && statusRows.length > 0 ? (
-        <div className={cn(CONTROL_RAIL_CLASS, "mt-4 px-4 py-3 text-sm", SETTINGS_INFO_SURFACE_CLASS)}>
+        <div className={cn("mt-4 px-4 py-3 text-sm", SETTINGS_INFO_SURFACE_CLASS)}>
           {statusRows.map((row) => (
             <div
               key={row.label}
