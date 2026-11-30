@@ -20,5 +20,17 @@ pub trait LocalAccountSyncSettingsRepository {
 
     fn save(&self, settings: &LocalAccountSyncSettings) -> DomainResult<()>;
 
-    fn save_export_digest(&self, account_id: &AccountId, digest: &str) -> DomainResult<()>;
+    fn load_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+    ) -> DomainResult<Option<String>>;
+
+    fn save_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+        digest: &str,
+        snapshot: &str,
+    ) -> DomainResult<()>;
 }

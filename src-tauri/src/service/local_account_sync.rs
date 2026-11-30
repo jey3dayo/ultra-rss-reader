@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection};
@@ -82,7 +83,6 @@ pub fn import_local_account_sync_folder(
     })
 }
 
-/// Writes the current state and records the digest of that same snapshot.
 /// Manual exports always write, even when the state is unchanged.
 pub fn export_local_account_sync_folder(
     db: &DbManager,
@@ -95,16 +95,30 @@ pub fn export_local_account_sync_folder(
         &settings.sync_account_id,
         &settings.device_id,
     )?;
-    let digest = compute_local_account_sync_digest(&operations);
-    write_export_snapshot(db, account_id, settings, &operations, &digest)
+    let entries = snapshot_entries(&operations);
+    write_export_snapshot(
+        db,
+        account_id,
+        settings,
+        &encode_snapshot(&entries),
+        &operations,
+        write_local_sync_operation_file,
+    )
 }
 
-/// Returns `Ok(None)` without writing when the current state matches
-/// `settings.last_export_digest`; otherwise writes and records the snapshot.
 pub fn export_local_account_sync_folder_if_changed(
     db: &DbManager,
     account_id: &AccountId,
     settings: &LocalAccountSyncSettings,
+) -> DomainResult<Option<LocalAccountSyncExportReport>> {
+    export_changed_operations(db, account_id, settings, write_local_sync_operation_file)
+}
+
+fn export_changed_operations(
+    db: &DbManager,
+    account_id: &AccountId,
+    settings: &LocalAccountSyncSettings,
+    write_operation: impl FnMut(&Path, &LocalAccountSyncOperation, u64) -> DomainResult<PathBuf>,
 ) -> DomainResult<Option<LocalAccountSyncExportReport>> {
     let operations = build_current_state_operations(
         db,
@@ -112,30 +126,58 @@ pub fn export_local_account_sync_folder_if_changed(
         &settings.sync_account_id,
         &settings.device_id,
     )?;
-    let digest = compute_local_account_sync_digest(&operations);
-    if settings.last_export_digest.as_deref() == Some(digest.as_str()) {
+    let entries = snapshot_entries(&operations);
+    let snapshot = encode_snapshot(&entries);
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.reader());
+    let previous = settings_repo.load_export_snapshot(account_id, settings)?;
+    if previous.as_deref() == Some(snapshot.as_str()) {
         return Ok(None);
     }
 
-    write_export_snapshot(db, account_id, settings, &operations, &digest).map(Some)
+    let exported: HashSet<&str> = previous.iter().flat_map(|text| text.lines()).collect();
+    let changed = operations
+        .iter()
+        .zip(&entries)
+        .filter_map(|(operation, entry)| (!exported.contains(entry.as_str())).then_some(operation));
+    let report = write_export_snapshot(
+        db,
+        account_id,
+        settings,
+        &snapshot,
+        changed,
+        write_operation,
+    )?;
+    Ok((previous.is_none() || report.operations_written > 0).then_some(report))
 }
 
-fn write_export_snapshot(
+fn write_export_snapshot<'a>(
     db: &DbManager,
     account_id: &AccountId,
     settings: &LocalAccountSyncSettings,
-    operations: &[LocalAccountSyncOperation],
-    digest: &str,
+    snapshot: &str,
+    operations: impl IntoIterator<Item = &'a LocalAccountSyncOperation>,
+    mut write_operation: impl FnMut(&Path, &LocalAccountSyncOperation, u64) -> DomainResult<PathBuf>,
 ) -> DomainResult<LocalAccountSyncExportReport> {
     let account_root = Path::new(&settings.sync_folder_path);
-    let report = write_operation_files(account_root, &settings.device_id, operations)?;
+    let mut operations_written = 0;
+    let next_sequence = next_local_sync_operation_sequence(account_root, &settings.device_id)?;
+    for (index, operation) in operations.into_iter().enumerate() {
+        write_operation(account_root, operation, next_sequence + index as u64)?;
+        operations_written += 1;
+    }
 
-    // Persist only after every file is written. A digest-save failure leaves the
-    // previous digest intact, allowing a harmless retry rather than losing state.
-    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
-    settings_repo.save_export_digest(account_id, digest)?;
-    prune_orphan_article_tag_tombstones(db.writer())?;
-    Ok(report)
+    // A failed write must leave the previous snapshot available for retry.
+    let tx = db.writer().unchecked_transaction()?;
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(&tx);
+    settings_repo.save_export_snapshot(
+        account_id,
+        settings,
+        &snapshot_digest(snapshot),
+        snapshot,
+    )?;
+    prune_orphan_article_tag_tombstones(&tx)?;
+    tx.commit()?;
+    Ok(LocalAccountSyncExportReport { operations_written })
 }
 
 /// Export skips article-tag tombstones whose article is gone, so nothing ever reads them again.
@@ -150,30 +192,24 @@ fn prune_orphan_article_tag_tombstones(conn: &Connection) -> DomainResult<()> {
     Ok(())
 }
 
-/// Writes the given operations as sequential files under `account_root` for
-/// `device_id`, starting from the next available sequence number, and
-/// returns a report of how many operation files were written.
-fn write_operation_files(
-    account_root: &Path,
-    device_id: &LocalSyncDeviceId,
-    operations: &[LocalAccountSyncOperation],
-) -> DomainResult<LocalAccountSyncExportReport> {
-    let next_sequence = next_local_sync_operation_sequence(account_root, device_id)?;
-    for (index, operation) in operations.iter().enumerate() {
-        write_local_sync_operation_file(account_root, operation, next_sequence + index as u64)?;
-    }
-    Ok(LocalAccountSyncExportReport {
-        operations_written: operations.len(),
-    })
+fn snapshot_digest(snapshot: &str) -> String {
+    hex::encode(Sha256::digest(snapshot.as_bytes()))
 }
 
-/// Computes a deterministic digest over the canonical operation set,
-/// excluding `operation_id` and `occurred_at` since both are regenerated on
-/// every export and would otherwise make every digest unique. The exception is
-/// the recorded change time of upserts, additions and removals: a change that restores an
-/// exported value still has to be exported to win the import merge.
-pub fn compute_local_account_sync_digest(operations: &[LocalAccountSyncOperation]) -> String {
-    let mut entries: Vec<String> = operations
+#[cfg(test)]
+fn compute_local_account_sync_digest(operations: &[LocalAccountSyncOperation]) -> String {
+    snapshot_digest(&encode_snapshot(&snapshot_entries(operations)))
+}
+
+fn encode_snapshot(entries: &[String]) -> String {
+    let mut sorted: Vec<&str> = entries.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    sorted.join("\n")
+}
+
+// Recorded change times distinguish a restored value from its previous export.
+fn snapshot_entries(operations: &[LocalAccountSyncOperation]) -> Vec<String> {
+    operations
         .iter()
         .map(|operation| {
             let recorded_change_time = matches!(
@@ -197,13 +233,7 @@ pub fn compute_local_account_sync_digest(operations: &[LocalAccountSyncOperation
             ))
             .expect("local account sync entity key and action should serialize")
         })
-        .collect();
-    entries.sort();
-    let joined = entries.join("\n");
-
-    let mut hasher = Sha256::new();
-    hasher.update(joined.as_bytes());
-    hex::encode(hasher.finalize())
+        .collect()
 }
 
 fn build_current_state_operations(
