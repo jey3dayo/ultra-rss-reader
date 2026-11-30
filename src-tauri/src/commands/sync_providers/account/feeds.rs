@@ -10,7 +10,7 @@ use tracing::{info, warn};
 use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
 use crate::domain::account::Account;
 use crate::domain::feed::Feed;
-use crate::domain::provider::Mutation;
+use crate::domain::provider::{greader_entry_key, Mutation};
 use crate::infra::db::connection::DbManager;
 use crate::infra::provider::greader::{GReaderProvider, EDIT_TAG_BATCH_SIZE};
 use crate::infra::provider::local::LocalProvider;
@@ -230,6 +230,11 @@ async fn push_pending_greader_mutations(
         eligible.push((pending_mutation_id, pm));
     }
 
+    let superseded_ids = retain_latest_pending_greader_mutations(&mut eligible);
+    for ids in superseded_ids.chunks(EDIT_TAG_BATCH_SIZE) {
+        delete_pending_mutations(db, ids)?;
+    }
+
     let mut pushed_read_remote_ids = Vec::new();
     let mut pushed_starred_remote_ids = Vec::new();
     for (mutation_type, group) in group_pending_greader_mutations(eligible) {
@@ -283,31 +288,31 @@ async fn push_pending_greader_mutations(
 
 type PendingGReaderMutation<'a> = (i64, &'a PendingMutation);
 
-fn group_pending_greader_mutations(
-    pending: Vec<PendingGReaderMutation<'_>>,
-) -> Vec<(PendingMutationType, Vec<PendingGReaderMutation<'_>>)> {
-    let mut read_entries = HashMap::new();
-    let mut starred_entries = HashMap::new();
-    let has_conflicts = pending.iter().any(|(_, pm)| {
+fn retain_latest_pending_greader_mutations(
+    pending: &mut Vec<PendingGReaderMutation<'_>>,
+) -> Vec<i64> {
+    let mut read_entries = HashSet::new();
+    let mut starred_entries = HashSet::new();
+    let mut superseded_ids = Vec::new();
+    pending.reverse();
+    pending.retain(|(id, pm)| {
         let entries = match pm.mutation_type.axis() {
             PendingMutationAxis::ReadState => &mut read_entries,
             PendingMutationAxis::StarState => &mut starred_entries,
         };
-        entries
-            .insert(
-                GReaderProvider::edit_tag_entry_key(&pm.remote_entry_id),
-                pm.mutation_type,
-            )
-            .is_some_and(|previous| previous != pm.mutation_type)
+        let is_latest = entries.insert(greader_entry_key(&pm.remote_entry_id));
+        if !is_latest {
+            superseded_ids.push(*id);
+        }
+        is_latest
     });
-    // Preserve both replay order and per-item results for opposing operations in legacy queues.
-    if has_conflicts {
-        return pending
-            .into_iter()
-            .map(|(id, pm)| (pm.mutation_type, vec![(id, pm)]))
-            .collect();
-    }
+    pending.reverse();
+    superseded_ids
+}
 
+fn group_pending_greader_mutations(
+    pending: Vec<PendingGReaderMutation<'_>>,
+) -> Vec<(PendingMutationType, Vec<PendingGReaderMutation<'_>>)> {
     let mut groups = Vec::<(PendingMutationType, Vec<_>)>::new();
     for (id, pm) in pending {
         let group = groups

@@ -621,11 +621,11 @@ async fn reconcile_greader_unread_state_keeps_article_marked_read_during_pull() 
 }
 
 #[tokio::test]
-async fn reconcile_greader_unread_state_keeps_just_pushed_read_article() {
+async fn reconcile_greader_unread_state_protects_alias_of_just_pushed_read() {
     let db = test_db();
     let account = test_account();
     let feed = test_feed(&account.id, "feed/a", "https://example.com/a.rss");
-    let remote_entry_id = "just-pushed-read".to_string();
+    let remote_entry_id = "10".to_string();
     let local_article = test_article(&feed.id, &remote_entry_id, true);
 
     {
@@ -660,7 +660,8 @@ async fn reconcile_greader_unread_state_keeps_just_pushed_read_article() {
     // A successfully pushed mutation is already deleted from the pending queue,
     // so the unread reconcile must receive this ID through its extra protection
     // list to avoid applying the stale unread snapshot.
-    let pushed_read_remote_ids = vec![remote_entry_id.clone()];
+    let pushed_read_remote_ids =
+        vec!["tag:google.com,2005:reader/item/000000000000000a".to_string()];
     reconcile_greader_unread_counts(
         &db,
         &provider,

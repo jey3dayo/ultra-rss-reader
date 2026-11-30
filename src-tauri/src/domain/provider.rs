@@ -30,6 +30,17 @@ pub fn is_greader_managed_feed_remote_id(remote_id: Option<&str>) -> bool {
     remote_id.is_some_and(|id| id.starts_with(GREADER_FEED_ID_PREFIX))
 }
 
+// Match FreshRSS editTag: decimal IDs without a leading zero, hexadecimal basenames otherwise.
+pub(crate) fn greader_entry_key(id: &str) -> Result<u64, &str> {
+    let number = if !id.starts_with('0') && id.bytes().all(|byte| byte.is_ascii_digit()) {
+        id.parse()
+    } else {
+        let basename = id.trim_end_matches('/').rsplit('/').next().unwrap_or(id);
+        u64::from_str_radix(basename, 16)
+    };
+    number.map_err(|_| id)
+}
+
 #[derive(Debug, Clone)]
 pub enum FeedIdentifier {
     Local { feed_url: String },

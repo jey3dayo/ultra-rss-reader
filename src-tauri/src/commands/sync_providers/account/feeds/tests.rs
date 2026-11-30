@@ -270,7 +270,7 @@ async fn pending_mutations_batch_by_type_and_keep_failed_chunk_queued() {
 }
 
 #[tokio::test]
-async fn pending_mutations_preserve_order_for_opposing_actions_on_legacy_id_aliases() {
+async fn pending_mutations_send_only_latest_state_per_article_and_axis() {
     let mut server = mockito::Server::new_async().await;
     let provider = mock_authenticated_provider(&mut server).await;
     let db = test_db();
@@ -282,7 +282,9 @@ async fn pending_mutations_preserve_order_for_opposing_actions_on_legacy_id_alia
         &[
             (PendingMutationType::MarkUnread, "11"),
             (PendingMutationType::MarkRead, "10"),
+            (PendingMutationType::Star, "10"),
             (PendingMutationType::MarkRead, "12"),
+            (PendingMutationType::Unstar, "000a"),
             (
                 PendingMutationType::MarkUnread,
                 "tag:google.com,2005:reader/item/000000000000000a",
@@ -301,27 +303,185 @@ async fn pending_mutations_preserve_order_for_opposing_actions_on_legacy_id_alia
                 .push(request.utf8_lossy_body().unwrap().into_owned());
             b"OK".to_vec()
         })
-        .expect(4)
+        .expect(3)
         .create_async()
         .await;
 
     let mut warnings = Vec::new();
     push_pending_greader_mutations(&db, &provider, &account, &mut warnings)
         .await
-        .expect("legacy mutations should push successfully");
+        .expect("the latest queued states should push successfully");
 
     edits.assert_async().await;
+    let mut requests = requests.lock().unwrap();
+    requests.sort_unstable();
     assert_eq!(
-        *requests.lock().unwrap(),
+        *requests,
         [
-            "i=11&r=user%2F-%2Fstate%2Fcom.google%2Fread",
-            "i=10&a=user%2F-%2Fstate%2Fcom.google%2Fread",
+            "i=000a&r=user%2F-%2Fstate%2Fcom.google%2Fstarred",
+            "i=11&i=tag%3Agoogle.com%2C2005%3Areader%2Fitem%2F000000000000000a&r=user%2F-%2Fstate%2Fcom.google%2Fread",
             "i=12&a=user%2F-%2Fstate%2Fcom.google%2Fread",
-            "i=tag%3Agoogle.com%2C2005%3Areader%2Fitem%2F000000000000000a&r=user%2F-%2Fstate%2Fcom.google%2Fread",
         ]
     );
     assert!(warnings.is_empty());
     assert!(load_pending_mutations_for_account(&db, &account.id)
         .unwrap()
         .is_empty());
+}
+
+#[tokio::test]
+async fn legacy_pending_mutations_retry_only_the_latest_state() {
+    let mut server = mockito::Server::new_async().await;
+    let provider = mock_authenticated_provider(&mut server).await;
+    let db = test_db();
+    let (account, feed) = insert_account_and_feed(&db, &server.url());
+    seed_pending_mutations(
+        &db,
+        &account,
+        &feed,
+        &[(PendingMutationType::MarkUnread, "10")],
+    );
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "INSERT INTO pending_mutations (account_id, mutation_type, remote_entry_id, created_at)
+             VALUES (?1, 'MarkRead', '10', '2000-01-01T00:00:00Z')",
+            [&account.id.0],
+        )
+        .expect("the legacy queue should contain both read states");
+
+    let superseded = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body("i=10&a=user%2F-%2Fstate%2Fcom.google%2Fread")
+        .with_status(500)
+        .expect(0)
+        .create_async()
+        .await;
+    let latest_body = "i=10&r=user%2F-%2Fstate%2Fcom.google%2Fread";
+    let failure = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body(latest_body)
+        .with_status(500)
+        .create_async()
+        .await;
+
+    let mut warnings = Vec::new();
+    push_pending_greader_mutations(&db, &provider, &account, &mut warnings)
+        .await
+        .expect("the latest state should stay queued after a provider failure");
+
+    failure.assert_async().await;
+    let queued = load_pending_mutations_for_account(&db, &account.id)
+        .unwrap()
+        .into_iter()
+        .map(|pending| (pending.mutation_type, pending.remote_entry_id))
+        .collect::<Vec<_>>();
+    assert_eq!(queued, [(PendingMutationType::MarkUnread, "10".into())]);
+    assert_eq!(warnings.len(), 1);
+
+    failure.remove_async().await;
+    let retry = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body(latest_body)
+        .with_body("OK")
+        .create_async()
+        .await;
+    warnings.clear();
+    push_pending_greader_mutations(&db, &provider, &account, &mut warnings)
+        .await
+        .expect("the queued latest state should be retried");
+
+    retry.assert_async().await;
+    superseded.assert_async().await;
+    assert!(warnings.is_empty());
+    assert!(load_pending_mutations_for_account(&db, &account.id)
+        .unwrap()
+        .is_empty());
+}
+
+#[tokio::test]
+async fn failed_pending_mutation_protects_alias_during_remote_pull() {
+    let mut server = mockito::Server::new_async().await;
+    let provider = mock_authenticated_provider(&mut server).await;
+    let db = test_db();
+    let (account, feed) = insert_account_and_feed(&db, &server.url());
+    let alias = "tag:google.com,2005:reader/item/000000000000000a";
+    seed_pending_mutations(
+        &db,
+        &account,
+        &feed,
+        &[
+            (PendingMutationType::MarkUnread, "10"),
+            (PendingMutationType::Unstar, "10"),
+            (PendingMutationType::MarkRead, alias),
+            (PendingMutationType::Star, alias),
+        ],
+    );
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "UPDATE articles SET is_read = 1, is_starred = 1 WHERE id = 'article-10'",
+            [],
+        )
+        .unwrap();
+
+    let failed_edits = server
+        .mock("POST", EDIT_TAG_PATH)
+        .with_status(500)
+        .expect(2)
+        .create_async()
+        .await;
+    for tag in ["read", "starred"] {
+        server
+            .mock("GET", "/api/greader.php/reader/api/0/stream/items/ids")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "s".into(),
+                format!("user/-/state/com.google/{tag}"),
+            ))
+            .with_body(r#"{"itemRefs":[]}"#)
+            .create_async()
+            .await;
+    }
+
+    push_pending_greader_mutations(&db, &provider, &account, &mut Vec::new())
+        .await
+        .expect("provider failures should leave the latest mutations queued");
+    failed_edits.assert_async().await;
+    let queued = load_pending_mutations_for_account(&db, &account.id).unwrap();
+    assert_eq!(queued.len(), 2);
+    assert!(queued
+        .iter()
+        .all(|mutation| mutation.remote_entry_id == alias));
+
+    let remote_state = provider
+        .pull_state()
+        .await
+        .expect("stale state pull should succeed");
+    apply_remote_state_with_protection(
+        &db,
+        &account.id,
+        &remote_state.read_ids,
+        &remote_state.starred_ids,
+        &[],
+        &[],
+    )
+    .expect("stale state should reconcile while pending mutations are protected");
+
+    let states = db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row(
+            "SELECT is_read, is_starred FROM articles WHERE id = 'article-10'",
+            [],
+            |row| Ok((row.get::<_, bool>(0)?, row.get::<_, bool>(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        states,
+        (true, true),
+        "the pending local state must survive the pull"
+    );
 }

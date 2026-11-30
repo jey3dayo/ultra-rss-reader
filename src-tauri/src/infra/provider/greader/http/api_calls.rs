@@ -17,17 +17,6 @@ fn edit_tag(mutation: &Mutation) -> ((&'static str, &'static str), &str) {
 }
 
 impl GReaderProvider {
-    // Match FreshRSS editTag: decimal IDs without a leading zero, hexadecimal basenames otherwise.
-    pub(crate) fn edit_tag_entry_key(id: &str) -> Result<u64, &str> {
-        let number = if !id.starts_with('0') && id.bytes().all(|byte| byte.is_ascii_digit()) {
-            id.parse()
-        } else {
-            let basename = id.trim_end_matches('/').rsplit('/').next().unwrap_or(id);
-            u64::from_str_radix(basename, 16)
-        };
-        number.map_err(|_| id)
-    }
-
     pub(crate) async fn rename_folder(&self, remote_id: &str, name: &str) -> DomainResult<()> {
         if !remote_id.starts_with(LABEL_PREFIX)
             || remote_id
