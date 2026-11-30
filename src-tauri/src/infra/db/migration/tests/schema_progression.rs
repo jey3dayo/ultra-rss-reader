@@ -406,4 +406,16 @@ fn v33_stamps_articles_with_stored_text_as_processed() {
         0,
         "empty rows stay pending so the startup repair derives and stamps them once"
     );
+
+    let backfill_pending: i32 = conn
+        .query_row(
+            "SELECT pending FROM content_text_backfill WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        backfill_pending, 1,
+        "the migration records the owed backfill so an interrupted first launch resumes it"
+    );
 }

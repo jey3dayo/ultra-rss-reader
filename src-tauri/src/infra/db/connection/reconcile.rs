@@ -20,11 +20,18 @@ impl DbManager {
         // content_text, so on that launch the derivation must cover every
         // pending row. The batch limit is for ordinary startups, where the
         // pending set only holds rows the version gate has not stamped yet.
-        let repaired_article_content_rows = if migrated {
+        // The V33 migration persists that obligation as a backfill flag, so a
+        // launch interrupted after the migration commits still owes the full
+        // pass; the flag clears only once a pass leaves no pending row.
+        let backfill_pending = self.content_text_backfill_pending()?;
+        let repaired_article_content_rows = if migrated || backfill_pending {
             self.reconcile_article_content_text_with_limit(-1)?
         } else {
             self.reconcile_article_content_text()?
         };
+        if backfill_pending {
+            self.clear_content_text_backfill_if_drained()?;
+        }
         let rebuilt_articles_fts = self.reconcile_articles_fts_contract()?;
         let repaired_feed_unread_count_rows = self.reconcile_feed_unread_counts()?;
         let elapsed_ms = started_at.elapsed().as_millis() as u64;
@@ -197,6 +204,39 @@ impl DbManager {
         self.reconcile_article_content_text_with_limit(
             STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT as i64,
         )
+    }
+
+    fn content_text_backfill_pending(&self) -> DomainResult<bool> {
+        let has_backfill_table: bool = self.writer.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_text_backfill')",
+            [],
+            |row| row.get(0),
+        )?;
+        if !has_backfill_table {
+            return Ok(false);
+        }
+
+        let pending: bool = self.writer.query_row(
+            "SELECT EXISTS(SELECT 1 FROM content_text_backfill WHERE id = 1 AND pending != 0)",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(pending)
+    }
+
+    fn clear_content_text_backfill_if_drained(&self) -> DomainResult<()> {
+        let remaining_pending: i64 = self.writer.query_row(
+            "SELECT COUNT(*) FROM articles WHERE content_text_version < ?1",
+            rusqlite::params![super::super::sqlite_article::CONTENT_TEXT_VERSION],
+            |row| row.get(0),
+        )?;
+        if remaining_pending == 0 {
+            self.writer.execute(
+                "UPDATE content_text_backfill SET pending = 0 WHERE id = 1",
+                [],
+            )?;
+        }
+        Ok(())
     }
 
     fn reconcile_article_content_text_with_limit(&self, batch_limit: i64) -> DomainResult<usize> {

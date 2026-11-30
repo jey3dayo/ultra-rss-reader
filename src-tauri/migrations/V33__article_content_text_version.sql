@@ -22,5 +22,18 @@ WHERE trim(coalesce(content_text, '')) != '';
 CREATE INDEX IF NOT EXISTS idx_articles_content_text_version_fetched_id
     ON articles(content_text_version, fetched_at, id);
 
+-- A schema from before V14 can leave every article pending derivation, more
+-- than one ordinary startup may repair. This flag records that the migration
+-- still owes the full backfill: it is set here, in the migration transaction,
+-- and the startup repair clears it only once an unbounded pass leaves no
+-- pending row. A launch interrupted after this commit therefore resumes the
+-- full backfill instead of falling back to the per-launch batch limit.
+CREATE TABLE IF NOT EXISTS content_text_backfill (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    pending INTEGER NOT NULL DEFAULT 0 CHECK (pending IN (0, 1))
+);
+
+INSERT OR REPLACE INTO content_text_backfill (id, pending) VALUES (1, 1);
+
 DELETE FROM schema_version;
 INSERT INTO schema_version (version) VALUES (33);
