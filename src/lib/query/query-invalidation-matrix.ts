@@ -261,7 +261,7 @@ export const ARTICLE_MUTATION_INVALIDATION_MATRIX = {
   },
   "article-view-recorded": {
     actionOwner: "article-mutation",
-    queryKeys: [queryKeys.recentArticles.root, queryKeys.feedArticleSummaries.root],
+    queryKeys: [queryKeys.recentArticles.root],
   },
   "mute-keyword": {
     actionOwner: "mute-keyword-mutation",
