@@ -55,10 +55,18 @@ describe("buildSubscriptionsFilterBarModel", () => {
       buildModel({ activeSummaryFilter: "fetch_errors", ...overrides }).options.at(-1)?.count;
 
     expect(fetchErrorCount({})).toBe(0);
-    expect(fetchErrorCount({ fetchStatuses: { applicable: false, hasData: true, pending: false, error: false } })).toBeNull();
-    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: false, pending: false, error: false } })).toBeNull();
-    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: true, error: false } })).toBeNull();
-    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: false, error: true } })).toBeNull();
+    expect(
+      fetchErrorCount({ fetchStatuses: { applicable: false, hasData: true, pending: false, error: false } }),
+    ).toBeNull();
+    expect(
+      fetchErrorCount({ fetchStatuses: { applicable: true, hasData: false, pending: false, error: false } }),
+    ).toBeNull();
+    expect(
+      fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: true, error: false } }),
+    ).toBeNull();
+    expect(
+      fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: false, error: true } }),
+    ).toBeNull();
   });
 
   it("nulls the fetch error count while the feeds query is pending or in error", () => {
@@ -85,25 +93,50 @@ describe("resolveSubscriptionsFetchStatuses", () => {
 
   it("reads every flag from the local source for a local account and ignores the remote source", () => {
     expect(
-      resolveSubscriptionsFetchStatuses({ isLocalAccount: true, local: allFalse, isFreshRssAccount: false, remote: allTrue }),
+      resolveSubscriptionsFetchStatuses({
+        isLocalAccount: true,
+        local: allFalse,
+        isFreshRssAccount: false,
+        remote: allTrue,
+      }),
     ).toEqual({ applicable: true, hasData: false, pending: false, error: false });
     expect(
-      resolveSubscriptionsFetchStatuses({ isLocalAccount: true, local: allTrue, isFreshRssAccount: false, remote: allFalse }),
+      resolveSubscriptionsFetchStatuses({
+        isLocalAccount: true,
+        local: allTrue,
+        isFreshRssAccount: false,
+        remote: allFalse,
+      }),
     ).toEqual({ applicable: true, hasData: true, pending: true, error: true });
   });
 
   it("reads every flag from the remote source for a FreshRSS account and ignores the local source", () => {
     expect(
-      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allTrue, isFreshRssAccount: true, remote: allFalse }),
+      resolveSubscriptionsFetchStatuses({
+        isLocalAccount: false,
+        local: allTrue,
+        isFreshRssAccount: true,
+        remote: allFalse,
+      }),
     ).toEqual({ applicable: true, hasData: false, pending: false, error: false });
     expect(
-      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allFalse, isFreshRssAccount: true, remote: allTrue }),
+      resolveSubscriptionsFetchStatuses({
+        isLocalAccount: false,
+        local: allFalse,
+        isFreshRssAccount: true,
+        remote: allTrue,
+      }),
     ).toEqual({ applicable: true, hasData: true, pending: true, error: true });
   });
 
   it("is not applicable and reports no flags when neither source applies", () => {
     expect(
-      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allTrue, isFreshRssAccount: false, remote: allTrue }),
+      resolveSubscriptionsFetchStatuses({
+        isLocalAccount: false,
+        local: allTrue,
+        isFreshRssAccount: false,
+        remote: allTrue,
+      }),
     ).toEqual({ applicable: false, hasData: false, pending: false, error: false });
   });
 });

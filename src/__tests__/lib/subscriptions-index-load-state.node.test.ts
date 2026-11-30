@@ -43,7 +43,11 @@ describe("resolveListPaneDisplay", () => {
 
   it("hides the kept banner when the list failed without data", () => {
     const display = resolveListPaneDisplay(
-      { status: "error", failure: { message: "failed", retryLabel: "retry", retrying: false, onRetry: () => {} }, hasData: false },
+      {
+        status: "error",
+        failure: { message: "failed", retryLabel: "retry", retrying: false, onRetry: () => {} },
+        hasData: false,
+      },
       false,
     );
     expect(display.listUnavailable).toBe(true);
@@ -53,7 +57,11 @@ describe("resolveListPaneDisplay", () => {
 
   it("shows the kept banner when the list failed but still has data", () => {
     const display = resolveListPaneDisplay(
-      { status: "error", failure: { message: "failed", retryLabel: "retry", retrying: false, onRetry: () => {} }, hasData: true },
+      {
+        status: "error",
+        failure: { message: "failed", retryLabel: "retry", retrying: false, onRetry: () => {} },
+        hasData: true,
+      },
       true,
     );
     expect(display.listUnavailable).toBe(false);
