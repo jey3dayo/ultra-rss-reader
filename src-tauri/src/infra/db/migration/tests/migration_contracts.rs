@@ -1,6 +1,6 @@
 use super::super::consts::*;
 use super::super::*;
-use super::{migrate_to_v28, migrate_to_v29, normalize_sql, open_in_memory};
+use super::{migrate_to_v28, migrate_to_v29, migrate_to_v32, normalize_sql, open_in_memory};
 
 #[test]
 fn fresh_db_migrates_to_latest() {
@@ -19,6 +19,69 @@ fn already_current_is_noop() {
     assert_eq!(result.from_version, LATEST_VERSION);
     assert_eq!(result.to_version, LATEST_VERSION);
     assert!(!result.migrated());
+}
+
+#[test]
+fn v34_backfills_and_maintains_trigram_search_for_existing_articles() {
+    use crate::domain::types::AccountId;
+    use crate::infra::db::sqlite_article::SqliteArticleRepository;
+    use crate::repository::article::{ArticleListRepository, Pagination};
+
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    conn.execute_batch(MIGRATION_V33).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts(id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds(id, account_id, title, url) VALUES ('f', 'a', 'Feed', 'https://example.com');
+         INSERT INTO articles(id, account_id, feed_id, title, summary, published_at, fetched_at)
+         VALUES ('discarded', 'a', 'f', '削除済み', NULL, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                ('old', 'a', 'f', '旧記事', '序検索語末', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+         DELETE FROM articles WHERE id = 'discarded';",
+    )
+    .unwrap();
+    conn.execute_batch(
+        "WITH RECURSIVE fixture(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM fixture WHERE n < 256)
+         INSERT INTO articles(id, account_id, feed_id, title, published_at, fetched_at)
+         SELECT 'unrelated-' || n, 'a', 'f', '無関係', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+         FROM fixture;",
+    )
+    .unwrap();
+
+    let result = run_migrations(&mut conn).unwrap();
+    assert_eq!((result.from_version, result.to_version), (33, 34));
+    let repo = SqliteArticleRepository::new(&conn);
+    let search_ids = |query: &str| {
+        repo.search_list(&AccountId("a".into()), query, &Pagination::default())
+            .unwrap()
+            .into_iter()
+            .map(|article| article.id.0)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(search_ids("検索語"), ["old"]);
+
+    conn.execute_batch(
+        "INSERT INTO articles(id, account_id, feed_id, title, content_text, published_at, fetched_at)
+         VALUES ('new', 'a', 'f', '新記事', '序検索語末', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z');
+         VACUUM;",
+    )
+    .unwrap();
+    assert_eq!(search_ids("検索語"), ["new", "old"]);
+
+    conn.execute_batch(
+        "UPDATE articles SET summary = '序更新語末' WHERE id = 'old';
+         DELETE FROM articles WHERE id = 'new';",
+    )
+    .unwrap();
+    assert!(search_ids("検索語").is_empty());
+    assert_eq!(search_ids("更新語"), ["old"]);
+    let removed_candidates: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM articles_trigram WHERE articles_trigram MATCH '検索語'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(removed_candidates, 0);
 }
 
 #[test]

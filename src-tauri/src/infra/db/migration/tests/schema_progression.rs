@@ -376,7 +376,7 @@ fn article_content_text_version(conn: &rusqlite::Connection, article_id: &str) -
 
 #[test]
 fn v33_stamps_articles_with_stored_text_as_processed() {
-    let mut conn = open_in_memory();
+    let conn = open_in_memory();
     migrate_to_v32(&conn);
     assert_eq!(get_schema_version(&conn), 32);
     conn.execute_batch(
@@ -390,9 +390,8 @@ fn v33_stamps_articles_with_stored_text_as_processed() {
     )
     .unwrap();
 
-    let result = run_migrations(&mut conn).unwrap();
-    assert_eq!(result.from_version, 32);
-    assert_eq!(result.to_version, 33);
+    conn.execute_batch(MIGRATION_V33).unwrap();
+    assert_eq!(get_schema_version(&conn), 33);
 
     assert_eq!(
         article_content_text_version(&conn, "art-derived"),

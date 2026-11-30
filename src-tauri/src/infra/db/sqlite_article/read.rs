@@ -348,11 +348,7 @@ impl ArticleReadRepository for SqliteArticleRepository<'_> {
             .collect::<Vec<_>>()
             .join(", ");
 
-        let mute_clause = build_mute_keyword_exclusion_clause(
-            "a.title",
-            "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-        );
-
+        let mute_clause = search_mute_clause();
         let search_sql = build_search_fts_sql(&select_cols_prefixed, &mute_clause);
         let mut stmt = self.conn.prepare(&search_sql)?;
         let articles = stmt
@@ -375,20 +371,13 @@ impl ArticleReadRepository for SqliteArticleRepository<'_> {
             return Ok(Vec::new());
         }
 
-        let search_sql = build_search_like_sql(&select_cols_prefixed, &mute_clause);
-        let like_pattern = escaped_like_pattern(query);
-        let mut stmt = self.conn.prepare(&search_sql)?;
-        let articles = stmt
-            .query_map(
-                params![
-                    account_id.0,
-                    like_pattern,
-                    pagination.limit as i64,
-                    pagination.offset as i64
-                ],
-                row_to_article,
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(articles)
+        self.search_like(
+            account_id,
+            query,
+            pagination,
+            &select_cols_prefixed,
+            &mute_clause,
+            row_to_article,
+        )
     }
 }

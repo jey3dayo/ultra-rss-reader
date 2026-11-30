@@ -249,7 +249,7 @@ fn article_list_query_plans_keep_index_and_fts_coverage() {
             true,
         ),
         (
-            build_search_like_sql(&select_cols_prefixed, "1 = 1"),
+            build_search_like_sql(&select_cols_prefixed, "1 = 1", false),
             escaped_like_pattern("representative"),
             false,
         ),

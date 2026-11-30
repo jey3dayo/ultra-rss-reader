@@ -1,5 +1,16 @@
 use super::*;
 
+fn seed_unrelated_articles(conn: &Connection, feed: &FeedId) {
+    conn.execute(
+        "WITH RECURSIVE fixture(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM fixture WHERE n < 256)
+         INSERT INTO articles (id, feed_id, title, published_at, fetched_at)
+         SELECT 'unrelated-' || n, ?1, '無関係', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+         FROM fixture",
+        [&feed.0],
+    )
+    .unwrap();
+}
+
 #[test]
 fn search_finds_by_title() {
     let db = test_db();
@@ -98,6 +109,103 @@ fn search_finds_pure_cjk_query() {
         .unwrap();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].title, "日本語の記事タイトル");
+}
+
+#[test]
+fn trigram_and_like_fallback_return_the_same_ordered_pages() {
+    let db = test_db();
+    let account = insert_test_account(&db);
+    let feed = insert_test_feed(&db, &account);
+    let other_feed = insert_test_feed(&db, &insert_test_account(&db));
+    let conn = db.writer();
+    let repo = SqliteArticleRepository::new(conn);
+    insert_mute_keyword(&db, "非表示", "title");
+    seed_unrelated_articles(conn, &feed);
+
+    for (id, feed_id, title, body, summary) in [
+        ("a", &feed, "序界ä語末", "", None),
+        ("b", &feed, "本文", "序界ä語末", None),
+        ("c", &feed, "要約", "   ", Some("序界ä語末")),
+        ("d", &feed, "序界Ä語末", "", None),
+        ("e", &feed, "非表示", "序界ä語末", None),
+        ("f", &other_feed, "序界ä語末", "", None),
+        ("g", &feed, "新型RARE%_\"\\NEEDLE新着", "", None),
+        ("h", &feed, "新型RAREXX\"\\NEEDLE新着", "", None),
+    ] {
+        conn.execute(
+            "INSERT INTO articles (id, feed_id, title, content_text, summary, published_at, fetched_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            params![id, feed_id.0, title, body, summary],
+        )
+        .unwrap();
+    }
+
+    let mute = search_mute_clause();
+    let baseline_sql = build_search_like_sql("a.id", &mute, false);
+    let mut baseline = conn.prepare(&baseline_sql).unwrap();
+    for (query, offset, expected) in [
+        ("rare%_\"\\needle", 0, vec!["g"]),
+        ("界ä語", 0, vec!["c", "b"]),
+        ("界ä語", 2, vec!["a"]),
+        ("界ä語", 3, vec![]),
+    ] {
+        let pagination = Pagination { limit: 2, offset };
+        let fts_query = build_fts_query(query).unwrap();
+        assert!(!search_fts_has_any(conn, &account, &fts_query, &mute).unwrap());
+        let original = baseline
+            .query_map(
+                params![account.0, escaped_like_pattern(query), 2, offset as i64],
+                |row| row.get::<_, String>(0),
+            )
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(original, expected, "query {query:?}, offset {offset}");
+        let articles = repo
+            .search(&account, query, &pagination)
+            .unwrap()
+            .into_iter()
+            .map(|article| article.id.0)
+            .collect::<Vec<_>>();
+        let list = repo
+            .search_list(&account, query, &pagination)
+            .unwrap()
+            .into_iter()
+            .map(|article| article.id.0)
+            .collect::<Vec<_>>();
+        assert_eq!(articles, original, "query {query:?}, offset {offset}");
+        assert_eq!(list, original, "query {query:?}, offset {offset}");
+    }
+}
+
+#[test]
+fn two_character_queries_and_small_accounts_do_not_need_the_trigram_table() {
+    let db = test_db();
+    let account = insert_test_account(&db);
+    let feed = insert_test_feed(&db, &account);
+    let small_account = insert_test_account(&db);
+    let small_feed = insert_test_feed(&db, &small_account);
+    let repo = SqliteArticleRepository::new(db.writer());
+    seed_unrelated_articles(db.writer(), &feed);
+    let article = make_article(&feed, "日本語の記事タイトル");
+    let small_article = make_article(&small_feed, "文中検索語の例");
+    let id = article.id.clone();
+    let small_id = small_article.id.clone();
+    repo.upsert(&[article, small_article]).unwrap();
+    db.writer()
+        .execute_batch("DROP TABLE articles_trigram")
+        .unwrap();
+
+    let results = repo
+        .search_list(&account, "記事", &Pagination::default())
+        .unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].id, id);
+    let results = repo
+        .search_list(&small_account, "検索語", &Pagination::default())
+        .unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].id, small_id);
 }
 
 #[test]
