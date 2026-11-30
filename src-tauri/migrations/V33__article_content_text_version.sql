@@ -5,6 +5,11 @@
 -- the derivation, so they are stamped as processed at version 1, the initial
 -- CONTENT_TEXT_VERSION stamped by the article write paths and the repair.
 -- Empty rows stay at 0 and are repaired (and stamped) once on a later startup.
+-- The stamp trusts stored text as current derivation output. An older
+-- derivation could join adjacent inline elements without a space where the
+-- current one emits one, so stamped text is not guaranteed current; such a
+-- row is re-derived when the sanitizer repair next reprocesses it, which
+-- remains the refresh path for stored text.
 ALTER TABLE articles ADD COLUMN content_text_version INTEGER NOT NULL DEFAULT 0;
 
 UPDATE articles

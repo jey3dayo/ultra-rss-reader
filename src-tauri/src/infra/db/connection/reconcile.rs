@@ -11,10 +11,20 @@ use super::{
 };
 
 impl DbManager {
-    pub(super) fn reconcile_startup_migration_cost(&self) -> DomainResult<()> {
+    pub(super) fn reconcile_startup_migration_cost(&self, migrated: bool) -> DomainResult<()> {
         let started_at = Instant::now();
         let repaired_article_sanitizer_rows = self.reconcile_article_sanitizer_version()?;
-        let repaired_article_content_rows = self.reconcile_article_content_text()?;
+        // A launch that applied migrations can start from a schema whose
+        // articles have no derived text at all (content_text arrives empty
+        // with V14). The FTS rebuild and the unread reconcile below read
+        // content_text, so on that launch the derivation must cover every
+        // pending row. The batch limit is for ordinary startups, where the
+        // pending set only holds rows the version gate has not stamped yet.
+        let repaired_article_content_rows = if migrated {
+            self.reconcile_article_content_text_with_limit(-1)?
+        } else {
+            self.reconcile_article_content_text()?
+        };
         let rebuilt_articles_fts = self.reconcile_articles_fts_contract()?;
         let repaired_feed_unread_count_rows = self.reconcile_feed_unread_counts()?;
         let elapsed_ms = started_at.elapsed().as_millis() as u64;
@@ -184,6 +194,12 @@ impl DbManager {
     }
 
     pub(super) fn reconcile_article_content_text(&self) -> DomainResult<usize> {
+        self.reconcile_article_content_text_with_limit(
+            STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT as i64,
+        )
+    }
+
+    fn reconcile_article_content_text_with_limit(&self, batch_limit: i64) -> DomainResult<usize> {
         let has_content_text_version: i32 = self.writer.query_row(
             "SELECT COUNT(*)
              FROM pragma_table_info('articles')
@@ -207,7 +223,7 @@ impl DbManager {
             .query_map(
                 rusqlite::params![
                     super::super::sqlite_article::CONTENT_TEXT_VERSION,
-                    STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT as i64
+                    batch_limit
                 ],
                 |row| {
                     Ok((

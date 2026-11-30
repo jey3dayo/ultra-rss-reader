@@ -50,13 +50,13 @@ impl DbManager {
             let reader = Connection::open(db_path)?;
             Self::apply_pragmas(&reader)?;
             let mut manager = Self { writer, reader };
-            Self::run_migrations_with_restore(
+            let migration = Self::run_migrations_with_restore(
                 &mut manager,
                 db_path,
                 &backup_file,
                 current_version,
             )?;
-            manager.reconcile_startup_migration_cost()?;
+            manager.reconcile_startup_migration_cost(migration.migrated())?;
             Ok(manager)
         } else {
             let reader = Connection::open(db_path)?;
@@ -67,7 +67,7 @@ impl DbManager {
                     if result.migrated() {
                         manager.refresh_query_statistics()?;
                     }
-                    manager.reconcile_startup_migration_cost()?;
+                    manager.reconcile_startup_migration_cost(result.migrated())?;
                     Ok(manager)
                 }
                 Err(e) => Err(DomainError::Migration(format!("Migration failed: {e}"))),
@@ -83,7 +83,7 @@ impl DbManager {
         db_path: &Path,
         backup_file: &Path,
         backup_version: i32,
-    ) -> DomainResult<()> {
+    ) -> DomainResult<super::migration::MigrationResult> {
         match super::migration::run_migrations(&mut manager.writer) {
             Ok(result) => {
                 if result.migrated() {
@@ -92,7 +92,7 @@ impl DbManager {
                         tracing::warn!("Failed to clean up old backups: {e}");
                     }
                 }
-                Ok(())
+                Ok(result)
             }
             Err(e) => {
                 tracing::error!("Migration failed: {e}");
@@ -146,8 +146,8 @@ impl DbManager {
         Self::apply_pragmas(&reader)?;
 
         let mut manager = Self { writer, reader };
-        let _result = super::migration::run_migrations(&mut manager.writer)?;
-        manager.reconcile_startup_migration_cost()?;
+        let result = super::migration::run_migrations(&mut manager.writer)?;
+        manager.reconcile_startup_migration_cost(result.migrated())?;
         Ok(manager)
     }
 
