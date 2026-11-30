@@ -307,14 +307,20 @@ impl TagRepository for SqliteTagRepository<'_> {
         &self,
         account_id: Option<&AccountId>,
     ) -> DomainResult<Vec<(TagId, usize)>> {
-        let mut stmt = self.conn.prepare(
+        let mute_filter = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
+            "AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
+        } else {
+            ""
+        };
+        let sql = format!(
             "SELECT at.tag_id, COUNT(*) FROM article_tags at \
              JOIN articles a ON at.article_id = a.id \
              JOIN feeds f ON a.feed_id = f.id \
              WHERE (?1 IS NULL OR f.account_id = ?1) \
-               AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id) \
-             GROUP BY at.tag_id",
-        )?;
+               {mute_filter} \
+             GROUP BY at.tag_id"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let account_id_param = account_id.map(|aid| aid.0.as_str());
         let counts = stmt
             .query_map(params![account_id_param], |row| {

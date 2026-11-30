@@ -7,8 +7,11 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
         &self,
         account_id: &AccountId,
     ) -> DomainResult<Vec<FeedArticleSummary>> {
-        let article_visible_clause =
-            "a.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)";
+        let article_visible_clause = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
+            "a.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
+        } else {
+            "a.id IS NOT NULL"
+        };
 
         // Recent activity window is bounded on both sides so future-dated rows
         // (feeds that publish with pubDates ahead of "now") never inflate the
