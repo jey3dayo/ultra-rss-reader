@@ -15,6 +15,25 @@ impl<'a> SqliteLocalAccountSyncSettingsRepository<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
     }
+
+    pub fn invalidate_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+    ) -> DomainResult<()> {
+        self.conn.execute(
+            "UPDATE local_account_sync_settings SET last_export_snapshot = NULL
+             WHERE account_id = ?1 AND sync_folder_path = ?2
+               AND sync_account_id = ?3 AND device_id = ?4",
+            params![
+                account_id.0,
+                settings.sync_folder_path,
+                settings.sync_account_id.0,
+                settings.device_id.0,
+            ],
+        )?;
+        Ok(())
+    }
 }
 
 fn validate_settings(settings: &LocalAccountSyncSettings) -> DomainResult<()> {

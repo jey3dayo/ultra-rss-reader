@@ -1,9 +1,9 @@
 use chrono::{DateTime, Utc};
 
 use crate::domain::local_account_sync::{
-    generate_local_sync_article_key, LocalAccountSyncOperation, LocalSyncAccountId,
-    LocalSyncAction, LocalSyncArticleKey, LocalSyncDeviceId, LocalSyncEntityKey,
-    LocalSyncEntryIdentity, LocalSyncOperationId,
+    generate_local_sync_article_key, merge_local_account_sync_operations,
+    LocalAccountSyncOperation, LocalSyncAccountId, LocalSyncAction, LocalSyncArticleKey,
+    LocalSyncDeviceId, LocalSyncEntityKey, LocalSyncEntryIdentity, LocalSyncOperationId,
 };
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
@@ -780,6 +780,60 @@ fn export_if_changed_writes_once_then_skips_when_state_is_unchanged() {
     let load_report_after_second =
         crate::infra::local_account_sync_files::load_local_sync_operation_dir(dir.path()).unwrap();
     assert_eq!(load_report_after_second.operations.len(), 4);
+}
+
+#[test]
+fn auto_export_rebuilds_recreated_folder_at_the_same_path_even_after_partial_failure() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let temp = tempfile::tempdir().unwrap();
+    let destination = temp.path().join("sync");
+    let settings = seeded_settings(&destination.to_string_lossy(), &account_id);
+    SqliteLocalAccountSyncSettingsRepository::new(db.writer())
+        .save(&settings)
+        .unwrap();
+    export_local_account_sync_folder(&db, &account_id, &settings).unwrap();
+    let initial = load_local_sync_operation_dir(&destination)
+        .unwrap()
+        .operations;
+
+    std::fs::rename(&destination, temp.path().join("old-sync")).unwrap();
+    std::fs::create_dir_all(destination.join("ops").join(&settings.device_id.0)).unwrap();
+
+    let error = export_changed_operations(&db, &account_id, &settings, |path, op, sequence| {
+        if sequence == 2 {
+            return Err(crate::domain::error::DomainError::Persistence(
+                "forced write failure".into(),
+            ));
+        }
+        write_local_sync_operation_file(path, op, sequence)
+    })
+    .expect_err("the second file of the full export must fail");
+    assert!(error.to_string().contains("forced write failure"));
+    assert_eq!(
+        load_local_sync_operation_dir(&destination)
+            .unwrap()
+            .operations
+            .len(),
+        1
+    );
+
+    let report = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("retry must finish a full export even after writing one file");
+    assert_eq!(report.operations_written, initial.len());
+    let recreated = load_local_sync_operation_dir(&destination)
+        .unwrap()
+        .operations;
+    assert_eq!(
+        merge_local_account_sync_operations(recreated).projection,
+        merge_local_account_sync_operations(initial).projection,
+    );
+    assert_eq!(
+        export_local_account_sync_folder_if_changed(&db, &account_id, &settings).unwrap(),
+        None,
+    );
 }
 
 #[test]

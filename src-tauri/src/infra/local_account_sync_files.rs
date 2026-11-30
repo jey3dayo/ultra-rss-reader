@@ -57,11 +57,7 @@ pub fn local_sync_operation_path(
     device_id: &LocalSyncDeviceId,
     sequence: u64,
 ) -> DomainResult<PathBuf> {
-    let device_dir = validated_device_dir_name(device_id)?;
-    Ok(account_root
-        .join("ops")
-        .join(device_dir)
-        .join(format!("{sequence:08}.json")))
+    Ok(device_operation_directory(account_root, device_id)?.join(format!("{sequence:08}.json")))
 }
 
 pub fn write_local_sync_operation_file(
@@ -78,48 +74,80 @@ pub fn next_local_sync_operation_sequence(
     account_root: &Path,
     device_id: &LocalSyncDeviceId,
 ) -> DomainResult<u64> {
-    let operation_dir = local_sync_operation_path(account_root, device_id, 1)?
-        .parent()
-        .ok_or_else(|| {
-            DomainError::Persistence("Cannot determine local sync operation directory".to_string())
-        })?
-        .to_path_buf();
+    let mut max_sequence = 0_u64;
+    for entry in device_operation_entries(account_root, device_id)? {
+        if let Some(sequence) = operation_sequence(&entry?.path()) {
+            max_sequence = max_sequence.max(sequence);
+        }
+    }
+    Ok(max_sequence.saturating_add(1))
+}
+
+pub fn has_local_sync_operation_files(
+    account_root: &Path,
+    device_id: &LocalSyncDeviceId,
+) -> DomainResult<bool> {
+    for entry in device_operation_entries(account_root, device_id)? {
+        let entry = entry?;
+        if operation_sequence(&entry.path()).is_some()
+            && entry
+                .file_type()
+                .map_err(|error| {
+                    DomainError::Persistence(format!(
+                        "Failed to inspect local sync operation file: {error}"
+                    ))
+                })?
+                .is_file()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn device_operation_directory(
+    account_root: &Path,
+    device_id: &LocalSyncDeviceId,
+) -> DomainResult<PathBuf> {
+    Ok(account_root
+        .join("ops")
+        .join(validated_device_dir_name(device_id)?))
+}
+
+fn device_operation_entries(
+    account_root: &Path,
+    device_id: &LocalSyncDeviceId,
+) -> DomainResult<impl Iterator<Item = DomainResult<fs::DirEntry>>> {
+    let operation_dir = device_operation_directory(account_root, device_id)?;
     let ops_dir = operation_dir.parent().ok_or_else(|| {
         DomainError::Persistence("Cannot determine local sync operations directory".to_string())
     })?;
     ensure_local_sync_directory_is_not_symlink(ops_dir)?;
     ensure_local_sync_directory_is_not_symlink(&operation_dir)?;
-    if !operation_dir.exists() {
-        return Ok(1);
-    }
-
-    let mut max_sequence = 0_u64;
-    for entry in fs::read_dir(&operation_dir).map_err(|error| {
-        DomainError::Persistence(format!(
-            "Failed to read local sync operation directory {}: {error}",
-            redacted_sync_path_label(&operation_dir)
-        ))
-    })? {
-        let entry = entry.map_err(|error| {
+    let entries = match fs::read_dir(&operation_dir) {
+        Ok(entries) => Some(entries),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => {
+            return Err(DomainError::Persistence(format!(
+                "Failed to read local sync operation directory {}: {error}",
+                redacted_sync_path_label(&operation_dir)
+            )))
+        }
+    };
+    Ok(entries.into_iter().flatten().map(|entry| {
+        entry.map_err(|error| {
             DomainError::Persistence(format!(
                 "Failed to read local sync operation directory entry: {error}"
             ))
-        })?;
-        let path = entry.path();
-        if path.extension().and_then(|value| value.to_str()) != Some("json") {
-            continue;
-        }
-        let Some(sequence) = path
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .and_then(|stem| stem.parse::<u64>().ok())
-        else {
-            continue;
-        };
-        max_sequence = max_sequence.max(sequence);
-    }
+        })
+    }))
+}
 
-    Ok(max_sequence.saturating_add(1))
+fn operation_sequence(path: &Path) -> Option<u64> {
+    if path.extension().and_then(|value| value.to_str()) != Some("json") {
+        return None;
+    }
+    path.file_stem()?.to_str()?.parse().ok()
 }
 
 pub fn write_local_sync_operation_file_at(

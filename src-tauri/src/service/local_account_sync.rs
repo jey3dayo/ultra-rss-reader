@@ -16,8 +16,8 @@ use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
 use crate::infra::local_account_sync_files::{
-    load_local_sync_operation_dir, next_local_sync_operation_sequence,
-    write_local_sync_operation_file,
+    has_local_sync_operation_files, load_local_sync_operation_dir,
+    next_local_sync_operation_sequence, write_local_sync_operation_file,
 };
 use crate::repository::local_account_sync_settings::{
     LocalAccountSyncSettings, LocalAccountSyncSettingsRepository,
@@ -89,6 +89,7 @@ pub fn export_local_account_sync_folder(
     account_id: &AccountId,
     settings: &LocalAccountSyncSettings,
 ) -> DomainResult<LocalAccountSyncExportReport> {
+    load_usable_export_snapshot(db, account_id, settings)?;
     let operations = build_current_state_operations(
         db,
         account_id,
@@ -128,8 +129,7 @@ fn export_changed_operations(
     )?;
     let entries = snapshot_entries(&operations);
     let snapshot = encode_snapshot(&entries);
-    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.reader());
-    let previous = settings_repo.load_export_snapshot(account_id, settings)?;
+    let previous = load_usable_export_snapshot(db, account_id, settings)?;
     if previous.as_deref() == Some(snapshot.as_str()) {
         return Ok(None);
     }
@@ -148,6 +148,28 @@ fn export_changed_operations(
         write_operation,
     )?;
     Ok((previous.is_none() || report.operations_written > 0).then_some(report))
+}
+
+fn load_usable_export_snapshot(
+    db: &DbManager,
+    account_id: &AccountId,
+    settings: &LocalAccountSyncSettings,
+) -> DomainResult<Option<String>> {
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    let previous = settings_repo.load_export_snapshot(account_id, settings)?;
+    if previous
+        .as_ref()
+        .is_some_and(|snapshot| !snapshot.is_empty())
+        && !has_local_sync_operation_files(
+            Path::new(&settings.sync_folder_path),
+            &settings.device_id,
+        )?
+    {
+        // A retry must rebuild the history even if the failed attempt wrote some files.
+        settings_repo.invalidate_export_snapshot(account_id, settings)?;
+        return Ok(None);
+    }
+    Ok(previous)
 }
 
 fn write_export_snapshot<'a>(
