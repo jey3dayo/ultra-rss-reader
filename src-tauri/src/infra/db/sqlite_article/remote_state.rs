@@ -4,7 +4,7 @@ use rusqlite::params;
 
 use super::SqliteArticleRepository;
 use crate::domain::error::DomainResult;
-use crate::domain::provider::GREADER_FEED_ID_PREFIX;
+use crate::domain::provider::{greader_entry_key, GREADER_FEED_ID_PREFIX};
 use crate::domain::types::AccountId;
 use crate::repository::article::ArticleRemoteStateRepository;
 
@@ -22,12 +22,16 @@ impl ArticleRemoteStateRepository for SqliteArticleRepository<'_> {
             read_remote_ids.iter().map(String::as_str).collect();
         let starred_remote_id_set: HashSet<&str> =
             starred_remote_ids.iter().map(String::as_str).collect();
-        let pending_read_remote_id_set: HashSet<&str> =
-            pending_read_remote_ids.iter().map(String::as_str).collect();
-        let pending_starred_remote_id_set: HashSet<&str> = pending_starred_remote_ids
+        let pending_read_keys: HashSet<_> = pending_read_remote_ids
             .iter()
-            .map(String::as_str)
+            .map(|id| greader_entry_key(id))
             .collect();
+        let pending_starred_keys: HashSet<_> = pending_starred_remote_ids
+            .iter()
+            .map(|id| greader_entry_key(id))
+            .collect();
+        let has_pending_protection =
+            !(pending_read_keys.is_empty() && pending_starred_keys.is_empty());
 
         // Get all articles with remote_id in this account (via feed -> account join)
         let mut stmt = tx.prepare(&format!(
@@ -54,12 +58,13 @@ impl ArticleRemoteStateRepository for SqliteArticleRepository<'_> {
 
         for (article_id, remote_id, current_read, current_starred) in &rows {
             let remote_id = remote_id.as_str();
-            let is_read = if pending_read_remote_id_set.contains(remote_id) {
+            let entry_key = has_pending_protection.then(|| greader_entry_key(remote_id));
+            let is_read = if entry_key.is_some_and(|key| pending_read_keys.contains(&key)) {
                 *current_read
             } else {
                 read_remote_id_set.contains(remote_id)
             };
-            let is_starred = if pending_starred_remote_id_set.contains(remote_id) {
+            let is_starred = if entry_key.is_some_and(|key| pending_starred_keys.contains(&key)) {
                 *current_starred
             } else {
                 starred_remote_id_set.contains(remote_id)

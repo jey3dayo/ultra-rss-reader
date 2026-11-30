@@ -10,7 +10,7 @@ use tracing::{info, warn};
 use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
 use crate::domain::account::Account;
 use crate::domain::feed::Feed;
-use crate::domain::provider::Mutation;
+use crate::domain::provider::{greader_entry_key, Mutation};
 use crate::infra::db::connection::DbManager;
 use crate::infra::provider::greader::{GReaderProvider, EDIT_TAG_BATCH_SIZE};
 use crate::infra::provider::local::LocalProvider;
@@ -300,7 +300,7 @@ fn retain_latest_pending_greader_mutations(
             PendingMutationAxis::ReadState => &mut read_entries,
             PendingMutationAxis::StarState => &mut starred_entries,
         };
-        let is_latest = entries.insert(GReaderProvider::edit_tag_entry_key(&pm.remote_entry_id));
+        let is_latest = entries.insert(greader_entry_key(&pm.remote_entry_id));
         if !is_latest {
             superseded_ids.push(*id);
         }

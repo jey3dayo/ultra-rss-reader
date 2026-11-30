@@ -6,7 +6,7 @@ use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::article::Article;
 use crate::domain::feed::Feed;
-use crate::domain::provider::{RemoteEntry, SyncCursor};
+use crate::domain::provider::{greader_entry_key, RemoteEntry, SyncCursor};
 use crate::domain::types::FeedId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_article::mark_muted_unread_as_read_for_feed_with_conn;
@@ -298,9 +298,10 @@ async fn reconcile_greader_unread_state_for_feed(
     let (mut pending_read_remote_ids, _pending_starred_remote_ids) =
         super::pending_remote_ids_by_axis(db_guard.reader(), &account.id)?;
     pending_read_remote_ids.extend(extra_protected_read_ids.iter().cloned());
-    pending_read_remote_ids.sort();
-    pending_read_remote_ids.dedup();
-    let pending_remote_ids: HashSet<String> = pending_read_remote_ids.into_iter().collect();
+    let pending_read_keys: HashSet<_> = pending_read_remote_ids
+        .iter()
+        .map(|id| greader_entry_key(id))
+        .collect();
 
     // Pending-mutation protection is re-read inside the same lock as the
     // is_read UPDATE below (see .claude/rules/remote-state-reconciliation.md):
@@ -341,7 +342,9 @@ async fn reconcile_greader_unread_state_for_feed(
             .map_err(crate::domain::error::DomainError::from)
             .map_err(AppError::from)?;
         for (article_id, remote_id) in rows {
-            if pending_remote_ids.contains(&remote_id) {
+            if !pending_read_keys.is_empty()
+                && pending_read_keys.contains(&greader_entry_key(&remote_id))
+            {
                 continue;
             }
             update_stmt

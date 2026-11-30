@@ -399,3 +399,89 @@ async fn legacy_pending_mutations_retry_only_the_latest_state() {
         .unwrap()
         .is_empty());
 }
+
+#[tokio::test]
+async fn failed_pending_mutation_protects_alias_during_remote_pull() {
+    let mut server = mockito::Server::new_async().await;
+    let provider = mock_authenticated_provider(&mut server).await;
+    let db = test_db();
+    let (account, feed) = insert_account_and_feed(&db, &server.url());
+    let alias = "tag:google.com,2005:reader/item/000000000000000a";
+    seed_pending_mutations(
+        &db,
+        &account,
+        &feed,
+        &[
+            (PendingMutationType::MarkUnread, "10"),
+            (PendingMutationType::Unstar, "10"),
+            (PendingMutationType::MarkRead, alias),
+            (PendingMutationType::Star, alias),
+        ],
+    );
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "UPDATE articles SET is_read = 1, is_starred = 1 WHERE id = 'article-10'",
+            [],
+        )
+        .unwrap();
+
+    let failed_edits = server
+        .mock("POST", EDIT_TAG_PATH)
+        .with_status(500)
+        .expect(2)
+        .create_async()
+        .await;
+    for tag in ["read", "starred"] {
+        server
+            .mock("GET", "/api/greader.php/reader/api/0/stream/items/ids")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "s".into(),
+                format!("user/-/state/com.google/{tag}"),
+            ))
+            .with_body(r#"{"itemRefs":[]}"#)
+            .create_async()
+            .await;
+    }
+
+    push_pending_greader_mutations(&db, &provider, &account, &mut Vec::new())
+        .await
+        .expect("provider failures should leave the latest mutations queued");
+    failed_edits.assert_async().await;
+    let queued = load_pending_mutations_for_account(&db, &account.id).unwrap();
+    assert_eq!(queued.len(), 2);
+    assert!(queued
+        .iter()
+        .all(|mutation| mutation.remote_entry_id == alias));
+
+    let remote_state = provider
+        .pull_state()
+        .await
+        .expect("stale state pull should succeed");
+    apply_remote_state_with_protection(
+        &db,
+        &account.id,
+        &remote_state.read_ids,
+        &remote_state.starred_ids,
+        &[],
+        &[],
+    )
+    .expect("stale state should reconcile while pending mutations are protected");
+
+    let states = db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row(
+            "SELECT is_read, is_starred FROM articles WHERE id = 'article-10'",
+            [],
+            |row| Ok((row.get::<_, bool>(0)?, row.get::<_, bool>(1)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        states,
+        (true, true),
+        "the pending local state must survive the pull"
+    );
+}
