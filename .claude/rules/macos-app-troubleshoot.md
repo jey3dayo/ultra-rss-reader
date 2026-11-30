@@ -7,14 +7,14 @@ paths:
 
 ## 対象
 
-`pnpm tauri build` で生成した `.app` が macOS で開けない場合の対処。
-`pnpm tauri dev` では不要。リリースビルドは CI 署名で対応。
+`pnpm tauri build` で生成したローカル `.app` や、GitHub Releases から取得した `.app` が macOS で開けない場合の対処。
+`pnpm tauri dev` では不要。なお現行の macOS リリースビルドは Developer ID なしの ad-hoc 署名のため、ダウンロードしたリリース版でも Gatekeeper の隔離属性除去が必要になる。
 
 ## 症状と対処
 
 ### 「壊れているため開けません」と表示される場合
 
-署名が壊れている・存在しない場合、アドホック再署名を行う:
+署名が破損している、または未署名の場合はアドホック再署名を行う:
 
 ```bash
 codesign --force --deep --sign - "/Applications/Ultra RSS Reader.app"

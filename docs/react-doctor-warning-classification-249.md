@@ -1,11 +1,11 @@
 ---
-type: reference
+type: record
 title: React Doctor 未 triage warning の分類（exhaustive-deps / no-adjust-state-on-prop-change）
 description: Issue #249 の未 triage 53 件のうち、exhaustive-deps 18 件と no-adjust-state-on-prop-change 16 件の証拠と判定を記録する。
 resource: urn:ultra-rss-reader:docs:react-doctor-warning-classification-249
-tags: [category/quality, audience/developer, tool/react-doctor]
+tags: [category/quality, audience/agent, audience/developer, tool/react-doctor, status/historical]
 timestamp: 2026-09-10
-audience: developer
+audience: agent, developer
 owner: project-maintainers
 ---
 
@@ -49,7 +49,7 @@ const feeds = feedsQuery.data ?? [];
 `data` が定義済みの間は TanStack Query のキャッシュ参照がそのまま渡り、下流の `useMemo` は正しく
 memo として働く。`data` が `undefined` の間だけ `?? []` が毎 render 新しい空配列を作る。
 
-#### `data === undefined` は「データ到着前の短い窓」ではない
+#### `data === undefined` は「データ到着前の短い期間」ではない
 
 2 つの経路で恒久化する。
 
@@ -71,10 +71,10 @@ memo として働く。`data` が `undefined` の間だけ `?? []` が毎 render
   → **`:61` は accepted-risk**
 
 初稿は 2 件とも must-fix としていた。「両方とも expansion hook へ渡る」ところで止め、どちらが
-どの effect に届くかを見ていなかった。independent review（PR #296 の Codex 指摘）で訂正した。
+どの effect に届くかを見ていなかった。独立レビュー（PR #296 の Codex 指摘）で訂正した。
 
-永続化 effect が呼ぶ `setStoredSidebarExpandedFolders` は
-`setStoredSidebarExpandedFolders(...)` を呼び、この関数は
+永続化 effect が呼ぶ `setStoredSidebarExpandedFolders` は、
+内部で次の処理を実行する。
 
 - localStorage を read し
 - prune し
@@ -110,10 +110,10 @@ localStorage の read + parse + write が走り続ける。これは shape で�
 `notifyOnChangeProps` を上書きしていない。`useRecentArticles` はさらに
 `use-articles.ts:286` で毎 render `{ ...queryResult, data }` を作る。
 `use-command-palette-data.ts:301-311` の依存には query object 自体が入っているので、
-`?? []` を潰しても履歴 memo は `data` が定義済みでも毎 render 再評価される。
+`?? []` を解消しても履歴 memo は `data` が定義済みでも毎 render 再評価される。
 （公式: <https://tanstack.com/query/latest/docs/framework/react/guides/render-optimizations#referential-identity>）
 
-**2. 素朴な `?? EMPTY` 置換は #295 を再導入する。** `undefined` を `[]` に潰すと、
+**2. 素朴な `?? EMPTY` 置換は #295 を再導入する。** `undefined` を `[]` に変換すると、
 `data !== undefined` で「取得できたか」を判定している箇所が壊れる。まさにその判定の誤りが
 コマンドパレット履歴の全消去（#295、`032fd1a65` で修正）だった。
 
@@ -328,14 +328,14 @@ inline record を置く。
 
 inline record を置くと full scan の件数が動くので、`reactDoctorBaselines.full` の再 pin と
 `classifiedWarningFamilies` への追加が同時に要る。**再 pin は feature branch から行わない**
-（`scanSha` は main から到達可能でなければならない）。手順は #260 の 3 群と同じで、修正を land
+（`scanSha` は main から到達可能でなければならない）。手順は #260 の 3 群と同じで、修正をマージ
 してから main で測り直す。
 
 ## 判定を誤った経緯
 
 初稿の 3 件の判定が独立レビューで棄却された。3 件とも同じ形の誤りである。
 
-**1 つの経路を確認して、家族全体に一般化した。** §A では `use-command-palette-data.ts:297` の
+**1 つの経路を確認して、ファミリー全体に一般化した。** §A では `use-command-palette-data.ts:297` の
 localStorage 書き込みが内容比較で止まることを確認し、そこから「13 件に観測可能な副作用コストは
 無い」と書いた。実際には sidebar 側に無条件書き込みの経路があり、確認していなかった。
 
@@ -343,7 +343,7 @@ localStorage 書き込みが内容比較で止まることを確認し、そこ�
 「remedy が成立しない」「消費側の契約が無い」を、対象コードを読まずに family の形から推定した。
 
 この誤りは #260 の 14 件の pass でも起きており（分類案 14 件中 12 件が棄却）、同じ日に 4 回
-繰り返している。4 回目は本記録の訂正版で踏んだ——`feedList` と `folderList` が「どちらも
+繰り返している。4 回目は本記録の訂正版で同じ誤りを繰り返した——`feedList` と `folderList` が「どちらも
 expansion hook へ渡る」ところで止め、**どちらがどの effect に届くか**を見ずに 2 件とも must-fix
 とした。実際には片方は早期 return する effect にしか届かない。
 
@@ -359,4 +359,4 @@ expansion hook へ渡る」ところで止め、**どちらがどの effect に�
   さらに削除中の pending 契約を壊す
 
 **「remedy が成立しない」と同じくらい、「remedy が効く」も検証を要する主張である。** 前者だけを
-疑う癖がついていた。
+疑う傾向があった。

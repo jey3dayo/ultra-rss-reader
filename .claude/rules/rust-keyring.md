@@ -7,7 +7,7 @@ paths:
 
 ## 制約
 
-- パスワード・トークンなどの認証情報は SQLite に保存せず、OS keyring (`infra/keyring_store/`) を使う
+- パスワード・トークンなどの認証情報は SQLite に保存せず、OS keyring（`infra/keyring_store/`）を使う
 - keyring 操作は `keyring_store::set_password` / `get_password` / `delete_password` を経由する
 - keyring 保存は DB 保存より先に行う（fail fast: keyring が使えない環境で不整合を防ぐ）
 - アカウント削除時は keyring エントリも削除する（`delete_password` は NotFound を無視する）
@@ -15,15 +15,15 @@ paths:
 
 ## Dev モード（Keychain バイパス）
 
-環境変数 `DEV_CREDENTIALS=1`（`.env` で dotenvx 管理）がセットされている場合、OS Keychain の代わりに `~/.local/share/ultra-rss-reader/dev-credentials.json` にファイルベースで保存する。
+環境変数 `DEV_CREDENTIALS=1`（エイリアス: `ULTRA_RSS_DEV_CREDENTIALS`）がセットされている場合、開発ビルドでは OS Keychain の代わりにファイルベースの dev ストア（`infra/keyring_store/dev_store_path.rs` が解決する OS 別のデータディレクトリ配下の `dev-credentials.json`）へ保存する。
 
-- `mise run app:dev` は `dotenvx run --` 経由で起動するため自動的に有効
-- `mise run app:dev:signed` や `mise run app:build` では無効（本番同等の Keychain を使用）
+- `mise run app:dev` は `mise.toml` で `DEV_CREDENTIALS=1` を設定するため自動的に有効
+- `mise run app:dev:native-keyring`、`mise run app:dev:signed`、および本番ビルド（`mise run app:build`）では無効（設定で選択されたストレージモードを使用）
 - dev credentials ファイルはリポジトリ外に保存されるため `.gitignore` 不要
 
 ## ローカルファイルモード
 
-設定で「ローカルファイル」を選ぶと、FreshRSS パスワードと Cloudflare Access 資格情報は OS keyring でなくアプリデータフォルダの `credentials.json` に平文で保存される（Unix では 0600）。既定は OS keyring のまま。選択状態は `credential-storage.json` のマーカーで保持する（`infra/keyring_store/storage_mode.rs`）。
+設定で「ローカルファイル」を選ぶと、FreshRSS パスワードと Cloudflare Access 資格情報は OS keyring ではなくアプリのデータフォルダ内の `credentials.json` に平文で保存される（Unix では 0600）。既定は OS keyring のまま。選択状態は `credential-storage.json` のマーカーで保持する（`infra/keyring_store/storage_mode.rs`）。
 
 ## 根拠
 

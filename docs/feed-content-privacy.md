@@ -5,7 +5,7 @@ description: Source of truth for remote article content privacy expectations and
 resource: urn:ultra-rss-reader:docs:feed-content-privacy
 tags:
   [category/security, audience/developer, audience/maintainer, layer/runtime]
-timestamp: 2026-07-05
+timestamp: 2026-11-30
 audience: developer, maintainer
 owner: project-maintainers
 ---
@@ -19,9 +19,9 @@ This document is the source of truth for how Ultra RSS Reader treats remote arti
 Ultra RSS Reader is currently compatibility-first for feed content.
 
 - The reader renders Rust-sanitized article HTML only.
-- App scripts remain locked to `'self'`.
+- App scripts and main-webview frames remain locked to `'self'` (`script-src 'self'`, `frame-src 'self'`).
 - Remote `http:` / `https:` images are allowed so normal article bodies and thumbnails can render.
-- Remote `http:` / `https:` frames are allowed because Web Preview is an explicit embedded-browser feature.
+- Web Preview loads publisher pages in a dedicated native child WebView rather than allowing remote iframes inside the main reader webview.
 - The local app database is not encrypted by Ultra RSS Reader at rest in this release.
 - Support/debug copy must not include a stable app or environment fingerprint by default.
 - The app ships no outbound product analytics and no app-action telemetry. It does ship one narrowly scoped outbound crash-reporting path: Sentry error monitoring, described under [Remote Error Monitoring](#remote-error-monitoring).
@@ -38,7 +38,7 @@ This means the app does not currently promise that opening an article avoids all
 
 The current priority is preserving article readability and preview compatibility across supported providers.
 
-Blanket blocking of remote images or frames would currently risk:
+Blanket blocking of remote images or Web Preview navigation would currently risk:
 
 - broken article bodies that depend on inline remote media
 - missing thumbnails and feed imagery
@@ -1052,8 +1052,9 @@ preserving the compatibility-first threat-model decision recorded in
 ### Open A Focused Follow-Up
 
 Issue #33 keeps the default policy compatibility-first: reader remote images and
-Web Preview frames remain allowed by default, app scripts remain locked to
-`script-src 'self'`, and reader mode must not be described as offline,
+Web Preview navigation in the native child WebView remain allowed by default, app
+scripts and main-webview frames remain locked to `script-src 'self'` and
+`frame-src 'self'`, and reader mode must not be described as offline,
 tracker-free, or private browsing. Open a new focused issue instead of deciding
 inside an implementation when any of these are true:
 

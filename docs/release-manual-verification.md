@@ -712,7 +712,7 @@ Confirm:
 
 ### 8. Log and Recovery Sanity Check
 
-From the packaged build, use the in-app log-directory flow or `get_log_dir`.
+From the packaged build, use the in-app log-directory flow (`open_log_dir`).
 
 Confirm:
 

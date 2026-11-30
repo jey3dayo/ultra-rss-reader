@@ -27,11 +27,11 @@
 
 ## Why Ultra RSS Reader?
 
-- Local-first, no account required — All articles live in an embedded SQLite database on your machine. Full-text search (FTS5) works offline across everything you have ever fetched.
-- First-class FreshRSS sync — Connect a FreshRSS server via the Google Reader API. Read status and stars sync bidirectionally, with pending local changes protected from being overwritten by stale remote state.
-- Credentials in the OS keyring by default — FreshRSS passwords and tokens, plus optional Cloudflare Access Service Token credentials, go to Keychain / Credential Manager / Secret Service, never into the database. An optional local-file mode stores them unencrypted in the app data directory instead.
-- Keyboard-driven — `j`/`k` navigation, single-key actions, a `⌘K` command palette that jumps straight to any feed, and fully customizable bindings.
-- Read the real page without leaving — Web Preview embeds the publisher page inside the reading flow with dedicated browser controls.
+- **Local-first, no account required** — All articles live in an embedded SQLite database on your machine. Full-text search (FTS5) works offline across everything you have ever fetched.
+- **First-class FreshRSS sync** — Connect a FreshRSS server via the Google Reader API. Read status and stars sync bidirectionally, with pending local changes protected from being overwritten by stale remote state.
+- **Credentials in the OS keyring by default** — FreshRSS passwords and tokens, plus optional Cloudflare Access Service Token credentials, go to Keychain / Credential Manager / Secret Service, never into the database. An optional local-file mode stores them unencrypted in the app data directory instead.
+- **Keyboard-driven** — `j`/`k` navigation, single-key actions, a `⌘K` command palette that jumps straight to any feed, and customizable bindings.
+- **Read the real page without leaving** — Web Preview embeds the publisher page inside the reading flow with dedicated browser controls.
 
 ## How it compares
 
@@ -66,13 +66,13 @@ To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - 🌐 **Web Preview** — Embedded publisher pages with dedicated browser controls
 - 🧹 **Subscription review** — A subscriptions index workspace that flags stale feeds and fetch errors, and helps you exclude feeds from review or unsubscribe
 - 📥 **OPML** — Import and export feed lists
-- 🎨 **Theming** — Light/dark with system detection, OKLch color tokens
+- 🎨 **Theming** — Light/dark with system detection, OKLCH color tokens
 - 🇯🇵 **Japanese localization** — In-app copy carefully tuned, not machine-translated
 - 🔐 **Secure by default** — HTML sanitized in Rust before rendering; credentials never touch SQLite
 
 ## Keyboard Shortcuts
 
-All bindings are customizable in Settings. Defaults:
+Most bindings are customizable in Settings (except `⌘,` / `Ctrl+,`). Defaults (use `Ctrl` instead of `⌘` on Windows):
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
@@ -84,7 +84,8 @@ All bindings are customizable in Settings. Defaults:
 | `⌘1` / `⌘2` / `⌘3` | Unread / All / Starred | `u` | Focus sidebar |
 | `⌘K` | Command palette | `⌘\` | Toggle sidebar |
 | `Esc` | Close / clear | `⌘,` | Settings |
-| `i` | Subscriptions index | | |
+| `i` | Subscriptions index | `r` | Reload Web Preview |
+| `?` | Keyboard shortcuts help | | |
 
 ## Tech Stack
 

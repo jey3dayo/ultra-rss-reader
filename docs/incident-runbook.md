@@ -10,7 +10,7 @@ tags:
     audience/maintainer,
     environment/local,
   ]
-timestamp: 2026-07-04
+timestamp: 2026-11-30
 audience: developer, maintainer
 owner: project-maintainers
 ---
@@ -39,7 +39,7 @@ Use this page when the app is already failing and you need the fastest path to t
 ### Release Logs
 
 - Packaged builds write file logs.
-- Use the in-app "Open log directory" flow or `get_log_dir`.
+- Use the in-app "Open log directory" flow (`open_log_dir`).
 - `open_log_dir` opens the native folder picker and intentionally does not expose the resolved filesystem path to the webview.
 - Packaged release log timestamps use local time (`TimezoneStrategy::UseLocal`). When escalating logs across timezones, record the OS timezone, UTC offset, and whether the excerpt crosses a DST boundary instead of converting timestamps in place.
 - Treat release log filenames as retention/rotation labels, not as the canonical event timezone. Use the log line timestamp plus the recorded OS timezone context for support correlation.
@@ -141,7 +141,7 @@ Platform permission denied copy contract:
 
 #### Schema Bump Release Regression
 
-When a release that includes a schema bump (`LATEST_VERSION` change in `migration.rs`) causes a critical regression, prefer fix-forward as the primary recovery path. Because `migration.rs` blocks downgrade startup with the error `"Database schema version {from_version} is newer than this application supports (v{LATEST_VERSION}). Downgrade startup is blocked to avoid data loss. Install a newer application version or restore a compatible backup."`, reinstalling an older binary against the already-migrated database will not start the app. Downgrade is a last resort, not the standard response.
+When a release that includes a schema bump (`LATEST_VERSION` change in `src-tauri/src/infra/db/migration/mod.rs`) causes a critical regression, prefer fix-forward as the primary recovery path. Because `src-tauri/src/infra/db/migration/mod.rs` blocks downgrade startup with the error `"Database schema version {from_version} is newer than this application supports (v{LATEST_VERSION}). Downgrade startup is blocked to avoid data loss. Install a newer application version or restore a compatible backup."`, reinstalling an older binary against the already-migrated database will not start the app. Downgrade is a last resort, not the standard response.
 
 Fix-forward (preferred): Release a corrected version that supports the bumped schema. Users with the migrated database can install it without any data loss or restore step.
 
@@ -160,7 +160,7 @@ Steps:
 2. Locate the newest pre-migration backup in the `backups/` directory whose schema version matches the previous release. The downgrade block error message reports the app's supported version as `(v{LATEST_VERSION})`; that value is the `N` in the backup filename's `_v<N>_` segment.
 3. Download the previous release installer from GitHub Releases and reinstall. Do not launch the app yet.
 4. With the app closed, preserve the current live `.db` and any matching `-wal` / `-shm` sidecars by copying them to a safe location before overwriting anything. This preserves the migrated database if you need to return to fix-forward later or if the restore fails.
-5. Copy the backup `.db` file over the live database file at the app data root. If the backup set includes `-wal` / `-shm` sidecars, copy those too. If the backup set does not include `-wal` / `-shm` sidecars, delete the live `-wal` / `-shm` files if they exist; leaving stale sidecars from a newer schema against a restored older database will cause startup errors. See `manual_restore_instruction()` in `backup.rs` for the source and destination paths.
+5. Copy the backup `.db` file over the live database file at the app data root. If the backup set includes `-wal` / `-shm` sidecars, copy those too. If the backup set does not include `-wal` / `-shm` sidecars, delete the live `-wal` / `-shm` files if they exist; leaving stale sidecars from a newer schema against a restored older database will cause startup errors. See `manual_restore_instruction()` in `src-tauri/src/infra/db/backup/mod.rs` for the source and destination paths.
 6. Launch the app once and confirm successful startup.
 
 Data loss warning: Restoring a pre-migration backup discards all read state, starred articles, fetched articles, and any other changes recorded after the backup was taken.

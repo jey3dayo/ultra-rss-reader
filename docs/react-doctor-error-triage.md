@@ -1,11 +1,11 @@
 ---
-type: reference
+type: record
 title: React Doctor の render 中 ref 書き換えに関する証拠記録
 description: Issue #260 で報告された14件について、コード、読み手、再実行時の挙動、既存テストを記録する。
 resource: urn:ultra-rss-reader:docs:react-doctor-error-triage
-tags: [category/quality, audience/developer, tool/react-doctor]
+tags: [category/quality, audience/agent, audience/developer, tool/react-doctor, status/historical]
 timestamp: 2026-11-01
-audience: developer
+audience: agent, developer
 owner: project-maintainers
 ---
 
@@ -16,7 +16,7 @@ Issue #260 の14件について、コード上の事実、既存テストとの�
 
 ## 12 件の修正結果
 
-must-fix 12 件は reader の性質で 3 群に分けて land した。
+must-fix 12 件は reader の性質で 3 群に分けてマージした。
 
 | 群 | サイト | PR | 手段 |
 | --- | --- | --- | --- |
@@ -56,8 +56,8 @@ rename が完了すると、stale 判定は B を読み、表示は A のまま�
 外にいれば同じ穴が開く。
 
 この論点は 2026-09-10 の独立レビューで確定した。当初の分類案は 4〜12 を latest-value ref
-として一括で false-positive に倒すものだったが、上の反例により棄却されている。**「既存テストが
-通っているから false-positive」も根拠にしない。** PR #241 / #243 では、まさにテストが全緑の
+として一括で false-positive に分類するものだったが、上の反例により棄却されている。**「既存テストが
+通っているから false-positive」も根拠にしない。** PR #241 / #243 では、まさに全テストが通った
 まま実画面が壊れた。
 
 修正の方向は reader の性質で選ぶ。commit と同期した値だけを reader へ公開するために、layout
@@ -73,7 +73,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
    `QueryClientProbe` の render body で、コンポーネントが render されるたびに callback を呼ぶ。
 3. 誰がいつ読むか：`onClient` は同じ render body の12行で呼び出される。
    呼び出し先はテストの `firstClientProbe` または `secondClientProbe`（いずれも `vi.fn()`）で、読み手は render 中の callback である。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode の二重 render では `vi.fn()` が二度呼ばれ、並行 render が破棄されても破棄された render 側の callback 呼び出しは外部 mock に残る。
 5. 既存のテスト：`src/__tests__/components/story-query-client-provider.node.test.tsx` の `creates an isolated non-retrying query client per story render`。
    callback の戻り値ではなく、各 render の QueryClient と設定および unmount 後の cache クリアを確認している。
@@ -90,7 +90,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
    callback はその render の `articleUrl` を closure に保持する。
 3. 誰がいつ読むか：同ファイル98行の `contentContainerEventHandlerRef` が、DOM click listener として呼ばれたときに `contentContainerClickListenerRef.current?.(event)` を実行する。
    読み手は event handler であり、listener は257から269行の callback ref 経由で本文コンテナへ capture 登録される。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ props に対する代入が二度起きるが、並行 render が破棄された場合は、commit されていない `articleUrl` を捕捉した callback が commit 済みの DOM event handler から読まれる可能性がある。
 5. 既存のテスト：`src/__tests__/components/article-reader-body.test.tsx` の `resolves relative content links against the article URL`、`delegates content link clicks added after the article body renders`、`delegates nested element clicks to the owning content link`、`does not intercept modified content link clicks`、`does not open relative content links without an article URL base`、`cleans up delegated content link clicks when switching articles`。
 
@@ -111,7 +111,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 5. 既存のテスト：`src/__tests__/components/use-article-list-data.node.test.tsx` の `keeps filtered article memo stable when an equivalent sourcePlan object is recreated`。
    さらに `src/__tests__/lib/article-list.node.test.ts` の `builds a stable article list source plan key from semantic fields` と `scopes article list source plan keys by account switch context` が key の同値性と account 差分を確認している。
 
-分類：**false-positive**。判定軸は reader の位置ではなく、破棄された render の書き込みが出力を変えうるかである。ここは変えられない。reader は同じ render 内に閉じていて async / event / effect reader が無く、かつ 13 / 14 のような render をまたぐ状態機械でもない（毎 render で key から再導出する）。条件終了時には `stableSourcePlan` の semantic key が当該 render の `sourcePlan` key と必ず一致する。別 render の書き込みが混入しても、key 不一致なら当該 input へ戻し、key 一致なら downstream が読む全フィールドが同値になるローカル契約。**この安全性は key が `buildArticleListData` の全読取フィールドを覆っていることが前提**なので、読取フィールドを増やすときは key も同時に見直す。
+分類：**false-positive**。判定軸は reader の位置ではなく、破棄された render の書き込みが出力を変えうるかである。ここは変えられない。reader は同じ render 内に閉じていて async / event / effect reader が無く、かつ 13 / 14 のような render をまたぐ状態機械でもない（毎 render で key から再導出する）。条件終了時には `stableSourcePlan` の semantic key が当該 render の `sourcePlan` key と必ず一致する。別 render の書き込みが混入しても、key 不一致なら当該 input へ戻し、key 一致なら downstream が読む全フィールドが同値になるローカル契約。**この安全性は key が `buildArticleListData` の全読み取りフィールドを覆っていることが前提**なので、読み取りフィールドを増やすときは key も同時に見直す。
 
 ## 4. Add Feed の discovery URL
 
@@ -122,7 +122,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：141行の `isLatestDiscovery` callback が、`discoverFeeds(requestUrl)` の成功または失敗後に呼ばれる判定で `current` を読む。
    読み手は async command の continuation と、その中の `Result.inspect` callback である。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ URL が二度書かれるが、並行 render が破棄された場合は、未 commit の URL が旧 discovery の完了判定に使われ、旧結果の採用または破棄が commit 済み入力とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-add-feed-dialog-actions.node.test.tsx` の `ignores stale discovery responses after a newer URL discovery starts`、`ignores a discovery response after the URL changes before another discovery starts`、`ignores same-URL discovery responses after the dialog closes and reopens`。
 
@@ -137,7 +137,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：196行の `isLatestSubmit` callback が `runFeedMutationWithOptimisticRollback` の rollback、folder 作成後、feed 追加後、folder assignment 後の async continuation から呼ばれ、`openRef.current` を読む。
    読み手は submit の async callback と rollback callback である。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ open 値が二度書かれるが、並行 render が破棄された場合は、commit されていない open 値で submit 完了時の dispatch、toast、dialog close の可否を判定する可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-add-feed-dialog-actions.node.test.tsx` の `keeps late submit success quiet after the dialog is externally closed while pending`。
    close 後の submit 完了で `onOpenChange` と toast を呼ばないことを確認している。
@@ -153,7 +153,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：63行で drag 完了処理が drop callback 集合を読み、87行で pointer move handler が preview、hover、drag-start、drag-enter callback を読む。
    これらの handler は56行の effect が window の `pointermove`、`pointerup`、`pointercancel`、`keydown`、`blur` に登録する event listener である。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode の effect 再登録自体は cleanup で管理されるが、並行 render が破棄された場合は、window listener が読み取る callback 集合に未 commit の props が混ざり、drop や hover の送信先が commit 済みの表示とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-feed-tree-pointer-drag-events.node.test.tsx` の `keeps window listeners fixed for the drag session while using latest callbacks` と `cancels the current drag session on pointercancel`。
    前者は rerender 後に listener を増設せず最新 callback を使うこと、後者は cancel 時の cleanup callback を確認している。
@@ -169,7 +169,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：210、218、255、275、298、309、332、378、423行。
    210、218、255、275、298、309、332、378行は connection verification または credential save の async continuation と queued promise continuation、423行は設定画面の secondary action callback が読む。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ account id が二度書かれるが、並行 render が破棄された場合は、旧 account の save または connection test の continuation が未 commit account id を読み、stale result の採用可否を誤る可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-account-detail-credentials-editor.node.test.tsx` の `ignores a stale connection failure after switching accounts`、`drops a queued credential draft when the account changes before the in-flight save settles`、`does not test a stale account after credential persistence finishes on a previous account`、`does not restore focus from a stale account detail handler`。
 
@@ -184,7 +184,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：210、218、256、276、299、310、333、378行。
    connection verification、save task、queued save、test connection の async continuation が request 時点の revision と比較する。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode の同一 state では同じ数値になるが、並行 render が破棄された場合は、未 commit の draft revision が旧 save または test の stale 判定に使われ、別 draft の結果を処理する可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-account-detail-credentials-editor.node.test.tsx` の `ignores a stale connection success when the draft changes before the result returns`、`does not apply a stale credential save when the draft changes before the save returns`、`queues a changed credential draft until the in-flight save settles`、`drops a queued credential draft when the account changes before the in-flight save settles`。
 
@@ -199,7 +199,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：109行の `commitRename` async continuation が `renameAccount(requestAccountId, trimmed)` の完了後に読む。
    `commitRename` は Enter の key event handler（133行）から呼ばれる。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ account id が二度書かれるが、並行 render が破棄された場合は、旧 account の rename 完了が未 commit account id と比較され、stale rename の扱いが表示中 account とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/hooks/use-account-detail-name-editor.node.test.tsx` の `ignores a stale rename response after switching accounts and starting a new edit` と `clears saving state when a stale rename response arrives after switching accounts`。
 
@@ -214,7 +214,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：154、160行の tag create の async continuation、198、204行の tag rename の async continuation が読む。
    いずれも `mutateAsync` の成功後または catch 内で、request revision と現在 state の revision または対象 id を比較する。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ state が二度書かれるが、並行 render が破棄された場合は、未 commit state の revision または編集対象が旧 mutation の完了判定に使われ、toast や reset の対象が表示中 state とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/components/tags-settings.test.tsx` の `does not reset or toast from a stale tag creation after the draft changes` と `does not close or toast from a stale tag rename after the edit draft changes`。
 
@@ -229,7 +229,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：174行の `handleRename` と216行の `handleDelete` が mutation 開始前に読む。
    どちらも TagsSettingsView から UI event として呼ばれる handler で、対象 tag id が現在の query 一覧にあるかを `some` で確認する。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ query data が二度書かれるが、並行 render が破棄された場合は、UI event handler が未 commit の tag 一覧を読み、表示中の edit または delete 対象の存在判定がずれる可能性がある。
 5. 既存のテスト：`src/__tests__/components/tags-settings.test.tsx` の `closes edit dialog without renaming when the target tag disappears` と `keeps delete dialog visible but disabled when the target tag disappears`。
 
@@ -244,7 +244,7 @@ effect / effect、effect event、request token や reducer、listener の再登�
 2. いつ書かれるか：条件分岐の外にある render body で毎 render 書き換える。
 3. 誰がいつ読むか：149行の `commitPendingScrollTop` が `onListScrollTopChangeRef.current?.(pendingScrollTop)` として読む。
    `commitPendingScrollTop` は scroll event が設定した timer callback（183行）または unmount cleanup（175行）から呼ばれる。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode では同じ callback が二度書かれるが、並行 render が破棄された場合は、commit 済み pane の scroll flush が未 commit の親 callback を呼び、scroll state の通知先が表示中 props とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/components/subscriptions-list-pane.test.tsx` の `delegates feed clicks and batches list scroll position changes through separate callbacks`、`flushes the latest pending list scroll position on unmount`、`drops a pending list scroll position when the restored scroll top changes`、`drops a pending list scroll position when reset identity changes with the same restored top`。
 
@@ -256,10 +256,10 @@ effect / effect、effect event、request token や reducer、listener の再登�
 変えた。**baseline の re-pin はこの変更には含めない。** `scripts/quality-baseline.ts` の `scanSha` は
 main から到達できる commit でなければならず、branch の測定値を main の SHA で pin すると、その SHA を
 checkout しても再現しない数字になる（react-doctor-triage.md「Do not re-pin from a feature branch」）。
-full scan の drift は informational で何も落とさないので、修正を land してから main で測り直して pin した。
+full scan の drift は informational で何も落とさないので、修正をマージしてから main で測り直して pin した。
 
-**この修正の正しさをテストの緑で示すことはできない。** 壊れ方は破棄された並行 render にしか現れず、
-jsdom で決定的に再現できないため、13 / 14 が生きていた間も modal 3 本の locale 固定テストは緑のままだった
+**この修正の正しさをテストの成功だけで示すことはできない。** 壊れ方は破棄された並行 render にしか現れず、
+jsdom で決定的に再現できないため、13 / 14 が生きていた間も modal 3 本の locale 固定テストは通ったままだった
 （PR #241 / #243 と同じ形）。自動で走る回帰ガードは形の pin
 （`src/__tests__/lib/stable-open-translation-render-purity.node.test.ts`）**だけ**である。React Doctor は
 CI にも lefthook にも入っていないので、reintroduction を止めるのはこのテストに掛かっている。ref の
@@ -276,7 +276,7 @@ CI にも lefthook にも入っていないので、reintroduction を止める�
    open 中は初回の locale capture 後に書かず、close 中の12行が null に戻す。
 3. 誰がいつ読むか：9行と11行の条件式、15行の `const openLanguage = openLanguageRef.current` が render 中に読む。
    15行の値は17行以降の `useMemo` の依存値となり、返却された `TFunction` は settings、shortcuts、command palette の render で読む。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode の同じ open と locale なら同じ locale を二度 capture するが、並行 render が破棄された場合は、未 commit の locale が次の open 状態の memo と返却関数へ残る可能性がある。
 5. 既存のテスト：`src/__tests__/components/shortcuts-settings.test.tsx` の `keeps open shortcut settings labels on one locale while language changes`、`src/__tests__/components/shortcuts-help-modal.test.tsx` の `keeps open help labels on one locale while language changes`、`src/__tests__/components/settings-modal.test.tsx` の `keeps open modal chrome on one locale while language changes`。
 
@@ -292,7 +292,7 @@ CI にも lefthook にも入っていないので、reintroduction を止める�
    null に戻した後の render では条件が偽になる。
 3. 誰がいつ読むか：11行の条件式と15行の `openLanguageRef.current` が render 中に読む。
    15行の `openLanguage` は `useMemo` の依存値になり、返却された `TFunction` は hook の利用側の render で読む。
-4. 二重実行：なる。
+4. 二重実行：問題になる。
    StrictMode の同じ close 状態なら null への代入結果は同じだが、並行 render が破棄された場合は、未 commit の close reset が別 render の open language capture と干渉し、memo が参照する locale 状態が commit 済み open 値とずれる可能性がある。
 5. 既存のテスト：`src/__tests__/components/shortcuts-settings.test.tsx` の `keeps open shortcut settings labels on one locale while language changes`、`src/__tests__/components/shortcuts-help-modal.test.tsx` の `keeps open help labels on one locale while language changes`、`src/__tests__/components/settings-modal.test.tsx` の `keeps open modal chrome on one locale while language changes`。
 
@@ -312,7 +312,7 @@ CI にも lefthook にも入っていないので、reintroduction を止める�
 
 ## 2026-11-28 react-doctor 0.9.23 の effect-needs-cleanup
 
-0.9.18 から 0.9.23 へ上げると、scanSha `4b7c5977c` の木で error が 2 件から 5 件に増え、追加の 3 件はすべて新ルール `effect-needs-cleanup` だった。現在の main では同ルールが 4 件を報告する。
+0.9.18 から 0.9.23 へ上げると、scanSha `4b7c5977c` のツリーで error が 2 件から 5 件に増え、追加の 3 件はすべて新ルール `effect-needs-cleanup` だった。現在の main では同ルールが 4 件を報告する。
 
 | サイト | 実際の後始末 |
 | --- | --- |

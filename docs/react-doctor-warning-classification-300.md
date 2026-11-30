@@ -1,11 +1,11 @@
 ---
-type: reference
+type: record
 title: React Doctor 未 triage warning の分類（第 2 波 21 件）
 description: Issue #300 が対象とする第 2 波 21 件の finding ごとの証拠と判定、および走査条件と baseline drift の実測を記録する。
 resource: urn:ultra-rss-reader:docs:react-doctor-warning-classification-300
-tags: [category/quality, audience/developer, tool/react-doctor]
+tags: [category/quality, audience/agent, audience/developer, tool/react-doctor, status/historical]
 timestamp: 2026-09-18
-audience: developer
+audience: agent, developer
 owner: project-maintainers
 ---
 
@@ -93,7 +93,7 @@ const initialAssignedTagIds = useRef(new Set(assignedTags.map((tag) => tag.id)))
 
 この ref は `:22` の className 判定（`motion-list-item-enter` を付けるか）で **render 中に読まれる**が、
 書き換えは一切ない。マウント時点で割り当て済みだったタグ ID のスナップショットで、
-**props に追従してはいけない**（追従すると新規追加タグも「元から居た」扱いになり入場アニメーションが消える）。
+**props に追従してはいけない**（追従すると新規追加タグも「元から付いていた」扱いになり入場アニメーションが消える）。
 
 `useState(() => new Set(...))` へ変更した。初期化関数は 1 回だけ評価されるので契約が保たれる。
 `useMemo` は React が破棄しうる契約なのでマウント時スナップショットの保持には使えない。
@@ -121,8 +121,8 @@ navigate callback 内で `current + 1` として捕捉した局所値との等�
 
 実測: finding 消滅、error 2 のまま、新規 finding 0（warnings 51 → 50）。既存テスト 14 件 pass。
 
-**この変更には振る舞い上の署名が無いため、revert を検出する guard test は作れない。**
-形のみの変更であり、テストが緑であることは正しさの証拠ではない。
+**この変更には観測可能な振る舞いの差分が無いため、revert を検出する guard test は作れない。**
+形のみの変更であり、テストが通っていることは正しさの証拠ではない。
 
 #### `subscriptions-index-page.tsx:81`
 
@@ -174,7 +174,7 @@ observed defect"）を引き継ぎ、「読み手が `:111` の 1 箇所だけ�
 親へ何も渡していないので、rule は対象を取り違えている。
 
 **同じ 2 ルールが出た他 11 件とは根拠の形が違うのはこの 1 件だけである。** 他は実体が
-store action で「親が居ない」ことを理由にするが、これは「そもそも prop でない」。
+store action で「親が存在しない」ことを理由にするが、これは「そもそも prop でない」。
 
 既存テスト: `use-sidebar-feed-drag-state.node.test.tsx`
 「clears an active folder hover target when folder data changes during drag」がこの分岐を固定。
@@ -245,7 +245,7 @@ false を返す。
 | `no-pass-live-state-to-parent` | state を親へ上げる、**または hook から返す** | [Notifying parent components about state changes](https://react.dev/learn/you-might-not-need-an-effect#notifying-parent-components-about-state-changes) |
 
 どちらの remedy も **state / データの所有者を上へ移すこと**を求めている。
-この 8 件でそれが届かない理由は 2 つある。
+この 8 件でそれが適用できない理由は 2 つある。
 
 - **所有者は既に上にある。** 書き込み先は zustand store で、子が持っている state を
   親へ知らせているのではない。子にあるのは store の state から store の state への
@@ -297,7 +297,7 @@ must-fix が混ざっていないことを 1 件ずつ確認した。
 later load or edit"）なので、`savedAccountId` は新しい値のままになり `persistPreference` は
 false になる。ループしない。
 
-remedy は 8 件と同じ形で届かない。所有者を上へ移す remedy については、
+remedy は 8 件と同じ形で適用できない。所有者を上へ移す remedy については、
 `selected_account_id` は既に preferences store が持っており子の state ではない。
 hook から返す remedy については、`useSidebarAccountSelection` が
 「この id を persist せよ」を返す形にしても、受け取る `useSidebarFeedSectionController` も
@@ -408,7 +408,7 @@ ref なので rule の対象外）。rule 名の「all state」には当たら�
 
 owner は条件付き render ではなく `open` boolean でマウントし続ける:
 `tag-context-menu.tsx:175` / `tags-settings.tsx:288` / `unsubscribe-feed-dialog.tsx:29`。
-prop の owner はコンポーネントの外にあるので第 3 の remedy も届かない。
+prop の owner はコンポーネントの外にあるので第 3 の remedy も適用できない。
 
 第 1 波は同じ effect の `:57` / `:58` について `no-adjust-state-on-prop-change` で
 同じ結論を出している。
@@ -447,7 +447,7 @@ JSX は `SubscriptionsIndexPageView` 1 要素に約 50 prop を渡す形なの�
 `no-derived-state-effect` は出ない。つまり shadowing は disable の処理ではなく rule engine 側にある。
 
 `no-derived-state-effect` の remedy は `rules explain` によると
-「render 中に導出する」に加えて **`key` prop による reset** である。これも 2 件とも届かない。
+「render 中に導出する」に加えて **`key` prop による reset** である。これも 2 件とも適用できない。
 `use-subscriptions-index-state` は hook なので `key` を持てず、呼び出し元の
 `SubscriptionsIndexPage` を remount すると `keptFeedIds` / `searchQuery` /
 スクロール位置まで失う。`useScreenSnapshot` も hook で、remount はラッチの目的
@@ -487,17 +487,17 @@ issue が引き継ぎとして残した 5 項目のうち、実際に判定を�
    推定のままなら accepted-risk と誤判定していた
 4. **推論で止まっていた 1 件をテストで決めた。** `use-article-tag-picker-popover.ts:162` は
    「到達しない」推論と「テストが無い」事実が同時に立っていたので、テストを書いて到達性を固定した
-5. **テストの緑を根拠にしなかった。** 3 件の fix はいずれも故障注入で検出力を確認し、
+5. **テストが通ることだけを根拠にしなかった。** 3 件の fix はいずれも故障注入で検出力を確認し、
    `use-article-list-navigation.ts:27` については guard が作れないことを明記した
 
 ## 本 pass で追加すべきだった手順
 
 独立レビューで棄却された 1 件と、その後の見直しで見つかった 11 件の根拠誤りは、
-同じ原因から出ている。**scan が印字する 1 行メッセージを rule の主張と remedy の全体だと
+同じ原因から出ている。**scan が出力する 1 行メッセージを rule の主張と remedy の全体だと
 扱った。**
 
 `react-doctor rules explain <rule id>` は、rule の category、根拠にしている React docs の節、
-remedy を印字する。これを引いていれば避けられた誤りが 3 種類あった。
+remedy を出力する。これを引いていれば避けられた誤りが 3 種類あった。
 
 - `prefer-use-sync-external-store`: メッセージは "stale **or** torn values" と 2 つの症状を
   並べており、片方（tearing）への反論では答えになっていなかった（棄却された 1 件）
@@ -529,16 +529,16 @@ effort high）で、SHA `473c3820254426710bf0f9c45bc50ed612fc2d36` を固定し�
 問題は、読み手が 1 つでも残る。詳細と対応は「修正して finding を消した」の
 `subscriptions-index-page.tsx:81` の項。
 
-この誤りの形は第 1 波で 4 回踏んだものとは違う。family の代表で一般化したのではなく、
+この誤りの形は第 1 波で 4 回繰り返したものとは違う。family の代表で一般化したのではなく、
 **rule のメッセージが並べている 2 つの主張のうち片方だけに反論して、全体を否定したものとして
 扱った。** rule が複数の症状を挙げているときは、症状ごとに成否を分けて書く必要がある。
 
 ### 指摘 2: 件数差分の読み方を一般化しすぎていた
 
 `quality-policy.md` に「disable を足した数だけ総数が減らなければ、別 rule が置き換わったものと
-して扱う」と書いていた。短縮幅の不足は rule id の綴り違い、対象行の取り違え、コメント位置の
+して扱う」と書いていた。減少幅の不足は rule id の綴り違い、対象行の取り違え、コメント位置の
 誤りなど **disable が不発だった場合にも起きる**ので、この書き方では設定ミスを shadowing と
-誤診する。該当箇所は原因を 2 通り併記する形へ直した。
+誤判定する。該当箇所は原因を 2 通り併記する形へ直した。
 
 ## 着地後の実測値（Phase B の再 pin 用）
 
@@ -567,7 +567,7 @@ audit との差 42 件が inline disable による抑制量である。`warningC
 
 merge 後の main の SHA `01f4ff5da` で再計測して再 pin した。`scanSha` はその後
 `ac8a4aff3` へ直している——下記の訂正が `01f4ff5da` より後に入ったため、`01f4ff5da` を
-checkout すると scan の 31/73 は再現するがファイル自身は untriaged 0 と言う状態になる。
+checkout すると scan の 31/73 は再現するがファイル自身は untriaged 0 という状態になる。
 pin の SHA は「scan 出力と導出値が同時に成り立つ最初の commit」でなければならない。
 
 | 走査 | error | warning | files |
@@ -581,7 +581,7 @@ pin の SHA は「scan 出力と導出値が同時に成り立つ最初の commi
 
 audit との差 42 件は inline disable で抑制されている。**総数が減ったことを「直った」と
 読み違えさせない**ため、`scripts/quality-baseline.ts` に `auditWarningCount` を追加し、
-report が「Inline disables hide 42 of 73 warnings at that snapshot」と印字するようにした。
+report が「Inline disables hide 42 of 73 warnings at that snapshot」と出力するようにした。
 
 ### 再 pin の初稿は untriaged を 0 と誤って出した
 
@@ -598,7 +598,7 @@ report が「Inline disables hide 42 of 73 warnings at that snapshot」と印字
 outlier は `pendingJudgmentWarningFamilies` に移して untriaged の中に残した。
 
 **これは本文書が `require-pnpm-hardening` について書いた失敗と同型である。**
-count が陳腐化して untriaged を少なく見せる、という自分で書いたルールを自分で踏んだ。
+count が陳腐化して untriaged を少なく見せる、という自分で書いたルールに自ら違反した。
 数が合うことは、引いている対象が正しいことの証拠にならない。
 
 `classifiedWarningFamilies` の扱いで 1 つ方針を決めた。**修正された family は table に入れない。**

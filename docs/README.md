@@ -4,7 +4,7 @@ title: Documentation Index
 description: Entry point for focused operational documentation and historical design or planning records.
 resource: urn:ultra-rss-reader:docs:index
 tags: [category/documentation, audience/agent, audience/developer]
-timestamp: 2026-06-29
+timestamp: 2026-11-30
 audience: agent, developer
 owner: project-maintainers
 ---
@@ -12,61 +12,48 @@ owner: project-maintainers
 # Documentation Index
 
 Use this page as the documentation index outside the main [README.md](../README.md).
-For the product overview, start with `README.md`; for architecture, commands, and verification scope, start with [CONTRIBUTING.md](../CONTRIBUTING.md). Use this page to find focused operational or historical documents.
+For the product overview, start with [README.md](../README.md); for architecture, commands, and verification scope, start with [CONTRIBUTING.md](../CONTRIBUTING.md). Use this page to find focused operational guides, behavior contracts, and historical records.
 
 ## Top-Level Docs
 
 - [../README.md](../README.md): user-facing product landing page (features, install, keyboard shortcuts); Japanese version in [../README.ja.md](../README.ja.md)
-- [../CONTRIBUTING.md](../CONTRIBUTING.md): source of truth for development setup, development modes, commands, architecture, and verification model
+- [../CONTRIBUTING.md](../CONTRIBUTING.md): source of truth for development setup, development modes, commands, architecture, and verification matrix
 - [../AGENTS.md](../AGENTS.md): repository-local agent workflow, quality gates, and rule routing
+- [../PRIVACY.md](../PRIVACY.md): user-facing privacy policy
+- [../DESIGN.md](../DESIGN.md): visual design rules, UX principles, and style-token policy; review routing in [../DESIGN_REVIEW.md](../DESIGN_REVIEW.md)
 - [../llms.txt](../llms.txt): compressed LLM-oriented map of sources, constraints, and main code areas
 - [../todo.txt](../todo.txt): active and upcoming work as one-line tuxedo tasks; rich context lives in linked GitHub Issues
 - [../CHANGELOG.md](../CHANGELOG.md): completed user-visible changes
 
-## Documentation Routing
+## Operational Docs & Runbooks
 
-- Unknown operational or historical document: start here.
-- Product overview, install, and feature summary: [../README.md](../README.md).
-- Architecture, command details, development modes, verification matrix, and release summary: [../CONTRIBUTING.md](../CONTRIBUTING.md).
-- Agent workflow, quality gate selection, and rule routing: [../AGENTS.md](../AGENTS.md).
-- Packaged builds, updater checks, live-service checks, release provenance, and release sign-off: [release-manual-verification.md](./release-manual-verification.md).
-- Starting a release through GitHub Actions: [release-actions-start.md](./release-actions-start.md).
-- Logs, backups, recovery, updater, keyring, and sync triage: [incident-runbook.md](./incident-runbook.md).
-- Native dev app process capture, screenshots, key input, and Debug HUD verification: [native-dev-verification.md](./native-dev-verification.md).
-- Remote article content privacy and CSP policy: [feed-content-privacy.md](./feed-content-privacy.md).
-- Microsoft Store channel (MSIX build differences, shipping an update through Partner Center, AppData sharing with the direct download): [microsoft-store-distribution.md](./microsoft-store-distribution.md).
-- Store, README, and landing page screenshots (capture rules, brand policy, commands, checklist): [store-screenshots.md](./store-screenshots.md).
-- Reader article source, scope, filter, hook, and paging order: [reader-article-scope-matrix.md](./reader-article-scope-matrix.md).
-- Reader pane keyboard navigation, focus return, and focus styling contracts: [reader-keyboard-navigation.md](./reader-keyboard-navigation.md).
-- Implicit state machines (sync, updater, overlays, settings, Rust backend state) and the plan to make them explicit: [state-machines.md](./state-machines.md).
-- Knip unused-export and unused-type triage record: [knip-export-classification.md](./knip-export-classification.md).
-- pnpm `trustPolicy` adoption preflight evidence: [pnpm-trust-policy-preflight.md](./pnpm-trust-policy-preflight.md).
-- React Doctor high-complexity function triage record: [react-doctor-complexity-classification.md](./react-doctor-complexity-classification.md).
-- similarity-ts pair triage record: [similarity-pair-classification.md](./similarity-pair-classification.md).
-- React Doctor error triage record: [react-doctor-error-triage.md](./react-doctor-error-triage.md).
-- React Doctor warning classification records: [react-doctor-warning-classification-249.md](./react-doctor-warning-classification-249.md) (first wave) and [react-doctor-warning-classification-300.md](./react-doctor-warning-classification-300.md) (second wave).
-- React Doctor diff-gate degradation evidence and `scanSha` re-pin gating options: [react-doctor-gate-mechanics.md](./react-doctor-gate-mechanics.md).
-
-## Operational Docs
-
-- [release-manual-verification.md](./release-manual-verification.md): checklist for packaged builds, live-service verification, keyring validation, and updater checks before release
-- [release-actions-start.md](./release-actions-start.md): guarded manual Actions entry point, draft verification, and failure recovery
-- [incident-runbook.md](./incident-runbook.md): shortest path to logs, backups, and failure-specific triage when the app is already failing
+- [release-manual-verification.md](./release-manual-verification.md): checklist for packaged builds, live-service verification, keyring validation, release provenance, and updater checks before release
+- [release-actions-start.md](./release-actions-start.md): guarded manual GitHub Actions release entry point, draft verification, and failure recovery
+- [incident-runbook.md](./incident-runbook.md): shortest path to logs, backups, recovery, updater, keyring, and sync triage when the app is already failing
 - [native-dev-verification.md](./native-dev-verification.md): runbook for Tauri dev app process capture, window screenshots, keyboard input, and Debug HUD checks
-- [feed-content-privacy.md](./feed-content-privacy.md): source of truth for feed-content privacy expectations and the current CSP policy
-- [microsoft-store-distribution.md](./microsoft-store-distribution.md): runbook for the Microsoft Store MSIX channel, covering the Store build config, the Partner Center resubmission flow, and the known runtime constraints of the packaged app
-- [store-screenshots.md](./store-screenshots.md): policy and procedure for regenerating the Store, README, and landing page screenshots, including the third-party brand rules behind certification policy 10.1.1.3
-- [reader-keyboard-navigation.md](./reader-keyboard-navigation.md): source of truth for reader pane keyboard navigation, focus return behavior, and focus styling contracts
-- [reader-article-scope-matrix.md](./reader-article-scope-matrix.md): source of truth for reader article source, scope, and filter combinations
-- [state-machines.md](./state-machines.md): catalog of implicit state machines across the frontend and the Rust backend; update the relevant section when changing state encoding or transitions
+- [feed-content-privacy.md](./feed-content-privacy.md): source of truth for remote article content privacy expectations and the current CSP policy
+- [microsoft-store-distribution.md](./microsoft-store-distribution.md): runbook for the Microsoft Store MSIX channel (Store build differences, Partner Center resubmission flow, AppData sharing, and packaged runtime constraints)
+- [store-screenshots.md](./store-screenshots.md): policy and procedure for regenerating Store, README, and landing page screenshots, including third-party brand rules (certification policy 10.1.1.3)
 - [flaky-test-quarantine-policy.md](./flaky-test-quarantine-policy.md): policy for quarantining, documenting, and retiring flaky tests
-- [knip-export-classification.md](./knip-export-classification.md): dated record classifying every Knip unused-export and unused-type finding from Issue #249; the durable policy lives in [../.claude/rules/quality-policy.md](../.claude/rules/quality-policy.md)
-- [react-doctor-complexity-classification.md](./react-doctor-complexity-classification.md): dated record classifying every in-scope `no-high-complexity-react-function` finding from Issue #249; the durable families and triage method live in [../.claude/rules/react-doctor-triage.md](../.claude/rules/react-doctor-triage.md)
-- [similarity-pair-classification.md](./similarity-pair-classification.md): dated record classifying every function and type pair from `similarity-ts` at threshold 0.9; durable heuristics live in [../.claude/rules/similarity-false-positives.md](../.claude/rules/similarity-false-positives.md)
-- [react-doctor-error-triage.md](./react-doctor-error-triage.md): dated record classifying every React Doctor error reported in the 2026-09-10 pass
-- [react-doctor-warning-classification-249.md](./react-doctor-warning-classification-249.md): first-wave warning classification (`exhaustive-deps` / `no-adjust-state-on-prop-change`), including the judgements an independent review rejected
-- [react-doctor-warning-classification-300.md](./react-doctor-warning-classification-300.md): second-wave warning classification across nine rules, the scan-count reconciliation, and the paired-rule shadowing measured while suppressing findings
-- [react-doctor-gate-mechanics.md](./react-doctor-gate-mechanics.md): measured evidence for the degraded diff gate and the `scanSha` re-pin gating options, including the contract change that was evaluated and not adopted
+
+## Architecture & Behavior Contracts
+
+- [reader-article-scope-matrix.md](./reader-article-scope-matrix.md): source of truth for reader article source, scope, filter, hook, and paging order
+- [reader-keyboard-navigation.md](./reader-keyboard-navigation.md): source of truth for reader pane keyboard navigation, focus return behavior, and focus styling contracts
+- [state-machines.md](./state-machines.md): catalog of implicit state machines across the frontend and the Rust backend; update the relevant section when changing state encoding or transitions
+
+## Historical Triage & Evidence Records
+
+Dated audit, baseline, and triage snapshots. Durable policies live in [../.claude/rules/](../.claude/rules/README.md).
+
+- [knip-export-classification.md](./knip-export-classification.md): dated record classifying Knip unused-export and unused-type findings (Issue #249 and subsequent re-baselines); durable policy in [../.claude/rules/quality-policy.md](../.claude/rules/quality-policy.md)
+- [pnpm-trust-policy-preflight.md](./pnpm-trust-policy-preflight.md): dated preflight evidence for pnpm `trustPolicy: no-downgrade` adoption
+- [react-doctor-complexity-classification.md](./react-doctor-complexity-classification.md): dated record classifying in-scope `no-high-complexity-react-function` findings; durable families and triage method in [../.claude/rules/react-doctor-triage.md](../.claude/rules/react-doctor-triage.md)
+- [react-doctor-error-triage.md](./react-doctor-error-triage.md): dated record classifying React Doctor error findings
+- [react-doctor-warning-classification-249.md](./react-doctor-warning-classification-249.md): first-wave React Doctor warning classification (`exhaustive-deps` / `no-adjust-state-on-prop-change`), including judgments rejected by independent review
+- [react-doctor-warning-classification-300.md](./react-doctor-warning-classification-300.md): second-wave React Doctor warning classification across nine rules, scan-count reconciliation, and paired-rule shadowing evidence
+- [react-doctor-gate-mechanics.md](./react-doctor-gate-mechanics.md): measured evidence for the degraded diff gate and `scanSha` re-pin gating options
+- [similarity-pair-classification.md](./similarity-pair-classification.md): dated record classifying `similarity-ts` function and type pairs at threshold 0.9; durable heuristics in [../.claude/rules/similarity-false-positives.md](../.claude/rules/similarity-false-positives.md)
 
 ## Project Guidance
 

@@ -4,45 +4,45 @@ title: Implicit State Machines Catalog
 description: Catalog of implicit state machines across the frontend stores, sync and updater flows, and the Rust backend, with the phased plan to make them explicit without behavior changes.
 resource: urn:ultra-rss-reader:docs:state-machines
 tags: [category/reference, audience/developer, audience/agent]
-timestamp: 2026-11-17
+timestamp: 2026-11-30
 audience: developer, agent
 owner: project-maintainers
 ---
 
 # URR 暗黙のステートマシン 全数調査（2026-11-17）
 
-対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）
-方法: 読み取り専用。コードを一切変更していない。UI層／データ・同期層／Rust側／フロー横断の4方面で grep＋実読し、主要な死に状態・未使用機構は自分で再確認済み。
-前提: FSMライブラリ（xstate等）は未導入。状態管理は zustand 3ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust側の Atomic／DBカラム。
+初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-11-30 時点で Phase 0 の完了内容および現行スキーマ版数（`LATEST_VERSION = 33`）を反映済み。
+方法: 読み取り専用調査として、UI 層／データ・同期層／Rust 側／フロー横断の 4 方面で grep と実コード確認を実施し、主要な死に状態・未使用機構を洗い出した。
+前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 3 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
 
 ## 結論：最善の判断（短く）
 
-**結論は「FSMライブラリの全面導入はしない。既にリポジトリ内にある良い型（判別共用体）へ、導出層から寄せていく」**。理由は3つ。
+**結論は「FSM ライブラリの全面導入はしない。既にリポジトリ内にある良い型（判別共用体）へ、導出層から寄せていく」**。理由は 3 つ。
 
-1. すでに模範がある。`AccountSetupSession`（verifying は型レベルで accountId を持てない）、`ArticleViewSelectionState`（kind ごとに表示に必要なデータを型で必須化）、`PendingState`（idle/attempting/waiting/failed）。これらが「型で不可能化する」雛形として機能している。
-2. 暗黙マシンの大半は「実状態を書き換える」問題ではなく「読み手ごとに再解釈している」問題。読み手側に導出関数を1箇所作るだけで、挙動を変えずに UX（表示のブレ）・DX（追跡性）・AX（エージェントが状態を再現できること）が同時に上がる。
-3. 壊すリスクが高いのは DB と同期の実状態（`sync_state` 行の使い回し、`pending_mutations` の存在＝未送信、`syncing` AtomicBool の過負荷）。ここを先に触ると同期そのものが壊れる。最後に回し、マイグレーション＋テストとセットで扱う。
+1. すでに模範がある。`AccountSetupSession`（verifying は型レベルで accountId を持てない）、`ArticleViewSelectionState`（kind ごとに表示に必要なデータを型で必須化）、`PendingState`（idle/attempting/waiting/failed）。これらが「不正な状態を型で表現不能にする」雛形として機能している。
+2. 暗黙マシンの大半は「実状態を書き換える」問題ではなく「読み手ごとに再解釈している」問題。読み手側に導出関数を 1 箇所作るだけで、挙動を変えずに UX（表示のブレ）・DX（追跡性）・AX（エージェントが状態を再現できること）が同時に上がる。
+3. 壊すリスクが高いのは DB と同期の実状態（`sync_state` 行の使い回し、`pending_mutations` の存在＝未送信、`syncing` AtomicBool の過負荷）。ここを先に触ると同期そのものが壊れるため最後に回し、マイグレーションとテストをセットで扱う。
 
 ### 優先順位（UX × DX × AX × 破壊リスク）
 
 | 優先度 | クラスタ | 一番効く改善 | 破壊リスク |
 | --- | --- | --- | --- |
-| P0 | 同期の「真実の4重化」 | 同期状態を1つの導出型に寄せる（読み手側のみ） | 低（表示層のみ） |
-| P0 | アップデーターのモジュール可変状態 | 進捗・セッションID・世代の3識別子を1つの導出に | 低〜中 |
-| P1 | オーバーレイ群の排他なし | 排他ルールを1箇所に集約（commandPalette×shortcutsHelp は既に先例あり） | 低 |
-| P1 | リーダー／ブラウザの三重符号化 | `ArticleViewSelectionState` を正本にし、store直書き経路を減らす | 中 |
-| P1 | 設定ロック・dirtyレジストリの二重化 | ロック判定の2実装を1つに、未使用の nativeLifecycleBlockers を整理 | 低 |
-| P1 | 認証情報エディタ（21フィールド平坦） | ドラフトのスナップショット照合を型に寄せる | 中 |
-| P2 | dev scenario で再現できない状態 | エラー・中間状態の scenario を追加（AXの要） | 低 |
+| P0 | 同期の「真実の4重化」 | 同期状態を 1 つの導出型に寄せる（読み手側のみ） | 低（表示層のみ） |
+| P0 | アップデーターのモジュール可変状態 | 進捗・セッション ID・世代の 3 識別子を 1 つの導出に | 低〜中 |
+| P1 | オーバーレイ群の排他なし | 排他ルールを 1 箇所に集約（commandPalette×shortcutsHelp は既に先例あり） | 低 |
+| P1 | リーダー／ブラウザの三重符号化 | `ArticleViewSelectionState` を正本にし、store 直書き経路を減らす | 中 |
+| P1 | 設定ロック・dirty レジストリの二重化 | ロック判定の 2 実装を 1 つに統合（未使用の `nativeLifecycleBlockers` は整理済み） | 低 |
+| P1 | 認証情報エディター（21 フィールド平坦） | ドラフトのスナップショット照合を型に寄せる | 中 |
+| P2 | dev scenario で再現できない状態 | エラー・中間状態の scenario を追加（AX の要、一部追加済み） | 低 |
 | P3 | Rust: `sync_state` 行の使い回し | スコープ別に型を分ける＋CHECK（マイグレーション要） | 高 |
-| P3 | Rust: `pending_mutations` | 試行カウンタ＋未知 type の隔離 | 高 |
-| P3 | Rust: `syncing` AtomicBool の過負荷 | 同期／保守／updaterの排他を分離 | 高 |
+| P3 | Rust: `pending_mutations` | 試行カウンター＋未知 type の隔離 | 高 |
+| P3 | Rust: `syncing` AtomicBool の過負荷 | 同期／保守／アップデーターの排他を分離 | 高 |
 
 ### やらないこと（判断）
 
 - xstate 等の FSM ライブラリを全画面に導入しない。既存の判別共用体パターンで十分で、導入コストと学習コストの方が大きい。
-- `sync_state` のスキーマ変更や `pending_mutations` へのカラム追加をこのフェーズでやらない。マイグレーション（現行 LATEST_VERSION=29）＋既存DBの移行検証なしには触れない。
-- 「壊れていないもの」を一斉に書き換えない。1クラスタずつ、導出層→テスト固定→実状態統合、の順に進める。
+- `sync_state` のスキーマ変更や `pending_mutations` へのカラム追加をこのフェーズでは行わない。マイグレーション（現行 `LATEST_VERSION = 33`）と既存 DB の移行検証なしには触れない。
+- 「壊れていないもの」を一斉に書き換えない。1 クラスタずつ、導出層→テスト固定→実状態統合、の順に進める。
 
 ---
 
@@ -108,11 +108,11 @@ owner: project-maintainers
 
 ## 2. アップデーター系（最も分散が大きい）
 
-### 2.1 ダウンロード実行状態 `updaterState`（モジュール単例の可変オブジェクト）
+### 2.1 ダウンロード実行状態 `updaterState`（モジュールシングルトンの可変オブジェクト）
 
 - 場所: `src/hooks/updater/updater-state.ts:5-47`、駆動 `src/hooks/use-updater.ts:32,69-192,222-236`
 - 符号化: 明示的状態が無く、`checkInFlight:Promise|null`／`downloadInFlight:boolean`／`activeDownloadSessionId`／`activeDownloadProgressPercent`（null は「不明な進捗」も兼ねる）／`activeDownloadRequestId`／`activeDownloadVersion`／`activeDownloadSilent:boolean`／`nextDownloadRequestId`／`updateCheckGeneration` の9フィールド＋モジュール変数 `pendingDownloadIsActive`。**「ready」は状態として存在せず**、`downloadUpdate()` 解決と `update-ready` イベントの両経路が `completeActiveDownloadAsReady` に合流し、トースト表示が完了の唯一の表現。
-- 弱点: (a) progress は単調増加を強制し後退イベントを破棄＝実進捗と表示の乖離があり得る。(b) `staleDownloadSessionIds` は無制限に増える Set で掃除なし。(c) silent/manual の区別が boolean 1本で、失敗時の分岐が `silent × isPending × DB busy 判定` の3条件積。(d) check と download の排他は都度のガード散在で一箇所に無い。(e) 世代管理が check は generation、download は requestId、イベントは sessionId と3種類の識別子で並行。
+- 弱点: (a) progress は単調増加を強制し後退イベントを破棄＝実進捗と表示の乖離があり得る。(b) `staleDownloadSessionIds` は無制限に増える Set でクリーンアップなし。(c) silent/manual の区別が boolean 1本で、失敗時の分岐が `silent × isPending × DB busy 判定` の3条件積。(d) check と download の排他は都度のガード散在で一箇所に無い。(e) 世代管理が check は generation、download は requestId、イベントは sessionId と3種類の識別子で並行。
 - UX: 更新が来ているのに無反応、進捗トーストの停止・逆行不能、ready トーストの二重／欠落リスクがすべてこの暗黙状態に集約。
 
 ### 2.2 保留中アップデート `PendingState`（pending-coordinator）
@@ -142,19 +142,19 @@ owner: project-maintainers
 
 - 場所: `src/stores/ui-store.types.ts:102-135`、`src/stores/ui-store.ts:118-144`、描画 `src/components/app-shell.tsx:365-419`
 - 符号化: 独立した6系統 — `settingsOpen`／`commandPaletteOpen`／`shortcutsHelpOpen`／`isAddFeedDialogOpen`／`confirmDialog: {open, message, onConfirm}`／`subscriptionsWorkspace`。さらに `toastMessage` と UpdaterPendingView も同レイヤーに乗る。
-- 弱点: **排他がコード化されているのは1ペアだけ**（`openCommandPalette` は `shortcutsHelpOpen:false` を、`openShortcutsHelp` は `commandPaletteOpen:false` を同時設定）。それ以外は無防備。settings＋commandPalette 同時open、settings＋shortcutsHelp 同時open、AddFeed＋confirm 同時open 等の全組み合わせが通常アクション経由で到達可能。`AppShell` は settings→confirm→shortcuts→palette の順に全部描画するため、前後関係・フォーカス奪い合いはDOM順と stacking class 任せ。`use-keyboard.ts:34-55` は逆に「DOM上に dialog が居るか」をセレクタで実地検出してショートカットを止めており、storeのフラグ群とDOMの実在という二重の真実がある。
+- 弱点: **排他がコード化されているのは1ペアだけ**（`openCommandPalette` は `shortcutsHelpOpen:false` を、`openShortcutsHelp` は `commandPaletteOpen:false` を同時設定）。それ以外は無防備。settings＋commandPalette 同時open、settings＋shortcutsHelp 同時open、AddFeed＋confirm 同時open 等の全組み合わせが通常アクション経由で到達可能。`AppShell` は settings→confirm→shortcuts→palette の順に全部描画するため、前後関係・フォーカス奪い合いはDOM順と stacking class 任せ。`use-keyboard.ts:34-55` は逆に「DOM 上に dialog が存在するか」をセレクターで実地検出してショートカットを止めており、storeのフラグ群とDOMの実在という二重の真実がある。
 - UX: Esc／フォーカス復帰先の競合、背面ダイアログへの誤操作、ショートカットが効く／効かないの条件が store から読めない。
 - 直し方: 排他ルールを1箇所の関数に集約する（既存の1ペアを一般化する）。ただし一律の「後から開いたものが勝つ」は挙動を変えるため採らない。排他の対象は同格のピア同士（settings／commandPalette／shortcutsHelp／AddFeed 等）に限る。設定が意図的に開く子確認（ショートカットリセット `shortcuts-settings.tsx:181-185`、アカウント削除 `use-account-detail-danger-zone.ts:442-450` の confirm）は親子関係として保持し、親を閉じずに重ね、キャンセル時は親へ戻る現行挙動を維持する。
 
 ### 3.2 リーダー・コンテンツ表示マシン
 
-- 場所: `src/stores/ui-store.types.ts:80-95`、`src/lib/layout/layout-state.types.ts:3`（`ContentMode = "empty"|"reader"|"browser"|"loading"`）、遷移 `src/stores/ui-store-reader-actions.ts:340-395`
-- 符号化: `contentMode` union が主役のはずが、実態は `selectedArticleId`＋`browserUrl`＋`browserArticleId`＋`webPreviewSessionMode`（"auto"|"forced-on"|"forced-off"）＋`articleEngagement`（"preview"|"reading"）＋`articleNavigationDirection`＋`subscriptionsWorkspace` の合奏。表示の決定は別途 `ArticleViewSelectionState` で再導出される。
-- **死に状態（自分で再確認）**: `contentMode:"loading"` は型にあるのに本番コードのどこからも代入されない。loading表示は React Query の pending から別導出。
+- 場所: `src/stores/ui-store.types.ts:80-95`、`src/lib/layout/layout-state.types.ts:3`（`ContentMode = "empty"|"reader"|"browser"`）、遷移 `src/stores/ui-store-reader-actions.ts:340-395`
+- 符号化: `contentMode` union が主役のはずが、実態は `selectedArticleId`＋`browserUrl`＋`browserArticleId`＋`webPreviewSessionMode`（"auto"|"forced-on"|"forced-off"）＋`articleEngagement`（"preview"|"reading"）＋`articleNavigationDirection`＋`subscriptionsWorkspace` の組み合わせ。表示の決定は別途 `ArticleViewSelectionState` で再導出される。
+- **Phase 0 で整理済み**: 当初型に含まれていた未使用の `contentMode: "loading"` は除去済み。loading 表示は React Query の pending から導出する。
 - 弱点: `clearArticle` は `selectedArticleId:null, contentMode:"empty"` のみで browser系フィールドを触らないため、アクション単体では `contentMode:"empty" && browserUrl≠null` を作れる。`contentMode:"reader" && selectedArticleId===null` 等が型上すべて表現可能。
 - 対比の良い例: `ArticleViewSelectionState`（`use-article-view-selection.ts:27-33`）は `{kind:"subscriptions-index"} | {kind:"browser-only", browserUrl} | {kind:"empty", emptyReason} | {kind:"loading"} | {kind:"not-found"} | {kind:"article", article}` と、表示に必要なデータが kind ごとに型で必須化されている。**store側の生フラグ群をこの共用体へ寄せるのが移行の雛形。**
 
-### 3.3 ブラウザ（WebView）ライフサイクル ― 状態の三重符号化
+### 3.3 ブラウザ（WebView）ライフサイクル — 状態の三重符号化
 
 - 場所: ローカル実体 `src/components/reader/hooks/browser/use-browser-view-runtime.ts:45` の `useState<BrowserWebviewState|null>`／store側ミラー `browserNavigationState`（同期は `src/components/reader/browser-webview-state.ts:14-33` が ref と両方へ手書き）／overlay開閉 `src/components/reader/browser-view.tsx:180-208` の `useReducer<boolean>`／失敗表現 `use-browser-view-surface-state.ts:62` の `surfaceIssue`＋props の `isLoading`／`runtimeUnavailable` から導く `activeSurfaceIssue`
 - 弱点: store の navigationState とローカル状態の乖離、`is_loading:true` のまま surfaceIssue（失敗）表示、`overlayOpen:false`（アニメーション前）なのに webview は生成済み、等。世代管理も `load_generation`・`fallbackInFlightRef`・request-id 系 ref に分散。
@@ -163,9 +163,9 @@ owner: project-maintainers
 
 - 場所: `src/stores/ui-store.types.ts:88-90`、`src/stores/ui-store-reader-actions.ts:396-410`、消費側 `src/lib/browser-close-action-buffer.ts`、閉鎖hook `src/components/reader/hooks/article/use-article-browser-overlay-close.ts:25-84`
 - 符号化: `browserCloseInFlight: boolean`＋`pendingBrowserCloseAction`（単体）＋`pendingBrowserCloseActionQueue`（キュー）の**二重表現**。`setPendingBrowserCloseAction(action)` は単体とキューの両方へ書き、`null` で両方消すため、単体はキューの末尾の複製でしかない。さらに hook内に `closeInFlightByHookRef`／`closeFinalizedRef`、bufferモジュール内に stuck recovery フラグと 0ms タイマー。
-- 弱点: `browserCloseInFlight:false` なのに queue 非空、`pendingBrowserCloseAction≠queue末尾`、`contentMode≠"browser"` なのに inFlight=true（recovery側がこの組み合わせを想定して掃除している＝実際に起こり得るとコードが証言している）。
-- 追加の経路差: 記事ペーン経路は in-flight を立てた直後、ネイティブ webview クローズ（最大2秒タイムアウト）の完了を待たず同一コール内で finalize＋flush まで済ませるため、非同期クローズ中の入力はキューに入らない。全既読確認経路は逆に `.finally()` まで in-flight を保持するが flush をせず、キュー投入時に予約される stuck recovery（`setTimeout(...,0)`）が正規クローズより先に走って状態を確定させる競合がある。
-- UX: 「閉じる最中に次記事キーを押したら閉じた後に移動する」が経路とタイミングで効いたり効かなかったりする。
+- 弱点: `browserCloseInFlight:false` なのに queue 非空、`pendingBrowserCloseAction≠queue末尾`、`contentMode≠"browser"` なのに inFlight=true（recovery側がこの組み合わせを想定してクリーンアップしている＝実際に起こり得るとコードが証言している）。
+- 追加の経路差: 記事ペイン経路は in-flight を立てた直後、ネイティブ webview クローズ（最大2秒タイムアウト）の完了を待たず同一コール内で finalize＋flush まで済ませるため、非同期クローズ中の入力はキューに入らない。全既読確認経路は逆に `.finally()` まで in-flight を保持するが flush をせず、キュー投入時に予約される stuck recovery（`setTimeout(...,0)`）が正規クローズより先に走って状態を確定させる競合がある。
+- UX: 「閉じる最中に次記事キーを押したら閉じた後に移動する」挙動が経路とタイミングで不安定になる。
 
 ### 3.5 レイアウト／ペインマシン
 
@@ -182,8 +182,8 @@ owner: project-maintainers
 ### 3.7 Toast
 
 - 場所: store側 `src/stores/ui-store.ts:55-84`（モジュール変数 `toastTimer`／`toastAnnouncementId`）＋表示側 `src/components/app-shell.tsx:135-175`（`renderedToast`＋`isExiting` のローカル複製）
-- 符号化: 単一 `toastMessage: ToastData|null`（`{message, persistent?, progress?, variant?:"update", severity?}` の optional 盛り合わせ）＋別系統 `toastAnnouncements`（aria-live用、1秒で一括消去）。表示側は exit アニメーションのため toast をもう1コピー保持。
-- 弱点: `persistent:true` の toast が居る間に通常 toast が来ると単一スロットなので上書きされ、persistent の意味が「タイマーで消えない」だけになる。
+- 符号化: 単一 `toastMessage: ToastData|null`（`{message, persistent?, progress?, variant?:"update", severity?}` の optional フィールド群）＋別系統 `toastAnnouncements`（aria-live用、1秒で一括消去）。表示側は exit アニメーションのため toast をもう1コピー保持。
+- 弱点: `persistent:true` の toast が表示されている間に通常 toast が来ると単一スロットなので上書きされ、persistent の意味が「タイマーで消えない」だけになる。
 
 ### 3.8 Confirm ダイアログ
 
@@ -195,11 +195,11 @@ owner: project-maintainers
 - store の `focusedPane` と**実際の DOM フォーカス**が別物として併存。account pane のキー振り分けは `accountPaneOpen && focusedPane==="sidebar" && DOM target が data-account-pane 内か` の三者照合。global shortcut の可否は DOM の dialog／popover 実在検出。
 - UX: 矢印キー／Esc の効き先が時々ずれる系の不具合の温床。
 
-### 3.10 記事リスト検索 ― searchQuery の三重存在
+### 3.10 記事リスト検索 — 検索入力の分散
 
 - 実働側: `src/components/reader/hooks/article-list/use-article-list-search.ts:9-65`（reducer: `{showSearch, searchQuery, debouncedQuery}`、閉じたら query 両方クリア、閉中は set を無視するガード付き＝比較的良い）。
-- 死蔵側: `src/stores/ui-store.types.ts:87` の `searchQuery: string`＋`setSearchQuery`。**実検索には使われていない**（ナビゲーションスナップショット `fetch-errors-navigation.ts` には含まれるため、完全な死にコードではなく「検索状態はどこか」の誤認を招く残留物として扱うのが正確）。
-- さらにコマンドパレットにも第三の独立検索入力がある。
+- **Phase 0 で整理済み**: 当初 `ui-store` に残っていた未使用の `searchQuery` / `setSearchQuery` は除去済み。
+- さらにコマンドパレットにも別の独立検索入力がある。
 
 ---
 
@@ -217,18 +217,17 @@ owner: project-maintainers
 - しかしその**効力**は `isSettingsSetupLocked(state)` が `session.state × settingsCategory × settingsAccountId × settingsAddAccount` の組み合わせを毎回再判定する暗黙の第2マシンで、ほぼ全ての設定アクションに横断的に差し込まれている。しかもロック判定が**2実装で微妙に違う**（ストア側は `settingsAccountId` 一致のみ、モーダル側 `settings-modal-account-selection.ts:166-185` は導出済みアカウント一致でもロック）。
 - UX: `failed` でもロックされ、そのアカウント表示中は `closeSettings`／`setSettingsCategory` が no-op。**同期失敗時に設定画面から出られない。** `succeeded` の間はロック対象外で、succeeded セッションが残留したまま通常遷移が再開する。
 
-### 4.3 設定の dirty／離脱ガード ― 同じ概念の二重レジストリ
+### 4.3 設定の dirty／離脱ガード — レジストリと離脱状態の分散
 
-- (i) `src/stores/ui-store.types.ts:56-67,128` の `nativeLifecycleBlockers: Map<owner, {dirty, pending}>`（owner は `"settings"|"add-feed"|"sync"|"updater"|"export"|"backup"`）
-- (ii) `src/lib/settings/settings-dirty-state-registry.ts:1-27` の `SettingsDirtyStateEntry`（owner は `"account"|"add-account"|"tag"|"shortcut"|"preferences"|"data"` で **(i) と重ならない別語彙**）
-- (iii) `src/components/settings/settings-modal.tsx:228-229,233-275` の `pendingLeave: (()=>void)|null`＋`savingBeforeLeave: boolean`
-- **未使用機構（自分で再確認）**: (i) の `setNativeLifecycleBlocker`／`getNativeLifecycleBlockerSnapshot` の本番呼び出し元・消費者はゼロ。実際に再起動を止めているのは updater 側の合算判定（`updater-toasts.ts:88-102`）で、フィード追加側の snapshot は ui-store ではなくモジュールレベル可変変数 `latestAddFeedRestartBlockerSnapshot` に effect で書き込む方式。owner 名にある export/backup に対応する登録者は存在せず、**OPML 実行中でも再起動ブロックが掛からない。**
+- (i) `src/lib/settings/settings-dirty-state-registry.ts:1-27` の `SettingsDirtyStateEntry`（owner は `"account"|"add-account"|"tag"|"shortcut"|"preferences"|"data"`）
+- (ii) `src/components/settings/settings-modal.tsx:228-229,233-275` の `pendingLeave: (()=>void)|null`＋`savingBeforeLeave: boolean`
+- **Phase 0 で整理済み**: 当初 `ui-store` に存在した未使用の `nativeLifecycleBlockers` Map とそのアクセサーは除去済み。なお実際に再起動を止めているのは updater 側の合算判定（`updater-toasts.ts:88-102`）で、フィード追加側の snapshot はモジュールレベル可変変数 `latestAddFeedRestartBlockerSnapshot` に effect で書き込む方式であり、OPML 実行中などの export/backup は引き続き再起動ブロック対象外。
 - 弱点: 保存失敗時は `pendingLeave` を null 化済みで離脱意図ごと消える（再操作が必要）。破棄は対象画面分でなく snapshot 内の全オーナー分を一括破棄。追加フォーム内部の戻る／キャンセルはガード対象外。
 
 ### 4.4 Preferences ストアのロード／保存
 
 - 場所: `src/stores/preferences-store.ts:293-430`
-- 符号化: `loaded: boolean`＋`prefs: PreferenceRecord`（空オブジェクトが「未ロード」と「ロード済み・空」の両義）＋`pendingPreferenceSaves: number`（カウンタ）＋`failedPreferenceSaveKeys`。非同期の世代管理はモジュール変数群（`preferencesLoadPromise`, `preferencesMutationGeneration`, key別 request counter/id map）に退避。
+- 符号化: `loaded: boolean`＋`prefs: PreferenceRecord`（空オブジェクトが「未ロード」と「ロード済み・空」の両義）＋`pendingPreferenceSaves: number`（カウンター）＋`failedPreferenceSaveKeys`。非同期の世代管理はモジュール変数群（`preferencesLoadPromise`, `preferencesMutationGeneration`, key別 request counter/id map）に退避。
 - 弱点: `loadPreferences` は成功／失敗フォールバックの両方で `loaded:true`、失敗時はデフォルト＋ミラーテーマで埋めるため**成功と失敗が state 上区別不能**。`loaded:false` のまま `setPref` で prefs が埋まる（load と競合）。
 
 ### 4.5 Platform ストア
@@ -249,24 +248,24 @@ owner: project-maintainers
 - 符号化: ローカル reducer の `submitting/errorMessage/validationError`＋ref 群 `submittingRef/submittedSuccessfullyRef/submitRequestIdRef/mountedRef`＋snapshot 一致判定＋グローバル `accountSetupSession="verifying"` の三重管理。
 - 弱点: (1) snapshot 比較対象は `kind/name/serverUrl/username/password` のみで Cloudflare Access の enabled/clientId/clientSecret の送信中変更は stale と判定されない。(2) stale な成功時（送信中に入力変更・アンマウント）はバックエンドではアカウント作成済みなのに `clearAccountSetup()` だけで戻り、選択・同期・キャッシュ投入を一切しない。`submitting` は下りるため**再送信でき重複アカウントを作りうる**。stale な失敗時もエラー表示なし。(3) 同期後の最終 UI 遷移は複合条件 `shouldApplyFinalUiAction`（`use-account-detail-sync-controls.ts:149-159`）が外れると無言で終わる。
 
-### 4.8 認証情報エディタ（最大の局所マシン）
+### 4.8 認証情報エディター（最大の局所マシン）
 
 - 場所: `src/components/settings/hooks/account-detail/account-detail-credentials-editor-state.ts:40-61`、本体 `use-account-detail-credentials-editor.ts:78-98`
 - 符号化: **21フィールドの平坦な object**。Cloudflare Access だけでも `cloudflareAccessStatus`（"loading"|"ready"|"error"|"unavailable"|"authorization_required"）×`cloudflareAccessRecoveryAction`×`cloudflareAccessEnabled`×`secretEditing`×`secretVisible`×`draftTouched`×`removalRequested`×保存済み側 `savedClientId/savedOrigin`。並行して `testingConnection` と `credentialSavePending` が別フラグ、失敗は `credentialFailure` と `cloudflareAccessLoadFailure` の2つの nullable、成功した接続テストは hook側の別 useState `{accountId, accountGeneration, draftRevision}|null` で draftRevision と突き合わせて有効性を判定。
 - 弱点: `removalRequested:true && enabled:true`、`recoveryAction:"remove" && secretEditing:true`、`status:"loading" && loadFailure≠null`、`testingConnection && credentialSavePending` 同時、等が型上すべて可能。ドラフトはメモリ内のみでアカウント切替・remount で喪失。`hasSavedPassword` 自体が推測（FreshRSS かつ `connection_verification_status==="error"` かつエラー文字列に `"Password is not configured"` を含まないことから導出）で、バックエンドのエラー文言マッチ依存。
-- バリデーション表示も二系統: 送信時に保存した `validationError` と毎レンダー導出の FreshRSS 専用 `liveValidationError`、`resolved = 保存済み?? ライブ`。直したのに古いエラーが残って見える／逆に隠れる余地。
+- バリデーション表示も二系統: 送信時に保存した `validationError` と毎レンダリング導出の FreshRSS 専用 `liveValidationError`、`resolved = 保存済み?? ライブ`。直したのに古いエラーが残って見える／逆に隠れる余地。
 
 ### 4.9 Cloudflare Access 認証情報
 
 - 場所: `src/lib/account/cloudflare-access.ts:10,87-176`
 - 符号化: 明示型 `status` に、`recoveryAction:"replace"|"remove"|null + enabled + draftTouched + removalRequested + secretEditing + secretVisible + savedClientId` の積。表示は view 側で再分岐。
-- 弱点: 読込完了時に `draftTouched` ならドラフトを守るが `recoveryAction` は `null` に戻る分岐があり、選択した復旧操作が巻き戻りうる。`enabled=false+保存済み` は「保存時に削除」の注記だけで、実際の削除はコミットまで発動せず、離脱時の破棄で静かに取り消される。
+- 弱点: 読み込み完了時に `draftTouched` ならドラフトを守るが `recoveryAction` は `null` に戻る分岐があり、選択した復旧操作が巻き戻りうる。`enabled=false+保存済み` は「保存時に削除」の注記だけで、実際の削除はコミットまで発動せず、離脱時の破棄で静かに取り消される。
 
 ### 4.10 アカウント詳細・同期セクション
 
 - 場所: `build-sync-section.ts:32-57,97-115`、`use-account-detail-sync-controls.ts:168-200,224-368`
 - 符号化: 表示フェーズは明示型 `SyncPhase="quarantined"|"setup-syncing"|"setup-failed"|"idle"` に寄せているが入力は `isQuarantined × isSetupSyncing × isSetupFailed × isSyncing`。`isSyncing` はさらに `syncProgress.active && (kind!=="manual_account" || activeAccountIds.has(id))` に setup syncing を OR。実行中判定はローカル `syncActionInFlight + 同名 ref`、成功表示は `syncNowSuccess:{accountId,generation}|null`。
-- 弱点: 同じ「今すぐ同期」ボタンがフェーズで `handleSetupRetry`／無効／`handleSyncNow` に化ける。再試行は認証情報が dirty/pending なら同期せずエディタへフォーカス移動する前段分岐あり。`syncNowSuccess` は次回実行か切替まで消えず残り続ける。同期設定変更は呼ぶたび即書き込みで連打で複数回走る。
+- 弱点: 同じ「今すぐ同期」ボタンがフェーズで `handleSetupRetry`／無効／`handleSyncNow` に化ける。再試行は認証情報が dirty/pending なら同期せずエディターへフォーカス移動する前段分岐あり。`syncNowSuccess` は次回実行か切替まで消えず残り続ける。同期設定変更は呼ぶたび即書き込みで連打で複数回走る。
 
 ---
 
@@ -297,24 +296,24 @@ owner: project-maintainers
 - 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはファイル選択即実行で確認なし。
 - DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。復元後の整合処理 `reconcileDatabaseRestoreFrontendState` は本番コードからの呼び出し元がなくテストからのみ使われる未配線部品。
 
-### 5.5 ドラッグ（feed／folder）― 同型マシンの二重実装＋状態の三層化
+### 5.5 ドラッグ（feed／folder）— 同型マシンの二重実装＋状態の三層化
 
 - 場所: 上位 `hooks/sidebar/use-sidebar-feed-drag-state.ts:14-15`（`draggedFeedId`＋`activeDropTarget` の別々 useState）と `use-sidebar-folder-drag-state.ts:18-19`／中位 `hooks/feed-tree/use-feed-tree-drag.ts:15-55` と `use-folder-tree-drag.ts:13-48`（`{isPointerTracking, pointerDragPreview, pointerHoverTarget/dropTarget}` の reducer、ただしアクションはフィールド別セッター）／下位 `src/lib/sidebar/feed-tree-drag-session.ts:10-21`（ref内セッション `{isDragging, hoverTarget, currentX/Y}`）
 - 符号化: 「ドラッグ中」が、`draggedId≠null`（上位）・`isPointerTracking`（中位）・`session.isDragging`（下位、閾値6px超過で立つ）の**3つの異なる意味**で存在し、表示用ターゲットは `isPointerTracking? pointerHoverTarget: activeDropTarget` と合成される。
-- UX: ドロップ先ハイライトの残留、クリック抑制との競合、feedとfolderで挙動の微差。folder版は親ドラッグ終了を `parentDragWasActiveRef` で検出して後追い掃除する経路があり、feed版とライフサイクルが非対称。
+- UX: ドロップ先ハイライトの残留、クリック抑制との競合、feedとfolderで挙動の微差。folder版は親ドラッグ終了を `parentDragWasActiveRef` で検出して後追いクリーンアップする経路があり、feed版とライフサイクルが非対称。
 
-### 5.6 フィードツリー presence（退場アニメーション）― 最も自覚的なマシン
+### 5.6 フィードツリー presence（退場アニメーション）— 最も明示的に設計されたマシン
 
 - 場所: `src/components/reader/hooks/sidebar/feed-tree-presence-state.ts`（冒頭コメントで自ら "presence/diff state machine" と名乗る純関数層）、実体 `use-feed-tree-presence.ts:91`
 - 符号化: `{scopeKey, folderOrder[], leavingFolders: Map, perFolderFeedOrder: Map, unfolderedOrder[], leavingFeeds: Map}`＋タイマー実体は runtime 側の ref／タイマーで、純関数層は `TimerInstruction`（schedule/cancel の判別共用体）を返すだけ。
-- 評価: 設計意図と不変条件（feed同一性は全体で一意、leaving snapshot は凍結）がコメントで明文化された、この調査で最も自覚的なマシン。ただし「leaving に居るがタイマーが schedule されていない」状態は型上表現可能で、保証は runtime 側が命令を落とさないことに依存。
+- 評価: 設計意図と不変条件（feed 同一性は全体で一意、leaving snapshot は凍結）がコメントで明文化された、この調査で最も明示的に設計されたマシン。ただし「leaving に留まっているがタイマーが schedule されていない」状態は型上表現可能で、保証は runtime 側が命令を落とさないことに依存。
 
-### 5.7 購読インデックス（Subscriptions Index）
+### 5.7 購読一覧（Subscriptions Index）
 
 - 場所: `src/components/subscriptions-index/use-subscriptions-index-state.ts:46-80`
-- 符号化: useState が9個並列 ― `activeAccountId`（ui-store の selectedAccountId とは別の二重管理で、prop変化を effect で追随）／`selectedFeedId`／`keptFeedIds: Set`／`searchQuery`／`sortKey`／`expandedGroups`／`activeSummaryFilter`／`listScrollState`／`listScrollResetKey`（スクロールリセット信号が state本体とカウンタの二重）。
+- 符号化: useState が 9 個並列 — `activeAccountId`（ui-store の selectedAccountId とは別の二重管理で、prop変化を effect で追随）／`selectedFeedId`／`keptFeedIds: Set`／`searchQuery`／`sortKey`／`expandedGroups`／`activeSummaryFilter`／`listScrollState`／`listScrollResetKey`（スクロールリセット信号が state 本体とカウンターの二重）。
 - 弱点: `selectedFeedId` が visibleRows に無い状態は effect で後追い修復。
-- 再開の非対称: ワークスペースを跨いだ復元用 `returnState` に保存されるのは accountId・フィルタ・選択 feed・展開グループ・スクロール・kept までで、ローカル state の `searchQuery` と `sortKey` は保存されない。閉じて戻ると検索・ソートだけ初期化される。
+- 再開の非対称: ワークスペースを跨いだ復元用 `returnState` に保存されるのは accountId・フィルター・選択 feed・展開グループ・スクロール・kept までで、ローカル state の `searchQuery` と `sortKey` は保存されない。閉じて戻ると検索・ソートだけ初期化される。
 
 ---
 
@@ -337,8 +336,8 @@ owner: project-maintainers
 ### 6.3 一括既読＋ retained 表示
 
 - 場所: `src/hooks/use-article-mutations.ts:254-273`、保持先 `src/stores/ui-store-reader-actions.ts:472-478`（`retainedArticleIds:Set`）
-- 符号化: `viewMode` が条件を満たすときだけ既読化した記事 ID を ui-store の Set に保持し、一覧フィルタが `is_read` でも保持対象を表示し続ける。「既読だが表示中」という第3の状態が記事データ外の Set で表現。
-- 弱点: Set の掃除は選択変更・明示 clear のみ。キャッシュ再取得で記事が消えても ID が残留し得る。
+- 符号化: `viewMode` が条件を満たすときだけ既読化した記事 ID を ui-store の Set に保持し、一覧フィルターが `is_read` でも保持対象を表示し続ける。「既読だが表示中」という第3の状態が記事データ外の Set で表現。
+- 弱点: Set のクリーンアップは選択変更・明示 clear のみ。キャッシュ再取得で記事が消えても ID が残留し得る。
 
 ### 6.4 閲覧記録 `useRecordArticleView` の無言 no-op
 
@@ -348,7 +347,7 @@ owner: project-maintainers
 ### 6.5 無限スクロールの終端判定
 
 - 場所: `src/hooks/use-articles.ts:72-87,113-139`
-- 状態ではなく `lastPage.length < pageSize` で終端、総 offset が `MAX_IPC_PAGINATION_OFFSET` 超過でも終端扱い（どちらも「次ページ無し」に潰れる）。また `useInfiniteArticleQuery` がレンダー中に `getQueryData` が配列なら infinite 形式へ書き換える移行処理を持つ（描画中 setQueryData）。
+- 状態ではなく `lastPage.length < pageSize` で終端、総 offset が `MAX_IPC_PAGINATION_OFFSET` 超過でも終端扱い（どちらも「次ページ無し」に潰れる）。また `useInfiniteArticleQuery` がレンダリング中に `getQueryData` が配列なら infinite 形式へ書き換える移行処理を持つ（描画中 setQueryData）。
 - UX: 読み込み終わり／上限到達の区別なし。
 
 ### 6.6 アカウント切替時の query キャンセル
@@ -378,16 +377,16 @@ owner: project-maintainers
 - 場所: `repository/sync_state.rs:261-272`（struct）、`infra/db/sqlite_sync_state.rs:71-99`（全カラムUPSERT上書き）、`migrations/V1__initial.sql:53-64`
 - 符号化: 状態enum／`status`カラムなし。`continuation/etag/last_modified/last_success_at/last_error: Option<String>`（日時はRFC3339文字列）＋`error_count: i32`＋`next_retry_at: Option<String>`＋`timestamp_usec: Option<i64>` の組合せを `scope_key: String` で使い回し。DBにCHECKなし。同じカラムがスコープで意味変化: `scheduler`=backoff、`account:greader:all`／`feed:<id>`=差分カーソル、`account:greader:remote-state-full`=10分クールダウン判定、`unread-drift:<id>`=ローテーション時刻、`local_feed:<url>`=HTTPバリデータ＋健全性。
 - 遷移: 成功系、失敗系（`error_count=saturating_add(1)`、バリデータはNone化）、リセット系は `service/sync_scheduler/backoff.rs:290-315` と `commands/sync_commands/scheduler.rs:318-347` にほぼ重複実装。
-- 弱点: `error_count>0`＋`next_retry_at=None/不正文字列/過去`、`last_error=None`＋`error_count>0`、`last_success_at` が失敗より新しい等が全て表現可能。述語 `backoff.rs:215-234 is_in_backoff` は `next_retry_at` パース失敗時に行を書き換えてclearする**読取りが書込み副作用を持つ**。古い状態を読んだ書き手の全列上書きでlost-update（カーソル／エラー巻き戻し）があり得る。
-- UX: backoff不発でリトライ連打、逆に永久に同期対象外、同期状態表示の嘘。
-- 型は `SyncStateScopeKey` enum があるのに永続表現・structは生 `String`。`From<&str>` は未知形式を `LegacyRaw` に落とし、接頭辞パース順依存。`continuation` は範囲内全書込みが `None` で、復元時も意図的に捨てられる死んだカラム。
+- 弱点: `error_count>0`＋`next_retry_at=None/不正文字列/過去`、`last_error=None`＋`error_count>0`、`last_success_at` が失敗より新しい等が全て表現可能。述語 `backoff.rs:215-234 is_in_backoff` は `next_retry_at` パース失敗時に行を書き換えてclearする**読み取りが書き込み副作用を持つ**。古い状態を読んだ書き手の全列上書きでlost-update（カーソル／エラー巻き戻し）があり得る。
+- UX: backoff 不発でリトライ連打、逆に永久に同期対象外、同期状態の不正確な表示。
+- 型は `SyncStateScopeKey` enum があるのに永続表現・structは生 `String`。`From<&str>` は未知形式を `LegacyRaw` に落とし、接頭辞パース順依存。`continuation` は範囲内全書き込みが `None` で、復元時も意図的に捨てられる死んだカラム。
 
 ### 7.2 pending_mutations（行の存在＝未送信）
 
 - 場所: `repository/pending_mutation.rs:84-103`、`infra/db/sqlite_pending_mutation.rs` 全体、`migrations/V1:66-73`＋V18（一意索引＋重複は最小id残しで破壊的移行）
 - 符号化: 状態カラムなし。行存在=未送信、削除=送信成功／破棄／置換の3意味が同居。`attempt_count`／`last_error`／`next_retry_at` なし。永続層は `mutation_type: TEXT` で旧表記 `"MarkRead"/"set_starred"` 等のaliasも `parse` が受付。順序は `created_at: String` をSQL `datetime()` で解釈。
-- 弱点: 永続失敗するmutationはカウンタなしで毎同期無限リトライ。**DBに未知 `mutation_type` があると `find_by_account` 全体がparseエラーになり、そのアカウントの全pending処理が停止。** アカウント種別が文字列 `"FreshRss"` でないと保存自体がPersistenceエラー。
-- UX: 既読／スターがサーバへ届かず警告だけ毎回出る、1行の破損で全件停止。
+- 弱点: 永続失敗するmutationはカウンターなしで毎同期無限リトライ。**DBに未知 `mutation_type` があると `find_by_account` 全体がparseエラーになり、そのアカウントの全pending処理が停止。** アカウント種別が文字列 `"FreshRss"` でないと保存自体がPersistenceエラー。
+- UX: 既読／スターがサーバーへ届かず警告だけ毎回出る、1行の破損で全件停止。
 
 ### 7.3 記事 is_read／is_starred ＋ 隠れ変更時刻
 
@@ -398,13 +397,13 @@ owner: project-maintainers
 ### 7.4 アカウント接続検証（enum＋独立Option 2つ）
 
 - 場所: `domain/account.rs:49-54`、`infra/db/sqlite_account.rs:299-322`、`commands/account_commands/mod.rs:303-343`
-- 本体は enum `ConnectionVerificationStatus{Verified,Unverified,Error,Quarantined}` だが `connection_verified_at`／`connection_verification_error` が独立。不変条件（Verified⇒at=Some,error=None等）は呼出側規約のみで、任意組合せを無検証で保存できる。
+- 本体は enum `ConnectionVerificationStatus{Verified,Unverified,Error,Quarantined}` だが `connection_verified_at`／`connection_verification_error` が独立。不変条件（Verified⇒at=Some,error=None等）は呼び出し側規約のみで、任意組合せを無検証で保存できる。
 - 弱点: Credential/Missing系失敗時は**何も書かず旧状態残留**（同期側も成功時のみVerified化、既にVerifiedなら早期return）。接続テストと認証情報更新の競合で、古いテスト結果が新しい認証情報をVerifiedに戻し得る（世代番号なし）。
 
 ### 7.5 ProviderKind::Quarantined（種別と状態の混同）＋二重符号化
 
 - 場所: `domain/provider.rs:5-10`、`infra/db/sqlite_account.rs:28-56,98-140`
-- 「隔離」というライフサイクルがプロバイダ種別enumの一variant。効果は場所ごとに個別実装（全件読込除外・単体同期エラー・スケジューラ除外・pendingではLocal扱い）。しかもDB文字列カラム `kind` と `connection_verification_status` の両方が quarantine を表し得るのに、`provider_kind_to_str`／`verification_status_to_str` が書く `"Quarantined"/"quarantined"` を対応する `*_from_str` はどちらも受け付けない往復非対称。読取パース失敗行は合成行（kind/status共にQuarantined、verified_at=None、error=パースエラー文字列）に置換され、元の状態が失われ、未知の将来値も全て同じ隔離に潰れる。
+- 「隔離」というライフサイクルがプロバイダー種別enumの一variant。効果は場所ごとに個別実装（全件読み込み除外・単体同期エラー・スケジューラ除外・pendingではLocal扱い）。しかもDB文字列カラム `kind` と `connection_verification_status` の両方が quarantine を表し得るのに、`provider_kind_to_str`／`verification_status_to_str` が書く `"Quarantined"/"quarantined"` を対応する `*_from_str` はどちらも受け付けない往復非対称。読み取りパース失敗行は合成行（kind/status共にQuarantined、verified_at=None、error=パースエラー文字列）に置換され、元の状態が失われ、未知の将来値も全て同じ隔離に潰れる。
 - UX: 隔離アカウントの原因表示が本来のエラーでなく内部パースエラー文になる可能性。
 
 ### 7.6 アカウント存在＝DB行＋keyringエントリの分散状態
@@ -431,7 +430,7 @@ owner: project-maintainers
 ### 7.10 記事の付随的な暗黙状態
 
 - sanitizer: `sanitizer_version: u32` が現在版未満＝要再サニタイズという数値比較。起動時は上限500件のみ・進捗カーソルなしで毎回最古から。`content_text` は `trim==''` を「未生成」のセンチネルにするため正当に空の記事と区別できず起動のたび再走査。
-- 孤児記事: 状態カラムなし、LEFT JOINで都度判定。掃除は `(dry_run: bool, orphaned_article_ids: Option<Vec<String>>)` の組合せで3モード、`(false, None)` は確認なし全削除と等価で引数渡し忘れが破壊的操作になる型。
+- 孤児記事: 状態カラムなし、LEFT JOINで都度判定。削除は `(dry_run: bool, orphaned_article_ids: Option<Vec<String>>)` の組合せで3モード、`(false, None)` は確認なし全削除と等価で引数渡し忘れが破壊的操作になる型。
 - 閲覧履歴: 行存在＝閲覧済み、上限超は同一txで古い行を無言削除、記事削除でCASCADE消去。
 - articles.account_id 非正規化: feedから導出される複製を3トリガー＋upsert内サブクエリで追従、feed不存在の挿入ではNULLになり得る。
 - ミュート自動既読: preferences の `mute_auto_mark_read == "true"` 文字列比較＋キーワード一致で未読を一括既読化＋pending積み。`"true"` 以外の表記揺れは無言で無効。
@@ -443,14 +442,14 @@ owner: project-maintainers
 ### 8.1 AppState.syncing（単一AtomicBoolの過負荷）
 
 - 場所: `commands/mod.rs:277-284`（`AppState{db, syncing, shutdown_draining, automatic_sync_enabled, automatic_sync_notify, browser_webview}`）、CAS取得は `sync_commands/account_sync.rs:260-283`、`manual.rs:142-158,251-267` ほか、RAIIは `progress.rs:19-25 SyncGuard`／`scheduling.rs:15-21 SchedulerSyncGuard`
-- 1つの bool が「手動全体／手動単体／フィード／自動／起動時修復」の全排他に加え、DB保守ガード（フィード削除・リネーム・フォルダ操作・整合性掃除・VACUUM・バックアップが借用）と updater のインストール排他まで兼ねる。取得失敗はエラーでなく `SyncResult{synced:false,total:0,...}`。
+- 1つの bool が「手動全体／手動単体／フィード／自動／起動時修復」の全排他に加え、DB保守ガード（フィード削除・リネーム・フォルダ操作・整合性クリーンアップ・VACUUM・バックアップが借用）とアップデーターのインストール排他まで兼ねる。取得失敗はエラーでなく `SyncResult{synced:false,total:0,...}`。
 - **UX: `synced:false` が「実行中」「自動同期未有効」「起動時対象ゼロ」「CAS失敗」の4意味を区別できない。** 誰がいつ始めたか保持しない。保守ガード取得失敗時は一律 "Database maintenance is unavailable while syncing" と表示され実際の競合相手と食い違う。
-- 追加: `automatic_sync_enabled` は範囲内に false へ戻す書込みなし＝ワンウェイ・ラッチ。「初回手動同期前」と「無効化」が同値。
+- 追加: `automatic_sync_enabled` は範囲内に false へ戻す書き込みなし＝ワンウェイ・ラッチ。「初回手動同期前」と「無効化」が同値。
 
 ### 8.2 SchedulerLifecycle／Shutdown
 
 - 場所: `service/sync_scheduler/lifecycle.rs:5-58,72-108`、`mod.rs:71-72`（`static SCHEDULER_LIFECYCLE: OnceLock<Mutex<…>>`）
-- `task: Option<JoinHandle>`＋`running: Arc<AtomicBool>`＋`shutdown{requested: AtomicBool, notify}` の3点で「未起動／起動中／停止要求済／終了済」を表現。`running` のCASで二重起動防止、掃除は `task.is_some() &&!running`、解除は Guard の Drop 依存。
+- `task: Option<JoinHandle>`＋`running: Arc<AtomicBool>`＋`shutdown{requested: AtomicBool, notify}` の3点で「未起動／起動中／停止要求済／終了済」を表現。`running` のCASで二重起動防止、クリーンアップは `task.is_some() &&!running`、解除は Guard の Drop 依存。
 - 終了ドレインは `main_window_close_decision(shutdown_draining, sync_in_flight, update_download_in_flight) -> MainWindowCloseDecision` の明示enumに切り出されている（良い例）が実状態は bool 群。`shutdown_draining` は CAS で一度だけ開始でき戻す経路なし。ドレインは `browser && sync_scheduler && db` の3 bool の AND、5秒で打ち切り未完了でも `exit(0)`。
 
 ### 8.3 AccountSchedule と永続backoffの二重管理
@@ -478,10 +477,10 @@ owner: project-maintainers
 ### 8.7 GReaderパイプライン／ローカルフィード健全性
 
 - `PullResult`（`domain/provider.rs:45-60,71-97`）: `next_cursor: Option, has_more: bool, not_modified: bool` で has_more×not_modified の4組合せ検証なし。ローカル経路は not_modified のみ見て entries を捨て、GReader経路は not_modified を一切見ない。`RemoteState{read_ids, starred_ids}` は「集合に含まれる＝既読／スター、不在＝未読」で完全性フラグなし（空Vecが本当に0件か取得不完全か区別不能）。
-- ページングループ（`entries.rs:49-341`）: ローカル変数群 `cursor`／`latest_timestamp_usec`／カウンタ群／`seen_continuations: HashSet`／`incomplete_reason: Option<&'static str>`。遷移判定自体は `PageStep{Continue,Done,Incomplete}` enum（良い例）。ただし `next_page_step` は `has_more=true` でも次継続トークンが無ければ `Done` を返すため、切り捨てが成功としてカーソル前進し得る。
-- 未読調整（`unread/mod.rs:24-209`）: 対象判定はサーバ未読数 ≠ ローカル未読数のカウンタ比較。一致時も drift チェックが走り、その最終チェック時刻は SyncState の `greader_unread_drift` スコープの `last_success_at` を流用（24hクールダウン）。`mark_unread_drift_check_completed` は失敗・不完全でも時刻を前進させる＝この箇所では `last_success_at` が「成功」でなく「試行」を意味する。
-- `LocalFeedFailureRecord`（`local.rs:32-139`）: `SyncState.last_error: String` に `{error_kind, attempted_at, diagnostic_id}` のJSON文字列を格納する二重符号化（error_kind 自体は enum）。JSONでない旧形式・未知kind・不正な時刻／UUIDは読側で `Other/None/None` に劣化。表示用 `last_attempt_at` は「エラーあり→失敗時刻、なし→成功時刻」の同名異義。
-- フィード stale 判定／verdict 診断: stale は永続化せず都度計算（最新20件、5件未満は判定不能 `None`、中央値gap）。verdict の結論は明示 enum `Verdict`（良い例）だが入力は `feed_scope_synced: bool`（＝sync_state行が存在するか）＋Option群の組合せで、行の有無が意味を変える。V23マイグレーションで空フィード行が削除されると同期済み→未同期扱いに戻り誤診。
+- ページングループ（`entries.rs:49-341`）: ローカル変数群 `cursor`／`latest_timestamp_usec`／カウンター群／`seen_continuations: HashSet`／`incomplete_reason: Option<&'static str>`。遷移判定自体は `PageStep{Continue,Done,Incomplete}` enum（良い例）。ただし `next_page_step` は `has_more=true` でも次継続トークンが無ければ `Done` を返すため、切り捨てが成功としてカーソル前進し得る。
+- 未読調整（`unread/mod.rs:24-209`）: 対象判定はサーバー未読数 ≠ ローカル未読数のカウンター比較。一致時も drift チェックが走り、その最終チェック時刻は SyncState の `greader_unread_drift` スコープの `last_success_at` を流用（24hクールダウン）。`mark_unread_drift_check_completed` は失敗・不完全でも時刻を前進させる＝この箇所では `last_success_at` が「成功」でなく「試行」を意味する。
+- `LocalFeedFailureRecord`（`local.rs:32-139`）: `SyncState.last_error: String` に `{error_kind, attempted_at, diagnostic_id}` のJSON文字列を格納する二重符号化（error_kind 自体は enum）。JSONでない旧形式・未知kind・不正な時刻／UUIDは読み取り側で `Other/None/None` に劣化。表示用 `last_attempt_at` は「エラーあり→失敗時刻、なし→成功時刻」の同名異義。
+- フィード stale 判定／verdict 診断: stale は永続化せず都度計算（最新20件、5件未満は判定不能 `None`、中央値gap）。verdict の結論は明示 enum `Verdict`（良い例）だが入力は `feed_scope_synced: bool`（＝sync_state行が存在するか）＋Option群の組合せで、行の有無が意味を変える。V23マイグレーションで空フィード行が削除されると同期済み→未同期扱いに戻り誤判定。
 
 ---
 
@@ -490,19 +489,19 @@ owner: project-maintainers
 ### 9.1 セッションリース（session_cache）
 
 - 場所: `infra/keyring_store/session_cache.rs:17-18,26-31,66-145,186`
-- `Lease{generation: u64, server_url/username: Option<String>, expires: Instant, credentials}`＋全体 `generation` カウンタ＋`generations: HashMap`＋`leases: HashMap`（上限16件、最古／期限最早を追い出し）。有効期限は固定8時間、期限切れは読取時の `retain(expires>now)` による遅延削除のみ（タイマーなし）。
+- `Lease{generation: u64, server_url/username: Option<String>, expires: Instant, credentials}`＋全体 `generation` カウンター＋`generations: HashMap`＋`leases: HashMap`（上限16件、最古／期限最早を追い出し）。有効期限は固定8時間、期限切れは読み取り時の `retain(expires>now)` による遅延削除のみ（タイマーなし）。
 - UX: 8時間経過・再起動・17件目以降のアカウント追加で自動同期が突然「認証が必要」になる。
 - 判定不一致: `has_lease(id)` は ID と期限しか見ないが実際の `get_leased` は server_url/username 一致も要求。判定と取得の間の期限切れ・invalidate の TOCTOU もある。
 - `NEEDS_AUTH` 文字列センチネル: 「リースなし＝要認証」を専用型でなく `DomainError::Keychain(NEEDS_AUTH文字列)` で伝達し、設定画面側は `message == NEEDS_AUTH` の文字列完全一致で `CloudflareAccessMetadata::AuthorizationRequired` に変換。
 
-### 9.2 読取キャンセルとゲート
+### 9.2 読み取りキャンセルとゲート
 
-- `infra/keyring_store/mod.rs:113-150,230-250` — macOS は Semaphore(1) ゲート＋`PendingLookup(Arc<AtomicBool>)` だが blocking 読取は開始前に一度だけ cancelled を確認。非macOSの caller timeout 10秒は blocking 読取をキャンセルしない。キャンセル後も裏で読取が継続し permit を保持し続けるため後続の同期読取が待たされる。
+- `infra/keyring_store/mod.rs:113-150,230-250` — macOS は Semaphore(1) ゲート＋`PendingLookup(Arc<AtomicBool>)` だが blocking 読み取りは開始前に一度だけ cancelled を確認。非macOSの caller timeout 10秒は blocking 読み取りをキャンセルしない。キャンセル後も裏で読み取りが継続し permit を保持し続けるため後続の同期読み取りが待たされる。
 
 ### 9.3 ストレージ・モードの三重の真実源
 
 - 場所: `infra/keyring_store/storage_mode.rs:18-19,23-130`、`commands/credential_storage_commands.rs:22,39-125`
-- enum `CredentialStorage{OsKeychain,LocalFile}` 自体は明示的だが実効状態は (1) マーカーファイル `credential-storage.json` のJSON文字列、(2) メモリ内 `ACTIVE: AtomicU8`（0/1手動符号化）、(3) `APP_DATA_DIR: OnceLock`（2回目の init は dir を差し替えられないのに `set_active(read_marker(new_dir))` は実行される）、(4) プラットフォーム dev ファイルストアの有無の組合せ。`read_marker` はパース失敗・読取失敗・ファイルなしを全て OsKeychain にフォールバック。
+- enum `CredentialStorage{OsKeychain,LocalFile}` 自体は明示的だが実効状態は (1) マーカーファイル `credential-storage.json` のJSON文字列、(2) メモリ内 `ACTIVE: AtomicU8`（0/1手動符号化）、(3) `APP_DATA_DIR: OnceLock`（2回目の init は dir を差し替えられないのに `set_active(read_marker(new_dir))` は実行される）、(4) プラットフォーム dev ファイルストアの有無の組合せ。`read_marker` はパース失敗・読み取り失敗・ファイルなしを全て OsKeychain にフォールバック。
 - UX: マーカー破損でサイレントに Keychain モードへ戻る（秘密はファイル側に残ったまま読まれなくなる）。cleanup失敗後は両ストアに秘密が残るが再起動後は知る手段がない。
 
 ### 9.4 dev ファイルストアのロック＝ファイル存在＋mtime
@@ -511,7 +510,7 @@ owner: project-maintainers
 
 ### 9.5 Cloudflare Access の保存表現
 
-- `infra/keyring_store/cloudflare_access.rs:54-140` — 保存実体は keyring 1エントリ内のJSON文字列。読取側は `AccessSnapshot{Missing,Configured,Malformed(String)}` の明示enumに復号する良い例だが、Malformed は生文字列を保持して復元可能にするため「読めないが存在する」が文字列保持で表現される。
+- `infra/keyring_store/cloudflare_access.rs:54-140` — 保存実体は keyring 1エントリ内のJSON文字列。読み取り側は `AccessSnapshot{Missing,Configured,Malformed(String)}` の明示enumに復号する良い例だが、Malformed は生文字列を保持して復元可能にするため「読めないが存在する」が文字列保持で表現される。
 
 ---
 
@@ -527,13 +526,13 @@ owner: project-maintainers
 
 - `start(url)` が「history[index-1]==url⇒Back」「[index+1]==url⇒Forward」「[index]==url⇒Reload」「それ以外⇒New」とURL文字列一致だけで推論。同じURLが履歴に連続・重複すると誤判定、リダイレクトで最終URLが変わると finish 側の履歴書換えも推論依存。
 
-### 10.3 読込タイムアウト＝3点一致
+### 10.3 読み込みタイムアウト＝3点一致
 
-- start ごとに10秒タイマーを spawn し、発火時に url＋generation＋snapshot が全て一致すれば `tracker.finish()` を強制実行。finish受理も「is_loading かつ URL完全一致」が条件。リダイレクトで finish の URL が start と異なると正規完了が受理されず10秒間「読込中」が残り、その後タイムアウト側が開始URLで finish する（履歴に開始URLが残る）。
+- start ごとに10秒タイマーを spawn し、発火時に url＋generation＋snapshot が全て一致すれば `tracker.finish()` を強制実行。finish受理も「is_loading かつ URL完全一致」が条件。リダイレクトで finish の URL が start と異なると正規完了が受理されず10秒間「読み込み中」が残り、その後タイムアウト側が開始URLで finish する（履歴に開始URLが残る）。
 
 ### 10.4 can_go_back／forward の二重の真実源
 
-- tracker自前履歴から算出する bool と OS webview の native 値（取得できれば Some、できなければ／Windows placeholder時は None）が併存し `finish` は `availability.unwrap_or(history_flags)` で選択。native履歴と tracker履歴が乖離すると真実源が切替わり得る。go_back等のコマンドは native実行前の snapshot を返却値とするため返却 state は遷移前の値のまま。
+- tracker自前履歴から算出する bool と OS webview の native 値（取得できれば Some、できなければ／Windows placeholder時は None）が併存し `finish` は `availability.unwrap_or(history_flags)` で選択。native履歴と tracker履歴が乖離すると真実源が切り替わり得る。go_back等のコマンドは native実行前の snapshot を返却値とするため返却 state は遷移前の値のまま。
 
 ### 10.5 「開いている」判定の二重源＋placeholderセンチネル
 
@@ -541,7 +540,7 @@ owner: project-maintainers
 
 ### 10.6 グローバルAtomic群
 
-- macOS `BROWSER_MACOS_ESCAPE_MONITOR_INSTALLED: AtomicBool` は CAS で一度だけ true になりモニタ実体は `mem::forget` で永続化、失敗時のみ false に戻る一方向ラッチ（webview開閉ライフサイクルと独立、二度と解除されない）。Windows `BROWSER_CLOSE_GRACE_UNTIL_MS: AtomicU64` は epoch ミリ秒の締切で「close直後800msの猶予」を表現。
+- macOS `BROWSER_MACOS_ESCAPE_MONITOR_INSTALLED: AtomicBool` は CAS で一度だけ true になりモニター実体は `mem::forget` で永続化、失敗時のみ false に戻る一方向ラッチ（webview開閉ライフサイクルと独立、二度と解除されない）。Windows `BROWSER_CLOSE_GRACE_UNTIL_MS: AtomicU64` は epoch ミリ秒の締切で「close直後800msの猶予」を表現。
 
 ---
 
@@ -563,18 +562,18 @@ owner: project-maintainers
 
 ### 11.4 schema_version（単一整数＋暗黙不変条件）
 
-- `infra/db/migration/mod.rs:25-256`、`LATEST_VERSION=29` — 状態は整数1つだが実体は「行がちょうど1行・整数・非負・重複なし」という暗黙不変条件で、違反（空、複数同値行、非整数、負値、テーブル欠落＋他テーブル存在）を全て Migration エラーとして起動拒否。**V10ファイルは存在しない** — `from_version < 10 || feed_mode_columns_need_repair` の場合に修復処理が `set_schema_version(10)` する番だけのバージョン。tx外で部分的に書かれたDBは「版数と実スキーマの不一致」になり版数だけでは復旧可否が分からない。
+- `infra/db/migration/mod.rs:25-256`、`LATEST_VERSION = 33` — 状態は整数1つだが実体は「行がちょうど1行・整数・非負・重複なし」という暗黙不変条件で、違反（空、複数同値行、非整数、負値、テーブル欠落＋他テーブル存在）を全て Migration エラーとして起動拒否。**V10ファイルは存在しない** — `from_version < 10 || feed_mode_columns_need_repair` の場合に修復処理が `set_schema_version(10)` する番だけのバージョン。tx外で部分的に書かれたDBは「版数と実スキーマの不一致」になり版数だけでは復旧可否が分からない。
 - `repaired_schema`（版数を上げない修復）: 同じ版数でも「修復済み／未修復」が bool 1つで別管理。版数は最新だが列が欠けたDBがあり得ることが前提で、版数だけ見る外部ツールは構造差を見逃す。
 
 ### 11.5 バックアップ／復旧のファイル状態機械
 
 - `infra/db/backup/mod.rs:13-481` — 状態はファイル存在で表現 — 本体 `.db`、補助 `-wal/-shm`、作業中 `.tmp`、退避 `.restore-old`、世代はファイル名埋め込みの秒精度timestamp＋衝突時 `_1,_2…` サフィックス。保持は名前辞書順で最新3件。バックアップ内テーブル `__ultra_rss_backup_metadata(id=1固定, format_version, schema_version, checksum)` を書き込むが、`restore_backup` が検証するのは SQLite `integrity_check` のみで **metadata の checksum・schema_version・出自は復旧時に照合しない**。しかも checksum は metadata テーブルを書く前のファイルに対して計算される。
-- UX: 古い／別版バックアップを検証なしで復旧してしまう、復旧失敗時は手動手順頼み。復旧途中クラッシュで `.tmp/.restore-old` が残留（次回 restore/backup 開始時に stale として削除されるが通常起動では掃除されない）。
+- UX: 古い／別版バックアップを検証なしで復旧してしまう、復旧失敗時は手動手順頼み。復旧途中クラッシュで `.tmp/.restore-old` が残留（次回 restore/backup 開始時に stale として削除されるが通常起動ではクリーンアップされない）。
 
 ### 11.6 Local Account Sync（デバイス間同期）
 
 - settings: `LocalAccountSyncSettings{sync_folder_path, sync_account_id, device_id, enabled: bool, last_export_digest: Option<String>}`。digest の None は「未export」「フォルダ変更直後でリセット」の2意味を兼ね、最新か否かは digest 文字列の等値比較のみ。フォルダ変更時の digest リセットはコマンド層だけが実施し repository の `save()` は path と digest の整合を検証しない。merge を経由しない保存で「新フォルダ＋旧digest」になると `export_if_changed` が変更なしと判断して新フォルダが空のままになる。
-- import の全-or-無ゲート: `should_apply = rejected_files.is_empty() && conflicted_candidates.is_empty()` の Vec 空判定から `applied: bool` を導出する一方、merge で reject された operation は適用を妨げない。ファイル単位の不整合は全体を止めるが operation 単位は部分適用される粒度の異なる二重基準。
+- import の all-or-nothing ゲート: `should_apply = rejected_files.is_empty() && conflicted_candidates.is_empty()` の Vec 空判定から `applied: bool` を導出する一方、merge で reject された operation は適用を妨げない。ファイル単位の不整合は全体を止めるが operation 単位は部分適用される粒度の異なる二重基準。
 - apply ガード＝DB単一行の bool＋tombstones: `local_sync_apply_guard(id=1固定, active: INTEGER 0/1)` という単一行boolが全トリガーの発火可否を決める大域スイッチ。`active=1` の間は changed_at 刻印も tombstone 記録も一切起きない。import が異常終了して `active=1` のまま残る経路があると、以降のローカル変更が永久に記録されない無言の状態になり得る。
 - 記事状態の Option ペア: `LocalSyncArticleState{is_read: Option<bool>, read_updated_at: Option<DateTime>, is_starred: Option<bool>, starred_updated_at: Option<DateTime>}`。適用側は `if let (Some(v), Some(t))` のペアが揃った時だけ反映し、値だけ／時刻だけ Some はサイレントに無視される。
 - タグの生死＝removed_at: None=生存、Some=削除済み（tombstoneを同一レコード内包）。RemoveTag は `display_name=normalized_name`（小文字化済み名）でレコードを作り直すため削除時点で元の表示名が失われる。
@@ -587,7 +586,7 @@ owner: project-maintainers
 ### 12.1 アプリ起動シーケンス
 
 - 場所: `src/App.tsx:24-32, 67-86`
-- 専用 boot 状態なし。`preferencesLoaded`×`devIntentReady`×モジュール外 ref `startupSyncRequested.current` の組み合わせで「起動時同期を撃ってよい段階か」が決まる。`activeDevIntent!== null` なら同期自体を抑止。
+- 専用 boot 状態なし。`preferencesLoaded`×`devIntentReady`×モジュール外 ref `startupSyncRequested.current` の組み合わせで「起動時同期を実行してよい段階か」が決まる。`activeDevIntent!== null` なら同期自体を抑止。
 - 「一度だけ実行」の保証が再マウントでリセットされる ref 依存。wake側は `syncOnWakeInFlight: useRef<boolean>`＋`syncOnWakeRunToken: useRef<number>`＋`lastHiddenAt: useRef<number>`＋30秒閾値定数。inFlight と token の二重管理。
 
 ### 12.2 初回・アカウント0件（専用オンボーディングは存在しない）
@@ -599,7 +598,7 @@ owner: project-maintainers
 ### 12.3 選択履歴の戻る／進む
 
 - 場所: `src/lib/reader/selection-history.ts:5-79`、`selection-history-navigation.ts:13-30`
-- `SelectionHistory={entries,index}`、push 時は前方切り捨て・同一選択 dedup・上限50件。移動時は「カーソル位置の entry が現在の selection と一致しない履歴は直接書込みで迂回されたものとして無効」＋「まだ存在し表示設定上も有効な entry」だけを近傍から探す。
+- `SelectionHistory={entries,index}`、push 時は前方切り捨て・同一選択 dedup・上限50件。移動時は「カーソル位置の entry が現在の selection と一致しない履歴は直接書き込みで迂回されたものとして無効」＋「まだ存在し表示設定上も有効な entry」だけを近傍から探す。
 - 弱点: 履歴は `selection` だけを持ち、記事・検索・ブラウザ・当時の `viewMode` を持たない。復元時の viewMode は smart 以外「現在の状態から推定」。マウス戻るは段階式（①ブラウザ内戻る／閉じる ②記事を閉じる ③履歴を戻る ④feed→所属 folder ⑤サイドバーへフォーカス）だが、進むはブラウザ以外では履歴のみで、記事段階は戻らない。
 - UX: 「ブラウザ的な戻る」を期待すると段階がずれ、進んでも記事と絞り込みが戻らない非対称な体験。
 
@@ -615,7 +614,7 @@ owner: project-maintainers
 - 遷移前に UI snapshot（browserUrl/contentMode/focusedPane/selectedArticleId/selection/selectionHistory/viewMode/webPreviewSessionMode）を取り、失敗時だけ最新リクエストの場合に `useUiStore.setState(snapshot)` で復元する明示的な中断・復帰設計がある箇所。
 - 弱点: snapshot に `browserArticleId/articleEngagement/browserCloseInFlight/pendingBrowserCloseActionQueue` が含まれない。途中まで進んだ後の失敗では、復元後も browserArticleId はランディング先のまま・engagement="preview" が残り、上記コンテンツ表示フローと不整合になり得る。
 
-### 12.6 ブラウザオーバーレイ自動開閉（Web プレビュー）
+### 12.6 ブラウザオーバーレイ自動開閉（Webプレビュー）
 
 - 場所: `src/lib/articles/article-display.ts:6,220-286`、`hooks/article/use-article-browser-overlay-display.ts:24-71`
 - store に「表示すべきか」の単一フィールドはなく、`webPreviewSessionMode="auto"|"forced-on"|"forced-off"`（セッション全体）×アプリ既定×フィード上書き×URL 有無を `resolveArticleDisplay` で合成し、その変化を effect が検知して `openBrowser/closeBrowser` を呼ぶ。手動で開く=`forced-on`、閉じる=`forced-off` に書く。
@@ -623,12 +622,12 @@ owner: project-maintainers
 
 ### 12.7 記事リスト内検索モード
 
-- ローカル reducer は明示的な良い例（`use-article-list-search.ts:8-110`）。弱点は分裂（store側の同名 `searchQuery`、コマンドパレットの第三の検索入力）と選択喪失：検索結果に開いている記事が含まれないと `use-article-list-effects.ts:39-68` がフレーム後に `closeBrowser()+clearArticle()` する。検索を閉じても選択は復元されず snapshot がない。検索モードは選択履歴にも記録されない。
+- ローカル reducer は明示的な良い例（`use-article-list-search.ts:8-110`）。弱点はコマンドパレット側の独立した検索入力との分離と選択喪失：検索結果に開いている記事が含まれないと `use-article-list-effects.ts:39-68` がフレーム後に `closeBrowser()+clearArticle()` する。検索を閉じても選択は復元されず snapshot がない。検索モードは選択履歴にも記録されない。
 - UX: 読んでいる記事のタイトルで検索し直すとリーダーが勝手に閉じて空表示に戻り、検索をやめても元の記事に戻れない。
 
 ### 12.8 中断・再開の非対称（横断パターン）
 
-再開の仕組みがあるのは feed-landing の snapshot と購読インデックスの returnState だけで、どちらも保存対象フィールドが部分的（前者は browserArticleId/engagement 等、後者は searchQuery/sortKey が欠ける）。設定・追加ウィザード・Add Feed・OPML・データ設定は閉じる／アンマウントで状態喪失が既定。
+再開の仕組みがあるのは feed-landing の snapshot と購読一覧の returnState だけで、どちらも保存対象フィールドが部分的（前者は browserArticleId/engagement 等、後者は searchQuery/sortKey が欠ける）。設定・追加ウィザード・Add Feed・OPML・データ設定は閉じる／アンマウントで状態喪失が既定。
 
 ### 12.9 二重実行防止の寿命がマウント単位
 
@@ -644,14 +643,12 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 良い例の集積:
 
-- ID の符号化: 全24件が `src/dev/scenario-ids.ts:1-61` の kebab-case 定数＋型 `DevScenarioId`＋許可リスト＋ Set 照合で閉じている。URL パラメータ経路は存在せず、入力は env のみ。
-- 起動→適用の段階分離: (1) 起動前 mock 注入は Tauri 不在 or dev のみ動的 import、(2) intent 解決完了 `ready` まで起動時同期を抑止するゲート、(3) 実行は `setTimeout(0)` で1回だけ、失敗は toast 化、(4) scenario 本体は import-registry 経由の動的 import＋モジュール形状の runtime 検証、(5) 実行器は世代カウンタ＋ `isCurrentRun` で古い非同期 run の書込みを抑止、(6) 状態適用は2系統のみ — React Query キャッシュへの seed は draft に貯めて一括 commit（途中失敗・stale 時は commit しない）か、ui-store の通常アクション呼び出し。
+- ID の符号化: 全 29 件（初回調査時 24 件＋#678 で 5 件追加）が `src/dev/scenario-ids.ts` の kebab-case 定数＋型 `DevScenarioId`＋許可リスト＋ Set 照合で閉じている。URL パラメータ経路は存在せず、入力は env のみ。
+- 起動→適用の段階分離: (1) 起動前 mock 注入は Tauri 不在 or dev のみ動的 import、(2) intent 解決完了 `ready` まで起動時同期を抑止するゲート、(3) 実行は `setTimeout(0)` で1回だけ、失敗は toast 化、(4) scenario 本体は import-registry 経由の動的 import＋モジュール形状の runtime 検証、(5) 実行器は世代カウンター＋ `isCurrentRun` で古い非同期 run の書き込みを抑止、(6) 状態適用は2系統のみ — React Query キャッシュへの seed は draft に貯めて一括 commit（途中失敗・stale 時は commit しない）か、ui-store の通常アクション呼び出し。
 - registry の完全性: `DEV_SCENARIO_DETAILS: Record<DevScenarioId, …>` で全 ID 分の定義が型で強制、重複 ID/title/keyword の診断付き。context 型が「scenario が触ってよい面」を ui 選択系＋ queryClient の set/getQueryData ＋ actions 読み取り系のみに限定。
 - prod stub 化: `command=build && mode=production` のときだけ3モジュールを `src/dev/prod-stubs/` へ alias。alias 対象外のモジュール自身も `import.meta.env.DEV` ガードで null/unavailable を返す二重化。
 
-**AXの穴（この調査で最も大きい）**: 24件すべてが「開く／移動する」系＋ `sync-all-smoke` のみ。次に相当する ID は存在しない: エラー・失敗状態（同期失敗、認証エラー、接続検証失敗、フィード取得失敗。mock 側に local feed を1回失敗させる `failDevMockLocalFeedOnce` はあるが scenario から呼べない）、空状態（アカウント0件等）、ダイアログ中間状態（Add Feed の発見中／発見済み／送信中、設定の未保存／保存中／保存失敗、アカウント追加の検証中ロック）、ブラウザ中間状態（ローディング、リトライ可能エラー、close-in-flight／保留キュー）、同期進行中、アップデーター DL 中／ready、入力済み検索クエリ。
-
-**追記（2026-11-17、#678）**: エラー・中間状態の scenario を5件追加した: `show-feed-sync-failure`（local feed の同期失敗。`failDevMockLocalFeedOnce` を scenario から呼ぶ）、`show-account-sync-failure`（リモートアカウントの同期失敗。mock に account sync status の override を追加して再現）、`show-account-credential-wait`（`waiting_for_credential_access`）、`show-updater-ready` / `show-updater-failed`（updater pending store の waiting / failed）。Add Feed の発見済み、設定の未保存などダイアログ内のローカル状態は scenario context から到達できないため、引き続き未対応。
+**AX の穴（初回調査時点で最も大きかった課題）**: 初回の 24 件はすべて「開く／移動する」系＋ `sync-all-smoke` のみだった。その後 **#678（2026-11-17）でエラー・中間状態の scenario を 5 件追加**した: `show-feed-sync-failure`（local feed の同期失敗、`failDevMockLocalFeedOnce` を scenario から呼ぶ）、`show-account-sync-failure`（リモートアカウントの同期失敗、mock に account sync status の override を追加して再現）、`show-account-credential-wait`（`waiting_for_credential_access`）、`show-updater-ready` / `show-updater-failed`（updater pending store の waiting / failed）。一方、空状態（アカウント 0 件等）、ダイアログ内のローカル状態（Add Feed の発見中／発見済み／送信中、設定の未保存／保存中／保存失敗、アカウント追加の検証中ロック）、ブラウザ中間状態（ローディング、リトライ可能エラー、close-in-flight／保留キュー）、同期進行中、アップデーター DL 中、入力済み検索クエリは、scenario context から到達できないため引き続き未対応。
 
 - scenario で作れない状態は unit/store/story 側にテストはあるが名前付き再現手段がないため、実機・スクリーンショットでの再現はその都度手作業になる構造。
 - テストでの固定: scenario 層は「遷移そのもの」を fake context で検証（runner テスト全1151行）。アプリ本体は store/reducer の純粋遷移テストが厚い。e2e は scenario を一切使わず実クリックで、起動は `page.goto("/")` のみ。前提状態はブラウザ mock のデフォルト seed という暗黙依存。dev scenario の起動経路（env→実アプリ起動→到達状態）を通す Playwright テストはない。
@@ -660,15 +657,15 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 ## 14. 段階的な進め方（壊さない順序）
 
-### Phase 0 — 文書化と安全な片付け（今すぐできる、挙動を変えない）
+### Phase 0 — 文書化と安全な片付け（完了）
 
-1. 本書をリポジトリの `docs/` に置く（状態カタログとして維持）。
-2. 死に状態・未使用機構の整理（テストで固定してから除去）:
-   - `contentMode: "loading"` の代入が無いことをテストで固定し、型から除去するか、読み手側の loading 導出に一本化する。
-   - `nativeLifecycleBlockers`（ui-store の Map）は本番呼び出し元ゼロ。削除するか、updater のブロック判定をここへ寄せるかのどちらかに決める。現状の「定義だけあって使われていない」が最悪。
-   - store の `searchQuery` は実検索に使われていない。ナビゲーションスナップショットでの用途を明記するか、スナップショット側のフィールド名を変える。
-   - `isSyncDisabled` は常に `false` ハードコード（`ui-store-sync-actions.ts:449`）。死に導出として除去。
-3. dev scenario にエラー／中間状態を数件追加する（同期失敗、認証エラー、Add Feed 発見済み、設定の未保存）。AX の穴を埋める最も安い一手で、挙動は変わらない。
+1. [x] 本書をリポジトリの `docs/state-machines.md` に配置（状態カタログとして維持）。
+2. [x] 死に状態・未使用機構の整理:
+   - [x] `contentMode: "loading"` を型から除去。
+   - [x] 未使用の `nativeLifecycleBlockers`（ui-store の Map）を除去。
+   - [x] 未使用の ui-store `searchQuery` / `setSearchQuery` を除去。
+   - [x] 常に `false` ハードコードだった `isSyncDisabled` を除去。
+3. [x] dev scenario にエラー／中間状態を 5 件追加（#678）。ダイアログ内ローカル状態の再現は継続課題。
 
 ### Phase 1 — 導出層での明示化（挙動を変えない、読み手側のみ）
 
@@ -680,16 +677,16 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 ### Phase 2 — 局所マシンの型への寄せ（中リスク、1つずつ）
 
-1. 認証情報エディタ: 21フィールドの平坦 object を、Cloudflare Access 側と資格情報側で判別共用体に分ける。`hasSavedPassword` のエラー文言マッチをやめ、バックエンドからの明示フラグに寄せる。
+1. 認証情報エディター: 21フィールドの平坦 object を、Cloudflare Access 側と資格情報側で判別共用体に分ける。`hasSavedPassword` のエラー文言マッチをやめ、バックエンドからの明示フラグに寄せる。
 2. Add Feed: `phase` フィールドを導入し、発見→選択→送信の段階を型で表す。登録の3コマンドを1つのトランザクション的単位に寄せる（失敗時の空フォルダ残留を解消）。
 3. OPML: 確認段階と結果段階（件数・スキップ数）を追加する。ファイル選択即実行をやめる。
 4. アカウント追加: stale 成功時に「作成済みアカウントへ遷移＋同期」する経路を作り、重複作成を防ぐ。戻る／キャンセルで入力を失わないようフォーム状態をモーダル外に持つか、離脱ガードの対象に含める。
 
 ### Phase 3 — Rust側の実状態（高リスク、マイグレーション＋検証とセット）
 
-1. `sync_state`: スコープ別に型を分け、CHECK 制約と部分更新（全列上書きの廃止）を入れる。`is_in_backoff` の読取り時書込み副作用をやめる。
+1. `sync_state`: スコープ別に型を分け、CHECK 制約と部分更新（全列上書きの廃止）を入れる。`is_in_backoff` の読み取り時書き込み副作用をやめる。
 2. `pending_mutations`: `attempt_count`／`last_error`／`next_retry_at` を追加し、未知 `mutation_type` はその行だけ隔離して他アカウントを止めないようにする。
-3. `syncing` AtomicBool: 同期／DB保守／updaterインストールの排他を分離し、`synced:false` の4つの意味を区別できる結果型にする。
+3. `syncing` AtomicBool: 同期／DB保守／アップデーターインストールの排他を分離し、`synced:false` の4つの意味を区別できる結果型にする。
 4. `ProviderKind::Quarantined`: 種別から状態へ分離し、文字列往復の非対称を直す（既存DBの移行が必要）。
 5. バックアップ復旧: metadata の checksum・schema_version を復旧時に照合する。
 
@@ -710,4 +707,4 @@ OPML・データ設定・同期ボタン等、in-flight フラグがコンポー
 
 - 同定した候補は UI層 27件（中核13＋局所14）、データ／同期層 20件、フロー横断 30件、Rust側 40件超。重複を除くと**約60の独立した暗黙マシン**（軽微な単一boolean／トグルは別枠）。
 - 網羅性は grep＋実読によるもので、動的解析（実行時トレース）はしていない。特に Rust側の `Atomic*`／`OnceLock`／`static` は grep で洗い出したが、実行時にしか現れない遷移（タイミング依存の競合）はこの調査の対象外。
-- 「良い例」と「暗黙」の境界は「段階が型で読めるか」「遷移の掃除範囲が一箇所に集約されているか」で引いた。境界付近のものは本文中でその旨を明記した。
+- 「良い例」と「暗黙」の境界は「段階が型で読めるか」「遷移の後始末範囲が一箇所に集約されているか」で引いた。境界付近のものは本文中でその旨を明記した。
