@@ -1,0 +1,48 @@
+import i18n from "@/lib/i18n";
+import { redactProviderRuntimeDiagnosticText } from "@/lib/runtime/diagnostics";
+import { getSettingsDirtyStateSnapshot } from "@/lib/settings/settings-dirty-state-registry";
+import type { SyncFeedback } from "@/lib/sync/sync-result-feedback";
+import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
+import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
+import { useUiStore } from "@/stores/ui-store";
+import { createFetchErrorsToastAction } from "./fetch-errors-navigation";
+
+function createAccountSettingsToastAction(label: string, accountId?: string | null): ToastAction {
+  return {
+    label,
+    onClick: () => {
+      const store = useUiStore.getState();
+      const dirtyState = getSettingsDirtyStateSnapshot();
+      if (store.settingsOpen && (dirtyState.dirty || dirtyState.pending)) return;
+      if (accountId) store.openSettingsAccount(accountId);
+      else store.openSettings("accounts");
+    },
+  };
+}
+
+export function createSyncFeedbackToastActions(
+  feedback: SyncFeedback,
+  labels: { accountSettings: string; localFeedErrors: string },
+): ToastAction[] {
+  const actions: ToastAction[] = [];
+  if (feedback.kind === "partial-failure" || feedback.requiresAccountSettings) {
+    actions.push(createAccountSettingsToastAction(labels.accountSettings, feedback.accountSettingsAccountId));
+  }
+  if (feedback.localFeedSyncFailureAccountId) {
+    const action = createFetchErrorsToastAction(feedback.localFeedSyncFailureAccountId, labels.localFeedErrors);
+    if (action) actions.push(action);
+  }
+  return actions;
+}
+
+export function buildManualSyncFailureToast(message: string, accountId?: string | null): ToastData {
+  return {
+    message: i18n.t("sidebar:sync_failed_with_message", {
+      message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(message)),
+    }),
+    severity: "error",
+    persistent: true,
+    variant: "sync-recovery",
+    actions: [createAccountSettingsToastAction(i18n.t("sidebar:account_settings"), accountId)],
+  };
+}

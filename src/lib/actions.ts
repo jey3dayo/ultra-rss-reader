@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { goBackBrowserWebview, goForwardBrowserWebview, reloadBrowserWebview, restartApp } from "@/api/tauri-commands";
+import { goBackBrowserWebview, goForwardBrowserWebview, reloadBrowserWebview } from "@/api/tauri-commands";
 import { APP_EVENTS } from "@/constants/events";
 import { runManualUpdateCheck } from "@/hooks/use-updater";
 import type { AppAction } from "@/lib/app-actions";
@@ -7,72 +7,31 @@ import i18n from "@/lib/i18n";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { getFeedFolderId, moveSelectionHistory } from "@/lib/reader/selection-history-navigation";
 import { focusArticleListTarget, focusSelectedSidebarTarget, scheduleReaderFocusFrame } from "@/lib/reader-focus";
-import { logRuntimeDiagnostic, redactProviderRuntimeDiagnosticText } from "@/lib/runtime/diagnostics";
-import { getSettingsDirtyStateSnapshot } from "@/lib/settings/settings-dirty-state-registry";
+import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import { triggerManualSyncWithCooldown } from "@/lib/sync/manual-sync";
 import {
   buildSyncFeedbackToast,
   getSyncWarningDetailTranslationKey,
   resolveSyncFeedbackMessage,
-  type SyncFeedback,
   summarizeSyncResult,
 } from "@/lib/sync/sync-result-feedback";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
-import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
 import { classifyRuntimeActionErrorCategory, type RuntimeActionErrorCategory } from "@/lib/ui-errors";
-import { isWindowFullscreen, setWindowFullscreen } from "@/lib/window/tauri-window";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
+import { buildManualSyncFailureToast, createSyncFeedbackToastActions } from "./actions-sync-feedback";
+import { requestApplicationRestart, toggleFullscreen } from "./actions-window";
 import type { BufferedBrowserCloseAction } from "./browser-close-action-buffer";
 import { emitNavigationEvent, queueBrowserCloseActionIfNeeded } from "./browser-close-action-buffer";
 import type { GlobalActionDiagnosticCategory } from "./fetch-errors-navigation";
-import { actionDiagnosticPolicyByCategory, createFetchErrorsToastAction } from "./fetch-errors-navigation";
+import { actionDiagnosticPolicyByCategory } from "./fetch-errors-navigation";
 
 export type { AppAction } from "@/lib/app-actions";
 export { isAppAction } from "@/lib/app-actions";
+export { buildManualSyncFailureToast, createSyncFeedbackToastActions } from "./actions-sync-feedback";
 export { flushPendingBrowserCloseAction } from "./browser-close-action-buffer";
 export { createFetchErrorsToastAction } from "./fetch-errors-navigation";
-
-function createAccountSettingsToastAction(label: string, accountId?: string | null): ToastAction {
-  return {
-    label,
-    onClick: () => {
-      const store = useUiStore.getState();
-      const dirtyState = getSettingsDirtyStateSnapshot();
-      if (store.settingsOpen && (dirtyState.dirty || dirtyState.pending)) return;
-      if (accountId) store.openSettingsAccount(accountId);
-      else store.openSettings("accounts");
-    },
-  };
-}
-
-export function createSyncFeedbackToastActions(
-  feedback: SyncFeedback,
-  labels: { accountSettings: string; localFeedErrors: string },
-): ToastAction[] {
-  const actions: ToastAction[] = [];
-  if (feedback.kind === "partial-failure" || feedback.requiresAccountSettings) {
-    actions.push(createAccountSettingsToastAction(labels.accountSettings, feedback.accountSettingsAccountId));
-  }
-  if (feedback.localFeedSyncFailureAccountId) {
-    const action = createFetchErrorsToastAction(feedback.localFeedSyncFailureAccountId, labels.localFeedErrors);
-    if (action) actions.push(action);
-  }
-  return actions;
-}
-
-export function buildManualSyncFailureToast(message: string, accountId?: string | null): ToastData {
-  return {
-    message: i18n.t("sidebar:sync_failed_with_message", {
-      message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(message)),
-    }),
-    severity: "error",
-    persistent: true,
-    variant: "sync-recovery",
-    actions: [createAccountSettingsToastAction(i18n.t("sidebar:account_settings"), accountId)],
-  };
-}
 
 type GlobalActionRuntimeError = {
   type: "UserVisible";
@@ -185,62 +144,6 @@ async function navigateBrowserForward(): Promise<void> {
       logGlobalActionFailure("mouse-forward", "browser", error);
     }),
   );
-}
-
-/**
- * Toggle fullscreen mode via the Tauri window API.
- * Silently no-ops in browser (non-Tauri) contexts.
- */
-async function toggleFullscreen(): Promise<void> {
-  const fullscreenResult = await isWindowFullscreen();
-  if (Result.isFailure(fullscreenResult)) {
-    logRuntimeDiagnostic(
-      "window-runtime-error",
-      "Failed to read fullscreen state.",
-      Result.unwrapError(fullscreenResult),
-    );
-    return;
-  }
-
-  const setFullscreenResult = await setWindowFullscreen(!Result.unwrap(fullscreenResult));
-  if (Result.isFailure(setFullscreenResult)) {
-    logRuntimeDiagnostic(
-      "window-runtime-error",
-      "Failed to update fullscreen state.",
-      Result.unwrapError(setFullscreenResult),
-    );
-  }
-}
-
-async function restartApplication(): Promise<void> {
-  if (import.meta.env.DEV) {
-    // Tauri's native app.restart() detaches a new dev process from `cargo run`,
-    // which can leave the relaunched window blank. Keep the dev shortcut scoped
-    // to a frontend reload so the active dev session stays attached.
-    window.location.reload();
-    return;
-  }
-
-  const result = await restartApp();
-  Result.pipe(
-    result,
-    Result.inspectError((error) => {
-      useUiStore
-        .getState()
-        .showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error", persistent: true });
-      logRuntimeDiagnostic("app-action-window", "[actions:window] restart-app failed.", error);
-    }),
-  );
-}
-
-function requestApplicationRestart(): void {
-  const store = useUiStore.getState();
-  // The dialog title is derived from actionLabel, so the message must be distinct
-  // copy; reusing the label rendered it as both the heading and the description.
-  store.showConfirm(i18n.t("reader:confirm_restart_app"), restartApplication, {
-    actionLabel: i18n.t("reader:command_palette.restart_app"),
-    variant: "warning",
-  });
 }
 
 function navigateUnlessBrowserCloseQueued(
