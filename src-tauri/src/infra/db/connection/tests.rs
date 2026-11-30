@@ -990,6 +990,254 @@ fn new_reconciles_article_content_text_after_backup_migration() {
 }
 
 #[test]
+fn new_reconciles_fts_and_muted_unread_beyond_content_repair_batch_after_migration() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("reconcile-content-text-beyond-batch.db");
+
+    {
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V1__initial.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V2__preferences.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V3__fts5.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V4__tags.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V5__feed_display_mode.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V6__sync_state_timestamp_usec.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V7__feed_display_mode_inherit.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V8__feed_reader_preview_modes.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V9__reader_preview_default_preferences.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V11__account_sync_on_startup.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V12__mute_keywords.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V13__tag_color_palette_refresh.sql"
+        ))
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO accounts (id, kind, name) VALUES ('a1', 'Local', 'Test')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO feeds (id, account_id, title, url) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mute_keywords (id, keyword, scope, created_at, updated_at)
+             VALUES ('mk1', 'zzmutequark', 'body', '2026-04-15T00:00:00+00:00', '2026-04-15T00:00:00+00:00')",
+            [],
+        )
+        .unwrap();
+
+        // One more article than the two startup repair batches can cover
+        // (500 sanitizer + 500 content-text). The newest article carries the
+        // search/mute term only in its body and has no summary fallback, so a
+        // batch-limited derivation leaves it invisible to both the FTS
+        // rebuild and the muted unread reconcile.
+        let mut seed = String::new();
+        for i in 0..=1000 {
+            let fetched_at = format!("2026-04-15T00:{:02}:{:02}+00:00", i / 60, i % 60);
+            let (title, body) = if i == 1000 {
+                ("Term article", "<p>zzmutequark</p>")
+            } else {
+                ("Plain article", "<p>plain body</p>")
+            };
+            seed.push_str(&format!(
+                "INSERT INTO articles (
+                    id, feed_id, remote_id, title, content_raw, content_sanitized, sanitizer_version,
+                    summary, url, author, thumbnail, published_at, is_read, is_starred, fetched_at
+                 ) VALUES (
+                    'art-{i:04}', 'f1', NULL, '{title}', '', '{body}', 1,
+                    NULL, NULL, NULL, NULL, '{fetched_at}', 0, 0, '{fetched_at}'
+                 );"
+            ));
+        }
+        conn.execute_batch(&seed).unwrap();
+    }
+
+    let repaired = DbManager::new(&db_path).unwrap();
+    let (fts_hit_count, unread_count): (i32, i32) = repaired
+        .reader()
+        .query_row(
+            "SELECT
+               (SELECT COUNT(*) FROM articles_fts WHERE articles_fts MATCH 'zzmutequark'),
+               (SELECT unread_count FROM feeds WHERE id = 'f1')",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+
+    assert_eq!(
+        fts_hit_count, 1,
+        "the article past the repair batches must still reach the rebuilt FTS index"
+    );
+    assert_eq!(
+        unread_count, 1000,
+        "the body mute must still exclude the article past the repair batches"
+    );
+}
+
+#[test]
+fn new_reconciles_fts_and_muted_unread_beyond_content_repair_batch_after_interrupted_migration() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir
+        .path()
+        .join("reconcile-content-text-interrupted-migration.db");
+
+    {
+        let conn = Connection::open(&db_path).unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V1__initial.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V2__preferences.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V3__fts5.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../../../migrations/V4__tags.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V5__feed_display_mode.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V6__sync_state_timestamp_usec.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V7__feed_display_mode_inherit.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V8__feed_reader_preview_modes.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V9__reader_preview_default_preferences.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V11__account_sync_on_startup.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V12__mute_keywords.sql"
+        ))
+        .unwrap();
+        conn.execute_batch(include_str!(
+            "../../../../migrations/V13__tag_color_palette_refresh.sql"
+        ))
+        .unwrap();
+
+        conn.execute(
+            "INSERT INTO accounts (id, kind, name) VALUES ('a1', 'Local', 'Test')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO feeds (id, account_id, title, url) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mute_keywords (id, keyword, scope, created_at, updated_at)
+             VALUES ('mk1', 'zzmutequark', 'body', '2026-04-15T00:00:00+00:00', '2026-04-15T00:00:00+00:00')",
+            [],
+        )
+        .unwrap();
+
+        let mut seed = String::new();
+        for i in 0..=1000 {
+            let fetched_at = format!("2026-04-15T00:{:02}:{:02}+00:00", i / 60, i % 60);
+            let (title, body) = if i == 1000 {
+                ("Term article", "<p>zzmutequark</p>")
+            } else {
+                ("Plain article", "<p>plain body</p>")
+            };
+            seed.push_str(&format!(
+                "INSERT INTO articles (
+                    id, feed_id, remote_id, title, content_raw, content_sanitized, sanitizer_version,
+                    summary, url, author, thumbnail, published_at, is_read, is_starred, fetched_at
+                 ) VALUES (
+                    'art-{i:04}', 'f1', NULL, '{title}', '', '{body}', 1,
+                    NULL, NULL, NULL, NULL, '{fetched_at}', 0, 0, '{fetched_at}'
+                 );"
+            ));
+        }
+        conn.execute_batch(&seed).unwrap();
+    }
+
+    // The migration commits on its own and the process stops before the
+    // startup repair runs, so the next open sees an up-to-date schema and
+    // must still owe the full backfill through the persisted flag.
+    {
+        let mut conn = Connection::open(&db_path).unwrap();
+        let result = super::super::migration::run_migrations(&mut conn).unwrap();
+        assert!(result.migrated());
+        let backfill_pending: i32 = conn
+            .query_row(
+                "SELECT pending FROM content_text_backfill WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            backfill_pending, 1,
+            "the committed migration must leave the backfill obligation behind"
+        );
+    }
+
+    let repaired = DbManager::new(&db_path).unwrap();
+    let (fts_hit_count, unread_count, backfill_pending): (i32, i32, i32) = repaired
+        .reader()
+        .query_row(
+            "SELECT
+               (SELECT COUNT(*) FROM articles_fts WHERE articles_fts MATCH 'zzmutequark'),
+               (SELECT unread_count FROM feeds WHERE id = 'f1'),
+               (SELECT pending FROM content_text_backfill WHERE id = 1)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+
+    assert_eq!(
+        fts_hit_count, 1,
+        "the article past the repair batches must still reach the rebuilt FTS index after an interrupted migration"
+    );
+    assert_eq!(
+        unread_count, 1000,
+        "the body mute must still exclude the article past the repair batches after an interrupted migration"
+    );
+    assert_eq!(
+        backfill_pending, 0,
+        "the resumed backfill clears the flag once it leaves no article pending"
+    );
+}
+
+#[test]
 fn migration_success_keeps_latest_three_backups_and_reconciles_startup_repairs() {
     let dir = tempfile::tempdir().unwrap();
     let db_path = dir.path().join("retention-reconcile.db");
@@ -1131,4 +1379,52 @@ fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
         super::super::sqlite_article::article_body_text("<p>Readable body</p>", None)
     );
     assert_eq!(unread_count, 1);
+}
+
+#[test]
+fn startup_reconcile_derives_legitimately_empty_content_text_only_once() {
+    let db = DbManager::new_in_memory().unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO accounts (id, kind, name) VALUES ('a1', 'Local', 'Test')",
+            [],
+        )
+        .unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO feeds (id, account_id, title, url, unread_count) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml', 0)",
+            [],
+        )
+        .unwrap();
+    db.writer()
+        .execute(
+            "INSERT INTO articles (
+                id, feed_id, title, content_raw, content_sanitized, content_text,
+                sanitizer_version, published_at, fetched_at, is_read
+             ) VALUES (
+                'art-empty', 'f1', 'Empty', '', '', '',
+                1, '2026-04-14T00:00:00Z', '2026-04-14T00:00:00Z', 0
+             )",
+            [],
+        )
+        .unwrap();
+
+    assert_eq!(db.reconcile_article_content_text().unwrap(), 1);
+    assert_eq!(
+        db.reconcile_article_content_text().unwrap(),
+        0,
+        "a stamped row must not be re-derived on the next startup"
+    );
+    let content_text_version: i32 = db
+        .reader()
+        .query_row(
+            "SELECT content_text_version FROM articles WHERE id = 'art-empty'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        content_text_version,
+        super::super::sqlite_article::CONTENT_TEXT_VERSION as i32
+    );
 }

@@ -75,6 +75,13 @@ fn migrate_to_v31(conn: &Connection) {
     conn.execute_batch(MIGRATION_V31).unwrap();
 }
 
+fn migrate_to_v32(conn: &Connection) {
+    use super::consts::MIGRATION_V32;
+
+    migrate_to_v31(conn);
+    conn.execute_batch(MIGRATION_V32).unwrap();
+}
+
 fn normalize_sql(sql: &str) -> String {
     sql.split_whitespace().collect::<Vec<_>>().join(" ")
 }

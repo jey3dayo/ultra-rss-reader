@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::domain::error::DomainResult;
@@ -6,14 +7,31 @@ use crate::infra::sanitizer;
 
 use super::{
     DbManager, ARTICLES_FTS_TRIGGER_COUNT, ARTICLES_FTS_TRIGGER_SQL_MARKER,
-    STARTUP_SANITIZER_REPAIR_BATCH_LIMIT,
+    STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT, STARTUP_SANITIZER_REPAIR_BATCH_LIMIT,
 };
 
 impl DbManager {
-    pub(super) fn reconcile_startup_migration_cost(&self) -> DomainResult<()> {
+    pub(super) fn reconcile_startup_migration_cost(&self, migrated: bool) -> DomainResult<()> {
         let started_at = Instant::now();
         let repaired_article_sanitizer_rows = self.reconcile_article_sanitizer_version()?;
-        let repaired_article_content_rows = self.reconcile_article_content_text()?;
+        // A launch that applied migrations can start from a schema whose
+        // articles have no derived text at all (content_text arrives empty
+        // with V14). The FTS rebuild and the unread reconcile below read
+        // content_text, so on that launch the derivation must cover every
+        // pending row. The batch limit is for ordinary startups, where the
+        // pending set only holds rows the version gate has not stamped yet.
+        // The V33 migration persists that obligation as a backfill flag, so a
+        // launch interrupted after the migration commits still owes the full
+        // pass; the flag clears only once a pass leaves no pending row.
+        let backfill_pending = self.content_text_backfill_pending()?;
+        let repaired_article_content_rows = if migrated || backfill_pending {
+            self.reconcile_article_content_text_with_limit(-1)?
+        } else {
+            self.reconcile_article_content_text()?
+        };
+        if backfill_pending {
+            self.clear_content_text_backfill_if_drained()?;
+        }
         let rebuilt_articles_fts = self.reconcile_articles_fts_contract()?;
         let repaired_feed_unread_count_rows = self.reconcile_feed_unread_counts()?;
         let elapsed_ms = started_at.elapsed().as_millis() as u64;
@@ -88,8 +106,9 @@ impl DbManager {
                 "UPDATE articles
                  SET content_sanitized = ?1,
                      content_text = ?2,
-                     sanitizer_version = ?3
-                 WHERE id = ?4",
+                     content_text_version = ?3,
+                     sanitizer_version = ?4
+                 WHERE id = ?5",
             )?;
             for (id, content_raw, existing_sanitized, summary) in pending {
                 let content_source = if content_raw.trim().is_empty() {
@@ -105,6 +124,7 @@ impl DbManager {
                 update.execute(rusqlite::params![
                     content_sanitized,
                     content_text,
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
                     sanitizer::SANITIZER_VERSION,
                     id
                 ])?;
@@ -128,53 +148,131 @@ impl DbManager {
         } else {
             "1 = 1".to_string()
         };
-        let count_visible_unread = format!(
-            "SELECT COUNT(*)
-             FROM articles
-             WHERE articles.feed_id = feeds.id
-               AND articles.is_read = 0
-               AND {visible_unread_clause}"
-        );
-        let sql = format!(
-            "UPDATE feeds
-             SET unread_count = ({count_visible_unread})
-             WHERE unread_count != ({count_visible_unread})"
-        );
-        let updated_rows = self.writer.execute(&sql, [])?;
 
-        if updated_rows > 0 {
-            tracing::info!("Reconciled unread counts for {updated_rows} feed(s) on startup");
+        let visible_counts: HashMap<String, i64> = {
+            let mut stmt = self.writer.prepare(&format!(
+                "SELECT feed_id, COUNT(*)
+                 FROM articles
+                 WHERE articles.is_read = 0
+                   AND {visible_unread_clause}
+                 GROUP BY feed_id"
+            ))?;
+            let counts = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<Result<HashMap<_, _>, _>>()?;
+            counts
+        };
+
+        let stale_counts: Vec<(String, i64)> = {
+            let mut stmt = self.writer.prepare("SELECT id, unread_count FROM feeds")?;
+            let stored_counts = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            stored_counts
+                .into_iter()
+                .filter_map(|(feed_id, stored_count)| {
+                    let visible_count = visible_counts.get(&feed_id).copied().unwrap_or(0);
+                    (visible_count != stored_count).then_some((feed_id, visible_count))
+                })
+                .collect()
+        };
+
+        if stale_counts.is_empty() {
+            return Ok(0);
         }
+
+        let updated_rows = stale_counts.len();
+        let tx = self.writer.unchecked_transaction()?;
+        {
+            let mut update = tx.prepare("UPDATE feeds SET unread_count = ?1 WHERE id = ?2")?;
+            for (feed_id, visible_count) in &stale_counts {
+                update.execute(rusqlite::params![visible_count, feed_id])?;
+            }
+        }
+        tx.commit()?;
+
+        tracing::info!("Reconciled unread counts for {updated_rows} feed(s) on startup");
 
         Ok(updated_rows)
     }
 
     pub(super) fn reconcile_article_content_text(&self) -> DomainResult<usize> {
-        let has_content_text: i32 = self.writer.query_row(
-            "SELECT COUNT(*)
-             FROM pragma_table_info('articles')
-             WHERE name = 'content_text'",
+        self.reconcile_article_content_text_with_limit(
+            STARTUP_CONTENT_TEXT_REPAIR_BATCH_LIMIT as i64,
+        )
+    }
+
+    fn content_text_backfill_pending(&self) -> DomainResult<bool> {
+        let has_backfill_table: bool = self.writer.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'content_text_backfill')",
             [],
             |row| row.get(0),
         )?;
-        if has_content_text == 0 {
+        if !has_backfill_table {
+            return Ok(false);
+        }
+
+        let pending: bool = self.writer.query_row(
+            "SELECT EXISTS(SELECT 1 FROM content_text_backfill WHERE id = 1 AND pending != 0)",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(pending)
+    }
+
+    fn clear_content_text_backfill_if_drained(&self) -> DomainResult<()> {
+        let remaining_pending: i64 = self.writer.query_row(
+            "SELECT COUNT(*) FROM articles WHERE content_text_version < ?1",
+            rusqlite::params![super::super::sqlite_article::CONTENT_TEXT_VERSION],
+            |row| row.get(0),
+        )?;
+        if remaining_pending == 0 {
+            self.writer.execute(
+                "UPDATE content_text_backfill SET pending = 0 WHERE id = 1",
+                [],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn reconcile_article_content_text_with_limit(&self, batch_limit: i64) -> DomainResult<usize> {
+        let has_content_text_version: i32 = self.writer.query_row(
+            "SELECT COUNT(*)
+             FROM pragma_table_info('articles')
+             WHERE name = 'content_text_version'",
+            [],
+            |row| row.get(0),
+        )?;
+        if has_content_text_version == 0 {
             return Ok(0);
         }
 
         let mut stmt = self.writer.prepare(
             "SELECT id, content_sanitized, summary
              FROM articles
-             WHERE trim(coalesce(content_text, '')) = ''",
+             WHERE content_text_version < ?1
+             ORDER BY content_text_version ASC, fetched_at ASC, id ASC
+             LIMIT ?2",
         )?;
 
         let pending = stmt
-            .query_map([], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            })?
+            .query_map(
+                rusqlite::params![
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
+                    batch_limit
+                ],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )?
             .collect::<Result<Vec<_>, _>>()?;
         let repaired_rows = pending.len();
 
@@ -184,13 +282,22 @@ impl DbManager {
 
         let tx = self.writer.unchecked_transaction()?;
         {
-            let mut update = tx.prepare("UPDATE articles SET content_text = ?1 WHERE id = ?2")?;
+            let mut update = tx.prepare(
+                "UPDATE articles
+                 SET content_text = ?1,
+                     content_text_version = ?2
+                 WHERE id = ?3",
+            )?;
             for (id, content_sanitized, summary) in pending {
                 let content_text = super::super::sqlite_article::article_body_text(
                     &content_sanitized,
                     summary.as_deref(),
                 );
-                update.execute(rusqlite::params![content_text, id])?;
+                update.execute(rusqlite::params![
+                    content_text,
+                    super::super::sqlite_article::CONTENT_TEXT_VERSION,
+                    id
+                ])?;
             }
         }
         tx.commit()?;
