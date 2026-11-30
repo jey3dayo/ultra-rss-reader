@@ -327,7 +327,8 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   const expression = (body: string) => `${String.fromCharCode(36)}{{ ${body} }}`;
   const gate = workflow.slice(workflow.indexOf("  quality-gate:"));
   for (const job of checkJobs) assert.ok(gate.includes(job), job);
-  assert.ok(workflow.includes("fetch-depth: 0"));
+  const changePlanJob = workflow.slice(workflow.indexOf("  change-plan:"), workflow.indexOf("  toolchain:"));
+  assert.ok(changePlanJob.includes(`fetch-depth: ${expression("github.event_name == 'pull_request' && '0' || '1'")}`));
   assert.ok(workflow.includes("run: node scripts/ci/change-plan.ts"));
   assert.ok(gate.includes("run: node scripts/ci/quality-gate.ts"));
   assert.ok(workflow.includes("run: mise run test:change-plan"));
@@ -343,6 +344,10 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   assert.ok(diffJob.includes('git merge-base "$base" HEAD'));
   assert.ok(diffJob.includes("mise run quality:react-doctor:diff"));
   assert.ok(!workflow.replace(diffJob, "").includes("run: |"));
+  const jsdomJob = workflow.slice(workflow.indexOf("  test-jsdom:"), workflow.indexOf("  build:"));
+  const jsdomName = jsdomJob.split("\n").find((line) => line.trimStart().startsWith("name:"));
+  assert.ok(jsdomName?.includes(expression("matrix.os")));
+  assert.ok(jsdomName?.includes(expression("matrix.shard")));
 });
 
 test("Storybook audit runs independently on static output and retains failure evidence", () => {
