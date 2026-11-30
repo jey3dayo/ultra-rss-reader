@@ -26,6 +26,7 @@
   "detail_fetch_error_copy_diagnostic_id": "Copy diagnostic number",
   "detail_fetch_error_retry": "Retry",
   "detail_fetch_error_retrying": "Retrying",
+  "detail_feed_reload": "Reload feed",
   "detail_fetch_error_edit_feed_url": "Check feed settings",
   "detail_fetch_error_url_change_guidance": "You can change the feed URL from \"Check feed settings\".",
   "fetch_error_retry_busy": "A sync is already in progress. Retry after it finishes.",

@@ -24,7 +24,11 @@ import {
   resolveReasonBox,
   resolveShowReviewContext,
 } from "./subscription-detail-builders";
-import { type FetchErrorLabels, SubscriptionFetchStatusCard } from "./subscription-detail-fetch-status-card";
+import {
+  type FetchErrorLabels,
+  SubscriptionFeedReloadAction,
+  SubscriptionFetchStatusCard,
+} from "./subscription-detail-fetch-status-card";
 
 type SubscriptionDetailPaneProps = {
   heading: string;
@@ -49,6 +53,7 @@ type SubscriptionDetailPaneProps = {
   displayModeValue: string;
   dateLocale: string;
   actionRail: SubscriptionActionRailModel | null;
+  reloadFeedLabel?: string;
   fetchError?: LocalFeedSyncStatusDto | null;
   fetchErrorLabels?: FetchErrorLabels;
   remoteFetchFailure?: { lastSuccessAt: string } | null;
@@ -117,6 +122,7 @@ export function SubscriptionDetailPane({
   displayModeValue,
   dateLocale,
   actionRail,
+  reloadFeedLabel,
   fetchError,
   remoteFetchFailure = null,
   remoteFetchFailureLabels = {
@@ -220,6 +226,17 @@ export function SubscriptionDetailPane({
                   detailCandidate,
                 )}
                 badgeTone={resolveBadgeTone(hasFetchError || hasRemoteFetchFailure, detailCandidate)}
+                headerAction={
+                  <SubscriptionFeedReloadAction
+                    feedId={row.feed.id}
+                    label={reloadFeedLabel}
+                    isRetrying={isRetryingFeed(row.feed.id)}
+                    hasFetchError={hasFetchError}
+                    retryOutcome={retryOutcome}
+                    retryOutcomeLabel={fetchErrorLabels.retryOutcome}
+                    onRetryFeed={onRetryFeed}
+                  />
+                }
                 reasonBox={resolveReasonBox(
                   showReviewContext,
                   detailCandidate,

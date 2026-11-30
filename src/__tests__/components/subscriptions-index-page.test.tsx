@@ -6,6 +6,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import type { SubscriptionsIndexPageView } from "@/components/subscriptions-index/subscriptions-index-page-view";
@@ -253,6 +254,48 @@ describe("SubscriptionsIndexPage", () => {
     );
   });
 
+  it.each([{ accountKind: "local" }, { accountKind: "FreshRss" }])(
+    "reloads a healthy selected $accountKind feed and shows the existing busy feedback",
+    async ({ accountKind }) => {
+      const user = userEvent.setup();
+      const syncResult = createDeferred<SyncResultDto>();
+      const syncFeedIds: string[] = [];
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") {
+          return createSampleAccounts().map((account) =>
+            account.id === "acc-1" ? { ...account, kind: accountKind } : account,
+          );
+        }
+        if (cmd === "list_feeds") return feedRows;
+        if (cmd === "trigger_sync_feed") {
+          syncFeedIds.push(String(args.feedId));
+          return syncResult.promise;
+        }
+        return undefined;
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      expect(await screen.findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      const headerAction = await screen.findByTestId("feed-detail-header-action");
+      const reloadButton = within(headerAction).getByRole("button", { name: "フィードを再取得" });
+      await user.click(reloadButton);
+
+      await waitFor(() => expect(syncFeedIds).toEqual(["feed-2"]));
+      expect(reloadButton).toBeDisabled();
+      expect(reloadButton).toHaveAttribute("aria-busy", "true");
+
+      await act(async () => {
+        syncResult.resolve({ synced: false, total: 0, succeeded: 0, failed: [], warnings: [] });
+      });
+
+      expect(await screen.findByTestId("test-toast-host")).toHaveTextContent(
+        "同期処理中です。完了後に再取得してください。",
+      );
+    },
+  );
+
   it("shows the managed account name as header text without an in-page account switcher", async () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
@@ -412,7 +455,8 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
     expect(outcome).toHaveTextContent("再取得が完了しませんでした。結果を確認してください。");
@@ -447,7 +491,8 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
     expect(outcome).toHaveTextContent("再取得しました");
@@ -1015,7 +1060,8 @@ describe("SubscriptionsIndexPage", () => {
 
     await user.click(await screen.findByRole("button", { name: /^取得エラー/ }));
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     expect(await screen.findByText("取得エラーのある購読はありません")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "取得エラー0" })).toHaveAttribute("aria-pressed", "true");

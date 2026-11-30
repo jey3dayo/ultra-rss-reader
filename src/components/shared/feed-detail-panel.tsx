@@ -33,6 +33,7 @@ type FeedDetailPanelProps = {
   badgeLabel?: string;
   badgeTone?: FeedDetailTone;
   leadingVisual?: ReactNode;
+  headerAction?: ReactNode;
   summaryText?: string;
   reasonBox?: {
     title: string;
@@ -134,6 +135,7 @@ function FeedDetailHeader({
   badgeLabel,
   badgeTone,
   summaryText,
+  headerAction,
   primaryAction,
 }: {
   title: string;
@@ -143,6 +145,7 @@ function FeedDetailHeader({
   leadingVisual?: ReactNode;
   badgeLabel?: string;
   badgeTone: FeedDetailTone;
+  headerAction?: ReactNode;
   summaryText?: string;
   primaryAction?: FeedDetailPanelProps["primaryAction"];
 }) {
@@ -223,6 +226,7 @@ function FeedDetailHeader({
               </Button>
             ) : null}
           </div>
+          {headerAction}
           {summaryText ? (
             <p
               className={cn(
@@ -421,6 +425,7 @@ export function FeedDetailPanel({
   badgeLabel,
   badgeTone = "neutral",
   leadingVisual,
+  headerAction,
   summaryText,
   reasonBox = null,
   reasonChips = EMPTY_REASON_CHIPS,
@@ -455,6 +460,7 @@ export function FeedDetailPanel({
         leadingVisual={leadingVisual}
         badgeLabel={badgeLabel}
         badgeTone={badgeTone}
+        headerAction={headerAction}
         summaryText={summaryText}
         primaryAction={primaryAction}
       />

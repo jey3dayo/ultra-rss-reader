@@ -115,6 +115,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
   const normalizedAccountId = accountId?.trim() || null;
   const account = accounts?.find((candidate) => candidate.id === normalizedAccountId);
   const isLocalAccount = account?.kind.toLowerCase() === "local";
+  const canRetryFeed = isLocalAccount || account?.kind.toLowerCase() === "freshrss";
   useSyncExternalStore(subscribePendingFeedRetryChanges, getFeedRetryStoreVersion);
 
   const statusQuery = useQuery({
@@ -141,9 +142,18 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
     onSuccess: (result, variables) => {
       const kind = resolveRetryOutcomeKind(result);
       recordFeedRetryOutcome(variables, kind);
+      if (useUiStore.getState().subscriptionsWorkspace?.accountId !== variables.accountId) return;
+
       // A successful retry clears the error card that would hold its result, so the success needs its own surface.
-      if (kind === "succeeded" && useUiStore.getState().subscriptionsWorkspace?.accountId === variables.accountId) {
+      if (kind === "succeeded") {
         showToast(t("fetch_error_retry_succeeded"));
+      }
+      if (kind === "busy") {
+        const statuses = queryClient.getQueryData<LocalFeedSyncStatusDto[]>(
+          localFeedSyncStatusesQueryKey(variables.accountId),
+        );
+        const hasErrorCard = statuses?.some((status) => status.feed_id === variables.feedId && status.error_kind);
+        if (!hasErrorCard) showToast(t("fetch_error_retry_busy"));
       }
     },
     onError: (_error, variables) => {
@@ -181,7 +191,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
     isLocalAccount,
     statusQuery,
     retryFeed: (feedId: string) => {
-      if (!normalizedAccountId || !isLocalAccount) return;
+      if (!normalizedAccountId || !canRetryFeed) return;
       const retryKey = getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId });
       if (pendingFeedRetryKeys.has(retryKey)) return;
       lastFeedRetryAttempt += 1;
