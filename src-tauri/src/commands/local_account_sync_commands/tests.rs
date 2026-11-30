@@ -309,7 +309,7 @@ fn folder_path_change_clears_digest_so_new_folder_gets_exported() {
         export_local_account_sync_folder_if_changed(&db, &account_id, &after_folder_change)
             .unwrap()
             .expect("folder change should trigger an export into the new folder");
-    assert!(report.operations_written > 0);
+    assert_eq!(report.operations_written, 2);
 
     let load_report = load_local_sync_operation_dir(dir_b.path()).unwrap();
     assert!(

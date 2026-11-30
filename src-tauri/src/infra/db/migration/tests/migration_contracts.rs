@@ -22,6 +22,37 @@ fn already_current_is_noop() {
 }
 
 #[test]
+fn v36_preserves_legacy_sync_settings_without_inventing_an_export_snapshot() {
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    for sql in [MIGRATION_V33, MIGRATION_V34, MIGRATION_V35] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO accounts(id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO local_account_sync_settings (
+             account_id, sync_folder_path, sync_account_id, device_id, last_export_digest
+         ) VALUES ('a', '/sync', 'sync-account', 'device', 'legacy-digest');",
+    )
+    .unwrap();
+
+    let result = run_migrations(&mut conn).unwrap();
+    assert_eq!(
+        (result.from_version, result.to_version),
+        (35, LATEST_VERSION)
+    );
+    let export_state: (String, Option<String>) = conn
+        .query_row(
+            "SELECT last_export_digest, last_export_snapshot
+         FROM local_account_sync_settings WHERE account_id = 'a'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(export_state, ("legacy-digest".to_string(), None));
+}
+
+#[test]
 fn v35_backfills_mute_matches_for_existing_articles() {
     use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
 
@@ -43,7 +74,10 @@ fn v35_backfills_mute_matches_for_existing_articles() {
 
     let result = run_migrations(&mut conn).unwrap();
 
-    assert_eq!((result.from_version, result.to_version), (34, 35));
+    assert_eq!(
+        (result.from_version, result.to_version),
+        (34, LATEST_VERSION)
+    );
     assert_mute_matches_and_unread_counts(&conn);
 }
 

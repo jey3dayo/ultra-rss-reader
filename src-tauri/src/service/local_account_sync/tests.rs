@@ -1,19 +1,21 @@
 use chrono::{DateTime, Utc};
 
 use crate::domain::local_account_sync::{
-    generate_local_sync_article_key, LocalAccountSyncOperation, LocalSyncAccountId,
-    LocalSyncAction, LocalSyncArticleKey, LocalSyncDeviceId, LocalSyncEntityKey,
-    LocalSyncEntryIdentity, LocalSyncOperationId,
+    generate_local_sync_article_key, merge_local_account_sync_operations,
+    LocalAccountSyncOperation, LocalSyncAccountId, LocalSyncAction, LocalSyncArticleKey,
+    LocalSyncDeviceId, LocalSyncEntityKey, LocalSyncEntryIdentity, LocalSyncOperationId,
 };
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
-use crate::infra::local_account_sync_files::write_local_sync_operation_file;
+use crate::infra::local_account_sync_files::{
+    load_local_sync_operation_dir, local_sync_operation_path, write_local_sync_operation_file,
+};
 use crate::repository::local_account_sync_settings::{
     LocalAccountSyncSettings, LocalAccountSyncSettingsRepository,
 };
 use crate::service::local_account_sync::{
-    build_current_state_operations, compute_local_account_sync_digest,
+    build_current_state_operations, compute_local_account_sync_digest, export_changed_operations,
     export_local_account_sync_folder, export_local_account_sync_folder_if_changed,
     import_local_account_sync_folder, LocalAccountSyncImportReport,
 };
@@ -781,7 +783,61 @@ fn export_if_changed_writes_once_then_skips_when_state_is_unchanged() {
 }
 
 #[test]
-fn export_if_changed_writes_again_and_updates_digest_after_state_changes() {
+fn auto_export_rebuilds_recreated_folder_at_the_same_path_even_after_partial_failure() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let temp = tempfile::tempdir().unwrap();
+    let destination = temp.path().join("sync");
+    let settings = seeded_settings(&destination.to_string_lossy(), &account_id);
+    SqliteLocalAccountSyncSettingsRepository::new(db.writer())
+        .save(&settings)
+        .unwrap();
+    export_local_account_sync_folder(&db, &account_id, &settings).unwrap();
+    let initial = load_local_sync_operation_dir(&destination)
+        .unwrap()
+        .operations;
+
+    std::fs::rename(&destination, temp.path().join("old-sync")).unwrap();
+    std::fs::create_dir_all(destination.join("ops").join(&settings.device_id.0)).unwrap();
+
+    let error = export_changed_operations(&db, &account_id, &settings, |path, op, sequence| {
+        if sequence == 2 {
+            return Err(crate::domain::error::DomainError::Persistence(
+                "forced write failure".into(),
+            ));
+        }
+        write_local_sync_operation_file(path, op, sequence)
+    })
+    .expect_err("the second file of the full export must fail");
+    assert!(error.to_string().contains("forced write failure"));
+    assert_eq!(
+        load_local_sync_operation_dir(&destination)
+            .unwrap()
+            .operations
+            .len(),
+        1
+    );
+
+    let report = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("retry must finish a full export even after writing one file");
+    assert_eq!(report.operations_written, initial.len());
+    let recreated = load_local_sync_operation_dir(&destination)
+        .unwrap()
+        .operations;
+    assert_eq!(
+        merge_local_account_sync_operations(recreated).projection,
+        merge_local_account_sync_operations(initial).projection,
+    );
+    assert_eq!(
+        export_local_account_sync_folder_if_changed(&db, &account_id, &settings).unwrap(),
+        None,
+    );
+}
+
+#[test]
+fn export_if_changed_writes_only_the_changed_article_flag() {
     let db = DbManager::new_in_memory().unwrap();
     let account_id = AccountId("account-1".to_string());
     seed_export_fixture(&db, &account_id);
@@ -791,36 +847,107 @@ fn export_if_changed_writes_again_and_updates_digest_after_state_changes() {
     let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
     settings_repo.save(&settings).unwrap();
 
-    export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+    let first = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
         .unwrap()
         .expect("first export should write files because there is no prior digest");
-    let settings_after_first = settings_repo
-        .find_by_account_id(&account_id)
+    let history = load_local_sync_operation_dir(dir.path())
         .unwrap()
-        .expect("settings should exist after first export");
-
-    db.writer()
-        .execute("UPDATE articles SET is_read = 0 WHERE id = 'article-1'", [])
-        .unwrap();
-
-    let second_report =
-        export_local_account_sync_folder_if_changed(&db, &account_id, &settings_after_first)
+        .operations;
+    for (index, (sql, action)) in [
+        (
+            "UPDATE articles SET is_read = 0 WHERE id = 'article-1'",
+            LocalSyncAction::SetRead { is_read: false },
+        ),
+        (
+            "UPDATE articles SET is_starred = 0 WHERE id = 'article-1'",
+            LocalSyncAction::SetStarred { is_starred: false },
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        db.writer().execute(sql, []).unwrap();
+        let report = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
             .unwrap()
-            .expect("changed state should trigger another export");
-    assert_eq!(second_report.operations_written, 4);
-
-    let load_report =
-        crate::infra::local_account_sync_files::load_local_sync_operation_dir(dir.path()).unwrap();
-    assert_eq!(load_report.operations.len(), 8);
-
-    let settings_after_second = settings_repo
-        .find_by_account_id(&account_id)
-        .unwrap()
-        .expect("settings should exist after second export");
-    assert_ne!(
-        settings_after_second.last_export_digest,
-        settings_after_first.last_export_digest
+            .expect("changed flag should be exported");
+        assert_eq!(report.operations_written, 1);
+        let sequence = first.operations_written + index + 1;
+        assert_eq!(
+            read_exported_operation(dir.path(), &settings.device_id, sequence).action,
+            action
+        );
+    }
+    assert!(
+        export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+            .unwrap()
+            .is_none()
     );
+
+    assert_import_matches_full_export(&db, &settings, &history, seed_export_fixture);
+}
+
+fn read_exported_operation(
+    dir: &std::path::Path,
+    device_id: &LocalSyncDeviceId,
+    sequence: usize,
+) -> LocalAccountSyncOperation {
+    let file = local_sync_operation_path(dir, device_id, sequence as u64).unwrap();
+    crate::domain::local_account_sync::parse_operation_file(&std::fs::read_to_string(file).unwrap())
+        .unwrap()
+        .operation
+}
+
+fn assert_import_matches_full_export(
+    exporter: &DbManager,
+    settings: &LocalAccountSyncSettings,
+    history: &[LocalAccountSyncOperation],
+    seed_receiver: impl Fn(&DbManager, &AccountId),
+) -> DbManager {
+    let full_dir = tempfile::tempdir().unwrap();
+    for (index, operation) in history.iter().enumerate() {
+        write_local_sync_operation_file(full_dir.path(), operation, index as u64 + 1).unwrap();
+    }
+    let full_settings = LocalAccountSyncSettings {
+        sync_folder_path: full_dir.path().to_string_lossy().into_owned(),
+        ..settings.clone()
+    };
+    let account = &settings.account_id;
+    SqliteLocalAccountSyncSettingsRepository::new(exporter.writer())
+        .save(&full_settings)
+        .unwrap();
+    export_local_account_sync_folder(exporter, account, &full_settings).unwrap();
+
+    let import = |path: &std::path::Path| {
+        let receiver = DbManager::new_in_memory().unwrap();
+        seed_receiver(&receiver, account);
+        receiver
+            .writer()
+            .execute_batch(
+                "UPDATE folders SET changed_at = '2000-01-01T00:00:00Z';
+             UPDATE feeds SET changed_at = '2000-01-01T00:00:00Z';",
+            )
+            .unwrap();
+        receiver.writer().execute_batch(OLD_TIMES_SQL).unwrap();
+        let report =
+            import_local_account_sync_folder(&receiver, account, &settings.sync_account_id, path)
+                .unwrap();
+        assert!(report.applied);
+        let operations = build_current_state_operations(
+            &receiver,
+            account,
+            &settings.sync_account_id,
+            &settings.device_id,
+        )
+        .unwrap();
+        (receiver, compute_local_account_sync_digest(&operations))
+    };
+    let (receiver, delta_digest) = import(std::path::Path::new(&settings.sync_folder_path));
+    let (_, full_digest) = import(full_dir.path());
+    assert_eq!(
+        delta_digest, full_digest,
+        "imported state must match a full export appended to the same history"
+    );
+    receiver
 }
 
 fn seed_two_unread_articles(db: &DbManager, account_id: &AccountId) {
@@ -1079,6 +1206,9 @@ fn export_if_changed_writes_when_a_restored_article_state_has_a_newer_change_tim
         .find_by_account_id(&account_id)
         .unwrap()
         .expect("settings should keep the exported digest");
+    let history = load_local_sync_operation_dir(dir.path())
+        .unwrap()
+        .operations;
 
     for is_read in [1, 0] {
         db.writer()
@@ -1089,12 +1219,92 @@ fn export_if_changed_writes_when_a_restored_article_state_has_a_newer_change_tim
             .unwrap();
     }
 
-    assert!(
-        export_local_account_sync_folder_if_changed(&db, &account_id, &exported)
-            .unwrap()
-            .is_some(),
-        "an article change that restores the exported value carries a newer change time and must be exported"
+    let report = export_local_account_sync_folder_if_changed(&db, &account_id, &exported)
+        .unwrap()
+        .expect("restoring the exported value still exports its newer change time");
+    assert_eq!(report.operations_written, 1);
+    assert_import_matches_full_export(&db, &settings, &history, seed_two_unread_articles);
+}
+
+#[test]
+fn first_auto_export_with_legacy_digest_appends_a_full_snapshot() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let dir = tempfile::tempdir().unwrap();
+    let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
+    let repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    repo.save(&settings).unwrap();
+    export_local_account_sync_folder(&db, &account_id, &settings).unwrap();
+    db.writer()
+        .execute(
+            "UPDATE local_account_sync_settings SET last_export_snapshot = NULL",
+            [],
+        )
+        .unwrap();
+
+    let legacy_settings = repo.find_by_account_id(&account_id).unwrap().unwrap();
+    assert!(legacy_settings.last_export_digest.is_some());
+    let report = export_local_account_sync_folder_if_changed(&db, &account_id, &legacy_settings)
+        .unwrap()
+        .expect("v1 history without a local snapshot must initialize a baseline");
+    assert_eq!(report.operations_written, 4);
+    let operations = load_local_sync_operation_dir(dir.path())
+        .unwrap()
+        .operations;
+    assert_eq!(operations.len(), 8);
+    assert_eq!(
+        export_local_account_sync_folder_if_changed(&db, &account_id, &legacy_settings).unwrap(),
+        None,
     );
+}
+
+#[test]
+fn retry_after_partial_delta_export_matches_full_export() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let dir = tempfile::tempdir().unwrap();
+    let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
+    let repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    repo.save(&settings).unwrap();
+    let first = export_local_account_sync_folder(&db, &account_id, &settings).unwrap();
+    let history = load_local_sync_operation_dir(dir.path())
+        .unwrap()
+        .operations;
+    db.writer()
+        .execute_batch("UPDATE articles SET is_read = 0, is_starred = 0 WHERE id = 'article-1';")
+        .unwrap();
+
+    let error = export_changed_operations(&db, &account_id, &settings, |path, op, sequence| {
+        if sequence == first.operations_written as u64 + 2 {
+            return Err(crate::domain::error::DomainError::Persistence(
+                "forced write failure".into(),
+            ));
+        }
+        write_local_sync_operation_file(path, op, sequence)
+    })
+    .expect_err("the second changed operation must fail");
+    assert!(error.to_string().contains("forced write failure"));
+    assert_eq!(
+        load_local_sync_operation_dir(dir.path())
+            .unwrap()
+            .operations
+            .len(),
+        history.len() + 1,
+    );
+
+    let retry = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("retry must still export both changed operations");
+    assert_eq!(retry.operations_written, 2);
+    assert_eq!(
+        export_local_account_sync_folder_if_changed(&db, &account_id, &settings).unwrap(),
+        None,
+    );
+    let receiver = assert_import_matches_full_export(&db, &settings, &history, seed_export_fixture);
+    assert!(!article_flag(&receiver, "article-1", "is_read"));
+    assert!(!article_flag(&receiver, "article-1", "is_starred"));
 }
 
 fn seed_entity_fixture(db: &DbManager, account_id: &AccountId) {
@@ -1115,6 +1325,113 @@ fn seed_entity_fixture(db: &DbManager, account_id: &AccountId) {
              VALUES ('mute-spam', 'spam', 'title', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');",
         )
         .unwrap();
+}
+
+#[test]
+fn delta_export_preserves_rename_removal_and_feed_url_change_on_import() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_entity_fixture(&db, &account_id);
+    db.writer().execute_batch(OLD_TIMES_SQL).unwrap();
+    db.writer()
+        .execute_batch(
+            "UPDATE folders SET changed_at = '2026-01-01T00:00:00Z';
+         UPDATE feeds SET changed_at = '2026-01-01T00:00:00Z';",
+        )
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
+    SqliteLocalAccountSyncSettingsRepository::new(db.writer())
+        .save(&settings)
+        .unwrap();
+    let first = export_local_account_sync_folder(&db, &account_id, &settings).unwrap();
+    let history = load_local_sync_operation_dir(dir.path())
+        .unwrap()
+        .operations;
+
+    db.writer()
+        .execute_batch(
+            "UPDATE folders SET name = 'Renamed', changed_at = '2026-06-01T00:00:00Z'
+         WHERE id = 'folder-tech';
+         UPDATE feeds SET url = 'https://example.com/new.xml', changed_at = '2026-07-01T00:00:00Z'
+         WHERE id = 'feed-1';
+         UPDATE articles SET is_read = 1, read_changed_at = '2026-08-01T00:00:00Z'
+         WHERE id = 'article-x';
+         UPDATE tags SET name = 'go', changed_at = '2026-06-01T00:00:00Z' WHERE id = 'tag-rust';
+         DELETE FROM article_tags WHERE article_id = 'article-y';
+         DELETE FROM mute_keywords WHERE id = 'mute-spam';",
+        )
+        .unwrap();
+    db.writer().execute_batch(REMOVED_AT_SQL).unwrap();
+
+    let report = export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("changed keys and removals must be exported");
+    let delta: Vec<_> = (1..=report.operations_written)
+        .map(|offset| {
+            read_exported_operation(
+                dir.path(),
+                &settings.device_id,
+                first.operations_written + offset,
+            )
+        })
+        .collect();
+    for (name, action) in [
+        ("rust", LocalSyncAction::RemoveTag),
+        (
+            "go",
+            LocalSyncAction::AddTag {
+                display_name: "go".into(),
+            },
+        ),
+    ] {
+        assert!(delta.iter().any(|operation| {
+            operation.entity_key
+                == LocalSyncEntityKey::Tag {
+                    normalized_name: name.into(),
+                }
+                && operation.action == action
+        }));
+    }
+    for action in [
+        LocalSyncAction::RemoveArticleTag,
+        LocalSyncAction::RemoveMuteKeyword,
+    ] {
+        assert!(delta.iter().any(|operation| operation.action == action));
+    }
+    let article_delta: Vec<_> = delta
+        .iter()
+        .filter(|operation| matches!(operation.entity_key, LocalSyncEntityKey::Article { .. }))
+        .collect();
+    assert_eq!(
+        article_delta.len(),
+        4,
+        "each of the two new article keys needs both flags"
+    );
+    assert!(article_delta
+        .iter()
+        .all(|new| { history.iter().all(|old| old.entity_key != new.entity_key) }));
+
+    let receiver =
+        assert_import_matches_full_export(&db, &settings, &history, |receiver, account| {
+            seed_entity_fixture(receiver, account);
+            receiver
+                .writer()
+                .execute_batch(
+                    "UPDATE feeds SET url = 'https://example.com/new.xml' WHERE id = 'feed-1';",
+                )
+                .unwrap();
+        });
+    assert_eq!(
+        feed_folder_name(&receiver, "feed-1").as_deref(),
+        Some("Renamed")
+    );
+    assert_eq!(tag_names(&receiver), ["go", "swift"]);
+    assert!(!article_tag_pairs(&receiver)
+        .iter()
+        .any(|pair| pair.contains("swift")));
+    assert!(mute_keywords(&receiver).is_empty());
+    assert!(article_flag(&receiver, "article-x", "is_read"));
 }
 
 /// Both devices start from the same state; the exporter edits and exports, then the importer

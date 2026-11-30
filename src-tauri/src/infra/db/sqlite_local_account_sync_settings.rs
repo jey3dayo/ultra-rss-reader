@@ -15,6 +15,25 @@ impl<'a> SqliteLocalAccountSyncSettingsRepository<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
     }
+
+    pub fn invalidate_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+    ) -> DomainResult<()> {
+        self.conn.execute(
+            "UPDATE local_account_sync_settings SET last_export_snapshot = NULL
+             WHERE account_id = ?1 AND sync_folder_path = ?2
+               AND sync_account_id = ?3 AND device_id = ?4",
+            params![
+                account_id.0,
+                settings.sync_folder_path,
+                settings.sync_account_id.0,
+                settings.device_id.0,
+            ],
+        )?;
+        Ok(())
+    }
 }
 
 fn validate_settings(settings: &LocalAccountSyncSettings) -> DomainResult<()> {
@@ -89,6 +108,13 @@ impl LocalAccountSyncSettingsRepository for SqliteLocalAccountSyncSettingsReposi
                 device_id = excluded.device_id,
                 enabled = excluded.enabled,
                 last_export_digest = excluded.last_export_digest,
+                last_export_snapshot = CASE
+                    WHEN sync_folder_path = excluded.sync_folder_path
+                     AND sync_account_id = excluded.sync_account_id
+                     AND device_id = excluded.device_id
+                     AND last_export_digest IS excluded.last_export_digest
+                    THEN last_export_snapshot
+                END,
                 updated_at = excluded.updated_at",
             params![
                 settings.account_id.0,
@@ -102,16 +128,54 @@ impl LocalAccountSyncSettingsRepository for SqliteLocalAccountSyncSettingsReposi
         Ok(())
     }
 
-    fn save_export_digest(&self, account_id: &AccountId, digest: &str) -> DomainResult<()> {
+    fn load_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+    ) -> DomainResult<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT last_export_snapshot FROM local_account_sync_settings
+                 WHERE account_id = ?1 AND sync_folder_path = ?2
+                   AND sync_account_id = ?3 AND device_id = ?4",
+                params![
+                    account_id.0,
+                    settings.sync_folder_path,
+                    settings.sync_account_id.0,
+                    settings.device_id.0,
+                ],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    fn save_export_snapshot(
+        &self,
+        account_id: &AccountId,
+        settings: &LocalAccountSyncSettings,
+        digest: &str,
+        snapshot: &str,
+    ) -> DomainResult<()> {
         let rows_affected = self.conn.execute(
             "UPDATE local_account_sync_settings
-             SET last_export_digest = ?1, updated_at = CURRENT_TIMESTAMP
-             WHERE account_id = ?2",
-            params![digest, account_id.0],
+             SET last_export_digest = ?1, last_export_snapshot = ?2,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE account_id = ?3 AND sync_folder_path = ?4
+               AND sync_account_id = ?5 AND device_id = ?6",
+            params![
+                digest,
+                snapshot,
+                account_id.0,
+                settings.sync_folder_path,
+                settings.sync_account_id.0,
+                settings.device_id.0,
+            ],
         )?;
         if rows_affected == 0 {
             return Err(DomainError::Validation(format!(
-                "Local account sync settings not found: {}",
+                "Local account sync settings not found for this export destination: {}",
                 account_id.as_ref()
             )));
         }
@@ -168,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn save_export_digest_round_trip_updates_existing_settings() {
+    fn saves_export_snapshot_and_clears_it_when_identity_changes() {
         let db = DbManager::new_in_memory().unwrap();
         let repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
         let account_id = AccountId("account-1".to_string());
@@ -204,27 +268,55 @@ mod tests {
             .expect("settings should exist after save");
         assert_eq!(loaded.last_export_digest, None);
 
-        repo.save_export_digest(&account_id, "digest-value")
+        repo.save_export_snapshot(&account_id, &settings, "digest-value", "snapshot")
             .unwrap();
 
         let reloaded = repo
             .find_by_account_id(&account_id)
             .unwrap()
             .expect("settings should exist after digest update");
+        assert_eq!(reloaded.last_export_digest.as_deref(), Some("digest-value"));
+        repo.save(&reloaded).unwrap();
         assert_eq!(
-            reloaded.last_export_digest,
-            Some("digest-value".to_string())
+            repo.load_export_snapshot(&account_id, &reloaded)
+                .unwrap()
+                .as_deref(),
+            Some("snapshot"),
+        );
+
+        let changed_device = LocalAccountSyncSettings {
+            device_id: LocalSyncDeviceId("new-device".to_string()),
+            ..reloaded.clone()
+        };
+        assert_eq!(
+            repo.load_export_snapshot(&account_id, &changed_device)
+                .unwrap(),
+            None
+        );
+        repo.save(&changed_device).unwrap();
+        repo.save(&reloaded).unwrap();
+        assert_eq!(
+            repo.load_export_snapshot(&account_id, &reloaded).unwrap(),
+            None
         );
     }
 
     #[test]
-    fn save_export_digest_returns_error_for_missing_settings_row() {
+    fn save_export_snapshot_returns_error_for_missing_settings_row() {
         let db = DbManager::new_in_memory().unwrap();
         let repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
         let account_id = AccountId("missing-account".to_string());
+        let settings = LocalAccountSyncSettings {
+            account_id: account_id.clone(),
+            sync_folder_path: "/sync".to_string(),
+            sync_account_id: LocalSyncAccountId("sync-account-1".to_string()),
+            device_id: LocalSyncDeviceId("device-1".to_string()),
+            enabled: true,
+            last_export_digest: None,
+        };
 
         let error = repo
-            .save_export_digest(&account_id, "digest-value")
+            .save_export_snapshot(&account_id, &settings, "digest-value", "snapshot")
             .unwrap_err();
         assert!(
             error.to_string().contains("not found"),
