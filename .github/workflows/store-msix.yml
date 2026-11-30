@@ -164,7 +164,7 @@ jobs:
         shell: bash
         run: pnpm tauri build --no-bundle --config src-tauri/tauri.store.conf.json --ci
 
-      - uses: microsoft/setup-WinAppCli@v0.2
+      - uses: microsoft/setup-WinAppCli@v0.3
         with:
           version: v0.6.0
 

@@ -47,7 +47,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9'
         - 'jdx/mise-action@v5.3.0'
-        - 'microsoft/setup-winappcli@v0.2'
+        - 'microsoft/setup-winappcli@v0.3'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
 dependencies:
@@ -91,9 +91,9 @@ dependencies:
         commit: 'sha1-19045111c0318d811e60d49706878074df2c3593'
         owner_id: 16203828
         repo_id: 1076550331
-    'microsoft/setup-winappcli@v0.2':
-        ref: 'v0.2'
-        commit: 'sha1-b93bbddc1f7abc061ca0d3a8119e3a0c7dd71495'
+    'microsoft/setup-winappcli@v0.3':
+        ref: 'v0.3'
+        commit: 'sha1-9288bd0729bd3f71e2ed1b9eb247dc91470b824e'
         owner_id: 6154722
         repo_id: 1118480666
     'pnpm/setup@v1.0.0':
