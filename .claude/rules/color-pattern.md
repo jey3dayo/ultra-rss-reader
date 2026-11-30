@@ -6,20 +6,25 @@ paths:
 
 # インタラクティブ要素のカラーパターン
 
-## ON / Active 状態
+実際の色値（light / dark / `prefers-contrast: more` / `forced-colors: active`）は `src/styles/global.css`、設計原則は [DESIGN.md](../../DESIGN.md) を source of truth とする。
 
-- アクセントカラーには warm primary 系の `ring`（light: `rgba(245, 78, 0, 0.26)`, dark: `rgba(245, 78, 0, 0.38)`）を使う
-- CSS 変数: `var(--color-ring)`、Tailwind: `ring` / `bg-ring`
-- 適用例: Switch の ON、選択中のタブ、フォーカスリング
+## フォーカスリング
 
-## OFF / Inactive 状態
+- キーボードフォーカスリングには、`src/styles/global.css` で定義された落ち着いたブルーグレー系の `--ring` / `--focus-ring`（`@theme inline` の `--color-ring` / `--color-focus-ring`、Tailwind では `ring-ring` / `ring-focus-ring` / `border-ring`）を使う
+- 彩度の高い `primary`（ブランド CTA 色）は、通常の入力欄やコントロールのフォーカスリングに使わない
+- コントラスト設定（`prefers-contrast: more` / `forced-colors: active`）での上書きが効くよう、色リテラルを直書きせずトークン経由で参照する
 
-- 暗いグレー `gray-600` 系を使う
-- CSS 変数: `var(--color-gray-600)`、switch track token: `var(--gradient-switch-track-off)`
-- 背景に溶け込みつつ、要素の存在は認識できる明度にする
+## ON / OFF 状態（トグル・チェックボックス）
+
+- **設定トグル（`GradientSwitch`）**
+  - ON: `var(--gradient-switch-track-on)`（暖色セカンダリの `var(--control-active-warm)`）
+  - OFF: `var(--gradient-switch-track-off)`（`var(--color-input)`）
+- **ベース UI の `Switch` / `Checkbox`（`src/components/ui/`）**
+  - ON / チェック済み: `bg-state-success-surface` / `border-state-success-border` / `text-state-success-foreground`
+  - OFF / 未チェック: `Switch` は `bg-input`、`Checkbox` は `border-border bg-surface-1`
 
 ## 注意
 
-- `primary` は brand CTA 用。トグル系 UI のアクセントは `ring` / `gradient-switch-track-on` を優先する
-- `input` はフォーム入力のボーダー/背景用。トグルの OFF 色には暗すぎるため `gray-600` / `gradient-switch-track-off` を優先する
-- 新しいトグル系コンポーネント（Checkbox、Radio 等）を追加する際も同じパターンを適用する
+- `primary` はブランド CTA や主要な強調アクション用。トグルのトラックや通常のフォーカスリングには使わない
+- ローディング表示は `--tone-loading` の役割であり、フォーカスリング（`--ring` / `--focus-ring`）とは分離して扱う
+- 新しいトグル系コンポーネント（Checkbox、Radio など）を追加する際も、生の Tailwind パレット（`gray-600` など）や色リテラルを直書きせず、`src/styles/global.css` のセマンティックトークンを優先する

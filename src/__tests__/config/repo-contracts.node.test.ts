@@ -976,18 +976,32 @@ describe("repository static contracts", () => {
       expect(extractCssCustomProperty(globalCss, scope, "--control-active-warm")).toBe(secondary);
       expect(extractCssCustomProperty(globalCss, scope, "--tone-loading")).toBe("var(--theme-unread)");
       expect(extractCssCustomProperty(globalCss, scope, "--dialog-scrim")).toBe("var(--dialog-overlay)");
+      expect(extractCssCustomProperty(globalCss, scope, "--gradient-switch-track-on")).toBe(
+        "var(--control-active-warm)",
+      );
+      expect(extractCssCustomProperty(globalCss, scope, "--gradient-switch-track-off")).toBe("var(--color-input)");
     }
-    expect(extractCssCustomProperty(globalCss, ":root", "--gradient-switch-track-on")).toBe(
-      "var(--control-active-warm)",
-    );
-    expect(extractCssCustomProperty(globalCss, ":root", "--gradient-switch-track-off")).toBe("var(--color-input)");
 
-    // color-pattern.md states the focus ring as rgba() of the primary color in
-    // light and dark alphas; derive the components from the documented primary.
+    // Focus rings use the muted blue-gray --ring / --focus-ring tokens rather than
+    // primary-orange rgba(), while toggle tracks use --gradient-switch-track-*.
     const [red, green, blue] = [1, 3, 5].map((index) => Number.parseInt(primary.slice(index, index + 2), 16));
-    const primaryRgbaPattern = new RegExp(`rgba\\(${red}, ${green}, ${blue}, [\\d.]+\\)`, "g");
-    expect(colorRule.match(primaryRgbaPattern)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    const primaryRgbaPattern = new RegExp(`rgba\\(${red}, ${green}, ${blue}, [\\d.]+\\)`);
+    for (const scope of [":root", ":root.dark"] as const) {
+      const ring = extractCssCustomProperty(globalCss, scope, "--ring");
+      const focusRing = extractCssCustomProperty(globalCss, scope, "--focus-ring");
+      expect(ring).not.toBe("");
+      expect(focusRing).not.toBe("");
+      expect(ring).not.toMatch(primaryRgbaPattern);
+      expect(focusRing).not.toBe(primary);
+    }
+    expect(colorRule).toContain("--ring");
+    expect(colorRule).toContain("--focus-ring");
+    expect(colorRule).toContain("var(--gradient-switch-track-on)");
+    expect(colorRule).toContain("var(--control-active-warm)");
     expect(colorRule).toContain("var(--gradient-switch-track-off)");
+    expect(colorRule).toContain("var(--color-input)");
+    expect(colorRule).not.toMatch(primaryRgbaPattern);
+    expect(colorRule).not.toContain("var(--color-gray-600)");
     expect(colorRule).not.toContain("oklch(0.65 0.15 250)");
   });
 

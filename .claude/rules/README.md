@@ -14,7 +14,7 @@ paths:
 - [ui-design-review-loop.md](./ui-design-review-loop.md): UI 実装後に観点別の記録と必須修正の解消を条件にデザインレビューを反復するルール
 - [motion-exit-animation.md](./motion-exit-animation.md): 退場アニメーションの常設 base クラス、収縮 owner、後始末、grid item 最小サイズの制約
 - [dialog-keyboard-confirm.md](./dialog-keyboard-confirm.md): ダイアログの Enter 確定（初期フォーカス・`<form>` 内 submit・IME 除外・実ブラウザ確認）のルール
-- [color-pattern.md](./color-pattern.md): インタラクティブ要素の ON / OFF 状態に使う色パターン
+- [color-pattern.md](./color-pattern.md): インタラクティブ要素のフォーカスリングおよび ON / OFF 状態に使う色トークン方針
 - [shadcn-ui.md](./shadcn-ui.md): `src/components/ui/` の扱いと shadcn/ui・Base UI の利用ルール
 
 ## Frontend / Tauri
