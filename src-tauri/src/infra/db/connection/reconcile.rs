@@ -140,10 +140,12 @@ impl DbManager {
                    AND {visible_unread_clause}
                  GROUP BY feed_id"
             ))?;
-            stmt.query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-            })?
-            .collect::<Result<HashMap<_, _>, _>>()?
+            let counts = stmt
+                .query_map([], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+                })?
+                .collect::<Result<HashMap<_, _>, _>>()?;
+            counts
         };
 
         let stale_counts: Vec<(String, i64)> = {
