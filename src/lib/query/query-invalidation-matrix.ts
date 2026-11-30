@@ -261,10 +261,6 @@ export const ARTICLE_MUTATION_INVALIDATION_MATRIX = {
   },
   "article-view-recorded": {
     actionOwner: "article-mutation",
-    // Recording a view only writes article_view_history. Feed article
-    // summaries aggregate feeds/articles and never read view history, so
-    // invalidating them here would re-run the account-wide aggregation on
-    // every article open for no change in values.
     queryKeys: [queryKeys.recentArticles.root],
   },
   "mute-keyword": {
