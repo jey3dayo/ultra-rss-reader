@@ -1,5 +1,6 @@
 mod http;
 mod metadata;
+mod xml;
 
 use async_trait::async_trait;
 use reqwest::header::{IF_MODIFIED_SINCE, IF_NONE_MATCH};
@@ -214,8 +215,7 @@ impl FeedProvider for LocalProvider {
         }
 
         let response_url = response.url().to_string();
-        let (bytes, _) = Self::response_bytes_with_limit(response).await?;
-        Self::reject_xml_doctype_declaration(&bytes)?;
+        let bytes = Self::response_feed_body(response).await?;
         let entries = normalizer::normalize_feed(&bytes, response_url.as_str())?;
 
         Ok(PullResult {
@@ -255,8 +255,7 @@ impl FeedProvider for LocalProvider {
                 response.headers(),
             ));
         }
-        let (bytes, _) = Self::response_bytes_with_limit(response).await?;
-        Self::reject_xml_doctype_declaration(&bytes)?;
+        let bytes = Self::response_feed_body(response).await?;
         let feed =
             feed_rs::parser::parse(&bytes[..]).map_err(|e| DomainError::Parse(e.to_string()))?;
 
@@ -269,6 +268,7 @@ impl FeedProvider for LocalProvider {
                 .title
                 .as_ref()
                 .map(|t| t.content.clone())
+                .or_else(|| xml::has_empty_rss_channel_title(&bytes).then(String::new))
                 .unwrap_or_else(|| url.to_string()),
             url: url.to_string(),
             site_url,

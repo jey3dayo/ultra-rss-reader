@@ -45,6 +45,15 @@ fn truncate_provider_entry_optional_text(value: Option<String>) -> Option<String
     value.map(truncate_provider_entry_text)
 }
 
+fn normalize_provider_timestamp(epoch_nanoseconds: i128) -> Option<chrono::DateTime<chrono::Utc>> {
+    const NANOS_PER_SECOND: i128 = 1_000_000_000;
+
+    let seconds = i64::try_from(epoch_nanoseconds.div_euclid(NANOS_PER_SECOND)).ok()?;
+    let nanoseconds = u32::try_from(epoch_nanoseconds.rem_euclid(NANOS_PER_SECOND)).ok()?;
+
+    chrono::DateTime::from_timestamp(seconds, nanoseconds)
+}
+
 pub fn normalize_provider_article_url(raw_url: &str) -> Option<String> {
     normalize_http_article_url(raw_url, ArticleUrlCredentialPolicy::Reject)
 }
@@ -97,8 +106,15 @@ pub fn normalize_feed(feed_data: &[u8], feed_url: &str) -> DomainResult<Vec<Remo
         .take(MAX_PROVIDER_FEED_ENTRIES)
         .map(|entry| {
             let url = select_article_url(&entry.links);
-            let published_at = entry.published.or(entry.updated);
-            let updated_at = entry.updated;
+            let published_at = entry
+                .published
+                .as_ref()
+                .or(entry.updated.as_ref())
+                .and_then(|date| normalize_provider_timestamp(date.timestamp().as_nanosecond()));
+            let updated_at = entry
+                .updated
+                .as_ref()
+                .and_then(|date| normalize_provider_timestamp(date.timestamp().as_nanosecond()));
             let thumbnail = extract_thumbnail(&entry);
             let content = entry
                 .content
@@ -125,7 +141,11 @@ pub fn normalize_feed(feed_data: &[u8], feed_url: &str) -> DomainResult<Vec<Remo
                 updated_at,
                 thumbnail,
                 author: truncate_provider_entry_optional_text(
-                    entry.authors.first().map(|a| a.name.clone()),
+                    entry
+                        .authors
+                        .into_iter()
+                        .next()
+                        .and_then(|author| author.name),
                 ),
                 is_read: None,
                 is_starred: None,
