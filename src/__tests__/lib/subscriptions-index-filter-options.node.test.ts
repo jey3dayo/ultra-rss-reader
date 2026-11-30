@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildSubscriptionsFilterBarModel } from "@/components/subscriptions-index/hooks/subscriptions-index-filter-options";
+import {
+  buildSubscriptionsFilterBarModel,
+  resolveSubscriptionsFetchStatuses,
+} from "@/components/subscriptions-index/hooks/subscriptions-index-filter-options";
 import type { QueryLoadState } from "@/components/subscriptions-index/hooks/subscriptions-index-load-state";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
 
@@ -41,5 +44,66 @@ describe("buildSubscriptionsFilterBarModel", () => {
       fetchStatuses: { applicable: true, hasData: true, pending: false, error: true },
     }).options;
     expect(unreadyStatuses.at(-1)?.count).toBeNull();
+  });
+
+  it("shows numeric stale and frequent counts once the derived queries are ready", () => {
+    expect(buildModel({}).options.map((option) => option.count)).toEqual([0, 0, 0]);
+  });
+
+  it("nulls the fetch error count when any single readiness condition fails", () => {
+    const fetchErrorCount = (overrides: Parameters<typeof buildModel>[0]) =>
+      buildModel({ activeSummaryFilter: "fetch_errors", ...overrides }).options.at(-1)?.count;
+
+    expect(fetchErrorCount({})).toBe(0);
+    expect(fetchErrorCount({ fetchStatuses: { applicable: false, hasData: true, pending: false, error: false } })).toBeNull();
+    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: false, pending: false, error: false } })).toBeNull();
+    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: true, error: false } })).toBeNull();
+    expect(fetchErrorCount({ fetchStatuses: { applicable: true, hasData: true, pending: false, error: true } })).toBeNull();
+  });
+
+  it("nulls the fetch error count while the feeds query is pending or in error", () => {
+    const fetchErrorCount = (feeds: QueryLoadState) =>
+      buildSubscriptionsFilterBarModel({
+        rows: [],
+        keptFeedIds: new Set(),
+        activeSummaryFilter: "fetch_errors",
+        accountSelected: true,
+        feeds,
+        summaries: ready,
+        fetchStatuses: { applicable: true, hasData: true, pending: false, error: false },
+        labels,
+      }).options.at(-1)?.count;
+
+    expect(fetchErrorCount({ ...ready, pending: true })).toBeNull();
+    expect(fetchErrorCount({ ...ready, error: true })).toBeNull();
+  });
+});
+
+describe("resolveSubscriptionsFetchStatuses", () => {
+  const allTrue = { hasData: true, pending: true, error: true };
+  const allFalse = { hasData: false, pending: false, error: false };
+
+  it("reads every flag from the local source for a local account and ignores the remote source", () => {
+    expect(
+      resolveSubscriptionsFetchStatuses({ isLocalAccount: true, local: allFalse, isFreshRssAccount: false, remote: allTrue }),
+    ).toEqual({ applicable: true, hasData: false, pending: false, error: false });
+    expect(
+      resolveSubscriptionsFetchStatuses({ isLocalAccount: true, local: allTrue, isFreshRssAccount: false, remote: allFalse }),
+    ).toEqual({ applicable: true, hasData: true, pending: true, error: true });
+  });
+
+  it("reads every flag from the remote source for a FreshRSS account and ignores the local source", () => {
+    expect(
+      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allTrue, isFreshRssAccount: true, remote: allFalse }),
+    ).toEqual({ applicable: true, hasData: false, pending: false, error: false });
+    expect(
+      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allFalse, isFreshRssAccount: true, remote: allTrue }),
+    ).toEqual({ applicable: true, hasData: true, pending: true, error: true });
+  });
+
+  it("is not applicable and reports no flags when neither source applies", () => {
+    expect(
+      resolveSubscriptionsFetchStatuses({ isLocalAccount: false, local: allTrue, isFreshRssAccount: false, remote: allTrue }),
+    ).toEqual({ applicable: false, hasData: false, pending: false, error: false });
   });
 });
