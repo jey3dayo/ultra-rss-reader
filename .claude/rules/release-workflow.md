@@ -23,36 +23,51 @@ paths:
 
 - 開始経路は Local CLI の annotated `v*` tag push、または `release-start.yml` の **Start Release**。Actions は reviewed exact-main SHA の CI 成功を確認し、annotated tag と draft を作って tag ref で release build を起動する。詳細・復旧の正本は `docs/release-actions-start.md`
 - `tauri-apps/tauri-action@v0` を使用してビルド・Release 作成・アーティファクト添付を行う
-- tag push の既定ビルドマトリクスは macOS arm64 (`macos-latest`) + Windows (`windows-latest`) の 2 並列。`workflow_dispatch` の `build_linux=true` では updater 対象外の Ubuntu `.deb` / AppImage を追加する
+- tag push の既定ビルドマトリクスは macOS arm64（`macos-latest`）+ Windows（`windows-latest`）の 2 並列。`workflow_dispatch` の `build_linux=true` では updater 対象外の Ubuntu `.deb` / AppImage を追加する
 - release workflow は Draft を維持する。両 entry point の Phase 4 が、元の build run・必須ゲート・アーティファクト・適用される手動確認と公開承認を確認し、認証済み CLI または GitHub UI で Publish する
 - `generateReleaseNotes` は `false`。Local CLI は `gh release edit/create`、Actions は reviewed `CHANGELOG.md` の version section から本文を管理する
 - 失敗・再試行・dry run・asset 再利用の判断は [Actions runbook の Failure and recovery](../../docs/release-actions-start.md#failure-and-recovery) を正本にする。ここでは条件を重複定義しない
-- GitHub Actions の action 参照は `.github/workflows/actions.lock` で固定する。uses は完全なバージョンタグか、同一 repo の `$/` 参照にし、lockfile は `mise run actions-lock:generate` で再生成する。コミット SHA を直接書くのは、その commit を指す tag が無い `dtolnay/rust-toolchain` と、lockfile が固定しない別 repo の reusable workflow 呼び出しだけにする。例外の表は `scripts/check-workflow-pins.mjs` の `bareShaActions` が正本で、`mise run lint:workflow-pins` が表に無い SHA・tag 以外の ref を落とす。`gh-actions-lock` は `dtolnay/rust-toolchain` に `sha-as-ref` の警告を出し続けるが、v0.4.0 に抑制 flag は無く、想定内なので無視する
-- GitHub Actions の更新に `pnpm update --include-github-actions` は使わない（`uses:` を SHA へ書き換え、`minimumReleaseAge` も無視する。pnpm/pnpm#13923）。候補は `mise run deps:outdated:actions`（read-only）で見る。上げる版は公開から 7 日以上のものに限り、公開日は `gh release view <tag> -R <owner>/<repo>` で確認する。全 workflow の `uses:` の tag を書き換えたあと `mise run actions-lock:generate` を実行し、`actions.lock` の diff を読む。`--accept-moved` は使わない。Dependabot の github-actions 更新は入れていない（更新経路を 1 本に保つため）
-- CI の `Check: Toolchain` は `mise run actions-lock:verify:online`（`gh-actions-lock --verify`、`GH_TOKEN: ${{ github.token }}`）で、lockfile の被覆と各 commit の upstream 到達性を毎回確認する。ロック対象はすべて public でなければならない。private / internal の action を足すときは `--verify-local` へ戻す（`GITHUB_TOKEN` は現在の repo にしか届かない）。lefthook の pre-commit は offline の `actions-lock:verify` のまま
+- GitHub Actions の action 参照は `.github/workflows/actions.lock` で固定する
+  - `uses:` は完全なバージョンタグか同一リポジトリの `./` 参照にし、lockfile は `mise run actions-lock:generate` で再生成する
+  - コミット SHA の直接指定は、その commit を指す tag がない `dtolnay/rust-toolchain` と、lockfile が固定しない別リポジトリの reusable workflow 呼び出しだけに限定する
+  - 例外の正本は `scripts/check-workflow-pins.mjs` の `bareShaActions` であり、`mise run lint:workflow-pins` は表にない SHA や tag 以外の ref をエラーにする
+  - `gh-actions-lock` は `dtolnay/rust-toolchain` に対して `sha-as-ref` の警告を出し続けるが、v0.4.0 に抑制フラグがないため想定内として扱う
+- GitHub Actions の更新は手動でバージョンタグを書き換えて行う
+  - `pnpm update --include-github-actions` は使わない（`uses:` を SHA へ書き換え、`minimumReleaseAge` も無視するため。pnpm/pnpm#13923）
+  - 更新候補は `mise run deps:outdated:actions`（read-only）で確認し、更新先バージョンは公開から 7 日以上経過したものに限る（公開日は `gh release view <tag> -R <owner>/<repo>` で確認）
+  - 全 workflow の `uses:` タグを書き換えたあと `mise run actions-lock:generate` を実行し、`actions.lock` の diff を確認する（`--accept-moved` は使わない）
+  - 更新経路を 1 本に保つため、Dependabot の `github-actions` 更新は導入していない
+- CI の `Check: Toolchain` は `mise run actions-lock:verify:online`（`gh-actions-lock --verify`、`GH_TOKEN: ${{ github.token }}`）で、lockfile の網羅性と各 commit の upstream 到達性を毎回検証する
+  - ロック対象はすべて public である必要がある。private / internal の action を追加するときは `--verify-local` へ戻す（`GITHUB_TOKEN` は現在のリポジトリにしかアクセスできないため）
+  - lefthook の pre-commit は offline の `actions-lock:verify` のまま維持する
 - `fail-fast: false` で一部のプラットフォーム失敗が他に波及しないようにする
-- macOS は Developer ID なし前提でリリースする。`src-tauri/tauri.release.conf.json` は ad-hoc signing (`signingIdentity: "-"`) を使い、workflow は `codesign --verify --deep --strict` を必須検証にする
+- macOS は Developer ID なし前提でリリースする。`src-tauri/tauri.release.conf.json` は ad-hoc signing（`signingIdentity: "-"`）を使い、workflow は `codesign --verify --deep --strict` を必須検証にする
 - Gatekeeper / notarization 評価は Apple 公証情報が設定されている場合のみ必須。未設定時の `spctl` reject は既知の配布制約として記録し、release failure 扱いにしない
 - schema bump（`src-tauri/src/infra/db/migration/mod.rs` の `LATEST_VERSION` 変更）を含むリリースでは、リリースノートに「このバージョンへ更新後は旧バージョンへのダウングレード起動がブロックされる」旨を明記する
 
 ## バージョン管理
 
-- バージョンは `tauri.conf.json` の `version`、`Cargo.toml` の `version`、`package.json` の `version`、`src-tauri/Cargo.lock` の `ultra-rss-reader` package entry、`msix/Package.appxmanifest` の `Identity Version`(形式は `X.Y.Z.0`)の 5 箇所で管理される
+- バージョンは `src-tauri/tauri.conf.json` の `version`、`src-tauri/Cargo.toml` の `version`、`package.json` の `version`、`src-tauri/Cargo.lock` の `ultra-rss-reader` package entry、`msix/Package.appxmanifest` の `Identity Version`（形式は `X.Y.Z.0`）の 5 箇所で管理される
 - バージョンを変更するときは `node scripts/release/bump-version.ts <new_version>` を使い、5 箇所を一括更新する
-- Microsoft Store 版は tauri updater を使わず、Partner Center への再提出で更新する。手順と既知の制約は [docs/microsoft-store-distribution.md](../../docs/microsoft-store-distribution.md)
-- Store MSIX は成功した tag-push Release workflow の完了後、または stable release の `published` event で開始する。前者は Release workflow が `GITHUB_TOKEN` で公開し GitHub が downstream event を抑止する場合の経路で、source tag/SHA と公開状態を再検証する。workflow_dispatch（dry run を含む）は fallback 対象外。manual Store dispatch は build-only が既定で、submit には checkout ref と一致する公開済み stable release tag が必要。MSIX 内の実 manifest version と tag の一致、Partner Center の pending submission がないことを送信直前に検証し、いずれも証明できない場合は停止する。base price の tier（environment variable `MSSTORE_PRICE_ID`）が未設定なら送信しない（空の priceId は製品を無言で無料化するため。経緯は docs の「Base price tier」）。Action は version tag を `actions.lock` で commit SHA に固定する
+- Microsoft Store 版は tauri updater を使わず、Partner Center への再提出で更新する。手順と既知の制約は [docs/microsoft-store-distribution.md](../../docs/microsoft-store-distribution.md) を参照する
+- Store MSIX の提出条件と安全ガード:
+  - 成功した tag-push Release workflow の完了後、または stable release の `published` イベントで開始する（前者は Release workflow が `GITHUB_TOKEN` で公開し GitHub が後続イベントを抑止する場合の経路で、source tag / SHA と公開状態を再検証する）
+  - `workflow_dispatch`（dry run を含む）は fallback 対象外。手動の Store dispatch は build-only が既定で、submit には checkout ref と一致する公開済み stable release tag が必要
+  - 送信直前に MSIX 内の実 manifest version と tag の一致、および Partner Center に pending submission がないことを検証し、いずれも証明できない場合は停止する
+  - base price の tier（環境変数 `MSSTORE_PRICE_ID`）が未設定なら送信しない（空の `priceId` は意図せず無料扱いになるため。経緯は `docs/microsoft-store-distribution.md` の「Base price tier」を参照）
+  - Action 参照はバージョンタグを `actions.lock` で commit SHA に固定する
 - タグ作成前に 5 箇所のバージョンが一致していることを確認する
 - release タグは version / CHANGELOG 変更を含む reviewed commit に作成する。Local CLI は release commit の `HEAD`、Actions は merge 後に CI 成功を確認した exact-main SHA を使う
 - Local CLI の push 前に `git rev-list -n 1 vX.Y.Z` と release commit hash、tag 先の 5 箇所の `X.Y.Z`（MSIX は `X.Y.Z.0`）一致を確認する。Actions starter も同じ version / tag target 契約を検証する
-- Local CLI の push 前に `RELEASE_TAG=vX.Y.Z mise run release:preflight:local` を実行する。Actions は exact-main CI と既存 release workflow の必須ゲートを使い、ローカルで未実行のチェックを実行済みと扱わない。Release の quality ジョブは `workflow_dispatch` では `format:check` と `lint:types` だけを実行し、`test:unit:ci` は exact-main CI が検証済みのためスキップする（tag push では全て実行する）
-- セマンティックバージョニング (semver) に従う
+- Local CLI の push 前に `RELEASE_TAG=vX.Y.Z mise run release:preflight:local` を実行する。Actions は exact-main CI と既存 release workflow の必須ゲートを使い、ローカルで未実行のチェックを実行済みと扱わない。Release の quality ジョブは `workflow_dispatch` では `format:check` と `lint:types` だけを実行し、`test:unit:ci` は exact-main CI が検証済みのためスキップする（tag push ではすべて実行する）
+- セマンティックバージョニング（semver）に従う
 
-## 開発フロー（リリースノート自動生成の前提）
+## 開発フロー（ラベル運用とリリースノート分類）
 
 - feature branch → PR → merge の運用を徹底する
 - main への直接コミットは避け、変更・レビュー・CI と release commit の対応を PR で追跡可能にする
 - PR 作成時に種別に応じたラベルを付与する
-- `.github/release.yml` でラベルごとにリリースノートを自動分類する
+- `.github/release.yml` はラベルごとのリリースノート分類定義を保持する（通常の release workflow では `generateReleaseNotes: false` のため、`CHANGELOG.md` や GitHub UI で手動生成する際の分類基準として利用する）
 - `skip-changelog` ラベルで特定 PR をリリースノートから除外できる
 
 ## コミット・ラベル・リリースノートの対応

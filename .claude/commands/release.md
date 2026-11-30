@@ -9,40 +9,40 @@ description: "Release: version bump, release notes, tag, push, trigger GitHub Re
 GitHub Actions の release workflow がクロスプラットフォームビルド + ドラフト GitHub Release を作成する。
 ビルド完了を待ってアーティファクトを検証し、Release を publish するまでが既定の完了地点。
 
-Local CLI 経路では品質ゲートを lefthook に委譲する: `git push` 時に pre-push フック（format:check / lint / test:unit:ci / test:rust / build）が自動実行されるため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity・release contamination）だけ `release:preflight:local` で行う。
+Local CLI 経路では品質ゲートを lefthook に委譲する: `git push` 時に pre-push フック（format:check / lint / test:unit:ci / test:rust / build）が自動実行されるため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）だけ `release:preflight:local` で行う。
 
 ## 引数
 
-$ARGUMENTS (patch / minor / major。省略時は patch。ただしコミット分析で minor/major が適切と判断した場合は提案して確認する)
+$ARGUMENTS（patch / minor / major。省略時は patch。ただしコミット分析で minor / major が適切と判断した場合は提案して確認する）
 
 ## 承認モデル
 
-- `/release` の実行自体を公開意図の承認とみなし、commit・push・publish まで途中確認なしで進める。
+- `/release` の実行自体を公開意図の承認とみなし、commit・push・publish まで途中確認なしで進める
 - 停止して確認するのは次の場合のみ:
   - 必須チェック（事前条件、preflight、pre-push フック、ビルド）の失敗
   - 期待アーティファクトの欠落
   - semver prerelease タグ（`vX.Y.Z-alpha.1` 等）
   - ユーザーが「draft のみ」「publish しない」を明示した場合
-  - bump 種別の提案（引数省略時に minor/major が適切なケース）
-- 引数で bump 種別が明示されていれば、コミット内容に関わらずそのまま使う。
-- 失敗時はその時点で停止して報告し、ユーザーの修正指示をまたいで承認を持ち越さない。
+  - bump 種別の提案（引数省略時に minor / major が適切なケース）
+- 引数で bump 種別が明示されていれば、コミット内容に関わらずそのまま使う
+- 失敗時はその時点で停止して報告し、ユーザーの修正指示をまたいで承認を持ち越さない
 
 ## Phase 1: 事前条件＋バージョン決定
 
-以下の Phase 1–3 は Local CLI 経路。Git / `gh` のローカル認証がない stable release は `docs/release-actions-start.md` の Actions 経路を使う。repository connector で version / CHANGELOG の PR を準備し、承認された merge と exact-main CI を確認して、認証済み GitHub UI の **Start Release** を `main`・`release_tag`・`expected_sha` で実行する。
+以下の Phase 1–3 は Local CLI 経路。Git / `gh` のローカル認証がない stable release は `docs/release-actions-start.md` の Actions 経路を使う。repository connector で version / CHANGELOG の PR を準備し、承認された merge と exact-main CI を確認して、認証済み GitHub UI の **Start Release** を `main`、`release_tag`、`expected_sha` で実行する。
 
 Actions 経路ではローカルフックの実行を仮定せず、同じ Phase 4 へ合流する。ローカル tag / push を重複実行しない。connector や clone の成功を CLI 認証の証拠にせず、PAT の追加や認証情報の取り出し、必須チェックの回避をしない。親が dispatch・復旧・publish を管理し、子エージェントは read-only に限定する。
 
-1つでも失敗したら中止して理由を報告する:
+1 つでも失敗したら中止して理由を報告する:
 
 1. 現在のブランチが `main`（`git branch --show-current`）
 2. `git fetch origin main` 後、ローカル HEAD が `origin/main` と一致（behind ならエラー終了）
 3. uncommitted changes（`git status --porcelain`）:
-   - 空なら続行。
-   - リリース対象として意図された作業内容（直前の会話での修正など）なら、先に適切な conventional commit でコミットして続行。
-   - 無関係または意図不明なら中止して内容を報告。
-4. `package.json` から現在のバージョンを読み取る。
-5. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析し、`feat:` があれば minor、`!` 付きがあれば major を提案して確認。それ以外は patch のまま続行。
+   - 空なら続行
+   - リリース対象として意図された作業内容（直前の会話での修正など）なら、先に適切な conventional commit でコミットして続行
+   - 無関係または意図不明なら中止して内容を報告
+4. `package.json` から現在のバージョンを読み取る
+5. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析し、`feat:` があれば minor、`!` 付きがあれば major を提案して確認。それ以外は patch のまま続行
 
 ## Phase 2: 変更生成＋リリースノート
 
@@ -50,7 +50,7 @@ Actions 経路ではローカルフックの実行を仮定せず、同じ Phase
 
 ### 2a. バージョン更新
 
-手編集による取りこぼしを防ぐため、次のコマンドで5箇所を一括更新する。既存の5箇所が一致していない場合は、書き込み前にエラー終了する。
+手編集による取りこぼしを防ぐため、次のコマンドで 5 箇所を一括更新する。既存の 5 箇所が一致していない場合は、書き込み前にエラー終了する。
 
 ```bash
 node scripts/release/bump-version.ts <new_version>
@@ -85,7 +85,7 @@ git log ${PREV_TAG:+${PREV_TAG}..}HEAD --oneline --no-merges
 | `!` 付き（`feat!:` 等）                               | 💥 Breaking Changes     | Breaking Changes   |
 | その他（`chore:`, `refactor:`, prefix なし等）        | 🔧 Maintenance          | Maintenance        |
 
-- `release:` / `merge:` コミットは除外。PR 番号（`(#N)`）はそのまま含める。空カテゴリは省略。
+- `release:` / `merge:` コミットは除外し、PR 番号（`(#N)`）はそのまま含める。空カテゴリは省略する
 
 ### 2c. CHANGELOG.md 更新
 
@@ -101,8 +101,8 @@ git log ${PREV_TAG:+${PREV_TAG}..}HEAD --oneline --no-merges
 
 ### 3a. コミット＋タグ＋preflight
 
-1. 変更をステージして `release: v{new_version}` でコミット。
-2. `git rev-parse HEAD` を記録し、annotated タグを作成: `git tag -a v{new_version} -m "v{new_version}"`
+1. 変更をステージして `release: v{new_version}` でコミットする
+2. `git rev-parse HEAD` を記録し、annotated タグを作成する: `git tag -a v{new_version} -m "v{new_version}"`
 3. push 前検証（失敗したら中止）:
 
 ```bash
@@ -136,7 +136,7 @@ git ls-remote --tags origin | grep "refs/tags/v{new_version}$" || git push origi
 
 ### 3d. push 後報告
 
-コミット・タグ・一致を確認した workflow run URL・ドラフト Release URL を報告し、Phase 4 へ進む。単に最新の run を選ばない。
+コミット、タグ、一致を確認した workflow run URL、ドラフト Release URL を報告し、Phase 4 へ進む。単に最新の run を選ばない。
 
 ## Phase 4: ビルド完了待ち＋publish
 
@@ -160,9 +160,9 @@ gh run list --workflow=release.yml --limit=20 --json databaseId,url,headSha,head
 gh release view v{new_version} --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assetCount:(.assets|length),assets:[.assets[].name]}'
 ```
 
-- 各プラットフォームのインストーラ（macOS `.dmg` / `.app.tar.gz`、Windows `.exe` / `.msi`）を確認。
-- updater 構成（`tauri.conf.json` に `plugins.updater`）なら `latest.json` と各 `.sig` も確認。
-- 欠落があれば publish せず報告する。
+- 各プラットフォームのインストーラー（macOS `.dmg` / `.app.tar.gz`、Windows `.exe` / `.msi`）を確認する
+- updater 構成（`src-tauri/tauri.conf.json` に `plugins.updater`）なら `latest.json` と各 `.sig` も確認する
+- 欠落があれば publish せず報告する
 
 ### 4d. publish
 
@@ -180,5 +180,5 @@ gh release view v{new_version} --json isDraft,isPrerelease,publishedAt,url --jq 
 
 - publish 済み Release URL と `isDraft` / `isPrerelease`
 - ビルド run の結論と URL
-- 添付アーティファクト件数と主要インストーラ名
+- 添付アーティファクト件数と主要インストーラー名
 - updater 構成なら `latest.json` 公開により自動更新が有効になった旨

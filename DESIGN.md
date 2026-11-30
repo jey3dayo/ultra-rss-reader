@@ -428,6 +428,7 @@ The reader screen's responsive layout is chosen as a `layoutMode` by `resolveRes
 - `Cards and Containers`, `Shell Roles` -> `UI Reference/Shell & Overlay Canvas`
 - `Lists and Navigation` -> `UI Reference/Navigation & Collections Canvas`
 - Dense workspace filters, action clusters, detail panels, and two-pane composition -> `UI Reference/View Specimens Canvas`
+- Settings shell, category navigation, preference rows, and unsaved-changes footer -> `UI Reference/Settings Workspace Canvas`
 
 ## Appendix
 
@@ -465,7 +466,7 @@ exist. Do not add a color for a provider that `ProviderKind` does not list.
 #### Color Reference
 
 Take literals from the `## Colors` section above rather than from a second copy here. Only
-Primary, Unread, Loading, and Starred are pinned against `src/styles/global.css` by
+Primary, Secondary, Unread, Loading, and Starred are pinned against `src/styles/global.css` by
 `src/__tests__/config/repo-contracts.node.test.ts`; every other literal in that section is
 prose that nothing re-checks, so confirm it against `src/styles/global.css` before relying on
 it. Success is the known divergence: treat its `#1f8a65` entry as descriptive and use the

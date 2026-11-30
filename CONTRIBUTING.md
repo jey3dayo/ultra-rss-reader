@@ -16,7 +16,7 @@ For the product overview, see [README.md](README.md). For agent workflow and rul
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) — task runner and tool version manager
-- Node.js 26+ and pnpm (installed automatically via mise)
+- Node.js (`26.13.0`, pinned in `mise.toml` / `package.json`) and pnpm (resolved via `packageManager` and installed automatically by mise)
 - Rust stable toolchain
 - Platform-specific Tauri prerequisites: [tauri.app/v2/guides/prerequisites](https://tauri.app/v2/guides/prerequisites)
 
@@ -86,11 +86,11 @@ Practical guidance:
 ## Development Commands
 
 ```bash
-mise run check        # fast format + lint + Rust + node Vitest  (day-to-day local dev loop)
+mise run check        # fast format + lint + Rust + CI planner + node Vitest  (day-to-day local dev loop)
 mise run check:wsl    # WSL-backed static-analysis gate  (Windows delegates to WSL_REPO_DIR)
 mise run ci           # unit-first format + lint + test + build  (full CI gate)
-mise run format       # Biome + cargo fmt + taplo
-mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + jactionlint + yamllint
+mise run format       # Biome + cargo fmt + taplo + markdownlint (--fix)
+mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + markdownlint + yamllint + jactionlint + ShellCheck + workflow pins
 mise run test         # Vitest + cargo nextest
 mise run test:ci      # quiet unit-first CI test gate
 mise run test:unit:dom # jsdom Vitest for DOM/rendering changes
@@ -98,7 +98,7 @@ mise run test:e2e     # Playwright browser-mode E2E tests
 mise run test:storybook:e2e # Storybook Playwright smoke tests
 mise run build:storybook    # Storybook static build check
 mise run test:storybook:a11y # axe against the prebuilt static Storybook
-mise run test:all     # Rust + Vitest + Playwright
+mise run test:all     # Rust + Vitest + Playwright (including Storybook smoke)
 mise run test:live    # FreshRSS integration tests (requires .env credentials)
 mise run report:jev   # jev-lint LLM review of the diff against origin/main (needs TYPESAFE_API_KEY; advisory, not a gate)
 mise run app:dev      # Launch the native app in repository dev mode
@@ -117,7 +117,7 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 
 ### Test Scope
 
-- `mise run check` is the default fast verification loop for local work (format + lint + Rust tests + node Vitest).
+- `mise run check` is the default fast verification loop for local work (format + lint + Rust tests + CI planner tests + node Vitest).
 - `mise run check:wsl` is the WSL-backed static-analysis gate for formatter/linter stability. On Windows, install a WSL distribution visible to the current Windows user, then set `WSL_REPO_DIR` to that WSL checkout path before running it.
 - `mise run test` runs the full repository test set (Rust + Vitest).
 - `mise run test:ci` runs the quieter CI test gate with Vitest first, then Rust tests.
@@ -162,7 +162,7 @@ Shared frontend libraries/hooks/stores/schemas/constants, platform/updater bound
 
 Execution steps for headless browser checks when no dedicated browser tool is available. When to run them and how to report unverified items is owned by [.claude/rules/ui-browser-prep.md](.claude/rules/ui-browser-prep.md).
 
-1. Run the standard setup (`mise install` and `pnpm install`) with the pinned versions; do not change pins to fit the host. If `mise install` fails on a tool that browser checks do not need (for example `rust` on a read-only `~/.rustup`), run `mise install node`, record the failure, and continue. The repository `mise.toml` does not provide pnpm; use the `packageManager` version from `package.json`, for example `mise exec pnpm@<version> -- pnpm install`.
+1. Run the standard setup (`mise install` and `pnpm install`) with the pinned versions; do not change pins to fit the host. If `mise install` fails on a tool that browser checks do not need (for example `rust` on a read-only `~/.rustup`), run `mise install node pnpm`, record the failure, and continue. `mise.toml` resolves `pnpm` from `package.json`'s `packageManager` field via `idiomatic_version_file_enable_tools = ["pnpm"]`; if a host falls back to running pnpm explicitly, pass that pinned version (for example `mise exec pnpm@<version> -- pnpm install`).
 2. Install Chromium and its Linux system dependencies with `mise exec -- pnpm exec playwright install --with-deps chromium`. If system installation is unavailable, try `mise exec -- pnpm exec playwright install chromium` when the host already provides the required libraries. Record failures and continue checks that do not need a browser.
 3. Run the browser-mode flow with `mise exec -- pnpm exec playwright test e2e/app.spec.ts`, or another relevant spec outside `e2e/storybook/`. Bare `mise run test:e2e` also collects the `e2e/storybook/` specs, which need the Storybook server from `mise run test:storybook:e2e`. `playwright.config.ts` starts its own Vite through `pnpm dev:tauri:vite`, waits on the fixed URL `http://localhost:1420` (leave `TAURI_DEV_PORT` unset), and refuses server reuse.
 4. Port 1420 is also the `mise run app:dev` port. Confirm it is free before running, and do not run E2E while another session's `mise run app:dev` is active: when the Vite manager finds this checkout's Vite already listening there, it stops that process (SIGTERM, then SIGKILL).
@@ -190,20 +190,25 @@ Commands (IPC boundary)
 | `infra/db/`       | SQLite implementations, migrations, DbManager                                      |
 | `infra/provider/` | FeedProvider implementations (local RSS, FreshRSS GReader)                         |
 | `service/`        | article_materializer, local_account_sync, local_account_sync_apply, sync_scheduler |
-| `commands/`       | Tauri IPC handlers, DTOs, AppState, AppError                                       |
+| `commands/`        | Tauri IPC handlers, DTOs, AppState, AppError                                       |
+| `browser_webview/` | Native child WebView lifecycle, bounds, and navigation for Web Preview             |
+| `menu/`            | Native application menu construction and action routing                            |
+| `platform/`       | Platform capability detection and OS-specific runtime behavior                     |
+| `startup/`        | App initialization, logging, panic hook, and database bootstrap                    |
+| `cli/`            | CLI diagnostics and command-line helpers                                           |
 
 Error mapping: `DomainError` → `AppError` at the command boundary (`Network` → `Retryable`, others → `UserVisible`).
 
 ### Sync & Concurrency
 
-| Mechanism                  | Location                              | Purpose                                                           |
-| -------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `AtomicBool` + `SyncGuard` | `commands/sync_commands/progress.rs`  | Prevents overlapping sync runs (scheduler vs manual trigger)      |
-| WAL journal mode           | `infra/db/connection/mod.rs`          | Allows concurrent reads during writes                             |
-| `busy_timeout = 5000`      | `infra/db/connection/mod.rs`          | Retries on lock contention for up to 5 seconds                    |
-| Reader/writer split        | `DbManager`                           | Dedicated connections for reads and writes                        |
-| Scoped `Mutex` locks       | All command handlers                  | Locks released before `.await` points (see `rust-async-mutex.md`) |
-| Pending mutations dedup    | `sqlite_pending_mutation.rs`          | Latest mutation wins per `(account_id, remote_entry_id)`          |
+| Mechanism                  | Location                                       | Purpose                                                                                             |
+| -------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `AtomicBool` + `SyncGuard` | `commands/sync_commands/progress.rs`           | Prevents overlapping sync runs (scheduler vs manual trigger)                                        |
+| WAL journal mode           | `infra/db/connection/mod.rs`                   | Allows concurrent reads during writes                                                               |
+| `busy_timeout = 5000`      | `infra/db/connection/mod.rs`                   | Retries on lock contention for up to 5 seconds                                                      |
+| Reader/writer split        | `DbManager`                                    | Dedicated connections for reads and writes                                                          |
+| Scoped `Mutex` locks       | All command handlers                           | Locks released before `.await` points (see [.claude/rules/rust-async-mutex.md](.claude/rules/rust-async-mutex.md)) |
+| Pending mutations dedup    | `infra/db/sqlite_pending_mutation.rs`          | Latest mutation wins per `(account_id, remote_entry_id)`                                            |
 
 #### Current Sync Consistency Rules
 
@@ -224,19 +229,25 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network` �
 | `lib/account/`                    | Account selection, add-account form state, pane navigation, and sync status formatting helpers                     |
 | `lib/articles/`                   | Article display modes, list derivation, retained-selection state, and article-view summary helpers                 |
 | `lib/browser/`                    | Browser/WebView geometry, bounds normalization, and history helpers shared across API and reader UI                |
+| `lib/command-palette/`            | Command palette command registration, search filtering, and grouping helpers                                       |
 | `lib/content/`                    | Article/content HTML normalization and text extraction helpers                                                     |
 | `lib/debug/`                      | Debug HUD element summaries and input trace formatting/dispatch helpers                                            |
+| `lib/dom/`                        | DOM focus, scroll, and geometry helpers                                                                            |
 | `lib/feed/`                       | Feed URL/host helpers and feed landing display/article selection helpers                                           |
+| `lib/i18n/`                       | i18next initialization, locale resource loading, and language utilities                                            |
 | `lib/keyboard/`                   | Keyboard shortcut definitions, display labels, preference defaults, and action resolution                          |
+| `lib/layout/`                     | Responsive layout mode resolution and pane sizing contracts                                                        |
+| `lib/platform/`                   | Frontend platform capability helpers and OS-specific shortcut/UI branching                                         |
 | `lib/query/`                      | React Query client singleton and focused query invalidation helpers                                                |
 | `lib/reader/`                     | Reader query, source-plan, and reader selection helpers                                                            |
 | `lib/runtime/`                    | Tauri runtime listener grouping and clipboard command helpers                                                      |
+| `lib/settings/`                   | Settings panel helpers, dirty-state tracking, and preference formatting                                            |
 | `lib/sidebar/`                    | Sidebar feed grouping, unread/starred counts, and smart-view view-model helpers                                    |
 | `lib/subscriptions/`              | Subscriptions index rows, review candidates, summary filters, and related workspace types                          |
 | `lib/sync/`                       | Manual sync cooldown handling and sync-result feedback summarization                                               |
 | `lib/ui/`                         | UI-only pure helpers for option labels, UI language resolution, and user-facing error messages                     |
 | `lib/window/`                     | DOM window event binding, Tauri window commands, and desktop chrome runtime helpers                                |
-| `lib/*.types.ts`                  | Cross-feature TypeScript contracts that are shared without React runtime dependencies                              |
+| `lib/**/*.types.ts`               | Cross-feature TypeScript contracts that are shared without React runtime dependencies                              |
 | `stores/`                         | Zustand stores — ui-store (selection, layout), preferences-store (async SQLite persistence)                        |
 | `hooks/`                          | Cross-feature React Query hooks, app-shell/runtime hooks, and shared hook factories                                |
 | `components/reader/`              | Three-pane layout: sidebar, article-list, article-view, browser-view, command palette                              |
@@ -250,7 +261,7 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network` �
 | `dev/mock-data.ts`                | Deterministic sample data for browser/dev-only mocks                                                               |
 | `locales/`                        | i18next resources; Japanese product copy lives under `locales/ja/`                                                 |
 | `../tests/helpers/`               | Shared test-only helpers: fixtures, Tauri mock setup, test-only mock call contracts, wrappers, and story renderers |
-| `styles/global.css`               | Tailwind CSS v4 with OKLch design tokens                                                                           |
+| `styles/global.css`               | Tailwind CSS v4 with OKLCH design tokens                                                                           |
 
 ## Coding Conventions
 
@@ -266,7 +277,7 @@ Keep labels short enough for dense controls, prefer natural Japanese over litera
 ## Security
 
 - HTML sanitization happens in Rust (ammonia) before content reaches the frontend. The frontend renders `content_sanitized` fields only.
-- The current CSP policy is compatibility-first for feed content: scripts stay locked to `'self'`, while remote `http:` / `https:` images and frames are allowed so sanitized articles and the in-app browser can load external pages.
+- The current CSP policy is compatibility-first for feed content: scripts and frames stay locked to `'self'` (`script-src 'self'`, `frame-src 'self'`), while remote `http:` / `https:` images are allowed so sanitized articles and thumbnails can load external media. Web Preview loads publisher pages in a dedicated native child WebView rather than allowing remote iframes in the main reader webview.
 - Feed content privacy expectations and future tightening rules are documented in [docs/feed-content-privacy.md](docs/feed-content-privacy.md).
 - Tightening CSP further requires checking article rendering, thumbnail loading, and embedded browser behavior across the supported providers.
 - Credentials (FreshRSS passwords, tokens, and Cloudflare Access Service Tokens) use the OS keyring by default, never SQLite. Users can select local-file storage in settings; this stores credentials without encryption in the app data directory, including in production builds.
@@ -276,7 +287,7 @@ Keep labels short enough for dense controls, prefer natural Japanese over litera
 
 ## Release
 
-Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release. Version is kept in sync across `tauri.conf.json`, `Cargo.toml`, and `package.json`.
+Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release. Version is kept in sync across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, and `msix/Package.appxmanifest`.
 
 macOS release artifacts are built under a no Developer ID policy. The release config uses ad-hoc signing, validates the packaged `.app` with `codesign --verify --deep --strict`, and only treats Gatekeeper notarization assessment as required when Apple notarization credentials are configured.
 

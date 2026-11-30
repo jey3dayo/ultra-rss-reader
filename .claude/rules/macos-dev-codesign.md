@@ -26,7 +26,7 @@ openssl req -x509 -newkey rsa:2048 \
   -addext "keyUsage=critical,digitalSignature" \
   -addext "extendedKeyUsage=critical,codeSigning"
 
-# 2. p12 に変換してキーチェーンにインポート
+# 2. p12 に変換して Keychain にインポート
 openssl pkcs12 -export -out /tmp/codesign.p12 \
   -inkey /tmp/codesign-key.pem -in /tmp/codesign-cert.pem \
   -passout pass:dev -legacy
@@ -48,8 +48,9 @@ rm -f /tmp/codesign-key.pem /tmp/codesign-cert.pem /tmp/codesign.p12
 ### 使い方
 
 ```bash
-mise run app:dev:signed   # ビルド → 署名 → 実行（Keychain ダイアログなし）
-mise run app:dev          # 従来通り（署名なし、ダイアログあり）
+mise run app:dev:signed          # ビルド → 署名 → 実行（Keychain 許可ダイアログなし）
+mise run app:dev:native-keyring  # 署名なしで OS Keychain を使用（許可ダイアログあり）
+mise run app:dev                 # 既定の dev 起動（DEV_CREDENTIALS=1、dev ファイルストアを使用）
 ```
 
 ## 注意

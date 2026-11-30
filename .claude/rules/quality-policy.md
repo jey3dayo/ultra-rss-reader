@@ -5,7 +5,6 @@ paths:
   - "scripts/check-react-doctor-pin-consistency.ts"
   - "todo.txt"
   - "docs/knip-export-classification.md"
-  - "src-tauri/src/service/sync_scheduler/mod.rs"
   - "src-tauri/src/domain/provider.rs"
 ---
 

@@ -26,7 +26,7 @@ Four facts the heuristics above do not cover. The measurements behind them are i
 
 **Hub-shaped noise is not per-pair noise.** A few hook symbols — `useBrowserWebviewBoundsSync` (`use-browser-webview-bounds-sync.ts`) the largest — each pair with many unrelated targets and together fill a large share of the pair slots. Triage should start from how many pairs a symbol appears in, not from any one pair's percentage. Do not add a hub-level suppression: it would hide a genuine duplication later appearing on the same hub, and `similarityScanBaseline` is display-only rather than a gate.
 
-**The false-positive allowlist cannot hold type pairs.** `findFalsePositiveMatch` consumes `parseSimilarityPairs`, and `parseSimilarityOutput` splits on `=== Type Similarity ===` and returns only the first half. A type pair registered in `similarityFalsePositiveBaseline` can never match and becomes dead data — the same structural gap recorded above for the Rust scan.
+**The false-positive allowlist cannot hold type pairs.** `findFalsePositiveMatch` consumes `parseSimilarityPairs`, and `parseSimilarityOutput` splits on `=== Type Similarity ===` and returns only the first half. A type pair registered in `similarityFalsePositiveBaseline` can never match and becomes dead data — the same structural gap recorded in [quality-policy.md](./quality-policy.md) for the Rust scan.
 
 **`--no-size-penalty` is unusable here.** `--threshold 0.9 --no-size-penalty src/` reports 304,212 pairs against 40 with the penalty on. Raising size filters does not help either: `--min-lines 15 --min-tokens 60` moves 40 to 38, because the noise is 20-70 line hooks rather than tiny functions.
 

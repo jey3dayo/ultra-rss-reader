@@ -21,10 +21,13 @@ Use this document when:
 If the question is about color, typography, spacing, component appearance, or layout principles, read `DESIGN.md` first.
 After reading `DESIGN.md`, consult the Storybook UI Reference catalog in this order before introducing new UI patterns:
 
-1. `UI Reference / Input Controls Canvas`
-2. `UI Reference / Button Controls Canvas`
-3. `UI Reference / Shell & Overlay Canvas`
-4. `UI Reference / View Specimens Canvas`
+1. `UI Reference/Foundations Canvas`
+2. `UI Reference/Input Controls Canvas`
+3. `UI Reference/Button Controls Canvas`
+4. `UI Reference/Shell & Overlay Canvas`
+5. `UI Reference/Navigation & Collections Canvas`
+6. `UI Reference/View Specimens Canvas`
+7. `UI Reference/Settings Workspace Canvas`
 
 Routing rules:
 
@@ -32,13 +35,13 @@ Routing rules:
 - `src/components/ui` owns primitive wrappers around headless UI dependencies
 - `src/components/shared` owns reusable app-specific building blocks
 - feature code should import shared UI through `@/design-system` instead of reaching into `src/components/ui` or `src/components/shared`
-- form rows, validation, and disabled states go in `Input Controls Canvas`
-- button variants, decision/delete/form actions, settings actions, and utility icon action strips go in `Button Controls Canvas`
+- form rows, validation, and disabled states go in `UI Reference/Input Controls Canvas`
+- button variants, decision/delete/form actions, settings actions, and utility icon action strips go in `UI Reference/Button Controls Canvas`
 - settings-form row behavior, control rail alignment, and shared radius rules belong in `shared` once they repeat
 - semantic state-surface button colors (warning / danger / success) must come from `stateSurfaceButtonVariants({ tone })` in `src/components/shared/state-surface-button.ts`; do not hand-write the `border/bg/text/hover` state-token recipe in components (the shadcn-managed `destructive` variant in `src/components/ui/button-variants.ts` is the one accepted duplicate)
-- app-level outer frames, dialog shells, and menu shells go in `Shell & Overlay Canvas`
-- runtime chrome frames and overlay surfaces belong in `Shell & Overlay Canvas`; their compact action buttons should still be checked against `Button Controls Canvas`
-- feature-local display fragments and density specimens go in `View Specimens Canvas`
+- app-level outer frames, dialog shells, and menu shells go in `UI Reference/Shell & Overlay Canvas`
+- runtime chrome frames and overlay surfaces belong in `UI Reference/Shell & Overlay Canvas`; their compact action buttons should still be checked against `UI Reference/Button Controls Canvas`
+- feature-local display fragments and density specimens go in `UI Reference/View Specimens Canvas`
 - do not mix shell examples into section or form reference surfaces
 - when adjusting radius in these reference canvases, prefer shared scale utilities such as `rounded-md` through `rounded-2xl` instead of pixel literals
 - feature-local exceptions to shared form-row behavior require explicit review justification
@@ -102,7 +105,7 @@ When reviewing a UI change, use the per-viewpoint pass / finding / N/A record in
 
 - 構造: OK | 要修正 | 不足
   理由: ...
-- 雰囲気記述: OK | 要修正 | 不足
+- 雰囲気・トーンの記述: OK | 要修正 | 不足
   理由: ...
 - 色: OK | 要修正 | 不足
   理由: ...
@@ -112,7 +115,7 @@ When reviewing a UI change, use the per-viewpoint pass / finding / N/A record in
   理由: ...
 - レイアウト: OK | 要修正 | 不足
   理由: ...
-- Stitch再利用性: OK | 要修正 | 不足
+- Stitch 再利用性: OK | 要修正 | 不足
   理由: ...
 
 優先修正:

@@ -3,7 +3,7 @@ type: record
 title: pnpm trustPolicy Adoption Preflight
 description: Measured evidence for the 2026-09-10 pnpm `trustPolicy: no-downgrade` adoption decision.
 resource: urn:ultra-rss-reader:docs:pnpm-trust-policy-preflight
-tags: [category/documentation, audience/agent, audience/developer]
+tags: [category/security, audience/agent, audience/developer, status/historical]
 timestamp: 2026-09-10
 audience: agent, developer
 owner: project-maintainers
