@@ -51,6 +51,8 @@ pub(super) const MIGRATION_V32: &str =
     include_str!("../../../../migrations/V32__feed_created_at.sql");
 pub(super) const MIGRATION_V33: &str =
     include_str!("../../../../migrations/V33__article_content_text_version.sql");
+pub(super) const MIGRATION_V34: &str =
+    include_str!("../../../../migrations/V34__article_search_trigram.sql");
 #[cfg(test)]
 pub(super) const MIGRATION_V27: &str =
     include_str!("../../../../migrations/V27__account_folder_order_mode.sql");

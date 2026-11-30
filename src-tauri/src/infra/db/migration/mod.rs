@@ -14,7 +14,7 @@ use consts::{
     MIGRATION_V1, MIGRATION_V11, MIGRATION_V12, MIGRATION_V13, MIGRATION_V14, MIGRATION_V15,
     MIGRATION_V17, MIGRATION_V18, MIGRATION_V19, MIGRATION_V2, MIGRATION_V21, MIGRATION_V23,
     MIGRATION_V25, MIGRATION_V26, MIGRATION_V3, MIGRATION_V30, MIGRATION_V32, MIGRATION_V33,
-    MIGRATION_V4, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V9,
+    MIGRATION_V34, MIGRATION_V4, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V9,
 };
 use repairs::{
     apply_v16_account_connection_verification, apply_v20_article_account_ordered_indexes,
@@ -43,7 +43,7 @@ impl MigrationResult {
     }
 }
 
-pub const LATEST_VERSION: i32 = 33;
+pub const LATEST_VERSION: i32 = 34;
 
 /// Applies every pending migration in one SQLite transaction.
 ///
@@ -164,6 +164,9 @@ pub fn run_migrations(conn: &mut Connection) -> DomainResult<MigrationResult> {
     }
     if from_version < 33 {
         tx.execute_batch(MIGRATION_V33)?;
+    }
+    if from_version < 34 {
+        tx.execute_batch(MIGRATION_V34)?;
     }
 
     let to_version = read_schema_version(&tx)?;
