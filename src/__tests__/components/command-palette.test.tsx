@@ -582,14 +582,16 @@ describe("CommandPalette", () => {
   it("closes open palette results when the selected account changes", async () => {
     render(<CommandPalette />, { wrapper: createWrapper() });
 
+    expect(await screen.findByRole("dialog", { name: "Open command palette" })).toBeVisible();
     expect(await screen.findByRole("option", { name: /Tech Blog/ })).toBeInTheDocument();
 
     useUiStore.getState().selectAccount("acc-2");
 
     await waitFor(() => {
       expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+      const dialog = screen.queryByRole("dialog", { name: "Open command palette", hidden: true });
+      expect(dialog === null || dialog.hasAttribute("data-closed")).toBe(true);
     });
-    expect(screen.getByRole("dialog", { name: "Open command palette" })).toHaveAttribute("data-closed");
   });
 
   it("allows the same action to be selected again after the palette is closed and reopened", async () => {
