@@ -66,7 +66,7 @@ const SYNC_PROVIDERS_REL_DIR = "commands/sync_providers";
 // [relative file path, function name] pairs allowed to call `lock_db(` in
 // commands/sync_providers/** production code. Keep sorted by file, then by name.
 const SYNC_PROVIDERS_LOCK_DB_ALLOWLIST: ReadonlyArray<readonly [string, string]> = [
-  ["commands/sync_providers/account/db.rs", "delete_pending_mutation"],
+  ["commands/sync_providers/account/db.rs", "delete_pending_mutations"],
   ["commands/sync_providers/account/db.rs", "load_account_feeds"],
   ["commands/sync_providers/account/db.rs", "load_feed_ids_missing_last_seen"],
   ["commands/sync_providers/account/db.rs", "load_feed_sync_state"],

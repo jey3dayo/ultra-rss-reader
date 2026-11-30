@@ -12,10 +12,12 @@ use crate::domain::account::Account;
 use crate::domain::feed::Feed;
 use crate::domain::provider::Mutation;
 use crate::infra::db::connection::DbManager;
-use crate::infra::provider::greader::GReaderProvider;
+use crate::infra::provider::greader::{GReaderProvider, EDIT_TAG_BATCH_SIZE};
 use crate::infra::provider::local::LocalProvider;
 use crate::infra::provider::traits::FeedProvider;
-use crate::repository::pending_mutation::{PendingMutationAxis, PendingMutationType};
+use crate::repository::pending_mutation::{
+    PendingMutation, PendingMutationAxis, PendingMutationType,
+};
 
 use super::super::local::sync_local_feed;
 use super::super::state::{
@@ -31,7 +33,7 @@ use super::super::{
     redacted_feed_host_class, GReaderSession, ProviderSyncOutcome, ProviderSyncWarning,
 };
 use super::db::{
-    delete_pending_mutation, load_account_feeds, load_feed_ids_missing_last_seen,
+    delete_pending_mutations, load_account_feeds, load_feed_ids_missing_last_seen,
     load_folder_remote_id_map, load_pending_mutations_for_account, provider_managed_feed_snapshots,
     recalculate_feed_unread_counts, recalculate_single_feed_unread_count,
     record_feed_last_seen_article_probe,
@@ -194,19 +196,22 @@ async fn push_pending_greader_mutations(
     let provider_managed_pending_mutation_ids =
         pending_mutation_ids_targeting_provider_managed_greader_feeds(db, &account.id)?;
     let pending_mutation_contexts = pending_mutation_log_contexts(db, &account.id)?;
+    let mut pending_warnings = HashMap::new();
 
-    let mut pushed_read_remote_ids: Vec<String> = Vec::new();
-    let mut pushed_starred_remote_ids: Vec<String> = Vec::new();
+    let log_context = |id| {
+        pending_mutation_contexts
+            .get(&id)
+            .map(|(feed_id, host_class)| (feed_id.as_ref(), *host_class))
+            .unwrap_or(("unknown", "invalid"))
+    };
+    let mut eligible = Vec::new();
     for pm in &pending_mutations {
         let Some(pending_mutation_id) = pm.id else {
             continue;
         };
-        let (feed_id, host_class) = pending_mutation_contexts
-            .get(&pending_mutation_id)
-            .map(|(feed_id, host_class)| (feed_id.as_ref(), *host_class))
-            .unwrap_or(("unknown", "invalid"));
 
         if !provider_managed_pending_mutation_ids.contains(&pending_mutation_id) {
+            let (feed_id, host_class) = log_context(pending_mutation_id);
             warn!(
                 account_id = %account.id.as_ref(),
                 feed_id,
@@ -215,46 +220,105 @@ async fn push_pending_greader_mutations(
                 reason = "non_greader_feed",
                 "Dropping pending mutation"
             );
-            warnings.push(dropped_pending_mutation_warning(pm.mutation_type));
-            delete_pending_mutation(db, pending_mutation_id)?;
+            pending_warnings.insert(
+                pending_mutation_id,
+                dropped_pending_mutation_warning(pm.mutation_type),
+            );
+            delete_pending_mutations(db, &[pending_mutation_id])?;
             continue;
         }
+        eligible.push((pending_mutation_id, pm));
+    }
 
-        let mutation = provider_mutation_for(pm.mutation_type, &pm.remote_entry_id);
-
-        match provider.push_mutations(&[mutation]).await {
-            Ok(()) => {
-                match pm.mutation_type.axis() {
-                    PendingMutationAxis::ReadState => {
-                        pushed_read_remote_ids.push(pm.remote_entry_id.clone());
-                    }
-                    PendingMutationAxis::StarState => {
-                        pushed_starred_remote_ids.push(pm.remote_entry_id.clone());
+    let mut pushed_read_remote_ids = Vec::new();
+    let mut pushed_starred_remote_ids = Vec::new();
+    for (mutation_type, group) in group_pending_greader_mutations(eligible) {
+        let pushed_remote_ids = match mutation_type.axis() {
+            PendingMutationAxis::ReadState => &mut pushed_read_remote_ids,
+            PendingMutationAxis::StarState => &mut pushed_starred_remote_ids,
+        };
+        for batch in group.chunks(EDIT_TAG_BATCH_SIZE) {
+            let mutations = batch
+                .iter()
+                .map(|(_, pm)| provider_mutation_for(mutation_type, &pm.remote_entry_id))
+                .collect::<Vec<_>>();
+            match provider.push_mutations(&mutations).await {
+                Ok(()) => {
+                    let ids = batch.iter().map(|(id, _)| *id).collect::<Vec<_>>();
+                    delete_pending_mutations(db, &ids)?;
+                    pushed_remote_ids
+                        .extend(batch.iter().map(|(_, pm)| pm.remote_entry_id.clone()));
+                }
+                Err(error) => {
+                    let error_kind = AppError::from(error).diagnostic_kind();
+                    for (id, _) in batch {
+                        let (feed_id, host_class) = log_context(*id);
+                        log::warn!(
+                            target: "sync",
+                            "event=pending-mutation-retry provider=freshrss mutation_type={} error_kind={error_kind}",
+                            mutation_type.as_str()
+                        );
+                        warn!(
+                            account_id = %account.id.as_ref(),
+                            feed_id,
+                            host_class,
+                            mutation_type = mutation_type.as_str(),
+                            reason = "provider_error",
+                            "Failed to push pending mutation; will retry next sync"
+                        );
+                        pending_warnings.insert(*id, pending_mutation_retry_warning(mutation_type));
                     }
                 }
-                delete_pending_mutation(db, pending_mutation_id)?;
-            }
-            Err(error) => {
-                log::warn!(
-                    target: "sync",
-                    "event=pending-mutation-retry provider=freshrss mutation_type={} error_kind={}",
-                    pm.mutation_type.as_str(),
-                    AppError::from(error).diagnostic_kind()
-                );
-                warn!(
-                    account_id = %account.id.as_ref(),
-                    feed_id,
-                    host_class,
-                    mutation_type = pm.mutation_type.as_str(),
-                    reason = "provider_error",
-                    "Failed to push pending mutation; will retry next sync"
-                );
-                warnings.push(pending_mutation_retry_warning(pm.mutation_type));
             }
         }
     }
 
+    warnings.extend(
+        pending_mutations
+            .iter()
+            .filter_map(|pm| pending_warnings.remove(&pm.id?)),
+    );
     Ok((pushed_read_remote_ids, pushed_starred_remote_ids))
+}
+
+type PendingGReaderMutation<'a> = (i64, &'a PendingMutation);
+
+fn group_pending_greader_mutations(
+    pending: Vec<PendingGReaderMutation<'_>>,
+) -> Vec<(PendingMutationType, Vec<PendingGReaderMutation<'_>>)> {
+    let mut read_entries = HashMap::new();
+    let mut starred_entries = HashMap::new();
+    let has_conflicts = pending.iter().any(|(_, pm)| {
+        let entries = match pm.mutation_type.axis() {
+            PendingMutationAxis::ReadState => &mut read_entries,
+            PendingMutationAxis::StarState => &mut starred_entries,
+        };
+        entries
+            .insert(
+                GReaderProvider::edit_tag_entry_key(&pm.remote_entry_id),
+                pm.mutation_type,
+            )
+            .is_some_and(|previous| previous != pm.mutation_type)
+    });
+    // Preserve both replay order and per-item results for opposing operations in legacy queues.
+    if has_conflicts {
+        return pending
+            .into_iter()
+            .map(|(id, pm)| (pm.mutation_type, vec![(id, pm)]))
+            .collect();
+    }
+
+    let mut groups = Vec::<(PendingMutationType, Vec<_>)>::new();
+    for (id, pm) in pending {
+        let group = groups
+            .iter_mut()
+            .find(|(kind, _)| *kind == pm.mutation_type);
+        match group {
+            Some((_, group)) => group.push((id, pm)),
+            None => groups.push((pm.mutation_type, vec![(id, pm)])),
+        }
+    }
+    groups
 }
 
 fn provider_mutation_for(mutation_type: PendingMutationType, remote_entry_id: &str) -> Mutation {

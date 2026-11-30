@@ -15,7 +15,9 @@ use crate::infra::feed_discovery::{
 use super::super::http_defaults::{self, http_client_builder};
 use super::super::traits::{Credentials as ProviderCredentials, FeedProvider};
 use super::stream_types::QuickAddResponse;
-use super::{urlencoded, GReaderProvider, LABEL_PREFIX, STATE_READ, STATE_STARRED};
+use super::{
+    urlencoded, GReaderProvider, EDIT_TAG_BATCH_SIZE, LABEL_PREFIX, STATE_READ, STATE_STARRED,
+};
 
 mod api_calls;
 mod responses;

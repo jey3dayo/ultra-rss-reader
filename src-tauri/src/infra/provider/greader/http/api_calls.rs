@@ -2,7 +2,32 @@
 
 use super::*;
 
+fn edit_tag(mutation: &Mutation) -> ((&'static str, &'static str), &str) {
+    match mutation {
+        Mutation::MarkRead { remote_entry_id } => (("a", STATE_READ), remote_entry_id),
+        Mutation::MarkUnread { remote_entry_id } => (("r", STATE_READ), remote_entry_id),
+        Mutation::SetStarred {
+            remote_entry_id,
+            starred,
+        } => (
+            (if *starred { "a" } else { "r" }, STATE_STARRED),
+            remote_entry_id,
+        ),
+    }
+}
+
 impl GReaderProvider {
+    // Match FreshRSS editTag: decimal IDs without a leading zero, hexadecimal basenames otherwise.
+    pub(crate) fn edit_tag_entry_key(id: &str) -> Result<u64, &str> {
+        let number = if !id.starts_with('0') && id.bytes().all(|byte| byte.is_ascii_digit()) {
+            id.parse()
+        } else {
+            let basename = id.trim_end_matches('/').rsplit('/').next().unwrap_or(id);
+            u64::from_str_radix(basename, 16)
+        };
+        number.map_err(|_| id)
+    }
+
     pub(crate) async fn rename_folder(&self, remote_id: &str, name: &str) -> DomainResult<()> {
         if !remote_id.starts_with(LABEL_PREFIX)
             || remote_id
@@ -110,46 +135,29 @@ impl GReaderProvider {
         let url = self.api_url("/reader/api/0/edit-tag");
         let auth = self.auth_header()?;
 
-        for mutation in mutations {
-            let body = match mutation {
-                Mutation::MarkRead { remote_entry_id } => {
-                    format!(
-                        "i={}&a={}",
-                        urlencoded(remote_entry_id),
-                        urlencoded(STATE_READ)
-                    )
+        for group in mutations.chunk_by(|left, right| edit_tag(left).0 == edit_tag(right).0) {
+            for batch in group.chunks(EDIT_TAG_BATCH_SIZE) {
+                let ((action, state), _) = edit_tag(&batch[0]);
+                let mut body = String::new();
+                for mutation in batch {
+                    body.push_str("i=");
+                    body.push_str(&urlencoded(edit_tag(mutation).1));
+                    body.push('&');
                 }
-                Mutation::MarkUnread { remote_entry_id } => {
-                    format!(
-                        "i={}&r={}",
-                        urlencoded(remote_entry_id),
-                        urlencoded(STATE_READ)
-                    )
-                }
-                Mutation::SetStarred {
-                    remote_entry_id,
-                    starred,
-                } => {
-                    let action = if *starred { "a" } else { "r" };
-                    format!(
-                        "i={}&{}={}",
-                        urlencoded(remote_entry_id),
-                        action,
-                        urlencoded(STATE_STARRED)
-                    )
-                }
-            };
-
-            let response = self
-                .request(reqwest::Method::POST, &url)?
-                .header("Authorization", auth.clone())
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .body(body)
-                .send()
-                .await
-                .map_err(|error| self.map_request_error(error))
-                .and_then(Self::ensure_success_response)?;
-            Self::read_text_response(response).await?;
+                body.push_str(action);
+                body.push('=');
+                body.push_str(&urlencoded(state));
+                let response = self
+                    .request(reqwest::Method::POST, &url)?
+                    .header("Authorization", auth.clone())
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .body(body)
+                    .send()
+                    .await
+                    .map_err(|error| self.map_request_error(error))
+                    .and_then(Self::ensure_success_response)?;
+                Self::read_text_response(response).await?;
+            }
         }
 
         Ok(())

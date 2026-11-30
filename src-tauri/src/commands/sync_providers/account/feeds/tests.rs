@@ -5,7 +5,9 @@ use crate::commands::sync_providers::tests::{
 use crate::domain::article::Article;
 use crate::domain::types::ArticleId;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
+use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 use crate::repository::feed::FeedRepository;
+use crate::repository::pending_mutation::{PendingMutation, PendingMutationRepository};
 
 const PROBE_PATH: &str =
     "/api/greader.php/reader/api/0/stream/contents/feed%2Fhttps%3A%2F%2Fexample.com%2Frss";
@@ -28,7 +30,7 @@ fn last_seen_article_at(db: &Mutex<DbManager>, feed: &Feed) -> Option<String> {
         .unwrap()
 }
 
-async fn probe_provider(server: &mut mockito::ServerGuard) -> GReaderProvider {
+async fn mock_authenticated_provider(server: &mut mockito::ServerGuard) -> GReaderProvider {
     server
         .mock("POST", "/api/greader.php/accounts/ClientLogin")
         .with_status(200)
@@ -46,7 +48,7 @@ async fn last_seen_probe_success_without_publication_time_is_not_repeated() {
         r#"{"items": [{"id": "invalid-date", "published": 9223372036854775807}]}"#,
     ] {
         let mut server = mockito::Server::new_async().await;
-        let provider = probe_provider(&mut server).await;
+        let provider = mock_authenticated_provider(&mut server).await;
         let probe = mock_last_seen_probe(&mut server)
             .with_status(200)
             .with_header("content-type", "application/json")
@@ -79,7 +81,7 @@ async fn last_seen_probe_success_without_publication_time_is_not_repeated() {
 #[tokio::test]
 async fn last_seen_probe_failure_retries_until_a_successful_response() {
     let mut server = mockito::Server::new_async().await;
-    let provider = probe_provider(&mut server).await;
+    let provider = mock_authenticated_provider(&mut server).await;
     let failure = mock_last_seen_probe(&mut server)
         .with_status(500)
         .expect(1)
@@ -117,7 +119,7 @@ async fn last_seen_probe_failure_retries_until_a_successful_response() {
 #[tokio::test]
 async fn last_seen_probe_completion_allows_regular_article_sync_to_record_activity() {
     let mut server = mockito::Server::new_async().await;
-    let provider = probe_provider(&mut server).await;
+    let provider = mock_authenticated_provider(&mut server).await;
     let probe = mock_last_seen_probe(&mut server)
         .with_status(200)
         .with_header("content-type", "application/json")
@@ -160,4 +162,166 @@ async fn last_seen_probe_completion_allows_regular_article_sync_to_record_activi
         last_seen_article_at(&db, &feed),
         Some(published_at.to_rfc3339())
     );
+}
+
+const EDIT_TAG_PATH: &str = "/api/greader.php/reader/api/0/edit-tag";
+
+fn seed_pending_mutations(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    feed: &Feed,
+    mutations: &[(PendingMutationType, &str)],
+) {
+    let now = chrono::Utc::now();
+    let articles = mutations
+        .iter()
+        .map(|(_, remote_id)| Article {
+            id: ArticleId(format!("article-{remote_id}")),
+            feed_id: feed.id.clone(),
+            remote_id: Some((*remote_id).into()),
+            title: (*remote_id).into(),
+            content_raw: String::new(),
+            content_sanitized: String::new(),
+            sanitizer_version: 0,
+            summary: None,
+            url: None,
+            author: None,
+            published_at: now,
+            thumbnail: None,
+            is_read: false,
+            is_starred: false,
+            fetched_at: now,
+        })
+        .collect::<Vec<_>>();
+    super::super::db::persist_pulled_feed_articles(db, &account.id, &articles)
+        .expect("test articles should persist");
+
+    let guard = db.lock().unwrap();
+    let repo = SqlitePendingMutationRepository::new(guard.writer());
+    for (mutation_type, remote_id) in mutations {
+        repo.save(&PendingMutation {
+            id: None,
+            account_id: account.id.clone(),
+            mutation_type: *mutation_type,
+            remote_entry_id: (*remote_id).into(),
+            created_at: now.to_rfc3339(),
+        })
+        .expect("test mutation should persist");
+    }
+}
+
+#[tokio::test]
+async fn pending_mutations_batch_by_type_and_keep_failed_chunk_queued() {
+    let mut server = mockito::Server::new_async().await;
+    let provider = mock_authenticated_provider(&mut server).await;
+    let db = test_db();
+    let remote_ids = (0..202).map(|id| format!("read-{id}")).collect::<Vec<_>>();
+    let (account, feed) = insert_account_and_feed(&db, &server.url());
+    let mut mutations = remote_ids
+        .iter()
+        .map(|id| (PendingMutationType::MarkRead, id.as_str()))
+        .collect::<Vec<_>>();
+    mutations.insert(1, (PendingMutationType::Star, "star-one"));
+    mutations.push((PendingMutationType::Star, "star-two"));
+    seed_pending_mutations(&db, &account, &feed, &mutations);
+
+    let first_chunk = remote_ids[..200]
+        .iter()
+        .map(|id| format!("i={id}"))
+        .collect::<Vec<_>>()
+        .join("&");
+    let read = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body(format!("{first_chunk}&a=user%2F-%2Fstate%2Fcom.google%2Fread").as_str())
+        .with_body("OK")
+        .create_async()
+        .await;
+    let failed = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body("i=read-200&i=read-201&a=user%2F-%2Fstate%2Fcom.google%2Fread")
+        .with_status(500)
+        .create_async()
+        .await;
+    let starred = server
+        .mock("POST", EDIT_TAG_PATH)
+        .match_body("i=star-one&i=star-two&a=user%2F-%2Fstate%2Fcom.google%2Fstarred")
+        .with_body("OK")
+        .create_async()
+        .await;
+
+    let mut warnings = Vec::new();
+    let (pushed_read, pushed_starred) =
+        push_pending_greader_mutations(&db, &provider, &account, &mut warnings)
+            .await
+            .expect("pending push should continue after a batch fails");
+
+    read.assert_async().await;
+    failed.assert_async().await;
+    starred.assert_async().await;
+    assert_eq!(pushed_read, remote_ids[..200]);
+    assert_eq!(pushed_starred, ["star-one", "star-two"]);
+    assert_eq!(warnings.len(), 2);
+    let queued = load_pending_mutations_for_account(&db, &account.id)
+        .unwrap()
+        .into_iter()
+        .map(|pending| pending.remote_entry_id)
+        .collect::<Vec<_>>();
+    assert_eq!(queued, ["read-200", "read-201"]);
+}
+
+#[tokio::test]
+async fn pending_mutations_preserve_order_for_opposing_actions_on_legacy_id_aliases() {
+    let mut server = mockito::Server::new_async().await;
+    let provider = mock_authenticated_provider(&mut server).await;
+    let db = test_db();
+    let (account, feed) = insert_account_and_feed(&db, &server.url());
+    seed_pending_mutations(
+        &db,
+        &account,
+        &feed,
+        &[
+            (PendingMutationType::MarkUnread, "11"),
+            (PendingMutationType::MarkRead, "10"),
+            (PendingMutationType::MarkRead, "12"),
+            (
+                PendingMutationType::MarkUnread,
+                "tag:google.com,2005:reader/item/000000000000000a",
+            ),
+        ],
+    );
+
+    let requests = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let recorded_requests = requests.clone();
+    let edits = server
+        .mock("POST", EDIT_TAG_PATH)
+        .with_body_from_request(move |request| {
+            recorded_requests
+                .lock()
+                .unwrap()
+                .push(request.utf8_lossy_body().unwrap().into_owned());
+            b"OK".to_vec()
+        })
+        .expect(4)
+        .create_async()
+        .await;
+
+    let mut warnings = Vec::new();
+    push_pending_greader_mutations(&db, &provider, &account, &mut warnings)
+        .await
+        .expect("legacy mutations should push successfully");
+
+    edits.assert_async().await;
+    assert_eq!(
+        *requests.lock().unwrap(),
+        [
+            "i=11&r=user%2F-%2Fstate%2Fcom.google%2Fread",
+            "i=10&a=user%2F-%2Fstate%2Fcom.google%2Fread",
+            "i=12&a=user%2F-%2Fstate%2Fcom.google%2Fread",
+            "i=tag%3Agoogle.com%2C2005%3Areader%2Fitem%2F000000000000000a&r=user%2F-%2Fstate%2Fcom.google%2Fread",
+        ]
+    );
+    assert!(warnings.is_empty());
+    assert!(load_pending_mutations_for_account(&db, &account.id)
+        .unwrap()
+        .is_empty());
 }

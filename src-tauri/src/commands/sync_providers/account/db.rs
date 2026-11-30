@@ -287,16 +287,13 @@ pub(super) fn load_pending_mutations_for_account(
     Ok(pending_repo.find_by_account(account_id)?)
 }
 
-/// Delete a single pending mutation by id, inside a single writer lock
-/// scope. Shared by the dropped-mutation and successfully-pushed-mutation
-/// paths in `sync_greader_feeds`.
-pub(super) fn delete_pending_mutation(
+pub(super) fn delete_pending_mutations(
     db: &Mutex<DbManager>,
-    mutation_id: i64,
+    mutation_ids: &[i64],
 ) -> Result<(), AppError> {
     let db_guard = lock_db(db)?;
     let pending_repo = SqlitePendingMutationRepository::new(db_guard.writer());
-    pending_repo.delete(&[mutation_id])?;
+    pending_repo.delete(mutation_ids)?;
     Ok(())
 }
 
