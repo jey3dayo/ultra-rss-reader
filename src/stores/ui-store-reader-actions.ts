@@ -12,8 +12,10 @@ import {
   removeSelectionsFromHistory,
 } from "@/lib/reader/selection-history";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
-import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import type { UiState, UiStoreReaderActions, UiStoreReaderSelection, UiStoreState } from "@/stores/ui-store.types";
+import { createUiStoreReaderBrowserActions, getResetBrowserState } from "@/stores/ui-store-reader-browser-actions";
+import type { UiStoreReaderSubscriptionsRuntime as UiStoreReaderRuntime } from "@/stores/ui-store-reader-subscriptions-actions";
+import { createUiStoreReaderSubscriptionsActions } from "@/stores/ui-store-reader-subscriptions-actions";
 import { getSettingsAccountsViewState } from "@/stores/ui-store-settings-actions";
 import { getIdleSyncProgress } from "@/stores/ui-store-sync-actions";
 
@@ -21,44 +23,6 @@ type UiStoreSet = StoreApi<UiStoreState>["setState"];
 
 const MAX_READER_SCROLL_ENTRIES = 100;
 type UiStoreReaderSliceActions = UiStoreReaderActions & Pick<UiStoreState, "setHasNextArticle">;
-type UiStoreReaderRuntime = {
-  parseSubscriptionsWorkspaceReturnState: (value: unknown) => SubscriptionsWorkspaceReturnState;
-};
-
-function getResetBrowserState() {
-  return {
-    browserUrl: null,
-    browserArticleId: null,
-    browserNavigationState: null,
-    browserCloseInFlight: false,
-    pendingBrowserCloseAction: null,
-    pendingBrowserCloseActionQueue: [],
-  };
-}
-
-type ClosedBrowserReaderState = Pick<
-  UiState,
-  | "accountPaneOpen"
-  | "contentMode"
-  | "sidebarOpen"
-  | "focusedPane"
-  | "browserUrl"
-  | "browserArticleId"
-  | "browserNavigationState"
-  | "browserCloseInFlight"
-  | "pendingBrowserCloseAction"
-  | "pendingBrowserCloseActionQueue"
->;
-
-function getClosedBrowserReaderState(state: Pick<UiState, "selectedArticleId">): ClosedBrowserReaderState {
-  return {
-    accountPaneOpen: false,
-    contentMode: state.selectedArticleId ? ("reader" as const) : ("empty" as const),
-    sidebarOpen: true,
-    focusedPane: "list" as const,
-    ...getResetBrowserState(),
-  };
-}
 
 function getResetArticleReaderScrollState() {
   return {
@@ -369,38 +333,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
         articleReaderScrollPositions.delete(closedArticleId);
         return { selectedArticleId: null, contentMode: "empty", articleReaderScrollPositions };
       }),
-    openBrowser: (url) =>
-      set((state) => ({
-        accountPaneOpen: false,
-        contentMode: "browser",
-        browserUrl: url,
-        browserArticleId: state.selectedArticleId,
-        browserNavigationState: { canGoBack: false, canGoForward: false },
-        focusedPane: "content",
-        browserCloseInFlight: false,
-        pendingBrowserCloseAction: null,
-        pendingBrowserCloseActionQueue: [],
-      })),
-    closeBrowser: () => set((state) => getClosedBrowserReaderState(state)),
-    setWebPreviewSessionMode: (mode) =>
-      set((state) => ({
-        webPreviewSessionMode: mode,
-        ...(mode === "forced-off" && state.contentMode === "browser" ? getClosedBrowserReaderState(state) : {}),
-      })),
-    setBrowserNavigationState: (state) => set({ browserNavigationState: state }),
-    setBrowserCloseInFlight: (inFlight) => set({ browserCloseInFlight: inFlight }),
-    setPendingBrowserCloseAction: (action) =>
-      set((state) =>
-        action === null
-          ? {
-              pendingBrowserCloseAction: null,
-              pendingBrowserCloseActionQueue: [],
-            }
-          : {
-              pendingBrowserCloseAction: action,
-              pendingBrowserCloseActionQueue: [...state.pendingBrowserCloseActionQueue, action],
-            },
-      ),
+    ...createUiStoreReaderBrowserActions(set),
     setViewMode: (mode) =>
       set({
         viewMode: mode,
@@ -425,80 +358,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       set((state) => ({
         isTagsSectionOpen: typeof open === "function" ? open(state.isTagsSectionOpen) : open,
       })),
-    openSubscriptionsIndex: (returnState, navigationRequest, accountId) =>
-      set((state) => {
-        if (state.subscriptionsWorkspace) {
-          return navigationRequest
-            ? { subscriptionsWorkspace: { ...state.subscriptionsWorkspace, navigationRequest } }
-            : state;
-        }
-        const targetAccountId = navigationRequest?.accountId ?? accountId ?? state.selectedAccountId;
-        const retained =
-          returnState?.accountId === targetAccountId
-            ? returnState
-            : state.subscriptionsIndexReturnStates.get(targetAccountId);
-        return {
-          accountPaneOpen: false,
-          subscriptionsWorkspace: {
-            kind: "index",
-            accountId: targetAccountId,
-            ...(retained ? { returnState: runtime.parseSubscriptionsWorkspaceReturnState(retained) } : {}),
-            ...(navigationRequest ? { navigationRequest } : {}),
-          },
-          focusedPane: "content",
-        };
-      }),
-    switchSubscriptionsAccount: (accountId, returnState, preserveRequest = false) =>
-      set((state) => {
-        if (!state.subscriptionsWorkspace) return state;
-        const states = new Map(state.subscriptionsIndexReturnStates);
-        states.set(returnState.accountId, runtime.parseSubscriptionsWorkspaceReturnState(returnState));
-        const retained = states.get(accountId);
-        return {
-          subscriptionsIndexReturnStates: states,
-          subscriptionsWorkspace: {
-            kind: "index",
-            accountId,
-            ...(retained ? { returnState: retained } : {}),
-            ...(preserveRequest && state.subscriptionsWorkspace.navigationRequest
-              ? { navigationRequest: state.subscriptionsWorkspace.navigationRequest }
-              : {}),
-          },
-        };
-      }),
-    retainSubscriptionsIndexState: (returnState) =>
-      set((state) => {
-        if (
-          state.subscriptionsWorkspace?.kind !== "index" ||
-          state.subscriptionsWorkspace.accountId !== returnState.accountId
-        ) {
-          return state;
-        }
-        const parsed = runtime.parseSubscriptionsWorkspaceReturnState(returnState);
-        const states = new Map(state.subscriptionsIndexReturnStates);
-        states.set(returnState.accountId, parsed);
-        return {
-          subscriptionsIndexReturnStates: states,
-          subscriptionsWorkspace: { ...state.subscriptionsWorkspace, returnState: parsed },
-        };
-      }),
-    consumeSubscriptionsNavigationRequest: (request) =>
-      set((state) => {
-        if (!state.subscriptionsWorkspace || state.subscriptionsWorkspace.navigationRequest !== request) return state;
-        const { navigationRequest: _request, ...workspace } = state.subscriptionsWorkspace;
-        return { subscriptionsWorkspace: workspace };
-      }),
-    closeSubscriptionsWorkspace: (returnState) =>
-      set((state) => {
-        const states = new Map(state.subscriptionsIndexReturnStates);
-        if (returnState) states.set(returnState.accountId, runtime.parseSubscriptionsWorkspaceReturnState(returnState));
-        return {
-          accountPaneOpen: false,
-          subscriptionsWorkspace: null,
-          subscriptionsIndexReturnStates: states,
-          focusedPane: state.selectedArticleId ? "content" : "list",
-        };
-      }),
+    ...createUiStoreReaderSubscriptionsActions(set, runtime),
     addRecentlyRead: (id) =>
       set((state) => {
         const next = new Set(state.recentlyReadIds);
