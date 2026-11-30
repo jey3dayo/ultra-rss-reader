@@ -37,6 +37,32 @@ fn first_entry_has_correct_fields() {
 }
 
 #[test]
+fn rss_author_uses_display_name_and_omits_email_only_values() {
+    let rss = r#"<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+  <title>Author Feed</title>
+  <link>https://example.com</link>
+  <item>
+    <title>Named Author</title>
+    <link>https://example.com/named</link>
+    <author>writer@example.com (Jane Doe)</author>
+  </item>
+  <item>
+    <title>Email Only</title>
+    <link>https://example.com/email-only</link>
+    <author>writer@example.com</author>
+  </item>
+</channel>
+</rss>"#;
+
+    let entries = normalize_feed(rss.as_bytes(), "https://example.com/feed.xml").unwrap();
+
+    assert_eq!(entries[0].author.as_deref(), Some("Jane Doe"));
+    assert_eq!(entries[1].author, None);
+}
+
+#[test]
 fn whitespace_only_entry_id_is_treated_as_blank() {
     let atom = r#"<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -675,13 +701,13 @@ fn published_date_takes_precedence_over_updated_date() {
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Atom Feed</title>
   <id>https://example.com/feed</id>
-  <updated>2026-03-27T12:00:00Z</updated>
+  <updated>1970-01-01T01:29:59.987654321+01:30</updated>
   <entry>
 <title>Atom Article</title>
 <id>atom-1</id>
 <link href="https://example.com/article"/>
-<published>2026-03-26T10:00:00Z</published>
-<updated>2026-03-27T12:00:00Z</updated>
+<published>1970-01-01T01:29:59.876543210+01:30</published>
+<updated>1970-01-01T01:29:59.987654321+01:30</updated>
   </entry>
 </feed>"#;
 
@@ -689,12 +715,16 @@ fn published_date_takes_precedence_over_updated_date() {
     let entry = &entries[0];
 
     assert_eq!(
-        entry.published_at.map(|date| date.to_rfc3339()),
-        Some("2026-03-26T10:00:00+00:00".to_string())
+        entry
+            .published_at
+            .map(|date| (date.timestamp(), date.timestamp_subsec_nanos())),
+        Some((-1, 876_543_210))
     );
     assert_eq!(
-        entry.updated_at.map(|date| date.to_rfc3339()),
-        Some("2026-03-27T12:00:00+00:00".to_string())
+        entry
+            .updated_at
+            .map(|date| (date.timestamp(), date.timestamp_subsec_nanos())),
+        Some((-1, 987_654_321))
     );
 }
 
