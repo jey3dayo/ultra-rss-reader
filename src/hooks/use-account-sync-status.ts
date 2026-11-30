@@ -1,9 +1,9 @@
 import { Result } from "@praha/byethrow";
 import { useQuery } from "@tanstack/react-query";
 import { getAccountSyncStatus } from "@/api/tauri-commands";
+import { accountSyncStatusQueryKey } from "@/lib/query/query-keys";
 
-export const accountSyncStatusQueryKey = (accountId?: string | null) =>
-  accountId ? (["account-sync-status", accountId] as const) : (["account-sync-status"] as const);
+export { accountSyncStatusQueryKey } from "@/lib/query/query-keys";
 
 function requireAccountSyncStatusId(accountId: string | null): string {
   if (!accountId) {

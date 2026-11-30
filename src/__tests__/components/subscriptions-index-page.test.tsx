@@ -6,12 +6,14 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import type { SubscriptionsIndexPageView } from "@/components/subscriptions-index/subscriptions-index-page-view";
+import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import { __resetFeedRetryStateForTests } from "@/hooks/use-local-feed-sync-statuses";
 import i18n from "@/lib/i18n";
-import { queryKeys } from "@/lib/query/query-invalidation";
+import { invalidateSyncCompletedQueries, queryKeys } from "@/lib/query/query-invalidation";
 import type { SubscriptionActionRail } from "@/lib/subscriptions/subscriptions-index";
 import type {
   SubscriptionDetailCandidate,
@@ -253,6 +255,112 @@ describe("SubscriptionsIndexPage", () => {
     );
   });
 
+  it.each([{ accountKind: "local" }, { accountKind: "FreshRss" }])(
+    "reloads a healthy selected $accountKind feed and shows the existing busy feedback",
+    async ({ accountKind }) => {
+      const user = userEvent.setup();
+      const syncResult = createDeferred<SyncResultDto>();
+      const syncFeedIds: unknown[] = [];
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") {
+          return createSampleAccounts().map((account) =>
+            account.id === "acc-1" ? { ...account, kind: accountKind } : account,
+          );
+        }
+        if (cmd === "list_feeds") return feedRows;
+        if (cmd === "trigger_sync_feed") {
+          syncFeedIds.push(args.feedId);
+          return syncResult.promise;
+        }
+        return undefined;
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      expect(await screen.findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      const detailPane = screen.getByRole("region", { name: i18n.t("subscriptions:detail_heading") });
+      const reloadButton = within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload") });
+      await user.click(reloadButton);
+
+      await waitFor(() => expect(syncFeedIds).toEqual(["feed-2"]));
+      expect(reloadButton).toBeDisabled();
+      expect(reloadButton).toHaveAttribute("aria-busy", "true");
+
+      await act(async () => {
+        syncResult.resolve({ synced: false, total: 0, succeeded: 0, failed: [], warnings: [] });
+      });
+
+      expect(await screen.findByTestId("test-toast-host")).toHaveTextContent(
+        i18n.t("subscriptions:fetch_error_retry_busy"),
+      );
+    },
+  );
+
+  it("clears a failed FreshRSS reload after a newer account sync and keeps it cleared on reopen", async () => {
+    const user = userEvent.setup();
+    const { queryClient, wrapper } = createQueryWrapper({ includeToastHost: true });
+    const accountStatus = {
+      last_success_at: "2020-01-01T00:00:00Z",
+      last_error: null,
+      error_count: 0,
+      next_retry_at: null,
+      waiting_for_credential_access: false,
+    };
+    let lastAccountSuccessAt = accountStatus.last_success_at;
+    let reopenedAccountStatus: Promise<typeof accountStatus> | undefined;
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return createSampleAccounts().map((account) =>
+          account.id === "acc-1" ? { ...account, kind: "FreshRss" } : account,
+        );
+      }
+      if (cmd === "list_feeds") return feedRows;
+      if (cmd === "get_account_sync_status") {
+        return reopenedAccountStatus ?? { ...accountStatus, last_success_at: lastAccountSuccessAt };
+      }
+      if (cmd === "trigger_sync_feed") {
+        return {
+          synced: true,
+          total: 1,
+          succeeded: 0,
+          failed: [{ account_id: "acc-1", account_name: "FreshRSS", message: "Fetch failed" }],
+          warnings: [],
+        };
+      }
+      return undefined;
+    });
+
+    const renderPage = () => render(<SubscriptionsIndexPage />, { wrapper });
+    let page = renderPage();
+    await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+    const detailPane = screen.getByTestId("subscriptions-detail-pane");
+    expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+    await user.click(within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload") }));
+    expect(await screen.findByTestId("subscriptions-fetch-error-retry-outcome")).toHaveTextContent(
+      "再取得が完了しませんでした",
+    );
+
+    lastAccountSuccessAt = new Date(Date.now() + 60_000).toISOString();
+    act(() => invalidateSyncCompletedQueries(queryClient));
+    await waitFor(() =>
+      expect(screen.queryByTestId("subscriptions-fetch-error-retry-outcome")).not.toBeInTheDocument(),
+    );
+
+    page.unmount();
+    queryClient.removeQueries({ queryKey: accountSyncStatusQueryKey("acc-1") });
+    const reopenedStatus = createDeferred<typeof accountStatus>();
+    reopenedAccountStatus = reopenedStatus.promise;
+    page = renderPage();
+    await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+    expect(await screen.findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+    expect(screen.queryByTestId("subscriptions-fetch-error-retry-outcome")).not.toBeInTheDocument();
+    await act(async () => {
+      reopenedStatus.resolve({ ...accountStatus, last_success_at: lastAccountSuccessAt });
+    });
+    page.unmount();
+  });
+
   it("shows the managed account name as header text without an in-page account switcher", async () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
@@ -412,7 +520,8 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
     expect(outcome).toHaveTextContent("再取得が完了しませんでした。結果を確認してください。");
@@ -447,7 +556,8 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
     expect(outcome).toHaveTextContent("再取得しました");
@@ -1015,7 +1125,8 @@ describe("SubscriptionsIndexPage", () => {
 
     await user.click(await screen.findByRole("button", { name: /^取得エラー/ }));
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "再取得" }));
+    const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
 
     expect(await screen.findByText("取得エラーのある購読はありません")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "取得エラー0" })).toHaveAttribute("aria-pressed", "true");

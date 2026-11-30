@@ -20,7 +20,7 @@ import {
   QUERY_INVALIDATION_INTENT_MATRIX,
 } from "./query-invalidation-matrix";
 import type { QueryInvalidationKey } from "./query-keys";
-import { queryKeys } from "./query-keys";
+import { accountSyncStatusQueryKey, queryKeys } from "./query-keys";
 
 export {
   ARTICLE_CACHE_QUERY_ROOTS,
@@ -261,6 +261,7 @@ export function invalidateSyncCompletedQueries(
     includeFeedIntegrityReport: true,
     includeTagArticleCounts: true,
   });
+  invalidateQueryKeysLogOnly(queryClient, [accountSyncStatusQueryKey()], { actionOwner });
 }
 
 export type {

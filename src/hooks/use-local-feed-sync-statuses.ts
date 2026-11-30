@@ -4,7 +4,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { SyncResultDto } from "@/api/schemas";
 import { getLocalFeedSyncStatuses, type LocalFeedSyncStatusDto, syncFeed } from "@/api/tauri-commands";
+import { useAccountSyncStatus } from "@/hooks/use-account-sync-status";
 import { useAccounts } from "@/hooks/use-accounts";
+import { getCurrentTimeMs, getDateInputTimeMs } from "@/lib/datetime";
 import { invalidateFeedRetryQueries, queryKeys } from "@/lib/query/query-invalidation";
 import { summarizeSyncResult } from "@/lib/sync/sync-result-feedback";
 import { useUiStore } from "@/stores/ui-store";
@@ -23,6 +25,7 @@ type FeedRetryOutcome = {
   feedId: string;
   attempt: number;
   kind: FeedRetryOutcomeKind;
+  completedAtMs: number;
   settledAttemptAt?: string | null;
 };
 
@@ -70,6 +73,7 @@ function recordFeedRetryOutcome(variables: FeedRetryVariables, kind: FeedRetryOu
     feedId: variables.feedId,
     attempt: variables.attempt,
     kind,
+    completedAtMs: getCurrentTimeMs(),
   });
   notifyPendingFeedRetryChange();
 }
@@ -107,6 +111,21 @@ function anchorDeferredRetryOutcomes(accountId: string, statuses: LocalFeedSyncS
   }
 }
 
+function isSupersededByAccountSync(outcome: FeedRetryOutcome, lastSuccessAtMs: number | null): boolean {
+  return lastSuccessAtMs !== null && lastSuccessAtMs > outcome.completedAtMs;
+}
+
+function expireSupersededRetryOutcomes(accountId: string, lastSuccessAtMs: number): void {
+  let changed = false;
+  for (const [key, outcome] of feedRetryOutcomes) {
+    if (outcome.accountId === accountId && isSupersededByAccountSync(outcome, lastSuccessAtMs)) {
+      feedRetryOutcomes.delete(key);
+      changed = true;
+    }
+  }
+  if (changed) notifyPendingFeedRetryChange();
+}
+
 export function useLocalFeedSyncStatuses(accountId: string | null) {
   const { data: accounts, isPending: accountsPending } = useAccounts();
   const { t } = useTranslation("subscriptions");
@@ -115,7 +134,16 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
   const normalizedAccountId = accountId?.trim() || null;
   const account = accounts?.find((candidate) => candidate.id === normalizedAccountId);
   const isLocalAccount = account?.kind.toLowerCase() === "local";
+  const isFreshRssAccount = account?.kind.toLowerCase() === "freshrss";
+  const accountSyncStatusQuery = useAccountSyncStatus(isFreshRssAccount ? normalizedAccountId : null);
+  const lastSuccessAtMs = getDateInputTimeMs(accountSyncStatusQuery.data?.last_success_at);
+  const canRetryFeed = isLocalAccount || isFreshRssAccount;
   useSyncExternalStore(subscribePendingFeedRetryChanges, getFeedRetryStoreVersion);
+
+  useEffect(() => {
+    if (!isFreshRssAccount || !normalizedAccountId || lastSuccessAtMs === null) return;
+    expireSupersededRetryOutcomes(normalizedAccountId, lastSuccessAtMs);
+  }, [isFreshRssAccount, normalizedAccountId, lastSuccessAtMs]);
 
   const statusQuery = useQuery({
     queryKey: localFeedSyncStatusesQueryKey(isLocalAccount ? normalizedAccountId : null),
@@ -141,9 +169,18 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
     onSuccess: (result, variables) => {
       const kind = resolveRetryOutcomeKind(result);
       recordFeedRetryOutcome(variables, kind);
+      if (useUiStore.getState().subscriptionsWorkspace?.accountId !== variables.accountId) return;
+
       // A successful retry clears the error card that would hold its result, so the success needs its own surface.
-      if (kind === "succeeded" && useUiStore.getState().subscriptionsWorkspace?.accountId === variables.accountId) {
+      if (kind === "succeeded") {
         showToast(t("fetch_error_retry_succeeded"));
+      }
+      if (kind === "busy") {
+        const statuses = queryClient.getQueryData<LocalFeedSyncStatusDto[]>(
+          localFeedSyncStatusesQueryKey(variables.accountId),
+        );
+        const hasErrorCard = statuses?.some((status) => status.feed_id === variables.feedId && status.error_kind);
+        if (!hasErrorCard) showToast(t("fetch_error_retry_busy"));
       }
     },
     onError: (_error, variables) => {
@@ -181,7 +218,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
     isLocalAccount,
     statusQuery,
     retryFeed: (feedId: string) => {
-      if (!normalizedAccountId || !isLocalAccount) return;
+      if (!normalizedAccountId || !canRetryFeed) return;
       const retryKey = getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId });
       if (pendingFeedRetryKeys.has(retryKey)) return;
       lastFeedRetryAttempt += 1;
@@ -195,6 +232,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
       if (!normalizedAccountId) return null;
       const outcome = feedRetryOutcomes.get(getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId }));
       if (!outcome) return null;
+      if (isFreshRssAccount && isSupersededByAccountSync(outcome, lastSuccessAtMs)) return null;
       if (outcome.settledAttemptAt !== undefined) {
         const currentAttemptAt = statusQuery.data?.find((status) => status.feed_id === feedId)?.last_attempt_at;
         if ((currentAttemptAt ?? null) !== outcome.settledAttemptAt) return null;

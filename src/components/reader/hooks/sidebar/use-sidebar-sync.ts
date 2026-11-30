@@ -387,7 +387,6 @@ export function useSidebarSync({
         }
         syncEventRevision.current += 1;
         clearSyncProgress();
-        invalidateAccountSyncStatuses("background-sync-completed");
       }),
       listenTauriEvent<SidebarSyncWarningPayload>("sync-warning", (event) => {
         const payload = resolveSidebarSyncWarningPayload(event);

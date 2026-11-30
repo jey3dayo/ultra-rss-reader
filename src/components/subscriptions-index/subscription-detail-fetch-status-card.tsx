@@ -1,4 +1,5 @@
 import { cva } from "class-variance-authority";
+import { cn } from "cn";
 import { Copy, Pencil, RefreshCw } from "lucide-react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { Button, SurfaceCard } from "@/design-system";
@@ -36,6 +37,69 @@ const RETRY_OUTCOME_PRESENTATION = {
   failed: { tone: "danger", role: "alert" },
   "refresh-failed": { tone: "danger", role: "alert" },
 } as const satisfies Record<FeedRetryOutcomeKind, { tone: "neutral" | "warning" | "danger"; role: "status" | "alert" }>;
+
+function FeedRetryOutcomeMessage({
+  outcome,
+  message,
+  className,
+}: {
+  outcome: FeedRetryOutcomeKind;
+  message: string;
+  className?: string;
+}) {
+  const { role, tone } = RETRY_OUTCOME_PRESENTATION[outcome];
+  return (
+    <p
+      role={role}
+      data-testid="subscriptions-fetch-error-retry-outcome"
+      className={retryOutcomeVariants({ tone, className })}
+    >
+      {message}
+    </p>
+  );
+}
+
+export function SubscriptionFeedReloadAction({
+  feedId,
+  label,
+  isRetrying,
+  hasFetchError,
+  retryOutcome,
+  retryOutcomeLabel,
+  onRetryFeed,
+}: {
+  feedId: string;
+  label?: string;
+  isRetrying: boolean;
+  hasFetchError: boolean;
+  retryOutcome: FeedRetryOutcomeKind | null | undefined;
+  retryOutcomeLabel: (kind: FeedRetryOutcomeKind) => string;
+  onRetryFeed: (feedId: string) => void;
+}) {
+  if (!label) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-start gap-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={isRetrying}
+        aria-busy={isRetrying}
+        onClick={() => onRetryFeed(feedId)}
+      >
+        <RefreshCw
+          className={cn("size-4", isRetrying && "animate-spin motion-reduce:animate-none")}
+          aria-hidden="true"
+        />
+        {label}
+      </Button>
+      {!hasFetchError && retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
+        <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} />
+      ) : null}
+    </div>
+  );
+}
 
 type FetchErrorDetailCardProps = {
   errorKind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
@@ -101,13 +165,11 @@ function FetchErrorDetailCard({
           <p className="mt-1 text-xs text-foreground-soft">{labels.errorCount(errorCount)}</p>
         ) : null}
         {retryOutcome ? (
-          <p
-            role={RETRY_OUTCOME_PRESENTATION[retryOutcome].role}
-            data-testid="subscriptions-fetch-error-retry-outcome"
-            className={retryOutcomeVariants({ tone: RETRY_OUTCOME_PRESENTATION[retryOutcome].tone, className: "mt-2" })}
-          >
-            {labels.retryOutcome(retryOutcome)}
-          </p>
+          <FeedRetryOutcomeMessage
+            outcome={retryOutcome}
+            message={labels.retryOutcome(retryOutcome)}
+            className="mt-2"
+          />
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">

@@ -94,6 +94,11 @@ type UseSubscriptionsIndexViewPropsParams = {
   listHeadingRef: RefObject<HTMLHeadingElement | null>;
 };
 
+function resolveReloadFeedLabel(isLocalAccount: boolean, isFreshRssAccount: boolean, label: string) {
+  if (isLocalAccount || isFreshRssAccount) return label;
+  return undefined;
+}
+
 export function useSubscriptionsIndexViewProps({
   feeds,
   folders,
@@ -374,6 +379,7 @@ export function useSubscriptionsIndexViewProps({
       reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => t(`fetch_error_reason_${kind}`),
     },
     selectedRetryOutcome: state.selectedRow ? retryOutcomeFor(state.selectedRow.feed.id) : null,
+    reloadFeedLabel: resolveReloadFeedLabel(isLocalAccount, isFreshRssAccount, t("detail_feed_reload")),
     onRetryFeed,
     onEditFeed: () => {
       if (state.selectedRow) onEditFeed(state.selectedRow.feed.id);

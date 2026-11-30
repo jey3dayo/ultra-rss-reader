@@ -56,6 +56,7 @@ type SubscriptionsIndexPageViewProps = {
     lastSuccess: string;
   };
   selectedRetryOutcome: FeedRetryOutcomeKind | null;
+  reloadFeedLabel?: string;
   onRetryFeed: (feedId: string) => void;
   onEditFeed: () => void;
   isRetryingFeed: (feedId: string) => boolean;
@@ -131,6 +132,7 @@ export function SubscriptionsIndexPageView({
   selectedRemoteFetchFailure,
   remoteFetchFailureLabels,
   selectedRetryOutcome,
+  reloadFeedLabel,
   onRetryFeed,
   onEditFeed,
   isRetryingFeed,
@@ -258,6 +260,7 @@ export function SubscriptionsIndexPageView({
               remoteFetchFailure={selectedRemoteFetchFailure}
               remoteFetchFailureLabels={remoteFetchFailureLabels}
               retryOutcome={selectedRetryOutcome}
+              reloadFeedLabel={reloadFeedLabel}
               onRetryFeed={onRetryFeed}
               onEditFeed={onEditFeed}
               isRetryingFeed={isRetryingFeed}
