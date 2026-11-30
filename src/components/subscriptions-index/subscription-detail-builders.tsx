@@ -16,12 +16,6 @@ function formatLatestArticleMetric(value: string | null, locale: string, emptyLa
   return formatted === "—" ? emptyLabel : formatted;
 }
 
-export type FeedUrlDetail = {
-  text: string;
-  onCopy: () => void;
-  copyLabel: string;
-};
-
 export function formatOptionalDateTime(value: string | null | undefined, locale: string): string | null {
   return value ? formatShortDateTime(value, locale) : null;
 }
@@ -34,32 +28,12 @@ export function resolveShowReviewContext(
   return !(hasFetchError || hasRemoteFetchFailure) || (row !== null && row.status.labelKey !== "normal");
 }
 
-export function buildUrlDetail(
-  url: string | null,
-  onCopy: ((url: string) => void) | undefined,
-  copyLabel: string | undefined,
-): FeedUrlDetail | null {
-  if (!url || !onCopy || !copyLabel) {
-    return null;
-  }
-  return { text: url, onCopy: () => onCopy(url), copyLabel };
-}
-
-export function buildFeedUrlDetail(
-  row: SubscriptionListRow | null,
-  onCopyFeedUrl: ((feedUrl: string) => void) | undefined,
-  copyFeedUrlLabel: string | undefined,
-): FeedUrlDetail | null {
-  return buildUrlDetail(row?.feed.url ?? null, onCopyFeedUrl, copyFeedUrlLabel);
-}
-
 export function buildDetailLinks(
   feedUrlHref: string | null,
   contentUrlHref: string | null,
   feedUrlLabel: string,
   contentUrlLabel: string,
-  feedUrlDetail: FeedUrlDetail | null,
-  contentUrlDetail: FeedUrlDetail | null,
+  feedUrlValue: string,
 ) {
   return [
     ...(contentUrlHref && contentUrlHref !== feedUrlHref
@@ -68,9 +42,7 @@ export function buildDetailLinks(
             href: contentUrlHref,
             label: contentUrlLabel,
             icon: Globe,
-            value: contentUrlDetail?.text,
-            copyLabel: contentUrlDetail?.copyLabel,
-            onCopy: contentUrlDetail?.onCopy,
+            value: contentUrlHref,
           },
         ]
       : []),
@@ -80,9 +52,7 @@ export function buildDetailLinks(
             href: feedUrlHref,
             label: feedUrlLabel,
             icon: Rss,
-            value: feedUrlDetail?.text,
-            copyLabel: feedUrlDetail?.copyLabel,
-            onCopy: feedUrlDetail?.onCopy,
+            value: feedUrlValue,
           },
         ]
       : []),

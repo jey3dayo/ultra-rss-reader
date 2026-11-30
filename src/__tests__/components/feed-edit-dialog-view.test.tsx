@@ -11,8 +11,6 @@ describe("FeedEditDialogView", () => {
     const onOpenChange = vi.fn();
     const onTitleChange = vi.fn();
     const onDisplayModeChange = vi.fn();
-    const onCopySiteUrl = vi.fn();
-    const onCopyFeedUrl = vi.fn();
     const onFolderValueChange = vi.fn();
     const onSubmit = vi.fn();
     const onRequestUnsubscribe = vi.fn();
@@ -38,16 +36,12 @@ describe("FeedEditDialogView", () => {
             icon: Globe,
             label: "Website URL",
             value: "https://example.com",
-            copyLabel: "Copy Website URL",
-            onCopy: onCopySiteUrl,
           },
           {
             key: "feed-url",
             icon: Rss,
             label: "Feed URL",
             value: "https://example.com/feed.xml",
-            copyLabel: "Copy Feed URL",
-            onCopy: onCopyFeedUrl,
           },
         ]}
         folderSelectProps={{
@@ -121,8 +115,6 @@ describe("FeedEditDialogView", () => {
     titleInput.focus();
 
     fireEvent.change(titleInput, { target: { value: "Fresh" } });
-    fireEvent.click(screen.getByRole("button", { name: "Copy Website URL" }));
-    fireEvent.click(screen.getByRole("button", { name: "Copy Feed URL" }));
     expect(titleInput).toHaveFocus();
     await user.click(screen.getByRole("combobox", { name: "Display Mode" }));
     await user.click(await screen.findByText("Standard", {}, { timeout: 10_000 }));
@@ -131,8 +123,6 @@ describe("FeedEditDialogView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unsubscribe…" }));
 
     expect(onTitleChange).toHaveBeenLastCalledWith("Fresh");
-    expect(onCopySiteUrl).toHaveBeenCalledTimes(1);
-    expect(onCopyFeedUrl).toHaveBeenCalledTimes(1);
     expect(onDisplayModeChange).toHaveBeenCalledWith("standard");
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onOpenChange).toHaveBeenCalledWith(false);

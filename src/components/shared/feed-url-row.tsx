@@ -1,28 +1,15 @@
-import { Copy, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Link } from "@/components/shared/link";
-import { Button } from "@/components/ui/button";
-import { AppTooltip } from "@/components/ui/tooltip";
 
 export type FeedUrlRowProps = {
   label: string;
   value?: string;
   icon: LucideIcon;
   href?: string | null;
-  copyLabel?: string;
-  onCopy?: () => void;
-  disabled?: boolean;
 };
 
-export function FeedUrlRow({
-  label,
-  value = "",
-  icon: Icon,
-  href,
-  copyLabel,
-  onCopy,
-  disabled = false,
-}: FeedUrlRowProps) {
-  const canCopy = value.trim().length > 0;
+export function FeedUrlRow({ label, value = "", icon: Icon, href }: FeedUrlRowProps) {
+  const hasValue = value.trim().length > 0;
 
   return (
     <div className="text-sm">
@@ -38,23 +25,8 @@ export function FeedUrlRow({
             <span>{label}</span>
           </span>
         )}
-        {copyLabel && onCopy ? (
-          <AppTooltip label={copyLabel}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={copyLabel}
-              className="ml-auto size-7 shrink-0 text-foreground-soft hover:text-foreground"
-              onClick={onCopy}
-              disabled={disabled || !canCopy}
-            >
-              <Copy className="size-3.5" aria-hidden="true" />
-            </Button>
-          </AppTooltip>
-        ) : null}
       </div>
-      {canCopy ? (
+      {hasValue ? (
         <div className="mt-1 min-w-0 pl-5">
           <span className="break-all text-xs leading-5 text-foreground-soft">{value}</span>
         </div>

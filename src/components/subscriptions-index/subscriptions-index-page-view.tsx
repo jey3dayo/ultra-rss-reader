@@ -60,10 +60,6 @@ type SubscriptionsIndexPageViewProps = {
   onEditFeed: () => void;
   isRetryingFeed: (feedId: string) => boolean;
   onCopyDiagnosticId: (diagnosticId: string) => void;
-  copyFeedUrlLabel: string;
-  onCopyFeedUrl: (feedUrl: string) => void;
-  copyContentUrlLabel: string;
-  onCopyContentUrl: (url: string) => void;
   backToListLabel: string;
   onBackToList: () => void;
   emptyLabel: string;
@@ -139,10 +135,6 @@ export function SubscriptionsIndexPageView({
   onEditFeed,
   isRetryingFeed,
   onCopyDiagnosticId,
-  copyFeedUrlLabel,
-  onCopyFeedUrl,
-  copyContentUrlLabel,
-  onCopyContentUrl,
   backToListLabel,
   onBackToList,
   emptyLabel,
@@ -270,10 +262,6 @@ export function SubscriptionsIndexPageView({
               onEditFeed={onEditFeed}
               isRetryingFeed={isRetryingFeed}
               onCopyDiagnosticId={onCopyDiagnosticId}
-              copyFeedUrlLabel={copyFeedUrlLabel}
-              onCopyFeedUrl={onCopyFeedUrl}
-              copyContentUrlLabel={copyContentUrlLabel}
-              onCopyContentUrl={onCopyContentUrl}
               backToListLabel={backToListLabel}
               onBackToList={onBackToList}
               emptyLabel={detailEmptyLabel}

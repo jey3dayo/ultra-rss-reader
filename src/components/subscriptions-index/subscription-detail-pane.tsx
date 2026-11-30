@@ -15,9 +15,7 @@ import { SubscriptionActionRail, type SubscriptionRailFocusHandoff } from "./sub
 import {
   buildDetailLinks,
   buildDetailMetrics,
-  buildFeedUrlDetail,
   buildRecentArticles,
-  buildUrlDetail,
   formatOptionalDateTime,
   resolveBadgeLabel,
   resolveBadgeTone,
@@ -62,10 +60,6 @@ type SubscriptionDetailPaneProps = {
   onEditFeed?: () => void;
   isRetryingFeed?: (feedId: string) => boolean;
   onCopyDiagnosticId?: (diagnosticId: string) => void;
-  copyFeedUrlLabel?: string;
-  onCopyFeedUrl?: (feedUrl: string) => void;
-  copyContentUrlLabel?: string;
-  onCopyContentUrl?: (url: string) => void;
   backToListLabel?: string;
   onBackToList?: () => void;
 };
@@ -143,10 +137,6 @@ export function SubscriptionDetailPane({
   onEditFeed = () => undefined,
   isRetryingFeed = () => false,
   onCopyDiagnosticId = () => undefined,
-  copyFeedUrlLabel,
-  onCopyFeedUrl,
-  copyContentUrlLabel,
-  onCopyContentUrl,
   backToListLabel,
   onBackToList,
 }: SubscriptionDetailPaneProps) {
@@ -160,8 +150,6 @@ export function SubscriptionDetailPane({
   const showReviewContext = resolveShowReviewContext(hasFetchError, hasRemoteFetchFailure, row);
   const formattedLastAttempt = formatOptionalDateTime(fetchError?.last_attempt_at, dateLocale);
   const formattedLastSuccess = formatOptionalDateTime(fetchError?.last_success_at, dateLocale);
-  const feedUrlDetail = buildFeedUrlDetail(row, onCopyFeedUrl, copyFeedUrlLabel);
-  const contentUrlDetail = buildUrlDetail(contentUrlHref, onCopyContentUrl, copyContentUrlLabel);
 
   return (
     <section
@@ -242,14 +230,7 @@ export function SubscriptionDetailPane({
                   displayModeLabel,
                   displayModeValue,
                 })}
-                links={buildDetailLinks(
-                  feedUrlHref,
-                  contentUrlHref,
-                  feedUrlLabel,
-                  contentUrlLabel,
-                  feedUrlDetail,
-                  contentUrlDetail,
-                )}
+                links={buildDetailLinks(feedUrlHref, contentUrlHref, feedUrlLabel, contentUrlLabel, row.feed.url)}
                 recentArticlesHeading={recentArticlesHeading}
                 recentArticles={buildRecentArticles(metrics.previewArticles, dateLocale)}
               />

@@ -23,16 +23,12 @@ const meta = {
         icon: Globe,
         label: "Website URL",
         value: "https://example.com",
-        copyLabel: "Copy Website URL",
-        onCopy: fn(),
       },
       {
         key: "feed-url",
         icon: Rss,
         label: "Feed URL",
         value: "https://example.com/feed.xml",
-        copyLabel: "Copy Feed URL",
-        onCopy: fn(),
       },
     ],
     folderSelectProps: {
@@ -113,16 +109,12 @@ export const Japanese: Story = {
         icon: Globe,
         label: "サイトURL",
         value: "https://example.com",
-        copyLabel: "サイトURLをコピー",
-        onCopy: fn(),
       },
       {
         key: "feed-url",
         icon: Rss,
         label: "フィードURL",
         value: "https://example.com/rss.xml",
-        copyLabel: "フィードURLをコピー",
-        onCopy: fn(),
       },
     ],
     folderSelectProps: {
