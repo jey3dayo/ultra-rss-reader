@@ -214,7 +214,7 @@ jobs:
         shell: bash
         run: bash scripts/ci/repair-macos-rustup.sh
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           # PRs restore main's cache but never write their own, keeping the
@@ -302,7 +302,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           # PRs restore main's cache but never write their own, keeping the
@@ -484,7 +484,7 @@ jobs:
         shell: bash
         run: bash scripts/ci/repair-macos-rustup.sh
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -538,7 +538,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           # PRs restore main's cache but never write their own, keeping the

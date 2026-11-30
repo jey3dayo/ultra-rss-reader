@@ -152,7 +152,7 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
           shared-key: store-msix-${{ runner.os }}
