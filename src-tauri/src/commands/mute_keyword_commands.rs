@@ -6,6 +6,7 @@ use crate::domain::error::DomainError;
 use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::domain::types::AccountId;
 use crate::infra::db::sqlite_article::mark_muted_unread_as_read_with_conn;
+use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
@@ -43,13 +44,7 @@ fn selected_account_id_with_feeds(
         return Ok(None);
     }
 
-    let has_feed = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM feeds WHERE account_id = ?1)",
-            rusqlite::params![selected_account_id],
-            |row| row.get::<_, bool>(0),
-        )
-        .map_err(crate::domain::error::DomainError::from)?;
+    let has_feed = SqliteFeedRepository::new(conn).has_feeds_for_account(selected_account_id)?;
     Ok(has_feed.then(|| AccountId(selected_account_id.to_string())))
 }
 
