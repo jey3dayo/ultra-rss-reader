@@ -1,4 +1,3 @@
-import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,9 +9,7 @@ import { useUpdateFeedFolder } from "@/hooks/use-update-feed-folder";
 import { resolveFeedDisplayPreset } from "@/lib/articles/article-display";
 import { scheduleAnimationFrame } from "@/lib/dom/animation-frame";
 import { focusAndSelectInput } from "@/lib/dom/input-focus";
-import { copyTextToClipboard } from "@/lib/runtime/clipboard";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
-import { useUiStore } from "@/stores/ui-store";
 import type {
   FeedEditDialogController,
   FeedEditDialogControllerParams,
@@ -111,7 +108,6 @@ export function useFeedEditDialogController({
   } = useFolderSelection(feed.folder_id);
   const initializedFeedIdRef = useRef<string | null>(null);
   const qc = useQueryClient();
-  const showToast = useUiStore((s) => s.showToast);
   const updateFeedDisplaySettings = useUpdateFeedDisplaySettings();
   const { data: folders } = useFolders(feedSnapshot.account_id);
   const updateFeedFolderMutation = useUpdateFeedFolder({ notifyOnError: false });
@@ -138,17 +134,6 @@ export function useFeedEditDialogController({
   }, [open, feed, resetFolderSelection]);
 
   const reportSaveError = (message: string) => dispatch({ type: "report-save-error", message });
-
-  const handleCopy = async (value: string) => {
-    Result.pipe(
-      await copyTextToClipboard(value),
-      Result.inspect(() => showToast(t("copied_to_clipboard"))),
-      Result.inspectError((error) => {
-        console.error("Copy failed:", error);
-        showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error" });
-      }),
-    );
-  };
 
   const handleSubmit = async () => {
     if (!claimOperation()) {
@@ -247,7 +232,6 @@ export function useFeedEditDialogController({
     setTitle: (value) => dispatch({ type: "set-title", value }),
     setFeedUrl: (value) => dispatch({ type: "set-feed-url", value }),
     setDisplayPreset: (value) => dispatch({ type: "set-display-preset", value }),
-    handleCopy,
     handleSubmit,
     folderSelectProps: {
       folderSelectValue,

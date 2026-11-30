@@ -89,10 +89,6 @@ export function buildFeedEditDialogViewProps({
         label: t("website_url"),
         value: feedSiteUrl,
         icon: Globe,
-        copyLabel: t("copy_website_url"),
-        onCopy: () => {
-          void controller.handleCopy(feedSiteUrl);
-        },
       },
       ...(controller.feedUrlEditable
         ? []
@@ -102,10 +98,6 @@ export function buildFeedEditDialogViewProps({
               label: t("feed_url"),
               value: feedUrl,
               icon: Rss,
-              copyLabel: t("copy_feed_url"),
-              onCopy: () => {
-                void controller.handleCopy(feedUrl);
-              },
             },
           ]),
     ],

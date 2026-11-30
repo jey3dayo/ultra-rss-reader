@@ -27,9 +27,6 @@ function createOperationClaim() {
   };
 }
 
-const { copyTextToClipboardMock } = vi.hoisted(() => ({
-  copyTextToClipboardMock: vi.fn(),
-}));
 const { createFolderMock, renameFeedMock, updateDisplaySettingsMock } = vi.hoisted(() => ({
   createFolderMock: vi.fn(),
   renameFeedMock: vi.fn(),
@@ -44,10 +41,6 @@ vi.mock("@/api/tauri-commands", async (importOriginal) => {
     renameFeed: renameFeedMock,
   };
 });
-
-vi.mock("@/lib/runtime/clipboard", () => ({
-  copyTextToClipboard: copyTextToClipboardMock,
-}));
 
 vi.mock("@/hooks/use-folders", () => ({
   useFolders: () => ({ data: [] }),
@@ -72,9 +65,6 @@ vi.mock("react-i18next", () => ({
   setI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string; message?: string }) => {
-      if (key === "copied_to_clipboard") {
-        return "Copied";
-      }
       if (key === "title_required") {
         return options?.defaultValue ?? "Title is required";
       }
@@ -92,11 +82,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-describe("useFeedEditDialogController copy action", () => {
+describe("useFeedEditDialogController", () => {
   let showToast: ReturnType<typeof vi.fn<(message: string | ToastData) => void>>;
 
   beforeEach(() => {
-    copyTextToClipboardMock.mockReset();
     createFolderMock.mockReset();
     renameFeedMock.mockReset();
     updateDisplaySettingsMock.mockReset();
@@ -113,60 +102,6 @@ describe("useFeedEditDialogController copy action", () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
     vi.restoreAllMocks();
     useUiStore.setState(useUiStore.getInitialState());
-  });
-
-  it.each([
-    ["clipboard unavailable", "runtime_unavailable"],
-    ["Permission denied", "permission_denied"],
-    ["Invalid clipboard text", "invalid_text"],
-  ] as const)("surfaces %s as a categorized copy rejection", async (message, category) => {
-    const error = { type: "UserVisible" as const, message, category };
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    copyTextToClipboardMock.mockResolvedValue(Result.fail(error));
-    const { wrapper } = createQueryWrapper();
-    const { result } = renderHook(
-      () =>
-        useFeedEditDialogController({
-          feed: sampleFeeds[0],
-          open: true,
-          onOpenChange: vi.fn(),
-          feedUrlEditable: false,
-          ...createOperationClaim(),
-        }),
-      { wrapper },
-    );
-
-    await act(async () => {
-      await result.current.handleCopy(category === "invalid_text" ? "" : "https://example.com/feed.xml");
-    });
-
-    expect(showToast).toHaveBeenCalledWith({ message, severity: "error" });
-    expect(consoleError).toHaveBeenCalledWith("Copy failed:", error);
-    expect(copyTextToClipboardMock).toHaveBeenCalledWith(
-      category === "invalid_text" ? "" : "https://example.com/feed.xml",
-    );
-  });
-
-  it("shows the copied toast after a successful readonly URL copy", async () => {
-    copyTextToClipboardMock.mockResolvedValue(Result.succeed(undefined));
-    const { wrapper } = createQueryWrapper();
-    const { result } = renderHook(
-      () =>
-        useFeedEditDialogController({
-          feed: sampleFeeds[0],
-          open: true,
-          onOpenChange: vi.fn(),
-          feedUrlEditable: false,
-          ...createOperationClaim(),
-        }),
-      { wrapper },
-    );
-
-    await act(async () => {
-      await result.current.handleCopy("https://example.com/feed.xml");
-    });
-
-    expect(showToast).toHaveBeenCalledWith("Copied");
   });
 
   it("submits rename edits against the feed snapshot captured by the dialog state", async () => {

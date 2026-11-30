@@ -633,22 +633,16 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByText("最終更新から120日です。")).toBeInTheDocument();
   });
 
-  it("shows the feed URL under the RSS link and copies it from there", () => {
-    const onCopyFeedUrl = vi.fn();
-    render(<SubscriptionDetailPane {...baseProps} copyFeedUrlLabel="Copy feed URL" onCopyFeedUrl={onCopyFeedUrl} />);
-
-    expect(screen.getByText("https://example.com/feed.xml")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Copy feed URL" }));
-
-    expect(onCopyFeedUrl).toHaveBeenCalledWith("https://example.com/feed.xml");
-  });
-
-  it("does not show the feed URL text without a copy handler", () => {
+  it("shows the feed and website URLs under their links", () => {
     render(<SubscriptionDetailPane {...baseProps} />);
 
-    expect(screen.queryByText("https://example.com/feed.xml")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Copy feed URL" })).not.toBeInTheDocument();
+    const feedLink = screen.getByRole("link", { name: "Open RSS feed" });
+    expect(feedLink).toHaveAttribute("href", "https://example.com/feed.xml");
+    expect(screen.getByText("https://example.com/feed.xml")).toBeInTheDocument();
+
+    const contentLink = screen.getByRole("link", { name: "Content URL" });
+    expect(contentLink).toHaveAttribute("href", "https://example.com");
+    expect(screen.getByText("https://example.com")).toBeInTheDocument();
   });
 
   it("offers a back-to-list button scoped to the narrow layout", () => {

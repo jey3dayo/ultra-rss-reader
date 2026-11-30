@@ -86,7 +86,6 @@ export type FeedEditDialogController = {
   setTitle: (value: string) => void;
   setFeedUrl: (value: string) => void;
   setDisplayPreset: (value: FeedEditDisplayPreset) => void;
-  handleCopy: (value: string) => Promise<void>;
   handleSubmit: () => Promise<void>;
   folderSelectProps: FeedDialogControllerFolderSelectProps;
 };

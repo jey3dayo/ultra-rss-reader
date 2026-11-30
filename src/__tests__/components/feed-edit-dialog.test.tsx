@@ -25,14 +25,12 @@ vi.mock("@/components/reader/feed-edit-dialog-view", () => ({
       value: string;
       onChange: (value: string) => void;
     };
-    onTitleChange: (value: string) => void;
-    onDisplayModeChange: (value: string) => void;
     urlFields: Array<{
       label: string;
       value: string;
-      copyLabel: string;
-      onCopy: () => void;
     }>;
+    onTitleChange: (value: string) => void;
+    onDisplayModeChange: (value: string) => void;
     folderSelectProps?: {
       canCreateFolder: boolean;
       isCreatingFolder: boolean;
@@ -77,17 +75,18 @@ vi.mock("@/components/reader/feed-edit-dialog-view", () => ({
         ) : null}
         {props.titleErrorMessage ? <p>{props.titleErrorMessage}</p> : null}
         {props.saveErrorMessages?.length ? <div role="alert">{props.saveErrorMessages.join(" / ")}</div> : null}
+        {props.urlFields.map((field) => (
+          <div key={field.label}>
+            <span>{field.label}</span>
+            <span>{field.value}</span>
+          </div>
+        ))}
         <button type="button" onClick={() => props.onDisplayModeChange("preview")}>
           Set preview
         </button>
         <button type="button" onClick={() => props.onDisplayModeChange("custom")}>
           Set custom mode
         </button>
-        {props.urlFields.map((field) => (
-          <button key={field.label} type="button" onClick={field.onCopy}>
-            {field.copyLabel}
-          </button>
-        ))}
         <div data-testid="folder-create-enabled">{String(props.folderSelectProps?.canCreateFolder)}</div>
         <button type="button" onClick={() => props.folderSelectProps?.onValueChange("folder-2")}>
           Move to folder 2
@@ -488,40 +487,6 @@ describe("FeedEditDialog", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
-  it("copies website and feed URLs from the edit dialog", async () => {
-    const user = userEvent.setup();
-    const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
-
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
-
-      switch (cmd) {
-        case "list_folders":
-          return sampleFolders.filter((folder) => folder.account_id === args.accountId);
-        case "copy_to_clipboard":
-          return null;
-        default:
-          return undefined;
-      }
-    });
-
-    render(<FeedEditDialog feed={sampleFeeds[1]} open={true} onOpenChange={vi.fn()} />, {
-      wrapper: createQueryWrapper().wrapper,
-    });
-
-    await user.click(screen.getByRole("button", { name: "Copy website URL" }));
-    await user.click(screen.getByRole("button", { name: "Copy feed URL" }));
-
-    expect(calls).toContainEqual({
-      cmd: "copy_to_clipboard",
-      args: { text: "https://example.com" },
-    });
-    expect(calls).toContainEqual({
-      cmd: "copy_to_clipboard",
-      args: { text: "https://example.com/news.xml" },
-    });
-  });
-
   it("closes an idle dialog once the selected account no longer matches the feed", async () => {
     setupTauriMocks((cmd, args) => {
       switch (cmd) {
@@ -798,9 +763,7 @@ describe("FeedEditDialog", () => {
       wrapper: createQueryWrapper().wrapper,
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Copy feed URL" })).toBeInTheDocument();
-    });
+    expect(await screen.findByText("https://example.com/feed.xml")).toBeInTheDocument();
     expect(screen.queryByTestId("feed-url-field")).not.toBeInTheDocument();
   });
 });

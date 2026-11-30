@@ -22,7 +22,6 @@ function createController(overrides: Partial<FeedEditDialogController> = {}): Fe
     folders: [],
     setTitle: vi.fn(),
     setDisplayPreset: vi.fn(),
-    handleCopy: vi.fn(async () => {}),
     handleSubmit: vi.fn(async () => {}),
     folderSelectProps: {
       folderSelectValue: "folder_1",
@@ -38,7 +37,7 @@ function createController(overrides: Partial<FeedEditDialogController> = {}): Fe
 }
 
 describe("useFeedEditDialogViewProps", () => {
-  it("maps dialog labels, readonly URL copy actions, and folder select props", () => {
+  it("maps dialog labels and folder select props", () => {
     const controller = createController();
     const onOpenChange = vi.fn();
 
@@ -95,19 +94,6 @@ describe("useFeedEditDialogViewProps", () => {
         newFolderPlaceholder: t("enter_folder_name"),
       }),
     );
-
-    const copyWebsiteUrl = props.urlFields[0]?.onCopy;
-    const copyFeedUrl = props.urlFields[1]?.onCopy;
-
-    if (!copyWebsiteUrl || !copyFeedUrl) {
-      throw new Error("Missing URL copy action");
-    }
-
-    copyWebsiteUrl();
-    copyFeedUrl();
-
-    expect(controller.handleCopy).toHaveBeenCalledWith("https://example.com");
-    expect(controller.handleCopy).toHaveBeenCalledWith("https://example.com/feed.xml");
   });
 
   it("maps the title error and save failures for the dialog to show", () => {
