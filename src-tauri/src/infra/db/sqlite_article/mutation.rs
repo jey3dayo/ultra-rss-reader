@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use super::SqliteArticleRepository;
 use crate::domain::article::Article;
@@ -296,33 +296,31 @@ fn mark_muted_unread_as_read_with_scope(
     Ok(rows.len())
 }
 
+pub(crate) fn reassign_ids_in_transaction(
+    tx: &Transaction<'_>,
+    pairs: &[(ArticleId, ArticleId)],
+) -> DomainResult<()> {
+    for (old_id, new_id) in pairs {
+        tx.execute(
+            "UPDATE article_tags SET article_id = ?1 WHERE article_id = ?2",
+            params![new_id.0, old_id.0],
+        )?;
+        tx.execute(
+            "UPDATE article_view_history SET article_id = ?1 WHERE article_id = ?2",
+            params![new_id.0, old_id.0],
+        )?;
+        tx.execute(
+            "UPDATE articles SET id = ?1 WHERE id = ?2",
+            params![new_id.0, old_id.0],
+        )?;
+    }
+    Ok(())
+}
+
 impl ArticleMutationRepository for SqliteArticleRepository<'_> {
     fn upsert(&self, articles: &[Article]) -> DomainResult<()> {
         let tx = self.conn.unchecked_transaction()?;
         upsert_articles_with_conn(&tx, articles)?;
-        tx.commit()?;
-        Ok(())
-    }
-
-    fn reassign_ids(&self, pairs: &[(ArticleId, ArticleId)]) -> DomainResult<()> {
-        if pairs.is_empty() {
-            return Ok(());
-        }
-        let tx = self.conn.unchecked_transaction()?;
-        for (old_id, new_id) in pairs {
-            tx.execute(
-                "UPDATE article_tags SET article_id = ?1 WHERE article_id = ?2",
-                params![new_id.0, old_id.0],
-            )?;
-            tx.execute(
-                "UPDATE article_view_history SET article_id = ?1 WHERE article_id = ?2",
-                params![new_id.0, old_id.0],
-            )?;
-            tx.execute(
-                "UPDATE articles SET id = ?1 WHERE id = ?2",
-                params![new_id.0, old_id.0],
-            )?;
-        }
         tx.commit()?;
         Ok(())
     }

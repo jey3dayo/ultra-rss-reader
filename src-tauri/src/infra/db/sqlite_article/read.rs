@@ -2,6 +2,26 @@
 
 use super::*;
 
+impl SqliteArticleRepository<'_> {
+    pub(crate) fn find_stored_by_feed(
+        &self,
+        feed_id: &FeedId,
+        pagination: &Pagination,
+    ) -> DomainResult<Vec<Article>> {
+        let sql = format!(
+            "SELECT {SELECT_COLS} FROM articles WHERE feed_id = ?1 ORDER BY {ARTICLE_ORDER_DESC} LIMIT ?2 OFFSET ?3"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let articles = stmt
+            .query_map(
+                params![feed_id.0, pagination.limit as i64, pagination.offset as i64],
+                row_to_article,
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(articles)
+    }
+}
+
 impl ArticleReadRepository for SqliteArticleRepository<'_> {
     fn find_by_id(&self, id: &ArticleId) -> DomainResult<Option<Article>> {
         let sql = format!("SELECT {SELECT_COLS} FROM articles WHERE id = ?1");
@@ -18,17 +38,7 @@ impl ArticleReadRepository for SqliteArticleRepository<'_> {
         pagination: &Pagination,
     ) -> DomainResult<Vec<Article>> {
         if !SqliteMuteKeywordRepository::new(self.conn).has_any()? {
-            let sql = format!(
-                "SELECT {SELECT_COLS} FROM articles WHERE feed_id = ?1 ORDER BY {ARTICLE_ORDER_DESC} LIMIT ?2 OFFSET ?3"
-            );
-            let mut stmt = self.conn.prepare(&sql)?;
-            let articles = stmt
-                .query_map(
-                    params![feed_id.0, pagination.limit as i64, pagination.offset as i64],
-                    row_to_article,
-                )?
-                .collect::<Result<Vec<_>, _>>()?;
-            return Ok(articles);
+            return self.find_stored_by_feed(feed_id, pagination);
         }
 
         let mute_clause = build_mute_keyword_exclusion_clause(
