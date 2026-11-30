@@ -1,7 +1,6 @@
-import { Result } from "@praha/byethrow";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { FolderContextMenuContent } from "@/components/reader/folder-context-menu";
-import { getFeedLandingFailureMessage } from "@/components/reader/hooks/command-palette/use-command-palette-handlers";
+import { getFeedLandingFailureMessage } from "@/components/reader/hooks/feed-landing-message";
 import { useFeedMoveMotion } from "@/components/reader/hooks/sidebar/use-feed-move-motion";
 import { useSidebarFeedDragState } from "@/components/reader/hooks/sidebar/use-sidebar-feed-drag-state";
 import { useSidebarFeedNavigation } from "@/components/reader/hooks/sidebar/use-sidebar-feed-navigation";
@@ -239,8 +238,9 @@ export function useSidebarFeedSectionController({
       if (openFirstArticleOnFeedSelection) {
         void openFeedLanding(feedId)
           .then((result) => {
-            if (Result.isFailure(result)) {
-              showToast({ message: getFeedLandingFailureMessage(Result.unwrapError(result)), severity: "error" });
+            const message = getFeedLandingFailureMessage(result);
+            if (message !== undefined) {
+              showToast({ message, severity: "error" });
             }
           })
           .catch((error: unknown) => {
