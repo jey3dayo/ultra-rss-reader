@@ -41,6 +41,8 @@ fn operation(
 
 #[test]
 fn applies_feed_folder_tag_mute_keyword_and_article_state_projection() {
+    use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
+
     let db = DbManager::new_in_memory().unwrap();
     let conn = db.writer();
     let account_id = AccountId("local-account".to_string());
@@ -56,7 +58,7 @@ fn applies_feed_folder_tag_mute_keyword_and_article_state_projection() {
         "INSERT INTO articles (
             id, feed_id, remote_id, title, published_at, fetched_at, is_read, is_starred
          )
-         VALUES ('article-existing', 'feed-existing', 'guid-1', 'Article', ?1, ?1, 0, 0)",
+         VALUES ('article-existing', 'feed-existing', 'guid-1', 'Article spoiler', ?1, ?1, 0, 0)",
         params![ts(1).to_rfc3339()],
     )
     .unwrap();
@@ -189,6 +191,7 @@ fn applies_feed_folder_tag_mute_keyword_and_article_state_projection() {
         .query_row("SELECT COUNT(*) FROM mute_keywords", [], |row| row.get(0))
         .unwrap();
     assert_eq!(mute_count, 1);
+    assert_mute_matches_and_unread_counts(conn);
 }
 
 #[test]
@@ -657,17 +660,27 @@ fn apply_takes_the_file_value_when_both_changes_share_a_time() {
 
 #[test]
 fn apply_records_the_file_change_time_and_no_local_tombstone() {
+    use crate::infra::db::test_fixtures::{
+        assert_mute_matches_and_unread_counts, ArticleFixture, FeedFixture,
+    };
+
     let db = DbManager::new_in_memory().unwrap();
     let conn = db.writer();
     let account_id = AccountId("local-account".to_string());
     let sync_account_id = LocalSyncAccountId("sync-account".to_string());
     seed_account(conn, &account_id);
+    let feed = FeedFixture::new(&account_id, "mute-feed");
+    feed.insert(conn);
+    let mut article = ArticleFixture::new(&feed.id, "spam-article");
+    article.title = "Spam article";
+    article.insert(conn);
     conn.execute(
         "INSERT INTO mute_keywords (id, keyword, scope, created_at, updated_at)
          VALUES ('mute-1', 'spam', 'title', '1970-01-01T00:00:00Z', '1970-01-01T00:00:00Z')",
         [],
     )
     .unwrap();
+    assert_mute_matches_and_unread_counts(conn);
     let projection = merge_local_account_sync_operations([
         folder_upsert("folder", &sync_account_id, "Tech", 0),
         operation(
@@ -698,6 +711,7 @@ fn apply_records_the_file_change_time_and_no_local_tombstone() {
         })
         .unwrap();
     assert_eq!(tombstones, 0, "an import deletion is not a local deletion");
+    assert_mute_matches_and_unread_counts(conn);
 }
 
 #[test]

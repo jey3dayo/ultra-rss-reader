@@ -307,21 +307,17 @@ impl TagRepository for SqliteTagRepository<'_> {
         &self,
         account_id: Option<&AccountId>,
     ) -> DomainResult<Vec<(TagId, usize)>> {
-        let mut filters = vec!["(?1 IS NULL OR f.account_id = ?1)".to_string()];
-
-        if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
-            filters.push(build_mute_keyword_exclusion_clause(
-                "a.title",
-                "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-            ));
-        }
-
-        let where_clause = filters.join(" AND ");
+        let mute_filter = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
+            "AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
+        } else {
+            ""
+        };
         let sql = format!(
             "SELECT at.tag_id, COUNT(*) FROM article_tags at \
              JOIN articles a ON at.article_id = a.id \
              JOIN feeds f ON a.feed_id = f.id \
-             WHERE {where_clause} \
+             WHERE (?1 IS NULL OR f.account_id = ?1) \
+               {mute_filter} \
              GROUP BY at.tag_id"
         );
         let mut stmt = self.conn.prepare(&sql)?;

@@ -9,9 +9,7 @@ use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::provider::is_greader_managed_feed_remote_id;
 use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId};
 use crate::infra::db::sqlite_feed::recalculate_unread_count_with_conn;
-use crate::infra::db::sqlite_mute_keyword::{
-    build_mute_keyword_match_clause, SqliteMuteKeywordRepository,
-};
+use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 use crate::repository::article::ArticleMutationRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
@@ -180,11 +178,6 @@ fn mark_muted_unread_as_read_with_scope(
         return Ok(0);
     }
 
-    let match_clause = build_mute_keyword_match_clause(
-        "a.title",
-        "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-    );
-
     let (scope_clause, params): (String, Vec<&dyn rusqlite::ToSql>) = match scope {
         MutedUnreadCandidateScope::Account => ("".to_string(), vec![&account_id.0]),
         MutedUnreadCandidateScope::Feed(feed_id) => (
@@ -213,7 +206,7 @@ fn mark_muted_unread_as_read_with_scope(
          WHERE f.account_id = ?1
            AND a.is_read = 0
            {scope_clause}
-           AND {match_clause}"
+           AND EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
     );
 
     let mut stmt = conn.prepare(&sql)?;

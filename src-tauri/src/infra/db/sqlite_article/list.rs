@@ -8,13 +8,9 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
         account_id: &AccountId,
     ) -> DomainResult<Vec<FeedArticleSummary>> {
         let article_visible_clause = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
-            let mute_clause = build_mute_keyword_exclusion_clause(
-                "a.title",
-                "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-            );
-            format!("a.id IS NOT NULL AND {mute_clause}")
+            "a.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
         } else {
-            "a.id IS NOT NULL".to_string()
+            "a.id IS NOT NULL"
         };
 
         // Recent activity window is bounded on both sides so future-dated rows
@@ -145,19 +141,14 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
             return Ok(count);
         }
 
-        let mute_clause = build_mute_keyword_exclusion_clause(
-            "title",
-            "CASE WHEN trim(coalesce(content_text, '')) = '' THEN coalesce(summary, '') ELSE content_text END",
-        );
-        let sql = format!(
+        let count = self.conn.query_row(
             "SELECT COUNT(*) FROM articles
              WHERE account_id = ?1
                AND is_read = 0
-               AND {mute_clause}"
-        );
-        let count = self
-            .conn
-            .query_row(&sql, params![account_id.0], |row| row.get(0))?;
+               AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = articles.id)",
+            params![account_id.0],
+            |row| row.get(0),
+        )?;
         Ok(count)
     }
 
@@ -171,19 +162,14 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
             return Ok(count);
         }
 
-        let mute_clause = build_mute_keyword_exclusion_clause(
-            "title",
-            "CASE WHEN trim(coalesce(content_text, '')) = '' THEN coalesce(summary, '') ELSE content_text END",
-        );
-        let sql = format!(
+        let count = self.conn.query_row(
             "SELECT COUNT(*) FROM articles
              WHERE account_id = ?1
                AND is_starred = 1
-               AND {mute_clause}"
-        );
-        let count = self
-            .conn
-            .query_row(&sql, params![account_id.0], |row| row.get(0))?;
+               AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = articles.id)",
+            params![account_id.0],
+            |row| row.get(0),
+        )?;
         Ok(count)
     }
 

@@ -3,7 +3,8 @@ use crate::domain::types::FeedId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_article::SqliteArticleRepository;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
-use crate::repository::article::ArticleMutationRepository;
+use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
+use crate::repository::article::{ArticleListRepository, ArticleMutationRepository};
 use crate::repository::feed::FeedRepository;
 use rusqlite::params;
 
@@ -154,6 +155,7 @@ fn set_mute_auto_mark_read_rolls_back_preference_when_auto_read_fails() {
 fn create_mute_keyword_does_not_mark_existing_matches_when_preference_is_missing_or_false() {
     let db = test_db();
     let guard = db.lock().unwrap();
+    assert_mute_matches_and_unread_counts(guard.reader());
     let account_id = insert_test_account(&guard);
     let feed_id = insert_test_feed(&guard, &account_id);
     set_selected_account(&guard, &account_id);
@@ -178,9 +180,10 @@ fn create_mute_keyword_does_not_mark_existing_matches_when_preference_is_missing
     pref_repo.set("mute_auto_mark_read", "false").unwrap();
     drop(guard);
 
-    update_mute_keyword_impl(&db, created.id, "body".to_string()).unwrap();
+    update_mute_keyword_impl(&db, created.id.clone(), "body".to_string()).unwrap();
 
     let guard = db.lock().unwrap();
+    assert_mute_matches_and_unread_counts(guard.reader());
     let is_read_with_false_preference: bool = guard
         .reader()
         .query_row(
@@ -190,6 +193,19 @@ fn create_mute_keyword_does_not_mark_existing_matches_when_preference_is_missing
         )
         .unwrap();
     assert!(!is_read_with_false_preference);
+    drop(guard);
+
+    update_mute_keyword_impl(&db, created.id.clone(), "title".to_string()).unwrap();
+    assert_mute_matches_and_unread_counts(db.lock().unwrap().reader());
+    delete_mute_keyword_impl(&db, created.id).unwrap();
+    let guard = db.lock().unwrap();
+    assert_mute_matches_and_unread_counts(guard.reader());
+    assert_eq!(
+        SqliteArticleRepository::new(guard.reader())
+            .count_unread_by_account(&account_id)
+            .unwrap(),
+        1
+    );
 }
 
 #[test]
@@ -222,6 +238,7 @@ fn create_mute_keyword_rolls_back_rule_when_auto_read_fails() {
         .to_string()
         .contains("forced mute create auto read failure"));
     let guard = db.lock().unwrap();
+    assert_mute_matches_and_unread_counts(guard.reader());
     let rules = SqliteMuteKeywordRepository::new(guard.reader())
         .find_all()
         .unwrap();
@@ -290,6 +307,7 @@ fn update_mute_keyword_rolls_back_scope_when_auto_read_fails() {
         .to_string()
         .contains("forced mute update auto read failure"));
     let guard = db.lock().unwrap();
+    assert_mute_matches_and_unread_counts(guard.reader());
     let rule = SqliteMuteKeywordRepository::new(guard.reader())
         .find_all()
         .unwrap()
@@ -367,6 +385,27 @@ fn set_mute_auto_mark_read_marks_selected_account_only() {
 
     assert!(selected_is_read);
     assert!(!other_is_read);
+    assert_mute_matches_and_unread_counts(guard.reader());
+    drop(guard);
+
+    set_mute_auto_mark_read_impl(&db, false).unwrap();
+    let guard = db.lock().unwrap();
+    set_selected_account(&guard, &other_account_id);
+    assert_mute_matches_and_unread_counts(guard.reader());
+    drop(guard);
+
+    set_mute_auto_mark_read_impl(&db, true).unwrap();
+    let guard = db.lock().unwrap();
+    let other_is_read: bool = guard
+        .reader()
+        .query_row(
+            "SELECT is_read FROM articles WHERE feed_id = ?1",
+            params![other_feed_id.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(other_is_read);
+    assert_mute_matches_and_unread_counts(guard.reader());
 }
 
 #[test]

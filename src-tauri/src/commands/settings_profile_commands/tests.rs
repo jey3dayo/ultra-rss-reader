@@ -402,7 +402,22 @@ fn import_rolls_back_when_account_name_conflicts_with_different_identity() {
 
 #[test]
 fn import_merges_tags_and_mute_keywords_without_duplicates() {
+    use crate::infra::db::test_fixtures::{
+        assert_mute_matches_and_unread_counts, AccountFixture, FeedFixture,
+    };
+
     let db = test_db();
+    let account = AccountFixture::local("profile-account");
+    account.insert(db.writer());
+    let feed = FeedFixture::new(&account.id, "profile-feed");
+    feed.insert(db.writer());
+    db.writer()
+        .execute(
+            "INSERT INTO articles (id, feed_id, title, summary, published_at, fetched_at)
+             VALUES ('article', ?1, 'News', 'rumor', datetime('now'), datetime('now'))",
+            params![feed.id.0],
+        )
+        .unwrap();
     SqliteTagRepository::new(db.writer())
         .save(&Tag {
             id: TagId("tag-1".to_string()),
@@ -434,6 +449,7 @@ fn import_merges_tags_and_mute_keywords_without_duplicates() {
     let json = profile_json(profile);
     let (preview, _) =
         process_settings_profile(&db, &json, SettingsProfileImportMode::Preview).unwrap();
+    assert_mute_matches_and_unread_counts(db.reader());
     assert_eq!(
         SqliteTagRepository::new(db.reader())
             .find_all()
@@ -469,6 +485,7 @@ fn import_merges_tags_and_mute_keywords_without_duplicates() {
         Some("#00ff00")
     );
     assert_eq!(rules.len(), 2);
+    assert_mute_matches_and_unread_counts(db.reader());
 }
 
 #[test]

@@ -1327,6 +1327,8 @@ fn migration_success_keeps_latest_three_backups_and_reconciles_startup_repairs()
 
 #[test]
 fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
+    use crate::repository::mute_keyword::MuteKeywordRepository;
+
     let db = DbManager::new_in_memory().unwrap();
     db.writer()
         .execute(
@@ -1336,7 +1338,7 @@ fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
         .unwrap();
     db.writer()
         .execute(
-            "INSERT INTO feeds (id, account_id, title, url, unread_count) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml', 0)",
+                "INSERT INTO feeds (id, account_id, title, url, unread_count) VALUES ('f1', 'a1', 'Feed', 'https://example.com/feed.xml', 1)",
             [],
         )
         .unwrap();
@@ -1352,6 +1354,13 @@ fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
             [],
         )
         .unwrap();
+    crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository::new(db.writer())
+        .create(
+            "Readable body",
+            crate::domain::mute_keyword::MuteKeywordScope::Body,
+        )
+        .unwrap();
+    crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts(db.reader());
 
     let repaired_article_content_rows = db.reconcile_article_content_text().unwrap();
     let repaired_feed_unread_count_rows = db.reconcile_feed_unread_counts().unwrap();
@@ -1378,7 +1387,8 @@ fn startup_reconcile_reports_article_content_and_unread_count_repair_counts() {
         content_text,
         super::super::sqlite_article::article_body_text("<p>Readable body</p>", None)
     );
-    assert_eq!(unread_count, 1);
+    assert_eq!(unread_count, 0);
+    crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts(db.reader());
 }
 
 #[test]
