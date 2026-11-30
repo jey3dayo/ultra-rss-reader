@@ -565,7 +565,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     expect(consoleWarn).toHaveBeenCalledWith("Ignored malformed sync-progress payload: payloadType=object issue=stage");
   });
 
-  it("reports malformed sync completed events without clearing progress or invalidating", () => {
+  it("reports malformed sync completed events and clears progress only on valid completion", () => {
     const { queryClient, wrapper } = createQueryWrapper();
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
     const clearSyncProgress = vi.fn();
@@ -579,40 +579,10 @@ describe("resolveSidebarLastSyncedLabel", () => {
     });
 
     expect(clearSyncProgress).toHaveBeenCalledTimes(1);
-    expect(invalidateQueriesSpy).toHaveBeenCalledTimes(1);
-    expect(invalidateQueriesSpy).toHaveBeenCalledWith({
-      queryKey: accountSyncStatusQueryKey(),
-    });
+    expect(invalidateQueriesSpy).not.toHaveBeenCalled();
     expect(consoleWarn).toHaveBeenCalledWith(
       "Ignored malformed sync-completed payload: payloadType=object issue=payload",
     );
-  });
-
-  it("logs account sync status invalidation failures after sync completion", async () => {
-    const { queryClient, wrapper } = createQueryWrapper();
-    const invalidationError = new Error("sync status cache refresh failed");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    vi.spyOn(queryClient, "invalidateQueries").mockRejectedValue(invalidationError);
-    const clearSyncProgress = vi.fn();
-
-    renderHook(() => useSidebarSync(createSyncHookParams({ clearSyncProgress })), { wrapper });
-
-    act(() => {
-      getRegisteredListener("sync-completed")({ payload: null });
-    });
-
-    expect(clearSyncProgress).toHaveBeenCalledTimes(1);
-    await waitFor(() => {
-      expect(warn).toHaveBeenCalledWith("Query invalidation failed:", {
-        failures: [
-          {
-            actionOwner: "background-sync-completed",
-            queryKey: accountSyncStatusQueryKey(),
-            error: invalidationError,
-          },
-        ],
-      });
-    });
   });
 
   it("reports malformed sync warning events without invalidating or showing a toast", () => {
@@ -743,7 +713,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     expect(params.clearSyncProgress).toHaveBeenCalledOnce();
   });
 
-  it("does not repeat completion invalidation when an earlier idle query settles", async () => {
+  it("does not invalidate account status when an earlier idle query settles after completion", async () => {
     const idle = createDeferred<Awaited<ReturnType<typeof getSyncState>>>();
     vi.mocked(getSyncState).mockReturnValue(idle.promise);
     const { queryClient, wrapper } = createQueryWrapper();
@@ -756,7 +726,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
       idle.resolve(Result.succeed(false));
     });
     expect(params.clearSyncProgress).toHaveBeenCalledOnce();
-    expect(countQueryInvalidations(invalidate, accountSyncStatusQueryKey())).toBe(1);
+    expect(countQueryInvalidations(invalidate, accountSyncStatusQueryKey())).toBe(0);
   });
 
   it("ignores hidden visibility changes and idle frontend state", async () => {

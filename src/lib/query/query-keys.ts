@@ -40,6 +40,9 @@ export const QUERY_KEY_ROOTS = {
 
 export const TAGS_QUERY_KEY = ["tags"] as const;
 
+export const accountSyncStatusQueryKey = (accountId?: string | null) =>
+  accountId ? (["account-sync-status", accountId] as const) : (["account-sync-status"] as const);
+
 export const queryKeys = {
   accounts: {
     root: QUERY_KEY_ROOTS.accounts,

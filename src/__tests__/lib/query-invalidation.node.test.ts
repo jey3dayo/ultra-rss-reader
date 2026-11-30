@@ -30,6 +30,7 @@ import {
   resolveFeedInvalidationQueryKeys,
   setQueryInvalidationFailureReporterForDiagnostics,
 } from "@/lib/query/query-invalidation";
+import { accountSyncStatusQueryKey } from "@/lib/query/query-keys";
 
 function createInvalidateSpy() {
   const queryClient = createTestQueryClient();
@@ -902,7 +903,27 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.feedIntegrityReport.root },
       { queryKey: queryKeys.recentArticles.root },
       { queryKey: queryKeys.feedArticleSummaries.root },
+      { queryKey: accountSyncStatusQueryKey() },
     ]);
+  });
+
+  it("reports account status invalidation failures after sync completion", async () => {
+    const { invalidateQueries, queryClient } = createInvalidateSpy();
+    const queryKey = accountSyncStatusQueryKey();
+    const error = new Error("sync status cache refresh failed");
+    invalidateQueries.mockImplementation(async (filters) => {
+      if (hashKey(filters?.queryKey ?? []) === hashKey(queryKey)) throw error;
+    });
+    const diagnosticsReporter = vi.fn();
+    const restoreDiagnosticsReporter = setQueryInvalidationFailureReporterForDiagnostics(diagnosticsReporter);
+
+    invalidateSyncCompletedQueries(queryClient);
+
+    await vi.waitFor(() => {
+      expect(diagnosticsReporter).toHaveBeenCalledWith([{ actionOwner: "background-sync-completed", queryKey, error }]);
+    });
+
+    restoreDiagnosticsReporter();
   });
 
   it("refreshes only the retried account's feed, article, and health caches", async () => {
