@@ -22,6 +22,32 @@ fn already_current_is_noop() {
 }
 
 #[test]
+fn v35_backfills_mute_matches_for_existing_articles() {
+    use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
+
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    conn.execute_batch(MIGRATION_V33).unwrap();
+    conn.execute_batch(MIGRATION_V34).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts(id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds(id, account_id, title, url) VALUES ('f', 'a', 'Feed', 'https://example.com');
+         INSERT INTO articles(id, account_id, feed_id, title, content_text, summary, published_at, fetched_at)
+         VALUES ('title', 'a', 'f', 'SPOILER', '', NULL, datetime('now'), datetime('now')),
+                ('summary', 'a', 'f', 'News', '', 'SPOILER', datetime('now'), datetime('now')),
+                ('body', 'a', 'f', 'News', 'Ordinary', 'SPOILER', datetime('now'), datetime('now'));
+         INSERT INTO mute_keywords(id, keyword, scope, created_at, updated_at)
+         VALUES ('mk', 'spoiler', 'title_and_body', datetime('now'), datetime('now'));",
+    )
+    .unwrap();
+
+    let result = run_migrations(&mut conn).unwrap();
+
+    assert_eq!((result.from_version, result.to_version), (34, 35));
+    assert_mute_matches_and_unread_counts(&conn);
+}
+
+#[test]
 fn v34_backfills_and_maintains_trigram_search_for_existing_articles() {
     use crate::domain::types::AccountId;
     use crate::infra::db::sqlite_article::SqliteArticleRepository;
@@ -48,7 +74,10 @@ fn v34_backfills_and_maintains_trigram_search_for_existing_articles() {
     .unwrap();
 
     let result = run_migrations(&mut conn).unwrap();
-    assert_eq!((result.from_version, result.to_version), (33, 34));
+    assert_eq!(
+        (result.from_version, result.to_version),
+        (33, LATEST_VERSION)
+    );
     let repo = SqliteArticleRepository::new(&conn);
     let search_ids = |query: &str| {
         repo.search_list(&AccountId("a".into()), query, &Pagination::default())

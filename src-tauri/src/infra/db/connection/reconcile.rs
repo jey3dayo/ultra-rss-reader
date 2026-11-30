@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::domain::error::DomainResult;
-use crate::infra::db::sqlite_mute_keyword::build_mute_keyword_exclusion_clause;
 use crate::infra::sanitizer;
 
 use super::{
@@ -140,21 +139,17 @@ impl DbManager {
             [],
             |row| row.get(0),
         )?;
-        let visible_unread_clause = if has_mute_keywords_table {
-            build_mute_keyword_exclusion_clause(
-                "articles.title",
-                "CASE WHEN trim(coalesce(articles.content_text, '')) = '' THEN coalesce(articles.summary, '') ELSE articles.content_text END",
-            )
+        let mute_filter = if has_mute_keywords_table {
+            "AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = articles.id)"
         } else {
-            "1 = 1".to_string()
+            ""
         };
-
         let visible_counts: HashMap<String, i64> = {
             let mut stmt = self.writer.prepare(&format!(
                 "SELECT feed_id, COUNT(*)
                  FROM articles
                  WHERE articles.is_read = 0
-                   AND {visible_unread_clause}
+                   {mute_filter}
                  GROUP BY feed_id"
             ))?;
             let counts = stmt

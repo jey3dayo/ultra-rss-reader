@@ -2,10 +2,18 @@ use super::*;
 
 #[test]
 fn purge_old_read_keeps_unread_and_starred() {
+    use crate::domain::mute_keyword::MuteKeywordScope;
+    use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
+    use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
+    use crate::repository::mute_keyword::MuteKeywordRepository;
+
     let db = test_db();
     let account_id = insert_test_account(&db);
     let feed_id = insert_test_feed(&db, &account_id);
     let repo = SqliteArticleRepository::new(db.writer());
+    SqliteMuteKeywordRepository::new(db.writer())
+        .create("Old Read", MuteKeywordScope::Title)
+        .unwrap();
 
     let cutoff = Utc::now();
     let old_time = cutoff - chrono::Duration::days(1);
@@ -32,6 +40,7 @@ fn purge_old_read_keeps_unread_and_starred() {
     a4.fetched_at = cutoff + chrono::Duration::hours(1);
 
     repo.upsert(&[a1, a2, a3, a4]).unwrap();
+    assert_mute_matches_and_unread_counts(db.reader());
 
     let deleted = repo.purge_old_read(&account_id, cutoff).unwrap();
     assert_eq!(deleted, 1);
@@ -46,6 +55,7 @@ fn purge_old_read_keeps_unread_and_starred() {
         )
         .unwrap();
     assert_eq!(remaining.len(), 3);
+    assert_mute_matches_and_unread_counts(db.reader());
 }
 
 #[test]

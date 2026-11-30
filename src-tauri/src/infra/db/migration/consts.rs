@@ -53,6 +53,8 @@ pub(super) const MIGRATION_V33: &str =
     include_str!("../../../../migrations/V33__article_content_text_version.sql");
 pub(super) const MIGRATION_V34: &str =
     include_str!("../../../../migrations/V34__article_search_trigram.sql");
+pub(super) const MIGRATION_V35: &str =
+    include_str!("../../../../migrations/V35__mute_article_matches.sql");
 #[cfg(test)]
 pub(super) const MIGRATION_V27: &str =
     include_str!("../../../../migrations/V27__account_folder_order_mode.sql");

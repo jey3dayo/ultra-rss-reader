@@ -3,9 +3,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed::Feed;
 use crate::domain::types::{AccountId, FeedId, FolderId};
-use crate::infra::db::sqlite_mute_keyword::{
-    build_mute_keyword_exclusion_clause, SqliteMuteKeywordRepository,
-};
+use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 use crate::repository::sync_state::SyncStateScopeKey;
@@ -88,12 +86,7 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                 "SELECT {SELECT_COLS} FROM feeds WHERE account_id = ?1 ORDER BY title COLLATE NOCASE, id"
             )
         } else {
-            let mute_clause = build_mute_keyword_exclusion_clause(
-                "a.title",
-                "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-            );
-            format!(
-                "SELECT
+            "SELECT
                     f.id,
                     f.account_id,
                     f.folder_id,
@@ -108,7 +101,7 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                         FROM articles a
                         WHERE a.feed_id = f.id
                           AND a.is_read = 0
-                          AND {mute_clause}
+                          AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)
                     ) AS unread_count,
                     f.reader_mode,
                     f.web_preview_mode,
@@ -116,7 +109,7 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                  FROM feeds f
                  WHERE f.account_id = ?1
                  ORDER BY f.title COLLATE NOCASE, f.id"
-            )
+                .to_string()
         };
         let mut stmt = self.conn.prepare(&sql)?;
         let feeds = stmt

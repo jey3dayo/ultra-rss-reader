@@ -1,6 +1,15 @@
 use super::*;
 use crate::domain::types::{AccountId, ArticleId, FeedId};
 use crate::infra::db::connection::DbManager;
+use crate::infra::db::sqlite_article::SqliteArticleRepository;
+use crate::infra::db::sqlite_feed::SqliteFeedRepository;
+use crate::infra::db::test_fixtures::{
+    assert_mute_matches_and_unread_counts, AccountFixture, FeedFixture,
+};
+use crate::repository::article::{
+    ArticleListRepository, ArticleMaintenanceRepository, ArticleMutationRepository,
+};
+use crate::repository::feed::FeedRepository;
 
 fn sqlite_feed_module_source() -> String {
     [
@@ -38,6 +47,176 @@ fn sqlite_article_module_source() -> String {
 
 fn test_db() -> DbManager {
     DbManager::new_in_memory().unwrap()
+}
+
+#[test]
+fn precomputed_matches_equal_on_demand_matching_across_accounts_and_article_states() {
+    let db = test_db();
+    let conn = db.writer();
+    let rule_repo = SqliteMuteKeywordRepository::new(conn);
+    for (keyword, scope) in [
+        ("spoiler", MuteKeywordScope::Title),
+        ("Spoiler", MuteKeywordScope::Body),
+        ("Äpfel", MuteKeywordScope::TitleAndBody),
+        ("100%_", MuteKeywordScope::TitleAndBody),
+    ] {
+        rule_repo.create(keyword, scope).unwrap();
+    }
+    let article_repo = SqliteArticleRepository::new(conn);
+    let feed_repo = SqliteFeedRepository::new(conn);
+    let visible = [
+        ("SPOILER", "ordinary", None, false, true),
+        ("ordinary", "SpOiLeR", None, false, true),
+        ("ordinary", "   ", Some("spoiler"), false, true),
+        ("ordinary", "ordinary", Some("spoiler"), true, false),
+        ("äpfel", "ordinary", None, false, false),
+        ("ÄPFEL", "ordinary", None, true, true),
+        ("100XY", "100%_", None, false, true),
+        ("100XY", "\t", None, true, false),
+    ];
+    for id in ["account-a", "account-b"] {
+        let account = AccountFixture::local(id);
+        account.insert(conn);
+        let feed = FeedFixture::new(&account.id, format!("feed-{id}"));
+        feed.insert(conn);
+        for (index, (title, body, summary, read, _)) in visible.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO articles
+                    (id, feed_id, title, content_text, summary, is_read, is_starred, published_at, fetched_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, datetime('now'), datetime('now'))",
+                params![format!("{id}-{index}"), feed.id.0, title, body, summary, read],
+            )
+            .unwrap();
+        }
+
+        let expected_unread = visible.iter().filter(|row| !row.3 && !row.4).count() as i32;
+        let expected_starred = visible.iter().filter(|row| !row.4).count() as i32;
+        assert_eq!(
+            feed_repo.find_by_account(&account.id).unwrap()[0].unread_count,
+            expected_unread
+        );
+        assert_eq!(
+            article_repo.count_starred_by_account(&account.id).unwrap(),
+            expected_starred
+        );
+        assert_eq!(
+            feed_repo.recalculate_unread_count(&feed.id).unwrap(),
+            expected_unread
+        );
+        feed_repo
+            .recalculate_unread_counts(&[feed.id.clone()])
+            .unwrap();
+        assert_eq!(
+            feed_repo
+                .find_by_id(&feed.id)
+                .unwrap()
+                .unwrap()
+                .unread_count,
+            expected_unread
+        );
+    }
+
+    assert_mute_matches_and_unread_counts(db.reader());
+}
+
+#[test]
+fn precomputed_matches_follow_article_upsert_content_repair_id_change_and_cascade() {
+    let db = test_db();
+    let conn = db.writer();
+    let account = AccountFixture::local("account");
+    account.insert(conn);
+    let feed = FeedFixture::new(&account.id, "feed");
+    feed.insert(conn);
+    let mute_repo = SqliteMuteKeywordRepository::new(conn);
+    mute_repo
+        .create("spoiler", MuteKeywordScope::TitleAndBody)
+        .unwrap();
+    let article_repo = SqliteArticleRepository::new(conn);
+    let mut article = article_fixture("SPOILER", "<p>Ordinary</p>", None, None);
+    article.feed_id = feed.id.clone();
+    let assert_count = |expected| {
+        assert_eq!(
+            article_repo.count_unread_by_account(&account.id).unwrap(),
+            expected
+        );
+        assert_mute_matches_and_unread_counts(conn);
+    };
+
+    article_repo.upsert(std::slice::from_ref(&article)).unwrap();
+    assert_count(0);
+    article.title = "Ordinary".to_string();
+    article_repo.upsert(std::slice::from_ref(&article)).unwrap();
+    assert_count(1);
+    article.summary = Some("news spoiler".to_string());
+    article.content_sanitized.clear();
+    article_repo.upsert(std::slice::from_ref(&article)).unwrap();
+    assert_count(0);
+    article_repo
+        .update_sanitized(&article.id, "<p>Ordinary</p>", 1)
+        .unwrap();
+    assert_count(1);
+    article_repo
+        .update_sanitized(&article.id, "<p>spoiler</p>", 1)
+        .unwrap();
+    assert_count(0);
+
+    let new_id = ArticleId("remapped-id".into());
+    let tx = conn.unchecked_transaction().unwrap();
+    crate::infra::db::sqlite_article::reassign_ids_in_transaction(&tx, &[(article.id, new_id)])
+        .unwrap();
+    tx.commit().unwrap();
+    assert_count(0);
+
+    SqliteFeedRepository::new(conn).delete(&feed.id).unwrap();
+    assert_count(0);
+    article.feed_id = feed.id.clone();
+    article.id = ArticleId("remapped-id".into());
+    article.summary = None;
+    feed.insert(conn);
+    article_repo.upsert(&[article]).unwrap();
+    assert_count(1);
+}
+
+#[test]
+fn replacing_keyword_text_preserves_matches_from_other_rules() {
+    let db = test_db();
+    let conn = db.writer();
+    let account = AccountFixture::local("account");
+    account.insert(conn);
+    let feed = FeedFixture::new(&account.id, "feed");
+    feed.insert(conn);
+    let article_repo = SqliteArticleRepository::new(conn);
+    for (id, title) in [
+        ("old", "spoiler"),
+        ("overlap", "spoiler rumor"),
+        ("new", "campaign"),
+    ] {
+        let mut article = article_fixture(title, "", None, None);
+        article.id = ArticleId(id.into());
+        article.feed_id = feed.id.clone();
+        article_repo.upsert(&[article]).unwrap();
+    }
+    let rule_repo = SqliteMuteKeywordRepository::new(conn);
+    let rule = rule_repo
+        .create("spoiler", MuteKeywordScope::Title)
+        .unwrap();
+    let overlapping = rule_repo.create("rumor", MuteKeywordScope::Title).unwrap();
+    assert_mute_matches_and_unread_counts(conn);
+
+    conn.execute(
+        "UPDATE mute_keywords SET keyword = 'campaign' WHERE id = ?1",
+        [&rule.id],
+    )
+    .unwrap();
+    assert_mute_matches_and_unread_counts(conn);
+    rule_repo.delete(&overlapping.id).unwrap();
+    assert_mute_matches_and_unread_counts(conn);
+    rule_repo.delete(&rule.id).unwrap();
+    assert_mute_matches_and_unread_counts(conn);
+    assert_eq!(
+        article_repo.count_unread_by_account(&account.id).unwrap(),
+        3
+    );
 }
 
 fn assert_utc_rfc3339(value: &str) {
@@ -192,9 +371,9 @@ fn sql_clause_builder_callers_are_limited_to_repository_sql_surfaces() {
     let sqlite_feed_source = sqlite_feed_module_source();
     let sqlite_article_source = sqlite_article_module_source();
     let caller_inventory = [
-        ("sqlite_article.rs", sqlite_article_source.as_str(), 17),
-        ("sqlite_tag.rs", include_str!("../sqlite_tag.rs"), 3),
-        ("sqlite_feed.rs", sqlite_feed_source.as_str(), 3),
+        ("sqlite_article.rs", sqlite_article_source.as_str(), 14),
+        ("sqlite_tag.rs", include_str!("../sqlite_tag.rs"), 2),
+        ("sqlite_feed.rs", sqlite_feed_source.as_str(), 0),
     ];
 
     for (owner, source, expected_exclusion_calls) in caller_inventory {
@@ -211,8 +390,8 @@ fn sql_clause_builder_callers_are_limited_to_repository_sql_surfaces() {
         sqlite_article_source
             .matches("build_mute_keyword_match_clause(")
             .count(),
-        1,
-        "sqlite_article.rs should be the only repository caller that builds the positive mute match clause"
+        0,
+        "auto-read should use the precomputed mute matches"
     );
     assert_eq!(
         include_str!("../sqlite_tag.rs")

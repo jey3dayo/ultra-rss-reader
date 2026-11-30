@@ -3,6 +3,54 @@ use rusqlite::{params, Connection};
 
 use crate::domain::types::{AccountId, ArticleId, FeedId, TagId};
 
+pub(crate) fn assert_mute_matches_and_unread_counts(conn: &Connection) {
+    use crate::infra::db::sqlite_article::SqliteArticleRepository;
+    use crate::infra::db::sqlite_mute_keyword::build_mute_keyword_match_clause;
+    use crate::repository::article::ArticleListRepository;
+
+    let legacy_match = build_mute_keyword_match_clause(
+        "a.title",
+        "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
+    );
+    let sql = format!("SELECT a.id FROM articles a WHERE {legacy_match} ORDER BY a.id");
+    let ids = |sql: &str| {
+        conn.prepare(sql)
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        ids("SELECT DISTINCT article_id FROM article_mute_matches ORDER BY article_id"),
+        ids(&sql),
+        "precomputed matches must equal on-demand matches"
+    );
+
+    let mut expected_counts = conn
+        .prepare(&format!(
+            "SELECT acc.id, COUNT(a.id)
+             FROM accounts acc LEFT JOIN articles a
+             ON a.account_id = acc.id AND a.is_read = 0 AND NOT {legacy_match}
+             GROUP BY acc.id"
+        ))
+        .unwrap();
+    let article_repo = SqliteArticleRepository::new(conn);
+    for row in expected_counts
+        .query_map([], |row| {
+            Ok((AccountId(row.get(0)?), row.get::<_, i32>(1)?))
+        })
+        .unwrap()
+    {
+        let (account_id, expected) = row.unwrap();
+        assert_eq!(
+            article_repo.count_unread_by_account(&account_id).unwrap(),
+            expected,
+            "visible unread count for {account_id:?}"
+        );
+    }
+}
+
 pub(crate) struct AccountFixture {
     pub(crate) id: AccountId,
     pub(crate) kind: &'static str,

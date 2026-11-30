@@ -121,10 +121,18 @@ fn list_orphaned_feed_groups_returns_grouped_details() {
 
 #[test]
 fn delete_orphaned_articles_removes_only_missing_feed_references() {
+    use crate::domain::mute_keyword::MuteKeywordScope;
+    use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
+    use crate::infra::db::test_fixtures::assert_mute_matches_and_unread_counts;
+    use crate::repository::mute_keyword::MuteKeywordRepository;
+
     let db = test_db();
     let account_id = insert_test_account(&db);
     let feed_id = insert_test_feed(&db, &account_id);
     let repo = SqliteArticleRepository::new(db.writer());
+    SqliteMuteKeywordRepository::new(db.writer())
+        .create("Broken Article", MuteKeywordScope::Title)
+        .unwrap();
 
     repo.upsert(&[make_article(&feed_id, "Healthy Article")])
         .unwrap();
@@ -159,6 +167,7 @@ fn delete_orphaned_articles_removes_only_missing_feed_references() {
         .execute_batch("PRAGMA foreign_keys = ON;")
         .unwrap();
 
+    assert_mute_matches_and_unread_counts(db.reader());
     assert_eq!(repo.delete_orphaned_articles().unwrap(), 1);
     assert_eq!(repo.count_orphaned_articles().unwrap(), 0);
     assert_eq!(
@@ -167,4 +176,5 @@ fn delete_orphaned_articles_removes_only_missing_feed_references() {
             .len(),
         1
     );
+    assert_mute_matches_and_unread_counts(db.reader());
 }
