@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   areQueriesReady,
   isQueryUnavailable,
-  resolveListPaneDisplay,
   type QueryLoadState,
+  resolveListPaneDisplay,
 } from "@/components/subscriptions-index/hooks/subscriptions-index-load-state";
 
 function query(overrides: Partial<QueryLoadState>): QueryLoadState {
