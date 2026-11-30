@@ -396,8 +396,10 @@ describe("query-invalidation", () => {
     expect(resolveArticleMutationInvalidationQueryKeys("article-star")).not.toContainEqual(queryKeys.feeds.root);
     expect(resolveArticleMutationInvalidationQueryKeys("article-view-recorded")).toEqual([
       queryKeys.recentArticles.root,
-      queryKeys.feedArticleSummaries.root,
     ]);
+    expect(resolveArticleMutationInvalidationQueryKeys("article-view-recorded")).not.toContainEqual(
+      queryKeys.feedArticleSummaries.root,
+    );
     expect(resolveArticleMutationInvalidationQueryKeys("mute-keyword")).toEqual(articleVisibleListMatrix);
     expect(resolveArticleMutationInvalidationQueryKeys("tag-article-assignment")).toEqual([
       queryKeys.articles.root,
