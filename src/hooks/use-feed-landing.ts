@@ -16,7 +16,7 @@ import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-export type FeedLandingFailure =
+type FeedLandingFailure =
   | { type: "missing_account" }
   | { type: "feed_not_found"; feedId: string }
   | { type: "landing_fetch_failed"; feedId: string; message: string };

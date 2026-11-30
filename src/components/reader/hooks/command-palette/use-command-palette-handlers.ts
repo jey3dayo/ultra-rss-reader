@@ -1,16 +1,19 @@
-import { Result } from "@praha/byethrow";
 import { useLayoutEffect, useRef } from "react";
+import {
+  getFeedLandingFailureMessage,
+  translateCommandPaletteMessage,
+} from "@/components/reader/hooks/feed-landing-message";
+
+export { translateCommandPaletteFallbackMessage } from "@/components/reader/hooks/feed-landing-message";
+
 import { type RuntimeDevScenario, runRuntimeDevScenario } from "@/dev/scenario-runtime";
-import type { FeedLandingFailure, FeedLandingResult } from "@/hooks/use-feed-landing";
+import type { FeedLandingResult } from "@/hooks/use-feed-landing";
 import { executeAction } from "@/lib/actions";
 import { isAppActionAvailable } from "@/lib/app-actions";
 import { createCommandPaletteHistoryValue } from "@/lib/command-palette/command-history";
 import { addToHistory } from "@/lib/command-palette/command-history-storage";
-import i18n from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { ToastData } from "@/lib/ui/toast.types";
-import enReader from "@/locales/en/reader.json";
-import jaReader from "@/locales/ja/reader.json";
 import { useUiStore } from "@/stores/ui-store";
 import type { PaletteAction } from "../../command-palette.types";
 
@@ -40,55 +43,6 @@ type UseCommandPaletteHandlersResult = {
   handleArticleSelect: (feedId: string, articleId: string) => void;
   handleDevScenarioSelect: (scenarioId: RuntimeDevScenario["id"]) => void;
 };
-
-const commandPaletteMessages = {
-  en: enReader.command_palette,
-  ja: jaReader.command_palette,
-} as const;
-
-type CommandPaletteMessageKey = keyof (typeof commandPaletteMessages)["en"];
-
-export function translateCommandPaletteFallbackMessage(
-  key: CommandPaletteMessageKey,
-  language: string,
-  values?: Record<string, string>,
-) {
-  const fallbackLanguage = language === "ja" ? "ja" : "en";
-  const template = commandPaletteMessages[fallbackLanguage][key];
-  return Object.entries(values ?? {}).reduce(
-    (message, [name, value]) => message.replaceAll(`{{${name}}}`, value),
-    template,
-  );
-}
-
-function translateCommandPaletteMessage(key: CommandPaletteMessageKey, values?: Record<string, string>) {
-  const i18nKey = `command_palette.${key}`;
-  const translated = Result.try({
-    try: () => i18n.t(i18nKey, i18nKey, { ns: "reader", ...values }),
-    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-  });
-  if (Result.isFailure(translated)) {
-    return translateCommandPaletteFallbackMessage(key, i18n.language, values);
-  }
-
-  const translatedValue = Result.unwrap(translated);
-  if (translatedValue !== i18nKey) {
-    return translatedValue;
-  }
-
-  return translateCommandPaletteFallbackMessage(key, i18n.language, values);
-}
-
-export function getFeedLandingFailureMessage(error: FeedLandingFailure) {
-  switch (error.type) {
-    case "missing_account":
-      return translateCommandPaletteMessage("feed_landing_missing_account");
-    case "feed_not_found":
-      return translateCommandPaletteMessage("feed_landing_feed_not_found");
-    case "landing_fetch_failed":
-      return error.message;
-  }
-}
 
 export function useCommandPaletteHandlers({
   closePalette,
@@ -232,8 +186,8 @@ export function useCommandPaletteHandlers({
           return;
         }
 
-        if (Result.isFailure(result)) {
-          const message = getFeedLandingFailureMessage(Result.unwrapError(result));
+        const message = getFeedLandingFailureMessage(result);
+        if (message !== undefined) {
           showToast({
             message: translateCommandPaletteMessage("feed_landing_failed", {
               feedId,
