@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: jdx/mise-action@v4.3.0
         with:
           install_args: node
@@ -327,7 +327,7 @@ jobs:
           retention-days: 14
 
   test-jsdom:
-    name: "Check: Test (jsdom shard ${{ matrix.shard }})"
+    name: "Check: Test (jsdom ${{ matrix.os }} shard ${{ matrix.shard }})"
     needs: change-plan
     if: needs.change-plan.outputs.frontend == 'true'
     runs-on: ${{ matrix.os }}
