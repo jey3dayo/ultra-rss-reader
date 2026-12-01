@@ -40,6 +40,10 @@ type SubscriptionsBulkSelectAllRowProps = {
   visibleRowCount: number;
 };
 
+// The checkbox shares a column with the feed rows' checkboxes: pl-9 mirrors the group rows' indent,
+// and the label's border + pl-3.5 + size-9 slot mirror a row's checkbox strip.
+const SELECT_ALL_ROW_CLASS_NAME = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 pr-2.5 pl-9";
+
 type SubscriptionsBulkDisclosureProps = {
   open: boolean;
   className?: string;
@@ -73,12 +77,12 @@ export function SubscriptionsBulkSelectAllRow({ bulkSelection, visibleRowCount }
       testId="subscriptions-bulk-select-all-panel"
     >
       <div className="pb-3">
-        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
+        <div className={SELECT_ALL_ROW_CLASS_NAME}>
           <label
             htmlFor={checkboxId}
-            className="group flex min-w-0 cursor-pointer items-center gap-1.5 text-[0.88rem] font-medium text-foreground"
+            className="group flex min-w-0 cursor-pointer items-center gap-3 border-l border-transparent pl-3.5 text-[0.88rem] font-medium text-foreground"
           >
-            <span className="flex size-5 shrink-0 items-center justify-center">
+            <span className="flex size-9 shrink-0 items-center justify-center">
               <Checkbox
                 id={checkboxId}
                 checked={allVisibleCheckState === "all"}
