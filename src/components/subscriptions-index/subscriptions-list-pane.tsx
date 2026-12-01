@@ -126,7 +126,6 @@ export function SubscriptionsListPane({
   const onListScrollTopChangeRef = useRef(onListScrollTopChange);
   const totalRowCount = countSubscriptionGroupRows(groups);
   const hasRows = totalRowCount > 0;
-  const selecting = bulkSelection?.mode === true;
   const { loading, listUnavailable, showRows, showEmptyState, showKeptBanner } = resolveListPaneDisplay(
     loadState,
     hasRows,
@@ -297,7 +296,7 @@ export function SubscriptionsListPane({
       >
         <SubscriptionsListLoadStatus loadState={loadState} />
         {showKeptBanner ? <SubscriptionsSearchConditionView condition={searchCondition} /> : null}
-        {bulkSelection && selecting && showRows ? (
+        {bulkSelection && showRows ? (
           <SubscriptionsBulkSelectAllRow bulkSelection={bulkSelection} visibleRowCount={totalRowCount} />
         ) : null}
         {showEmptyState ? (
@@ -333,7 +332,7 @@ export function SubscriptionsListPane({
             ))
           : null}
       </div>
-      {bulkSelection && selecting ? <SubscriptionsBulkActionBar bulkSelection={bulkSelection} /> : null}
+      {bulkSelection ? <SubscriptionsBulkActionBar bulkSelection={bulkSelection} /> : null}
     </section>
   );
 }

@@ -221,7 +221,7 @@ export function SubscriptionsListRow({
       {bulkSelection && selecting ? (
         <label
           htmlFor={checkboxId}
-          className="group absolute inset-y-0 left-0 z-10 flex cursor-pointer items-center rounded-l-md border border-transparent pr-1.5 pl-3.5"
+          className="motion-list-item-enter group absolute inset-y-0 left-0 z-10 flex cursor-pointer items-center rounded-l-md border border-transparent pr-1.5 pl-3.5"
         >
           <span className="flex size-9 items-center justify-center">
             <Checkbox

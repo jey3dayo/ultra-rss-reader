@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { Button, Input } from "@/design-system";
@@ -5,6 +6,18 @@ import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from 
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
 import { type SubscriptionsKeptBanner, SubscriptionsKeptBannerView } from "./subscriptions-kept-banner";
+
+const bulkToggleLabelVariants = cva(
+  "col-start-1 row-start-1 transition-[opacity,visibility] duration-(--motion-duration-content-swap) ease-standard",
+  {
+    variants: {
+      active: {
+        true: "visible opacity-100",
+        false: "invisible opacity-0",
+      },
+    },
+  },
+);
 
 type SubscriptionsListPaneHeaderProps = {
   heading: string;
@@ -23,6 +36,36 @@ type SubscriptionsListPaneHeaderProps = {
   onSearchQueryChange: (query: string) => void;
 };
 
+function BulkSelectionToggle({
+  bulkSelection,
+  disabled,
+}: {
+  bulkSelection: SubscriptionsBulkSelection;
+  disabled: boolean;
+}) {
+  const selecting = bulkSelection.mode;
+
+  return (
+    <Button
+      ref={bulkSelection.toggleButtonRef}
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
+      className="min-h-11 shrink-0"
+    >
+      <span className="grid justify-items-center">
+        <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
+          {bulkSelection.labels.start}
+        </span>
+        <span aria-hidden={selecting ? undefined : "true"} className={bulkToggleLabelVariants({ active: selecting })}>
+          {bulkSelection.labels.end}
+        </span>
+      </span>
+    </Button>
+  );
+}
+
 export function SubscriptionsListPaneHeader({
   heading,
   headingId,
@@ -39,7 +82,6 @@ export function SubscriptionsListPaneHeader({
   bulkToggleDisabled,
   onSearchQueryChange,
 }: SubscriptionsListPaneHeaderProps) {
-  const selecting = bulkSelection?.mode === true;
   const addFeedButton =
     addFeedLabel && onAddFeed ? (
       <Button type="button" variant="default" onClick={onAddFeed} className="min-h-11 shrink-0">
@@ -78,16 +120,7 @@ export function SubscriptionsListPaneHeader({
         {bulkSelection ? (
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
             {searchField}
-            <Button
-              ref={bulkSelection.toggleButtonRef}
-              type="button"
-              variant="outline"
-              disabled={bulkToggleDisabled}
-              onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
-              className="min-h-11 shrink-0"
-            >
-              {selecting ? bulkSelection.labels.end : bulkSelection.labels.start}
-            </Button>
+            <BulkSelectionToggle bulkSelection={bulkSelection} disabled={bulkToggleDisabled} />
             {addFeedButton}
           </div>
         ) : addFeedButton ? (

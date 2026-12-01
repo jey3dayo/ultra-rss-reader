@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedDto } from "@/api/tauri-commands";
 import type { SubscriptionsBulkRunStatus } from "@/components/subscriptions-index/subscriptions-bulk-run-status";
@@ -155,6 +156,33 @@ function buildBulkRows(): SubscriptionListRow[] {
   }));
 }
 
+function buildBulkPaneElement(bulkSelection: SubscriptionsBulkSelection) {
+  const rows = buildBulkRows();
+  const groups: SubscriptionListGroup[] = [{ key: "__ungrouped__", label: "フォルダなし", folderId: null, rows }];
+
+  return (
+    <SubscriptionsListPane
+      heading="全購読"
+      groups={groups}
+      selectedFeedId={rows[0]?.feed.id ?? null}
+      emptyLabel="一致する購読はありません。"
+      searchQuery=""
+      searchLabel="購読を検索"
+      searchPlaceholder="検索"
+      searchClearLabel="検索をクリア"
+      statusLabels={statusLabels}
+      reasonTooltipLabels={reasonTooltipLabels}
+      formatUnreadCountLabel={(count) => `未読 ${count}件`}
+      latestArticleLabels={latestArticleLabels}
+      isGroupExpanded={() => true}
+      bulkSelection={bulkSelection}
+      onSelectFeed={vi.fn()}
+      onSearchQueryChange={vi.fn()}
+      onToggleGroup={vi.fn()}
+    />
+  );
+}
+
 describe("SubscriptionsListPane bulk selection", () => {
   it("shows no checkboxes or action bar until selection mode starts, and offers the start toggle", async () => {
     const user = userEvent.setup();
@@ -211,34 +239,11 @@ describe("SubscriptionsListPane bulk selection", () => {
   });
 
   it("keeps the row button mounted and the rows layout unchanged when selection mode toggles", () => {
-    const rows = buildBulkRows();
-    const groups: SubscriptionListGroup[] = [{ key: "__ungrouped__", label: "フォルダなし", folderId: null, rows }];
-    const buildElement = (bulkSelection: SubscriptionsBulkSelection) => (
-      <SubscriptionsListPane
-        heading="全購読"
-        groups={groups}
-        selectedFeedId={rows[0]?.feed.id ?? null}
-        emptyLabel="一致する購読はありません。"
-        searchQuery=""
-        searchLabel="購読を検索"
-        searchPlaceholder="検索"
-        searchClearLabel="検索をクリア"
-        statusLabels={statusLabels}
-        reasonTooltipLabels={reasonTooltipLabels}
-        formatUnreadCountLabel={(count) => `未読 ${count}件`}
-        latestArticleLabels={latestArticleLabels}
-        isGroupExpanded={() => true}
-        bulkSelection={bulkSelection}
-        onSelectFeed={vi.fn()}
-        onSearchQueryChange={vi.fn()}
-        onToggleGroup={vi.fn()}
-      />
-    );
-    const { rerender } = render(buildElement(buildBulkSelection({ mode: false })));
+    const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
     const buttonBefore = screen.getByRole("button", { name: /alpha feed/ });
     const rowsContainerBefore = screen.getByTestId("subscriptions-folder-rows-ungrouped");
 
-    rerender(buildElement(buildBulkSelection({ mode: true })));
+    rerender(buildBulkPaneElement(buildBulkSelection({ mode: true })));
 
     expect(screen.getByRole("button", { name: /alpha feed/ })).toBe(buttonBefore);
     expect(screen.getByTestId("subscriptions-folder-rows-ungrouped")).toBe(rowsContainerBefore);
@@ -309,7 +314,10 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(
       within(screen.getByRole("button", { name: /beta feed/ })).queryByText("見直し対象外"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/含みません/)).not.toBeInTheDocument();
+    const selectAllPanel = screen.getByTestId("subscriptions-bulk-select-all-panel");
+    expect(selectAllPanel).toHaveAttribute("aria-hidden", "true");
+    expect(selectAllPanel).toHaveAttribute("inert");
+    expect(within(selectAllPanel).getByText(/含みません/)).toBeInTheDocument();
     unmount();
 
     renderListPane(buildBulkRows(), { kept, bulkSelection: buildBulkSelection({ skippedKeptCount: 1 }) });
@@ -341,6 +349,65 @@ describe("SubscriptionsListPane bulk selection", () => {
     });
 
     expect(screen.getByRole("status")).toHaveTextContent("3件を選択中(検索で非表示2件)");
+  });
+
+  it("keeps the select-all row and action bar out of the accessibility tree and tab order until selection mode starts", () => {
+    renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ mode: false }) });
+
+    for (const testId of ["subscriptions-bulk-select-all-panel", "subscriptions-bulk-action-bar-panel"]) {
+      const panel = screen.getByTestId(testId);
+      expect(panel).toHaveAttribute("aria-hidden", "true");
+      expect(panel).toHaveAttribute("inert");
+    }
+    expect(screen.queryByRole("checkbox", { name: "表示中の購読をすべて選択" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "購読解除…" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the select-all row and action bar mounted while selection mode toggles, flipping only their state", () => {
+    const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
+    const selectAllPanel = screen.getByTestId("subscriptions-bulk-select-all-panel");
+    const actionBarPanel = screen.getByTestId("subscriptions-bulk-action-bar-panel");
+    expect(selectAllPanel).toHaveAttribute("data-state", "closed");
+    expect(actionBarPanel).toHaveAttribute("data-state", "closed");
+
+    rerender(buildBulkPaneElement(buildBulkSelection({ mode: true })));
+    expect(screen.getByTestId("subscriptions-bulk-select-all-panel")).toBe(selectAllPanel);
+    expect(screen.getByTestId("subscriptions-bulk-action-bar-panel")).toBe(actionBarPanel);
+    expect(selectAllPanel).toHaveAttribute("data-state", "open");
+    expect(actionBarPanel).toHaveAttribute("data-state", "open");
+
+    rerender(buildBulkPaneElement(buildBulkSelection({ mode: false })));
+    expect(screen.getByTestId("subscriptions-bulk-select-all-panel")).toBe(selectAllPanel);
+    expect(screen.getByTestId("subscriptions-bulk-action-bar-panel")).toBe(actionBarPanel);
+    expect(selectAllPanel).toHaveAttribute("data-state", "closed");
+    expect(actionBarPanel).toHaveAttribute("data-state", "closed");
+  });
+
+  it("keeps one header toggle element whose accessible name is only the active label", () => {
+    const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
+    const toggle = screen.getByRole("button", { name: "まとめて選択" });
+    expect(toggle).toHaveAccessibleName("まとめて選択");
+
+    rerender(buildBulkPaneElement(buildBulkSelection({ mode: true })));
+    expect(toggle).toBeInTheDocument();
+    expect(toggle).toHaveAccessibleName("選択を終了");
+  });
+
+  it("ends selection from the action bar and returns focus to the header toggle", async () => {
+    const user = userEvent.setup();
+    const onEnd = vi.fn();
+    renderListPane(buildBulkRows(), {
+      bulkSelection: buildBulkSelection({ onEnd, toggleButtonRef: createRef<HTMLButtonElement>() }),
+    });
+
+    const actionBar = screen.getByTestId("subscriptions-bulk-action-bar-panel");
+    await user.click(within(actionBar).getByRole("button", { name: "選択を終了" }));
+
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    const headerToggle = within(screen.getByRole("region", { name: "全購読" }))
+      .getAllByRole("button", { name: "選択を終了" })
+      .find((button) => !actionBar.contains(button));
+    expect(headerToggle).toHaveFocus();
   });
 
   it("shows the bulk unsubscribe progress with stop and details actions while a run is in flight", async () => {
