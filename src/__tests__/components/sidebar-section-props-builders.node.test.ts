@@ -126,6 +126,7 @@ describe("sidebar section props builders", () => {
       renderSubscriptionsSectionContextMenu,
       feedViewportRef: viewportRef,
       openSubscriptionsIndex: onOpenSubscriptionsIndex,
+      hasFetchErrors: false,
       handleOpenSettings: onOpenSettings,
       selectedAccountId: "account_1",
       isAddFeedDialogOpen: false,
@@ -157,6 +158,7 @@ describe("sidebar section props builders", () => {
       navigation: {
         subscriptionsIndexLabel: t("subscriptions_index"),
         subscriptionsIndexShortLabel: t("subscriptions_index_short"),
+        formatSubscriptionsIndexFetchErrors: null,
         settingsLabel: t("settings"),
         themeToggleLabel: t("theme_toggle"),
         onOpenSubscriptionsIndex,

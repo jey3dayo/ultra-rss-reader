@@ -8,6 +8,7 @@ export function useSidebarContentSectionsProps({
   renderSubscriptionsSectionContextMenu,
   feedViewportRef,
   openSubscriptionsIndex,
+  hasFetchErrors,
   handleOpenSettings,
   selectedAccountId,
   isAddFeedDialogOpen,
@@ -38,6 +39,9 @@ export function useSidebarContentSectionsProps({
     navigation: {
       subscriptionsIndexLabel: t("subscriptions_index"),
       subscriptionsIndexShortLabel: t("subscriptions_index_short"),
+      formatSubscriptionsIndexFetchErrors: hasFetchErrors
+        ? (label: string) => t("subscriptions_index_with_fetch_errors", { label })
+        : null,
       settingsLabel: t("settings"),
       themeToggleLabel: t("theme_toggle"),
       onOpenSubscriptionsIndex: openSubscriptionsIndex,

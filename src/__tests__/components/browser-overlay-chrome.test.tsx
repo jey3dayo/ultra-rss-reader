@@ -10,6 +10,7 @@ import type {
   BrowserOverlayToolbarAction,
   BrowserViewSurfacePresentation,
 } from "@/components/reader/browser-view.types";
+import { getBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 
 function createController(overrides?: Partial<BrowserOverlayChromeController>): BrowserOverlayChromeController {
   return {
@@ -130,6 +131,80 @@ function getLeadingButtonLabels(): string[] {
 describe("BrowserOverlayChrome", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("publishes the rail's free span for the app toast while mounted and clears it on unmount", () => {
+    const rectByTestId: Record<string, Pick<DOMRect, "left" | "right" | "width">> = {
+      "browser-overlay-chrome": { left: 672, right: 848, width: 176 },
+      "browser-overlay-trailing-actions": { left: 1172, right: 1268, width: 96 },
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const rect = rectByTestId[this.getAttribute("data-testid") ?? ""] ?? { left: 0, right: 0, width: 0 };
+      return DOMRect.fromRect({ x: rect.left, y: 0, width: rect.width, height: 44 });
+    });
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+
+    const { unmount } = render(
+      <BrowserOverlayChrome
+        controller={createController()}
+        presentation={createSurfacePresentation()}
+        closeWebPreviewLabel="Close Web Preview"
+      />,
+    );
+
+    expect(getBrowserRailToastBounds()).toEqual({ rightInsetPx: 116, maxWidthPx: 308 });
+    unmount();
+    expect(getBrowserRailToastBounds()).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("republishes the rail's free span when the overlay host widens without a window resize", () => {
+    const observedElements: Element[] = [];
+    const resizeCallbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resizeCallbacks.push(callback);
+        }
+        observe(element: Element) {
+          observedElements.push(element);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const rectByTestId: Record<string, Pick<DOMRect, "left" | "right" | "width">> = {
+      "browser-overlay-chrome": { left: 672, right: 848, width: 176 },
+      "browser-overlay-trailing-actions": { left: 1172, right: 1268, width: 96 },
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const rect = rectByTestId[this.getAttribute("data-testid") ?? ""] ?? { left: 0, right: 0, width: 0 };
+      return DOMRect.fromRect({ x: rect.left, y: 0, width: rect.width, height: 44 });
+    });
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
+
+    const { unmount } = render(
+      <div data-testid="overlay-host">
+        <BrowserOverlayChrome
+          controller={createController()}
+          presentation={createSurfacePresentation()}
+          closeWebPreviewLabel="Close Web Preview"
+        />
+      </div>,
+    );
+
+    expect(observedElements).toContain(screen.getByTestId("overlay-host"));
+
+    rectByTestId["browser-overlay-chrome"] = { left: 12, right: 188, width: 176 };
+    act(() => {
+      for (const callback of resizeCallbacks) callback();
+    });
+
+    expect(getBrowserRailToastBounds()).toEqual({ rightInsetPx: 116, maxWidthPx: 968 });
+    unmount();
+    vi.restoreAllMocks();
   });
 
   it("renders only the close action for the image-viewer overlay chrome", async () => {

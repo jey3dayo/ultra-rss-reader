@@ -9,6 +9,7 @@ import type {
   BrowserOverlayToolbarAction,
   BrowserViewSurfacePresentation,
 } from "./browser-view.types";
+import { useBrowserRailToastBoundsPublisher } from "./hooks/browser/use-browser-rail-toast-bounds-publisher";
 
 const ACCEPTED_ACTION_SPIN_MS = 1_000;
 const BROWSER_CHROME_ICON_CLASS_NAME = "size-5";
@@ -92,6 +93,9 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
   const { t } = useTranslation("reader");
   const [activeFeedbackAction, setActiveFeedbackAction] = useState<string | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const leadingActionsRef = useRef<HTMLDivElement>(null);
+  const trailingActionsRef = useRef<HTMLDivElement>(null);
+  useBrowserRailToastBoundsPublisher(leadingActionsRef, trailingActionsRef, !isCloseOnlyProps(props));
 
   const clearAcceptedFeedbackTimer = useCallback(() => {
     if (feedbackTimerRef.current === null) {
@@ -144,7 +148,11 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         }}
         className="pointer-events-none absolute z-[60]"
       >
-        <div data-testid="browser-overlay-chrome" className="pointer-events-auto flex items-center gap-0">
+        <div
+          ref={leadingActionsRef}
+          data-testid="browser-overlay-chrome"
+          className="pointer-events-auto flex items-center gap-0"
+        >
           <BrowserOverlayIconAction
             actionKey="close-web-preview"
             compact={presentation.leadingActionSurface.compact}
@@ -206,7 +214,11 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         }}
         className="pointer-events-none absolute z-[60]"
       >
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div
+          ref={trailingActionsRef}
+          data-testid="browser-overlay-trailing-actions"
+          className="pointer-events-auto flex items-center gap-2"
+        >
           <BrowserOverlayIconAction
             actionKey="open-external-browser"
             compact={presentation.actionButtonSurface.compact}

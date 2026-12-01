@@ -60,10 +60,12 @@ const requiredSharedStoryExportsByFilePath = {
   "/src/components/shared/app-toast-view.stories.tsx": [
     "AllVariants",
     "BrowserRail",
+    "BrowserRailScenarios",
     "Dark",
     "ErrorSeverity",
     "IndeterminateProgress",
     "Light",
+    "MultiSentenceWarning",
     "NarrowLongContent",
     "NeutralSeverities",
     "Progress",

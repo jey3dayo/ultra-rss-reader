@@ -20,6 +20,7 @@ import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-
 import { APP_EVENTS } from "@/constants/events";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/design-system";
+import { setBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import { TAURI_EVENT_LISTENER_FAILURE_EVENT } from "@/lib/runtime/tauri-event-listeners";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -1117,9 +1118,23 @@ describe("AppShell", () => {
 
     render(<AppShell />, { wrapper: createWrapper() });
 
-    expect(screen.getByTestId("app-toast")).toHaveClass("top-1", "right-20");
+    expect(screen.getByTestId("app-toast")).toHaveClass("top-1", "right-32");
     expect(screen.getByTestId("app-toast")).not.toHaveClass("left-1/2");
     expect(screen.getByTestId("app-toast")).not.toHaveClass("bottom-4");
+  });
+
+  it("fits the browser rail toast inside the free span the web preview rail publishes", () => {
+    setDebugHudUiState({
+      browserUrl: "https://example.com/article",
+      toastMessage: { message: "Link copied" },
+    });
+
+    render(<AppShell />, { wrapper: createWrapper() });
+    act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+
+    expect(screen.getByTestId("app-toast")).toHaveStyle({ right: "116px", maxWidth: "308px" });
+    act(() => setBrowserRailToastBounds(null));
+    expect(screen.getByTestId("app-toast").style.maxWidth).toBe("");
   });
 
   it("renders rapid toast replacements through a queued live region", () => {

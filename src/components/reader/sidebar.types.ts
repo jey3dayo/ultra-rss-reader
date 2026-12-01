@@ -175,6 +175,7 @@ export type SidebarContentSectionsPropsParams = {
   renderSubscriptionsSectionContextMenu: SidebarSubscriptionsContextMenuRenderer;
   feedViewportRef: SidebarContentSectionsProps["viewportRef"];
   openSubscriptionsIndex: () => void;
+  hasFetchErrors: boolean;
   handleOpenSettings: () => void;
   selectedAccountId: SidebarContentSectionsProps["addFeedDialog"]["accountId"];
   isAddFeedDialogOpen: boolean;

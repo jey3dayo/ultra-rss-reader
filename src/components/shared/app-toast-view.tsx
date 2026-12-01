@@ -1,14 +1,24 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
-import { CircleAlert, type LucideIcon, TriangleAlert, X } from "lucide-react";
-import { Fragment } from "react";
+import { X } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
-import type { ToastData, ToastSeverity } from "@/lib/ui/toast.types";
-import { segmentToastMessage } from "@/lib/ui/toast-message";
+import type { BrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
+import type { ToastData } from "@/lib/ui/toast.types";
+import { segmentToastMessage, type ToastMessageSentence } from "@/lib/ui/toast-message";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 import { Button } from "../ui/button";
+import {
+  clampProgressWidth,
+  resolveActionDisabled,
+  TOAST_LINK_ACTION_CLASS_NAME,
+  TOAST_PRIMARY_ACTION_CLASS_NAME,
+  TOAST_SEVERITY_ICONS,
+  toastSeverityIconVariants,
+} from "./app-toast-parts";
 import { APP_TOAST_PLACEMENTS, type AppToastPlacement } from "./app-toast-placement";
+import { AppToastRailContent } from "./app-toast-rail-content";
 
 type AppToastViewProps = {
   toastMessage: ToastData;
@@ -18,6 +28,8 @@ type AppToastViewProps = {
   testId?: string;
   ending?: boolean;
   hideClose?: boolean;
+  /** Measured free span of the web preview rail; without it the rail placement falls back to viewport-based bounds. */
+  railBounds?: BrowserRailToastBounds | null;
 };
 
 const UPDATE_TOAST_WIDTH_CLASS_NAME = "w-[min(320px,calc(100vw-2rem))]";
@@ -34,28 +46,52 @@ const toastBorderVariants = cva("", {
   defaultVariants: { severity: "info" },
 });
 
-const toastSeverityIconVariants = cva("mt-[calc((1lh-1rem)/2)] size-4 shrink-0", {
+// The fallback rail bounds clear a full-window rail: leading (inset + 4 buttons) and trailing (inset + 2 buttons).
+const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground", {
   variants: {
-    severity: {
-      info: "",
-      success: "",
-      warning: "text-state-warning-foreground",
-      error: "text-state-danger-foreground",
+    rail: {
+      false: "max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 px-3 py-2 text-sm shadow-elevation-2",
+      true: [
+        "fixed top-1 right-32 max-w-[max(12rem,min(32rem,calc(100vw-25rem)))]",
+        "items-center gap-2 py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
+      ],
     },
   },
 });
 
-const TOAST_SEVERITY_ICONS: Partial<Record<ToastSeverity, LucideIcon>> = {
-  warning: TriangleAlert,
-  error: CircleAlert,
-};
-
-function clampProgressWidth(progress: number) {
-  return Math.min(Math.max(progress, 0), 100);
+function renderSegmentsWithBreaks(segments: string[]): ReactNode[] {
+  let offset = 0;
+  return segments.map((segment, index) => {
+    const startOffset = offset;
+    offset += segment.length;
+    return (
+      <Fragment key={startOffset}>
+        {segment}
+        {index < segments.length - 1 && <wbr />}
+      </Fragment>
+    );
+  });
 }
 
-function resolveActionDisabled(disabled: boolean | (() => boolean) | undefined): boolean {
-  return typeof disabled === "function" ? disabled() : disabled === true;
+// Each sentence of a multi-sentence message is an inline-block, so a line breaks after 「。」 before it breaks
+// inside the next sentence. A single sentence stays unwrapped to keep the text directly in the message element.
+function renderToastMessage(message: string, sentences: ToastMessageSentence[] | null): ReactNode {
+  if (sentences === null) return message;
+  if (sentences.length === 1) {
+    const [sentence] = sentences;
+    return [...renderSegmentsWithBreaks(sentence.segments), sentence.trailingWhitespace];
+  }
+  let offset = 0;
+  return sentences.map((sentence) => {
+    const startOffset = offset;
+    offset += sentence.segments.join("").length + sentence.trailingWhitespace.length;
+    return (
+      <Fragment key={startOffset}>
+        <span className="inline-block max-w-full">{renderSegmentsWithBreaks(sentence.segments)}</span>
+        {sentence.trailingWhitespace}
+      </Fragment>
+    );
+  });
 }
 
 export function AppToastView({
@@ -66,11 +102,10 @@ export function AppToastView({
   testId = "app-toast",
   ending = false,
   hideClose = false,
+  railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
   const { message, progress, actions, variant, severity, coalesce } = toastMessage;
-  const messageSegments = segmentToastMessage(message, i18n.language);
-  let segmentOffset = 0;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
   const showInBrowserRail = position === "fixed" && placement === APP_TOAST_PLACEMENTS.browserRail;
   // A decision toast (primary + trailing dismiss action) uses the form action-pair pattern:
@@ -78,6 +113,18 @@ export function AppToastView({
   const isDecision = (actions?.length ?? 0) >= 2 && variant !== "sync-recovery";
   const showClose = !isDecision && !hideClose;
   const orderedActions = isDecision && actions ? [...actions.slice(1), actions[0]] : (actions ?? []);
+  const contentProps = {
+    message,
+    severity,
+    SeverityIcon,
+    progress,
+    actions: orderedActions,
+    isDecision,
+    showClose,
+    closeLabel: t("close"),
+    onClose,
+    testId,
+  };
 
   return (
     <div
@@ -87,23 +134,53 @@ export function AppToastView({
       data-testid={testId}
       aria-hidden={ending || undefined}
       inert={ending || undefined}
+      style={
+        showInBrowserRail && railBounds
+          ? { right: railBounds.rightInsetPx, maxWidth: railBounds.maxWidthPx }
+          : undefined
+      }
       className={cn(
         MOTION_POPUP_SURFACE_CLASS_NAME,
         position === "fixed" && placement === APP_TOAST_PLACEMENTS.bottomRight && "fixed right-4 bottom-4",
-        showInBrowserRail && "fixed top-1 right-20",
         position === "fixed" && APP_STACKING_CLASS_NAMES.toast,
         position === "static" && "relative",
-        "flex max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 rounded-md border",
+        toastSurfaceVariants({ rail: showInBrowserRail }),
         toastBorderVariants({ severity }),
-        "bg-card px-3 py-2 text-sm text-foreground shadow-elevation-2",
         "[--toast-accent:color-mix(in_srgb,var(--primary)_68%,var(--foreground))]",
         "[--toast-accent-hover:color-mix(in_srgb,var(--primary)_58%,var(--foreground))]",
-        showInBrowserRail &&
-          "max-w-[min(22rem,calc(100vw-12rem))] gap-0 rounded-md px-3 py-0.5 text-xs shadow-elevation-1",
         variant === "update" && UPDATE_TOAST_WIDTH_CLASS_NAME,
         variant === "update" && "gap-3 px-4 py-3",
       )}
     >
+      {showInBrowserRail ? (
+        <AppToastRailContent {...contentProps} />
+      ) : (
+        <AppToastStackedContent
+          {...contentProps}
+          coalesced={coalesce !== undefined}
+          sentences={segmentToastMessage(message, i18n.language)}
+        />
+      )}
+    </div>
+  );
+}
+
+function AppToastStackedContent({
+  message,
+  severity,
+  SeverityIcon,
+  progress,
+  actions,
+  isDecision,
+  showClose,
+  closeLabel,
+  onClose,
+  testId,
+  coalesced,
+  sentences,
+}: Parameters<typeof AppToastRailContent>[0] & { coalesced: boolean; sentences: ToastMessageSentence[] | null }) {
+  return (
+    <>
       <div className={cn("flex items-center", showClose && "min-h-8")}>
         <div className={cn("relative flex min-w-0 flex-1 items-start gap-2 leading-snug", showClose && "pr-8")}>
           {SeverityIcon && (
@@ -117,27 +194,16 @@ export function AppToastView({
             className={cn(
               "min-w-0 flex-1 break-keep whitespace-normal [overflow-wrap:anywhere]",
               // Only a coalesced toast can grow long enough (every kept name is listed) to need a scroll cap.
-              coalesce && "max-h-32 overflow-y-auto",
+              coalesced && "max-h-32 overflow-y-auto",
             )}
           >
-            {messageSegments
-              ? messageSegments.map((segment, index) => {
-                  const startOffset = segmentOffset;
-                  segmentOffset += segment.length;
-                  return (
-                    <Fragment key={startOffset}>
-                      {segment}
-                      {index < messageSegments.length - 1 && <wbr />}
-                    </Fragment>
-                  );
-                })
-              : message}
+            {renderToastMessage(message, sentences)}
           </span>
           {showClose && (
             <Button
               type="button"
               onClick={onClose}
-              aria-label={t("close")}
+              aria-label={closeLabel}
               variant="ghost"
               size="icon-sm"
               className={cn(
@@ -167,11 +233,11 @@ export function AppToastView({
           )}
         </div>
       )}
-      {orderedActions.length > 0 &&
+      {actions.length > 0 &&
         (isDecision ? (
           <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`${testId}-action-pair`}>
-            {orderedActions.map((action, index) => {
-              const isPrimary = index === orderedActions.length - 1;
+            {actions.map((action, index) => {
+              const isPrimary = index === actions.length - 1;
               return (
                 <Button
                   key={action.label}
@@ -183,8 +249,7 @@ export function AppToastView({
                   data-action-role={isPrimary ? "primary" : "secondary"}
                   className={cn(
                     "min-h-8 min-w-16 rounded-md px-3 text-xs font-medium",
-                    isPrimary && "border-transparent bg-[var(--toast-accent)] text-primary-foreground",
-                    isPrimary && "hover:bg-[var(--toast-accent-hover)] hover:text-primary-foreground",
+                    isPrimary && TOAST_PRIMARY_ACTION_CLASS_NAME,
                   )}
                 >
                   {action.label}
@@ -194,7 +259,7 @@ export function AppToastView({
           </div>
         ) : (
           <div className={cn("flex flex-wrap items-center gap-2", SeverityIcon && "pl-6")}>
-            {orderedActions.map((action) => (
+            {actions.map((action) => (
               <Button
                 key={action.label}
                 type="button"
@@ -202,16 +267,13 @@ export function AppToastView({
                 disabled={resolveActionDisabled(action.disabled)}
                 variant="ghost"
                 size="sm"
-                className={cn(
-                  "min-h-8 px-0 py-1 text-xs font-medium",
-                  "text-[color:var(--toast-accent)] hover:text-[color:var(--toast-accent-hover)]",
-                )}
+                className={cn("min-h-8 px-0 py-1", TOAST_LINK_ACTION_CLASS_NAME)}
               >
                 {action.label}
               </Button>
             ))}
           </div>
         ))}
-    </div>
+    </>
   );
 }

@@ -70,6 +70,13 @@ type RunAccountSetupSyncParams = {
   shouldApplyFinalUiAction?: () => boolean;
 };
 
+function resolveAccountDetailLocalFeedSyncFailures(t: TFunction<"settings">) {
+  return {
+    one: (feedTitle: string) => t("account.sync_local_feed_failure_single", { feedTitle }),
+    some: t("account.sync_local_feed_failures"),
+  };
+}
+
 function resolveAccountDetailSyncWarningDetailLine(t: TFunction<"settings">) {
   return (detail: Parameters<typeof getSyncWarningDetailTranslationKey>[0], remainingCount: number) => {
     const { key, params } = getSyncWarningDetailTranslationKey(detail, (labelType, rawValue) =>
@@ -95,7 +102,7 @@ function resolveSetupFailureMessage(t: TFunction<"settings">, syncResult: Awaite
     retryScheduled: () => t("account.sync_completed_with_retry_pending"),
     retryPending: () => t("account.sync_completed_with_retry_pending"),
     warnings: () => t("account.sync_completed_with_warnings"),
-    localFeedSyncFailures: (count) => t("account.sync_local_feed_failures", { count }),
+    localFeedSyncFailures: resolveAccountDetailLocalFeedSyncFailures(t),
     success: t("account.sync_complete"),
     detailLine: resolveAccountDetailSyncWarningDetailLine(t),
   });
@@ -294,7 +301,7 @@ export function useAccountDetailSyncControls({
             retryScheduled: () => t("account.sync_completed_with_retry_pending"),
             retryPending: () => t("account.sync_completed_with_retry_pending"),
             warnings: () => t("account.sync_completed_with_warnings"),
-            localFeedSyncFailures: (count) => t("account.sync_local_feed_failures", { count }),
+            localFeedSyncFailures: resolveAccountDetailLocalFeedSyncFailures(t),
             success: t("account.sync_complete"),
             detailLine: resolveAccountDetailSyncWarningDetailLine(t),
           });

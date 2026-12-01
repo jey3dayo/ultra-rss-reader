@@ -24,6 +24,7 @@ export type SidebarContentSectionsProps = {
   navigation: {
     subscriptionsIndexLabel: string;
     subscriptionsIndexShortLabel: string;
+    formatSubscriptionsIndexFetchErrors: ((label: string) => string) | null;
     settingsLabel: string;
     themeToggleLabel: string;
     onOpenSubscriptionsIndex: () => void;
@@ -128,6 +129,7 @@ export function SidebarContentSections({
       tagSection={tagSection}
       subscriptionsIndexLabel={navigation.subscriptionsIndexLabel}
       subscriptionsIndexShortLabel={navigation.subscriptionsIndexShortLabel}
+      formatSubscriptionsIndexFetchErrors={navigation.formatSubscriptionsIndexFetchErrors}
       settingsLabel={navigation.settingsLabel}
       themeToggleLabel={navigation.themeToggleLabel}
       onOpenSubscriptionsIndex={navigation.onOpenSubscriptionsIndex}

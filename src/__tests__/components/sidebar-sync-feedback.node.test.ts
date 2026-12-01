@@ -62,12 +62,25 @@ describe("sidebar-sync-feedback", () => {
       localFeedSyncFailureAccountId: "local-account",
     };
 
-    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "同期が完了しました。3件のフィードを更新できませんでした",
-    );
+    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe("一部のフィードを更新できませんでした");
   });
 
-  it("keeps other warning feedback and adds the failed feed count", () => {
+  it("names the only failed local feed instead of counting it", async () => {
+    await i18n.changeLanguage("ja");
+    const feedback: SyncFeedback = {
+      kind: "warnings",
+      accounts: "ローカル",
+      detail: null,
+      remainingWarningCount: 0,
+      localFeedSyncFailureCount: 1,
+      localFeedSyncFailureFeedTitle: "テックブログ",
+      localFeedSyncFailureAccountId: "local-account",
+    };
+
+    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe("「テックブログ」を更新できませんでした");
+  });
+
+  it("keeps other warning feedback and adds the uncounted failed feed summary", () => {
     const feedback: SyncFeedback = {
       kind: "warnings",
       accounts: "Local",
@@ -79,7 +92,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: Local 'News' skipped 2 entries during sync Sync completed. Some feeds could not be updated (9).",
+      "Sync completed with warnings for: Local 'News' skipped 2 entries during sync Some feeds could not be updated.",
     );
   });
 

@@ -1,4 +1,5 @@
 import type { FeedDto, LocalFeedSyncStatusDto, RemoteFeedSyncStatusDto } from "@/api/tauri-commands";
+import { getLocalFeedFetchErrorsByFeedId } from "@/lib/subscriptions/local-feed-fetch-errors";
 import { resolveRemoteFeedFetchFailures } from "@/lib/subscriptions/remote-feed-fetch-failure";
 import type { SubscriptionListRow, SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
 
@@ -9,12 +10,7 @@ export function attachLocalFeedFetchErrors(
   isLocalAccount: boolean,
 ): SubscriptionListRow[] {
   if (!isLocalAccount || !statuses) return rows;
-  const feedIds = new Set(feeds.map((feed) => feed.id));
-  const statusesByFeedId = new Map(
-    statuses
-      .filter((status) => feedIds.has(status.feed_id) && status.error_kind !== null)
-      .map((status) => [status.feed_id, status]),
-  );
+  const statusesByFeedId = getLocalFeedFetchErrorsByFeedId(feeds, statuses);
   return rows.map((row) => {
     const fetchError = statusesByFeedId.get(row.feed.id);
     return fetchError ? { ...row, reasonTooltipKey: "fetch_error", fetchError } : row;

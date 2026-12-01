@@ -3,6 +3,7 @@ import { useSidebarAccountSectionProps } from "@/components/reader/hooks/sidebar
 import { useSidebarContentSectionsProps } from "@/components/reader/hooks/sidebar/use-sidebar-content-sections-props";
 import { useSidebarContextMenuRenderers } from "@/components/reader/hooks/sidebar/use-sidebar-context-menu-renderers";
 import { useSidebarFeedSectionController } from "@/components/reader/hooks/sidebar/use-sidebar-feed-section-controller";
+import { useSidebarFetchErrorEntry } from "@/components/reader/hooks/sidebar/use-sidebar-fetch-error-entry";
 import { useSidebarHeaderProps } from "@/components/reader/hooks/sidebar/use-sidebar-header-props";
 import { useSidebarSmartViews } from "@/components/reader/hooks/sidebar/use-sidebar-smart-views";
 import { useSidebarSmartViewsProps } from "@/components/reader/hooks/sidebar/use-sidebar-smart-views-props";
@@ -178,13 +179,20 @@ export function useSidebarControllerSections({
     closeAccountList,
     handleOpenAccountSettings,
   });
+  const subscriptionsEntry = useSidebarFetchErrorEntry({
+    selectedAccountId,
+    accounts,
+    feeds,
+    openSubscriptionsIndex,
+  });
   const contentSectionsProps = useSidebarContentSectionsProps({
     t,
     isFeedsSectionOpen,
     toggleFeedsSection,
     renderSubscriptionsSectionContextMenu,
     feedViewportRef,
-    openSubscriptionsIndex,
+    openSubscriptionsIndex: subscriptionsEntry.openSubscriptionsIndex,
+    hasFetchErrors: subscriptionsEntry.hasFetchErrors,
     handleOpenSettings,
     selectedAccountId,
     isAddFeedDialogOpen,

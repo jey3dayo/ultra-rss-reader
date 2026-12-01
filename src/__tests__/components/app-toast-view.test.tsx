@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { AppToastView } from "@/design-system";
+import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 
 describe("AppToastView", () => {
   it.each([
@@ -137,21 +137,65 @@ describe("AppToastView", () => {
     expect(progressTrack).toHaveClass("h-1.5", "w-full");
   });
 
-  it("adds Japanese word break opportunities while keeping the original accessible message text", () => {
+  it("adds Japanese phrase break opportunities while keeping the original accessible message text", () => {
     const message = "利用可能なアップデートを適用して再起動しています…";
     render(<AppToastView toastMessage={{ message, variant: "update" }} onClose={vi.fn()} position="static" />);
 
     const messageElement = screen.getByText(message);
-    const updateWordNode = Array.from(messageElement.childNodes).find(
-      (node) => node.nodeType === Node.TEXT_NODE && node.textContent === "アップデート",
+    const segmentsAfterBreaks = Array.from(
+      messageElement.querySelectorAll("wbr"),
+      (wbr) => wbr.nextSibling?.textContent,
     );
 
     expect(messageElement.textContent).toBe(message);
-    expect(messageElement.querySelectorAll("wbr").length).toBeGreaterThan(0);
-    expect(updateWordNode).toBeDefined();
-    expect(updateWordNode?.previousSibling?.nodeName).toBe("WBR");
-    expect(updateWordNode?.nextSibling?.nodeName).toBe("WBR");
+    expect(segmentsAfterBreaks.length).toBeGreaterThan(0);
+    expect(segmentsAfterBreaks.some((segment) => /^[\p{Script=Hiragana}…]/u.test(segment ?? ""))).toBe(false);
     expect(messageElement).toHaveClass("min-w-0", "break-keep", "[overflow-wrap:anywhere]");
+  });
+
+  it("wraps each sentence of a multi-sentence message so a line breaks after 。 first", () => {
+    const message = "同期が完了しました。一部のフィードを更新できませんでした";
+    render(<AppToastView toastMessage={{ message }} onClose={vi.fn()} position="static" />);
+
+    const toast = screen.getByTestId("app-toast");
+    const sentences = Array.from(toast.querySelectorAll("span.inline-block"), (span) => span.textContent);
+
+    expect(sentences).toEqual(["同期が完了しました。", "一部のフィードを更新できませんでした"]);
+    expect(toast).toHaveTextContent(message);
+  });
+
+  it("keeps a browser rail toast to one row with its actions beside the truncated message", () => {
+    const message = "「とても長い名前のテクノロジーニュースまとめフィード」を更新できませんでした";
+    const viewDetails = vi.fn();
+    render(
+      <AppToastView
+        toastMessage={{
+          message,
+          severity: "warning",
+          variant: "sync-recovery",
+          persistent: true,
+          progress: 40,
+          actions: [{ label: "詳細を見る", onClick: viewDetails }],
+        }}
+        onClose={vi.fn()}
+        position="fixed"
+        placement={APP_TOAST_PLACEMENTS.browserRail}
+      />,
+    );
+
+    const toast = screen.getByTestId("app-toast");
+    const messageElement = screen.getByText(message);
+    const action = screen.getByRole("button", { name: "詳細を見る" });
+    const close = screen.getByRole("button", { name: "Close" });
+
+    expect(toast).toHaveClass("fixed", "top-1", "right-32", "items-center");
+    expect(toast).not.toHaveClass("flex-col");
+    expect(messageElement).toHaveClass("truncate");
+    expect(messageElement).toHaveAttribute("title", message);
+    expect(messageElement.parentElement).toBe(toast);
+    expect(action.parentElement?.parentElement).toBe(toast);
+    expect(close.parentElement).toBe(toast);
+    expect(toast.querySelector(".absolute.bottom-0.h-0\\.5")).toBeInTheDocument();
   });
 
   it("focuses the progress dismiss button with Tab and dismisses with Enter, Space, or pointer without canceling", async () => {

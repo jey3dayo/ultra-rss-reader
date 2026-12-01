@@ -427,7 +427,7 @@ describe("useAccountDetailSyncControls", () => {
     const toast = useUiStore.getState().toastMessage;
     expect(result.current.syncSectionErrorMessage).toBe(toast?.message);
     expect(toast).toMatchObject({
-      message: "Sync completed. Some feeds could not be updated (1).",
+      message: "'News' could not be updated.",
       actions: [{ label: "View details" }],
       severity: "warning",
     });
