@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type ArticleListRowBatchHandler, createArticleListRowMeasurer } from "../../article-list-row-measurer";
 import { computeScrollAnchorCorrection, supportsScrollAnchoring } from "../../article-list-scroll-anchor";
 import {
@@ -102,6 +102,7 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
           estimates,
           updates,
           scrollTop: scrollElement.scrollTop,
+          viewportHeight: scrollElement.clientHeight,
           maxScrollTop: scrollElement.scrollHeight - scrollElement.clientHeight,
         });
         if (correction !== 0) {
@@ -118,7 +119,7 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
     [isWindowed, model, scrollElementRef, sizes, estimates, updateRange],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     measurer.setBatchHandler(batchHandler);
     return () => measurer.setBatchHandler(null);
   }, [measurer, batchHandler]);
@@ -136,6 +137,13 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
       }),
     [model, isWindowed, range, sizes, estimates, focusedArticleId],
   );
+
+  // Rows are measured in the commit that renders them, so no other code reads a layout the scroll correction has not caught up with.
+  useLayoutEffect(() => {
+    if (isWindowed) {
+      measurer.measureNow();
+    }
+  });
 
   return { segments, isWindowed, itemCount: model.itemCount, measure: measurer.register };
 }

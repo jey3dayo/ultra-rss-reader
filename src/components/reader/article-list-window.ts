@@ -258,7 +258,7 @@ export function buildArticleListWindowLayout({
       flushHiddenGroups();
       segments.push({
         kind: "group",
-        key: group.id,
+        key: `group:${group.id}`,
         groupIndex,
         headerMeasureKey: group.showLabel ? headerRowKey(group.id) : null,
         entries: buildGroupEntries(model, groupIndex, firstOrdinal, rendered, sizes, estimates),

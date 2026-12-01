@@ -273,6 +273,27 @@ describe("ArticleGroupsView", () => {
     expect(screen.getByRole("option", { name: rowBelowEstimatedWindow })).toBeInTheDocument();
   });
 
+  it("measures rows in the commit that renders them, without waiting for the resize observer", () => {
+    const measuredHeight = ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX / 8;
+    const getBoundingClientRect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 0, measuredHeight));
+    try {
+      const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+      render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
+      const scrollElement = screen.getByTestId("scroll-element");
+      const scrollTop = 20 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+
+      scrollElement.scrollTop = scrollTop;
+      fireEvent.scroll(scrollElement);
+
+      const rowAtScrollTop = new RegExp(`Long article ${scrollTop / measuredHeight}\\b`);
+      expect(screen.getByRole("option", { name: rowAtScrollTop })).toBeInTheDocument();
+    } finally {
+      getBoundingClientRect.mockRestore();
+    }
+  });
+
   it("renders every row without set-size attributes when the list is at or below the window threshold", () => {
     render(<WindowedGroupsView groups={makeLongGroups(ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT, 150)} />);
 

@@ -174,10 +174,25 @@ describe("scroll anchor correction", () => {
         { key: articleRowKey("g0-9"), size: 500 },
       ],
       scrollTop: 400,
+      viewportHeight: 300,
       maxScrollTop: 5_000,
     });
 
     expect(correction).toBe(90 - 80 + (60 - estimates.item));
+  });
+
+  it("keeps a selected row in view in place when rows between the viewport top and it change size", () => {
+    const updates = [
+      { key: articleRowKey("g0-5"), size: 160 },
+      { key: articleRowKey("g0-7"), size: 500 },
+    ];
+    const input = { sizes: new Map<string, number>(), estimates, updates, scrollTop: 400, maxScrollTop: 5_000 };
+    const selectedInView = createArticleListWindowModel(makeGroups([10], "g0-6"));
+
+    expect(computeScrollAnchorCorrection({ ...input, model: selectedInView, viewportHeight: 300 })).toBe(
+      160 - estimates.item,
+    );
+    expect(computeScrollAnchorCorrection({ ...input, model: selectedInView, viewportHeight: 100 })).toBe(0);
   });
 
   it("leaves the viewport at the end of the list when rows above it shrink", () => {
@@ -188,6 +203,7 @@ describe("scroll anchor correction", () => {
       estimates,
       updates: [{ key: articleRowKey("g0-3"), size: 60 }],
       scrollTop: 420,
+      viewportHeight: 300,
     };
 
     expect(computeScrollAnchorCorrection({ ...input, maxScrollTop: 420 })).toBe(0);

@@ -17,6 +17,7 @@ export function computeScrollAnchorCorrection({
   estimates,
   updates,
   scrollTop,
+  viewportHeight,
   maxScrollTop,
 }: {
   model: ArticleListWindowModel;
@@ -24,13 +25,18 @@ export function computeScrollAnchorCorrection({
   estimates: ArticleListRowEstimates;
   updates: readonly ArticleListRowSizeUpdate[];
   scrollTop: number;
+  viewportHeight: number;
   maxScrollTop: number;
 }): number {
   const { starts } = computeArticleListRowStarts(model.rows, sizes, estimates);
+  // A selected row in view is what keyboard navigation just scrolled to, so it stays put instead of the viewport top.
+  const selectedStart = model.selectedOrdinal === -1 ? -1 : starts[model.itemRowIndices[model.selectedOrdinal]];
+  const anchorStart =
+    selectedStart >= scrollTop && selectedStart < scrollTop + viewportHeight ? selectedStart : scrollTop;
   let correction = 0;
   for (const update of updates) {
     const rowIndex = model.rowIndexByKey.get(update.key);
-    if (rowIndex !== undefined && starts[rowIndex] < scrollTop) {
+    if (rowIndex !== undefined && starts[rowIndex] < anchorStart) {
       correction += update.size - sizeOfKey(update.key, sizes, estimates);
     }
   }

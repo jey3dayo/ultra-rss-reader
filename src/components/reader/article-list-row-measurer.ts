@@ -10,6 +10,8 @@ type ArticleListRowMeasurer = {
   sizes: Map<string, number>;
   register: (key: string, element: Element | null) => void;
   setBatchHandler: (handler: ArticleListRowBatchHandler | null) => void;
+  /** Reads the registered rows synchronously instead of waiting for the observer. */
+  measureNow: () => void;
   connect: () => () => void;
 };
 
@@ -20,12 +22,11 @@ export function createArticleListRowMeasurer(): ArticleListRowMeasurer {
   let observer: ResizeObserver | null = null;
   let batchHandler: ArticleListRowBatchHandler | null = null;
 
-  const handleEntries = (entries: ResizeObserverEntry[]) => {
+  const applyMeasurements = (measurements: readonly { element: Element; size: number }[]) => {
     const updates: ArticleListRowSizeUpdate[] = [];
-    for (const entry of entries) {
-      const key = keysByElement.get(entry.target);
-      const size = entry.contentRect.height;
-      if (key !== undefined && entry.target.isConnected && size > 0 && sizes.get(key) !== size) {
+    for (const { element, size } of measurements) {
+      const key = keysByElement.get(element);
+      if (key !== undefined && element.isConnected && size > 0 && sizes.get(key) !== size) {
         updates.push({ key, size });
       }
     }
@@ -37,6 +38,16 @@ export function createArticleListRowMeasurer(): ArticleListRowMeasurer {
       sizes.set(update.key, update.size);
     }
     batchHandler?.afterApply();
+  };
+
+  const handleEntries = (entries: ResizeObserverEntry[]) => {
+    applyMeasurements(entries.map((entry) => ({ element: entry.target, size: entry.contentRect.height })));
+  };
+
+  const measureNow = () => {
+    applyMeasurements(
+      [...keysByElement.keys()].map((element) => ({ element, size: element.getBoundingClientRect().height })),
+    );
   };
 
   const register = (key: string, element: Element | null) => {
@@ -76,6 +87,7 @@ export function createArticleListRowMeasurer(): ArticleListRowMeasurer {
     setBatchHandler: (handler) => {
       batchHandler = handler;
     },
+    measureNow,
     connect,
   };
 }
