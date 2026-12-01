@@ -1,10 +1,15 @@
 import type { ArticleListRowSizeUpdate } from "./article-list-window";
 
+export type ArticleListRowBatchHandler = {
+  /** Runs before `sizes` takes the batch, so it can compare against the old sizes. */
+  beforeApply: (updates: ArticleListRowSizeUpdate[]) => void;
+  afterApply: () => void;
+};
+
 type ArticleListRowMeasurer = {
   sizes: Map<string, number>;
   register: (key: string, element: Element | null) => void;
-  /** Receives each batch before `sizes` is updated with it, so the handler can compare against the old sizes. */
-  setBatchHandler: (handler: ((updates: ArticleListRowSizeUpdate[]) => void) | null) => void;
+  setBatchHandler: (handler: ArticleListRowBatchHandler | null) => void;
   connect: () => () => void;
 };
 
@@ -13,7 +18,7 @@ export function createArticleListRowMeasurer(): ArticleListRowMeasurer {
   const elementsByKey = new Map<string, Element>();
   const keysByElement = new Map<Element, string>();
   let observer: ResizeObserver | null = null;
-  let batchHandler: ((updates: ArticleListRowSizeUpdate[]) => void) | null = null;
+  let batchHandler: ArticleListRowBatchHandler | null = null;
 
   const handleEntries = (entries: ResizeObserverEntry[]) => {
     const updates: ArticleListRowSizeUpdate[] = [];
@@ -27,10 +32,11 @@ export function createArticleListRowMeasurer(): ArticleListRowMeasurer {
     if (updates.length === 0) {
       return;
     }
-    batchHandler?.(updates);
+    batchHandler?.beforeApply(updates);
     for (const update of updates) {
       sizes.set(update.key, update.size);
     }
+    batchHandler?.afterApply();
   };
 
   const register = (key: string, element: Element | null) => {

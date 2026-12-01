@@ -174,9 +174,24 @@ describe("scroll anchor correction", () => {
         { key: articleRowKey("g0-9"), size: 500 },
       ],
       scrollTop: 400,
+      maxScrollTop: 5_000,
     });
 
     expect(correction).toBe(90 - 80 + (60 - estimates.item));
+  });
+
+  it("leaves the viewport at the end of the list when rows above it shrink", () => {
+    const model = createArticleListWindowModel(makeGroups([10]));
+    const input = {
+      model,
+      sizes: new Map<string, number>(),
+      estimates,
+      updates: [{ key: articleRowKey("g0-3"), size: 60 }],
+      scrollTop: 420,
+    };
+
+    expect(computeScrollAnchorCorrection({ ...input, maxScrollTop: 420 })).toBe(0);
+    expect(computeScrollAnchorCorrection({ ...input, maxScrollTop: 5_000 })).toBe(60 - estimates.item);
   });
 });
 

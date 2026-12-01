@@ -17,12 +17,14 @@ export function computeScrollAnchorCorrection({
   estimates,
   updates,
   scrollTop,
+  maxScrollTop,
 }: {
   model: ArticleListWindowModel;
   sizes: ArticleListRowSizes;
   estimates: ArticleListRowEstimates;
   updates: readonly ArticleListRowSizeUpdate[];
   scrollTop: number;
+  maxScrollTop: number;
 }): number {
   const { starts } = computeArticleListRowStarts(model.rows, sizes, estimates);
   let correction = 0;
@@ -32,5 +34,6 @@ export function computeScrollAnchorCorrection({
       correction += update.size - sizeOfKey(update.key, sizes, estimates);
     }
   }
-  return correction;
+  // Rows shrinking at the end of the list already made the browser clamp scrollTop; correcting again would leave the end.
+  return correction < 0 && scrollTop >= maxScrollTop - 1 ? 0 : correction;
 }

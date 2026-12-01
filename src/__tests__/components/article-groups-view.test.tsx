@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { sampleArticles } from "@tests/helpers/fixtures";
+import { getTestResizeObservers } from "@tests/setup";
 import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ArticleGroupsView, type ArticleGroupsViewGroup } from "@/components/reader/article-groups-view";
@@ -42,6 +43,27 @@ function WindowedGroupsView({ groups }: { groups: ArticleGroupsViewGroup[] }) {
       />
     </div>
   );
+}
+
+function reportRowHeights(options: HTMLElement[], height: number) {
+  const entries = options.flatMap((option) =>
+    option.parentElement
+      ? [
+          {
+            target: option.parentElement,
+            contentRect: new DOMRectReadOnly(0, 0, 0, height),
+            borderBoxSize: [],
+            contentBoxSize: [],
+            devicePixelContentBoxSize: [],
+          },
+        ]
+      : [],
+  );
+  act(() => {
+    for (const observer of getTestResizeObservers()) {
+      observer.flush(entries);
+    }
+  });
 }
 
 describe("ArticleGroupsView", () => {
@@ -230,6 +252,25 @@ describe("ArticleGroupsView", () => {
     expect(screen.getByRole("option", { name: lastRow })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Long article 0\b/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Long article 20\b/ })).not.toBeInTheDocument();
+  });
+
+  it("fills the viewport without a scroll event when rendered rows measure shorter than estimated", () => {
+    const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+    render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
+    const scrollElement = screen.getByTestId("scroll-element");
+    const firstRow = screen.getByRole("option", { name: /Long article 0\b/ });
+    reportRowHeights(screen.getAllByRole("option"), ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX);
+    scrollElement.scrollTop = 20 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    fireEvent.scroll(scrollElement);
+    const rowBelowEstimatedWindow = /Long article 45\b/;
+    expect(screen.queryByRole("option", { name: rowBelowEstimatedWindow })).not.toBeInTheDocument();
+
+    reportRowHeights(
+      screen.getAllByRole("option").filter((option) => option !== firstRow),
+      ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX / 8,
+    );
+
+    expect(screen.getByRole("option", { name: rowBelowEstimatedWindow })).toBeInTheDocument();
   });
 
   it("renders every row without set-size attributes when the list is at or below the window threshold", () => {

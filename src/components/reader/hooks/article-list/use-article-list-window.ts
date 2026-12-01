@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createArticleListRowMeasurer } from "../../article-list-row-measurer";
+import { type ArticleListRowBatchHandler, createArticleListRowMeasurer } from "../../article-list-row-measurer";
 import { computeScrollAnchorCorrection, supportsScrollAnchoring } from "../../article-list-scroll-anchor";
 import {
   ARTICLE_LIST_HEADER_ESTIMATE_HEIGHT_PX,
@@ -81,38 +81,47 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
     };
   }, [isWindowed, scrollElementRef, updateRange]);
 
-  const handleBatch = useCallback(
-    (updates: ArticleListRowSizeUpdate[]) => {
-      if (!isEstimateLockedRef.current) {
-        const average = averageArticleRowSize(updates);
-        if (average !== null) {
-          isEstimateLockedRef.current = true;
-          setItemEstimate(average);
+  const batchHandler = useMemo<ArticleListRowBatchHandler>(
+    () => ({
+      beforeApply: (updates: ArticleListRowSizeUpdate[]) => {
+        if (!isEstimateLockedRef.current) {
+          const average = averageArticleRowSize(updates);
+          if (average !== null) {
+            isEstimateLockedRef.current = true;
+            setItemEstimate(average);
+          }
         }
-      }
 
-      const scrollElement = scrollElementRef?.current;
-      if (!isWindowed || !scrollElement || supportsScrollAnchoring()) {
-        return;
-      }
-      const correction = computeScrollAnchorCorrection({
-        model,
-        sizes,
-        estimates,
-        updates,
-        scrollTop: scrollElement.scrollTop,
-      });
-      if (correction !== 0) {
-        scrollElement.scrollTop += correction;
-      }
-    },
-    [isWindowed, model, scrollElementRef, sizes, estimates],
+        const scrollElement = scrollElementRef?.current;
+        if (!isWindowed || !scrollElement || supportsScrollAnchoring()) {
+          return;
+        }
+        const correction = computeScrollAnchorCorrection({
+          model,
+          sizes,
+          estimates,
+          updates,
+          scrollTop: scrollElement.scrollTop,
+          maxScrollTop: scrollElement.scrollHeight - scrollElement.clientHeight,
+        });
+        if (correction !== 0) {
+          scrollElement.scrollTop += correction;
+        }
+      },
+      // Measured rows can be shorter than estimated, which leaves the viewport short of rows with no scroll event to follow.
+      afterApply: () => {
+        if (isWindowed) {
+          updateRange();
+        }
+      },
+    }),
+    [isWindowed, model, scrollElementRef, sizes, estimates, updateRange],
   );
 
   useEffect(() => {
-    measurer.setBatchHandler(handleBatch);
+    measurer.setBatchHandler(batchHandler);
     return () => measurer.setBatchHandler(null);
-  }, [measurer, handleBatch]);
+  }, [measurer, batchHandler]);
 
   useEffect(() => (hasScrollElement ? measurer.connect() : undefined), [measurer, hasScrollElement]);
 
