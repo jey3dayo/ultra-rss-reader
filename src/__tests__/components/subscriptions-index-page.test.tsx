@@ -799,7 +799,8 @@ describe("SubscriptionsIndexPage", () => {
     const detailScrollRegion = within(detailPane).getByTestId("subscriptions-detail-scroll-region");
     expect(detailScrollRegion).not.toHaveClass("pr-2");
     expect(detailScrollRegion).toHaveClass("lg:min-h-0");
-    expect(detailScrollRegion).toHaveClass("lg:flex-1");
+    // Growing to fill the pane would push the action rail away from short content.
+    expect(detailScrollRegion).not.toHaveClass("lg:flex-1");
     expect(detailScrollRegion).toHaveClass("lg:overflow-y-auto");
   });
 
