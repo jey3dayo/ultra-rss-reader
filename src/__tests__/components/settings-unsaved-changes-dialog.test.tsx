@@ -64,6 +64,7 @@ describe("SettingsUnsavedChangesDialog", () => {
     const dialog = screen.getByRole("dialog", { name: labels.title });
     const buttons = within(dialog).getAllByRole("button");
 
+    expect(buttons[0]).toHaveClass("min-h-11", "border-border-strong", "bg-surface-1");
     expect(buttons.map((button) => button.textContent)).toEqual([
       labels.cancelLabel,
       labels.discardLabel,

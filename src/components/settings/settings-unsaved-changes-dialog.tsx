@@ -77,10 +77,10 @@ export function SettingsUnsavedChangesDialog({
           </DialogHeader>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={onCancel}
               disabled={saving}
-              className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 text-foreground-soft [overflow-wrap:anywhere]"
+              className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]"
             >
               <span className="min-w-0">{cancelLabel}</span>
             </Button>
