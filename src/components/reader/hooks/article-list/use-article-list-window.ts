@@ -8,6 +8,7 @@ import {
   type ArticleListRowEstimates,
   type ArticleListRowSizeUpdate,
   type ArticleListWindowGroup,
+  type ArticleListWindowModel,
   type ArticleListWindowRange,
   averageArticleRowSize,
   buildArticleListWindowLayout,
@@ -18,6 +19,7 @@ import {
 import { useArticleListFocusedRow } from "./use-article-list-focused-row";
 
 const ALL_ROWS_RANGE: ArticleListWindowRange = { start: 0, end: Number.POSITIVE_INFINITY };
+const END_TOLERANCE_PX = 1;
 
 function initialViewportHeight(): number {
   return typeof window === "undefined" ? 0 : window.innerHeight;
@@ -50,6 +52,7 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
   );
   const focusedArticleId = useArticleListFocusedRow(scrollElementRef);
   const hasScrollElement = scrollElementRef !== undefined;
+  const modelSeenAtEndRef = useRef<ArticleListWindowModel | null>(null);
 
   const updateRange = useCallback(() => {
     const scrollElement = scrollElementRef?.current;
@@ -62,6 +65,9 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
       viewportHeight: scrollElement.clientHeight,
     });
     setRange((current) => (current.start === next.start && current.end === next.end ? current : next));
+    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
+    const isAtEnd = maxScrollTop > END_TOLERANCE_PX && scrollElement.scrollTop >= maxScrollTop - END_TOLERANCE_PX;
+    modelSeenAtEndRef.current = isAtEnd ? model : null;
   }, [model, scrollElementRef, sizes, estimates]);
 
   // An ancestor's DOM ref is not attached yet when a descendant's layout effect first runs.
@@ -93,7 +99,15 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
         }
 
         const scrollElement = scrollElementRef?.current;
-        if (!isWindowed || !scrollElement || supportsScrollAnchoring()) {
+        if (!isWindowed || !scrollElement) {
+          return;
+        }
+        // Rows measured at the end move the end, so a viewport seen there follows it. Rows added since then must not pull it along.
+        if (modelSeenAtEndRef.current === model) {
+          scrollElement.scrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
+          return;
+        }
+        if (supportsScrollAnchoring()) {
           return;
         }
         const correction = computeScrollAnchorCorrection({

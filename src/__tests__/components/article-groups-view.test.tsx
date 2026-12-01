@@ -59,9 +59,15 @@ function reportRowHeights(options: HTMLElement[], height: number) {
         ]
       : [],
   );
+  const observesRows = (observe: () => void) => {
+    const calls: readonly unknown[][] = vi.mocked(observe).mock.calls;
+    return calls.some(([target]) => target === entries[0]?.target);
+  };
   act(() => {
     for (const observer of getTestResizeObservers()) {
-      observer.flush(entries);
+      if (observesRows(observer.observe)) {
+        observer.flush(entries);
+      }
     }
   });
 }
@@ -292,6 +298,37 @@ describe("ArticleGroupsView", () => {
     } finally {
       getBoundingClientRect.mockRestore();
     }
+  });
+
+  it("stays at the end when rows rendered there measure taller, but does not follow rows appended afterwards", () => {
+    const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+    const viewportHeight = 6 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    const { rerender } = render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
+    const scrollElement = screen.getByTestId("scroll-element");
+    const layOut = (scrollHeight: number) => {
+      Object.defineProperty(scrollElement, "scrollHeight", { configurable: true, value: scrollHeight });
+      Object.defineProperty(scrollElement, "clientHeight", { configurable: true, value: viewportHeight });
+    };
+    const firstRow = screen.getByRole("option", { name: /Long article 0\b/ });
+    const rowsExceptFirst = () => screen.getAllByRole("option").filter((option) => option !== firstRow);
+    reportRowHeights(screen.getAllByRole("option"), ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX);
+    const estimatedHeight = itemCount * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    layOut(estimatedHeight);
+    scrollElement.scrollTop = estimatedHeight - viewportHeight;
+    fireEvent.scroll(scrollElement);
+
+    const measuredHeight = estimatedHeight + 40 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    layOut(measuredHeight);
+    reportRowHeights(rowsExceptFirst(), 2 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX);
+
+    expect(scrollElement.scrollTop).toBe(measuredHeight - viewportHeight);
+
+    const appendedHeight = measuredHeight + 50 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    layOut(appendedHeight);
+    rerender(<WindowedGroupsView groups={makeLongGroups(itemCount + 50, -1)} />);
+    reportRowHeights(rowsExceptFirst(), 3 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX);
+
+    expect(scrollElement.scrollTop).toBeLessThan(appendedHeight - viewportHeight);
   });
 
   it("renders every row without set-size attributes when the list is at or below the window threshold", () => {
