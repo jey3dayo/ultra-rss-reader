@@ -19,6 +19,6 @@ jobs:
     timeout-minutes: 5
     steps:
       # Source of truth: .github/labeler.yml owns area and release-category labels.
-      - uses: actions/labeler@v6.2.0
+      - uses: actions/labeler@v7.0.0
         with:
           configuration-path: .github/labeler.yml
