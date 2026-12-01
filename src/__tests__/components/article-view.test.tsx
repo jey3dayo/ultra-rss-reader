@@ -3249,7 +3249,7 @@ describe("ArticleView", () => {
     const shareButton = (await screen.findAllByRole("button", { name: "Share" }))[0];
     expect(shareButton).toBeInTheDocument();
     expect(shareButton).toBeEnabled();
-    expect(shareButton).toHaveClass("size-11", "rounded-md", "text-foreground-soft");
+    expect(shareButton).toHaveClass("size-8", "touch:size-11", "rounded-md", "text-foreground-soft");
     expect(shareButton).not.toHaveClass("md:size-8");
   });
 

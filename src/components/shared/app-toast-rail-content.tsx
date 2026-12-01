@@ -1,10 +1,12 @@
 import { cva } from "class-variance-authority";
+import { cn } from "cn";
 import { type LucideIcon, X } from "lucide-react";
 import type { ToastAction, ToastSeverity } from "@/lib/ui/toast.types";
 import { Button } from "../ui/button";
 import {
   clampProgressWidth,
   resolveActionDisabled,
+  TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME,
   TOAST_LINK_ACTION_CLASS_NAME,
   TOAST_PRIMARY_ACTION_CLASS_NAME,
   toastSeverityIconVariants,
@@ -102,8 +104,11 @@ export function AppToastRailContent({
           onClick={onClose}
           aria-label={closeLabel}
           variant="ghost"
-          size="icon-sm"
-          className="size-8 shrink-0 text-foreground-soft hover:text-foreground"
+          size="icon"
+          className={cn(
+            "relative shrink-0 text-foreground-soft hover:text-foreground",
+            TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME,
+          )}
         >
           <X aria-hidden="true" viewBox="2 2 20 20" strokeWidth={1.5} className="size-3.5" />
         </Button>

@@ -509,7 +509,7 @@ describe("ArticleToolbarView", () => {
       expect(visibleLabel).toHaveClass("min-w-0", "max-w-14", "truncate", "sm:max-w-16");
     }
 
-    expect(screen.getByRole("button", { name: "その他の記事操作" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "その他の記事操作" })).toHaveClass("size-8", "touch:size-11");
     expect(screen.getByRole("button", { name: "その他の記事操作" })).not.toHaveClass("md:size-8");
   });
 

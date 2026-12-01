@@ -5,7 +5,7 @@ import { AppTooltip } from "@/components/ui/tooltip";
 import { ghostUtilityActionInteractionClassName } from "./icon-toolbar-control-styles";
 
 const sidebarFooterActionButtonClassName = cn(
-  "motion-interactive-surface inline-flex h-11 shrink-0 items-center justify-center rounded-md border-0 text-[var(--sidebar-foreground-muted-strong)] outline-none select-none transition-none",
+  "motion-interactive-surface inline-flex h-8 shrink-0 touch:h-11 items-center justify-center rounded-md border-0 text-[var(--sidebar-foreground-muted-strong)] outline-none select-none transition-none",
   "hover:text-[var(--sidebar-selection-foreground)]",
   "focus-visible:border-[var(--sidebar-divider-strong)] focus-visible:ring-0",
   "disabled:pointer-events-none disabled:opacity-100 disabled:text-[var(--sidebar-foreground-muted-strong)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

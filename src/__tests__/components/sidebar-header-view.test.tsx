@@ -39,9 +39,19 @@ describe("SidebarHeaderView", () => {
     expect(container.firstElementChild).toHaveClass("border-b");
     expect(container.firstElementChild).not.toHaveAttribute("data-tauri-drag-region");
     expect(container.querySelector("[data-tauri-drag-region]")).not.toBeNull();
-    expect(screen.getByLabelText("Sync feeds")).toHaveClass("text-foreground-soft", "hover:bg-transparent", "size-11");
+    expect(screen.getByLabelText("Sync feeds")).toHaveClass(
+      "text-foreground-soft",
+      "hover:bg-transparent",
+      "size-8",
+      "touch:size-11",
+    );
     expect(screen.getByLabelText("Sync feeds")).not.toHaveClass("md:size-8");
-    expect(screen.getByLabelText("Add feed")).toHaveClass("text-foreground-soft", "hover:bg-transparent", "size-11");
+    expect(screen.getByLabelText("Add feed")).toHaveClass(
+      "text-foreground-soft",
+      "hover:bg-transparent",
+      "size-8",
+      "touch:size-11",
+    );
     expect(screen.getByLabelText("Add feed")).not.toHaveClass("md:size-8");
 
     await user.click(screen.getByLabelText("Sync feeds"));
@@ -55,9 +65,9 @@ describe("SidebarHeaderView", () => {
     render(<SidebarHeaderView {...defaultProps} displayState={{ ...defaultProps.displayState, layout: "mobile" }} />);
 
     expect(screen.getByRole("button", { name: "Sync feeds" })).toHaveTextContent("Sync");
-    expect(screen.getByRole("button", { name: "Sync feeds" })).toHaveClass("size-11", "rounded-md");
+    expect(screen.getByRole("button", { name: "Sync feeds" })).toHaveClass("size-8", "touch:size-11", "rounded-md");
     expect(screen.getByRole("button", { name: "Add feed" })).toHaveTextContent("Add");
-    expect(screen.getByRole("button", { name: "Add feed" })).toHaveClass("size-11", "rounded-md");
+    expect(screen.getByRole("button", { name: "Add feed" })).toHaveClass("size-8", "touch:size-11", "rounded-md");
   });
 
   it("reserves left space when the controller requests desktop overlay padding", () => {

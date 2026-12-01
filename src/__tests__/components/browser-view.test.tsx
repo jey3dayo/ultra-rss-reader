@@ -972,13 +972,13 @@ describe("BrowserView", () => {
     });
     expect(
       within(chrome).getByRole("button", { name: "Close Web Preview" }).closest("[data-overlay-shell='action']"),
-    ).toHaveClass("size-11");
+    ).toHaveClass("size-8", "touch:size-11");
     expect(
       within(chrome).getByRole("button", { name: "Close Web Preview" }).closest("[data-overlay-shell='action']"),
     ).not.toHaveClass("md:size-10");
     expect(
       screen.getByRole("button", { name: /open in external browser/i }).closest("[data-overlay-shell='action']"),
-    ).toHaveClass("size-11");
+    ).toHaveClass("size-8", "touch:size-11");
     expect(
       screen.getByRole("button", { name: /open in external browser/i }).closest("[data-overlay-shell='action']"),
     ).not.toHaveClass("md:size-10");
@@ -1245,7 +1245,7 @@ describe("BrowserView", () => {
     expect(stage).toHaveClass("rounded-none");
     expect(screen.getByTestId("browser-overlay-top-rail")).toBeInTheDocument();
     expect(closeButton).toBeInTheDocument();
-    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(externalButton).toBeInTheDocument();
   });
 

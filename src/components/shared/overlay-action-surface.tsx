@@ -1,12 +1,13 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { HTMLAttributes } from "react";
+import { iconControlSizeVariants } from "@/components/ui/button-variants";
 import { ghostUtilityActionInteractionClassName } from "./icon-toolbar-control-styles";
 
 const overlayActionSurfaceVariants = cva("motion-pressable-surface pointer-events-auto rounded-lg text-foreground", {
   variants: {
     compact: {
-      true: "size-11",
+      true: iconControlSizeVariants(),
       false: "h-8 px-3 text-[0.78rem] font-medium tracking-[0.02em]",
     },
     variant: {

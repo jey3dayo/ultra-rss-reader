@@ -23,6 +23,10 @@ export const TOAST_SEVERITY_ICONS: Partial<Record<ToastSeverity, LucideIcon>> = 
   error: CircleAlert,
 };
 
+// Toast layout is built around the visible close box, so touch widens only the hit area around it.
+export const TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME =
+  "touch:size-8 touch:after:absolute touch:after:-inset-[calc((--spacing(11)-100%)/2)]";
+
 export const TOAST_LINK_ACTION_CLASS_NAME =
   "text-xs font-medium text-[color:var(--toast-accent)] hover:text-[color:var(--toast-accent-hover)]";
 

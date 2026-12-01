@@ -158,7 +158,8 @@ describe("SidebarFooterActions", () => {
     const button = screen.getByRole("button", { name: "Manage Subscriptions" });
 
     expect(button).toHaveClass(
-      "h-11",
+      "h-8",
+      "touch:h-11",
       "rounded-md",
       "border-0",
       "bg-transparent",

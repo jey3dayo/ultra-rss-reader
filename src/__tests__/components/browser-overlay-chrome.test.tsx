@@ -276,16 +276,16 @@ describe("BrowserOverlayChrome", () => {
     });
 
     expect(getLeadingButtonLabels()).toEqual(["Close Web Preview", "Web back", "Web forward", "Reload page"]);
-    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(closeButton.closest("[data-overlay-shell='action']")).not.toHaveClass("md:size-10");
     expect(closeButton.querySelector(".lucide-x")).toHaveClass("size-5");
-    expect(backButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(backButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(backButton.closest("[data-overlay-shell='action']")).not.toHaveClass("md:size-10");
     expect(backButton.querySelector(".lucide-chevron-left")).toHaveClass("size-5");
-    expect(forwardButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(forwardButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(forwardButton.closest("[data-overlay-shell='action']")).not.toHaveClass("md:size-10");
     expect(forwardButton.querySelector(".lucide-chevron-right")).toHaveClass("size-5");
-    expect(reloadButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(reloadButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(reloadButton.closest("[data-overlay-shell='action']")).not.toHaveClass("md:size-10");
     expect(reloadButton.querySelector(".lucide-rotate-cw")).toHaveClass("size-5");
     expect(backButton.querySelector(".lucide-chevron-left")).not.toBeNull();
@@ -430,8 +430,8 @@ describe("BrowserOverlayChrome", () => {
       name: /open in external browser/i,
     });
 
-    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
-    expect(externalButton.closest("[data-overlay-shell='action']")).toHaveClass("size-11");
+    expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
+    expect(externalButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
   });
 
   it("keeps custom toolbar actions inside the shared chrome shell action lane", async () => {

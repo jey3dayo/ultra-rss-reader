@@ -1,5 +1,6 @@
+import { cn } from "cn";
 import { Moon, Rss, Settings, Sun } from "lucide-react";
-import { SidebarFooterActionButton, TooltipProvider } from "@/design-system";
+import { iconControlSizeVariants, SidebarFooterActionButton, TooltipProvider } from "@/design-system";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 
@@ -26,7 +27,7 @@ export function SidebarFooterActions({
   const theme = usePreferencesStore((state) => resolvePreferenceValue(state.prefs, "theme"));
   const setPref = usePreferencesStore((state) => state.setPref);
   const isDarkTheme = theme === "dark";
-  const iconButtonClassName = "size-11 px-0";
+  const iconButtonClassName = cn(iconControlSizeVariants(), "px-0");
   const subscriptionsButtonClassName =
     "mr-auto min-w-0 max-w-[calc(100%-4.5rem)] justify-start gap-1.5 px-2 text-[0.86rem] font-medium";
   const subscriptionsLabel =
