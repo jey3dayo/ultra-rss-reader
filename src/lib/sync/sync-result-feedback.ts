@@ -33,6 +33,7 @@ export type SyncFeedback = (
   | { kind: "success" }
 ) & {
   localFeedSyncFailureCount?: number;
+  localFeedSyncFailureFeedTitle?: string;
   localFeedSyncFailureAccountId?: string;
   otherWarningCount?: number;
   requiresAccountSettings?: true;
@@ -45,7 +46,8 @@ type SyncFeedbackMessages = {
   retryScheduled: (accounts: string, retryAt?: string, retryInSeconds?: number) => string;
   retryPending: (accounts: string) => string;
   warnings: (accounts: string) => string;
-  localFeedSyncFailures?: (count: number) => string;
+  /** `one` names the feed when exactly one titled feed failed; `some` covers every other count without stating it. */
+  localFeedSyncFailures?: { one: (feedTitle: string) => string; some: string };
   success: string;
   /**
    * Renders one representative, localized warning-detail line appended after
@@ -253,8 +255,16 @@ function getLocalFeedSyncFailureAccountId(warnings: AccountSyncWarning[]): strin
   return accountIds.size === 1 ? accountIds.values().next().value : undefined;
 }
 
+function getSingleLocalFeedSyncFailureTitle(warnings: AccountSyncWarning[]): string | undefined {
+  const failures = warnings.filter(isLocalFeedSyncFailureWarning);
+  const detail = failures.length === 1 ? failures[0].detail : null;
+  const feedTitle = detail?.type === "local_feed_sync_failed" ? detail.feed_title.trim() : "";
+  return feedTitle.length > 0 ? feedTitle : undefined;
+}
+
 type LocalFeedSyncFailureSummary = {
   localFeedSyncFailureCount?: number;
+  localFeedSyncFailureFeedTitle?: string;
   localFeedSyncFailureAccountId?: string;
   otherWarningCount?: number;
 };
@@ -263,10 +273,12 @@ function getLocalFeedSyncFailureSummary(warnings: AccountSyncWarning[]): LocalFe
   const localFeedSyncFailureCount = getLocalFeedSyncFailureCount(warnings);
   if (localFeedSyncFailureCount === 0) return {};
 
+  const localFeedSyncFailureFeedTitle = getSingleLocalFeedSyncFailureTitle(warnings);
   const localFeedSyncFailureAccountId = getLocalFeedSyncFailureAccountId(warnings);
   const otherWarningCount = warnings.length - localFeedSyncFailureCount;
   return {
     localFeedSyncFailureCount,
+    ...(localFeedSyncFailureFeedTitle ? { localFeedSyncFailureFeedTitle } : {}),
     ...(localFeedSyncFailureAccountId ? { localFeedSyncFailureAccountId } : {}),
     ...(otherWarningCount > 0 ? { otherWarningCount } : {}),
   };
@@ -365,7 +377,9 @@ function appendLocalFeedSyncFailureSummary(
   if (!feedback.localFeedSyncFailureCount || !messages.localFeedSyncFailures) {
     return message;
   }
-  const summary = messages.localFeedSyncFailures(feedback.localFeedSyncFailureCount);
+  const summary = feedback.localFeedSyncFailureFeedTitle
+    ? messages.localFeedSyncFailures.one(feedback.localFeedSyncFailureFeedTitle)
+    : messages.localFeedSyncFailures.some;
   if (feedback.kind === "warnings" && feedback.otherWarningCount === undefined) {
     return summary;
   }

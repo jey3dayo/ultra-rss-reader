@@ -94,10 +94,10 @@ describe("sync-result-feedback", () => {
         retryScheduled: (accounts) => `scheduled:${accounts}`,
         retryPending: (accounts) => `pending:${accounts}`,
         warnings: (accounts) => `warnings:${accounts}`,
-        localFeedSyncFailures: (count) => `local-feed-failures:${count}`,
+        localFeedSyncFailures: { one: (feedTitle) => `local-feed-failure:${feedTitle}`, some: "local-feed-failures" },
         success: "done",
       }),
-    ).toBe("partial:FreshRSS local-feed-failures:2");
+    ).toBe("partial:FreshRSS local-feed-failures");
   });
 
   it("shows duplicate failed account names once", () => {
@@ -225,6 +225,35 @@ describe("sync-result-feedback", () => {
     });
   });
 
+  it("names the feed when exactly one local feed failed and states no count otherwise", () => {
+    const localFeedFailure = (feedTitle: string): AccountSyncWarning => ({
+      account_id: "local",
+      account_name: "Local",
+      message: "feed fetch failed",
+      detail: { type: "local_feed_sync_failed", feed_title: feedTitle, message: "feed fetch failed" },
+    });
+    const messages = {
+      alreadyInProgress: "already running",
+      partialFailure: (accounts: string) => `partial:${accounts}`,
+      retryScheduled: (accounts: string) => `scheduled:${accounts}`,
+      retryPending: (accounts: string) => `pending:${accounts}`,
+      warnings: (accounts: string) => `warnings:${accounts}`,
+      localFeedSyncFailures: { one: (feedTitle: string) => `couldn't update ${feedTitle}`, some: "some feeds failed" },
+      success: "done",
+    };
+
+    const single = summarizeSyncWarnings([localFeedFailure("News")]);
+    const multiple = summarizeSyncWarnings([localFeedFailure("News"), localFeedFailure("Tech")]);
+    const untitled = summarizeSyncWarnings([localFeedFailure("   ")]);
+
+    expect(single).toMatchObject({ localFeedSyncFailureCount: 1, localFeedSyncFailureFeedTitle: "News" });
+    expect(resolveSyncFeedbackMessage(single, messages)).toBe("couldn't update News");
+    expect(multiple).not.toHaveProperty("localFeedSyncFailureFeedTitle");
+    expect(resolveSyncFeedbackMessage(multiple, messages)).toBe("some feeds failed");
+    expect(untitled).not.toHaveProperty("localFeedSyncFailureFeedTitle");
+    expect(resolveSyncFeedbackMessage(untitled, messages)).toBe("some feeds failed");
+  });
+
   it("preserves retry warning semantics and detail alongside failed local feeds", () => {
     const feedback = summarizeSyncWarnings([
       {
@@ -249,6 +278,7 @@ describe("sync-result-feedback", () => {
     expect(feedback).toMatchObject({
       kind: "retry-pending",
       localFeedSyncFailureCount: 1,
+      localFeedSyncFailureFeedTitle: "News",
       detail: { type: "pending_mutation_retry", mutation: "mark_read" },
       remainingWarningCount: 0,
     });

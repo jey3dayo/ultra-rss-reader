@@ -261,7 +261,10 @@ function runSyncAllAction(action: AppAction, store: UiStoreState): void {
           retryScheduled: (accounts) => i18n.t("sidebar:sync_completed_with_retry_pending", { accounts }),
           retryPending: (accounts) => i18n.t("sidebar:sync_completed_with_retry_pending", { accounts }),
           warnings: (accounts) => i18n.t("sidebar:sync_completed_with_warnings", { accounts }),
-          localFeedSyncFailures: (count) => i18n.t("sidebar:sync_local_feed_failures", { count }),
+          localFeedSyncFailures: {
+            one: (feedTitle) => i18n.t("sidebar:sync_local_feed_failure_single", { feedTitle }),
+            some: i18n.t("sidebar:sync_local_feed_failures"),
+          },
           success: i18n.t("sidebar:sync_completed"),
           detailLine: (detail, remainingCount) => {
             const { key, params } = getSyncWarningDetailTranslationKey(detail, (labelType, rawValue) =>
