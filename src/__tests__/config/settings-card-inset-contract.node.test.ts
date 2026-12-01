@@ -44,11 +44,6 @@ describe("settings card inset contract", () => {
     "flat section px in settings-section",
   );
   const sectionSm = captureNumber(section, /sm:px-(\d+(?:\.\d+)?)(?![\w-])/, "flat section sm:px in settings-section");
-  const railPadding = captureNumber(
-    controlRow,
-    /lg:pr-(\d+(?:\.\d+)?)(?![\w-])/,
-    "control rail lg:pr in labeled-control-row",
-  );
 
   it("keeps the flat section border at 1px, which the inset sums as 1px", () => {
     expect(section).toMatch(/"rounded-md border /);
@@ -56,13 +51,12 @@ describe("settings card inset contract", () => {
 
   const baseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(sectionBase)})]`;
   const smInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(sectionSm)})]`;
-  const lgTrailingInset = `lg:pr-[calc(${rem(bodySm)}+1px+${rem(sectionSm)}+${rem(railPadding)})]`;
 
   it("matches the content inset to body padding + card border + flat section padding", () => {
     expect(surface).toContain(`"${baseInset} ${smInset}"`);
   });
 
-  it("matches the controls inset to the content inset + control rail padding", () => {
-    expect(surface).toContain(`"${baseInset} ${smInset} ${lgTrailingInset}"`);
+  it("keeps control rows flush with the content inset so card action bars can reuse it", () => {
+    expect(controlRow).not.toMatch(/lg:pr-\d/);
   });
 });
