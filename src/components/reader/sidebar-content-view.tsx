@@ -14,6 +14,7 @@ type SidebarContentViewProps = {
   tagSection: ReactNode;
   subscriptionsIndexLabel: string;
   subscriptionsIndexShortLabel: string;
+  formatSubscriptionsIndexFetchErrors: ((label: string) => string) | null;
   settingsLabel: string;
   themeToggleLabel: string;
   onOpenSubscriptionsIndex: () => void;
@@ -57,6 +58,7 @@ export function SidebarContentView({
   tagSection,
   subscriptionsIndexLabel,
   subscriptionsIndexShortLabel,
+  formatSubscriptionsIndexFetchErrors,
   settingsLabel,
   themeToggleLabel,
   onOpenSubscriptionsIndex,
@@ -89,6 +91,7 @@ export function SidebarContentView({
       <SidebarFooterActions
         subscriptionsIndexLabel={subscriptionsIndexLabel}
         subscriptionsIndexShortLabel={subscriptionsIndexShortLabel}
+        formatSubscriptionsIndexFetchErrors={formatSubscriptionsIndexFetchErrors}
         settingsLabel={settingsLabel}
         themeToggleLabel={themeToggleLabel}
         onOpenSubscriptionsIndex={onOpenSubscriptionsIndex}

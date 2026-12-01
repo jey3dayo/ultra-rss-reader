@@ -50,6 +50,40 @@ describe("SidebarFooterActions", () => {
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
+  it("marks the subscriptions entry without a count only while fetch errors exist", () => {
+    const { rerender } = render(
+      <SidebarFooterActions
+        subscriptionsIndexLabel="Manage Subscriptions"
+        subscriptionsIndexShortLabel="Feeds"
+        settingsLabel="Settings"
+        themeToggleLabel="Toggle Theme"
+        onOpenSubscriptionsIndex={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId("sidebar-subscriptions-fetch-error-indicator")).not.toBeInTheDocument();
+
+    rerender(
+      <SidebarFooterActions
+        subscriptionsIndexLabel="Manage Subscriptions"
+        subscriptionsIndexShortLabel="Feeds"
+        formatSubscriptionsIndexFetchErrors={(label) => `${label} (fetch errors)`}
+        settingsLabel="Settings"
+        themeToggleLabel="Toggle Theme"
+        onOpenSubscriptionsIndex={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    const subscriptionsButton = screen.getByRole("button", { name: "Feeds: Manage Subscriptions (fetch errors)" });
+    const indicator = screen.getByTestId("sidebar-subscriptions-fetch-error-indicator");
+    expect(subscriptionsButton).toContainElement(indicator);
+    expect(indicator).toHaveAttribute("aria-hidden", "true");
+    expect(indicator).toBeEmptyDOMElement();
+    expect(subscriptionsButton).toHaveTextContent(/^Feeds$/);
+  });
+
   it("shows tooltips for footer utility actions", async () => {
     const user = userEvent.setup();
 

@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { SyncResultDto } from "@/api/schemas";
@@ -13,6 +13,19 @@ import { useUiStore } from "@/stores/ui-store";
 
 export const localFeedSyncStatusesQueryKey = (accountId: string | null) =>
   queryKeys.localFeedSyncStatuses.byAccount(accountId);
+
+export function localFeedSyncStatusesQueryOptions(accountId: string | null, isLocalAccount: boolean) {
+  return queryOptions({
+    queryKey: localFeedSyncStatusesQueryKey(isLocalAccount ? accountId : null),
+    queryFn: async () => {
+      if (!accountId || !isLocalAccount) {
+        throw new Error("Local feed sync statuses require a local account.");
+      }
+      return Result.unwrap(await getLocalFeedSyncStatuses(accountId));
+    },
+    enabled: Boolean(accountId && isLocalAccount),
+  });
+}
 
 type PendingFeedRetry = { accountId: string; feedId: string };
 type FeedRetryVariables = PendingFeedRetry & { attempt: number };
@@ -145,16 +158,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
     expireSupersededRetryOutcomes(normalizedAccountId, lastSuccessAtMs);
   }, [isFreshRssAccount, normalizedAccountId, lastSuccessAtMs]);
 
-  const statusQuery = useQuery({
-    queryKey: localFeedSyncStatusesQueryKey(isLocalAccount ? normalizedAccountId : null),
-    queryFn: async () => {
-      if (!normalizedAccountId || !isLocalAccount) {
-        throw new Error("Local feed sync statuses require a local account.");
-      }
-      return Result.unwrap(await getLocalFeedSyncStatuses(normalizedAccountId));
-    },
-    enabled: Boolean(normalizedAccountId && isLocalAccount),
-  });
+  const statusQuery = useQuery(localFeedSyncStatusesQueryOptions(normalizedAccountId, isLocalAccount));
 
   const statusesFresh = !statusQuery.isFetching && statusQuery.data !== undefined;
   useEffect(() => {

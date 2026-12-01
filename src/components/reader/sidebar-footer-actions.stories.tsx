@@ -46,3 +46,9 @@ export const LongLabels: Story = {
     themeToggleLabel: "Switch between light and dark themes",
   },
 };
+
+export const WithFetchErrors: Story = {
+  args: {
+    formatSubscriptionsIndexFetchErrors: (label) => `${label} (fetch errors)`,
+  },
+};
