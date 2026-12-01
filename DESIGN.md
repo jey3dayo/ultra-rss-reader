@@ -41,18 +41,16 @@ Derived roles used across the product:
 - Browser Overlay Detail Surface (`rgba(247, 247, 244, 0.85)` in light mode): Inset support surface for technical detail inside browser overlay issue cards
 - Success (`#1f8a65`): Positive state and successful completion messaging
 - Unread (`#9fbbe0`): Fixed semantic accent for unread state, unread markers, and reading-context navigation
-- Loading (`#9fbbe0`): Fixed semantic accent for indeterminate loading, startup progress, settings loading, and sync-progress bars
+- Loading (`#9fbbe0`): Fixed semantic accent for indeterminate loading, startup progress, settings loading, and sync-progress bars; implemented as `--tone-loading`. Keep it separate from focus rings (`--ring` / `--focus-ring`)
 - Starred (`#facc15`): Fixed semantic accent for starred state, starred markers, and star-focused navigation
 
-Feature and timeline accents:
+Unread and loading intentionally share `#9fbbe0`, but they must stay separate semantic roles. Use the role name, not the hue, to decide where the color appears.
 
-- Thinking (`#dfa88f`): AI or background processing state
+Reserved feature accents (not used in core RSS screens; `Thinking` appears as a reference specimen in `UI Reference/Foundations Canvas`):
+
+- Thinking (`#dfa88f`): Background processing or AI state in special components
 - Grep (`#9fc9a2`): Search and indexing state
-- Read / Unread Context (`#9fbbe0`): Reading-related state, unread indicators, and reading-context navigation accents
-- Loading (`#9fbbe0`): Generic loading and sync-progress feedback; implemented as `--tone-loading`. It is the progress color, not a focus color
 - Edit (`#c0a8dd`): Edit and mutation state
-
-Unread/read context and loading intentionally share `#9fbbe0`, but they must stay separate semantic roles. Use the role name, not the hue, to decide where the color appears.
 
 Color governance:
 
@@ -76,15 +74,11 @@ Role guidance:
 - Labels should stay compact and restrained, using lighter weight and spacing rather than bold saturation.
 - Technical moments should switch clearly into monospace.
 
-Detailed hierarchy:
+App UI & reading hierarchy (desktop and mobile app surfaces):
 
 | Role            | Font           | Size              | Weight  | Line Height    | Letter Spacing | Notes                                |
 | --------------- | -------------- | ----------------- | ------- | -------------- | -------------- | ------------------------------------ |
-| Display Hero    | System UI Sans | 72px (4.50rem)    | 500     | 1.10 (tight)   | -2.16px        | Maximum compression, hero statements |
-| Section Heading | System UI Sans | 36px (2.25rem)    | 500     | 1.20 (tight)   | -0.72px        | Feature sections, CTA headlines      |
-| Sub-heading     | System UI Sans | 26px (1.63rem)    | 500     | 1.25 (tight)   | -0.325px       | Card headings, sub-sections          |
-| Title Small     | System UI Sans | 22px (1.38rem)    | 500     | 1.30 (tight)   | -0.11px        | Smaller titles, list headings        |
-| Body Reading    | System UI Sans | 19.2px (1.20rem)  | 500     | 1.50           | normal         | Body for reading surfaces            |
+| Body Reading    | System UI Sans | 19.2px (1.20rem)  | 500     | 1.50           | normal         | Reference reading scale              |
 | Body Reading SM | System UI Sans | 17.28px (1.08rem) | 400     | 1.35           | normal         | Standard body text, descriptions     |
 | Body Sans       | System UI Sans | 16px (1.00rem)    | 400     | 1.50           | normal/0.08px  | UI body text                         |
 | Button Label    | System UI Sans | 14px (0.88rem)    | 500     | 1.00 (tight)   | normal         | Primary button text                  |
@@ -97,7 +91,16 @@ Detailed hierarchy:
 | Mono Body       | System Mono    | 12px (0.75rem)    | 400     | 1.67 (relaxed) | normal         | Code blocks                          |
 | Mono Small      | System Mono    | 11px (0.69rem)    | 400     | 1.33           | -0.275px       | Inline code, terminal                |
 
-The reader's article body is the exception to Body Reading: `article-content-view.tsx` sets it to 1.02rem (16.32px), weight 400, line height 2rem, since the reader pane simplification of 2026-04-15, and it scales with the `font_size` preference. Raising it to Body Reading would enlarge every article by about 18% at the default size, so change it only after comparing real articles on screen.
+Editorial / landing page display hierarchy (for `site/` and marketing-style surfaces, not desktop app chrome):
+
+| Role            | Font           | Size             | Weight | Line Height  | Letter Spacing | Notes                                |
+| --------------- | -------------- | ---------------- | ------ | ------------ | -------------- | ------------------------------------ |
+| Display Hero    | System UI Sans | 72px (4.50rem)   | 500    | 1.10 (tight) | -2.16px        | Maximum compression, hero statements |
+| Section Heading | System UI Sans | 36px (2.25rem)   | 500    | 1.20 (tight) | -0.72px        | Feature sections, CTA headlines      |
+| Sub-heading     | System UI Sans | 26px (1.63rem)   | 500    | 1.25 (tight) | -0.325px       | Card headings, sub-sections          |
+| Title Small     | System UI Sans | 22px (1.38rem)   | 500    | 1.30 (tight) | -0.11px        | Smaller titles, list headings        |
+
+The reader's article body is the exception to Body Reading: `article-content-view.tsx` sets it to 1.02rem (16.32px), weight 400, line height 2rem, and it scales with the `font_size` preference. Raising it to Body Reading would enlarge every article by about 18% at the default size, so change it only after comparing real articles on screen.
 
 Implementation tokens: System Caption (13px) is `--font-size-sm`, System Compact (12px) is `--font-size-xs`, and System Micro (11px) is `--font-size-2xs`, all defined in `src/styles/global.css`.
 Use them as `text-(length:--font-size-sm)` / `text-(length:--font-size-xs)` / `text-(length:--font-size-2xs)`; a `text-` prefixed custom name is treated as a color by `cn`.
@@ -133,36 +136,49 @@ The shadow values are owned by `--shadow-elevation-1` through `--shadow-elevatio
 
 ## Components
 
+### Primitives and Actions
+
 - Primitive Ownership: Use Base UI as the runtime primitive layer for shared UI wrappers. Keep shadcn as recipe, CLI, style preset, and registry infrastructure rather than as the runtime owner. Keep `cmdk` as the dedicated command palette and accessible command UI library; transitive Radix packages that remain through `cmdk` are an accepted dependency residue, not a removal target for Base UI runtime cleanup.
-- Buttons: Primary buttons use a warm surface fill with dark text; secondary and tertiary actions rely on surface tone, border contrast, or transparent warm overlays. Shared action buttons should default to `rounded-md` so input, select, and button controls read as one family inside forms and settings panels. Form action pairs share height, minimum inline size, padding, radius, and group rhythm; on desktop the secondary cancel action precedes the trailing primary submit action. A shared family does not require identical fill: the cancel action stays outline or otherwise quiet while submit carries the primary surface. Hover states often shift text toward the tertiary accent (`#cf2d56`) rather than increasing fill saturation.
+- Buttons: Primary buttons use a warm surface fill with dark text; secondary and tertiary actions rely on surface tone, border contrast, or transparent warm overlays. Shared action buttons use `rounded-md` so input, select, and button controls read as one family inside forms and settings panels. Form action pairs share height, minimum inline size, padding, radius, and group rhythm; on desktop the secondary cancel action precedes the trailing primary submit action. A shared family does not require identical fill: the cancel action stays outline or otherwise quiet while submit carries the primary surface. Hover states often shift text toward the tertiary accent (`#cf2d56`) rather than increasing fill saturation.
 - Copy Actions: When copy is embedded in or directly attached to an editable input, keep the action large enough to feel like part of the field control. When copy is a standalone support action beside read-only text, keep the visual button compact and quiet while preserving the parent row's control rail and vertical rhythm.
 - Utility Icon Actions: Compact icon-only support actions in desktop chrome should rest in a borderless, transparent ghost state. In sidebar headers, article toolbars, browser-overlay rails, and similar utility-action strips, express affordance through hit area, icon contrast, and hover text/icon tone rather than a hover background wash. Do not make ghost buttons "float up" by revealing a filled rounded rectangle on pointer hover. Selected or toggled states should step up through semantic icon/text tint first; add tonal fill only when the active state is a meaningful emphasis that must compete with nearby content. Do not turn a baseline state such as read/default/closed into a filled selected surface just because the control has `aria-pressed`. Use semantic icon tint only when the state itself is semantic, such as starred or unread. Keep focus as a separate layer so keyboard emphasis is clearer than selected state.
 - Mobile Toolbar Actions: On small screens, top-toolbar support actions should not let a persistent outline become the dominant visual signal. Default to borderless or `border-transparent` icon buttons, keep the tap area at or above the mobile minimum, and express state through tone, state-layer fill, text contrast, and focus treatment before introducing a visible border. If a selected or focused state needs an edge, keep it quiet and temporary rather than treating it as the resting style.
+- Inline Action Progress: For short actions such as "Sync now", express progress on the triggering button itself (spinner plus in-progress label while running, then a brief success check) instead of adding a separate progress card or indeterminate bar that cannot report real progress. Reserve progress bars for long operations that can report measurable progress.
+
+### Inputs, Filters, and Selection
+
+- Inputs and Forms: Inputs should stay neutral and legible, with warm borders and a restrained focus treatment. Prefer border emphasis and the muted blue-gray focus ring (`--ring` / `--focus-ring`) over saturated primary-orange rings; primary is too CTA-like for routine text-editing focus. Text selection should use the dedicated softer selection token (`--text-selection`) rather than `primary`. Shared input-like primitives use `rounded-md`; switches remain `rounded-full`.
 - Chips and Tags: Secondary and filter chips should read as pill elements by default. Use full-pill radius, muted warm surfaces, and restrained text contrast. Selected chips deepen through surface tone before introducing stronger chroma. In dense workspace toolbars and cleanup-style filter clusters, compact filter chips may step down to `rounded-md`, and their count badges may step down again to `rounded-sm` so the controls feel more editorial and less soft.
-- Dense Names: User-created feed, folder, account, and tag names in dense lists should live inside a `min-w-0` row region, cap at the available row width, and truncate with ellipsis instead of pushing action controls. Use `dir="auto"` on the visible name. Pointer tooltip/title may expose the full display name when the value is a user-created name; do not use that policy for URLs, tokens, paths, or other privacy-sensitive values.
 - Mobile Filter Controls: On small screens, filter and segmented controls should usually keep their resting state transparent or only lightly surfaced. Keep the outer hit target comfortably sized, but let the visible selected surface live on a smaller inner label pill when the control sits in compact reader or toolbar chrome. Use tonal fill, text emphasis, and semantic accenting for the selected state, and avoid making every option look like a boxed button at rest. Desktop treatments with stronger borders, shadows, or label density should not be mechanically scaled down into mobile chrome.
-- Cards and Containers: Use warm cream surfaces, a warm border ring, and border-led separation by default. Shared section and info containers should default to `rounded-md` so structural surfaces stay on the same baseline as settings-form controls unless a shell role explicitly needs a larger frame. Elevated cards may use `--shadow-elevation-3`. `rounded-xl` and larger belong to separate shell roles rather than standard cards.
-- Inputs and Forms: Inputs should stay neutral and legible, with warm borders and a restrained focus treatment. Prefer border emphasis and the muted blue-gray focus ring (`--ring` / `--focus-ring`) over saturated primary-orange rings; primary is too CTA-like for routine text-editing focus. Text selection should use the dedicated softer selection token rather than `primary`; primary is too CTA-like for selected editable text. Shared input-like primitives should use `rounded-md`; switches remain `rounded-full`. Loading bars use the loading role, not the focus ring; the two roles are separate.
+- Dense Names: User-created feed, folder, account, and tag names in dense lists should live inside a `min-w-0` row region, cap at the available row width, and truncate with ellipsis instead of pushing action controls. Use `dir="auto"` on the visible name. Pointer tooltip/title may expose the full display name when the value is a user-created name; do not use that policy for URLs, tokens, paths, or other privacy-sensitive values.
+
+### Containers, Navigation, and Media
+
+- Cards and Containers: Use warm cream surfaces, a warm border ring, and border-led separation by default. Shared section and info containers use `rounded-md` so structural surfaces stay on the same baseline as settings-form controls unless a shell role explicitly needs a larger frame. Elevated cards may use `--shadow-elevation-3`.
+- Lists and Navigation: Lists should separate items through tone and dividers rather than heavy blocks of accent color. Navigation and tab treatments should feel clean, compact, and editorial rather than dashboard-like. Smart views, context strips, filter chips, and article state icons may use the fixed unread/starred semantic colors, but the color should usually appear as icon tint or a light surface wash rather than a solid block.
+- Media and Preview Surfaces: Code or browser previews may use darker surfaces, but they should still feel framed by warm borders and integrated into the cream-based system rather than floating as disconnected black panels. Embedded browser/WebView chrome should keep app-owned header height, safe lanes, and icon centering consistent across browser preview and native runtime; platform titlebar or traffic-light reserves should not leak into browser-mode mock geometry.
+- Feed Favicons: Respect the appearance setting that disables favicon display before rendering. When enabled, try the feed's own `icon_url` first, then the external favicon lookup when eligible, and fall back to the first grapheme of the feed title when no image resolves or offline; apply grayscale only to successfully resolved images. Network and privacy constraints (private/local host exclusion, `referrerPolicy="no-referrer"`, no custom user-agent, and failure caching) are owned by [docs/feed-content-privacy.md](docs/feed-content-privacy.md).
+
+### Settings and Workspace Panels
+
 - Settings Forms: Treat settings pages as desktop-app settings panels, not generic web forms. The canonical row is a stable left label column plus a stable right control column. Controls in one dialog or form group should share a single visible start and end rail across composite input-and-action controls, selects, and conditional follow-up inputs. Invisible button padding or local margin compensation may enlarge a hit area, but must not shift those visible content edges. Long controls may cap their width instead of stretching edge-to-edge, but compact controls must still live on the same control rail rather than floating at arbitrary intermediate positions. Do not let compact controls such as switches force natural one-line setting labels to wrap while there is unused horizontal space in the row; keep those desktop labels on one line unless the available content lane is genuinely too narrow. Explanatory or safety copy inside settings should not sit as a centered prose block between controls. Treat it as part of the same row-group language: a short lead line followed by compact divided rows, numbered confirmations, or label/detail rows when the content asks the user to verify steps. The desired rhythm is: section gap first, then heading-to-first-row gap, then a consistent row cadence, with a fixed label-to-control column gap.
 - Entity Edit Dialogs: Order content by user intent: mutable settings first, quieter read-only reference information second, and destructive actions last. Keep reference information available through a compact disclosure group when it would otherwise compete with editable controls. Separate destructive actions with spacing or a divider, pair them with concise consequence copy, and keep the action visually compact rather than stretching it across the control rail. Destructive actions that remove user data must open a focused confirmation step instead of executing directly from the editor.
 - Settings Borders and Shadows: Settings should follow a low-wire desktop preferences model, closer to Inoreader-style grouped preferences than card-heavy web forms. The outer modal shell may carry the visible frame and ambient shadow, but the content pane should avoid repeated card outlines. Right-pane settings should read as section label plus a quiet rounded row group: group separation comes from surface tone, row cadence, and subtle internal dividers, not from heavy outer borders around every section. Use `--settings-shell-divider-border` for shell/header/nav and row dividers, `--settings-shell-section-border` only as a nearly invisible group edge, and `--settings-shell-control-border` for controls that still need a boxed affordance. Use `--settings-shell-shadow` for the outer modal shell; keep `--settings-shell-section-shadow` and `--settings-shell-control-shadow` very quiet or none so sections, selects, shortcut key badges, and content/header action buttons do not compete with the shell. Settings scroll affordances must not create a per-page shadow mismatch: do not add a top fade or header drop shadow only when content overflows. If scrolling needs an affordance, keep it at the trailing edge or use the existing divider so tag, shortcut, and account pages share the same header depth. Avoid arbitrary per-section shadows or stacking multiple adjacent borders where a single divider or tonal group can carry the separation.
 - Settings and Review Hierarchy: In settings and feed-cleanup style workspaces, the outer shell should read as framing, account/status subsections should sit one tonal step quieter than the active editing surface, and only the primary next action should get the strongest emphasis. Avoid letting navigation rows, passive summary cards, or repeated outline buttons compete with the main review action.
 - Low-Wire Detail Panels: Subscription review and other dense detail panes should share the same low-wire language as settings. The pane frame may define the region, but inner detail content should avoid nested card outlines around every fact. Prefer a quiet grouped surface using `--workspace-low-wire-group-surface`, near-invisible section edges with `--workspace-low-wire-section-border`, and row dividers with `--workspace-low-wire-divider`. Metrics should read as a row group or divided grid instead of separate mini cards. Action bars should use `--workspace-low-wire-action-surface` and no extra shadow unless they are floating above scrollable content.
 - Dense Workspace Hover: In subscriptions, cleanup, settings, and other high-density workspace panels, hover feedback should stay geometrically stable. Prefer tone, border, text, and shadow changes over hover lift so repeated rows do not shimmer, feel nauseating, or clip against nearby edges.
-- Lists and Navigation: Lists should separate items through tone and dividers rather than heavy blocks of accent color. Navigation and tab treatments should feel clean, compact, and editorial rather than dashboard-like. Smart views, context strips, filter chips, and article state icons may use the fixed unread/starred semantic colors, but the color should usually appear as icon tint or a light surface wash rather than a solid block.
-- Media and Preview Surfaces: Code or browser previews may use darker surfaces, but they should still feel framed by warm borders and integrated into the cream-based system rather than floating as disconnected black panels. Embedded browser/WebView chrome should keep app-owned header height, safe lanes, and icon centering consistent across browser preview and native runtime; platform titlebar or traffic-light reserves should not leak into browser-mode mock geometry.
-- Feed Favicons: The appearance setting may disable favicon display entirely before this component renders. When favicons are shown, candidates are tried in order: the feed's own `icon_url` first, then the external Google favicon endpoint. If every candidate fails, or none exists, the component switches to a text fallback (the first grapheme of the feed title). Only public feed/site hosts may be sent to the Google endpoint; localhost, `.localhost`, `.local`, private IPv4, link-local IPv4, loopback IPv6, link-local IPv6, and unique-local IPv6 hosts are never sent, so when the host chosen for the feed (the site URL's host, else the feed URL's host) is one of those, the candidate list is the `icon_url` alone and the text fallback applies when it is missing or fails. The external request must include only the host and size, use `referrerPolicy="no-referrer"`, stay on the browser image request path without app-owned custom user-agent headers, fall back offline after image failure, keep failure caching scoped to the mounted favicon instance until the source changes or remounts, and apply grayscale only to successfully resolved images.
+- Settings Unsaved Changes: While a settings editor holds unsaved edits, show a bar pinned to the bottom of the settings content pane (outside the scroll region) with a short status line ("You have unsaved changes") and the form action pair: the quiet discard action precedes the trailing primary "Save & test connection" action. The bar appears only while edits exist and stays reachable regardless of scroll position. A FreshRSS account pane keeps its own bar in the same position at all times instead: with no edits it offers only "Check connection", and with edits it switches to the status line and action pair; the mode stays fixed while a check is in flight so buttons do not jump under the pointer. Do not lock navigation or show a separate lock message for dirty state; only a save that is actually in flight may disable leaving.
+- Changed Field Highlight: Mark each edited input with the changed-field border token (`--settings-field-changed-border`) plus a small dot indicator with an accessible "Changed" label beside the field label. Clear both as soon as the value returns to its saved state, so the highlight always reflects the real diff rather than "touched" state.
+- Leave Confirmation: Leaving settings with unsaved edits (close button, Escape, outside click, switching category or account, add account) opens a confirmation dialog titled "Save your changes?" with Cancel, Discard, and the trailing Save, in that source and Tab order, following the Confirmation Dialogs and Confirmation Actions rules. Save uses the default (primary) button variant and appears only when every edited entry has a save action. When Save is shown, initial focus goes to Save. When it is not, the dialog shows only Cancel and Discard, and initial focus goes to Discard. Escape or outside click inside the confirmation means Cancel and returns to the editor with the edits intact. If saving or its connection test fails, close the confirmation and keep the user on the edited screen with the error visible instead of navigating away.
+
+### Dialogs and Toasts
+
 - Dialog and Popup Shells: Dialogs, command palettes, and other popup shells should use named scrim roles from the token layer instead of ad hoc alpha literals. Use the standard dialog scrim for modal separation and the readable scrim only when the content behind the popup needs to stay legible as a softened surface instead of falling into darkness.
 - Confirmation Dialogs: Build the hierarchy from a compact semantic icon badge beside a visible left-aligned title, followed by one visible secondary description. Do not duplicate visible copy with hidden or `aria-hidden` text; the title and description remain the dialog's accessible name and description.
 - Confirmation Actions: Keep cancel first in source and Tab order, then place the compact tonal confirmation action at the trailing edge. Keep both controls at least 44px high, use an 8px gap, and allow labels to wrap and the group to reflow in narrow viewports without stretching desktop actions to full width. Place hold-to-confirm guidance below the action group.
 - Confirmation Semantics: Warning and destructive badges and actions use their existing semantic state tokens, with icon or text communicating meaning in addition to color. Confirmation dialogs use the readable scrim when background context should remain legible; do not change the global dialog preset for this local need.
-- Settings Unsaved Changes: While a settings editor holds unsaved edits, show a bar pinned to the bottom of the settings content pane (outside the scroll region) with a short status line ("You have unsaved changes") and the form action pair: the quiet discard action precedes the trailing primary "Save & test connection" action. The bar appears only while edits exist and stays reachable regardless of scroll position. A FreshRSS account pane keeps its own bar in the same position at all times instead: with no edits it offers only "Check connection", and with edits it switches to the status line and action pair; the mode stays fixed while a check is in flight so buttons do not jump under the pointer. Do not lock navigation or show a separate lock message for dirty state; only a save that is actually in flight may disable leaving.
-- Changed Field Highlight: Mark each edited input with the changed-field border token (`--settings-field-changed-border`) plus a small dot indicator with an accessible "Changed" label beside the field label. Clear both as soon as the value returns to its saved state, so the highlight always reflects the real diff rather than "touched" state.
-- Leave Confirmation: Leaving settings with unsaved edits (close button, Escape, outside click, switching category or account, add account) opens a confirmation dialog titled "Save your changes?" with Cancel, Discard, and the trailing Save, in that source and Tab order, following the Confirmation Dialogs and Confirmation Actions rules. Save uses the default (primary) button variant and appears only when every edited entry has a save action. When Save is shown, initial focus goes to Save. When it is not, the dialog shows only Cancel and Discard, and initial focus goes to Discard. Escape or outside click inside the confirmation means Cancel and returns to the editor with the edits intact. If saving or its connection test fails, close the confirmation and keep the user on the edited screen with the error visible instead of navigating away.
-- Inline Action Progress: For short actions such as "Sync now", express progress on the triggering button itself (spinner plus in-progress label while running, then a brief success check) instead of adding a separate progress card or indeterminate bar that cannot report real progress. Reserve progress bars for long operations that can report measurable progress.
 - Toast and Banner Actions: Informational toasts with a single optional action may align the action label optically with the message text edge, using tone (primary text vs soft text) for hierarchy. Toasts that present a decision (two actions, e.g. restart now / later) use the form action-pair pattern instead: actions sit right-aligned in a trailing row, share height, minimum inline size, and `rounded-md`, with the quiet secondary (outline) preceding the trailing primary. Offer exactly one dismiss affordance: when a secondary action already dismisses (e.g. "Later"), omit the corner ×; keep the × only for toasts without an explicit dismiss action. Reserve primary orange fill for the single CTA in the toast. In `ToastData.actions`, list the primary action first and the dismissing action last; the view handles visual ordering.
 - Toast Severity: Error and warning toasts mark their severity with a state-token border and a leading icon, so the meaning never rests on color alone; the primary orange is not used for severity. Info, success, and unspecified toasts keep the neutral border and no icon. Severity changes only the look: screen-reader announcement stays polite. Where a failure may appear is set in Failure and Status Messages.
-- Distinctive Components: The AI timeline remains a special component. It may use the thinking/grep/read/edit palette directly, with each state tied to a clear semantic label and a vertical connection rhythm.
 
 ## Layout Principles
 
@@ -175,10 +191,8 @@ The shadow values are owned by `--shadow-elevation-1` through `--shadow-elevatio
 
 ### Grid and Container
 
-- Max content width: approximately 1200px
-- Hero sections favor centered single-column layouts with generous vertical space
-- Feature sections can expand to 2-3 column grids
-- Sidebar and settings layouts should keep warm section separation without harsh visual breaks
+- Landing/documentation surfaces (`site/`): max content width approximately 1200px, centered single-column hero sections with generous vertical space, and 2–3 column feature grids
+- Desktop app layouts: sidebar and settings surfaces keep warm section separation without harsh visual breaks
 - Desktop settings forms should use a stable two-column grid: a fixed or semifixed label column on the left and a right control column with a shared endpoint.
 - In settings-style forms, the control column should feel like one rail. Wide controls may stop short with a max width, but compact controls should still align to that same rail.
 - Settings form rows should switch to the two-column label/control rail only when the row's container has enough room. Narrow settings cards and constrained Storybook fixtures should keep controls stacked instead of forcing a desktop rail from viewport width alone.
@@ -219,37 +233,33 @@ The shadow values are owned by `--shadow-elevation-1` through `--shadow-elevatio
 - Reader passive cards that serve the same "nothing selected / nothing matched / selection summary" role should share one surface treatment instead of mixing local gradients and detail-panel fills. Keep their background, border strength, radius, and shadow aligned through a shared component or shared class before adding feature-local decoration.
 - Motion and feedback should reinforce continuity. Prefer opacity, tone, border, and transform changes over height or position changes that cause reflow, especially in dense workspace panels and two-pane review layouts.
 - In dense workspace panels, avoid compound hover motion. Do not stack row lift, card lift, and icon scale on the same interaction unless a component is intentionally special and documented as such.
-- Quiet empty states and selection-summary cards should use optical centering rather than mathematical centering. In tall desktop panes, account for surrounding rails, toolbar chrome, sticky search headers, and heading weight before choosing the final vertical anchor.
-- When reader passive cards appear side-by-side across the list and detail panes, prioritize aligning their visible top edges and shared padding over reusing an identical translate value. The list pane may need a smaller upward correction because its sticky search area already consumes vertical space.
-- Treat passive-card positioning as a reusable shell rule, not a feature-local nudge. Keep the offsets named and shared so feed, folder, tag, unread, starred, and search-empty states do not drift independently.
+- Quiet empty states and selection-summary cards use optical centering rather than mathematical centering, owned by shared shell rules rather than feature-local nudges:
+  - On desktop layouts (`wide` and `compact`), the default list-empty card and the selection-summary card share one computed top anchor derived from the visible list/content body viewports, so neither pane's anchor depends on the other pane's item count or on either card's content height. When a card cannot fit under that shared anchor, only that pane falls back to a top-flush position so scrolling still reaches the rest of the content (an intentional per-pane exception to strict geometry stability).
+  - Other passive cards (setup, hidden, search-empty detail states) keep shared named translate-based offsets calibrated for surrounding chrome (for example, a smaller upward offset in the list pane to account for its sticky search header) so visible top edges align when cards sit side by side.
+  - Mobile (`mobile` `layoutMode`) keeps its centered/offset presentation.
 - Reader passive cards and empty states share their entrance as well as their surface. The list pane's empty states (including the first-run state) and the detail pane's empty and selection-summary states arrive through the shared content-swap motion (`motion-content-swap`) instead of feature-local animations, so moving between states reads as one surface swapping its content.
-- On desktop layouts (`wide` and `compact`), the default list-empty card and the selection-summary card share one computed top anchor derived from the visible list/content body viewports, so neither pane's anchor depends on the other pane's item count or on either card's own content height. This supersedes the translate-based per-pane correction above for those two cards specifically; other passive cards (setup, hidden, search-empty detail states) keep their existing translate-based offsets. When a card cannot fit under the shared anchor, only that pane falls back to a top-flush position so pane scrolling reaches the rest of the content; this is an intentional per-pane exception to "keep geometry stable," not a regression. Mobile layoutMode is out of scope and keeps its prior centered/offset presentation. The exact anchor ratio and safe-margin constants are tuning values pending real-screen review, not settled visual contract.
 
 ### Border Radius Scale
 
 Radius comes from the Tailwind `rounded-*` utilities, whose values are owned by `--radius` and `--radius-sm` through `--radius-4xl` in the `@theme` block of `src/styles/global.css`. Do not copy the values here.
 
-| Utility                  | Use                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `rounded-sm`             | Compact details inside a control, such as select items and skeleton placeholders                             |
-| `rounded-md`             | Shared controls, buttons, inputs, selects, section and info containers, and icon badges inside dialogs       |
-| `rounded-lg`             | Icon toolbar controls and sidebar rows, including feed, folder, tag, and smart-view rows and section toggles |
-| `rounded-xl`             | Dialog, form dialog, and settings modal shells; the account switcher menu                                    |
-| `rounded-2xl` and larger | Confirmation dialogs, the command palette, and context menus                                                 |
-| `rounded-full`           | Pills and switches                                                                                           |
+| Utility                  | Use                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `rounded-sm`             | Compact details inside a control, such as select items, skeleton placeholders, and compact filter count badges         |
+| `rounded-md`             | Shared controls, buttons, inputs, selects, checkboxes, icon toolbar buttons, section/info containers, and dialog icons |
+| `rounded-lg`             | Sidebar rows (feed, folder, tag, smart-view rows, section toggles) and standalone framed icon toolbar wrappers         |
+| `rounded-xl`             | Dialog, form dialog, and settings modal shells; the account switcher menu                                              |
+| `rounded-2xl` and larger | Confirmation dialogs, the command palette, and context menus                                                           |
+| `rounded-full`           | Pills and switches                                                                                                     |
 
-The scrollbar thumb in `src/styles/global.css` is the only place that uses a small px radius literal. Components use no small px radius literal either.
+The scrollbar thumb in `src/styles/global.css` (`3px`) is the only production stylesheet exception using a small px radius literal. Production UI components use Tailwind radius utilities rather than px literals (the dev-only debug HUD frame is an accepted non-production exception).
 
 Surface governance:
 
-- Reusable surfaces should go through shared primitives before feature-local radius rules.
-- Shared section and info containers should use `rounded-md`.
-- Shared input, select, textarea, button, and checkbox controls should use `rounded-md`.
-- Shared switches should use `rounded-full`.
-- Shared segmented controls, toggle groups, and radio-like choice chips should use `rounded-md` in settings-form contexts unless a pill treatment is intentionally documented for that component family.
-- Dense workspace filter chips may use `rounded-md`. Their inline count badges may use `rounded-sm` when a full pill would feel too soft for the surrounding UI.
-- `rounded-xl` and larger are reserved for distinct shell roles, such as modal shells, command palettes, or other app-level outer frames, not standard cards or section containers.
-- Prefer radius scale utilities such as `rounded-md`, `rounded-lg`, `rounded-xl`, and `rounded-2xl` over pixel literals in component code. Do not use px radius literals for reusable shared primitives.
+- Reusable surfaces should go through shared primitives before introducing feature-local radius rules.
+- Shared segmented controls, toggle groups, and radio-like choice chips use `rounded-md` in settings-form contexts unless a pill treatment is explicitly documented for that component family.
+- Dense workspace filter chips may use `rounded-md` (with `rounded-sm` inline count badges) when a full pill feels too soft for the surrounding UI.
+- `rounded-xl` and larger are reserved for distinct shell roles, not standard cards or section containers.
 
 ### Shell Roles
 
@@ -397,12 +407,9 @@ The reader screen's responsive layout is chosen as a `layoutMode` by `resolveRes
 
 ### Collapsing Strategy
 
-- Hero text scales proportionally while preserving tracking character
-- Horizontal navigation may collapse to compact controls on mobile
-- Multi-column cards collapse to single column cleanly
-- Timeline or preview layouts can switch from horizontal emphasis to vertical stacking
-- Anchored help popovers cap their height to the positioner's available viewport space and scroll internally. Keep the
-  scroll region keyboard reachable so users can read final instructions on short displays.
+- Horizontal navigation may collapse to compact controls on mobile.
+- Multi-column cards and preview panes collapse cleanly to a single stacked column in narrow viewports.
+- Anchored help popovers cap their height to the positioner's available viewport space and scroll internally. Keep the scroll region keyboard reachable so users can read final instructions on short displays.
 - Mobile settings navigation may collapse into more compact controls, but settings content should keep priority over navigation chrome so the first editable rows remain visible without excessive scrolling.
 - Settings navigation density should preserve readable labels without stretching the rail. Keep selected, idle, and focused rows on the same outer geometry, and tune gaps or inset emphasis before increasing row padding.
 
@@ -457,9 +464,7 @@ Provider and service icon backgrounds may use brand or near-brand colors as expl
 - Local feeds: warm orange accent (`bg-orange-500` in current implementation)
 - FreshRSS: `#0062BE`
 
-`PROVIDER_ICON_BG_CLASS` in `src/components/shared/exception-palettes.ts` owns these colors, and
-`ProviderKind` in `src-tauri/src/domain/provider.rs` is the source of truth for which providers
-exist. Do not add a color for a provider that `ProviderKind` does not list.
+`PROVIDER_ICON_BG_CLASS` in `src/components/shared/exception-palettes.ts` owns these colors (and currently retains legacy disabled-service entries for compatibility), while `ProviderKind` in `src-tauri/src/domain/provider.rs` is the source of truth for active providers (`Local`, `FreshRss`). Do not add colors for new providers unless `ProviderKind` adds them.
 
 ### Agent Prompt Guide
 

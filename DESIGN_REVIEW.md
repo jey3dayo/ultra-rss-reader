@@ -35,13 +35,15 @@ Routing rules:
 - `src/components/ui` owns primitive wrappers around headless UI dependencies
 - `src/components/shared` owns reusable app-specific building blocks
 - feature code should import shared UI through `@/design-system` instead of reaching into `src/components/ui` or `src/components/shared`
-- form rows, validation, and disabled states go in `UI Reference/Input Controls Canvas`
-- button variants, decision/delete/form actions, settings actions, and utility icon action strips go in `UI Reference/Button Controls Canvas`
+- `UI Reference/Foundations Canvas` owns typography, color roles, semantic surfaces, and elevation tokens
+- `UI Reference/Input Controls Canvas` owns form rows, inputs, selects, switches, validation, and disabled states
+- `UI Reference/Button Controls Canvas` owns button variants, decision/delete/form actions, settings actions, and utility icon action strips
+- `UI Reference/Shell & Overlay Canvas` owns app-level outer frames, dialog shells, menu shells, runtime chrome frames, and overlay surfaces; compact action buttons inside overlays should still be checked against `UI Reference/Button Controls Canvas`
+- `UI Reference/Navigation & Collections Canvas` owns sidebar rows, section toggles, feed/tag trees, lists, filter chips, and badges
+- `UI Reference/View Specimens Canvas` owns feature-local display fragments and density specimens
+- `UI Reference/Settings Workspace Canvas` owns the full settings modal shell, category navigation rail, grouped preference sections, and unsaved-changes footer composition
 - settings-form row behavior, control rail alignment, and shared radius rules belong in `shared` once they repeat
 - semantic state-surface button colors (warning / danger / success) must come from `stateSurfaceButtonVariants({ tone })` in `src/components/shared/state-surface-button.ts`; do not hand-write the `border/bg/text/hover` state-token recipe in components (the shadcn-managed `destructive` variant in `src/components/ui/button-variants.ts` is the one accepted duplicate)
-- app-level outer frames, dialog shells, and menu shells go in `UI Reference/Shell & Overlay Canvas`
-- runtime chrome frames and overlay surfaces belong in `UI Reference/Shell & Overlay Canvas`; their compact action buttons should still be checked against `UI Reference/Button Controls Canvas`
-- feature-local display fragments and density specimens go in `UI Reference/View Specimens Canvas`
 - do not mix shell examples into section or form reference surfaces
 - when adjusting radius in these reference canvases, prefer shared scale utilities such as `rounded-md` through `rounded-2xl` instead of pixel literals
 - feature-local exceptions to shared form-row behavior require explicit review justification
@@ -93,9 +95,8 @@ Keep a fix local when it depends on:
 
 ## Review Format
 
-Use the format below when reviewing `DESIGN.md` / `DESIGN_REVIEW.md` themselves - whether the
-documents carry the right guidance, in the right place. It comes from the `design-md-workflow`
-skill and its axes grade the documents, not a screen.
+Use the format below when reviewing `DESIGN.md` / `DESIGN_REVIEW.md` themselves — whether the
+documents carry the right guidance in the right place. Its axes grade the documents, not a screen.
 
 When reviewing a UI change, use the per-viewpoint pass / finding / N/A record in
 [.claude/rules/ui-design-review-loop.md](./.claude/rules/ui-design-review-loop.md) instead.
@@ -148,7 +149,7 @@ When reviewing settings rows or input-control specimens, check these before sugg
 - compact controls do not invent one-off placement
 - explanatory or safety copy is integrated into the settings row-group rhythm instead of becoming a centered prose block between controls
 - entity editors prioritize mutable settings, keep read-only reference information quieter, and isolate destructive actions at the end with concise consequence copy and a confirmation step
-- `DESIGN.md` and `UI Reference / Input Controls Canvas` were checked before proposing a feature-local fix
+- `DESIGN.md` and `UI Reference/Input Controls Canvas` were checked before proposing a feature-local fix
 
 ### Navigation Rail Alignment Checklist
 
@@ -179,14 +180,15 @@ When reviewing compact icon-only action strips, check semantic state and visual 
 - semantic states such as starred or unread may use tokenized icon tint or a quiet tonal surface, but avoid making every state look equally selected
 - keyboard focus must remain visible even when the pressed surface is intentionally transparent
 - hover, focus, active, disabled, and pressed behavior should come from a shared utility-action primitive or shared interaction class when the controls perform the same kind of action
-- compare sidebar header, reader header, article toolbar, and browser-overlay action strips in `UI Reference / Button Controls Canvas` before adding a local button style
+- compare sidebar header, reader header, article toolbar, and browser-overlay action strips in `UI Reference/Button Controls Canvas` before adding a local button style
 
 ## Escalation
 
 If the direction is unclear:
 
-- use the `design-md-workflow` skill to evaluate `DESIGN.md`
-- request `ui-ux-pro-max` review when visual or UX judgment is still ambiguous
+- audit `DESIGN.md` and the relevant Storybook `UI Reference/*` canvases first using the Review Format above
+- verify the live rendering in browser mode following [.claude/rules/ui-browser-prep.md](./.claude/rules/ui-browser-prep.md) and record findings with [.claude/rules/ui-design-review-loop.md](./.claude/rules/ui-design-review-loop.md)
+- flag unresolved visual or UX trade-offs explicitly for maintainer review rather than introducing silent one-off overrides
 
 ## Notes
 
