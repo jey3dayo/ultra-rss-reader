@@ -41,7 +41,7 @@ jobs:
       frontend_os: ${{ steps.plan.outputs.frontend_os }}
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: jdx/mise-action@v5.3.0
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -94,7 +94,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -124,7 +124,7 @@ jobs:
         os: ${{ fromJSON(needs.change-plan.outputs.frontend_os) }}
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -157,7 +157,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 2
 
@@ -193,7 +193,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Tauri system dependencies
         if: matrix.os == 'ubuntu-latest'
@@ -251,7 +251,7 @@ jobs:
         os: ${{ fromJSON(needs.change-plan.outputs.frontend_os) }}
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -287,7 +287,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Tauri system dependencies
         if: matrix.os == 'ubuntu-latest'
@@ -339,7 +339,7 @@ jobs:
         shard: [1, 2]
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -376,7 +376,7 @@ jobs:
         os: [ubuntu-latest]
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -408,7 +408,7 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -466,7 +466,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -525,7 +525,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -581,7 +581,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
 
       - uses: jdx/mise-action@v5.3.0
         with:
@@ -614,7 +614,7 @@ jobs:
     if: always()
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.3.0
         with:
           install_args: node

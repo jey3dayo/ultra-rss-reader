@@ -46,7 +46,7 @@ jobs:
           }
           NODE
 
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.expected_sha }}
           persist-credentials: false

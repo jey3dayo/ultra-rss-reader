@@ -43,7 +43,7 @@ jobs:
     environment: microsoft-store
 
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event_name == 'release' && github.event.release.tag_name || (github.event_name == 'workflow_run' && github.event.workflow_run.head_branch) || (github.event_name == 'workflow_dispatch' && inputs.ref) || github.ref }}
           persist-credentials: false
@@ -216,7 +216,7 @@ jobs:
 
       - name: Checkout Store submission tooling
         if: steps.intent.outputs.should_submit == 'true'
-        uses: actions/checkout@v6.1.0
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.workflow_sha }}
           path: store-workflow
