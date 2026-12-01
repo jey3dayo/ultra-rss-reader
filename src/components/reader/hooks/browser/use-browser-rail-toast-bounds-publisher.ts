@@ -24,7 +24,9 @@ export function useBrowserRailToastBoundsPublisher(
     publish();
     window.addEventListener("resize", publish);
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
-    for (const element of [leading, trailing, leading.parentElement]) {
+    // The overlay host resizes with its pane (e.g. the sidebar collapsing) without a window resize.
+    const overlayHost = leading.parentElement?.parentElement ?? null;
+    for (const element of [leading, trailing, overlayHost]) {
       if (element) observer?.observe(element);
     }
 
