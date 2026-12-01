@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/cache@v6.1.0'
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9'
         - 'jdx/mise-action@v5.3.0'
@@ -13,16 +13,16 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
         - 'taiki-e/install-action@v2.90.11'
     '.github/workflows/deploy-site.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.3.0'
         - 'pnpm/setup@v1.0.0'
     '.github/workflows/label-sync.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'crazy-max/ghaction-github-labeler@v6.0.0'
     '.github/workflows/labeler.yml':
         - 'actions/labeler@v6.2.0'
     '.github/workflows/linux-build-check.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9'
         - 'jdx/mise-action@v5.3.0'
@@ -30,20 +30,20 @@ workflows:
         - 'swatinem/rust-cache@v2.9.3'
         - 'tauri-apps/tauri-action@v1.0.0'
     '.github/workflows/pr-insights-labeler.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'jey3dayo/pr-insights-labeler@v1.15.1'
     '.github/workflows/release-start.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.3.0'
     '.github/workflows/release.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9'
         - 'jdx/mise-action@v5.3.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
         - 'tauri-apps/tauri-action@v1.0.0'
     '.github/workflows/store-msix.yml':
-        - 'actions/checkout@v6.1.0'
+        - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9'
         - 'jdx/mise-action@v5.3.0'
@@ -56,9 +56,9 @@ dependencies:
         commit: 'sha1-55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         owner_id: 44036562
         repo_id: 215566462
-    'actions/checkout@v6.1.0':
-        ref: 'v6.1.0'
-        commit: 'sha1-d23441a48e516b6c34aea4fa41551a30e30af803'
+    'actions/checkout@v7.0.1':
+        ref: 'v7.0.1'
+        commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
     'actions/labeler@v6.2.0':
