@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeScrollAnchorCorrection, supportsScrollAnchoring } from "@/components/reader/article-list-scroll-anchor";
+import { describe, expect, it } from "vitest";
+import { resolveScrollTopAfterMeasure } from "@/components/reader/article-list-scroll-anchor";
 import {
   ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT,
   type ArticleListRowEstimates,
@@ -159,14 +159,14 @@ describe("article list window range", () => {
   });
 });
 
-describe("scroll anchor correction", () => {
-  it("sums size changes only for rows that start above the scroll position", () => {
-    const model = createArticleListWindowModel(makeGroups([10]));
-    const sizes = new Map([[articleRowKey("g0-1"), 80]]);
+describe("scroll position after rows are measured", () => {
+  const unknownViewport = { seen: null, viewportHeight: 300, maxScrollTop: 5_000 };
 
-    const correction = computeScrollAnchorCorrection({
-      model,
-      sizes,
+  it("moves by the size changes of rows that start above the viewport", () => {
+    const input = {
+      ...unknownViewport,
+      model: createArticleListWindowModel(makeGroups([10])),
+      sizes: new Map([[articleRowKey("g0-1"), 80]]),
       estimates,
       updates: [
         { key: articleRowKey("g0-1"), size: 90 },
@@ -174,57 +174,69 @@ describe("scroll anchor correction", () => {
         { key: articleRowKey("g0-9"), size: 500 },
       ],
       scrollTop: 400,
-      viewportHeight: 300,
-      maxScrollTop: 5_000,
-    });
+    };
 
-    expect(correction).toBe(90 - 80 + (60 - estimates.item));
+    expect(resolveScrollTopAfterMeasure(input)).toBe(400 + (90 - 80) + (60 - estimates.item));
   });
 
   it("keeps a selected row in view in place when rows between the viewport top and it change size", () => {
-    const updates = [
-      { key: articleRowKey("g0-5"), size: 160 },
-      { key: articleRowKey("g0-7"), size: 500 },
-    ];
-    const input = { sizes: new Map<string, number>(), estimates, updates, scrollTop: 400, maxScrollTop: 5_000 };
-    const selectedInView = createArticleListWindowModel(makeGroups([10], "g0-6"));
+    const input = {
+      ...unknownViewport,
+      model: createArticleListWindowModel(makeGroups([10], "g0-6")),
+      sizes: new Map<string, number>(),
+      estimates,
+      updates: [
+        { key: articleRowKey("g0-5"), size: 160 },
+        { key: articleRowKey("g0-7"), size: 500 },
+      ],
+      scrollTop: 400,
+    };
 
-    expect(computeScrollAnchorCorrection({ ...input, model: selectedInView, viewportHeight: 300 })).toBe(
-      160 - estimates.item,
-    );
-    expect(computeScrollAnchorCorrection({ ...input, model: selectedInView, viewportHeight: 100 })).toBe(0);
+    expect(resolveScrollTopAfterMeasure(input)).toBe(400 + (160 - estimates.item));
+    expect(resolveScrollTopAfterMeasure({ ...input, viewportHeight: 100 })).toBe(400);
   });
 
-  it("leaves the viewport at the end of the list when rows above it shrink", () => {
-    const model = createArticleListWindowModel(makeGroups([10]));
+  it("leaves a viewport at the end where the browser clamped it when no earlier position is known", () => {
     const input = {
-      model,
+      ...unknownViewport,
+      model: createArticleListWindowModel(makeGroups([10])),
       sizes: new Map<string, number>(),
       estimates,
       updates: [{ key: articleRowKey("g0-3"), size: 60 }],
       scrollTop: 420,
-      viewportHeight: 300,
     };
 
-    expect(computeScrollAnchorCorrection({ ...input, maxScrollTop: 420 })).toBe(0);
-    expect(computeScrollAnchorCorrection({ ...input, maxScrollTop: 5_000 })).toBe(60 - estimates.item);
-  });
-});
-
-describe("supportsScrollAnchoring", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+    expect(resolveScrollTopAfterMeasure({ ...input, maxScrollTop: 420 })).toBe(420);
+    expect(resolveScrollTopAfterMeasure({ ...input, maxScrollTop: 5_000 })).toBe(420 + (60 - estimates.item));
   });
 
-  it("treats a missing CSS global as unsupported", () => {
-    vi.stubGlobal("CSS", undefined);
+  it("follows the end from a viewport seen there, until the viewport has moved up", () => {
+    const input = {
+      ...unknownViewport,
+      model: createArticleListWindowModel(makeGroups([10])),
+      sizes: new Map<string, number>(),
+      estimates,
+      updates: [{ key: articleRowKey("g0-8"), size: 400 }],
+      maxScrollTop: 1_000,
+      seen: { scrollTop: 700, isAtEnd: true },
+    };
 
-    expect(supportsScrollAnchoring()).toBe(false);
+    expect(resolveScrollTopAfterMeasure({ ...input, scrollTop: 700 })).toBe(1_000);
+    expect(resolveScrollTopAfterMeasure({ ...input, scrollTop: 500 })).toBe(500);
   });
 
-  it("follows CSS.supports for overflow-anchor", () => {
-    vi.stubGlobal("CSS", { supports: (property: string) => property === "overflow-anchor" });
+  it("corrects from the position seen before the layout when shrinking rows made the browser clamp to the end", () => {
+    const input = {
+      ...unknownViewport,
+      model: createArticleListWindowModel(makeGroups([10])),
+      sizes: new Map<string, number>(),
+      estimates,
+      updates: [{ key: articleRowKey("g0-2"), size: estimates.item - 60 }],
+      scrollTop: 440,
+      maxScrollTop: 440,
+      seen: { scrollTop: 480, isAtEnd: false },
+    };
 
-    expect(supportsScrollAnchoring()).toBe(true);
+    expect(resolveScrollTopAfterMeasure(input)).toBe(480 - 60);
   });
 });

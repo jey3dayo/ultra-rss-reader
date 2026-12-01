@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { type ComponentProps, type ReactNode, type RefObject, useCallback, useId } from "react";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { ArticleListItem } from "./article-list-item";
@@ -29,6 +30,9 @@ type ArticleGroupsViewProps = {
   scrollElementRef?: RefObject<HTMLElement | null>;
 };
 
+// The windowed list positions the viewport itself, so the browser must not also anchor on its rows.
+const segmentVariants = cva("", { variants: { windowed: { true: "[overflow-anchor:none]", false: "" } } });
+
 type MeasuredBlockProps = ComponentProps<"div"> & {
   measureKey: string;
   measure: (key: string, element: HTMLElement | null) => void;
@@ -53,9 +57,13 @@ export function ArticleGroupsView({
   const groupLabelIdPrefix = useId();
   const { segments, isWindowed, itemCount, measure } = useArticleListWindow({ groups, scrollElementRef });
 
+  const segmentClassName = segmentVariants({ windowed: isWindowed }) || undefined;
+
   return segments.map((segment) => {
     if (segment.kind === "spacer") {
-      return <div key={segment.key} aria-hidden="true" style={{ height: segment.height }} />;
+      return (
+        <div key={segment.key} aria-hidden="true" className={segmentClassName} style={{ height: segment.height }} />
+      );
     }
 
     const group = groups[segment.groupIndex];
@@ -63,6 +71,7 @@ export function ArticleGroupsView({
       <div
         key={segment.key}
         role="group"
+        className={segmentClassName}
         aria-labelledby={group.showLabel ? `${groupLabelIdPrefix}-${group.id}` : undefined}
       >
         {segment.headerMeasureKey !== null && (

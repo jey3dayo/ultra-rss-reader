@@ -264,6 +264,7 @@ describe("ArticleGroupsView", () => {
     const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
     render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
     const scrollElement = screen.getByTestId("scroll-element");
+    Object.defineProperty(scrollElement, "clientHeight", { value: 6 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX });
     const firstRow = screen.getByRole("option", { name: /Long article 0\b/ });
     reportRowHeights(screen.getAllByRole("option"), ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX);
     scrollElement.scrollTop = 20 * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;

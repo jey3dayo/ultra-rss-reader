@@ -1,6 +1,10 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type ArticleListRowBatchHandler, createArticleListRowMeasurer } from "../../article-list-row-measurer";
-import { computeScrollAnchorCorrection, supportsScrollAnchoring } from "../../article-list-scroll-anchor";
+import {
+  type ArticleListSeenViewport,
+  isScrollAtEnd,
+  resolveScrollTopAfterMeasure,
+} from "../../article-list-scroll-anchor";
 import {
   ARTICLE_LIST_HEADER_ESTIMATE_HEIGHT_PX,
   ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX,
@@ -19,7 +23,6 @@ import {
 import { useArticleListFocusedRow } from "./use-article-list-focused-row";
 
 const ALL_ROWS_RANGE: ArticleListWindowRange = { start: 0, end: Number.POSITIVE_INFINITY };
-const END_TOLERANCE_PX = 1;
 
 function initialViewportHeight(): number {
   return typeof window === "undefined" ? 0 : window.innerHeight;
@@ -52,22 +55,21 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
   );
   const focusedArticleId = useArticleListFocusedRow(scrollElementRef);
   const hasScrollElement = scrollElementRef !== undefined;
-  const modelSeenAtEndRef = useRef<ArticleListWindowModel | null>(null);
+  const seenViewportRef = useRef<(ArticleListSeenViewport & { model: ArticleListWindowModel }) | null>(null);
 
   const updateRange = useCallback(() => {
     const scrollElement = scrollElementRef?.current;
     if (!scrollElement) {
       return;
     }
+    const { scrollTop, clientHeight, scrollHeight } = scrollElement;
     const next = resolveArticleListWindowRange({
       starts: computeArticleListRowStarts(model.rows, sizes, estimates).starts,
-      scrollTop: scrollElement.scrollTop,
-      viewportHeight: scrollElement.clientHeight,
+      scrollTop,
+      viewportHeight: clientHeight,
     });
     setRange((current) => (current.start === next.start && current.end === next.end ? current : next));
-    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
-    const isAtEnd = maxScrollTop > END_TOLERANCE_PX && scrollElement.scrollTop >= maxScrollTop - END_TOLERANCE_PX;
-    modelSeenAtEndRef.current = isAtEnd ? model : null;
+    seenViewportRef.current = { model, scrollTop, isAtEnd: isScrollAtEnd(scrollTop, scrollHeight - clientHeight) };
   }, [model, scrollElementRef, sizes, estimates]);
 
   // An ancestor's DOM ref is not attached yet when a descendant's layout effect first runs.
@@ -102,25 +104,21 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
         if (!isWindowed || !scrollElement) {
           return;
         }
-        // Rows measured at the end move the end, so a viewport seen there follows it. Rows added since then must not pull it along.
-        if (modelSeenAtEndRef.current === model) {
-          scrollElement.scrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
-          return;
-        }
-        if (supportsScrollAnchoring()) {
-          return;
-        }
-        const correction = computeScrollAnchorCorrection({
+        const { scrollTop } = scrollElement;
+        const seen = seenViewportRef.current;
+        const target = resolveScrollTopAfterMeasure({
           model,
           sizes,
           estimates,
           updates,
-          scrollTop: scrollElement.scrollTop,
+          scrollTop,
           viewportHeight: scrollElement.clientHeight,
           maxScrollTop: scrollElement.scrollHeight - scrollElement.clientHeight,
+          // Rows added or reordered since the viewport was read make its old position meaningless.
+          seen: seen?.model === model ? seen : null,
         });
-        if (correction !== 0) {
-          scrollElement.scrollTop += correction;
+        if (target !== scrollTop) {
+          scrollElement.scrollTop = target;
         }
       },
       // Measured rows can be shorter than estimated, which leaves the viewport short of rows with no scroll event to follow.
