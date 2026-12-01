@@ -65,7 +65,7 @@ function SettingsPageTextRow({ control }: SettingsPageControlRowProps<SettingsPa
         onChange={control.onChange}
         placeholder={control.placeholder}
         disabled={control.disabled}
-        rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start [&>div]:lg:pr-0"
+        rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start"
         inputClassName={cn("h-11 flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
         trailingControls={
           <SettingsActionButton
@@ -90,7 +90,7 @@ function SettingsPageTextRow({ control }: SettingsPageControlRowProps<SettingsPa
       onChange={control.onChange}
       placeholder={control.placeholder}
       disabled={control.disabled}
-      rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start [&>div]:lg:pr-0"
+      rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start"
       controlClassName="flex w-full items-center gap-2 sm:max-w-[30rem]"
       inputClassName={cn("h-11 flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
     />
@@ -125,10 +125,7 @@ function SettingsPageInfoRow({ control }: SettingsPageControlRowProps<SettingsPa
 
   if (usesStackedValue) {
     return (
-      <LabeledControlRow
-        label={control.label}
-        className="gap-2 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start [&>div]:lg:pr-0"
-      >
+      <LabeledControlRow label={control.label} className="gap-2 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start">
         <span
           className={cn(
             "block max-w-full text-left text-(length:--font-size-sm) leading-[1.55] break-words text-foreground",

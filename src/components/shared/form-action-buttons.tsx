@@ -1,6 +1,8 @@
 import { LoadingActionContent } from "@/components/shared/loading-action-content";
 import { Button } from "@/components/ui/button";
 
+const FORM_ACTION_BUTTON_CLASS_NAME = "min-w-18 px-3 touch:h-11";
+
 type FormActionButtonsProps = {
   cancelLabel: string;
   submitLabel: string;
@@ -39,14 +41,14 @@ export function FormActionButtons({
   return (
     <div
       data-slot="form-action-buttons"
-      className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-3"
+      className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end"
     >
       <Button
         type={cancelType}
         variant="outline"
         onClick={onCancel}
         disabled={cancelDisabled}
-        className="min-h-11 min-w-20 px-4"
+        className={FORM_ACTION_BUTTON_CLASS_NAME}
       >
         {cancelLabel}
       </Button>
@@ -55,7 +57,7 @@ export function FormActionButtons({
         onClick={handleSubmit}
         disabled={submitBlocked}
         aria-busy={loading || undefined}
-        className="min-h-11 min-w-20 px-4"
+        className={FORM_ACTION_BUTTON_CLASS_NAME}
       >
         <LoadingActionContent loading={loading} loadingLabel={submittingLabel}>
           {submitLabel}

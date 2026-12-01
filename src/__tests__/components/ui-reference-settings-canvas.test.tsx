@@ -264,8 +264,14 @@ describe("UI Reference canvases", () => {
       expect(addAccountShell.querySelector(".flex-wrap")).toBeInTheDocument();
       expect(within(addAccountShell).getByRole("heading", { name: localeCase.accountHeading })).toBeInTheDocument();
       expect(within(addAccountShell).getByRole("textbox", { name: localeCase.serverUrlLabel })).toHaveClass("h-11");
-      expect(within(addAccountShell).getByRole("button", { name: localeCase.cancelLabel })).toHaveClass("min-h-11");
-      expect(within(addAccountShell).getByRole("button", { name: localeCase.submitLabel })).toHaveClass("min-h-11");
+      expect(within(addAccountShell).getByRole("button", { name: localeCase.cancelLabel })).toHaveClass(
+        "h-8",
+        "touch:h-11",
+      );
+      expect(within(addAccountShell).getByRole("button", { name: localeCase.submitLabel })).toHaveClass(
+        "h-8",
+        "touch:h-11",
+      );
       settingsWorkspaceRender.unmount();
     }
   });

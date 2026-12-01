@@ -56,8 +56,7 @@ type DataSettingsViewProps = {
   onExportSettingsProfile: () => void;
 };
 
-const DATA_ACTION_ROW_CLASS_NAME =
-  "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end [&>div:last-child]:lg:pr-0";
+const DATA_ACTION_ROW_CLASS_NAME = "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end";
 
 function DataSettingsErrorAlert({ message }: { message?: string | null }) {
   if (!message) {

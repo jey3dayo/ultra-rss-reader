@@ -14,7 +14,7 @@ type UseDebugSettingsViewPropsParams = SettingsPreferenceViewPropsParams & {
   runReadingDisplayModeScenario: () => void;
 };
 
-const DEBUG_SCENARIO_ACTION_ROW_CLASS = "gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start [&>div]:lg:pr-0";
+const DEBUG_SCENARIO_ACTION_ROW_CLASS = "gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start";
 
 export function useDebugSettingsViewProps({
   t,
@@ -42,7 +42,7 @@ export function useDebugSettingsViewProps({
         type: "switch",
         label: t("debug.developer_mode"),
         checked: developerModeEnabled,
-        rowClassName: "min-h-9 py-1.5 lg:gap-x-4 [&>div]:lg:pr-0",
+        rowClassName: "min-h-9 py-1.5 lg:gap-x-4",
         onChange: (checked) => setPref("developer_mode", String(checked)),
       },
     ],
