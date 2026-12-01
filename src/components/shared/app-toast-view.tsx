@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
+import type { BrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { segmentToastMessage, type ToastMessageSentence } from "@/lib/ui/toast-message";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
@@ -27,6 +28,8 @@ type AppToastViewProps = {
   testId?: string;
   ending?: boolean;
   hideClose?: boolean;
+  /** Measured free span of the web preview rail; without it the rail placement falls back to viewport-based bounds. */
+  railBounds?: BrowserRailToastBounds | null;
 };
 
 const UPDATE_TOAST_WIDTH_CLASS_NAME = "w-[min(320px,calc(100vw-2rem))]";
@@ -43,14 +46,14 @@ const toastBorderVariants = cva("", {
   defaultVariants: { severity: "info" },
 });
 
-// The rail clears the web preview chrome: leading (inset + 4 buttons) and trailing (inset + 2 buttons).
+// The fallback rail bounds clear a full-window rail: leading (inset + 4 buttons) and trailing (inset + 2 buttons).
 const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground", {
   variants: {
     rail: {
       false: "max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 px-3 py-2 text-sm shadow-elevation-2",
       true: [
         "fixed top-1 right-32 max-w-[max(12rem,min(32rem,calc(100vw-25rem)))]",
-        "items-center gap-2 overflow-hidden py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
+        "items-center gap-2 py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
       ],
     },
   },
@@ -99,6 +102,7 @@ export function AppToastView({
   testId = "app-toast",
   ending = false,
   hideClose = false,
+  railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
   const { message, progress, actions, variant, severity, coalesce } = toastMessage;
@@ -130,6 +134,11 @@ export function AppToastView({
       data-testid={testId}
       aria-hidden={ending || undefined}
       inert={ending || undefined}
+      style={
+        showInBrowserRail && railBounds
+          ? { right: railBounds.rightInsetPx, maxWidth: railBounds.maxWidthPx }
+          : undefined
+      }
       className={cn(
         MOTION_POPUP_SURFACE_CLASS_NAME,
         position === "fixed" && placement === APP_TOAST_PLACEMENTS.bottomRight && "fixed right-4 bottom-4",

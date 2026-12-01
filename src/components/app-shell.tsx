@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
   preloadSettingsModalModuleForDev,
@@ -9,6 +9,7 @@ import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-
 import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
+import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import { registerBrowserWebviewDevCleanup } from "@/lib/browser/browser-webview-dev-cleanup";
 import { getDefaultDocument } from "@/lib/dom/document";
 import i18n from "@/lib/i18n";
@@ -136,6 +137,7 @@ function Toast() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
   const browserUrl = useUiStore((state) => state.browserUrl);
+  const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
   const [renderedToast, setRenderedToast] = useState(toastMessage);
   const [isExiting, setIsExiting] = useState(false);
 
@@ -166,6 +168,7 @@ function Toast() {
   return (
     <div className="pointer-events-auto">
       <AppToastView
+        railBounds={railBounds}
         toastMessage={renderedToast}
         onClose={clearToast}
         position={browserUrl && renderedToast.variant !== "update" ? "fixed" : "static"}

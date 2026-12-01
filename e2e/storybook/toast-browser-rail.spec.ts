@@ -1,22 +1,36 @@
 import { expect, test } from "@playwright/test";
 import { getStorybookIframeUrl } from "./storybook-index-payload";
 
-const railScenarioIds = ["local-feed-failure", "manual-sync-failure", "decision", "progress", "coalesced", "short"];
+const fullWindowScenarioIds = [
+  "local-feed-failure",
+  "manual-sync-failure",
+  "decision",
+  "progress",
+  "coalesced",
+  "short",
+];
+const paneScenarioIds = fullWindowScenarioIds.slice(0, 3).map((id) => `pane-${id}`);
+// The article pane only shares the window with the sidebar and list from this width up (COMPACT_LAYOUT_BREAKPOINT_PX).
+const threePaneMinWidth = 1100;
 
 type Box = { left: number; right: number; top: number; bottom: number };
 
 for (const viewport of [
-  { width: 1280, height: 900 },
-  { width: 800, height: 900 },
+  { width: 1440, height: 1100 },
+  { width: 1280, height: 1100 },
+  { width: 800, height: 1100 },
 ]) {
   test(`browser rail toasts stay inside the rail and clear its chrome at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--browser-rail-scenarios"));
     await expect(page.getByTestId("rail-toast-short")).toBeVisible();
+    await expect(page.getByTestId("rail-toast-pane-decision")).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
 
     const failures: string[] = [];
-    for (const id of railScenarioIds) {
+    const scenarioIds =
+      viewport.width >= threePaneMinWidth ? [...fullWindowScenarioIds, ...paneScenarioIds] : fullWindowScenarioIds;
+    for (const id of scenarioIds) {
       const measured = await page.getByTestId(`rail-scenario-${id}`).evaluate((frame, scenarioId) => {
         const box = (element: Element | null): Box | null => {
           if (!element) return null;

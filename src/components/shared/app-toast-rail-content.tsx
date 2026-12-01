@@ -109,7 +109,7 @@ export function AppToastRailContent({
         </Button>
       )}
       {progress !== undefined && (
-        <div className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-surface-1/72">
+        <div className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden rounded-b-md bg-surface-1/72">
           {progress != null ? (
             <div
               className="h-full w-full origin-left bg-primary transition-transform duration-200 motion-reduce:transition-none"

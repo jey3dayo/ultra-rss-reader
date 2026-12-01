@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type ComponentProps, type ReactNode, useLayoutEffect } from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, within } from "storybook/test";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
+import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
 import { AppToastView } from "./app-toast-view";
 
@@ -113,6 +114,17 @@ export const WarningSeverity: Story = {
     toastMessage: {
       message: "一部のフィードを更新できませんでした",
       severity: "warning",
+    },
+  },
+};
+
+export const MultiSentenceWarning: Story = {
+  args: {
+    toastMessage: {
+      message: "設定に未保存の変更があります。変更を保存または破棄して設定画面を閉じてから、もう一度お試しください。",
+      severity: "warning",
+      persistent: true,
+      actions: [{ label: "詳細を見る", onClick: fn() }],
     },
   },
 };
@@ -300,7 +312,31 @@ const browserRailScenarios = [
   { id: "short", toastMessage: { message: "リンクをコピーしました" } },
 ] satisfies readonly { id: string; toastMessage: ComponentProps<typeof AppToastView>["toastMessage"] }[];
 
-function BrowserRailScenarioFrame({ id, children }: { id: string; children: ReactNode }) {
+// `pane` mimics a web preview inside the article pane: the rail starts mid-window, as in the three-pane layout.
+function BrowserRailScenarioFrame({
+  id,
+  pane = false,
+  children,
+}: {
+  id: string;
+  pane?: boolean;
+  children: (railBounds: BrowserRailToastBounds | null) => ReactNode;
+}) {
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const trailingRef = useRef<HTMLDivElement>(null);
+  const [railBounds, setRailBounds] = useState<BrowserRailToastBounds | null>(null);
+
+  useLayoutEffect(() => {
+    if (!pane || !leadingRef.current || !trailingRef.current) return;
+    setRailBounds(
+      resolveBrowserRailToastBounds(
+        leadingRef.current.getBoundingClientRect(),
+        trailingRef.current.getBoundingClientRect(),
+        document.documentElement.clientWidth,
+      ),
+    );
+  }, [pane]);
+
   return (
     <section
       data-testid={`rail-scenario-${id}`}
@@ -310,13 +346,14 @@ function BrowserRailScenarioFrame({ id, children }: { id: string; children: Reac
     >
       <div
         data-testid={`rail-scenario-${id}-rail`}
-        className="absolute inset-x-0 top-0 border-b border-border bg-card"
-        style={{ height: READER_CHROME_HEIGHT_PX }}
+        className="absolute right-0 top-0 border-b border-l border-border bg-card"
+        style={{ height: READER_CHROME_HEIGHT_PX, left: pane ? "50%" : 0 }}
       >
         <div
+          ref={leadingRef}
           data-testid={`rail-scenario-${id}-leading`}
           className="absolute top-0.5 flex h-11 gap-0"
-          style={{ left: 72 }}
+          style={{ left: pane ? 12 : 72 }}
         >
           {["×", "‹", "›", "↻"].map((glyph) => (
             <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
@@ -325,9 +362,10 @@ function BrowserRailScenarioFrame({ id, children }: { id: string; children: Reac
           ))}
         </div>
         <div
+          ref={trailingRef}
           data-testid={`rail-scenario-${id}-trailing`}
           className="absolute top-0.5 flex h-11 gap-2"
-          style={{ right: 16 }}
+          style={{ right: pane ? 12 : 16 }}
         >
           {["↗", "⧉"].map((glyph) => (
             <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
@@ -336,7 +374,7 @@ function BrowserRailScenarioFrame({ id, children }: { id: string; children: Reac
           ))}
         </div>
       </div>
-      {children}
+      {children(railBounds)}
       <div
         aria-hidden="true"
         data-testid={`rail-scenario-${id}-webview`}
@@ -356,7 +394,19 @@ export const BrowserRailScenarios: Story = {
     <div className="flex flex-col">
       {browserRailScenarios.map((scenario) => (
         <BrowserRailScenarioFrame key={scenario.id} id={scenario.id}>
-          <AppToastView {...args} testId={`rail-toast-${scenario.id}`} toastMessage={scenario.toastMessage} />
+          {() => <AppToastView {...args} testId={`rail-toast-${scenario.id}`} toastMessage={scenario.toastMessage} />}
+        </BrowserRailScenarioFrame>
+      ))}
+      {browserRailScenarios.slice(0, 3).map((scenario) => (
+        <BrowserRailScenarioFrame key={`pane-${scenario.id}`} id={`pane-${scenario.id}`} pane>
+          {(railBounds) => (
+            <AppToastView
+              {...args}
+              railBounds={railBounds}
+              testId={`rail-toast-pane-${scenario.id}`}
+              toastMessage={scenario.toastMessage}
+            />
+          )}
         </BrowserRailScenarioFrame>
       ))}
     </div>
@@ -387,6 +437,7 @@ const galleryCases = [
   ["Single action · informational", SingleActionInformational],
   ["Error severity", ErrorSeverity],
   ["Warning severity", WarningSeverity],
+  ["Warning · multiple sentences", MultiSentenceWarning],
   ["Restarting · no close", UpdateRestarting],
   ["Pending with another toast", UpdatePendingWithToast],
   ["Narrow · multiline and URL", NarrowLongContent],

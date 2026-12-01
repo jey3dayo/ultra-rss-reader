@@ -65,6 +65,7 @@ const requiredSharedStoryExportsByFilePath = {
     "ErrorSeverity",
     "IndeterminateProgress",
     "Light",
+    "MultiSentenceWarning",
     "NarrowLongContent",
     "NeutralSeverities",
     "Progress",
