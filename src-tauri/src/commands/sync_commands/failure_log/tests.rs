@@ -31,6 +31,17 @@ fn sync_and_feed_failure_lines_carry_only_fixed_fields() {
             &error,
             crate::commands::dto::LocalFeedSyncErrorKind::Other,
             "8cb8465f-9d0c-429e-83f8-a7d511597be6",
+            None,
+        );
+        let elapsed = Duration::from_millis(60_123);
+        let error =
+            AppError::from(crate::domain::error::DomainError::ResponseHeaderTimeout { elapsed });
+        log_local_feed_fetch_failure(
+            "public",
+            &error,
+            LocalFeedSyncErrorKind::Network,
+            "6de44083-6f8f-4b01-8d7e-ba0c652c5956",
+            Some(elapsed),
         );
         log_sync_panic(SyncTrigger::Background, &ProviderKind::FreshRss);
         return;
@@ -46,6 +57,7 @@ fn sync_and_feed_failure_lines_carry_only_fixed_fields() {
         [
             "event=sync-failed trigger=startup-repair provider=freshrss error_kind=keychain",
             "event=feed-fetch-failed provider=local host_class=public error_kind=keychain reason=other diagnostic_id=8cb8465f-9d0c-429e-83f8-a7d511597be6",
+            "event=feed-fetch-failed provider=local host_class=public error_kind=retryable reason=network diagnostic_id=6de44083-6f8f-4b01-8d7e-ba0c652c5956 timeout=response_headers elapsed_ms=60123",
             "event=sync-failed trigger=background provider=freshrss error_kind=panic",
         ]
     );

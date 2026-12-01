@@ -9,7 +9,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 
-#[cfg(test)]
 use super::http_defaults;
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::provider::*;
@@ -160,7 +159,7 @@ impl FeedProvider for LocalProvider {
 
         let (feed_url, resolved_addrs) = self.validate_feed_url(&feed_url).await?;
         let _permit = self.acquire_sync_request_permit().await?;
-        let client = self.feed_http_client(&feed_url, &resolved_addrs)?;
+        let client = self.sync_feed_http_client(&feed_url, &resolved_addrs)?;
         let mut request = client.get(feed_url.clone());
         if let Some(current) = cursor.as_ref() {
             if let Some(etag) = current.etag.as_deref() {
@@ -171,10 +170,7 @@ impl FeedProvider for LocalProvider {
             }
         }
 
-        let response = request
-            .send()
-            .await
-            .map_err(http::map_local_provider_request_error)?;
+        let response = Self::send_sync_feed_request(request).await?;
         let status = response.status();
         let response_etag = Self::response_etag_validator(response.headers());
         let response_last_modified = Self::response_last_modified_validator(response.headers());
@@ -215,7 +211,12 @@ impl FeedProvider for LocalProvider {
         }
 
         let response_url = response.url().to_string();
-        let bytes = Self::response_feed_body(response).await?;
+        let bytes = tokio::time::timeout(
+            http_defaults::PROVIDER_HTTP_TIMEOUT,
+            Self::response_feed_body(response),
+        )
+        .await
+        .map_err(|_| DomainError::Network(http::FEED_RESPONSE_BODY_INCOMPLETE_MESSAGE.into()))??;
         let entries = normalizer::normalize_feed(&bytes, response_url.as_str())?;
 
         Ok(PullResult {
@@ -243,7 +244,8 @@ impl FeedProvider for LocalProvider {
         // For local feeds, just validate the URL by fetching and parsing
         let (url, resolved_addrs) = self.validate_feed_url(url).await?;
         let _permit = self.acquire_discovery_request_permit().await?;
-        let client = self.feed_http_client(&url, &resolved_addrs)?;
+        let client =
+            self.feed_http_client(&url, &resolved_addrs, http_defaults::http_client_builder())?;
         let response = client
             .get(url.clone())
             .send()

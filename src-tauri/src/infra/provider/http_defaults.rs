@@ -235,8 +235,11 @@ fn validate_socket_addrs(addresses: &[SocketAddr], policy: HostPolicy) -> Domain
 }
 
 pub fn http_client_builder() -> reqwest::ClientBuilder {
+    provider_client_builder().timeout(PROVIDER_HTTP_TIMEOUT)
+}
+
+pub(super) fn provider_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
-        .timeout(PROVIDER_HTTP_TIMEOUT)
         .user_agent(PROVIDER_USER_AGENT)
         .default_headers(provider_no_store_headers())
         .no_proxy()

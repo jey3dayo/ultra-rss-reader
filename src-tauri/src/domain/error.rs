@@ -43,6 +43,8 @@ impl CredentialFailure {
 pub enum DomainError {
     #[error("Network error: {0}")]
     Network(String),
+    #[error("Network error: timed out waiting for response headers")]
+    ResponseHeaderTimeout { elapsed: Duration },
     #[error("Rate limit error: {0}")]
     RateLimit(String),
     #[error("Rate limit error: {message}; retry_after_seconds={retry_after_seconds}")]

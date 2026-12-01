@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::commands::dto::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind, AppError,
     LocalFeedSyncErrorKind, SyncResult,
@@ -197,15 +199,23 @@ pub(crate) fn log_local_feed_fetch_failure(
     error: &AppError,
     reason: LocalFeedSyncErrorKind,
     diagnostic_id: &str,
+    response_header_timeout: Option<Duration>,
 ) {
+    let timeout_detail = response_header_timeout.map_or_else(String::new, |elapsed| {
+        format!(
+            " timeout=response_headers elapsed_ms={}",
+            elapsed.as_millis()
+        )
+    });
     log::warn!(
         target: "sync",
-        "event=feed-fetch-failed provider={} host_class={} error_kind={} reason={} diagnostic_id={}",
+        "event=feed-fetch-failed provider={} host_class={} error_kind={} reason={} diagnostic_id={}{}",
         ProviderKind::Local.diagnostic_label(),
         host_class,
         error.diagnostic_kind(),
         reason.diagnostic_label(),
-        diagnostic_id
+        diagnostic_id,
+        timeout_detail
     );
 }
 

@@ -2,6 +2,7 @@ use reqwest::header::{ETAG, LAST_MODIFIED};
 use std::borrow::Cow;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use tokio::time::{timeout, Duration, Instant};
 
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::url_policy::{
@@ -22,6 +23,7 @@ pub(super) const FEED_RESPONSE_BODY_INCOMPLETE_MESSAGE: &str =
     "Feed response body ended before the declared response length";
 pub(super) const JSON_FEED_SUPPORT_DECISION: &str =
     "JSON Feed is supported only at explicit application/feed+json parser boundaries";
+const FEED_SYNC_HEADER_TIMEOUT: Duration = Duration::from_secs(60);
 const XML_DOCTYPE_DECLARATION: &[u8] = b"<!DOCTYPE";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,10 +53,12 @@ impl LocalProvider {
         &self,
         url: &reqwest::Url,
         resolved_addrs: &[SocketAddr],
+        builder: reqwest::ClientBuilder,
     ) -> DomainResult<reqwest::Client> {
         self.build_feed_http_client(
             url,
             resolved_addrs,
+            builder,
             validated_public_dns_resolver(),
             |resolver, host, addresses| resolver.seed(host, addresses.to_vec()),
         )
@@ -70,6 +74,7 @@ impl LocalProvider {
         self.build_feed_http_client(
             url,
             resolved_addrs,
+            http_client_builder(),
             resolver,
             |resolver, host, addresses| resolver.seed_for_test(host, addresses.to_vec()),
         )
@@ -79,6 +84,7 @@ impl LocalProvider {
         &self,
         url: &reqwest::Url,
         resolved_addrs: &[SocketAddr],
+        builder: reqwest::ClientBuilder,
         resolver: http_defaults::ValidatedPublicDnsResolver,
         seed_resolver: impl FnOnce(
             &http_defaults::ValidatedPublicDnsResolver,
@@ -97,29 +103,49 @@ impl LocalProvider {
             if host.parse::<IpAddr>().is_err() {
                 resolver.seed_user_selected_host(host)?;
             }
-            let builder = http_client_builder()
-                .dns_resolver(Arc::new(resolver))
-                .redirect(
-                    http_defaults::provider_redirect_policy_for_initial_private_host(
-                        Some(host.to_owned()),
-                        validate_discovery_url,
-                    ),
-                );
+            let builder = builder.dns_resolver(Arc::new(resolver)).redirect(
+                http_defaults::provider_redirect_policy_for_initial_private_host(
+                    Some(host.to_owned()),
+                    validate_discovery_url,
+                ),
+            );
             return http_defaults::build_http_client(builder);
         }
         if !resolved_addrs.is_empty() {
             seed_resolver(&resolver, host, resolved_addrs)?;
         }
-        let mut builder = http_client_builder()
-            .dns_resolver(Arc::new(resolver))
-            .redirect(http_defaults::provider_redirect_policy(
-                false,
-                validate_discovery_url,
-            ));
+        let mut builder = builder.dns_resolver(Arc::new(resolver)).redirect(
+            http_defaults::provider_redirect_policy(false, validate_discovery_url),
+        );
         if !resolved_addrs.is_empty() {
             builder = builder.resolve_to_addrs(host, resolved_addrs);
         }
         http_defaults::build_http_client(builder)
+    }
+
+    pub(super) fn sync_feed_http_client(
+        &self,
+        url: &reqwest::Url,
+        resolved_addrs: &[SocketAddr],
+    ) -> DomainResult<reqwest::Client> {
+        self.feed_http_client(
+            url,
+            resolved_addrs,
+            http_defaults::provider_client_builder()
+                .connect_timeout(http_defaults::PROVIDER_HTTP_TIMEOUT),
+        )
+    }
+
+    pub(super) async fn send_sync_feed_request(
+        request: reqwest::RequestBuilder,
+    ) -> DomainResult<reqwest::Response> {
+        let started_at = Instant::now();
+        timeout(FEED_SYNC_HEADER_TIMEOUT, request.send())
+            .await
+            .map_err(|_| DomainError::ResponseHeaderTimeout {
+                elapsed: started_at.elapsed(),
+            })?
+            .map_err(map_local_provider_request_error)
     }
 
     fn header_value_to_string(
