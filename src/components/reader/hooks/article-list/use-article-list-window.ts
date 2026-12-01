@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type ArticleListRowBatchHandler, createArticleListRowMeasurer } from "../../article-list-row-measurer";
 import {
   type ArticleListSeenViewport,
@@ -80,11 +81,13 @@ export function useArticleListWindow({ groups, scrollElementRef }: UseArticleLis
     }
 
     updateRange();
-    scrollElement.addEventListener("scroll", updateRange, { passive: true });
+    // Rows a scroll brings in are rendered within its event, so the viewport cannot move between this read and their measurement.
+    const updateRangeForScroll = () => flushSync(updateRange);
+    scrollElement.addEventListener("scroll", updateRangeForScroll, { passive: true });
     const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateRange);
     resizeObserver?.observe(scrollElement);
     return () => {
-      scrollElement.removeEventListener("scroll", updateRange);
+      scrollElement.removeEventListener("scroll", updateRangeForScroll);
       resizeObserver?.disconnect();
     };
   }, [isWindowed, scrollElementRef, updateRange]);

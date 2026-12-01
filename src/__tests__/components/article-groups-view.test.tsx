@@ -260,6 +260,22 @@ describe("ArticleGroupsView", () => {
     expect(screen.queryByRole("option", { name: /Long article 20\b/ })).not.toBeInTheDocument();
   });
 
+  it("renders the rows a scroll brings into view before the scroll event returns", () => {
+    const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+    render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
+    const scrollElement = screen.getByTestId("scroll-element");
+    const lastRow = new RegExp(`Long article ${itemCount - 1}\\b`);
+    let isRenderedWithinEvent = false;
+
+    act(() => {
+      scrollElement.scrollTop = itemCount * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+      scrollElement.dispatchEvent(new Event("scroll"));
+      isRenderedWithinEvent = screen.queryByRole("option", { name: lastRow }) !== null;
+    });
+
+    expect(isRenderedWithinEvent).toBe(true);
+  });
+
   it("fills the viewport without a scroll event when rendered rows measure shorter than estimated", () => {
     const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
     render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
