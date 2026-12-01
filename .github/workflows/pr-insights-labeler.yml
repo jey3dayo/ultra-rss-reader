@@ -27,7 +27,7 @@ jobs:
 
       - name: Apply PR Insights Labels
         # Source of truth: PR Insights owns risk/* and size/* labels only.
-        uses: jey3dayo/pr-insights-labeler@v1.15.1
+        uses: jey3dayo/pr-insights-labeler@v1.15.4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
