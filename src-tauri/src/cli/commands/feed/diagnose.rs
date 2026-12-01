@@ -96,7 +96,7 @@ fn urls_needing_fetch(matches: &[(ProviderKind, String)]) -> HashSet<String> {
 
 fn error_class(error: &DomainError) -> &'static str {
     match error {
-        DomainError::Network(_) => "network",
+        DomainError::Network(_) | DomainError::ResponseHeaderTimeout { .. } => "network",
         DomainError::RateLimit(_) | DomainError::RateLimitWithRetryAfter { .. } => "rate_limit",
         DomainError::Parse(_) => "parse",
         DomainError::Persistence(_) => "persistence",

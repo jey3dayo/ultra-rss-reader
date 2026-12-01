@@ -67,7 +67,9 @@ impl From<DomainError> for AppError {
     fn from(e: DomainError) -> Self {
         let message = non_empty_app_error_message(e.to_string());
         match &e {
-            DomainError::Network(_) | DomainError::RateLimit(_) => AppError::Retryable { message },
+            DomainError::Network(_)
+            | DomainError::ResponseHeaderTimeout { .. }
+            | DomainError::RateLimit(_) => AppError::Retryable { message },
             DomainError::RateLimitWithRetryAfter {
                 retry_after_seconds,
                 ..

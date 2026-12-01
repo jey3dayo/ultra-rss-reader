@@ -47,7 +47,7 @@ Blanket blocking of remote images or Web Preview navigation would currently risk
 
 ## Feed Fetch Network Boundary
 
-Local RSS feed fetches use the shared provider HTTP defaults: a fixed `UltraRSSReader/0.1` User-Agent, no proxy environment inheritance, no persistent response cookies, no `Referer`, `Cache-Control: no-store`, `Pragma: no-cache`, a 15-second timeout, a 5 MiB decoded feed body cap, and the provider redirect policy.
+Local RSS feed fetches use a fixed `UltraRSSReader/0.1` User-Agent, no proxy environment inheritance, no persistent response cookies, no `Referer`, `Cache-Control: no-store`, `Pragma: no-cache`, a 5 MiB decoded feed body cap, and the provider redirect policy. Local feed sync allows up to 60 seconds for response headers, with 15-second limits for connection establishment and body reading. Subscription creation uses the shared provider 15-second request timeout.
 
 Politeness and concurrency contract:
 

@@ -115,6 +115,42 @@ impl Drop for OneShotHttpServer {
 }
 
 #[tokio::test]
+#[ignore = "uses a 29-second delay before the HTTP response"]
+async fn pull_entries_accepts_slow_headers_on_a_conditional_feed_request() {
+    let mut server = mockito::Server::new_async().await;
+    let mock = server
+        .mock("GET", "/feed.xml")
+        .match_header("if-none-match", "\"previous\"")
+        .match_header("cache-control", "no-store")
+        .match_header("pragma", "no-cache")
+        .with_header("content-type", "application/rss+xml")
+        .with_body_from_request(|_| {
+            std::thread::sleep(Duration::from_secs(29));
+            SAMPLE_RSS.as_bytes().to_vec()
+        })
+        .create_async()
+        .await;
+
+    let result = local_provider()
+        .pull_entries(
+            PullScope::Feed(FeedIdentifier::Local {
+                feed_url: format!("{}/feed.xml", server.url()),
+            }),
+            Some(SyncCursor {
+                etag: Some("\"previous\"".into()),
+                continuation: None,
+                since: None,
+                last_modified: None,
+            }),
+        )
+        .await
+        .expect("conditional request should accept response headers after 29 seconds");
+
+    mock.assert_async().await;
+    assert_eq!(result.entries.len(), 1);
+}
+
+#[tokio::test]
 async fn pull_entries_fetches_and_parses() {
     let mut server = mockito::Server::new_async().await;
     let mock = server

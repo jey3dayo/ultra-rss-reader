@@ -44,6 +44,7 @@ fn local_feed_error_kind(error: &DomainError) -> LocalFeedSyncErrorKind {
         }
         DomainError::Validation(_) => LocalFeedSyncErrorKind::Validation,
         DomainError::Network(_)
+        | DomainError::ResponseHeaderTimeout { .. }
         | DomainError::RateLimit(_)
         | DomainError::RateLimitWithRetryAfter { .. } => LocalFeedSyncErrorKind::Network,
         DomainError::Parse(_) => LocalFeedSyncErrorKind::Parse,
@@ -305,12 +306,17 @@ pub(in crate::commands) async fn sync_local_feed(
             let error_kind = local_feed_error_kind(&error);
             let attempted_at = chrono::Utc::now().to_rfc3339();
             let diagnostic_id = Uuid::new_v4().to_string();
+            let response_header_timeout = match &error {
+                DomainError::ResponseHeaderTimeout { elapsed } => Some(*elapsed),
+                _ => None,
+            };
             let app_error = AppError::from(error);
             log_local_feed_fetch_failure(
                 crate::commands::sync_providers::redacted_feed_host_class(&feed.url),
                 &app_error,
                 error_kind,
                 &diagnostic_id,
+                response_header_timeout,
             );
             let next_state = failed_local_feed_sync_state(
                 account_id,
@@ -369,6 +375,7 @@ pub(in crate::commands) async fn sync_local_feed(
             &error,
             error_kind,
             &diagnostic_id,
+            None,
         );
         let failure_state = failed_local_feed_sync_state(
             account_id,
