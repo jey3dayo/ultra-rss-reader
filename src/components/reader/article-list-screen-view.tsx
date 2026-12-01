@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useMemo,
+  useRef,
 } from "react";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { MOTION_CONTENT_SWAP_SLOW_DURATION_MS, MOTION_CONTENT_SWAP_SLOW_OFFSET_PX } from "@/constants";
@@ -74,7 +75,11 @@ export function ArticleListScreenView({
   renderRow,
 }: ArticleListScreenViewProps) {
   const bodyRef = useReaderPassiveLayoutBodyRef("list");
-  const mergedViewportRef = useMemo(() => mergeReaderPassiveLayoutRefs(viewportRef, bodyRef), [viewportRef, bodyRef]);
+  const scrollElementRef = useRef<HTMLDivElement | null>(null);
+  const mergedViewportRef = useMemo(
+    () => mergeReaderPassiveLayoutRefs(scrollElementRef, mergeReaderPassiveLayoutRefs(viewportRef, bodyRef)),
+    [viewportRef, bodyRef],
+  );
   const passiveCard = useReaderPassiveLayoutCard("list", contentMotionKey);
   const isRetainedEmptyState = groups.length === 0 && !isLoading && keepContentMotionMountedWhileEmpty;
 
@@ -148,6 +153,7 @@ export function ArticleListScreenView({
                 selectionStyle={selectionStyle}
                 onSelectArticle={onSelectArticle}
                 renderRow={renderRow}
+                scrollElementRef={scrollElementRef}
               />
             </div>
           )}

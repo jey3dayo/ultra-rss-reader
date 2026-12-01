@@ -1,9 +1,48 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { sampleArticles } from "@tests/helpers/fixtures";
+import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ArticleGroupsView } from "@/components/reader/article-groups-view";
+import { ArticleGroupsView, type ArticleGroupsViewGroup } from "@/components/reader/article-groups-view";
+import {
+  ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX,
+  ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT,
+} from "@/components/reader/article-list-window";
 import * as articleListItemPresentation from "@/lib/articles/article-list-item-presentation";
+
+function makeLongGroups(itemCount: number, selectedIndex: number): ArticleGroupsViewGroup[] {
+  return [
+    {
+      id: "article-list",
+      label: "Articles",
+      showLabel: false,
+      items: Array.from({ length: itemCount }, (_, index) => ({
+        article: { ...sampleArticles[0], id: `long-${index}`, title: `Long article ${index}` },
+        feedName: "Tech Blog",
+        isSelected: index === selectedIndex,
+        isRecentlyRead: false,
+      })),
+    },
+  ];
+}
+
+function WindowedGroupsView({ groups }: { groups: ArticleGroupsViewGroup[] }) {
+  const scrollElementRef = useRef<HTMLDivElement | null>(null);
+  return (
+    <div ref={scrollElementRef} data-testid="scroll-element">
+      <ArticleGroupsView
+        groups={groups}
+        isActivePane
+        dimArchived="true"
+        textPreview="true"
+        imagePreviews="off"
+        selectionStyle="modern"
+        onSelectArticle={vi.fn()}
+        scrollElementRef={scrollElementRef}
+      />
+    </div>
+  );
+}
 
 describe("ArticleGroupsView", () => {
   it("does not rerender non-selected rows when the active pane changes", () => {
@@ -159,5 +198,48 @@ describe("ArticleGroupsView", () => {
     );
 
     expect(screen.queryByText("Unused")).not.toBeInTheDocument();
+  });
+
+  it("keeps the first, selected and neighboring rows mounted when a long list is windowed", () => {
+    const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+    const selectedIndex = Math.floor(itemCount * 0.75);
+
+    render(<WindowedGroupsView groups={makeLongGroups(itemCount, selectedIndex)} />);
+
+    const options = screen.getAllByRole("option");
+    expect(options.length).toBeLessThan(itemCount / 2);
+    for (const index of [0, selectedIndex - 1, selectedIndex, selectedIndex + 1]) {
+      expect(screen.getByRole("option", { name: new RegExp(`Long article ${index}\\b`) })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("option", { name: /Long article 100\b/ })).not.toBeInTheDocument();
+    const selected = screen.getByRole("option", { name: new RegExp(`Long article ${selectedIndex}\\b`) });
+    expect(selected).toHaveAttribute("aria-posinset", String(selectedIndex + 1));
+    expect(selected).toHaveAttribute("aria-setsize", String(itemCount));
+  });
+
+  it("follows the scroll position of a list that is already long when it mounts", () => {
+    const itemCount = ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT + 300;
+    render(<WindowedGroupsView groups={makeLongGroups(itemCount, -1)} />);
+    const scrollElement = screen.getByTestId("scroll-element");
+    const lastRow = new RegExp(`Long article ${itemCount - 1}\\b`);
+    expect(screen.queryByRole("option", { name: lastRow })).not.toBeInTheDocument();
+
+    scrollElement.scrollTop = itemCount * ARTICLE_LIST_ITEM_ESTIMATE_HEIGHT_PX;
+    fireEvent.scroll(scrollElement);
+
+    expect(screen.getByRole("option", { name: lastRow })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Long article 0\b/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Long article 20\b/ })).not.toBeInTheDocument();
+  });
+
+  it("renders every row without set-size attributes when the list is at or below the window threshold", () => {
+    render(<WindowedGroupsView groups={makeLongGroups(ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT, 150)} />);
+
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(ARTICLE_LIST_WINDOW_MIN_ITEM_COUNT);
+    for (const option of options) {
+      expect(option).not.toHaveAttribute("aria-setsize");
+      expect(option).not.toHaveAttribute("aria-posinset");
+    }
   });
 });

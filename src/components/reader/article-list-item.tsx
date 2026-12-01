@@ -19,6 +19,8 @@ type ArticleListItemProps = {
   selectionStyle: string;
   feedName: string | undefined;
   onSelect: (articleId: string) => void;
+  positionInSet?: number;
+  setSize?: number;
 };
 
 type ArticleRowClassNameInput = {
@@ -125,6 +127,8 @@ export const ArticleListItem = memo(function ArticleListItem({
   selectionStyle,
   feedName,
   onSelect,
+  positionInSet,
+  setSize,
 }: ArticleListItemProps) {
   const { t } = useTranslation("reader");
   const viewedAtLabel = article.viewed_at ? t("viewed_at", { time: formatArticleTime(article.viewed_at) }) : null;
@@ -167,6 +171,8 @@ export const ArticleListItem = memo(function ArticleListItem({
       role="option"
       tabIndex={isSelected ? 0 : -1}
       aria-selected={isSelected}
+      aria-posinset={positionInSet}
+      aria-setsize={setSize}
       data-active-pane={isSelected ? String(isActivePane) : undefined}
       onClick={() => onSelect(article.id)}
       onKeyDown={handleKeyDown}
