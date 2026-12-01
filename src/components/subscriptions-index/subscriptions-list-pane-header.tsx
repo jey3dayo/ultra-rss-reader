@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { Button, Input } from "@/design-system";
@@ -5,6 +6,18 @@ import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from 
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
 import { type SubscriptionsKeptBanner, SubscriptionsKeptBannerView } from "./subscriptions-kept-banner";
+
+const bulkToggleLabelVariants = cva(
+  "col-start-1 row-start-1 transition-[opacity,visibility] duration-(--motion-duration-content-swap) ease-standard",
+  {
+    variants: {
+      active: {
+        true: "visible opacity-100",
+        false: "invisible opacity-0",
+      },
+    },
+  },
+);
 
 type SubscriptionsListPaneHeaderProps = {
   heading: string;
@@ -86,7 +99,20 @@ export function SubscriptionsListPaneHeader({
               onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
               className="min-h-11 shrink-0"
             >
-              {selecting ? bulkSelection.labels.end : bulkSelection.labels.start}
+              <span className="grid justify-items-center">
+                <span
+                  aria-hidden={selecting ? "true" : undefined}
+                  className={bulkToggleLabelVariants({ active: !selecting })}
+                >
+                  {bulkSelection.labels.start}
+                </span>
+                <span
+                  aria-hidden={selecting ? undefined : "true"}
+                  className={bulkToggleLabelVariants({ active: selecting })}
+                >
+                  {bulkSelection.labels.end}
+                </span>
+              </span>
             </Button>
             {addFeedButton}
           </div>

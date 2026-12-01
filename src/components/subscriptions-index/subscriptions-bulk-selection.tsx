@@ -1,7 +1,12 @@
 import { cn } from "cn";
 import { Minus } from "lucide-react";
-import { type RefObject, useId } from "react";
-import { MOTION_BULK_ACTION_BAR_ENTER_CLASS_NAME, MOTION_PRESSABLE_SURFACE_CLASS_NAME } from "@/constants/motion";
+import { type ReactNode, type RefObject, useId } from "react";
+import {
+  MOTION_DATA_STATE_ATTRIBUTE,
+  MOTION_PRESSABLE_SURFACE_CLASS_NAME,
+  MOTION_STATE_CLOSED,
+  MOTION_STATE_OPEN,
+} from "@/constants/motion";
 import { Button, Checkbox, DeleteButton } from "@/design-system";
 
 export type SubscriptionsBulkSelection = {
@@ -35,66 +40,107 @@ type SubscriptionsBulkSelectAllRowProps = {
   visibleRowCount: number;
 };
 
+type SubscriptionsBulkDisclosureProps = {
+  open: boolean;
+  className?: string;
+  testId: string;
+  children: ReactNode;
+};
+
+function SubscriptionsBulkDisclosure({ open, className, testId, children }: SubscriptionsBulkDisclosureProps) {
+  return (
+    <div
+      data-testid={testId}
+      {...{ [MOTION_DATA_STATE_ATTRIBUTE]: open ? MOTION_STATE_OPEN : MOTION_STATE_CLOSED }}
+      aria-hidden={open ? "false" : "true"}
+      inert={open ? undefined : true}
+      className={cn("motion-disclosure-panel", className)}
+    >
+      <div className="motion-disclosure-body">{children}</div>
+    </div>
+  );
+}
+
 export function SubscriptionsBulkSelectAllRow({ bulkSelection, visibleRowCount }: SubscriptionsBulkSelectAllRowProps) {
   const { allVisibleCheckState, skippedKeptCount, labels } = bulkSelection;
   const checkboxId = useId();
 
   return (
-    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
-      <label
-        htmlFor={checkboxId}
-        className="group flex min-w-0 cursor-pointer items-center gap-1.5 text-[0.88rem] font-medium text-foreground"
-      >
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          <Checkbox
-            id={checkboxId}
-            checked={allVisibleCheckState === "all"}
-            indeterminate={allVisibleCheckState === "some"}
-            aria-label={labels.selectAllVisibleAria}
-            onCheckedChange={bulkSelection.onToggleAllVisible}
-            className={cn(
-              MOTION_PRESSABLE_SURFACE_CLASS_NAME,
-              "group-hover:border-border-strong",
-              "data-[indeterminate]:border-state-success-border data-[indeterminate]:bg-state-success-surface data-[indeterminate]:text-state-success-foreground",
-            )}
+    // mb-0 cancels the scroll area's space-y margin so the closed panel takes no room; the gap lives in the body's pb-3.
+    <SubscriptionsBulkDisclosure
+      open={bulkSelection.mode}
+      className="mb-0"
+      testId="subscriptions-bulk-select-all-panel"
+    >
+      <div className="pb-3">
+        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
+          <label
+            htmlFor={checkboxId}
+            className="group flex min-w-0 cursor-pointer items-center gap-1.5 text-[0.88rem] font-medium text-foreground"
           >
-            {allVisibleCheckState === "some" ? <Minus className="size-3.5" strokeWidth={2.4} /> : undefined}
-          </Checkbox>
-        </span>
-        <span className="min-w-0 tabular-nums">{labels.selectAllVisible(visibleRowCount)}</span>
-      </label>
-      {skippedKeptCount > 0 ? (
-        <span className="ml-auto text-[0.72rem] text-foreground-soft">{labels.skippedKept(skippedKeptCount)}</span>
-      ) : null}
-    </div>
+            <span className="flex size-5 shrink-0 items-center justify-center">
+              <Checkbox
+                id={checkboxId}
+                checked={allVisibleCheckState === "all"}
+                indeterminate={allVisibleCheckState === "some"}
+                aria-label={labels.selectAllVisibleAria}
+                onCheckedChange={bulkSelection.onToggleAllVisible}
+                className={cn(
+                  MOTION_PRESSABLE_SURFACE_CLASS_NAME,
+                  "group-hover:border-border-strong",
+                  "data-[indeterminate]:border-state-success-border data-[indeterminate]:bg-state-success-surface data-[indeterminate]:text-state-success-foreground",
+                )}
+              >
+                {allVisibleCheckState === "some" ? <Minus className="size-3.5" strokeWidth={2.4} /> : undefined}
+              </Checkbox>
+            </span>
+            <span className="min-w-0 tabular-nums">{labels.selectAllVisible(visibleRowCount)}</span>
+          </label>
+          {skippedKeptCount > 0 ? (
+            <span className="ml-auto text-[0.72rem] text-foreground-soft">{labels.skippedKept(skippedKeptCount)}</span>
+          ) : null}
+        </div>
+      </div>
+    </SubscriptionsBulkDisclosure>
   );
 }
 
 export function SubscriptionsBulkActionBar({ bulkSelection }: { bulkSelection: SubscriptionsBulkSelection }) {
   const { checkedCount, hiddenCheckedCount, labels } = bulkSelection;
 
+  const endSelection = () => {
+    bulkSelection.onEnd();
+    bulkSelection.toggleButtonRef.current?.focus();
+  };
+
   return (
-    <div
-      className={`${MOTION_BULK_ACTION_BAR_ENTER_CLASS_NAME} sticky bottom-0 z-10 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-action-surface)] px-3.5 py-2.5 backdrop-blur-sm lg:static`}
+    <SubscriptionsBulkDisclosure
+      open={bulkSelection.mode}
+      className="sticky bottom-0 z-10 shrink-0 lg:static [--motion-disclosure-offset:-8px]"
+      testId="subscriptions-bulk-action-bar-panel"
     >
-      <p role="status" className="min-w-0 text-sm font-medium tabular-nums text-foreground">
-        {hiddenCheckedCount > 0
-          ? labels.selectedCountHidden(checkedCount, hiddenCheckedCount)
-          : labels.selectedCount(checkedCount)}
-      </p>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button type="button" variant="outline" onClick={bulkSelection.onEnd} className="min-h-11">
-          {labels.end}
-        </Button>
-        <DeleteButton
-          type="button"
-          disabled={checkedCount === 0}
-          onClick={bulkSelection.onRequestUnsubscribe}
-          className="min-h-11"
-        >
-          {labels.unsubscribeAction}
-        </DeleteButton>
+      <div className="pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-action-surface)] px-3.5 py-2.5 backdrop-blur-sm">
+          <p role="status" className="min-w-0 text-sm font-medium tabular-nums text-foreground">
+            {hiddenCheckedCount > 0
+              ? labels.selectedCountHidden(checkedCount, hiddenCheckedCount)
+              : labels.selectedCount(checkedCount)}
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" variant="outline" onClick={endSelection} className="min-h-11">
+              {labels.end}
+            </Button>
+            <DeleteButton
+              type="button"
+              disabled={checkedCount === 0}
+              onClick={bulkSelection.onRequestUnsubscribe}
+              className="min-h-11"
+            >
+              {labels.unsubscribeAction}
+            </DeleteButton>
+          </div>
+        </div>
       </div>
-    </div>
+    </SubscriptionsBulkDisclosure>
   );
 }
