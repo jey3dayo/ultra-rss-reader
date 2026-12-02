@@ -187,13 +187,10 @@ describe("AccountsNavView", () => {
     expect(within(localButton).queryByText("Local", { exact: true })).toBeInTheDocument();
     expect(within(archiveButton).queryByText("Account", { exact: true })).not.toBeInTheDocument();
     expect(localButton).toHaveClass("rounded-md");
-    expect(localButton).toHaveClass("shrink-0");
     expect(localButton).toHaveClass("text-(length:--font-size-sm)");
     expect(localButton).toHaveClass("focus-visible:ring-2", "focus-visible:ring-border-strong/45");
     expect(freshRssButton).toHaveClass("rounded-md");
-    expect(freshRssButton).toHaveClass("shrink-0");
     expect(debugButton).toHaveClass("rounded-md");
-    expect(debugButton).toHaveClass("shrink-0");
     expect(addAccountButton).toHaveClass("rounded-md");
     expect(addAccountButton).toHaveClass("shrink-0");
     expect(localButton).toHaveAttribute("aria-current", "page");
@@ -206,7 +203,6 @@ describe("AccountsNavView", () => {
     expect(freshRssButton.querySelector("span")?.className).toContain("size-7");
     expect(debugButton.querySelector("span")?.className).toContain("bg-surface-1/72");
     expect(within(freshRssButton).getByText("alice")).toHaveClass("text-sidebar-foreground/54");
-    expect(localButton).toHaveClass("w-auto");
     expect(localButton).toHaveClass(
       "before:left-0",
       "before:w-0.5",
@@ -215,9 +211,9 @@ describe("AccountsNavView", () => {
       "shadow-none",
     );
     expect(localButton).toHaveClass("bg-[image:var(--sidebar-selection-gradient)]");
-    expect(localButton.parentElement).toHaveClass("flex");
-    expect(localButton.parentElement).toHaveClass("flex-wrap");
-    expect(localButton.parentElement).toHaveClass("overflow-visible");
+    expect(addAccountButton.parentElement).toHaveClass("flex");
+    expect(addAccountButton.parentElement).toHaveClass("flex-wrap");
+    expect(addAccountButton.parentElement).toHaveClass("overflow-visible");
 
     fireEvent.click(freshRssButton);
     fireEvent.click(addAccountButton);
@@ -266,5 +262,33 @@ describe("AccountsNavView", () => {
 
     expect(onSelectAccount).not.toHaveBeenCalled();
     expect(onAddAccount).not.toHaveBeenCalled();
+  });
+
+  it("toggles an account's sync from a switch that does not select the row", () => {
+    const onSelectAccount = vi.fn();
+    const onToggleAccountSync = vi.fn();
+    render(
+      <AccountsNavView
+        accounts={[
+          { id: "acc-1", name: "FreshRSS", kind: "freshrss", isActive: false, syncEnabled: true },
+          { id: "acc-local", name: "Local", kind: "local", isActive: false },
+        ]}
+        addAccountLabel="Add account…"
+        isAddAccountActive={false}
+        onSelectAccount={onSelectAccount}
+        onAddAccount={vi.fn()}
+        syncToggleLabel="Sync"
+        onToggleAccountSync={onToggleAccountSync}
+      />,
+    );
+
+    const toggle = screen.getByRole("switch", { name: "FreshRSS Sync" });
+    expect(toggle).toBeChecked();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+
+    fireEvent.click(toggle);
+
+    expect(onToggleAccountSync).toHaveBeenCalledWith("acc-1", false);
+    expect(onSelectAccount).not.toHaveBeenCalled();
   });
 });

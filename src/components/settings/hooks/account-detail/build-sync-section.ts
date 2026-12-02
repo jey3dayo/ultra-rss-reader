@@ -6,7 +6,6 @@ import type {
   AccountSyncStatusRow,
 } from "@/components/settings/account-detail/sync-section-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
-import { isLocalAccount } from "./account-kind";
 import type { AccountDetailControllerResult } from "./use-account-detail-controller";
 
 type SyncSectionProps = ComponentProps<typeof AccountSyncSectionView>;
@@ -62,7 +61,7 @@ function buildSyncSettingControls(
   controller: AccountDetailControllerResult,
   t: TFunction<"settings">,
   disabled: boolean,
-): Pick<SyncSectionProps, "syncEnabled" | "syncInterval" | "syncOnStartup" | "syncOnWake" | "keepReadItems"> {
+): Pick<SyncSectionProps, "syncInterval" | "syncOnStartup" | "syncOnWake" | "keepReadItems"> {
   const statusFor = (field: keyof import("./use-account-detail-sync-controls").UpdateAccountSyncParams) => {
     const status = controller.syncSaveStatus;
     if (status?.field !== field) return undefined;
@@ -75,16 +74,6 @@ function buildSyncSettingControls(
     };
   };
   return {
-    syncEnabled: isLocalAccount(account)
-      ? undefined
-      : {
-          label: t("account.sync_enabled"),
-          description: t("account.sync_enabled_description"),
-          checked: account.sync_enabled,
-          onChange: (value) => controller.handleSyncUpdate({ syncEnabled: value }),
-          disabled,
-          status: statusFor("syncEnabled"),
-        },
     syncInterval: {
       name: "sync-interval",
       label: t("account.sync"),
