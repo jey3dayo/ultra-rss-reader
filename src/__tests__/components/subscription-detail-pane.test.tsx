@@ -398,8 +398,8 @@ describe("SubscriptionDetailPane", () => {
   it("places the RSS and content links between the metrics and recent articles", () => {
     render(<SubscriptionDetailPane {...baseProps} />);
 
-    const feedLink = screen.getByRole("link", { name: "Open RSS feed" });
-    const contentLink = screen.getByRole("link", { name: "Content URL" });
+    const feedLink = screen.getByRole("link", { name: "Open RSS feed: https://example.com/feed.xml" });
+    const contentLink = screen.getByRole("link", { name: "Content URL: https://example.com" });
     const metricsList = screen.getByText("Folder").closest("dl");
 
     expect(feedLink).toHaveAttribute("href", "https://example.com/feed.xml");
@@ -638,16 +638,16 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByText("最終更新から120日です。")).toBeInTheDocument();
   });
 
-  it("shows the feed and website URLs under their links", () => {
+  it("shows the feed and website URLs as the link text", () => {
     render(<SubscriptionDetailPane {...baseProps} />);
 
-    const feedLink = screen.getByRole("link", { name: "Open RSS feed" });
+    const feedLink = screen.getByRole("link", { name: "Open RSS feed: https://example.com/feed.xml" });
     expect(feedLink).toHaveAttribute("href", "https://example.com/feed.xml");
-    expect(screen.getByText("https://example.com/feed.xml")).toBeInTheDocument();
+    expect(feedLink).toContainElement(screen.getByText("https://example.com/feed.xml"));
 
-    const contentLink = screen.getByRole("link", { name: "Content URL" });
+    const contentLink = screen.getByRole("link", { name: "Content URL: https://example.com" });
     expect(contentLink).toHaveAttribute("href", "https://example.com");
-    expect(screen.getByText("https://example.com")).toBeInTheDocument();
+    expect(contentLink).toContainElement(screen.getByText("https://example.com"));
   });
 
   it("offers a back-to-list button scoped to the narrow layout", () => {
