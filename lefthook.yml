@@ -35,27 +35,12 @@ pre-commit:
 
 pre-push:
   jobs:
-    # glob は各 mise タスクの実際の入力に合わせる（biome/rustfmt/taplo/markdownlint の走査対象）
-    - name: format:check
-      glob: "*.{ts,tsx,js,jsx,mjs,json,jsonc,css,rs,toml,md}"
-      run: mise run format:check
-    - name: test:unit:ci
-      glob:
-        - "*.{ts,tsx,js,jsx,mjs,json,jsonc}"
-        - "pnpm-lock.yaml"
-      run: mise run test:unit:ci
-    # lint は tsc/biome/clippy/markdownlint/yamllint/jactionlint/shellcheck/workflow-pins を含むため広め
-    - name: lint
-      glob: "*.{ts,tsx,js,jsx,mjs,json,jsonc,css,rs,toml,md,yml,yaml,sh}"
-      run: mise run lint
+    # format / lint / unit / build は PR CI の対応ジョブが担保する。Rust だけ macOS の手元で先に回す
     - name: test:rust
       glob:
         - "*.rs"
         - "src-tauri/**/*.toml"
         - "src-tauri/Cargo.lock"
+      skip:
+        - run: test "$(uname -s)" != Darwin
       run: mise run test:rust
-    - name: build
-      glob:
-        - "*.{ts,tsx,js,jsx,mjs,json,jsonc,css,html}"
-        - "pnpm-lock.yaml"
-      run: mise run build

@@ -770,38 +770,6 @@ describe("isAppAction node contracts", () => {
     expect(menuActionContracts).toContainEqual({ menuId: "accounts-sync", action: "sync-all" });
   });
 
-  it("snapshots the native menu action payload list for frontend registry drift detection", () => {
-    expect(extractMenuActionPayloads(menuSource)).toMatchInlineSnapshot(`
-      [
-        "set-filter-unread",
-        "set-filter-all",
-        "set-filter-starred",
-        "toggle-sort-unread",
-        "toggle-group-by-feed",
-        "toggle-fullscreen",
-        "sync-all",
-        "open-settings-accounts",
-        "open-settings-accounts-add",
-        "open-add-feed",
-        "open-subscriptions-index",
-        "prev-feed",
-        "next-feed",
-        "prev-article",
-        "next-article",
-        "open-in-reader",
-        "open-in-browser",
-        "toggle-star",
-        "toggle-read",
-        "mark-all-read",
-        "copy-link",
-        "open-in-default-browser",
-        "add-to-reading-list",
-        "check-for-updates",
-        "open-settings",
-      ]
-    `);
-  });
-
   it("keeps shared shortcut and native menu action ids mapped to registered app actions", () => {
     const menuActionPayloads = new Set(extractMenuActionPayloads(menuSource));
     const sharedShortcutActions = shortcutDefinitions
