@@ -90,43 +90,39 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
     storyId: "ui-reference-button-controls-canvas--button-controls-canvas",
     ruleId: "color-contrast",
     nodeCount: 1,
-    reason:
-      "サイドバー階調トークンへの移行後も、danger トーンの文字色（destructive 系）の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-button-controls-canvas--default",
     ruleId: "color-contrast",
     nodeCount: 1,
-    reason:
-      "サイドバー階調トークンへの移行後も、danger トーンの文字色（destructive 系）の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-navigation-collections-canvas--default",
     ruleId: "color-contrast",
     nodeCount: 1,
     reason:
-      "サイドバー階調トークンへの移行後も、本文側の `text-foreground/56` を使う primitive specimen の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-navigation-collections-canvas--navigation-collections-canvas",
     ruleId: "color-contrast",
     nodeCount: 1,
     reason:
-      "サイドバー階調トークンへの移行後も、本文側の `text-foreground/56` を使う primitive specimen の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-settings-workspace-canvas--default",
     ruleId: "color-contrast",
     nodeCount: 1,
-    reason:
-      "サイドバー階調トークンへの移行後も、danger トーンの文字色（destructive 系）の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-settings-workspace-canvas--settings-workspace-canvas",
     ruleId: "color-contrast",
     nodeCount: 1,
-    reason:
-      "サイドバー階調トークンへの移行後も、danger トーンの文字色（destructive 系）の既知違反が残る。本文側の配色はデザイン判断待ちのため記録する。",
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
 ];
 

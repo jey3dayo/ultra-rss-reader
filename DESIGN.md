@@ -62,13 +62,13 @@ Color governance:
 
 Sidebar text tiers:
 
-Sidebar surfaces (reader sidebar, account pane, account switcher, settings navigation rail) use their own text tiers instead of `--text-tertiary` / `--text-muted` or a hand-picked `text-sidebar-foreground/NN` opacity. The body tiers are tuned for the canvas and drop below AA on the darker sidebar surfaces.
+Sidebar surfaces (reader sidebar, account pane, account switcher, settings navigation rail) use their own text tiers instead of `--text-tertiary` / `--text-muted` or a hand-picked `text-sidebar-foreground/NN` opacity. The body tiers are not defined against sidebar surfaces, and in each theme at least one of them falls below 4.5:1 on the sidebar.
 
 - Contrast floor: every sidebar text tier keeps at least 4.5:1 against every sidebar background it can sit on: the idle sidebar, hover, pressed, focus, selected (`--sidebar-accent`, `--sidebar-selection-gradient`, `--surface-selected`), and the settings rail with its hover. Large or bold text gets no lower floor here.
 - Non-text glyphs (disclosure chevrons, folder icons, drag handles, icon-only rail buttons) are outside this text floor and may keep a lighter opacity.
 - Selected rows use `--sidebar-selection-muted` for secondary text; the tiers below are for idle rows and section chrome.
 
-| Tier | Token | Light | Dark | Lowest measured contrast (light / dark) | Use |
+| Tier | Token | Light | Dark | Lowest contrast across sidebar backgrounds (light / dark) | Use |
 | --- | --- | --- | --- | --- | --- |
 | Primary | `--sidebar-foreground` | `#26251e` | `#efe8db` | 10.8:1 / 10.7:1 | Row titles and labels |
 | Tertiary | `--sidebar-foreground-tertiary` | sidebar foreground 80% | sidebar foreground 74% | 6.4:1 / 6.6:1 | Section labels, row metadata, unread counts, account kind and last-synced time |
