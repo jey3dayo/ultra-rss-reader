@@ -86,7 +86,7 @@ Practical guidance:
 ## Development Commands
 
 ```bash
-mise run check        # fast format + lint + Rust + CI planner + node Vitest  (day-to-day local dev loop)
+mise run check        # fast format + lint + Knip + Rust + CI planner + node Vitest  (day-to-day local dev loop)
 mise run check:wsl    # WSL-backed static-analysis gate  (Windows delegates to WSL_REPO_DIR)
 mise run ci           # unit-first format + lint + test + build  (full CI gate)
 mise run format       # Biome + cargo fmt + taplo + markdownlint (--fix)
