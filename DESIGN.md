@@ -402,6 +402,7 @@ The reader screen's responsive layout is chosen as a `layoutMode` by `resolveRes
 ### Touch Targets
 
 - Buttons should maintain comfortable touch sizing
+- Control heights follow one scale on fine pointers: text fields, selects, and buttons sharing their row are 32px, wide list-header search rows 36px, and compact settings actions 28px; menu and command rows are at least 32px under a 40px command search frame. Coarse pointers and the mobile layout raise these targets to 44px through the `touch` variant (`fieldControlSizeVariants`, `iconControlSizeVariants`). Confirmation actions stay at 44px everywhere.
 - Pill buttons should preserve tap-friendly proportions
 - Navigation labels should stay readable at mobile sizes
 
