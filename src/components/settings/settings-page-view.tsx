@@ -66,11 +66,11 @@ function SettingsPageTextRow({ control }: SettingsPageControlRowProps<SettingsPa
         placeholder={control.placeholder}
         disabled={control.disabled}
         rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start"
-        inputClassName={cn("h-11 flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
+        inputClassName={cn("flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
         trailingControls={
           <SettingsActionButton
             type="button"
-            size={control.actionSize ?? "compact"}
+            size={control.actionSize ?? "standalone"}
             onClick={() => control.onAction(control.value)}
             disabled={control.disabled || control.actionDisabled}
             aria-label={control.actionAriaLabel}
@@ -92,7 +92,7 @@ function SettingsPageTextRow({ control }: SettingsPageControlRowProps<SettingsPa
       disabled={control.disabled}
       rowClassName="gap-3 lg:grid-cols-1 lg:items-start [&>div]:lg:justify-start"
       controlClassName="flex w-full items-center gap-2 sm:max-w-[30rem]"
-      inputClassName={cn("h-11 flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
+      inputClassName={cn("flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
     />
   );
 }

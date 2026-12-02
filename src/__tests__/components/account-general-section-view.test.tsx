@@ -38,7 +38,7 @@ describe("AccountGeneralSectionView", () => {
     const nameInput = screen.getByRole("textbox", { name: "Description" });
     expect(nameInput).toHaveValue("Personal FreshRSS");
     expect(nameInput).toHaveAttribute("readonly");
-    expect(nameInput).toHaveClass("h-11");
+    expect(nameInput).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByText("Type")).toHaveClass("sm:w-40");
     expect(screen.getByText("Type")).toHaveClass("sm:shrink-0");
     expect(screen.getByText("https://freshrss.example.com")).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe("AccountGeneralSectionView", () => {
     const input = screen.getByDisplayValue("Personal FreshRSS");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
-    expect(input).toHaveClass("h-11");
+    expect(input).toHaveClass("h-8", "touch:h-11");
     expect(input).toHaveClass("w-full");
 
     fireEvent.change(input, { target: { value: "Renamed account" } });

@@ -11,7 +11,7 @@ import {
 } from "@/design-system";
 
 const LABEL_COLUMN_CLASS_NAME = "sm:w-40 sm:shrink-0";
-const INPUT_CLASS_NAME = `h-11 ${SETTINGS_CONTROL_SURFACE_CLASS}`;
+const INPUT_CLASS_NAME = SETTINGS_CONTROL_SURFACE_CLASS;
 
 export type AddAccountInputControl = {
   label: string;

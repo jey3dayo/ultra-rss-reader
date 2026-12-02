@@ -16,15 +16,7 @@ import {
   MOTION_PHASE_ENTERING,
   MOTION_SETTINGS_MODAL_CLASS_NAME,
 } from "@/constants/motion";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  IndeterminateProgress,
-  iconControlSizeVariants,
-  ScrollArea,
-} from "@/design-system";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, IndeterminateProgress, ScrollArea } from "@/design-system";
 
 type SettingsModalContentScrollBehavior = "auto" | "always" | "never";
 type SettingsModalOpenChangeHandler = (open: boolean) => void;
@@ -108,7 +100,7 @@ export function SettingsModalView({
               onClick={onClose}
               disabled={isCloseDisabled}
               aria-label={closeLabel}
-              className={cn(iconControlSizeVariants(), "absolute left-3 min-h-0 min-w-0 rounded-md")}
+              className="absolute left-3 rounded-md"
             >
               <X className="size-4" />
             </SettingsActionButton>

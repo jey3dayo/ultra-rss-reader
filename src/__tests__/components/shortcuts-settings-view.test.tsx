@@ -78,7 +78,7 @@ describe("ShortcutsSettingsView", () => {
       "text-state-danger-foreground",
     );
     expect(screen.getByRole("button", { name: "Reset Next article shortcut" })).toHaveClass("size-8");
-    expect(screen.getByRole("button", { name: "Reset all to defaults" })).toHaveClass("h-9", "min-h-9", "px-3");
+    expect(screen.getByRole("button", { name: "Reset all to defaults" })).toHaveClass("h-8", "touch:h-11", "px-3");
     expect(screen.getByRole("button", { name: "Reset all to defaults" })).not.toHaveClass("w-full");
     expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
     expect(screen.getByRole("button", { name: "J" })).not.toHaveClass("w-full");
@@ -92,7 +92,7 @@ describe("ShortcutsSettingsView", () => {
       name: "Reset all to defaults",
     });
     expect(resetButton).toBeDisabled();
-    expect(resetButton).toHaveClass("h-9", "min-h-9", "px-3");
+    expect(resetButton).toHaveClass("h-8", "touch:h-11", "px-3");
     expect(resetButton).not.toHaveClass("min-h-11", "min-w-11");
   });
 

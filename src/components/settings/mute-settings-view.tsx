@@ -6,7 +6,11 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_DIVIDER_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_DIVIDER_CLASS,
+  SETTINGS_LIST_ROW_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import {
   ActionSelectControl,
@@ -169,7 +173,7 @@ export function MuteSettingsView({
                       onChange={(event) => onKeywordChange(event.currentTarget.value)}
                       placeholder={keywordPlaceholder}
                       aria-describedby={descriptionId}
-                      className={cn("h-9", SETTINGS_CONTROL_SURFACE_CLASS)}
+                      className={SETTINGS_CONTROL_SURFACE_CLASS}
                     />
                   )}
                 </LabeledControlRow>
@@ -184,12 +188,11 @@ export function MuteSettingsView({
                         source: "add-row",
                       })
                     }
-                    triggerClassName={cn("h-9 w-full min-w-0", SETTINGS_CONTROL_SURFACE_CLASS)}
+                    triggerClassName={cn("w-full min-w-0", SETTINGS_CONTROL_SURFACE_CLASS)}
                   />
                   <SettingsLoadingActionButton
                     type="submit"
-                    size="compact"
-                    className="h-9 min-h-9"
+                    size="standalone"
                     disabled={addDisabled}
                     loading={addPending}
                     loadingLabel={addPendingLabel}
@@ -250,7 +253,8 @@ export function MuteSettingsView({
                     key={rule.id}
                     data-testid={`mute-settings-row-${rule.id}`}
                     className={cn(
-                      "motion-contextual-surface flex min-h-12 items-center justify-between gap-3 border-b py-1.5 last:border-b-0",
+                      "motion-contextual-surface flex items-center justify-between gap-3 border-b last:border-b-0",
+                      SETTINGS_LIST_ROW_CLASS,
                       SETTINGS_DIVIDER_CLASS,
                     )}
                   >
@@ -273,13 +277,12 @@ export function MuteSettingsView({
                             ruleId: rule.id,
                           })
                         }
-                        triggerClassName={cn("h-9 w-[9.5rem]", SETTINGS_CONTROL_SURFACE_CLASS)}
+                        triggerClassName={cn("w-[9.5rem]", SETTINGS_CONTROL_SURFACE_CLASS)}
                       />
                       <SettingsActionButton
                         type="button"
                         size="icon"
                         tone="danger"
-                        className="size-8 min-h-8 min-w-8"
                         aria-label={deleteLabel}
                         onClick={() => onRequestDelete(rule.id)}
                       >

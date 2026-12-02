@@ -3,10 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 
-function expectStandardSettingsActionButtonWidth(button: HTMLElement) {
-  expect(button).toHaveClass("min-w-11");
-}
-
 describe("TagsSettingsView", () => {
   it("uses softened helper tones for the empty state", () => {
     render(
@@ -125,14 +121,13 @@ describe("TagsSettingsView", () => {
     );
 
     const input = screen.getByRole("textbox", { name: "Name" });
-    expect(input).toHaveClass("h-9", "flex-1");
+    expect(input).toHaveClass("h-8", "touch:h-11", "flex-1");
     expect(input.closest("div.flex.min-w-0.gap-2")).toBeInTheDocument();
     expect(input.id).toBeTruthy();
     expect(document.querySelector(`label[for="${input.id}"]`)).toHaveTextContent("Name");
 
     const createButton = screen.getByRole("button", { name: "Create" });
-    expect(createButton).toHaveClass("h-9", "px-4");
-    expectStandardSettingsActionButtonWidth(createButton);
+    expect(createButton).toHaveClass("h-8", "touch:h-11", "px-3");
 
     await user.type(input, " tag");
     await user.click(createButton);

@@ -4,7 +4,7 @@ import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, use
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS } from "@/components/settings/shared/settings-surface";
+import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
 import { Kbd } from "@/design-system";
 import { bindWindowEvents, createKeyboardEventListener } from "@/lib/window/window-events";
 
@@ -151,7 +151,12 @@ function ShortcutKeyBadge({ item, pressAKeyLabel, resetDisabled }: ShortcutKeyBa
 
 function ShortcutSettingRow({ children, item }: { children: ReactNode; item: ShortcutsSettingsItem }) {
   return (
-    <div className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-border/55 py-1.5 last:border-b-0">
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-border/55 last:border-b-0",
+        SETTINGS_LIST_ROW_CLASS,
+      )}
+    >
       <span className="min-w-0 truncate font-sans text-(length:--font-size-sm) leading-[1.35] font-medium text-[color:var(--form-row-label)]">
         {item.label}
       </span>

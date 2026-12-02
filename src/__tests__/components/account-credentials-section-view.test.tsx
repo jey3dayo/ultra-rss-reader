@@ -252,9 +252,9 @@ describe("AccountCredentialsSectionView", () => {
       />,
     );
 
-    expect(screen.getByRole("textbox", { name: "Server URL" })).toHaveClass("w-full", "h-11");
-    expect(screen.getByRole("textbox", { name: "Username" })).toHaveClass("w-full", "h-11");
-    expect(screen.getByPlaceholderText("Enter password")).toHaveClass("w-full", "h-11");
+    expect(screen.getByRole("textbox", { name: "Server URL" })).toHaveClass("w-full", "h-8", "touch:h-11");
+    expect(screen.getByRole("textbox", { name: "Username" })).toHaveClass("w-full", "h-8", "touch:h-11");
+    expect(screen.getByPlaceholderText("Enter password")).toHaveClass("w-full", "h-8", "touch:h-11");
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
       "Copy Server URL",
     ]);
@@ -286,9 +286,9 @@ describe("AccountCredentialsSectionView", () => {
     expect(screen.getByText("Server URL")).toHaveClass("sm:w-40");
     expect(screen.getByText("Username")).toHaveClass("sm:w-40");
     expect(screen.getByText("Username")).toHaveClass("sm:shrink-0");
-    expect(screen.getByRole("textbox", { name: "Server URL" })).toHaveClass("h-11");
-    expect(screen.getByRole("textbox", { name: "Username" })).toHaveClass("h-11");
-    expect(screen.getByPlaceholderText("Enter password")).toHaveClass("h-11");
+    expect(screen.getByRole("textbox", { name: "Server URL" })).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByRole("textbox", { name: "Username" })).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByPlaceholderText("Enter password")).toHaveClass("h-8", "touch:h-11");
   });
 
   it("renders extra rows and a note for shared app credentials", () => {

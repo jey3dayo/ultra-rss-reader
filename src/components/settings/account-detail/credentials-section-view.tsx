@@ -16,7 +16,7 @@ import { CredentialFailureNoticeView, type CredentialFailureNoticeViewModel } fr
 const EMPTY_EXTRA_ROWS: AccountCredentialInputRow[] = [];
 
 function inputClassFor(changed: boolean): string {
-  return cn("h-11", SETTINGS_CONTROL_SURFACE_CLASS, changed && SETTINGS_CHANGED_CONTROL_CLASS);
+  return cn(SETTINGS_CONTROL_SURFACE_CLASS, changed && SETTINGS_CHANGED_CONTROL_CLASS);
 }
 
 type ChangedFieldState = {
@@ -148,7 +148,7 @@ export function AccountCredentialsSectionView({
           placeholder={row.placeholder}
           labelClassName={labelColumnClassName}
           controlClassName="sm:max-w-none"
-          inputClassName={`h-11 ${SETTINGS_CONTROL_SURFACE_CLASS}`}
+          inputClassName={SETTINGS_CONTROL_SURFACE_CLASS}
           disabled={disabled}
         />
       ))}
