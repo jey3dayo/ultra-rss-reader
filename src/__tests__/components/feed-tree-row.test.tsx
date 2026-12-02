@@ -77,7 +77,7 @@ describe("FeedTreeRow", () => {
     );
 
     expect(screen.getByText("Alpha")).toHaveClass("font-medium");
-    expect(screen.getByText("4")).toHaveClass("text-[0.72rem]", "text-sidebar-foreground/52");
+    expect(screen.getByText("4")).toHaveClass("text-[0.72rem]", "text-[var(--sidebar-foreground-tertiary)]");
   });
 
   it("marks the feed read on middle click without selecting it", () => {

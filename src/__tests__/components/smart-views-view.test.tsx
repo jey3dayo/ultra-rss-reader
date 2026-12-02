@@ -24,7 +24,7 @@ describe("SmartViewsView", () => {
       "select-none",
       "px-1.5",
       "system-micro",
-      "text-sidebar-foreground/56",
+      "text-[var(--sidebar-foreground-tertiary)]",
     );
 
     const unreadButton = screen.getByRole("button", { name: /Unread/ });

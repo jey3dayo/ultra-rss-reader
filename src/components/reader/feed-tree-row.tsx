@@ -130,7 +130,7 @@ export function FeedTreeRow({
               trailingClassName={
                 feed.isSelected
                   ? "text-[0.72rem] text-[var(--sidebar-selection-muted)]"
-                  : "text-[0.72rem] text-sidebar-foreground/52"
+                  : "text-[0.72rem] text-[var(--sidebar-foreground-tertiary)]"
               }
               {...(isCurrentSelection ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
               // `pointer-events: none` on the collapse wrapper stops the pointer

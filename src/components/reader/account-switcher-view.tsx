@@ -72,7 +72,9 @@ export function AccountSwitcherTriggerButton({
           <ChevronDown className="mb-0.5 size-3.5 shrink-0 -translate-y-1 text-sidebar-foreground/56 transition-colors duration-200 group-hover:text-sidebar-foreground/78 motion-reduce:transition-none" />
         ) : null}
       </h1>
-      <p className="text-[0.72rem] font-medium tracking-[0.04em] text-sidebar-foreground/54">{lastSyncedLabel}</p>
+      <p className="text-[0.72rem] font-medium tracking-[0.04em] text-[var(--sidebar-foreground-tertiary)]">
+        {lastSyncedLabel}
+      </p>
     </button>
   );
 }

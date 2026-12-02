@@ -80,7 +80,7 @@ export function AccountsNavView({
               title={account.name}
               description={description ?? undefined}
               descriptionClassName={
-                account.isActive ? "text-[var(--sidebar-selection-muted)]" : "text-sidebar-foreground/54"
+                account.isActive ? "text-[var(--sidebar-selection-muted)]" : "text-[var(--sidebar-foreground-tertiary)]"
               }
             />
             {showSyncToggle ? (

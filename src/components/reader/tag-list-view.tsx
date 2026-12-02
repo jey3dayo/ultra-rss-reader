@@ -58,7 +58,7 @@ export function TagListView({
           <div className={cn(tokens.treeRootPadding, tokens.tagListGap)}>
             {isEmpty ? (
               emptyLabel ? (
-                <p className="select-none px-2 py-1.5 text-sm text-sidebar-foreground/65">{emptyLabel}</p>
+                <p className="select-none px-2 py-1.5 text-sm text-[var(--sidebar-foreground-muted)]">{emptyLabel}</p>
               ) : null
             ) : (
               tags.map((tag) => (
@@ -101,7 +101,7 @@ function TagListItem({ tag, sidebarDensity, onSelectTag, renderContextMenu }: Ta
             trailingClassName={
               tag.isSelected
                 ? "text-[0.72rem] text-[var(--sidebar-selection-muted)]"
-                : "text-[0.72rem] text-sidebar-foreground/52"
+                : "text-[0.72rem] text-[var(--sidebar-foreground-tertiary)]"
             }
             className={cn(
               "ml-[1.375rem] w-[calc(100%-1.375rem)] rounded-lg pl-0.5",

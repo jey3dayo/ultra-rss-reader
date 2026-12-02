@@ -95,7 +95,7 @@ export function AccountPane() {
       <div
         className={cn("px-4 pb-3", useDesktopOverlay ? "pt-[calc(var(--desktop-titlebar-offset)+0.75rem)]" : "pt-4")}
       >
-        <p className="system-micro text-sidebar-foreground/54">{t("accounts")}</p>
+        <p className="system-micro text-[var(--sidebar-foreground-tertiary)]">{t("accounts")}</p>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
@@ -135,11 +135,13 @@ export function AccountPane() {
                     <span className="flex max-w-full items-center gap-2 pl-1.5">
                       <span className={cn("truncate", selected ? "font-semibold" : "font-medium")}>{account.name}</span>
                       {showKindLabel ? (
-                        <span className="shrink-0 text-xs text-sidebar-foreground/54">{account.kind}</span>
+                        <span className="shrink-0 text-xs text-[var(--sidebar-foreground-tertiary)]">
+                          {account.kind}
+                        </span>
                       ) : null}
                     </span>
                     {statusLabel ? (
-                      <span className="max-w-full truncate pl-1.5 text-xs text-sidebar-foreground/56">
+                      <span className="max-w-full truncate pl-1.5 text-xs text-[var(--sidebar-foreground-tertiary)]">
                         {statusLabel}
                       </span>
                     ) : null}

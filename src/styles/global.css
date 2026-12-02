@@ -502,6 +502,8 @@
   --sidebar-selection-border: color-mix(in srgb, var(--foreground) 14%, transparent);
   --sidebar-selection-shadow: inset 0 0 0 1px var(--sidebar-selection-border);
   --sidebar-selection-muted: color-mix(in srgb, var(--foreground) 72%, transparent);
+  --sidebar-foreground-tertiary: color-mix(in srgb, var(--sidebar-foreground) 80%, transparent);
+  --sidebar-foreground-muted: color-mix(in srgb, var(--sidebar-foreground) 70%, transparent);
   --sidebar-hover-surface: color-mix(in srgb, var(--color-sidebar-accent) 28%, transparent);
   --sidebar-selection-gradient: linear-gradient(
     90deg,
@@ -855,6 +857,8 @@
   --sidebar-selection-border: color-mix(in srgb, var(--foreground) 16%, transparent);
   --sidebar-selection-shadow: inset 0 0 0 1px var(--sidebar-selection-border);
   --sidebar-selection-muted: color-mix(in srgb, var(--foreground) 72%, transparent);
+  --sidebar-foreground-tertiary: color-mix(in srgb, var(--sidebar-foreground) 74%, transparent);
+  --sidebar-foreground-muted: color-mix(in srgb, var(--sidebar-foreground) 60%, transparent);
   --sidebar-hover-surface: color-mix(in srgb, var(--color-sidebar-accent) 28%, transparent);
   --sidebar-selection-gradient: linear-gradient(
     90deg,

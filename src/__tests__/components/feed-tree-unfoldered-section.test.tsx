@@ -33,7 +33,7 @@ describe("FeedTreeUnfolderedSection", () => {
       />,
     );
 
-    expect(screen.getByText("No folder")).toHaveClass("text-sidebar-foreground/40");
+    expect(screen.getByText("No folder")).toHaveClass("text-[var(--sidebar-foreground-muted)]");
     expect(screen.getByText("Loose Feed").closest("button")).toBeInTheDocument();
   });
 });
