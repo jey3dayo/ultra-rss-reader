@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
@@ -14,7 +16,7 @@ mod tags;
 
 use articles::{apply_article_states, apply_article_tags, resolve_article_sync_keys};
 use mute_keywords::{apply_mute_keywords, remove_mute_keywords};
-use subscriptions::{upsert_feeds, upsert_folders};
+use subscriptions::upsert_subscriptions;
 use tags::upsert_tags;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -47,8 +49,7 @@ pub fn apply_local_account_sync_projection(
     };
 
     set_apply_guard(&tx, true)?;
-    let folder_ids = upsert_folders(&tx, account_id, &projection.folders, &mut report)?;
-    upsert_feeds(&tx, account_id, &projection.feeds, &folder_ids, &mut report)?;
+    upsert_subscriptions(&tx, account_id, projection, &mut report)?;
     upsert_tags(&tx, projection, &mut report)?;
     apply_mute_keywords(&tx, &projection.mute_keywords, &mut report)?;
     remove_mute_keywords(&tx, &projection.mute_keyword_tombstones, &mut report)?;
@@ -65,8 +66,7 @@ pub fn apply_local_account_sync_projection(
     Ok(report)
 }
 
-// The guard suppresses change-stamp and tombstone triggers during import.
-// Set and clear it in the same transaction so a rollback clears it too.
+// The V29+ triggers honor this guard. A transaction rollback also clears it.
 fn set_apply_guard(conn: &Connection, active: bool) -> DomainResult<()> {
     conn.execute(
         "UPDATE local_sync_apply_guard SET active = ?1 WHERE id = 1",
@@ -88,18 +88,25 @@ fn parse_change_time(
         .transpose()
 }
 
-fn file_wins(local_changed_at: Option<DateTime<Utc>>, file_updated_at: DateTime<Utc>) -> bool {
-    local_changed_at.is_none_or(|local| file_updated_at >= local)
+fn file_wins(
+    local_changed_at: Option<DateTime<Utc>>,
+    file_updated_at: DateTime<Utc>,
+    file_wins_tie: impl FnOnce() -> bool,
+) -> bool {
+    match file_updated_at.cmp(&local_changed_at.unwrap_or(DateTime::UNIX_EPOCH)) {
+        Ordering::Less => false,
+        Ordering::Equal => file_wins_tie(),
+        Ordering::Greater => true,
+    }
 }
 
-fn local_removal_is_newer(
+fn local_removal_time(
     conn: &Connection,
     kind: &str,
     account_id: &str,
     key: &str,
     key2: &str,
-    file_updated_at: DateTime<Utc>,
-) -> DomainResult<bool> {
+) -> DomainResult<Option<DateTime<Utc>>> {
     let removed_at: Option<String> = conn
         .query_row(
             "SELECT removed_at FROM local_sync_tombstones
@@ -108,8 +115,7 @@ fn local_removal_is_newer(
             |row| row.get(0),
         )
         .optional()?;
-    let removed_at = parse_change_time("tombstone removed_at", removed_at)?;
-    Ok(removed_at.is_some_and(|removed_at| removed_at > file_updated_at))
+    parse_change_time("tombstone removed_at", removed_at)
 }
 
 fn format_change_time(time: DateTime<Utc>) -> String {

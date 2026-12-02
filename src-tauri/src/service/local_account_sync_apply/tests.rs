@@ -333,17 +333,14 @@ fn apply_recalculates_unread_count_after_read_state_changes() {
     .unwrap()
     .key;
 
-    let mark_read_projection = merge_local_account_sync_operations([operation(
-        "read",
+    apply_read_at(
+        &db,
+        &account_id,
         &sync_account_id,
-        LocalSyncEntityKey::Article {
-            article_key: article_key.clone(),
-        },
-        LocalSyncAction::SetRead { is_read: true },
-    )])
-    .projection;
-    apply_local_account_sync_projection(&db, &account_id, &sync_account_id, &mark_read_projection)
-        .unwrap();
+        &article_key,
+        true,
+        ts(10),
+    );
     let unread_count_after_read: i64 = conn
         .query_row(
             "SELECT unread_count FROM feeds WHERE id = 'feed-existing'",
@@ -353,20 +350,14 @@ fn apply_recalculates_unread_count_after_read_state_changes() {
         .unwrap();
     assert_eq!(unread_count_after_read, 0);
 
-    let mark_unread_projection = merge_local_account_sync_operations([operation(
-        "unread",
-        &sync_account_id,
-        LocalSyncEntityKey::Article { article_key },
-        LocalSyncAction::SetRead { is_read: false },
-    )])
-    .projection;
-    apply_local_account_sync_projection(
+    apply_read_at(
         &db,
         &account_id,
         &sync_account_id,
-        &mark_unread_projection,
-    )
-    .unwrap();
+        &article_key,
+        false,
+        ts(20),
+    );
     let unread_count_after_unread: i64 = conn
         .query_row(
             "SELECT unread_count FROM feeds WHERE id = 'feed-existing'",
@@ -636,26 +627,35 @@ fn apply_overwrites_a_local_read_state_changed_before_the_file_change() {
 }
 
 #[test]
-fn apply_takes_the_file_value_when_both_changes_share_a_time() {
-    let db = DbManager::new_in_memory().unwrap();
-    let account_id = AccountId("local-account".to_string());
-    let sync_account_id = LocalSyncAccountId("sync-account".to_string());
-    let article_key = seed_unread_article_with_key(db.writer(), &account_id, &sync_account_id);
-    set_local_read_change(&db, ts(10));
+fn apply_keeps_local_read_true_when_both_changes_share_a_time() {
+    for local_time in [None, Some(ts(10))] {
+        let db = DbManager::new_in_memory().unwrap();
+        let account_id = AccountId("local-account".to_string());
+        let sync_account_id = LocalSyncAccountId("sync-account".to_string());
+        let article_key = seed_unread_article_with_key(db.writer(), &account_id, &sync_account_id);
+        let file_time = local_time.unwrap_or(DateTime::UNIX_EPOCH);
+        set_local_read_change(&db, file_time);
+        db.writer()
+            .execute(
+                "UPDATE articles SET read_changed_at = ?1 WHERE id = 'article-existing'",
+                [local_time.map(format_change_time)],
+            )
+            .unwrap();
 
-    apply_read_at(
-        &db,
-        &account_id,
-        &sync_account_id,
-        &article_key,
-        false,
-        ts(10),
-    );
+        apply_read_at(
+            &db,
+            &account_id,
+            &sync_account_id,
+            &article_key,
+            false,
+            file_time,
+        );
 
-    assert!(
-        !article_is_read(&db),
-        "a tie must resolve to the file value, as the merge does for competing files"
-    );
+        assert!(
+            article_is_read(&db),
+            "local true must win with {local_time:?}"
+        );
+    }
 }
 
 #[test]

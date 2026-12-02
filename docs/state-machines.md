@@ -574,10 +574,10 @@ owner: project-maintainers
 
 - settings: `LocalAccountSyncSettings{sync_folder_path, sync_account_id, device_id, enabled: bool, last_export_digest: Option<String>}`。digest の None は「未export」「フォルダ変更直後でリセット」の2意味を兼ね、最新か否かは digest 文字列の等値比較のみ。フォルダ変更時の digest リセットはコマンド層だけが実施し repository の `save()` は path と digest の整合を検証しない。merge を経由しない保存で「新フォルダ＋旧digest」になると `export_if_changed` が変更なしと判断して新フォルダが空のままになる。
 - import の all-or-nothing ゲート: `should_apply = rejected_files.is_empty() && conflicted_candidates.is_empty()` の Vec 空判定から `applied: bool` を導出する一方、merge で reject された operation は適用を妨げない。ファイル単位の不整合は全体を止めるが operation 単位は部分適用される粒度の異なる二重基準。
-- apply ガード＝DB単一行の bool＋tombstones: `local_sync_apply_guard(id=1固定, active: INTEGER 0/1)` という単一行boolが全トリガーの発火可否を決める大域スイッチ。`active=1` の間は changed_at 刻印も tombstone 記録も一切起きない。import が異常終了して `active=1` のまま残る経路があると、以降のローカル変更が永久に記録されない無言の状態になり得る。
+- 取り込み中は `local_sync_apply_guard(id=1, active=1)` が V29 以降の変更時刻更新と tombstone 記録を抑える。ガードの切り替えとデータ更新は同じトランザクションに含まれる。V28 の記事トリガーは値だけが変わると時刻を振り直すため、取り込み時に時刻文字列が一致する場合は、その列を一旦 NULL にしてから値と時刻を保存する。
 - 記事状態の Option ペア: `LocalSyncArticleState{is_read: Option<bool>, read_updated_at: Option<DateTime>, is_starred: Option<bool>, starred_updated_at: Option<DateTime>}`。適用側は `if let (Some(v), Some(t))` のペアが揃った時だけ反映し、値だけ／時刻だけ Some はサイレントに無視される。
 - タグの生死＝removed_at: None=生存、Some=削除済み（tombstoneを同一レコード内包）。RemoveTag は `display_name=normalized_name`（小文字化済み名）でレコードを作り直すため削除時点で元の表示名が失われる。
-- LWW時刻の文字列保存と非対称な同値ルール: DB側の変更時刻は `changed_at: Option<String>`（RFC3339文字列）、None は export 時に `DateTime::UNIX_EPOCH` のセンチネル時刻に変換され「一度も変更されていない＝常に負ける」を表現。勝敗は `file_wins`（file >= local でファイル勝ち）と `local_removal_is_newer`（removed_at > file で削除勝ち）で同値時の扱いが非対称。
+- 変更時刻は SQLite に RFC3339 文字列で保存する。NULL は書き出し時と取り込み時の比較で UNIX_EPOCH として扱う。時刻が同じなら、既読・スターは true を優先し、その他の操作は JSON にした action の辞書順で決める。操作 ID は時刻と値の優先度が同じ場合に使う。
 
 ---
 

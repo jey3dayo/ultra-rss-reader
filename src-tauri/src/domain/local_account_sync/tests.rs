@@ -124,6 +124,58 @@ fn read_and_star_merge_uses_latest_operation_per_field() {
 }
 
 #[test]
+fn competing_epoch_flags_prefer_true_regardless_of_operation_ids() {
+    let key = article_key();
+    let entity = LocalSyncEntityKey::Article {
+        article_key: key.clone(),
+    };
+    let earlier_id = "00000000-0000-4000-8000-000000000000";
+    let later_id = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+    for (true_id, false_id) in [(earlier_id, later_id), (later_id, earlier_id)] {
+        let operations = [
+            (false_id, LocalSyncAction::SetRead { is_read: false }),
+            (true_id, LocalSyncAction::SetRead { is_read: true }),
+            (true_id, LocalSyncAction::SetStarred { is_starred: true }),
+            (false_id, LocalSyncAction::SetStarred { is_starred: false }),
+        ]
+        .map(|(id, action)| op(id, DateTime::UNIX_EPOCH, entity.clone(), action));
+        let merged = merge_local_account_sync_operations(operations.clone());
+        let article = &merged.projection.articles[&key];
+        assert_eq!(article.is_read, Some(true));
+        assert_eq!(article.is_starred, Some(true));
+
+        let newer = merge_local_account_sync_operations(operations.into_iter().chain([op(
+            earlier_id,
+            ts(1),
+            entity.clone(),
+            LocalSyncAction::SetRead { is_read: false },
+        )]));
+        assert_eq!(newer.projection.articles[&key].is_read, Some(false));
+    }
+}
+
+#[test]
+fn tied_folder_actions_use_serialized_order_before_operation_id() {
+    let key = LocalSyncEntityKey::Folder {
+        normalized_name: "tech".to_string(),
+    };
+    let operations = [("z", 10), ("a", 2)].map(|(id, sort_order)| {
+        op(
+            id,
+            ts(10),
+            key.clone(),
+            LocalSyncAction::UpsertFolder {
+                display_name: "Tech".to_string(),
+                sort_order,
+            },
+        )
+    });
+    let result = merge_local_account_sync_operations(operations);
+
+    assert_eq!(result.projection.folders["tech"].sort_order, 2);
+}
+
+#[test]
 fn feed_and_folder_merge_uses_latest_operations_without_db_ids() {
     let feed_url =
         normalize_feed_url("https://example.com/feed.xml").expect("feed URL should normalize");
