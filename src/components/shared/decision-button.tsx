@@ -14,10 +14,8 @@ const decisionIntentClassName: Record<DecisionButtonProps["intent"], string> = {
   delete: stateSurfaceButtonVariants({ tone: "danger" }),
 };
 
-export const workspaceCompactActionButtonClassName = cn(
-  fieldControlSizeVariants(),
-  "justify-center rounded-md px-3 text-sm font-medium sm:px-3.5 [&_svg]:size-3.5",
-);
+export const workspaceCompactActionButtonClassName =
+  "justify-center rounded-md px-3 text-sm font-medium sm:px-3.5 [&_svg]:size-3.5";
 
 export const denseDecisionButtonClassName = "min-w-[7.5rem] sm:min-w-[8.5rem]";
 
@@ -34,7 +32,12 @@ export function DecisionButton({
       type={type}
       size={size}
       variant={variant}
-      className={cn(workspaceCompactActionButtonClassName, decisionIntentClassName[intent], className)}
+      className={cn(
+        fieldControlSizeVariants(),
+        workspaceCompactActionButtonClassName,
+        decisionIntentClassName[intent],
+        className,
+      )}
       {...props}
     />
   );
