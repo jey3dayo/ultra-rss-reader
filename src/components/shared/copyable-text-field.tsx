@@ -66,7 +66,7 @@ export function CopyableTextField({
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               onPointerDown={(event) => event.preventDefault()}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onCopy(value)}

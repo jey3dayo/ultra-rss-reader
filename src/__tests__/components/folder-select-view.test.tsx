@@ -99,7 +99,7 @@ describe("FolderSelectView", () => {
       "[&>div]:sm:justify-end",
     );
     expect(screen.getByText("Folder")).toHaveClass("whitespace-nowrap", "text-[color:var(--form-row-label)]");
-    expect(screen.getByRole("combobox", { name: "Folder" })).toHaveClass("min-h-11", "w-full", "sm:w-[20rem]");
+    expect(screen.getByRole("combobox", { name: "Folder" })).toHaveClass("h-8", "touch:h-11", "w-full", "sm:w-[20rem]");
     expect(screen.getByRole("combobox", { name: "Folder" })).not.toHaveClass("sm:mr-2", "lg:mr-2");
     expect(screen.getByText("Folder").closest(".grid")?.lastElementChild).not.toHaveClass("lg:pr-2");
     expect(screen.getByText("Folder name").closest(".grid")).toHaveClass(
@@ -110,7 +110,7 @@ describe("FolderSelectView", () => {
     );
     expect(screen.getByText("Folder name")).toHaveClass("whitespace-nowrap", "text-[color:var(--form-row-label)]");
     const newFolderInput = screen.getByLabelText("Folder name");
-    expect(newFolderInput).toHaveClass("min-h-11", "w-full");
+    expect(newFolderInput).toHaveClass("h-8", "touch:h-11", "w-full");
     expect(newFolderInput.parentElement?.parentElement?.parentElement).toHaveClass("sm:w-[20rem]", "sm:max-w-[20rem]");
     expect(screen.getByText("Folder name").closest(".grid")?.lastElementChild).not.toHaveClass("lg:pr-2");
   });

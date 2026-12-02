@@ -542,7 +542,7 @@ describe("SubscriptionsListPane", () => {
     );
 
     expect(screen.queryByRole("button", { name: "検索をクリア" })).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toHaveClass("h-11", "pl-10", "pr-3");
+    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toHaveClass("h-9", "touch:h-11", "pl-10", "pr-3");
   });
 
   it("offers a clear-search recovery action when a query returns no subscriptions", async () => {

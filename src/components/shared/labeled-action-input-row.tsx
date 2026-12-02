@@ -53,7 +53,7 @@ export function LabeledActionInputRow({
         placeholder={placeholder}
         disabled={disabled}
         aria-label={label}
-        className={cn("h-11 flex-1", inputClassName)}
+        className={cn("flex-1", inputClassName)}
       />
       {trailingControls}
     </>

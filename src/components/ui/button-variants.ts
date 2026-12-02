@@ -2,20 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "cn";
 
 import { MOTION_BUTTON_SURFACE_CLASS_NAME } from "@/constants";
-
-const iconControlSizeVariants = cva("touch:size-11", {
-  variants: {
-    size: {
-      xs: "size-6 [&_svg:not([class*='size-'])]:size-3",
-      sm: "size-7 [&_svg:not([class*='size-'])]:size-3.5",
-      default: "size-8 [&_svg:not([class*='size-'])]:size-4",
-      lg: "size-9 [&_svg:not([class*='size-'])]:size-4.5",
-    },
-  },
-  defaultVariants: {
-    size: "default",
-  },
-});
+import { iconControlSizeVariants } from "./control-size-variants";
 
 const buttonVariants = cva(
   `${MOTION_BUTTON_SURFACE_CLASS_NAME} group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-state-danger-border aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
@@ -52,4 +39,4 @@ const buttonVariants = cva(
   },
 );
 
-export { buttonVariants, iconControlSizeVariants };
+export { buttonVariants };

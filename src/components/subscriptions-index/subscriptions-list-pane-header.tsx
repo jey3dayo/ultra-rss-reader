@@ -1,7 +1,10 @@
 import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
-import { Button, Input } from "@/design-system";
+import { Button, fieldControlSizeVariants, Input } from "@/design-system";
+
+const LIST_HEADER_CONTROL_CLASS_NAME = fieldControlSizeVariants({ size: "wide" });
+
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
@@ -52,7 +55,7 @@ function BulkSelectionToggle({
       variant="outline"
       disabled={disabled}
       onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
-      className="min-h-11 shrink-0"
+      className={`${LIST_HEADER_CONTROL_CLASS_NAME} shrink-0`}
     >
       <span className="grid justify-items-center">
         <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
@@ -84,7 +87,12 @@ export function SubscriptionsListPaneHeader({
 }: SubscriptionsListPaneHeaderProps) {
   const addFeedButton =
     addFeedLabel && onAddFeed ? (
-      <Button type="button" variant="default" onClick={onAddFeed} className="min-h-11 shrink-0">
+      <Button
+        type="button"
+        variant="default"
+        onClick={onAddFeed}
+        className={`${LIST_HEADER_CONTROL_CLASS_NAME} shrink-0`}
+      >
         <Plus aria-hidden="true" className="size-4" />
         {addFeedLabel}
       </Button>
@@ -101,7 +109,7 @@ export function SubscriptionsListPaneHeader({
         aria-label={searchLabel}
         placeholder={searchPlaceholder}
         onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
-        className="h-11 rounded-md border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-[0.88rem] shadow-none"
+        className={`${LIST_HEADER_CONTROL_CLASS_NAME} rounded-md border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-[0.88rem] shadow-none`}
       />
     </div>
   );
