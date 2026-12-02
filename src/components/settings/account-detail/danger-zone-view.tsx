@@ -1,7 +1,7 @@
 import { type ChangeEvent, useId, useRef } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { DeleteButton, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
+import { DeleteButton, Input, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 
 type AccountDangerZoneViewProps = {
   dataHeading: string;
@@ -131,7 +131,7 @@ export function AccountDangerZoneView({
           </SurfaceCard>
         ) : null}
         {hasLocalSyncControls ? (
-          <div className="mb-4 flex flex-col gap-3 rounded-md border border-border-subtle/70 p-3">
+          <div className="mb-4 flex flex-col gap-3 rounded-md border border-border p-3">
             <div>
               <div className="flex items-center gap-1">
                 <h3 className="text-sm font-semibold text-foreground">{localSyncHeading}</h3>
@@ -167,12 +167,11 @@ export function AccountDangerZoneView({
             ) : null}
             <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
               {localSyncFolderLabel}
-              <input
+              <Input
                 value={localSyncFolderValue}
                 placeholder={localSyncFolderPlaceholder}
                 disabled={localSyncDisabled}
                 onChange={(event) => onLocalSyncFolderChange(event.currentTarget.value)}
-                className="h-8 rounded-md border border-input-border bg-input px-3 text-sm touch:h-11 text-foreground shadow-sm outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60"
               />
             </label>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -243,7 +242,7 @@ export function AccountDangerZoneView({
         heading={dangerHeading}
         surface="flat"
         className="mt-3"
-        headingClassName="text-state-danger-foreground/72"
+        headingClassName="text-state-danger-foreground"
         contentClassName="pt-1"
       >
         <DeleteButton

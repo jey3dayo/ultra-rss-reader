@@ -56,73 +56,10 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
     reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
   },
   {
-    storyId: "settings-section-accountdangerzoneview--default",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "settings-section-accountdangerzoneview--local-sync-help-open",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "settings-section-accountdangerzoneview--narrow",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "settings-section-accountdangerzoneview--data-import-failure",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason:
-      "失敗状態の SurfaceCard でも既存 danger トーンのコントラスト前提は変えず、デザイン判断待ちの既知違反として記録する。",
-  },
-  {
     storyId: "shared-controls-icontoolbarsurfacebutton--chrome-variant-comparison",
     ruleId: "color-contrast",
     nodeCount: 2,
     reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "ui-reference-button-controls-canvas--button-controls-canvas",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
-  },
-  {
-    storyId: "ui-reference-button-controls-canvas--default",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
-  },
-  {
-    storyId: "ui-reference-navigation-collections-canvas--default",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason:
-      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
-  },
-  {
-    storyId: "ui-reference-navigation-collections-canvas--navigation-collections-canvas",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason:
-      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
-  },
-  {
-    storyId: "ui-reference-settings-workspace-canvas--default",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
-  },
-  {
-    storyId: "ui-reference-settings-workspace-canvas--settings-workspace-canvas",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
 ];
 

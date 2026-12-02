@@ -53,7 +53,7 @@ export function DiscoveredFeedOptionsView({
             <span className="min-w-0" aria-hidden="true">
               <span className="block truncate">{option.label}</span>
               {option.description ? (
-                <span className="block break-all text-xs leading-snug text-foreground-muted">{option.description}</span>
+                <span className="block break-all text-xs leading-snug text-muted-foreground">{option.description}</span>
               ) : null}
             </span>
           </label>

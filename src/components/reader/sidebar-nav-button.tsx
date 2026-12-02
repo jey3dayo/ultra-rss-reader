@@ -133,7 +133,7 @@ export function SidebarNavButton({
           ? cn(
               activePane
                 ? "bg-[image:var(--sidebar-selection-gradient)] text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-selection-gradient)]"
-                : "bg-[image:var(--sidebar-selection-gradient)] text-[var(--sidebar-foreground-strong)] focus-visible:bg-[image:var(--sidebar-selection-gradient)]",
+                : "bg-[image:var(--sidebar-selection-gradient)] text-sidebar-foreground focus-visible:bg-[image:var(--sidebar-selection-gradient)]",
               selectedIndicatorMode !== "hidden" &&
                 selectedIndicatorVariants({
                   tone: activePane ? selectedIndicatorTone : "neutral",
@@ -141,7 +141,7 @@ export function SidebarNavButton({
               selectedIndicatorMode === "hide-on-row-hover" &&
                 "group-hover/feed-row:before:opacity-0 group-focus-within/feed-row:before:opacity-0",
             )
-          : "text-[var(--sidebar-foreground-strong)] hover:bg-[var(--sidebar-hover-surface)] hover:text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-focus-gradient)] focus-visible:text-[var(--sidebar-selection-foreground)]",
+          : "text-sidebar-foreground hover:bg-[var(--sidebar-hover-surface)] hover:text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-focus-gradient)] focus-visible:text-[var(--sidebar-selection-foreground)]",
         className,
       )}
       {...props}
