@@ -56,12 +56,14 @@ describe("FeedContextMenuView", () => {
       "shadow-elevation-3",
     );
     expect(screen.getByRole("menuitem", { name: "Open site" })).toHaveClass(
-      "min-h-11",
+      "min-h-8",
+      "touch:min-h-11",
       "data-highlighted:bg-surface-1/88",
     );
     expect(screen.queryByText("Display mode")).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Unsubscribe…" })).toHaveClass(
-      "min-h-11",
+      "min-h-8",
+      "touch:min-h-11",
       "text-state-danger-foreground",
       "data-highlighted:bg-state-danger-surface",
     );
