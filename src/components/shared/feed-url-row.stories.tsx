@@ -37,6 +37,15 @@ export const LinkedLabel: Story = {
   },
 };
 
+export const LongUrl: Story = {
+  args: {
+    label: "フィードURL",
+    value: "https://news.example.com/category/technology/engineering/feeds/latest-articles.xml?format=rss&lang=ja",
+    icon: Rss,
+    href: "https://news.example.com/category/technology/engineering/feeds/latest-articles.xml?format=rss&lang=ja",
+  },
+};
+
 export const EmptyValue: Story = {
   args: {
     value: "",
