@@ -15,6 +15,8 @@ const REQUIRED_SEMANTIC_TONE_TOKENS = [
   "--sidebar-selection-foreground",
   "--sidebar-selection-border",
   "--sidebar-selection-muted",
+  "--sidebar-foreground-tertiary",
+  "--sidebar-foreground-muted",
   "--sidebar-hover-surface",
   "--sidebar-selection-gradient",
   "--sidebar-hover-gradient",

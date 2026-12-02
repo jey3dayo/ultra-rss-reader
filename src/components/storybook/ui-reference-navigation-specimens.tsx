@@ -202,7 +202,7 @@ export function NavigationButtonPatternsSpecimen() {
           </div>
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-3")}>
-          <div className="mb-2 text-sidebar-foreground/45 system-micro">SidebarNavButton</div>
+          <div className="mb-2 text-[var(--sidebar-foreground-muted)] system-micro">SidebarNavButton</div>
           <div className="space-y-1">
             <SidebarNavButton selected activePane trailing="7">
               <UnreadIcon unread forceTone className="size-3.5" />
@@ -215,7 +215,7 @@ export function NavigationButtonPatternsSpecimen() {
           </div>
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-3")}>
-          <div className="mb-2 text-sidebar-foreground/45 system-micro">Sidebar footer actions</div>
+          <div className="mb-2 text-[var(--sidebar-foreground-muted)] system-micro">Sidebar footer actions</div>
           <div className="overflow-hidden rounded-md">
             <SidebarFooterActions
               subscriptionsIndexLabel="購読一覧"
@@ -238,7 +238,7 @@ export function AccountArticleNavigationAlignmentSpecimen() {
       <SectionHeading className="mb-2">Account / article navigation alignment</SectionHeading>
       <div data-testid="reference-account-article-nav-alignment" className="grid gap-3 lg:grid-cols-3">
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-2 shadow-elevation-1")}>
-          <div className="mb-2 px-2 text-sidebar-foreground/50 system-micro">Settings accounts</div>
+          <div className="mb-2 px-2 text-[var(--sidebar-foreground-muted)] system-micro">Settings accounts</div>
           <AccountsNavView
             accounts={ACCOUNT_CARDS}
             addAccountLabel="アカウントを追加…"
@@ -248,7 +248,7 @@ export function AccountArticleNavigationAlignmentSpecimen() {
           />
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-2 shadow-elevation-1")}>
-          <div className="mb-2 px-2 text-sidebar-foreground/50 system-micro">Reader account pane</div>
+          <div className="mb-2 px-2 text-[var(--sidebar-foreground-muted)] system-micro">Reader account pane</div>
           <div className="space-y-1">
             <SidebarNavButton
               selected
@@ -261,7 +261,9 @@ export function AccountArticleNavigationAlignmentSpecimen() {
               <span className="flex max-w-full items-center gap-2 pl-1.5">
                 <span className="truncate font-semibold">FreshRSS</span>
               </span>
-              <span className="max-w-full truncate pl-1.5 text-xs text-sidebar-foreground/56">今日 01:24</span>
+              <span className="max-w-full truncate pl-1.5 text-xs text-[var(--sidebar-foreground-tertiary)]">
+                今日 01:24
+              </span>
             </SidebarNavButton>
             <SidebarNavButton
               registerSidebarNavigationTarget={false}
@@ -270,13 +272,13 @@ export function AccountArticleNavigationAlignmentSpecimen() {
             >
               <span className="flex max-w-full items-center gap-2 pl-1.5">
                 <span className="truncate font-medium">debug</span>
-                <span className="shrink-0 text-xs text-sidebar-foreground/54">FreshRSS</span>
+                <span className="shrink-0 text-xs text-[var(--sidebar-foreground-tertiary)]">FreshRSS</span>
               </span>
             </SidebarNavButton>
           </div>
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-2 shadow-elevation-1")}>
-          <div className="mb-2 px-2 text-sidebar-foreground/50 system-micro">Article nav rows</div>
+          <div className="mb-2 px-2 text-[var(--sidebar-foreground-muted)] system-micro">Article nav rows</div>
           <SmartViewsView
             views={[
               {

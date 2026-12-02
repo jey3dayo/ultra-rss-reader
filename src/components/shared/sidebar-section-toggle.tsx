@@ -13,7 +13,7 @@ type SidebarSectionToggleProps = {
   contextMenu?: ReactNode;
 };
 
-export const sidebarSectionLabelClassName = "system-micro text-sidebar-foreground/56";
+export const sidebarSectionLabelClassName = "system-micro text-[var(--sidebar-foreground-tertiary)]";
 
 export function SidebarSectionToggle({
   label,

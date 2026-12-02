@@ -14,12 +14,6 @@ export type StorybookAccessibilityRuleDrift = {
 
 export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBaselineEntry[] = [
   {
-    storyId: "internal-review-sidebarselectionreview--default",
-    ruleId: "color-contrast",
-    nodeCount: 16,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
     storyId: "reader-article-articlecontentview--fresh-rss-git-hub-release-enclosure-avatar",
     ruleId: "color-contrast",
     nodeCount: 5,
@@ -56,67 +50,7 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
     reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
   },
   {
-    storyId: "reader-sidebar-accountswitcherview--collapsed",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-accountswitcherview--expanded",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-accountswitcherview--single-account",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-feedtreeview--feed-move-motion-worst-case",
-    ruleId: "color-contrast",
-    nodeCount: 8,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
     storyId: "reader-sidebar-feedtreeview--folder-reorder-insertion-line",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-feedtreeview--folder-selection-review",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-feedtreeview--selection-priority-review",
-    ruleId: "color-contrast",
-    nodeCount: 3,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-feedtreeview--worst-case-unread-counts",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-taglistview--collapsed",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-sidebar-taglistview--default",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "settings-nav-accountsnavview--long-account-labels",
     ruleId: "color-contrast",
     nodeCount: 1,
     reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
@@ -147,18 +81,6 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
       "失敗状態の SurfaceCard でも既存 danger トーンのコントラスト前提は変えず、デザイン判断待ちの既知違反として記録する。",
   },
   {
-    storyId: "settings-shell-settingsmodalview--dense-narrow-viewport",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "settings-shell-settingsmodalview--save-locked",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
     storyId: "shared-controls-icontoolbarsurfacebutton--chrome-variant-comparison",
     ruleId: "color-contrast",
     nodeCount: 2,
@@ -167,38 +89,40 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
   {
     storyId: "ui-reference-button-controls-canvas--button-controls-canvas",
     ruleId: "color-contrast",
-    nodeCount: 7,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-button-controls-canvas--default",
     ruleId: "color-contrast",
-    nodeCount: 7,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-navigation-collections-canvas--default",
     ruleId: "color-contrast",
-    nodeCount: 7,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason:
+      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-navigation-collections-canvas--navigation-collections-canvas",
     ruleId: "color-contrast",
-    nodeCount: 7,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason:
+      "本文側の `text-foreground/56` を使う primitive specimen のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-settings-workspace-canvas--default",
     ruleId: "color-contrast",
-    nodeCount: 2,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
   {
     storyId: "ui-reference-settings-workspace-canvas--settings-workspace-canvas",
     ruleId: "color-contrast",
-    nodeCount: 2,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    nodeCount: 1,
+    reason: "danger トーンの文字色（destructive 系）のコントラスト違反。本文側の配色はデザイン判断待ちのため記録する。",
   },
 ];
 

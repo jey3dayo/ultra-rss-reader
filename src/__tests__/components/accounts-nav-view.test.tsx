@@ -179,10 +179,12 @@ describe("AccountsNavView", () => {
     });
 
     expect(within(localButton).getAllByText("Local", { exact: true })).toHaveLength(1);
-    expect(within(freshRssButton).getByText("alice", { exact: true })).toHaveClass("text-sidebar-foreground/54");
+    expect(within(freshRssButton).getByText("alice", { exact: true })).toHaveClass(
+      "text-[var(--sidebar-foreground-tertiary)]",
+    );
     expect(within(freshRssButton).queryByText("FrEsHrSs", { exact: true })).not.toBeInTheDocument();
     expect(within(debugButton).getByText("feeds.example.com", { exact: true })).toHaveClass(
-      "text-sidebar-foreground/54",
+      "text-[var(--sidebar-foreground-tertiary)]",
     );
     expect(within(localButton).queryByText("Local", { exact: true })).toBeInTheDocument();
     expect(within(archiveButton).queryByText("Account", { exact: true })).not.toBeInTheDocument();
@@ -202,7 +204,7 @@ describe("AccountsNavView", () => {
     expect(localButton.querySelector("span")?.className).toContain("size-7");
     expect(freshRssButton.querySelector("span")?.className).toContain("size-7");
     expect(debugButton.querySelector("span")?.className).toContain("bg-surface-1/72");
-    expect(within(freshRssButton).getByText("alice")).toHaveClass("text-sidebar-foreground/54");
+    expect(within(freshRssButton).getByText("alice")).toHaveClass("text-[var(--sidebar-foreground-tertiary)]");
     expect(localButton).toHaveClass(
       "before:left-0",
       "before:w-0.5",

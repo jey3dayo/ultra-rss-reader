@@ -159,7 +159,7 @@ export function FeedTreeFolderSection({
                 trailing={unreadCountPresentation?.label}
                 trailingTitle={unreadCountPresentation?.title}
                 trailingKeepLastOnClear
-                trailingClassName="text-[0.72rem] text-sidebar-foreground/54"
+                trailingClassName="text-[0.72rem] text-[var(--sidebar-foreground-tertiary)]"
                 {...(isCurrentSelection ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
                 {...(isDropTarget
                   ? {

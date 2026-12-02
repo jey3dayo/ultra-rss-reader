@@ -95,7 +95,7 @@ describe("AccountSwitcherView", () => {
     const secondItem = screen.getByRole("menuitemradio", { name: /FreshRSS/ });
 
     expect(screen.getByRole("button", { name: /Local/ })).toBeInTheDocument();
-    expect(screen.getByText("Not synced yet")).toHaveClass("text-sidebar-foreground/54");
+    expect(screen.getByText("Not synced yet")).toHaveClass("text-[var(--sidebar-foreground-tertiary)]");
     firstItem.focus();
     fireEvent.keyDown(menu, { key: "ArrowDown" });
     expect(secondItem).toHaveFocus();

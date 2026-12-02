@@ -136,7 +136,7 @@ const reviewTags: SidebarTagItem[] = [
 function ReviewCard(props: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-1">
-      <p className="text-sidebar-foreground/40 system-micro">{props.title}</p>
+      <p className="text-[var(--sidebar-foreground-muted)] system-micro">{props.title}</p>
       <div className="rounded-md border border-[var(--feed-tree-review-frame-border)] bg-[var(--feed-tree-review-frame-surface)] p-2">
         {props.children}
       </div>

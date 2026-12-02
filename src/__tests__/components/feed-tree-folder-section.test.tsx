@@ -50,7 +50,7 @@ describe("FeedTreeFolderSection", () => {
       "justify-end",
       "text-right",
       "text-[0.72rem]",
-      "text-sidebar-foreground/54",
+      "text-[var(--sidebar-foreground-tertiary)]",
     );
     expect(screen.getByText("9,274")).not.toHaveClass("mr-1");
     expect(folderButton.querySelector(".motion-disclosure-icon")).toHaveClass("size-3.5", "-rotate-90");

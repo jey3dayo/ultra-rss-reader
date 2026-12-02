@@ -18,7 +18,7 @@ describe("SidebarSectionToggle", () => {
     expect(button.querySelector("svg")).toHaveClass("translate-x-[3px]");
     expect(button.querySelector("svg")).toHaveClass("text-sidebar-foreground/54");
     expect(button.querySelector("svg")).toHaveClass("motion-disclosure-icon");
-    expect(screen.getByText("Feeds")).toHaveClass("system-micro", "text-sidebar-foreground/56");
+    expect(screen.getByText("Feeds")).toHaveClass("system-micro", "text-[var(--sidebar-foreground-tertiary)]");
 
     fireEvent.click(button);
 

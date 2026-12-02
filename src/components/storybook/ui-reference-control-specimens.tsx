@@ -216,7 +216,7 @@ export function SettingsActionButtonSpecimen() {
           </div>
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-3")}>
-          <div className="mb-2 text-sidebar-foreground/45 system-micro">Rail action</div>
+          <div className="mb-2 text-[var(--sidebar-foreground-muted)] system-micro">Rail action</div>
           <div className="inline-flex rounded-lg border border-[var(--sidebar-frame-border)] bg-[var(--sidebar-frame-surface)] p-1 shadow-elevation-1">
             <SettingsActionButton tone="rail" size="icon" aria-label="Close settings">
               <X className="size-4" />
@@ -588,7 +588,7 @@ export function SpecializedButtonPatternsSpecimen() {
           />
         </div>
         <div className={cn(SIDEBAR_SPECIMEN_FRAME_CLASS, "p-3")}>
-          <div className="mb-2 text-sidebar-foreground/58 system-micro">Account switcher trigger</div>
+          <div className="mb-2 text-[var(--sidebar-foreground-tertiary)] system-micro">Account switcher trigger</div>
           <div className="space-y-3">
             <AccountSwitcherTriggerButton
               accountName="Local"
