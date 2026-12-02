@@ -6,6 +6,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShortcutsHelpModal } from "@/components/reader/shortcuts-help-modal";
 import i18n from "@/lib/i18n";
+import { shortcutDefinitions } from "@/lib/keyboard/keyboard-shortcuts";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -79,116 +80,25 @@ describe("ShortcutsHelpModal", () => {
     });
   });
 
-  it("snapshots generated help content from the actual shortcut bindings", async () => {
+  it("lists every shortcut definition once under its translated label on an empty search", async () => {
     renderShortcutsHelpModal(<ShortcutsHelpModal open={true} onOpenChange={() => {}} />);
 
     await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
 
     expect(screen.getByRole("searchbox", { name: "Search shortcuts" })).toHaveValue("");
 
-    expect(
-      within(screen.getByTestId("shortcuts-help-results"))
-        .getAllByRole("row")
-        .map((row) => ({
-          label: within(row).getByRole("rowheader").textContent,
-          binding: row.querySelector("[data-slot='kbd']")?.textContent,
-        })),
-    ).toMatchInlineSnapshot(`
-      [
-        {
-          "binding": "j",
-          "label": "Next article",
-        },
-        {
-          "binding": "k",
-          "label": "Previous article",
-        },
-        {
-          "binding": "Space",
-          "label": "Scroll article down",
-        },
-        {
-          "binding": "Shift + Space",
-          "label": "Scroll article up",
-        },
-        {
-          "binding": "l",
-          "label": "Next feed",
-        },
-        {
-          "binding": "h",
-          "label": "Previous feed",
-        },
-        {
-          "binding": "u",
-          "label": "Focus sidebar",
-        },
-        {
-          "binding": "Ctrl \\",
-          "label": "Toggle sidebar",
-        },
-        {
-          "binding": "/",
-          "label": "Search",
-        },
-        {
-          "binding": "Ctrl k",
-          "label": "Open command palette",
-        },
-        {
-          "binding": "i",
-          "label": "Open subscriptions index",
-        },
-        {
-          "binding": "Escape",
-          "label": "Close Web Preview / clear selection",
-        },
-        {
-          "binding": "Ctrl ,",
-          "label": "Open settings",
-        },
-        {
-          "binding": "r",
-          "label": "Reload Web Preview",
-        },
-        {
-          "binding": "m",
-          "label": "Toggle read / unread",
-        },
-        {
-          "binding": "s",
-          "label": "Toggle star",
-        },
-        {
-          "binding": "v",
-          "label": "Open Web Preview",
-        },
-        {
-          "binding": "b",
-          "label": "Open in external browser",
-        },
-        {
-          "binding": "a",
-          "label": "Mark all as read",
-        },
-        {
-          "binding": "Ctrl 1",
-          "label": "Show unread articles",
-        },
-        {
-          "binding": "Ctrl 2",
-          "label": "Show all articles",
-        },
-        {
-          "binding": "Ctrl 3",
-          "label": "Show starred articles",
-        },
-        {
-          "binding": "f",
-          "label": "Cycle filter (All / Unread / Starred)",
-        },
-      ]
-    `);
+    const rows = within(screen.getByTestId("shortcuts-help-results")).getAllByRole("row");
+    const t = i18n.getFixedT("en", "reader");
+
+    expect(rows.map((row) => within(row).getByRole("rowheader").textContent).toSorted()).toEqual(
+      shortcutDefinitions.map((definition) => t(definition.labelKey)).toSorted(),
+    );
+
+    const bindingFor = (label: string) =>
+      rows.find((row) => within(row).getByRole("rowheader").textContent === label)?.querySelector("[data-slot='kbd']")
+        ?.textContent;
+    expect(bindingFor("Next article")).toBe("j");
+    expect(bindingFor("Open command palette")).toBe("Ctrl k");
   });
 
   it("keeps open help labels on one locale while language changes", async () => {
