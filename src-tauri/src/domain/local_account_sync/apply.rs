@@ -24,10 +24,10 @@ pub(super) fn apply_operation(
                 projection.feeds.insert(
                     normalized_feed_url.clone(),
                     LocalSyncFeedState {
-                        title: title.trim().to_string(),
-                        site_url: site_url.trim().to_string(),
-                        icon_url: icon_url.as_ref().map(|url| url.trim().to_string()),
-                        folder_name: folder_name.as_ref().map(|name| name.trim().to_string()),
+                        title: title.clone(),
+                        site_url: site_url.clone(),
+                        icon_url: icon_url.clone(),
+                        folder_name: folder_name.clone(),
                         updated_at: operation.occurred_at,
                     },
                 );
@@ -49,7 +49,7 @@ pub(super) fn apply_operation(
                 projection.folders.insert(
                     normalized_name.clone(),
                     LocalSyncFolderState {
-                        display_name: display_name.trim().to_string(),
+                        display_name: display_name.clone(),
                         sort_order: *sort_order,
                         updated_at: operation.occurred_at,
                     },
@@ -91,7 +91,7 @@ pub(super) fn apply_operation(
                 projection.tags.insert(
                     normalized_name.clone(),
                     LocalSyncTagState {
-                        display_name: display_name.trim().to_string(),
+                        display_name: display_name.clone(),
                         updated_at: operation.occurred_at,
                         removed_at: None,
                     },

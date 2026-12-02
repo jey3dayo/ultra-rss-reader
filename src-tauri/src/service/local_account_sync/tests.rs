@@ -1186,6 +1186,130 @@ fn import_stores_remote_change_time_and_reexport_keeps_it() {
 }
 
 #[test]
+fn import_and_reexport_preserve_the_timestamp_when_true_wins_a_tie() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    let sync_account_id = LocalSyncAccountId("sync-account-a".to_string());
+    seed_two_unread_articles(&db, &account_id);
+    let dir = tempfile::tempdir().unwrap();
+    db.writer()
+        .execute(
+            "UPDATE articles
+             SET read_changed_at = '1970-01-01T00:00:00.000Z',
+                 starred_changed_at = '1970-01-01T00:00:00.000Z'
+             WHERE id = 'article-x'",
+            [],
+        )
+        .unwrap();
+    let operations = build_current_state_operations(
+        &db,
+        &account_id,
+        &sync_account_id,
+        &LocalSyncDeviceId("device-a".to_string()),
+    )
+    .unwrap();
+    let key = generate_local_sync_article_key(
+        &sync_account_id,
+        "https://example.com/feed.xml",
+        LocalSyncEntryIdentity {
+            guid: Some("guid-x".to_string()),
+            url: None,
+            title: None,
+        },
+    )
+    .unwrap()
+    .key;
+    let entity = LocalSyncEntityKey::Article { article_key: key };
+    for (index, mut operation) in operations
+        .into_iter()
+        .filter(|operation| operation.entity_key == entity)
+        .enumerate()
+    {
+        operation.action = match operation.action {
+            LocalSyncAction::SetRead { .. } => LocalSyncAction::SetRead { is_read: true },
+            LocalSyncAction::SetStarred { .. } => LocalSyncAction::SetStarred { is_starred: true },
+            other => panic!("unexpected article action: {other:?}"),
+        };
+        write_local_sync_operation_file(dir.path(), &operation, index as u64 + 1).unwrap();
+    }
+
+    import_local_account_sync_folder(&db, &account_id, &sync_account_id, dir.path()).unwrap();
+
+    assert!(article_flag(&db, "article-x", "is_read"));
+    assert!(article_flag(&db, "article-x", "is_starred"));
+    assert_eq!(
+        article_state_operation_times(&db, &account_id, "article-x"),
+        (DateTime::UNIX_EPOCH, DateTime::UNIX_EPOCH),
+        "importing true at the same timestamp must not create a new local change"
+    );
+}
+
+#[test]
+fn delta_and_full_exports_agree_with_conflicting_epoch_read_states() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let dir = tempfile::tempdir().unwrap();
+    let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    settings_repo.save(&settings).unwrap();
+    let remote_read = build_current_state_operations(
+        &db,
+        &account_id,
+        &settings.sync_account_id,
+        &settings.device_id,
+    )
+    .unwrap()
+    .into_iter()
+    .find(|operation| matches!(operation.action, LocalSyncAction::SetRead { .. }))
+    .expect("legacy article should export a read state");
+    assert_eq!(remote_read.occurred_at, DateTime::UNIX_EPOCH);
+    write_local_sync_operation_file(
+        dir.path(),
+        &LocalAccountSyncOperation {
+            device_id: LocalSyncDeviceId("other-device".to_string()),
+            operation_id: LocalSyncOperationId("ffffffff-ffff-4fff-bfff-ffffffffffff".to_string()),
+            action: LocalSyncAction::SetRead { is_read: false },
+            ..remote_read
+        },
+        1,
+    )
+    .unwrap();
+    export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("the first export should write the full snapshot");
+    let history = load_local_sync_operation_dir(dir.path())
+        .unwrap()
+        .operations;
+    let exported = settings_repo
+        .find_by_account_id(&account_id)
+        .unwrap()
+        .unwrap();
+    db.writer()
+        .execute(
+            "UPDATE articles SET is_starred = 0 WHERE id = 'article-1'",
+            [],
+        )
+        .unwrap();
+    let delta = export_local_account_sync_folder_if_changed(&db, &account_id, &exported)
+        .unwrap()
+        .expect("the star change should export");
+    assert_eq!(delta.operations_written, 1);
+
+    let receiver = assert_import_matches_full_export(&db, &settings, &history, |db, account| {
+        seed_export_fixture(db, account);
+        db.writer()
+            .execute(
+                "UPDATE articles SET is_read = 0, read_changed_at = '1970-01-01T00:00:00.000Z'",
+                [],
+            )
+            .unwrap();
+    });
+    assert!(article_flag(&receiver, "article-1", "is_read"));
+    assert!(!article_flag(&receiver, "article-1", "is_starred"));
+}
+
+#[test]
 fn export_if_changed_writes_when_a_restored_article_state_has_a_newer_change_time() {
     let db = DbManager::new_in_memory().unwrap();
     let account_id = AccountId("account-1".to_string());
@@ -1501,6 +1625,38 @@ fn article_tag_pairs(db: &DbManager) -> Vec<String> {
 
 fn mute_keywords(db: &DbManager) -> Vec<String> {
     query_strings(db, "SELECT keyword FROM mute_keywords ORDER BY keyword")
+}
+
+#[test]
+fn import_uses_serialized_action_order_against_tied_local_values() {
+    let importer = import_after_divergent_edits(
+        "UPDATE folders SET name = 'TECH', changed_at = '2026-07-01T00:00:00Z'
+         WHERE id = 'folder-tech';
+         UPDATE feeds SET title = 'A feed', changed_at = '2026-07-01T00:00:00Z'
+         WHERE id = 'feed-1';
+         UPDATE tags SET name = 'RUST', changed_at = '2026-07-01T00:00:00Z'
+         WHERE id = 'tag-rust';
+         UPDATE article_tags SET changed_at = '2026-07-01T00:00:00Z';
+         DELETE FROM mute_keywords WHERE id = 'mute-spam';
+         UPDATE local_sync_tombstones SET removed_at = '2026-07-01T00:00:00Z';",
+        "UPDATE folders SET changed_at = '2026-07-01T00:00:00Z' WHERE id = 'folder-tech';
+         UPDATE feeds SET title = 'Z feed', changed_at = '2026-07-01T00:00:00Z'
+         WHERE id = 'feed-1';
+         UPDATE tags SET changed_at = '2026-06-01T00:00:00Z' WHERE id = 'tag-rust';
+         UPDATE article_tags SET changed_at = '2026-07-01T00:00:00Z';
+         UPDATE mute_keywords SET updated_at = '2026-07-01T00:00:00Z' WHERE id = 'mute-spam';",
+    );
+
+    assert_eq!(
+        feed_folder_name(&importer, "feed-1").as_deref(),
+        Some("Tech")
+    );
+    assert_eq!(
+        query_strings(&importer, "SELECT title FROM feeds WHERE id = 'feed-1'"),
+        ["Z feed"]
+    );
+    assert_eq!(tag_names(&importer), ["rust", "swift"]);
+    assert_eq!(mute_keywords(&importer), ["spam"]);
 }
 
 #[test]

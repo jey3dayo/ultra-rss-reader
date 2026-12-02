@@ -626,8 +626,7 @@ fn mute_keyword_removal_operations(
         .collect()
 }
 
-/// A value that was never changed on this device exports as the epoch, so any recorded change on
-/// another device wins on import.
+/// Legacy or untouched state without a recorded change time exports at the epoch.
 fn change_time(changed_at: Option<String>) -> DomainResult<DateTime<Utc>> {
     let Some(changed_at) = changed_at else {
         return Ok(DateTime::UNIX_EPOCH);

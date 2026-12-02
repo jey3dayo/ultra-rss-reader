@@ -119,6 +119,28 @@ pub enum LocalSyncAction {
     },
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum LocalSyncActionPriority {
+    ArticleFlag(bool),
+    Serialized(String),
+}
+
+impl LocalSyncAction {
+    fn priority(&self) -> LocalSyncActionPriority {
+        match self {
+            Self::SetRead { is_read } => LocalSyncActionPriority::ArticleFlag(*is_read),
+            Self::SetStarred { is_starred } => LocalSyncActionPriority::ArticleFlag(*is_starred),
+            _ => LocalSyncActionPriority::Serialized(
+                serde_json::to_string(self).expect("local sync action should serialize"),
+            ),
+        }
+    }
+
+    pub(crate) fn wins_tie_against(&self, local: &Self) -> bool {
+        self.priority() >= local.priority()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalAccountSyncMergeResult {
     pub projection: LocalAccountSyncProjection,
@@ -149,11 +171,31 @@ pub struct LocalSyncFeedState {
     pub updated_at: DateTime<Utc>,
 }
 
+impl LocalSyncFeedState {
+    pub(crate) fn sync_action(&self) -> LocalSyncAction {
+        LocalSyncAction::UpsertFeed {
+            title: self.title.clone(),
+            site_url: self.site_url.clone(),
+            icon_url: self.icon_url.clone(),
+            folder_name: self.folder_name.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalSyncFolderState {
     pub display_name: String,
     pub sort_order: i32,
     pub updated_at: DateTime<Utc>,
+}
+
+impl LocalSyncFolderState {
+    pub(crate) fn sync_action(&self) -> LocalSyncAction {
+        LocalSyncAction::UpsertFolder {
+            display_name: self.display_name.clone(),
+            sort_order: self.sort_order,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -318,18 +360,21 @@ where
     let mut applied_operations = 0;
     let mut rejected_operations = Vec::new();
 
-    let mut sorted_operations: Vec<LocalAccountSyncOperation> = operations.into_iter().collect();
-    sorted_operations.sort_by(|left, right| {
-        left.occurred_at
-            .cmp(&right.occurred_at)
-            .then_with(|| left.operation_id.0.cmp(&right.operation_id.0))
+    let operations: Vec<_> = operations.into_iter().collect();
+    let mut sorted_operations: Vec<_> = operations.iter().collect();
+    sorted_operations.sort_by_cached_key(|operation| {
+        (
+            operation.occurred_at,
+            operation.action.priority(),
+            &operation.operation_id,
+        )
     });
 
     for operation in sorted_operations {
-        match apply::apply_operation(&mut projection, &operation) {
+        match apply::apply_operation(&mut projection, operation) {
             Ok(()) => applied_operations += 1,
             Err(reason) => rejected_operations.push(RejectedLocalSyncOperation {
-                operation_id: operation.operation_id,
+                operation_id: operation.operation_id.clone(),
                 reason,
             }),
         }

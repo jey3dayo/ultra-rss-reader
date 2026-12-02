@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::error::DomainResult;
 use crate::domain::local_account_sync::{
     generate_local_sync_article_key, LocalAccountSyncProjection, LocalSyncAccountId,
     LocalSyncEntryIdentity,
@@ -12,7 +12,8 @@ use crate::domain::types::{AccountId, ArticleId, FeedId};
 
 use super::tags::find_tag_by_normalized_name;
 use super::{
-    format_change_time, local_removal_is_newer, parse_change_time, LocalAccountSyncApplyReport,
+    file_wins, format_change_time, local_removal_time, parse_change_time,
+    LocalAccountSyncApplyReport,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,20 +81,12 @@ pub(super) fn apply_article_states(
             continue;
         };
         if let (Some(is_read), Some(read_updated_at)) = (state.is_read, state.read_updated_at) {
-            if is_newer_than_local_change(
+            if apply_article_flag(
                 conn,
                 &target.article_id,
-                "read_changed_at",
-                read_updated_at,
+                ("is_read", "read_changed_at"),
+                (is_read, read_updated_at),
             )? {
-                conn.execute(
-                    "UPDATE articles SET is_read = ?1, read_changed_at = ?2 WHERE id = ?3",
-                    params![
-                        is_read,
-                        format_change_time(read_updated_at),
-                        target.article_id.0
-                    ],
-                )?;
                 feed_ids_to_recalculate.insert(target.feed_id.0.clone());
                 report.article_states_applied += 1;
             }
@@ -101,20 +94,12 @@ pub(super) fn apply_article_states(
         if let (Some(is_starred), Some(starred_updated_at)) =
             (state.is_starred, state.starred_updated_at)
         {
-            if is_newer_than_local_change(
+            if apply_article_flag(
                 conn,
                 &target.article_id,
-                "starred_changed_at",
-                starred_updated_at,
+                ("is_starred", "starred_changed_at"),
+                (is_starred, starred_updated_at),
             )? {
-                conn.execute(
-                    "UPDATE articles SET is_starred = ?1, starred_changed_at = ?2 WHERE id = ?3",
-                    params![
-                        is_starred,
-                        format_change_time(starred_updated_at),
-                        target.article_id.0
-                    ],
-                )?;
                 report.article_states_applied += 1;
             }
         }
@@ -122,26 +107,38 @@ pub(super) fn apply_article_states(
     Ok(feed_ids_to_recalculate)
 }
 
-fn is_newer_than_local_change(
+fn apply_article_flag(
     conn: &Connection,
     article_id: &ArticleId,
-    changed_at_column: &str,
-    file_updated_at: DateTime<Utc>,
+    (value_column, changed_at_column): (&str, &str),
+    (file_value, file_updated_at): (bool, DateTime<Utc>),
 ) -> DomainResult<bool> {
-    let local_changed_at: Option<String> = conn.query_row(
-        &format!("SELECT {changed_at_column} FROM articles WHERE id = ?1"),
+    let (local_value, stored_time): (bool, Option<String>) = conn.query_row(
+        &format!("SELECT {value_column}, {changed_at_column} FROM articles WHERE id = ?1"),
         params![article_id.0],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    let Some(local_changed_at) = local_changed_at else {
-        return Ok(true);
-    };
-    let local_changed_at = DateTime::parse_from_rfc3339(&local_changed_at).map_err(|error| {
-        DomainError::Parse(format!(
-            "invalid {changed_at_column} {local_changed_at:?}: {error}"
-        ))
-    })?;
-    Ok(file_updated_at >= local_changed_at)
+    let file_time = format_change_time(file_updated_at);
+    let same_stored_time = stored_time.as_deref() == Some(file_time.as_str());
+    let local_updated_at = parse_change_time(changed_at_column, stored_time)?;
+    if !file_wins(local_updated_at, file_updated_at, || {
+        file_value >= local_value
+    }) {
+        return Ok(false);
+    }
+
+    // V28 stamps flag changes when the timestamp stays equal, even under the import guard.
+    if file_value != local_value && same_stored_time {
+        conn.execute(
+            &format!("UPDATE articles SET {changed_at_column} = NULL WHERE id = ?1"),
+            params![article_id.0],
+        )?;
+    }
+    conn.execute(
+        &format!("UPDATE articles SET {value_column} = ?1, {changed_at_column} = ?2 WHERE id = ?3"),
+        params![file_value, file_time, article_id.0],
+    )?;
+    Ok(true)
 }
 
 pub(super) fn apply_article_tags(
@@ -155,7 +152,7 @@ pub(super) fn apply_article_tags(
             report.unmatched_article_keys += 1;
             continue;
         };
-        let Some((tag_id, _)) = find_tag_by_normalized_name(conn, normalized_tag_name)? else {
+        let Some(tag) = find_tag_by_normalized_name(conn, normalized_tag_name)? else {
             continue;
         };
         let added_at = projection
@@ -163,14 +160,15 @@ pub(super) fn apply_article_tags(
             .get(&(key.clone(), normalized_tag_name.clone()))
             .copied()
             .unwrap_or(DateTime::UNIX_EPOCH);
-        if local_removal_is_newer(
+        if local_removal_time(
             conn,
             "article_tag",
             "",
             &article_id.article_id.0,
             normalized_tag_name,
-            added_at,
-        )? {
+        )?
+        .is_some_and(|removed_at| removed_at >= added_at)
+        {
             continue;
         }
         let inserted = conn.execute(
@@ -178,13 +176,13 @@ pub(super) fn apply_article_tags(
              VALUES (?1, ?2, ?3)",
             params![
                 article_id.article_id.0,
-                tag_id.0,
+                tag.id.0,
                 format_change_time(added_at)
             ],
         )?;
         report.article_tags_added += inserted;
         if inserted == 0 {
-            refresh_article_tag_change_time(conn, &article_id.article_id.0, &tag_id.0, added_at)?;
+            refresh_article_tag_change_time(conn, &article_id.article_id.0, &tag.id.0, added_at)?;
         }
     }
     for ((key, normalized_tag_name), removed_at) in &projection.article_tag_tombstones {
@@ -192,10 +190,10 @@ pub(super) fn apply_article_tags(
             report.unmatched_article_keys += 1;
             continue;
         };
-        let Some((tag_id, _)) = find_tag_by_normalized_name(conn, normalized_tag_name)? else {
+        let Some(tag) = find_tag_by_normalized_name(conn, normalized_tag_name)? else {
             continue;
         };
-        if article_tag_changed_at(conn, &article_id.article_id.0, &tag_id.0)?
+        if article_tag_changed_at(conn, &article_id.article_id.0, &tag.id.0)?
             .is_some_and(|added_at| added_at > *removed_at)
         {
             continue;
@@ -204,7 +202,7 @@ pub(super) fn apply_article_tags(
             "DELETE FROM article_tags
              WHERE article_id = ?1
                AND tag_id = ?2",
-            params![article_id.article_id.0, tag_id.0],
+            params![article_id.article_id.0, tag.id.0],
         )?;
         report.article_tags_removed += deleted;
     }

@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::domain::error::DomainResult;
 use crate::domain::local_account_sync::LocalSyncMuteKeywordState;
 
-use super::{file_wins, local_removal_is_newer, parse_change_time, LocalAccountSyncApplyReport};
+use super::{local_removal_time, parse_change_time, LocalAccountSyncApplyReport};
 
 pub(super) fn apply_mute_keywords(
     conn: &Connection,
@@ -17,19 +17,14 @@ pub(super) fn apply_mute_keywords(
         let existing = find_mute_keyword(conn, normalized_keyword, scope)?;
         match &existing {
             Some((_, local_updated_at)) => {
-                if !file_wins(Some(*local_updated_at), rule.updated_at) {
+                if *local_updated_at > rule.updated_at {
                     continue;
                 }
             }
             None => {
-                if local_removal_is_newer(
-                    conn,
-                    "mute_keyword",
-                    "",
-                    normalized_keyword,
-                    scope,
-                    rule.updated_at,
-                )? {
+                if local_removal_time(conn, "mute_keyword", "", normalized_keyword, scope)?
+                    .is_some_and(|removed_at| removed_at > rule.updated_at)
+                {
                     continue;
                 }
             }
@@ -61,7 +56,8 @@ pub(super) fn remove_mute_keywords(
         else {
             continue;
         };
-        if local_updated_at > *removed_at {
+        // In serialized action order, upsert_mute_keyword sorts after remove_mute_keyword.
+        if local_updated_at >= *removed_at {
             continue;
         }
         report.mute_keywords_removed +=

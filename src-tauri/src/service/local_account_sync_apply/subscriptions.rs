@@ -5,16 +5,35 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::domain::error::DomainResult;
 use crate::domain::local_account_sync::{
-    normalize_feed_url, LocalSyncFeedState, LocalSyncFolderState,
+    normalize_feed_url, LocalAccountSyncProjection, LocalSyncAction, LocalSyncFeedState,
+    LocalSyncFolderState,
 };
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
 use super::{
-    file_wins, format_change_time, local_removal_is_newer, parse_change_time,
+    file_wins, format_change_time, local_removal_time, parse_change_time,
     LocalAccountSyncApplyReport,
 };
 
-pub(super) fn upsert_folders(
+pub(super) fn upsert_subscriptions(
+    conn: &Connection,
+    account_id: &AccountId,
+    projection: &LocalAccountSyncProjection,
+    report: &mut LocalAccountSyncApplyReport,
+) -> DomainResult<()> {
+    let existing_feeds = load_existing_feeds(conn, account_id)?;
+    let folder_ids = upsert_folders(conn, account_id, &projection.folders, report)?;
+    upsert_feeds(
+        conn,
+        account_id,
+        &projection.feeds,
+        &folder_ids,
+        existing_feeds,
+        report,
+    )
+}
+
+fn upsert_folders(
     conn: &Connection,
     account_id: &AccountId,
     folders: &BTreeMap<String, LocalSyncFolderState>,
@@ -23,7 +42,7 @@ pub(super) fn upsert_folders(
     // (account_id, sort_order) is unique, so imported orders are written only after every row
     // is parked on a distinct temporary value.
     let mut requested_order: BTreeMap<String, (i32, String)> = BTreeMap::new();
-    let mut local_changed_at: BTreeMap<String, Option<DateTime<Utc>>> = BTreeMap::new();
+    let mut local_folders = BTreeMap::new();
     {
         let mut stmt = conn.prepare(
             "SELECT id, name, sort_order, changed_at FROM folders WHERE account_id = ?1",
@@ -38,11 +57,16 @@ pub(super) fn upsert_folders(
         })?;
         for row in rows {
             let (id, name, sort_order, changed_at) = row?;
-            local_changed_at.insert(
-                id.clone(),
-                parse_change_time("folder changed_at", changed_at)?,
+            requested_order.insert(id.clone(), (sort_order, name.to_ascii_lowercase()));
+            local_folders.insert(
+                id,
+                LocalSyncFolderState {
+                    display_name: name,
+                    sort_order,
+                    updated_at: parse_change_time("folder changed_at", changed_at)?
+                        .unwrap_or(DateTime::UNIX_EPOCH),
+                },
             );
-            requested_order.insert(id, (sort_order, name.to_ascii_lowercase()));
         }
     }
     park_folder_sort_orders(conn, account_id)?;
@@ -52,23 +76,19 @@ pub(super) fn upsert_folders(
         let existing_id = find_folder_id_by_normalized_name(conn, account_id, normalized_name)?;
         match &existing_id {
             Some(id) => {
-                if !file_wins(
-                    local_changed_at.get(&id.0).copied().flatten(),
-                    folder.updated_at,
-                ) {
+                if local_folders.get(&id.0).is_some_and(|local| {
+                    !file_wins(Some(local.updated_at), folder.updated_at, || {
+                        folder.sync_action().wins_tie_against(&local.sync_action())
+                    })
+                }) {
                     folder_ids.insert(normalized_name.clone(), id.clone());
                     continue;
                 }
             }
             None => {
-                if local_removal_is_newer(
-                    conn,
-                    "folder",
-                    &account_id.0,
-                    normalized_name,
-                    "",
-                    folder.updated_at,
-                )? {
+                if local_removal_time(conn, "folder", &account_id.0, normalized_name, "")?
+                    .is_some_and(|removed_at| removed_at > folder.updated_at)
+                {
                     continue;
                 }
             }
@@ -84,14 +104,17 @@ pub(super) fn upsert_folders(
             params![
                 folder_id.0,
                 account_id.0,
-                folder.display_name,
+                folder.display_name.trim(),
                 parked_sort_order,
                 format_change_time(folder.updated_at)
             ],
         )?;
         requested_order.insert(
             folder_id.0.clone(),
-            (folder.sort_order, folder.display_name.to_ascii_lowercase()),
+            (
+                folder.sort_order,
+                folder.display_name.trim().to_ascii_lowercase(),
+            ),
         );
         folder_ids.insert(normalized_name.clone(), folder_id);
         report.folders_upserted += 1;
@@ -130,19 +153,21 @@ fn park_folder_sort_orders(conn: &Connection, account_id: &AccountId) -> DomainR
     Ok(())
 }
 
-pub(super) fn upsert_feeds(
+fn upsert_feeds(
     conn: &Connection,
     account_id: &AccountId,
     feeds: &BTreeMap<String, LocalSyncFeedState>,
     folder_ids: &BTreeMap<String, FolderId>,
+    mut existing_feeds: BTreeMap<String, ExistingFeed>,
     report: &mut LocalAccountSyncApplyReport,
 ) -> DomainResult<()> {
-    let mut existing_feeds = load_existing_feeds(conn, account_id)?;
     for (normalized_feed_url, feed) in feeds {
         let existing = existing_feeds.remove(normalized_feed_url);
         match &existing {
             Some(existing) => {
-                if !file_wins(existing.changed_at, feed.updated_at) {
+                if !file_wins(existing.changed_at, feed.updated_at, || {
+                    feed.sync_action().wins_tie_against(&existing.action)
+                }) {
                     continue;
                 }
             }
@@ -179,9 +204,9 @@ pub(super) fn upsert_feeds(
                     params![
                         existing.id.0,
                         folder_id.as_ref().map(|id| id.0.as_str()),
-                        feed.title,
-                        feed.site_url,
-                        feed.icon_url,
+                        feed.title.trim(),
+                        feed.site_url.trim(),
+                        feed.icon_url.as_deref().map(str::trim),
                         format_change_time(feed.updated_at),
                     ],
                 )?;
@@ -196,10 +221,10 @@ pub(super) fn upsert_feeds(
                         FeedId::new().0,
                         account_id.0,
                         folder_id.as_ref().map(|id| id.0.as_str()),
-                        feed.title,
+                        feed.title.trim(),
                         normalized_feed_url,
-                        feed.site_url,
-                        feed.icon_url,
+                        feed.site_url.trim(),
+                        feed.icon_url.as_deref().map(str::trim),
                         format_change_time(feed.updated_at),
                     ],
                 )?;
@@ -214,6 +239,7 @@ struct ExistingFeed {
     id: FeedId,
     folder_id: Option<FolderId>,
     changed_at: Option<DateTime<Utc>>,
+    action: LocalSyncAction,
 }
 
 fn load_existing_feeds(
@@ -221,10 +247,11 @@ fn load_existing_feeds(
     account_id: &AccountId,
 ) -> DomainResult<BTreeMap<String, ExistingFeed>> {
     let mut stmt = conn.prepare(
-        "SELECT id, folder_id, url, changed_at
-         FROM feeds
-         WHERE account_id = ?1
-         ORDER BY id ASC",
+        "SELECT f.id, f.folder_id, f.url, f.changed_at, f.title, f.site_url, f.icon_url, folders.name
+         FROM feeds f
+         LEFT JOIN folders ON folders.id = f.folder_id
+         WHERE f.account_id = ?1
+         ORDER BY f.id ASC",
     )?;
     let rows = stmt
         .query_map(params![account_id.0], |row| {
@@ -233,11 +260,17 @@ fn load_existing_feeds(
                 row.get::<_, Option<String>>(1)?,
                 row.get::<_, String>(2)?,
                 row.get::<_, Option<String>>(3)?,
+                LocalSyncAction::UpsertFeed {
+                    title: row.get(4)?,
+                    site_url: row.get(5)?,
+                    icon_url: row.get(6)?,
+                    folder_name: row.get(7)?,
+                },
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut existing_feeds = BTreeMap::new();
-    for (id, folder_id, url, changed_at) in rows {
+    for (id, folder_id, url, changed_at, action) in rows {
         let Ok(normalized_url) = normalize_feed_url(&url) else {
             continue;
         };
@@ -247,6 +280,7 @@ fn load_existing_feeds(
                 id: FeedId(id),
                 folder_id: folder_id.map(FolderId),
                 changed_at: parse_change_time("feed changed_at", changed_at)?,
+                action,
             });
     }
     Ok(existing_feeds)
