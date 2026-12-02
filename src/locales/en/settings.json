@@ -2,6 +2,7 @@
   "preferences": "Settings",
   "close_preferences": "Close settings",
   "accounts_heading": "Accounts",
+  "accounts_sync_toggle_label": "Sync",
   "add_account_ellipsis": "Add account…",
   "dirty_state": {
     "saving": "Saving…",

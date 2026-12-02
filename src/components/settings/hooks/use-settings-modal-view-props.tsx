@@ -36,6 +36,7 @@ type UseSettingsModalViewPropsParams = {
   setSettingsCategory: (category: SettingsCategory) => void;
   openSettingsAccount: (accountId: string) => void;
   openSettingsAddAccount: (initialKind?: AddAccountProviderKind) => void;
+  onToggleAccountSync?: (accountId: string, enabled: boolean) => void;
   setupLockReason?: string | null;
 };
 
@@ -77,6 +78,7 @@ export function useSettingsModalViewProps({
   setSettingsCategory,
   openSettingsAccount,
   openSettingsAddAccount,
+  onToggleAccountSync,
   setupLockReason,
 }: UseSettingsModalViewPropsParams): SettingsModalViewProps {
   const setupLocked = Boolean(setupLockReason);
@@ -137,6 +139,8 @@ export function useSettingsModalViewProps({
         isAddAccountActive={settingsAddAccount}
         onSelectAccount={handleSelectAccount}
         onAddAccount={handleAddAccount}
+        syncToggleLabel={onToggleAccountSync ? String(t("accounts_sync_toggle_label")) : undefined}
+        onToggleAccountSync={onToggleAccountSync}
         disabled={setupLocked}
       />
     ),

@@ -17,6 +17,7 @@ import {
   discardDirtySettingsEntries,
   saveDirtySettingsEntries,
 } from "@/components/settings/hooks/settings-dirty-state-registry";
+import { useAccountSyncToggle } from "@/components/settings/hooks/use-account-sync-toggle";
 import {
   SettingsDirtyStateRegistryProvider,
   useRegisterSettingsDirtyState,
@@ -344,6 +345,8 @@ function SettingsModalContent() {
     setSettingsAccountsView(null, false);
   };
 
+  const handleToggleAccountSync = useAccountSyncToggle(visibleAccounts, t);
+
   const viewProps = useSettingsModalViewProps({
     t,
     settingsOpen,
@@ -353,6 +356,7 @@ function SettingsModalContent() {
     settingsAddAccountInitialKind,
     settingsLoading,
     accounts: visibleAccounts,
+    onToggleAccountSync: handleToggleAccountSync,
     content: (
       <SettingsContent
         settingsAddAccount={settingsAddAccount}

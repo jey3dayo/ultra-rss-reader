@@ -118,7 +118,30 @@ describe("settings modal view model", () => {
         username: "alice",
         serverUrl: "https://freshrss.example.com",
         isActive: true,
+        syncEnabled: true,
       },
     ]);
+  });
+
+  it("omits the sync toggle state for local accounts because they cannot disable sync", () => {
+    const [item] = buildAccountNavItems({
+      accounts: [
+        {
+          id: "acc-local",
+          name: "Local",
+          kind: "Local",
+          username: null,
+          server_url: null,
+          sync_interval_secs: 3600,
+          sync_on_startup: true,
+          sync_on_wake: false,
+          sync_enabled: true,
+          keep_read_items_days: 30,
+        },
+      ],
+      settingsAccountId: null,
+    });
+
+    expect(item).not.toHaveProperty("syncEnabled");
   });
 });

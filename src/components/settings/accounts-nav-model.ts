@@ -7,6 +7,7 @@ export type AccountNavItem = {
   username?: string | null;
   serverUrl?: string | null;
   isActive: boolean;
+  syncEnabled?: boolean;
 };
 
 function normalizeDetail(value?: string | null): string | null {

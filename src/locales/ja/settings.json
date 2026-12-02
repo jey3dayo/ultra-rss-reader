@@ -2,6 +2,7 @@
   "preferences": "環境設定",
   "close_preferences": "環境設定を閉じる",
   "accounts_heading": "アカウント",
+  "accounts_sync_toggle_label": "同期",
   "add_account_ellipsis": "アカウントを追加…",
   "dirty_state": {
     "saving": "保存中…",

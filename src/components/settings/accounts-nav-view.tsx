@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Plus, Rss } from "lucide-react";
 import type { ReactNode } from "react";
-import { NavRowButton } from "@/design-system";
+import { NavRowButton, Switch } from "@/design-system";
 import { type AccountNavItem, resolveAccountDescription } from "./accounts-nav-model";
 import { SERVICE_CATEGORIES } from "./add-account/services";
 
@@ -15,6 +15,8 @@ export type AccountsNavViewProps = {
   isAddAccountActive: boolean;
   onSelectAccount: AccountNavSelectHandler;
   onAddAccount: () => void;
+  syncToggleLabel?: string;
+  onToggleAccountSync?: (accountId: string, enabled: boolean) => void;
   disabled?: boolean;
 };
 
@@ -48,6 +50,8 @@ export function AccountsNavView({
   isAddAccountActive,
   onSelectAccount,
   onAddAccount,
+  syncToggleLabel,
+  onToggleAccountSync,
   disabled = false,
 }: AccountsNavViewProps) {
   const hasMultipleAccounts = accounts.length > 1;
@@ -58,24 +62,38 @@ export function AccountsNavView({
         const kindKey = account.kind.toLowerCase();
         const description = resolveAccountDescription(account, hasMultipleAccounts);
 
+        const showSyncToggle = account.syncEnabled !== undefined && syncToggleLabel && onToggleAccountSync;
+
         return (
-          <NavRowButton
-            key={account.id}
-            tone="sidebar"
-            selected={account.isActive}
-            disabled={disabled}
-            onClick={() => onSelectAccount(account.id)}
-            className={cn(
-              "relative w-auto max-w-full shrink-0 overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-border-strong/45 sm:w-full",
-              account.isActive && ACCOUNT_SELECTED_CLASS_NAME,
-            )}
-            leading={ACCOUNT_ICON_BY_KIND[kindKey] ?? DEFAULT_ACCOUNT_ICON}
-            title={account.name}
-            description={description ?? undefined}
-            descriptionClassName={
-              account.isActive ? "text-[var(--sidebar-selection-muted)]" : "text-sidebar-foreground/54"
-            }
-          />
+          <div key={account.id} className="relative max-w-full shrink-0 sm:w-full">
+            <NavRowButton
+              tone="sidebar"
+              selected={account.isActive}
+              disabled={disabled}
+              onClick={() => onSelectAccount(account.id)}
+              className={cn(
+                "relative w-full max-w-full overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-border-strong/45",
+                showSyncToggle && "pr-14",
+                account.isActive && ACCOUNT_SELECTED_CLASS_NAME,
+              )}
+              leading={ACCOUNT_ICON_BY_KIND[kindKey] ?? DEFAULT_ACCOUNT_ICON}
+              title={account.name}
+              description={description ?? undefined}
+              descriptionClassName={
+                account.isActive ? "text-[var(--sidebar-selection-muted)]" : "text-sidebar-foreground/54"
+              }
+            />
+            {showSyncToggle ? (
+              <Switch
+                aria-label={`${account.name} ${syncToggleLabel}`}
+                data-testid={`account-sync-toggle-${account.id}`}
+                className="absolute top-1/2 right-3 -translate-y-1/2"
+                checked={account.syncEnabled}
+                disabled={disabled}
+                onCheckedChange={(checked) => onToggleAccountSync(account.id, checked)}
+              />
+            ) : null}
+          </div>
         );
       })}
       <NavRowButton
