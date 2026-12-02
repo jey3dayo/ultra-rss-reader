@@ -59,7 +59,7 @@ export function WorkspaceFilterClusterSpecimen() {
           ))}
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         密度の高いワークスペースでは、pill よりも少し角張った filter chip
         を優先する。件数バッジはさらに一段小さく角を落として、本文ラベルより控えめに扱う。
       </p>
@@ -101,7 +101,7 @@ export function MotionNumberSpecimen() {
           </ControlChipButton>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         件数バッジ、検索結果数、同期カウントのような短い数値だけに使う。記事本文、長いタイトル、フィード名は動かさない。
       </p>
     </SurfaceCard>
@@ -121,7 +121,7 @@ export function SummaryFilterBarSpecimen() {
           onSelect={setActiveFilter}
         />
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         一覧見出しの下に並ぶ件数付きの絞り込みボタン。選択中は aria-pressed
         と配色で示し、件数は検索なしで一覧に出る数に揃える。
       </p>
@@ -186,7 +186,7 @@ export function SubscriptionGroupDisclosureSpecimen() {
           onToggleGroup={toggleGroup}
         />
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         folder row は disclosure button と drop target を兼ねる。aria-expanded、count chip、motion disclosure、feed row
         との余白をこの基準面で確認する。
       </p>
@@ -216,7 +216,7 @@ export function WorkspaceActionClusterSpecimen() {
           </DecisionButton>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         dense toolbar では action width を揃え、keep / delete の順で置く。destructive は最後に寄せ、視線の終点に置く。
       </p>
     </SurfaceCard>
@@ -262,7 +262,7 @@ export function DetailPanelSpecimen() {
           reasonChips={["一度見ておきたい購読"]}
         />
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         panel は単一 action card ではなく、title、status、reason、metrics、recent articles を束ねる detail
         surface。summary card より情報密度を高くし、primary action は末尾に閉じ込める。
       </p>
@@ -355,7 +355,7 @@ export function WorkspaceTwoPaneSpecimen() {
                   )}
                 >
                   <p className="font-sans text-sm text-foreground">{entry.title}</p>
-                  <p className="mt-1 text-xs leading-[1.45] text-foreground/72">
+                  <p className="mt-1 text-xs leading-[1.45] text-foreground-soft">
                     選択中の feed に応じて detail pane を更新する二段構成。
                   </p>
                 </button>
@@ -447,7 +447,7 @@ export function AnnouncementCardsSpecimen() {
           </div>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         announcement card は押せる summary card と混ぜない。hover affordance、action chip、active badge を持たない
         passive surface として扱う。
       </p>

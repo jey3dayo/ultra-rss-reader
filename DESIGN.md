@@ -33,8 +33,8 @@ Derived roles used across the product:
 - Surface 500 (`#e1e0db`): Selected surface, tertiary emphasis, deeper muted surface; implemented as `--surface-selected` / `--theme-surface-selected`
 - Text / Foreground (`#26251e`): Primary text and icon color
 - Muted Foreground (`rgba(38, 37, 30, 0.74)`): Secondary text and helper copy
-- Soft Foreground (`rgba(38, 37, 30, 0.58)`): Tertiary labels and lighter metadata; implemented as `--text-tertiary`. `--foreground-soft` is a different, higher-contrast value
-- Text Muted (`rgba(38, 37, 30, 0.44)`): Lowest-emphasis metadata; implemented as `--text-muted`
+- Soft Foreground (`rgba(38, 37, 30, 0.72)` light / `rgba(243, 239, 230, 0.7)` dark): Secondary labels and metadata; implemented as `--foreground-soft`. See Body text tiers
+- Muted Foreground Tier (foreground 70% light / 60% dark): Lowest-emphasis body text; implemented as `--foreground-muted`. Not the same as `--muted-foreground`
 - Border (`rgba(38, 37, 30, 0.12)`): Default border and divider tone
 - Border Strong (`rgba(38, 37, 30, 0.2)`): Focused, active, or emphasized border
 - Browser Overlay Loading Halo (`rgba(247, 247, 244, 0.8)` in light mode): Ambient glow behind embedded-browser loading feedback
@@ -60,9 +60,24 @@ Color governance:
 - Loading is a fixed semantic role for indeterminate progress feedback. Keep it separate from the focus ring tokens (`--ring` / `--focus-ring`) and from unread-reading context.
 - Tag palettes and provider brand colors are exceptions and should be managed as central palettes, not mixed into the base theme colors.
 
+Body text tiers:
+
+Text on body surfaces (article list, article content, settings, dialogs, chips) uses these tiers instead of a hand-picked `text-foreground/NN` opacity.
+
+- Contrast floor: every body text tier keeps at least 4.5:1 against every body surface it can sit on: `--theme-canvas`, `--theme-surface-1` to `--theme-surface-4`, `--theme-card` and `--theme-surface-selected`. Large or bold text gets no lower floor here. In light mode, 68% foreground is the lowest alpha that clears the floor on `--theme-surface-4`, so there is no tier between `--foreground-soft` and `--foreground-muted` worth defining.
+- Non-text glyphs (icons, borders, decorative rules) are outside this floor and may keep a lighter opacity.
+- Read rows are dimmed as a state, not as a tier: the article list keeps its `text-foreground/NN` values for unread, read and selected titles, and the row dim stays below the floor until that state is redesigned.
+- Define a new body text role here and in `src/styles/global.css` before using an opacity utility for it. When a body surface changes, re-measure every tier against it.
+
+| Tier | Token / utility | Light | Dark | Lowest contrast across body surfaces (light / dark) | Use |
+| --- | --- | --- | --- | --- | --- |
+| Primary | `--foreground` / `text-foreground` | `#26251e` | `#f3efe6` | 10.8:1 / 11.4:1 | Titles, body copy and sample reading text |
+| Soft | `--foreground-soft` / `text-foreground-soft` | foreground 72% | foreground 70% | 5.1:1 / 6.4:1 | Secondary labels, descriptions and metadata |
+| Muted | `--foreground-muted` / `text-foreground-muted` | foreground 70% | foreground 60% | 4.8:1 / 5.2:1 | Lowest-emphasis captions such as specimen section labels |
+
 Sidebar text tiers:
 
-Sidebar surfaces (reader sidebar, account pane, account switcher, settings navigation rail) use their own text tiers instead of `--text-tertiary` / `--text-muted` or a hand-picked `text-sidebar-foreground/NN` opacity. The body tiers are not defined against sidebar surfaces, and in each theme at least one of them falls below 4.5:1 on the sidebar.
+Sidebar surfaces (reader sidebar, account pane, account switcher, settings navigation rail) use their own text tiers instead of the body tiers (`--foreground-soft` / `--foreground-muted`) or a hand-picked `text-sidebar-foreground/NN` opacity. The body tiers are measured against body surfaces, not sidebar surfaces.
 
 - Contrast floor: every sidebar text tier keeps at least 4.5:1 against every sidebar background it can sit on: the idle sidebar, hover, pressed, focus, selected (`--sidebar-accent`, `--sidebar-selection-gradient`, `--surface-selected`), and the settings rail with its hover. Large or bold text gets no lower floor here.
 - Non-text glyphs (disclosure chevrons, folder icons, drag handles, icon-only rail buttons) are outside this text floor and may keep a lighter opacity.

@@ -76,7 +76,7 @@ export function ArticleEmptyStateView({
           </div>
         ) : null}
         {hints.length > 0 ? (
-          <ul className="mt-6 space-y-1.5 text-center text-sm leading-6 text-foreground-soft/90">
+          <ul className="mt-6 space-y-1.5 text-center text-sm leading-6 text-foreground-soft">
             {hints.map((hint) => (
               <li key={hint} className="leading-6">
                 {hint}
