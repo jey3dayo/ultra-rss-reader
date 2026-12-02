@@ -113,7 +113,8 @@ function resolveInputClassName(
   isInsideIconAction: boolean,
   inputClassName: string | undefined,
 ): string {
-  return cn(hasInsideAction ? (isInsideIconAction ? "pr-9 touch:pr-12" : "pr-24") : undefined, inputClassName);
+  // The minimum width keeps a usable text target beside the inside icon action when the row is squeezed.
+  return cn(hasInsideAction ? (isInsideIconAction ? "min-w-16 pr-9 touch:pr-12" : "pr-24") : undefined, inputClassName);
 }
 
 type InputActionButtonProps = Omit<
