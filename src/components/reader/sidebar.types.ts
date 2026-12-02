@@ -148,6 +148,7 @@ export type SidebarSmartViewsPropsParams = {
   selectedAccountId: string | null;
   visibleSmartViews: SidebarSmartViewsResult;
   selectSmartView: SidebarSmartViewsProps["onSelectSmartView"];
+  sidebarDensity: SidebarDensity;
 };
 
 export type SidebarAccountSectionPropsParams = {

@@ -217,6 +217,7 @@ export function useSidebarControllerSections({
     selectedAccountId,
     visibleSmartViews,
     selectSmartView: handleSelectSmartView,
+    sidebarDensity,
   });
 
   return {
