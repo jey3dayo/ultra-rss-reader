@@ -1,22 +1,20 @@
 import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { useRef } from "react";
 import { type AccountDto, updateAccountSync } from "@/api/tauri-commands";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import { invalidateQueryKeysLogOnly } from "@/lib/query/query-invalidation";
+import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { updateCachedAccount } from "../account-detail/query-cache";
 import { createAccountDetailErrorToast } from "../account-detail/toast";
 
 export function useAccountSyncToggle(accounts: AccountDto[] | undefined, t: TFunction<"settings">) {
   const queryClient = useQueryClient();
-  const pendingAccountIdsRef = useRef(new Set<string>());
 
   return async (accountId: string, enabled: boolean) => {
     const account = accounts?.find((item) => item.id === accountId);
-    if (!account || pendingAccountIdsRef.current.has(accountId)) return;
+    if (!account || !useAccountSyncWriteStore.getState().tryAcquire(accountId)) return;
 
-    pendingAccountIdsRef.current.add(accountId);
     try {
       const result = await updateAccountSync(
         account.id,
@@ -35,7 +33,7 @@ export function useAccountSyncToggle(accounts: AccountDto[] | undefined, t: TFun
         await invalidateQueryKeysLogOnly(queryClient, [accountSyncStatusQueryKey(account.id)]);
       }
     } finally {
-      pendingAccountIdsRef.current.delete(accountId);
+      useAccountSyncWriteStore.getState().release(accountId);
     }
   };
 }

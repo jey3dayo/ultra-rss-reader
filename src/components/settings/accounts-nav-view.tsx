@@ -89,7 +89,7 @@ export function AccountsNavView({
                 data-testid={`account-sync-toggle-${account.id}`}
                 className="absolute top-1/2 right-3 -translate-y-1/2"
                 checked={account.syncEnabled}
-                disabled={disabled}
+                disabled={disabled || account.syncPending}
                 onCheckedChange={(checked) => onToggleAccountSync(account.id, checked)}
               />
             ) : null}

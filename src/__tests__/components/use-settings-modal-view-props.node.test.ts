@@ -119,6 +119,7 @@ describe("settings modal view model", () => {
         serverUrl: "https://freshrss.example.com",
         isActive: true,
         syncEnabled: true,
+        syncPending: false,
       },
     ]);
   });

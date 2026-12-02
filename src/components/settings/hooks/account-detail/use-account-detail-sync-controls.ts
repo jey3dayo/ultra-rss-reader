@@ -21,6 +21,7 @@ import {
 } from "@/lib/sync/sync-result-feedback";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { OptionWithLabel } from "@/lib/ui/options";
+import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { useUiStore } from "@/stores/ui-store";
 import { updateCachedAccount } from "../../account-detail/query-cache";
 import { createAccountDetailErrorToast, formatAccountDetailErrorMessage } from "../../account-detail/toast";
@@ -184,7 +185,7 @@ export function useAccountDetailSyncControls({
     persistMessage: setSyncSectionErrorMessage,
   });
   const syncActionInFlightRef = useRef(false);
-  const syncSavePendingRef = useRef(false);
+  const accountSyncWritePending = useAccountSyncWriteStore((s) => s.pendingAccountIds.has(account.id));
   const [syncSaveStatus, setSyncSaveStatus] = useState<AccountDetailSyncControlsResult["syncSaveStatus"]>(null);
   const selectedAccountGenerationRef = useRef(0);
   const selectedAccountIdRef = useRef(account.id);
@@ -220,7 +221,6 @@ export function useAccountDetailSyncControls({
     selectedAccountIdRef.current === accountId;
 
   const handleSyncUpdate = async (partial: UpdateAccountSyncParams) => {
-    if (syncSavePendingRef.current) return;
     const field = Object.keys(partial)[0];
     if (
       field !== "syncIntervalSecs" &&
@@ -229,7 +229,8 @@ export function useAccountDetailSyncControls({
       field !== "keepReadItemsDays"
     )
       return;
-    syncSavePendingRef.current = true;
+    const accountId = account.id;
+    if (!useAccountSyncWriteStore.getState().tryAcquire(accountId)) return;
     setSyncSaveStatus({ field, state: "saving" });
     try {
       const result = await updateAccountSync(
@@ -259,7 +260,7 @@ export function useAccountDetailSyncControls({
         }),
       });
     } finally {
-      syncSavePendingRef.current = false;
+      useAccountSyncWriteStore.getState().release(accountId);
     }
   };
 
@@ -420,7 +421,7 @@ export function useAccountDetailSyncControls({
       { value: "0", label: t("account.forever") },
     ],
     syncSectionErrorMessage,
-    syncSavePending: syncSaveStatus?.state === "saving",
+    syncSavePending: syncSaveStatus?.state === "saving" || accountSyncWritePending,
     syncSaveStatus,
   };
 }

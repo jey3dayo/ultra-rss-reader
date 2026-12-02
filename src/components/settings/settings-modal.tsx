@@ -38,6 +38,7 @@ import { useScreenSnapshot } from "@/hooks/use-screen-snapshot";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
+import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -345,6 +346,7 @@ function SettingsModalContent() {
     setSettingsAccountsView(null, false);
   };
 
+  const syncPendingAccountIds = useAccountSyncWriteStore((s) => s.pendingAccountIds);
   const handleToggleAccountSync = useAccountSyncToggle(visibleAccounts, t);
 
   const viewProps = useSettingsModalViewProps({
@@ -357,6 +359,7 @@ function SettingsModalContent() {
     settingsLoading,
     accounts: visibleAccounts,
     onToggleAccountSync: handleToggleAccountSync,
+    syncPendingAccountIds,
     content: (
       <SettingsContent
         settingsAddAccount={settingsAddAccount}
