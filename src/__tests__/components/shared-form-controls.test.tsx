@@ -477,8 +477,8 @@ describe("shared form controls", () => {
     const input = screen.getByRole("textbox", { name: "Feed URL" });
     const actionButton = screen.getByRole("button", { name: "Discover feed" });
 
-    expect(input).toHaveClass("min-h-11", "pr-24");
-    expect(actionButton).toHaveClass("absolute", "right-1", "h-11", "min-w-20", "px-3", "text-xs");
+    expect(input).toHaveClass("h-8", "pr-24");
+    expect(actionButton).toHaveClass("absolute", "right-1", "h-7", "touch:h-11", "min-w-20", "px-3", "text-xs");
   });
 
   it("exposes select and switch rows with label-driven accessible names", async () => {
@@ -548,7 +548,7 @@ describe("shared form controls", () => {
     const deleteButton = screen.getByRole("button", { name: "Delete" });
 
     expect(combobox).toHaveTextContent("Title");
-    expect(combobox).toHaveClass("h-11", "sm:flex-1");
+    expect(combobox).toHaveClass("h-8", "touch:h-11", "sm:flex-1");
     expect(combobox.closest("div.flex.w-full.flex-col.gap-2")).toHaveClass("sm:max-w-[30rem]", "sm:justify-end");
     expect(deleteButton.closest("div.flex.w-full.flex-col.gap-2")).toBe(
       combobox.closest("div.flex.w-full.flex-col.gap-2"),

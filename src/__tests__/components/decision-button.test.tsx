@@ -17,7 +17,9 @@ describe("DecisionButton", () => {
       "border-state-success-border",
       "bg-state-success-surface",
       "text-state-success-foreground",
-      "min-h-11",
+      "h-8",
+      "touch:h-11",
+      "text-sm",
       "px-3",
       "sm:px-3.5",
     );
@@ -25,7 +27,9 @@ describe("DecisionButton", () => {
       "border-state-danger-border",
       "bg-state-danger-surface",
       "text-state-danger-foreground",
-      "min-h-11",
+      "h-8",
+      "touch:h-11",
+      "text-sm",
       "px-3",
       "sm:px-3.5",
     );

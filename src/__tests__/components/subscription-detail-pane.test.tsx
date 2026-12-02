@@ -426,7 +426,9 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toHaveClass(
       "justify-center",
       "rounded-md",
-      "min-h-11",
+      "h-8",
+      "touch:h-11",
+      "text-sm",
       "border",
       "border-border",
       "bg-surface-2/85",
@@ -435,16 +437,19 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByRole("button", { name: "Remove" })).toHaveClass(
       "justify-center",
       "rounded-md",
-      "min-h-11",
+      "h-8",
+      "touch:h-11",
+      "text-sm",
       "bg-state-danger-surface",
       "text-state-danger-foreground",
     );
   });
 
-  function expectDecisionFullWidthAndDeleteLast(rail: HTMLElement, decisionLabel: string) {
+  function expectRightAlignedRowWithDeleteLast(rail: HTMLElement, decisionLabel: string) {
     const buttons = within(rail).getAllByRole("button");
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([decisionLabel, "Edit", "Remove"]);
-    expect(buttons[0]).toHaveClass("col-span-full");
+    expect(rail).toHaveClass("flex", "flex-wrap", "justify-end");
+    expect(buttons[0]).not.toHaveClass("w-full");
   }
 
   it("keeps the rail and edit button nodes when the decision toggles between keep and unkeep", () => {
@@ -469,7 +474,7 @@ describe("SubscriptionDetailPane", () => {
     const rail = screen.getByTestId("subscriptions-detail-action-rail");
     const editButton = screen.getByRole("button", { name: "Edit" });
     expect(screen.queryByTestId("subscriptions-detail-kept-status")).not.toBeInTheDocument();
-    expectDecisionFullWidthAndDeleteLast(rail, "Exclude from review");
+    expectRightAlignedRowWithDeleteLast(rail, "Exclude from review");
 
     fireEvent.click(screen.getByRole("button", { name: "Exclude from review" }));
     expect(keepRail.decision.onClick).toHaveBeenCalledOnce();
@@ -479,7 +484,7 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByTestId("subscriptions-detail-action-rail")).toBe(rail);
     expect(screen.getByRole("button", { name: "Edit" })).toBe(editButton);
     expect(screen.getByTestId("subscriptions-detail-kept-status")).toBeInTheDocument();
-    expectDecisionFullWidthAndDeleteLast(rail, "Remove review exclusion");
+    expectRightAlignedRowWithDeleteLast(rail, "Remove review exclusion");
   });
 
   it("reaches edit and delete without a decision and keeps delete last", () => {

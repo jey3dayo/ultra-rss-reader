@@ -5,6 +5,7 @@ import { ContextMenu } from "@/design-system/context-menu";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE, SIDEBAR_SMART_VIEW_KIND_ATTRIBUTE } from "@/lib/reader-focus";
 import type { SmartViewItemViewModel } from "@/lib/sidebar/sidebar-smart-views";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
+import { getSidebarDensityTokens, type SidebarDensity } from "./sidebar-density";
 import { SidebarNavButton } from "./sidebar-nav-button";
 
 export type SidebarSmartViewsProps = {
@@ -12,6 +13,7 @@ export type SidebarSmartViewsProps = {
   views: SmartViewItemViewModel[];
   onSelectSmartView: (kind: SmartViewKind) => void;
   renderContextMenu?: (view: SmartViewItemViewModel) => ReactNode;
+  sidebarDensity?: SidebarDensity;
 };
 
 type SmartViewToneClassNames = {
@@ -40,37 +42,46 @@ const SMART_VIEW_TONE_CLASSNAMES: Record<SmartViewKind, SmartViewToneClassNames>
   },
 };
 
-export function SmartViewsView({ title, views, onSelectSmartView, renderContextMenu }: SidebarSmartViewsProps) {
+export function SmartViewsView({
+  title,
+  views,
+  onSelectSmartView,
+  renderContextMenu,
+  sidebarDensity = "normal",
+}: SidebarSmartViewsProps) {
+  const tokens = getSidebarDensityTokens(sidebarDensity);
   return (
-    <div className="space-y-2.5 px-3 py-2">
-      {title ? <div className={cn("select-none px-1.5", sidebarSectionLabelClassName)}>{title}</div> : null}
-      {views.map((view) => (
-        <ContextMenu.Root key={view.kind}>
-          <ContextMenu.Trigger
-            render={
-              <SidebarNavButton
-                aria-pressed={view.isSelected}
-                selected={view.isSelected}
-                selectedIndicatorMode="hidden"
-                {...{ [SIDEBAR_SMART_VIEW_KIND_ATTRIBUTE]: view.kind }}
-                {...(view.isSelected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
-                size="default"
-                trailing={view.showCount ? view.count.toLocaleString() : undefined}
-                className={cn(
-                  "rounded-lg shadow-none",
-                  SMART_VIEW_TONE_CLASSNAMES[view.kind].hover,
-                  view.isSelected && SMART_VIEW_TONE_CLASSNAMES[view.kind].selected,
-                )}
-                trailingClassName={view.isSelected ? SMART_VIEW_TONE_CLASSNAMES[view.kind].trailing : undefined}
-              />
-            }
-            onClick={() => onSelectSmartView(view.kind)}
-          >
-            <span className="font-semibold tracking-[-0.01em]">{view.label}</span>
-          </ContextMenu.Trigger>
-          {renderContextMenu?.(view)}
-        </ContextMenu.Root>
-      ))}
+    <div className="px-3 py-2">
+      {title ? <div className={cn("select-none px-1.5 pb-1.5", sidebarSectionLabelClassName)}>{title}</div> : null}
+      <div className={tokens.unfolderedGap}>
+        {views.map((view) => (
+          <ContextMenu.Root key={view.kind}>
+            <ContextMenu.Trigger
+              render={
+                <SidebarNavButton
+                  aria-pressed={view.isSelected}
+                  selected={view.isSelected}
+                  selectedIndicatorMode="hidden"
+                  {...{ [SIDEBAR_SMART_VIEW_KIND_ATTRIBUTE]: view.kind }}
+                  {...(view.isSelected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
+                  density={sidebarDensity}
+                  trailing={view.showCount ? view.count.toLocaleString() : undefined}
+                  className={cn(
+                    "rounded-lg shadow-none",
+                    SMART_VIEW_TONE_CLASSNAMES[view.kind].hover,
+                    view.isSelected && SMART_VIEW_TONE_CLASSNAMES[view.kind].selected,
+                  )}
+                  trailingClassName={view.isSelected ? SMART_VIEW_TONE_CLASSNAMES[view.kind].trailing : undefined}
+                />
+              }
+              onClick={() => onSelectSmartView(view.kind)}
+            >
+              <span className="font-semibold tracking-[-0.01em]">{view.label}</span>
+            </ContextMenu.Trigger>
+            {renderContextMenu?.(view)}
+          </ContextMenu.Root>
+        ))}
+      </div>
     </div>
   );
 }

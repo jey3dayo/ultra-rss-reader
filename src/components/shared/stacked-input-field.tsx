@@ -48,7 +48,7 @@ export function StackedInputField({
         aria-describedby={ariaDescribedBy}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className={cn("min-h-11", inputClassName)}
+        className={inputClassName}
         disabled={disabled}
       />
     </label>

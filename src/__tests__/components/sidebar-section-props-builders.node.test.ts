@@ -88,12 +88,14 @@ describe("sidebar section props builders", () => {
       selectedAccountId: null,
       visibleSmartViews: views,
       selectSmartView: onSelectSmartView,
+      sidebarDensity: "compact",
     });
 
     expect(props).toEqual({
       title: t("smart_views"),
       views,
       onSelectSmartView,
+      sidebarDensity: "compact",
     });
   });
 

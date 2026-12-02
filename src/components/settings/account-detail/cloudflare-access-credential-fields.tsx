@@ -71,9 +71,7 @@ type CloudflareAccessCredentialFieldsProps = {
 };
 
 function changedInputClassName(changed: boolean | undefined): string {
-  return changed
-    ? cn("h-11", SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_CHANGED_CONTROL_CLASS)
-    : `h-11 ${SETTINGS_CONTROL_SURFACE_CLASS}`;
+  return changed ? cn(SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_CHANGED_CONTROL_CLASS) : SETTINGS_CONTROL_SURFACE_CLASS;
 }
 
 function changedLabelAccessory(changed: boolean | undefined, changedFieldLabel: string | undefined): ReactNode {

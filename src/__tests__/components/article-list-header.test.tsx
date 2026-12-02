@@ -298,7 +298,8 @@ describe("ArticleListHeader", () => {
       "Words are searched literally in titles and article text. Quotes, OR, NEAR, and * are not search operators.",
     );
     expect(screen.getByRole("textbox", { name: "Search articles" })).toHaveClass(
-      "min-h-11",
+      "h-8",
+      "touch:h-11",
       "focus:ring-2",
       "focus:ring-[color:color-mix(in_srgb,var(--foreground)_10%,transparent)]",
       "focus-visible:ring-2",

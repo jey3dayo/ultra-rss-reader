@@ -5,6 +5,8 @@ export const SETTINGS_SECTION_BORDER_CLASS = "border-[var(--settings-shell-secti
 export const SETTINGS_CONTROL_SURFACE_CLASS =
   "border-[var(--settings-shell-control-border)] shadow-[var(--settings-shell-control-shadow)]";
 
+export const SETTINGS_LIST_ROW_CLASS = "min-h-11 py-1.5";
+
 export const SETTINGS_CHANGED_CONTROL_CLASS = "border-[var(--settings-field-changed-border)]";
 
 export const SETTINGS_INFO_SURFACE_CLASS =

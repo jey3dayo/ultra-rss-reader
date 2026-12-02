@@ -52,10 +52,10 @@ describe("ArticleTagPickerView", () => {
       "bg-surface-2",
       "shadow-elevation-3",
     );
-    expect(screen.getByRole("option", { name: "Important" })).toHaveClass("min-h-11", "rounded-md");
+    expect(screen.getByRole("option", { name: "Important" })).toHaveClass("min-h-8", "touch:min-h-11", "rounded-md");
     expect(screen.getByRole("option", { name: "Important" })).toHaveClass("motion-static-hover-surface");
     expect(screen.getByRole("option", { name: "Important" })).toHaveClass("hover:bg-surface-1/72");
-    expect(screen.getByRole("textbox", { name: "Create tag" })).toHaveClass("h-11");
+    expect(screen.getByRole("textbox", { name: "Create tag" })).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByRole("textbox", { name: "Create tag" })).toHaveClass(
       "focus-visible:ring-2",
       "focus-visible:ring-ring/60",
@@ -64,7 +64,7 @@ describe("ArticleTagPickerView", () => {
       "sm:flex-row",
       "sm:items-center",
     );
-    expect(screen.getByRole("button", { name: "Create tag" })).toHaveClass("size-11", "rounded-md");
+    expect(screen.getByRole("button", { name: "Create tag" })).toHaveClass("size-8", "touch:size-11", "rounded-md");
     expect(screen.getByRole("button", { name: "Create tag" })).toHaveClass(
       "text-foreground-soft",
       "hover:bg-surface-1/72",

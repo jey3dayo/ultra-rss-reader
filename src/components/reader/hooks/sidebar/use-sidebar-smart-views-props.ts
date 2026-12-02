@@ -8,11 +8,13 @@ export function useSidebarSmartViewsProps({
   selectedAccountId,
   visibleSmartViews,
   selectSmartView,
+  sidebarDensity,
 }: SidebarSmartViewsPropsParams): SidebarSmartViewsProps {
   const props: SidebarSmartViewsProps = {
     title: t("smart_views"),
     views: visibleSmartViews,
     onSelectSmartView: selectSmartView,
+    sidebarDensity,
   };
 
   if (selectedAccountId) {

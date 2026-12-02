@@ -1,11 +1,16 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type { ComponentProps } from "react";
-import { HeadlessButton, stateSurfaceButtonVariants } from "@/design-system";
+import {
+  fieldControlSizeVariants,
+  HeadlessButton,
+  iconControlSizeVariants,
+  stateSurfaceButtonVariants,
+} from "@/design-system";
 import { SETTINGS_CONTROL_SURFACE_CLASS } from "./settings-surface";
 
 const settingsActionButtonVariants = cva(
-  "motion-interactive-surface inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md bg-transparent outline-none select-none active:translate-y-0 disabled:pointer-events-none disabled:opacity-50",
+  "motion-interactive-surface inline-flex shrink-0 items-center justify-center rounded-md bg-transparent outline-none select-none active:translate-y-0 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       tone: {
@@ -25,10 +30,10 @@ const settingsActionButtonVariants = cva(
         success: cn(stateSurfaceButtonVariants({ tone: "success" }), "focus-visible:ring-2 focus-visible:ring-ring/45"),
       },
       size: {
-        icon: "size-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        text: "h-11 w-full px-4 text-sm font-medium sm:w-auto",
-        compact: "h-11 px-4 text-sm font-medium",
-        standalone: "h-9 min-h-9 px-3 text-(length:--font-size-sm) font-medium",
+        icon: cn(iconControlSizeVariants(), "[&_svg]:pointer-events-none [&_svg]:shrink-0"),
+        text: cn(fieldControlSizeVariants(), "w-full px-3 text-sm font-medium sm:w-auto"),
+        compact: cn(fieldControlSizeVariants({ size: "compact" }), "px-2.5 text-sm font-medium"),
+        standalone: cn(fieldControlSizeVariants(), "px-3 text-(length:--font-size-sm) font-medium"),
       },
     },
     defaultVariants: {

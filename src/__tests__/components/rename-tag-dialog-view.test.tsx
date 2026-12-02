@@ -31,7 +31,7 @@ describe("RenameTagDialogView", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Work");
-    expect(screen.getByLabelText("Name")).toHaveClass("h-9");
+    expect(screen.getByLabelText("Name")).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("h-8", "touch:h-11");
 

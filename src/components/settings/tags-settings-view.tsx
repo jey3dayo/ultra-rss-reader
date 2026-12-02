@@ -4,7 +4,11 @@ import { type FormEvent, useId } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_DIVIDER_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_DIVIDER_CLASS,
+  SETTINGS_LIST_ROW_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { Input, SurfaceCard, TagColorPicker } from "@/design-system";
 import type { TagViewItem } from "@/lib/tags.types";
 
@@ -101,9 +105,9 @@ export function TagsSettingsView({
                   value={nameValue}
                   placeholder={namePlaceholder}
                   onChange={(event) => onNameChange(event.currentTarget.value)}
-                  className={cn("h-9 flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
+                  className={cn("flex-1", SETTINGS_CONTROL_SURFACE_CLASS)}
                 />
-                <SettingsActionButton type="submit" size="compact" className="h-9 min-h-9" disabled={createDisabled}>
+                <SettingsActionButton type="submit" size="standalone" disabled={createDisabled}>
                   {createLabel}
                 </SettingsActionButton>
               </div>
@@ -155,7 +159,8 @@ export function TagsSettingsView({
                   key={tag.id}
                   data-testid={`tags-settings-row-${tag.id}`}
                   className={cn(
-                    "motion-contextual-surface flex min-h-10 items-center justify-between gap-3 border-b py-1.5",
+                    "motion-contextual-surface flex items-center justify-between gap-3 border-b",
+                    SETTINGS_LIST_ROW_CLASS,
                     SETTINGS_DIVIDER_CLASS,
                   )}
                 >
@@ -182,7 +187,6 @@ export function TagsSettingsView({
                       type="button"
                       size="icon"
                       tone="subtle"
-                      className="size-8 min-h-8 min-w-8"
                       aria-label={editAriaLabel(tag.name)}
                       onClick={() => onEdit(tag.id)}
                     >
@@ -192,7 +196,6 @@ export function TagsSettingsView({
                       type="button"
                       size="icon"
                       tone="danger"
-                      className="size-8 min-h-8 min-w-8"
                       aria-label={deleteAriaLabel(tag.name)}
                       onClick={() => onDelete(tag.id)}
                     >

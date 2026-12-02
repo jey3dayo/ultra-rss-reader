@@ -1,3 +1,4 @@
+import { SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
 import { resolvePreferenceValue } from "@/schemas/preferences";
 import type { SettingsPageViewProps } from "../settings-page.types";
 import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
@@ -42,7 +43,7 @@ export function useDebugSettingsViewProps({
         type: "switch",
         label: t("debug.developer_mode"),
         checked: developerModeEnabled,
-        rowClassName: "min-h-9 py-1.5 lg:gap-x-4",
+        rowClassName: `${SETTINGS_LIST_ROW_CLASS} lg:gap-x-4`,
         onChange: (checked) => setPref("developer_mode", String(checked)),
       },
     ],

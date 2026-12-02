@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { iconControlSizeVariants } from "@/components/ui/button-variants";
+import { iconControlSizeVariants } from "@/components/ui/control-size-variants";
 
 export const ghostUtilityActionInteractionClassName = cn(
   "bg-transparent shadow-none hover:bg-transparent focus-visible:bg-transparent active:translate-y-0",

@@ -250,7 +250,7 @@ describe("Shared stories", () => {
       "placeholder",
       "https://example.com/feed.xml",
     );
-    expect(screen.getByRole("button", { name: "Discover feed" })).toHaveClass("h-11", "min-w-20");
+    expect(screen.getByRole("button", { name: "Discover feed" })).toHaveClass("h-7", "touch:h-11", "min-w-20");
 
     cleanup();
     renderStory(labeledInputRowMeta, LabeledInputRowDisabled);

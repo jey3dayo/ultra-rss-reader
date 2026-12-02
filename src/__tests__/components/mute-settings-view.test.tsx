@@ -221,17 +221,17 @@ describe("MuteSettingsView", () => {
 
     expect(screen.getByTestId("mute-settings-add-row")).toHaveClass("space-y-2.5");
     expect(screen.getByTestId("mute-settings-add-row")).not.toHaveClass("sm:max-w-[30rem]");
-    expect(screen.getByRole("textbox", { name: "Keyword" })).toHaveClass("min-w-0", "h-9");
+    expect(screen.getByRole("textbox", { name: "Keyword" })).toHaveClass("min-w-0", "h-8", "touch:h-11");
     expect(screen.getByRole("textbox", { name: "Keyword" })).not.toHaveClass("sm:col-span-2");
     expect(screen.getByRole("combobox", { name: "Mute scope" })).toHaveClass("min-w-0", "w-full");
     expect(screen.getByTestId("mute-settings-row-rule-1")).toHaveClass(
-      "min-h-12",
+      "min-h-11",
+      "py-1.5",
       "justify-between",
       "last:border-b-0",
     );
-    expect(screen.getByRole("combobox", { name: "Saved scope" })).toHaveClass("h-9", "w-[9.5rem]");
-    expect(screen.getByRole("button", { name: "Add" })).toHaveClass("h-9", "px-4");
-    expect(screen.getByRole("button", { name: "Add" })).toHaveClass("min-h-9", "min-w-11");
+    expect(screen.getByRole("combobox", { name: "Saved scope" })).toHaveClass("h-8", "w-[9.5rem]");
+    expect(screen.getByRole("button", { name: "Add" })).toHaveClass("h-8", "touch:h-11", "px-3");
     expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("size-8");
     expect(screen.getByRole("button", { name: "Delete" }).querySelector("svg")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Mark muted items as read" })).toHaveClass(

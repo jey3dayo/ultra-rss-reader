@@ -111,9 +111,9 @@ describe("AddAccountFormView", () => {
     expect(screen.getByLabelText("Server URL")).toHaveClass("w-full");
     expect(screen.getByLabelText("Username")).toHaveClass("w-full");
     expect(screen.getByLabelText("Password")).toHaveClass("w-full");
-    expect(screen.getByLabelText("Server URL")).toHaveClass("h-11");
-    expect(screen.getByLabelText("Username")).toHaveClass("h-11");
-    expect(screen.getByLabelText("Password")).toHaveClass("h-11");
+    expect(screen.getByLabelText("Server URL")).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByLabelText("Username")).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByLabelText("Password")).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByText("Server URL")).toHaveClass("sm:w-40");
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");

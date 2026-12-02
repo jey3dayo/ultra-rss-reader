@@ -78,6 +78,7 @@ export {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
+export * from "@/components/ui/control-size-variants";
 export * from "@/components/ui/dialog";
 export * from "@/components/ui/headless-button";
 export * from "@/components/ui/input";

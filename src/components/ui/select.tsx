@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import type * as React from "react";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
+import { fieldControlSizeVariants } from "./control-size-variants";
 
 export type SelectProps = SelectPrimitive.Root.Props<string>;
 export type SelectTriggerProps = SelectPrimitive.Trigger.Props;
@@ -23,7 +24,8 @@ function SelectTrigger({ className, children, ...props }: SelectTriggerProps) {
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex w-fit items-center justify-between gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm whitespace-nowrap text-foreground shadow-elevation-1 transition-[color,background-color,border-color,box-shadow] duration-150 ease-standard outline-none hover:bg-surface-2 data-[placeholder]:text-foreground-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-state-danger-border aria-invalid:ring-destructive/20 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-foreground-soft disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        "flex w-fit items-center justify-between gap-2 rounded-md border border-border bg-surface-1 px-3 text-sm whitespace-nowrap text-foreground shadow-elevation-1 transition-[color,background-color,border-color,box-shadow] duration-150 ease-standard outline-none hover:bg-surface-2 data-[placeholder]:text-foreground-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-state-danger-border aria-invalid:ring-destructive/20 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-foreground-soft disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
+        fieldControlSizeVariants(),
         className,
       )}
       {...props}
@@ -71,7 +73,7 @@ function SelectItem({ className, children, ...props }: SelectItemProps) {
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "[&_svg:not([class*='text-'])]:text-foreground-soft relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden select-none data-highlighted:bg-surface-3 data-highlighted:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "[&_svg:not([class*='text-'])]:text-foreground-soft relative flex min-h-8 w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm touch:min-h-11 outline-hidden select-none data-highlighted:bg-surface-3 data-highlighted:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

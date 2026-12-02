@@ -2,6 +2,7 @@ import { cn } from "cn";
 import type { ComponentProps, ReactNode } from "react";
 import { workspaceCompactActionButtonClassName } from "@/components/shared/decision-button";
 import { Button } from "@/components/ui/button";
+import { fieldControlSizeVariants } from "@/components/ui/control-size-variants";
 
 type WorkspaceManagementActionButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size"> & {
   intent: "edit" | "delete";
@@ -28,7 +29,12 @@ export function WorkspaceManagementActionButton({
       variant="ghost"
       size="sm"
       aria-label={label}
-      className={cn(workspaceCompactActionButtonClassName, workspaceManagementActionIntentClassName[intent], className)}
+      className={cn(
+        fieldControlSizeVariants(),
+        workspaceCompactActionButtonClassName,
+        workspaceManagementActionIntentClassName[intent],
+        className,
+      )}
     />
   );
 }

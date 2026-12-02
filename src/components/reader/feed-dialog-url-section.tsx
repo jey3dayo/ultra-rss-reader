@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import type { RefObject } from "react";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
-import { Button, Input, LabeledControlRow } from "@/design-system";
+import { Button, fieldControlSizeVariants, Input, LabeledControlRow } from "@/design-system";
 import type { DiscoveredFeedOption } from "./add-feed-dialog.types";
 import { DiscoveredFeedOptionsView } from "./discovered-feed-options-view";
 
@@ -34,9 +34,11 @@ const FEED_DIALOG_ROW_CLASS_NAME =
   "min-h-[52px] border-b-0 py-2.5 sm:grid-cols-[minmax(8.5rem,12rem)_minmax(0,1fr)] sm:items-start sm:gap-x-8 [&>div]:sm:flex [&>div]:sm:items-start [&>div]:sm:justify-end";
 const FEED_DIALOG_CONTROL_CLASS_NAME =
   "grid min-w-0 gap-2 sm:w-[20rem] min-[560px]:grid-cols-[minmax(0,1fr)_auto] min-[560px]:items-center";
-const FEED_DIALOG_INPUT_CLASS_NAME = "min-h-11 bg-surface-1/78 shadow-none";
-const FEED_DIALOG_DISCOVER_BUTTON_CLASS_NAME =
-  "min-h-11 shrink-0 border-border/60 bg-surface-1/78 px-3 text-sm font-medium shadow-none";
+const FEED_DIALOG_INPUT_CLASS_NAME = "bg-surface-1/78 shadow-none";
+const FEED_DIALOG_DISCOVER_BUTTON_CLASS_NAME = cn(
+  fieldControlSizeVariants(),
+  "shrink-0 border-border/60 bg-surface-1/78 px-3 text-sm font-medium shadow-none",
+);
 
 export function FeedDialogUrlSection({
   label,

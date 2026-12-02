@@ -14,6 +14,7 @@ import {
 } from "react";
 import { LabeledControlRow } from "@/components/shared/labeled-control-row";
 import { Button } from "@/components/ui/button";
+import { fieldControlSizeVariants, iconControlSizeVariants } from "@/components/ui/control-size-variants";
 import { Input, type InputProps } from "@/components/ui/input";
 import { AppTooltip } from "@/components/ui/tooltip";
 
@@ -100,8 +101,9 @@ function resolveActionButtonClassName(
   return cn(
     actionPlacement === "inside" &&
       "absolute top-1/2 right-1 -translate-y-1/2 text-foreground-soft transition-colors duration-200 hover:text-foreground active:not-aria-[haspopup]:-translate-y-1/2 motion-reduce:transition-none",
-    actionPlacement === "inside" && !actionIcon && "h-11 min-w-20 px-3 text-xs font-medium",
-    actionPlacement === "inside" && actionIcon && "size-11",
+    actionPlacement === "inside" && !actionIcon && "h-7 min-w-20 px-3 text-xs font-medium touch:h-11",
+    actionPlacement === "inside" && actionIcon && iconControlSizeVariants({ size: "sm" }),
+    actionPlacement !== "inside" && fieldControlSizeVariants(),
     actionClassName,
   );
 }
@@ -111,7 +113,8 @@ function resolveInputClassName(
   isInsideIconAction: boolean,
   inputClassName: string | undefined,
 ): string {
-  return cn(hasInsideAction ? (isInsideIconAction ? "min-h-11 pr-12" : "min-h-11 pr-24") : undefined, inputClassName);
+  // The minimum width keeps a usable text target beside the inside icon action when the row is squeezed.
+  return cn(hasInsideAction ? (isInsideIconAction ? "min-w-16 pr-9 touch:pr-12" : "pr-24") : undefined, inputClassName);
 }
 
 type InputActionButtonProps = Omit<

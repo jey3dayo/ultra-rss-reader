@@ -322,7 +322,7 @@ describe("SettingsPageView", () => {
 
     const input = screen.getByRole("textbox", { name: "Display name" });
     expect(input).toHaveValue("Main reader");
-    expect(input).toHaveClass("h-11", "flex-1");
+    expect(input).toHaveClass("h-8", "touch:h-11", "flex-1");
     expect(input.closest("div.flex.w-full.min-w-0.flex-col.gap-2")).toHaveClass(
       "sm:max-w-[30rem]",
       "sm:flex-row",
@@ -332,8 +332,7 @@ describe("SettingsPageView", () => {
     expect(document.querySelector(`label[for="${input.id}"]`)).toHaveTextContent("Display name");
 
     const action = screen.getByRole("button", { name: "Reset display name" });
-    expect(action).toHaveClass("h-11", "px-4");
-    expect(action).toHaveClass("min-h-11", "min-w-11");
+    expect(action).toHaveClass("h-8", "touch:h-11", "px-3");
 
     await user.clear(input);
     await user.type(input, "Reader");
@@ -418,7 +417,7 @@ describe("SettingsPageView", () => {
 
     const action = screen.getByRole("button", { name: "Clear recent history" });
     expect(action).toBeInTheDocument();
-    expect(action).toHaveClass("h-9", "min-h-9", "px-3");
+    expect(action).toHaveClass("h-8", "touch:h-11", "px-3");
     expect(screen.queryByRole("button", { name: "Clear: Recent history" })).toBeNull();
   });
 

@@ -172,7 +172,7 @@ export function AccountDangerZoneView({
                 placeholder={localSyncFolderPlaceholder}
                 disabled={localSyncDisabled}
                 onChange={(event) => onLocalSyncFolderChange(event.currentTarget.value)}
-                className="h-9 rounded-md border border-input-border bg-input px-3 text-sm text-foreground shadow-sm outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-8 rounded-md border border-input-border bg-input px-3 text-sm touch:h-11 text-foreground shadow-sm outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-60"
               />
             </label>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

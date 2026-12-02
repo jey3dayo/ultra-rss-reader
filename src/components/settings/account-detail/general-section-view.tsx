@@ -77,7 +77,7 @@ export function AccountGeneralSectionView({
         onFocus={!disabled && !isEditingName ? onStartEditingName : undefined}
         onKeyDown={!disabled && isEditingName ? onNameKeyDown : undefined}
         labelClassName={labelColumnClassName}
-        inputClassName={`h-11 ${SETTINGS_CONTROL_SURFACE_CLASS}`}
+        inputClassName={SETTINGS_CONTROL_SURFACE_CLASS}
         disabled={disabled || isSavingName}
       />
       {isEditingName ? (

@@ -4,7 +4,7 @@ import { Toggle } from "@base-ui/react/toggle";
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { forwardRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { iconControlSizeVariants } from "@/components/ui/button-variants";
+import { iconControlSizeVariants } from "@/components/ui/control-size-variants";
 import { AppTooltip } from "@/components/ui/tooltip";
 import { iconToolbarButtonClassName } from "./icon-toolbar-control-styles";
 import { OverlayActionSurface } from "./overlay-action-surface";

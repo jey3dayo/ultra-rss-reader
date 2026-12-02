@@ -58,7 +58,7 @@ export function TagOptionRowButton({
       ref={ref}
       type={type}
       className={cn(
-        "motion-static-hover-surface flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm text-foreground hover:bg-surface-1/72",
+        "motion-static-hover-surface flex min-h-8 w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm text-foreground hover:bg-surface-1/72 touch:min-h-11",
         className,
       )}
       {...props}

@@ -446,9 +446,9 @@ describe("AddAccountForm", () => {
     expect(screen.getByText("freshrss.org")).toHaveClass("text-foreground-soft");
     expect(screen.getByLabelText("Name")).toHaveClass("w-full");
     expect(screen.getByLabelText("Server URL")).toHaveClass("w-full");
-    expect(screen.getByLabelText("Server URL")).toHaveClass("h-11");
-    expect(screen.getByLabelText("Username")).toHaveClass("h-11");
-    expect(screen.getByLabelText("Password")).toHaveClass("h-11");
+    expect(screen.getByLabelText("Server URL")).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByLabelText("Username")).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByLabelText("Password")).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByLabelText("Server URL")).toHaveAttribute("autocomplete", "url");
     expect(screen.getByLabelText("Username")).toHaveAttribute("autocomplete", "username");
     expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
