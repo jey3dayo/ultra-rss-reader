@@ -12,6 +12,7 @@ import { Button } from "../ui/button";
 import {
   clampProgressWidth,
   resolveActionDisabled,
+  TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME,
   TOAST_LINK_ACTION_CLASS_NAME,
   TOAST_PRIMARY_ACTION_CLASS_NAME,
   TOAST_SEVERITY_ICONS,
@@ -205,9 +206,10 @@ function AppToastStackedContent({
               onClick={onClose}
               aria-label={closeLabel}
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               className={cn(
-                "absolute -right-3 top-[calc((1lh-2rem)/2)] size-8 shrink-0 leading-[inherit]",
+                "absolute -right-3 top-[calc((1lh-2rem)/2)] shrink-0 leading-[inherit]",
+                TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME,
                 "text-[length:inherit] text-foreground-soft hover:text-foreground",
               )}
             >

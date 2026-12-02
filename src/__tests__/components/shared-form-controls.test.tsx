@@ -73,10 +73,10 @@ describe("shared form controls", () => {
       "sm:flex-row",
       "sm:flex-wrap",
       "sm:justify-end",
-      "sm:gap-3",
     );
-    expect(cancelButton).toHaveClass("min-h-11", "min-w-20", "px-4", "border-border-strong", "bg-surface-1");
-    expect(submitButton).toHaveClass("min-h-11", "min-w-20", "px-4", "border-border", "bg-surface-3");
+    expect(actionGroup).not.toHaveClass("sm:gap-3");
+    expect(cancelButton).toHaveClass("h-8", "touch:h-11", "min-w-18", "px-3", "border-border-strong", "bg-surface-1");
+    expect(submitButton).toHaveClass("h-8", "touch:h-11", "min-w-18", "px-3", "border-border", "bg-surface-3");
 
     await user.click(cancelButton);
     await user.click(submitButton);

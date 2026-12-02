@@ -702,7 +702,7 @@ describe("ArticleListHeader", () => {
     const button = screen.getByRole("button", { name: "Show sidebar" });
 
     expect(button).toHaveTextContent("Subscriptions");
-    expect(button).toHaveClass("min-h-11");
+    expect(button).toHaveClass("h-8", "touch:h-11");
     expect(button).toHaveClass("text-foreground-soft");
   });
 
@@ -727,10 +727,18 @@ describe("ArticleListHeader", () => {
     );
 
     expect(screen.getByRole("button", { name: "Mark all as read" })).not.toHaveTextContent("Read");
-    expect(screen.getByRole("button", { name: "Mark all as read" })).toHaveClass("size-11", "rounded-md");
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toHaveClass(
+      "size-8",
+      "touch:size-11",
+      "rounded-md",
+    );
     expect(screen.getByRole("button", { name: "Mark all as read" })).toHaveClass("text-foreground-soft");
     expect(screen.getByRole("button", { name: "Search articles" })).not.toHaveTextContent("Search");
-    expect(screen.getByRole("button", { name: "Search articles" })).toHaveClass("size-11", "rounded-md");
+    expect(screen.getByRole("button", { name: "Search articles" })).toHaveClass(
+      "size-8",
+      "touch:size-11",
+      "rounded-md",
+    );
     expect(screen.getByRole("button", { name: "Search articles" })).toHaveClass("text-foreground-soft");
   });
 });

@@ -142,7 +142,7 @@ export function LabeledControlRow({
       )}
     >
       {rowLabel}
-      <div className="min-w-0 overflow-visible lg:flex lg:items-center lg:justify-end lg:pr-2">{resolvedChildren}</div>
+      <div className="min-w-0 overflow-visible lg:flex lg:items-center lg:justify-end">{resolvedChildren}</div>
       {descriptionBelow ? <div className="col-span-full">{descriptionBelow}</div> : null}
     </div>
   );

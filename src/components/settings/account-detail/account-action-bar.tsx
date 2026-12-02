@@ -3,6 +3,9 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionBarShell } from "@/components/settings/shared/settings-action-bar-shell";
 import { FormActionButtons } from "@/design-system";
 
+// Same height as FormActionButtons, so the bar keeps its height when editing swaps the actions.
+const TEST_CONNECTION_BUTTON_CLASS_NAME = "h-8 min-h-8 px-3 touch:h-11 touch:min-h-11";
+
 type AccountActionBarProps = {
   hasUnsavedChanges: boolean;
   running: boolean;
@@ -71,6 +74,7 @@ export function AccountActionBar({
     <SettingsActionBarShell testId="account-action-bar" label={testConnectionLabel} alignment="card-controls">
       <SettingsLoadingActionButton
         size="compact"
+        className={TEST_CONNECTION_BUTTON_CLASS_NAME}
         onClick={onTestConnection}
         loading={running}
         disabled={disabled}

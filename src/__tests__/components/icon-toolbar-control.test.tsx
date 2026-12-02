@@ -38,7 +38,7 @@ describe("IconToolbarControl", () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Copy link" })).toHaveClass("size-11", "shrink-0");
+    expect(screen.getByRole("button", { name: "Copy link" })).toHaveClass("size-8", "touch:size-11", "shrink-0");
     expect(screen.getByRole("button", { name: "Copy link" })).not.toHaveClass("md:size-8");
   });
 
@@ -195,7 +195,8 @@ describe("IconToolbarControl", () => {
     expect(menuTrigger).toHaveClass(
       "motion-interactive-surface",
       "inline-flex",
-      "size-11",
+      "size-8",
+      "touch:size-11",
       "rounded-md",
       "text-foreground-soft",
     );
@@ -222,11 +223,12 @@ describe("IconToolbarControl", () => {
     const button = screen.getByRole("button", { name: "Close Web Preview" });
     const surface = button.closest("[data-overlay-shell='action']");
 
-    expect(surface).toHaveClass("motion-pressable-surface", "rounded-lg", "size-11");
+    expect(surface).toHaveClass("motion-pressable-surface", "rounded-lg", "size-8", "touch:size-11");
     expect(surface).not.toHaveClass("md:size-8");
     expect(button).toHaveClass(
       "motion-interactive-surface",
-      "size-11",
+      "size-8",
+      "touch:size-11",
       "rounded-lg",
       "text-inherit",
       "disabled:opacity-50",

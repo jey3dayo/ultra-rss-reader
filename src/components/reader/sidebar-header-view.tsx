@@ -122,7 +122,7 @@ export function SidebarHeaderView({
           allowAriaDisabledClick={true}
           className={cn(
             headerActionButtonClassName,
-            isMobile ? mobileHeaderActionButtonClassName : "w-11",
+            isMobile && mobileHeaderActionButtonClassName,
             isSyncCoolingDown && "opacity-70",
           )}
         >
@@ -135,7 +135,7 @@ export function SidebarHeaderView({
           label={addFeedButtonLabel}
           onClick={onAddFeed}
           disabled={isAddFeedDisabled}
-          className={cn(headerActionButtonClassName, isMobile ? mobileHeaderActionButtonClassName : "w-11")}
+          className={cn(headerActionButtonClassName, isMobile && mobileHeaderActionButtonClassName)}
         >
           <Plus className="size-4" />
           {isMobile && <span>{addFeedButtonText}</span>}

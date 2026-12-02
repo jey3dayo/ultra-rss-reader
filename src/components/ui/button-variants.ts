@@ -1,6 +1,21 @@
 import { cva } from "class-variance-authority";
+import { cn } from "cn";
 
 import { MOTION_BUTTON_SURFACE_CLASS_NAME } from "@/constants";
+
+const iconControlSizeVariants = cva("touch:size-11", {
+  variants: {
+    size: {
+      xs: "size-6 [&_svg:not([class*='size-'])]:size-3",
+      sm: "size-7 [&_svg:not([class*='size-'])]:size-3.5",
+      default: "size-8 [&_svg:not([class*='size-'])]:size-4",
+      lg: "size-9 [&_svg:not([class*='size-'])]:size-4.5",
+    },
+  },
+  defaultVariants: {
+    size: "default",
+  },
+});
 
 const buttonVariants = cva(
   `${MOTION_BUTTON_SURFACE_CLASS_NAME} group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-state-danger-border aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
@@ -24,10 +39,10 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 rounded-md px-2 text-xs in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-md px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
-        icon: "size-11",
-        "icon-xs": "size-11 rounded-md in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-11 rounded-md in-data-[slot=button-group]:rounded-md",
-        "icon-lg": "size-11",
+        icon: iconControlSizeVariants({ size: "default" }),
+        "icon-xs": cn(iconControlSizeVariants({ size: "xs" }), "rounded-md in-data-[slot=button-group]:rounded-md"),
+        "icon-sm": cn(iconControlSizeVariants({ size: "sm" }), "rounded-md in-data-[slot=button-group]:rounded-md"),
+        "icon-lg": iconControlSizeVariants({ size: "lg" }),
       },
     },
     defaultVariants: {
@@ -37,4 +52,4 @@ const buttonVariants = cva(
   },
 );
 
-export { buttonVariants };
+export { buttonVariants, iconControlSizeVariants };

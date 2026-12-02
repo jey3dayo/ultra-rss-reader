@@ -29,7 +29,7 @@ describe("OverlayActionSurface", () => {
     expect(compact).toHaveAttribute("data-overlay-shell", "action");
     expect(compact).toHaveClass("rounded-lg");
     expect(compact).toHaveClass("bg-overlay-action-surface");
-    expect(compact).toHaveClass("size-11");
+    expect(compact).toHaveClass("size-8", "touch:size-11");
     expect(compact).toHaveClass("motion-pressable-surface");
     expect(compact.className).toContain("has-[:focus-visible]:ring-2");
     expect(compact.className).not.toContain("has-[:active]:scale-[0.97]");

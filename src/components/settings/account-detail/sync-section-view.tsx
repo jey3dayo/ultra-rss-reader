@@ -150,7 +150,7 @@ function AccountSyncActions({
 }: AccountSyncSectionViewProps) {
   const syncActionDisabled = Boolean(isSyncing || isDevCredentialsRecoveryInFlight || actionsDisabled);
   return onSyncNow || onSecondaryAction || onDevCredentialsRecoveryAction ? (
-    <div className={cn(CONTROL_RAIL_CLASS, "flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end lg:pr-2")}>
+    <div className={cn(CONTROL_RAIL_CLASS, "flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end")}>
       {onSecondaryAction && secondaryActionLabel ? (
         <SettingsActionButton size="standalone" onClick={onSecondaryAction} disabled={syncActionDisabled}>
           {secondaryActionLabel}

@@ -205,7 +205,7 @@ export function FeedEditDialogView({
             aria-describedby={descriptionId}
             disabled={loading}
             onClick={onRequestUnsubscribe}
-            className="min-h-9 sm:ml-auto sm:flex sm:justify-center"
+            className="sm:ml-auto sm:flex sm:justify-center"
           >
             {labels.unsubscribeAction}
           </DeleteButton>

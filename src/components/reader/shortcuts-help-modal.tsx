@@ -109,7 +109,7 @@ export function ShortcutsHelpModal({ open, onOpenChange }: ShortcutsHelpModalPro
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    size="icon"
                     aria-label={tCommon(["dialog_close", "close"])}
                     className="-mr-2 -mt-2 shrink-0"
                   />

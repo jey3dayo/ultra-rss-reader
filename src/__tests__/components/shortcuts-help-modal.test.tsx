@@ -51,7 +51,7 @@ describe("ShortcutsHelpModal", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
     expect(dialog).toHaveClass("popup-dialog-top-anchored");
-    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Close dialog" })).toHaveClass("size-8", "touch:size-11");
     const input = screen.getByRole("searchbox", { name: "Search shortcuts" });
     await user.type(input, "settings");
 

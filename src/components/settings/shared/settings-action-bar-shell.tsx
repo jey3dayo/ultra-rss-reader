@@ -2,7 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 import {
-  SETTINGS_CARD_CONTROLS_INSET_CLASS,
+  SETTINGS_CARD_CONTENT_INSET_CLASS,
   SETTINGS_DETAIL_MAX_WIDTH_CLASS,
   SETTINGS_DIVIDER_CLASS,
 } from "./settings-surface";
@@ -15,7 +15,7 @@ const settingsActionBarVariants = cva("flex shrink-0 flex-col gap-3 py-3 sm:flex
     },
     alignment: {
       pane: "border-t px-5 sm:px-8",
-      "card-controls": `mx-auto w-full ${SETTINGS_DETAIL_MAX_WIDTH_CLASS} ${SETTINGS_CARD_CONTROLS_INSET_CLASS}`,
+      "card-controls": `mx-auto w-full ${SETTINGS_DETAIL_MAX_WIDTH_CLASS} ${SETTINGS_CARD_CONTENT_INSET_CLASS}`,
     },
   },
 });
