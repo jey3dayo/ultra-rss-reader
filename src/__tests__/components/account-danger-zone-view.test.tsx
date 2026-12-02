@@ -35,9 +35,7 @@ describe("AccountDangerZoneView", () => {
 
     expect(screen.getByRole("heading", { level: 3, name: "Data" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Danger Zone" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Danger Zone" })).toHaveClass(
-      "text-state-danger-foreground/72",
-    );
+    expect(screen.getByRole("heading", { level: 3, name: "Danger Zone" })).toHaveClass("text-state-danger-foreground");
     expectStandardSettingsActionButton(screen.getByRole("button", { name: "Import OPML" }));
     expectStandardSettingsActionButton(screen.getByRole("button", { name: "Export OPML" }));
     expect(screen.getByRole("button", { name: "Delete account" })).toHaveAttribute("data-delete-button");
