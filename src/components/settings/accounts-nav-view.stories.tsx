@@ -61,3 +61,15 @@ export const LongAccountLabels: Story = {
     ],
   },
 };
+
+export const WithSyncToggle: Story = {
+  args: {
+    accounts: [
+      { id: "acc-1", name: "Local", kind: "local", isActive: false },
+      { id: "acc-2", name: "FreshRSS", kind: "freshrss", username: "alice", isActive: true, syncEnabled: true },
+      { id: "acc-3", name: "Archive", kind: "freshrss", username: "bob", isActive: false, syncEnabled: false },
+    ],
+    syncToggleLabel: "Sync",
+    onToggleAccountSync: fn(),
+  },
+};
