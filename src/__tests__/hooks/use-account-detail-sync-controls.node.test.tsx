@@ -601,13 +601,13 @@ describe("useAccountDetailSyncControls", () => {
       label: "dirty",
       dirty: true,
       pending: false,
-      message: "Settings have unsaved changes. Save or discard them, close settings, then try again.",
+      message: "Settings have unsaved changes. Save or discard them, then try again.",
     },
     {
       label: "pending",
       dirty: false,
       pending: true,
-      message: "Settings are being updated. Wait for this to finish, close settings, then try again.",
+      message: "Settings are being saved. Wait for this to finish, then try again.",
     },
   ])("keeps settings open and explains a $label settings change", async ({ dirty, pending, message }) => {
     const account = makeLocalAccount("local-account");
@@ -678,7 +678,7 @@ describe("useAccountDetailSyncControls", () => {
     expect(useUiStore.getState().selectedAccountId).toBe("current-account");
     expect(useUiStore.getState().subscriptionsWorkspace).toBeNull();
     expect(useUiStore.getState().toastMessage).toMatchObject({
-      message: "Account setup must finish before leaving settings. Complete setup, close settings, then try again.",
+      message: "Finish account setup before leaving settings, then try again.",
       severity: "warning",
       actions: [{ label: "View details" }],
     });
