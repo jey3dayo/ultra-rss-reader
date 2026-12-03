@@ -33,8 +33,41 @@ describe("sidebar-sync-feedback", () => {
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
       retryTime
-        ? `Background sync failed for FreshRSS. Retrying at ${retryTime}`
-        : "Background sync failed for FreshRSS. Retrying soon",
+        ? `Background sync failed for FreshRSS. Retrying at ${retryTime}.`
+        : "Background sync failed for FreshRSS. Retrying soon.",
+    );
+  });
+
+  it("omits the redundant retry detail when background_sync_retry_scheduled is the only warning", async () => {
+    await i18n.changeLanguage("ja");
+    const feedback: SyncFeedback = {
+      kind: "retry-scheduled",
+      accounts: "FreshRSS",
+      retryAt: "2026-04-13T03:15:00Z",
+      detail: { type: "background_sync_retry_scheduled", account_name: "FreshRSS" },
+      remainingWarningCount: 0,
+    };
+    const retryTime = formatAccountSyncRetryTime(feedback.retryAt, i18n.language);
+
+    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
+      retryTime
+        ? `FreshRSS の自動同期に失敗しました。${retryTime} に再試行します`
+        : "FreshRSS の自動同期に失敗しました。まもなく再試行します",
+    );
+  });
+
+  it("shows concise credential access guidance without repeating the account name", async () => {
+    await i18n.changeLanguage("ja");
+    const feedback: SyncFeedback = {
+      kind: "warnings",
+      accounts: "FreshRss",
+      detail: { type: "credential_access_required", account_name: "FreshRss" },
+      remainingWarningCount: 0,
+      requiresAccountSettings: true,
+    };
+
+    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
+      "「FreshRss」は認証情報へのアクセス許可が必要です。アカウント設定で接続を確認してください",
     );
   });
 
@@ -47,7 +80,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: FreshRSS, Local",
+      "Sync completed with warnings for FreshRSS, Local.",
     );
   });
 
@@ -92,7 +125,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: Local 'News' skipped 2 entries during sync Some feeds could not be updated.",
+      "Sync completed with warnings for Local. 'News' skipped 2 entries. Some feeds could not be updated.",
     );
   });
 
@@ -123,7 +156,7 @@ describe("sidebar-sync-feedback", () => {
       accounts: "FreshRSS, Local",
     };
 
-    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe("Sync failed for: FreshRSS, Local");
+    expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe("Sync failed for FreshRSS, Local");
   });
 
   it("appends the localized detail sentence for a single warning", () => {
@@ -135,7 +168,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: FreshRSS 'Tech News' skipped 3 entries during sync",
+      "Sync completed with warnings for FreshRSS. 'Tech News' skipped 3 entries.",
     );
   });
 
@@ -148,7 +181,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: FreshRSS 'Tech News' skipped 1 entry during sync +2 more issues",
+      "Sync completed with warnings for FreshRSS. 'Tech News' skipped 1 entry. +2 more issues",
     );
   });
 
@@ -161,7 +194,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed, but some changes for FreshRSS will retry next sync 'mark as read' will retry on the next sync",
+      "Some changes for FreshRSS will retry on the next sync. 'mark as read' will retry on the next sync.",
     );
   });
 
@@ -243,7 +276,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "同期は完了しましたが、FreshRSS で問題が見つかりました 「Tech News」で同期中に 3 件のエントリをスキップしました",
+      "FreshRSS の同期で問題が見つかりました。「Tech News」で 3 件の記事をスキップしました",
     );
   });
 
@@ -256,7 +289,7 @@ describe("sidebar-sync-feedback", () => {
     };
 
     expect(resolveSidebarSyncFeedbackMessage(getSidebarT(), feedback)).toBe(
-      "Sync completed with warnings for: FreshRSS",
+      "Sync completed with warnings for FreshRSS.",
     );
   });
 });

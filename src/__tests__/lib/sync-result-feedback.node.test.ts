@@ -967,6 +967,61 @@ describe("sync warning detail representative selection", () => {
 
     expect(message).toBe("warnings:FreshRSS");
   });
+
+  it("uses the credential_access_required detail directly without prepending the generic warnings prefix", () => {
+    const feedback = summarizeSyncWarnings([
+      {
+        account_id: "acc-1",
+        account_name: "FreshRSS",
+        message: "Keychain needs auth",
+        detail: { type: "credential_access_required", account_name: "FreshRSS" },
+      },
+    ]);
+
+    const message = resolveSyncFeedbackMessage(feedback, {
+      alreadyInProgress: "already running",
+      partialFailure: (accounts) => `partial:${accounts}`,
+      retryScheduled: (accounts) => `scheduled:${accounts}`,
+      retryPending: (accounts) => `pending:${accounts}`,
+      warnings: (accounts) => `warnings:${accounts}`,
+      success: "done",
+      detailLine: (detail, remainingCount) => `detail:${detail.type}:${remainingCount}`,
+    });
+
+    expect(message).toBe("detail:credential_access_required:0");
+  });
+
+  it("omits the redundant background_sync_retry_scheduled detail when it is the only warning", () => {
+    const feedback = summarizeSyncWarnings([retryScheduledWithDetail]);
+
+    const message = resolveSyncFeedbackMessage(feedback, {
+      alreadyInProgress: "already running",
+      partialFailure: (accounts) => `partial:${accounts}`,
+      retryScheduled: (accounts) => `scheduled:${accounts}`,
+      retryPending: (accounts) => `pending:${accounts}`,
+      warnings: (accounts) => `warnings:${accounts}`,
+      success: "done",
+      detailLine: (detail, remainingCount) => `detail:${detail.type}:${remainingCount}`,
+    });
+
+    expect(message).toBe("scheduled:FreshRSS");
+  });
+
+  it("joins Japanese sentences ending with 「。」 without inserting an ASCII space", () => {
+    const feedback = summarizeSyncWarnings([feedSkippedWarning]);
+
+    const message = resolveSyncFeedbackMessage(feedback, {
+      alreadyInProgress: "already running",
+      partialFailure: (accounts) => `partial:${accounts}`,
+      retryScheduled: (accounts) => `scheduled:${accounts}`,
+      retryPending: (accounts) => `pending:${accounts}`,
+      warnings: (accounts) => `${accounts} の同期で問題が見つかりました。`,
+      success: "done",
+      detailLine: () => "「Foo」で 3 件の記事をスキップしました",
+    });
+
+    expect(message).toBe("FreshRSS の同期で問題が見つかりました。「Foo」で 3 件の記事をスキップしました");
+  });
 });
 
 describe("getSyncWarningDetailTranslationKey", () => {
@@ -998,6 +1053,7 @@ describe("getSyncWarningDetailTranslationKey", () => {
       { type: "backoff_persist_failed", account_name: "FreshRSS", message: "boom" } as const,
       { accountName: "FreshRSS", message: "boom" },
     ],
+    [{ type: "credential_access_required", account_name: "FreshRSS" } as const, { accountName: "FreshRSS" }],
     [{ type: "background_sync_retry_scheduled", account_name: "FreshRSS" } as const, { accountName: "FreshRSS" }],
   ])("maps %o to the %o locale key params", (detail, expectedParams) => {
     const result = getSyncWarningDetailTranslationKey(detail);
@@ -1027,6 +1083,7 @@ describe("sync_warning_detail locale rendering", () => {
     { type: "startup_repair_marker_failed", message: "boom" },
     { type: "scheduler_load_failed", message: "boom" },
     { type: "backoff_persist_failed", account_name: "FreshRSS", message: "boom" },
+    { type: "credential_access_required", account_name: "FreshRSS" },
     { type: "background_sync_retry_scheduled", account_name: "FreshRSS" },
   ];
 

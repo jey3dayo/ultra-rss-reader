@@ -1928,7 +1928,7 @@ describe("AccountDetail", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "Sync completed with warnings",
+        message: "Sync completed with warnings.",
         severity: "warning",
       });
     });
@@ -1980,7 +1980,7 @@ describe("AccountDetail", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
-        message: "Sync completed, but some changes will retry next sync",
+        message: "Some changes will retry on the next sync.",
         severity: "warning",
       });
     });
