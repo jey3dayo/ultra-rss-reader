@@ -190,7 +190,7 @@ describe("AccountsNavView", () => {
     expect(within(archiveButton).queryByText("Account", { exact: true })).not.toBeInTheDocument();
     expect(localButton).toHaveClass("rounded-md");
     expect(localButton).toHaveClass("text-(length:--font-size-sm)");
-    expect(localButton).toHaveClass("focus-visible:ring-2", "focus-visible:ring-border-strong/45");
+    expect(localButton).toHaveClass("focus-visible:ring-2", "focus-visible:ring-focus-ring");
     expect(freshRssButton).toHaveClass("rounded-md");
     expect(debugButton).toHaveClass("rounded-md");
     expect(addAccountButton).toHaveClass("rounded-md");

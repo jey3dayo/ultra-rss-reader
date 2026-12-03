@@ -91,7 +91,7 @@ function RecentFeedRow({ feed, onSelect }: { feed: ArticleViewSummaryFeed; onSel
               "transition-[background-color,border-color,transform] duration-150 ease-standard motion-reduce:transition-none",
               "hover:border-foreground/30 hover:bg-surface-2",
               "active:scale-[0.98] active:duration-100 active:ease-out motion-reduce:active:scale-100",
-              "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
               !hasUnread && "opacity-60",
             )}
           >

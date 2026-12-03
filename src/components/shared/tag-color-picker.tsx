@@ -107,7 +107,7 @@ export function TagColorPicker({
             />
             <span
               className={cn(
-                "motion-interactive-surface flex items-center justify-center rounded-full border bg-surface-1 text-foreground-soft peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50",
+                "motion-interactive-surface flex items-center justify-center rounded-full border bg-surface-1 text-foreground-soft peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring",
                 swatchClassName,
                 disabled && "cursor-not-allowed opacity-50",
                 resolvedColor === null
@@ -136,7 +136,7 @@ export function TagColorPicker({
             />
             <span
               className={cn(
-                "motion-interactive-surface relative flex items-center justify-center rounded-full border-2 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50",
+                "motion-interactive-surface relative flex items-center justify-center rounded-full border-2 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-focus-ring",
                 swatchClassName,
                 disabled && "cursor-not-allowed opacity-50",
                 resolvedColor === option

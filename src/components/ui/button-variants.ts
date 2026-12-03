@@ -5,7 +5,7 @@ import { MOTION_BUTTON_SURFACE_CLASS_NAME } from "@/constants";
 import { iconControlSizeVariants } from "./control-size-variants";
 
 const buttonVariants = cva(
-  `${MOTION_BUTTON_SURFACE_CLASS_NAME} group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-state-danger-border aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
+  `${MOTION_BUTTON_SURFACE_CLASS_NAME} group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-state-danger-border aria-invalid:ring-3 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
   {
     variants: {
       variant: {
@@ -18,7 +18,7 @@ const buttonVariants = cva(
         ghost:
           "bg-transparent text-foreground-soft shadow-none hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground focus-visible:border-transparent",
         destructive:
-          "border-state-danger-border bg-state-danger-surface text-state-danger-foreground shadow-none hover:border-state-danger-border hover:bg-state-danger-surface-hover focus-visible:border-state-danger-border focus-visible:ring-destructive/20",
+          "border-state-danger-border bg-state-danger-surface text-state-danger-foreground shadow-none hover:border-state-danger-border hover:bg-state-danger-surface-hover focus-visible:border-state-danger-border focus-visible:ring-destructive",
         link: "border-transparent p-0 text-[color:color-mix(in_srgb,var(--primary)_68%,var(--foreground))] shadow-none underline-offset-4 hover:text-primary hover:underline",
       },
       size: {

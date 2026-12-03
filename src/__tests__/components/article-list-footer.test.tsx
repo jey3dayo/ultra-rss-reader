@@ -31,7 +31,7 @@ describe("ArticleListFooter", () => {
     expect(unreadButton).toHaveClass("focus-visible:bg-transparent", "focus-visible:outline-none");
     expect(unreadButton).toHaveClass(
       "focus-visible:[&_[data-filter-toggle-content]]:ring-2",
-      "focus-visible:[&_[data-filter-toggle-content]]:ring-ring/45",
+      "focus-visible:[&_[data-filter-toggle-content]]:ring-focus-ring",
     );
     expect(unreadContent).not.toBeNull();
     expect(unreadButton).toHaveClass(

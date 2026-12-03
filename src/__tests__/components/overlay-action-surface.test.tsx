@@ -55,7 +55,7 @@ describe("OverlayActionSurface", () => {
 
     expect(chrome).toHaveClass("bg-transparent", "text-foreground-soft", "shadow-none");
     expect(chrome.className).toContain("has-[:focus-visible]:ring-2");
-    expect(chrome.className).toContain("has-[:focus-visible]:ring-ring/45");
+    expect(chrome.className).toContain("has-[:focus-visible]:ring-focus-ring");
     expect(chrome.className).toContain("has-[:active]:bg-transparent");
     expect(chrome).not.toHaveClass("border");
   });

@@ -301,9 +301,9 @@ describe("ArticleListHeader", () => {
       "h-8",
       "touch:h-11",
       "focus:ring-2",
-      "focus:ring-[color:color-mix(in_srgb,var(--foreground)_10%,transparent)]",
+      "focus:ring-focus-ring",
       "focus-visible:ring-2",
-      "focus-visible:ring-[color:color-mix(in_srgb,var(--foreground)_10%,transparent)]",
+      "focus-visible:ring-focus-ring",
     );
     expect(screen.getByTestId("article-list-search-motion")).toHaveClass("motion-content-swap");
     expect(screen.getByTestId("article-list-search-motion")).toHaveAttribute("data-motion-phase", "entering");

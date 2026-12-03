@@ -58,7 +58,7 @@ describe("ArticleTagPickerView", () => {
     expect(screen.getByRole("textbox", { name: "Create tag" })).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByRole("textbox", { name: "Create tag" })).toHaveClass(
       "focus-visible:ring-2",
-      "focus-visible:ring-ring/60",
+      "focus-visible:ring-focus-ring",
     );
     expect(screen.getByRole("textbox", { name: "Create tag" }).closest("div.flex.min-w-0.flex-col")).toHaveClass(
       "sm:flex-row",

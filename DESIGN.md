@@ -314,7 +314,10 @@ Surface governance:
 
 ### Focus States
 
-- In the default themes, shared controls focus with the `--ring` and `--focus-ring` tokens: a restrained muted blue-gray ring, paired with border emphasis where the control has a border. Components use the tokens and do not hard-code a focus color. A semantic variant (the destructive button keeps its danger ring) or a control that shows focus through background and text color instead of a ring is a deliberate exception.
+- Keyboard focus is drawn by one specification: `focus-visible:ring-2 focus-visible:ring-focus-ring`. The ring is 2px wide and uses the opaque `--focus-ring` token (`#61758b` light, `#8fa5bb` dark), a restrained muted blue-gray. Do not apply an opacity modifier to it and do not vary the width (`ring-3`, `ring-[3px]`). A translucent ring composites down to about 1.2:1 against the page; the opaque token keeps at least 3:1 (WCAG 1.4.11 non-text contrast) on every surface it sits on.
+- `--ring` stays a soft, translucent token for border emphasis (`focus-visible:border-ring`) on bordered fields. It is not a ring color: write `ring-focus-ring`, never `ring-ring`. Where the control has a border, pair the ring with that border emphasis.
+- The same rule applies to `has-[:focus-visible]:` (wrapper surfaces), `peer-focus-visible:` and `outline` focus on scroll regions (`outline-focus-ring`). The destructive button and destructive actions use `ring-destructive`, opaque, as their deliberate semantic variant.
+- Components use the tokens and do not hard-code a focus color. A control that shows focus through background and text color instead of a ring is a deliberate exception: sidebar section toggles, sidebar footer actions, account switcher menu rows and the borderless icon-toolbar variant set `focus-visible:ring-0` and carry their own indicator, and the dev-only debug HUD keeps its own on-dark treatment.
 - Do not choose the primary orange as a component's own focus color, and do not leave the browser's default vivid blue ring in place.
 - Loading (the progress blue) and ring (focus) are different roles. Do not borrow one for the other.
 - High-contrast and forced-colors modes redefine the same tokens in `src/styles/global.css` (a primary-tinted ring, or the system highlight color). Components keep using the tokens and do not special-case those modes.

@@ -62,9 +62,8 @@ describe("ScrollArea", () => {
     const viewport = screen.getByTestId("scroll-area").querySelector('[data-slot="scroll-area-viewport"]');
 
     expect(viewport).toHaveClass("focus-visible:outline-border/80");
-    expect(viewport).toHaveClass("focus-visible:ring-border/35");
+    expect(viewport).toHaveClass("focus-visible:ring-focus-ring");
     expect(viewport).toHaveClass("overflow-auto");
-    expect(viewport).not.toHaveClass("focus-visible:ring-ring/50");
   });
 
   it("passes scrollbar and thumb class overrides to the primitive slots", () => {

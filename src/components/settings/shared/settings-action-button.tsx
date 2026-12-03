@@ -15,19 +15,22 @@ const settingsActionButtonVariants = cva(
     variants: {
       tone: {
         content: cn(
-          "border bg-surface-2/82 text-foreground hover:border-border-strong hover:bg-surface-3/88 hover:text-foreground focus-visible:border-border-strong focus-visible:bg-surface-3/88 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/45",
+          "border bg-surface-2/82 text-foreground hover:border-border-strong hover:bg-surface-3/88 hover:text-foreground focus-visible:border-border-strong focus-visible:bg-surface-3/88 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-focus-ring",
           SETTINGS_CONTROL_SURFACE_CLASS,
         ),
         header: cn(
-          "border bg-surface-1/84 text-foreground hover:border-border-strong hover:bg-surface-2/92 hover:text-foreground focus-visible:border-border-strong focus-visible:bg-surface-2/92 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/45",
+          "border bg-surface-1/84 text-foreground hover:border-border-strong hover:bg-surface-2/92 hover:text-foreground focus-visible:border-border-strong focus-visible:bg-surface-2/92 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-focus-ring",
           SETTINGS_CONTROL_SURFACE_CLASS,
         ),
-        rail: "text-sidebar-foreground/40 hover:bg-[var(--sidebar-hover-surface)] hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/45",
+        rail: "text-sidebar-foreground/40 hover:bg-[var(--sidebar-hover-surface)] hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-focus-ring",
         subtle:
-          "text-foreground-soft hover:bg-surface-2/58 hover:text-foreground focus-visible:bg-surface-2/58 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/45",
+          "text-foreground-soft hover:bg-surface-2/58 hover:text-foreground focus-visible:bg-surface-2/58 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-focus-ring",
         danger:
-          "text-state-danger-foreground hover:bg-state-danger-surface hover:text-state-danger-foreground focus-visible:bg-state-danger-surface focus-visible:text-state-danger-foreground focus-visible:ring-2 focus-visible:ring-destructive/20",
-        success: cn(stateSurfaceButtonVariants({ tone: "success" }), "focus-visible:ring-2 focus-visible:ring-ring/45"),
+          "text-state-danger-foreground hover:bg-state-danger-surface hover:text-state-danger-foreground focus-visible:bg-state-danger-surface focus-visible:text-state-danger-foreground focus-visible:ring-2 focus-visible:ring-destructive",
+        success: cn(
+          stateSurfaceButtonVariants({ tone: "success" }),
+          "focus-visible:ring-2 focus-visible:ring-focus-ring",
+        ),
       },
       size: {
         icon: cn(iconControlSizeVariants(), "[&_svg]:pointer-events-none [&_svg]:shrink-0"),

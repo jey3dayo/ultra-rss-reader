@@ -250,8 +250,8 @@ describe("Design-themed UI primitives", () => {
     expect(screen.getByRole("dialog", { name: "Confirm" })).toHaveClass(MOTION_POPUP_DIALOG_CLASS_NAME);
     expect(screen.getByRole("dialog", { name: "Confirm" })).toHaveClass(
       "focus-visible:border-border-strong",
-      "focus-visible:ring-3",
-      "focus-visible:ring-ring/50",
+      "focus-visible:ring-2",
+      "focus-visible:ring-focus-ring",
     );
   });
 

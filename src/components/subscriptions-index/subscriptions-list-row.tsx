@@ -48,7 +48,7 @@ const rowButtonVariants = cva(
     MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
     MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
     "motion-list-item-enter motion-static-hover-surface @container block min-h-11 w-full rounded-md border px-3.5 py-2 text-left text-foreground select-none",
-    "focus-visible:border-border-strong focus-visible:bg-surface-2/90 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none",
+    "focus-visible:border-border-strong focus-visible:bg-surface-2/90 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none",
   ],
   {
     variants: {

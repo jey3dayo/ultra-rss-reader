@@ -56,7 +56,7 @@ export function SettingsInfoPopover({ title, content, ariaLabel }: SettingsInfoP
               tone="subtle"
               padding="default"
               tabIndex={0}
-              className="max-h-[var(--available-height)] overflow-y-auto shadow-elevation-2 focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="max-h-[var(--available-height)] overflow-y-auto shadow-elevation-2 focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <Popover.Title className="sr-only">{title}</Popover.Title>
               <Popover.Description

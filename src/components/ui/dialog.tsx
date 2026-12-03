@@ -150,7 +150,7 @@ function DialogContent({
         className={cn(
           "popup-dialog-centered",
           !disableMotion && MOTION_POPUP_DIALOG_CLASS_NAME,
-          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl border border-border bg-surface-2 p-5 text-sm text-popover-foreground shadow-elevation-3 outline-none focus-visible:border-border-strong focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-sm",
+          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl border border-border bg-surface-2 p-5 text-sm text-popover-foreground shadow-elevation-3 outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-focus-ring sm:max-w-sm",
           stackClassName,
           className,
         )}

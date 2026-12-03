@@ -68,7 +68,7 @@ function ShortcutResetButton({
   return (
     <button
       type="button"
-      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-foreground-soft/72 transition-colors duration-150 ease-standard hover:bg-surface-2/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none"
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-foreground-soft/72 transition-colors duration-150 ease-standard hover:bg-surface-2/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none"
       disabled={disabled}
       onClick={item.onReset}
       aria-label={item.resetAriaLabel}
@@ -93,7 +93,7 @@ export function ShortcutKeyButton({
       type={type}
       className={cn(
         "min-h-8 min-w-10 rounded-md border px-2.5 py-1 text-center font-mono text-(length:--font-size-xs) leading-none font-medium tracking-[0.02em] transition-colors duration-150 ease-standard motion-reduce:transition-none",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
         recording
           ? "animate-pulse motion-reduce:animate-none border-ring bg-ring/14 text-foreground"
           : conflict
