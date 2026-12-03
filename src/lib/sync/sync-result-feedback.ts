@@ -357,6 +357,10 @@ export function summarizeSyncWarnings(
   };
 }
 
+function joinFeedbackSegments(first: string, second: string): string {
+  return first.endsWith("。") ? `${first}${second}` : `${first} ${second}`;
+}
+
 function appendDetailLine(
   base: string,
   detail: AccountSyncWarningDetail | null,
@@ -366,7 +370,7 @@ function appendDetailLine(
   if (!detail || !detailLine) {
     return base;
   }
-  return `${base} ${detailLine(detail, remainingWarningCount)}`;
+  return joinFeedbackSegments(base, detailLine(detail, remainingWarningCount));
 }
 
 function appendLocalFeedSyncFailureSummary(
@@ -383,7 +387,7 @@ function appendLocalFeedSyncFailureSummary(
   if (feedback.kind === "warnings" && feedback.otherWarningCount === undefined) {
     return summary;
   }
-  return `${message} ${summary}`;
+  return joinFeedbackSegments(message, summary);
 }
 
 export function resolveSyncFeedbackMessage(feedback: SyncFeedback, messages: SyncFeedbackMessages): string {
@@ -396,12 +400,15 @@ export function resolveSyncFeedbackMessage(feedback: SyncFeedback, messages: Syn
       message = messages.partialFailure(feedback.accounts);
       break;
     case "retry-scheduled":
-      message = appendDetailLine(
-        messages.retryScheduled(feedback.accounts, feedback.retryAt, feedback.retryInSeconds),
-        feedback.detail,
-        feedback.remainingWarningCount,
-        messages.detailLine,
-      );
+      message =
+        feedback.detail?.type === "background_sync_retry_scheduled" && feedback.remainingWarningCount === 0
+          ? messages.retryScheduled(feedback.accounts, feedback.retryAt, feedback.retryInSeconds)
+          : appendDetailLine(
+              messages.retryScheduled(feedback.accounts, feedback.retryAt, feedback.retryInSeconds),
+              feedback.detail,
+              feedback.remainingWarningCount,
+              messages.detailLine,
+            );
       break;
     case "retry-pending":
       message = appendDetailLine(
@@ -412,12 +419,15 @@ export function resolveSyncFeedbackMessage(feedback: SyncFeedback, messages: Syn
       );
       break;
     case "warnings":
-      message = appendDetailLine(
-        messages.warnings(feedback.accounts),
-        feedback.detail,
-        feedback.remainingWarningCount,
-        messages.detailLine,
-      );
+      message =
+        feedback.detail?.type === "credential_access_required" && messages.detailLine
+          ? messages.detailLine(feedback.detail, feedback.remainingWarningCount)
+          : appendDetailLine(
+              messages.warnings(feedback.accounts),
+              feedback.detail,
+              feedback.remainingWarningCount,
+              messages.detailLine,
+            );
       break;
     case "success":
       message = messages.success;

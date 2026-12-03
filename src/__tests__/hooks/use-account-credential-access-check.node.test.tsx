@@ -53,9 +53,9 @@ describe("useAccountCredentialAccessCheck", () => {
   });
 
   it.each([
-    { cause: "canceled", guidance: "Access was canceled. Select the row again and allow it." },
-    { cause: "not_allowed", guidance: "Access was not allowed. Select the row again and allow it." },
-    { cause: "read_failed", guidance: "Credentials could not be read. Check the account settings." },
+    { cause: "canceled", guidance: "Access was canceled. Try again and allow access." },
+    { cause: "not_allowed", guidance: "Access was not allowed. Try again and allow access." },
+    { cause: "read_failed", guidance: "Couldn’t read credentials. Check Account settings." },
   ] as const)("explains a $cause credential failure without the raw backend message", async ({ cause, guidance }) => {
     testAccountConnection.mockResolvedValue(
       Result.fail({
