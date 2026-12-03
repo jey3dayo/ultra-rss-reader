@@ -66,8 +66,14 @@ Text on body surfaces (article list, article content, settings, dialogs, chips) 
 
 - Contrast floor: every body text tier keeps at least 4.5:1 against every body surface it can sit on: `--theme-canvas`, `--theme-surface-1` to `--theme-surface-4`, `--theme-card` and `--theme-surface-selected`. Large or bold text gets no lower floor here. In light mode, 68% foreground is the lowest alpha that clears the floor on `--theme-surface-4`, so there is no tier between `--foreground-soft` and `--foreground-muted` worth defining.
 - Non-text glyphs (icons, borders, decorative rules) are outside this floor and may keep a lighter opacity.
-- Read rows are dimmed as a state, not as a tier: the article list keeps its `text-foreground/NN` values for unread, read and selected titles, and the row dim stays below the floor until that state is redesigned.
+- Read rows are dimmed through the tiers, never through row-level opacity. In the article list, unread titles use `text-foreground`, read titles `text-foreground-soft`, and read rows that are dimmed (recently read, or archived with the dim preference on) drop their title and supporting copy to `text-foreground-muted`. Opacity (`opacity-50`) applies only to non-text parts of a dimmed row: the star glyph and the thumbnail. Selected rows are never dimmed and use `text-foreground-soft` for supporting copy.
 - Define a new body text role here and in `src/styles/global.css` before using an opacity utility for it. When a body surface changes, re-measure every tier against it.
+
+Link color:
+
+- Links on body surfaces use one role: `--link` / `text-link` (primary mixed 60% into `--foreground`), with `--link-hover` / `text-link-hover` (50%) on hover. It keeps at least 4.5:1 on every body surface listed above (light 4.6:1, dark 5.5:1 at the lowest; hover 5.4:1 / 6.2:1). Raw `--primary` (3.1:1 on the canvas) is for fills, borders and the CTA, not for link text.
+- Article body links (`--tw-prose-links`) and the `link` Button variant both use this role, so a link looks and reacts the same wherever it appears. Hover steps the color toward `--foreground`; the `link` Button also underlines on hover, and article links keep their resting underline.
+- In forced-colors mode both tokens map to `LinkText`.
 
 | Tier | Token / utility | Light | Dark | Lowest contrast across body surfaces (light / dark) | Use |
 | --- | --- | --- | --- | --- | --- |
@@ -307,7 +313,7 @@ Surface governance:
 
 - Ghost utility buttons shift icon/text tone on hover without adding a hover background.
 - Filled and bordered buttons may shift text toward the tertiary accent (`#cf2d56`) on hover when the action needs more emphasis.
-- Links may shift toward primary or add understated underline emphasis
+- Links step from `--link` to `--link-hover` (toward foreground, keeping the contrast floor) and may add underline emphasis; see Link color
 - Cards intensify shadow or border contrast subtly rather than jumping in scale
 - Dense workspace rows and summary cards should default to non-lifting hover treatments. If hover needs stronger emphasis, increase border or surface contrast before adding translate or scale.
 - Semantic state buttons (warning / danger / success surfaces) must still give hover feedback: keep the semantic hue and step the surface up via the paired `--state-*-surface-hover` token (border mixed into surface). Never pin hover to the resting surface color, and never swap to a neutral hover tone that loses the semantic meaning.

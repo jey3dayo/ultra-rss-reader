@@ -817,7 +817,8 @@ describe("ArticleListItem", () => {
     const title = screen.getByText("First Article");
 
     expect(title).not.toHaveClass("text-muted-foreground");
-    expect(title).toHaveClass("text-foreground/78");
+    expect(title).toHaveClass("text-foreground-muted");
+    expect(screen.getByRole("option", { name: /^First Article(?: |$)/ })).not.toHaveClass("opacity-50");
   });
 
   it("makes selected rows read stronger than unread rows through tone and typography", () => {
@@ -846,8 +847,8 @@ describe("ArticleListItem", () => {
     expect(screen.getByRole("option", { name: /^First Article(?: |$)/ })).not.toHaveClass(
       "motion-static-hover-surface",
     );
-    expect(screen.getByText("Tech Blog")).toHaveClass("text-foreground/72");
-    expect(screen.getByText("A hello world article")).toHaveClass("text-foreground/68");
+    expect(screen.getByText("Tech Blog")).toHaveClass("text-foreground-soft");
+    expect(screen.getByText("A hello world article")).toHaveClass("text-foreground-soft");
 
     rerender(
       <ArticleListItem
@@ -869,7 +870,7 @@ describe("ArticleListItem", () => {
       />,
     );
 
-    expect(screen.getByText("First Article")).toHaveClass("font-medium", "text-foreground/92");
+    expect(screen.getByText("First Article")).toHaveClass("font-medium", "text-foreground");
     expect(screen.getByText("Tech Blog")).toHaveClass("text-foreground-soft");
     expect(screen.getByText("A hello world article")).toHaveClass("text-foreground-soft");
   });
