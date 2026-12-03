@@ -1620,6 +1620,20 @@ describe("repository static contracts", () => {
     expect(appSelectPopupSource).not.toContain("APP_STACKING_CLASS_NAMES");
   });
 
+  it("keeps focus rings on the opaque --focus-ring token at one width", () => {
+    const offenders = typescriptFilesUnder(["src/components"])
+      .filter((filePath) => !filePath.includes("/debug/") && !/\.stories\.tsx?$/.test(filePath))
+      .flatMap((filePath) =>
+        [
+          ...readRepoFile(filePath).matchAll(
+            /(?:focus|focus-visible|has-\[:focus-visible\]|peer-focus-visible)(?::\[[^\]]*\])?:(?:ring-(?:ring|border|border-strong)\/\d+|ring-ring|ring-3|ring-\[3px\]|outline-ring)(?![\w-])/g,
+          ),
+        ].map((match) => `${filePath}: ${match[0]}`),
+      );
+
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps reader keyboard navigation docs aligned with pane owner files", () => {
     const keyboardDocs = readRepoFile("docs/reader-keyboard-navigation.md");
     const documentedPaths = new Set(extractMarkdownInlineCode(keyboardDocs));

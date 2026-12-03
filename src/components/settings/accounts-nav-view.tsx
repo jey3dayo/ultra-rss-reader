@@ -72,7 +72,7 @@ export function AccountsNavView({
               disabled={disabled}
               onClick={() => onSelectAccount(account.id)}
               className={cn(
-                "relative w-full max-w-full overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-border-strong/45",
+                "relative w-full max-w-full overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-focus-ring",
                 showSyncToggle && "pr-16",
                 account.isActive && ACCOUNT_SELECTED_CLASS_NAME,
               )}
@@ -102,7 +102,7 @@ export function AccountsNavView({
         disabled={disabled}
         onClick={onAddAccount}
         className={cn(
-          "relative w-auto max-w-full shrink-0 items-center overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-border-strong/45 sm:w-full",
+          "relative w-auto max-w-full shrink-0 items-center overflow-hidden rounded-md px-3 py-2 text-(length:--font-size-sm) leading-[1.3] focus-visible:ring-2 focus-visible:ring-focus-ring sm:w-full",
           isAddAccountActive && ACCOUNT_SELECTED_CLASS_NAME,
         )}
         leading={ADD_ACCOUNT_ICON}

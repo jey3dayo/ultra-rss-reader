@@ -184,7 +184,7 @@ export function FeedEditDialogView({
       <SaveErrorAlert messages={saveErrorMessages} summaryLines={saveSummaryLines} />
 
       <details data-testid="feed-information" className="mt-3 border-t border-border/60 pt-2">
-        <summary className="cursor-pointer select-none py-1 text-xs font-medium text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+        <summary className="cursor-pointer select-none py-1 text-xs font-medium text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
           {labels.feedInformation}
         </summary>
         <div className="grid gap-2 pt-1">

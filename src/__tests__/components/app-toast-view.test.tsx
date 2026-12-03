@@ -215,7 +215,7 @@ describe("AppToastView", () => {
     );
 
     const closeButton = screen.getByRole("button", { name: "Close" });
-    expect(closeButton).toHaveClass("size-8", "focus-visible:ring-3", "focus-visible:ring-ring/60");
+    expect(closeButton).toHaveClass("size-8", "focus-visible:ring-2", "focus-visible:ring-focus-ring");
 
     await user.tab();
     expect(closeButton).toHaveFocus();

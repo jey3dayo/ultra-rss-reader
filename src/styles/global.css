@@ -532,8 +532,6 @@
   --bg-sidebar: var(--sidebar);
   --bg-list: var(--surface-1);
   --bg-content: var(--background);
-  --text-primary: var(--foreground);
-  --text-secondary: rgba(38, 37, 30, 0.74);
   --accent-blue: #7d98c8;
   --accent-orange: var(--primary);
   --border-subtle: rgba(38, 37, 30, 0.2);
@@ -886,8 +884,6 @@
   --bg-sidebar: var(--sidebar);
   --bg-list: var(--surface-1);
   --bg-content: var(--background);
-  --text-primary: var(--foreground);
-  --text-secondary: rgba(243, 239, 230, 0.76);
   --accent-blue: #9fbbe0;
   --accent-orange: var(--primary);
   --border-subtle: rgba(243, 239, 230, 0.22);

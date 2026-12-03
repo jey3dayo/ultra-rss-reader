@@ -349,7 +349,7 @@ export function WorkspaceTwoPaneSpecimen() {
                   aria-pressed={entry.id === selectedEntryId}
                   onClick={() => setSelectedEntryId(entry.id)}
                   className={cn(
-                    "motion-static-hover-surface w-full rounded-md border border-border/70 bg-background/86 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/45",
+                    "motion-static-hover-surface w-full rounded-md border border-border/70 bg-background/86 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
                     entry.id === selectedEntryId &&
                       "border-border-strong bg-surface-2/82 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]",
                   )}

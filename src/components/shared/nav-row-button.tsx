@@ -39,7 +39,7 @@ export function NavRowButton({
       className={cn(
         MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
         MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
-        "group flex w-full items-start gap-3 rounded-md px-3 py-2 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        "group flex w-full items-start gap-3 rounded-md px-3 py-2 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
         tone === "sidebar"
           ? "focus-visible:bg-sidebar-accent/65 focus-visible:text-sidebar-foreground"
           : "border focus-visible:border-border-strong focus-visible:bg-surface-2/90",

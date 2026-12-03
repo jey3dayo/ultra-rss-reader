@@ -2954,7 +2954,7 @@ describe("Sidebar", () => {
     expect(footerRow).toHaveClass("border-[var(--sidebar-frame-border)]", "bg-[var(--sidebar-frame-solid-surface)]");
     expect(subscriptionsIndexButton).toHaveClass("focus-visible:bg-transparent");
     expect(subscriptionsIndexButton).toHaveClass("focus-visible:ring-0");
-    expect(subscriptionsIndexButton).not.toHaveClass("focus-visible:ring-ring/40");
+    expect(subscriptionsIndexButton).not.toHaveClass("focus-visible:ring-focus-ring");
 
     await user.click(settingsButton);
 

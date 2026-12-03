@@ -715,7 +715,7 @@ describe("ArticleListItem", () => {
       name: /^First Article(?: |$)/,
     });
     expect(option).not.toHaveClass("focus-visible:ring-2");
-    expect(option).not.toHaveClass("focus-visible:ring-ring/45");
+    expect(option).not.toHaveClass("focus-visible:ring-focus-ring");
     expect(option).not.toHaveClass("ring-1");
     expect(option).not.toHaveClass("hover:bg-surface-1/72");
     expect(option).not.toHaveClass("focus-visible:bg-surface-1/72");

@@ -21,7 +21,7 @@ export function DeleteButton({
       variant={variant}
       className={cn(
         stateSurfaceButtonVariants({ tone: "danger" }),
-        "font-medium focus-visible:ring-destructive/20",
+        "font-medium focus-visible:ring-destructive",
         className,
       )}
       {...props}

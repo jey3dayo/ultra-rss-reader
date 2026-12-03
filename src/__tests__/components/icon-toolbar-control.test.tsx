@@ -261,7 +261,7 @@ describe("IconToolbarControl", () => {
     expect(surface?.className).toContain("hover:bg-transparent");
     expect(surface?.className).toContain("has-[:active]:bg-transparent");
     expect(surface?.className).toContain("has-[:focus-visible]:ring-2");
-    expect(surface?.className).toContain("has-[:focus-visible]:ring-ring/45");
+    expect(surface?.className).toContain("has-[:focus-visible]:ring-focus-ring");
 
     await user.tab();
     expect(button).toHaveFocus();

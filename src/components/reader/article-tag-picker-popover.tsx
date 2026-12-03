@@ -142,7 +142,7 @@ export function ArticleTagPickerPopover({
           aria-busy={isCreateTagPending || undefined}
           aria-invalid={newTagError ? true : undefined}
           aria-describedby={inputErrorId}
-          className="flex-1 rounded-md bg-surface-1/70 px-2 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          className="flex-1 rounded-md bg-surface-1/70 px-2 text-sm shadow-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         />
         <Button
           variant="ghost"
