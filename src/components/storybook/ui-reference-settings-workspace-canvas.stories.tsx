@@ -163,7 +163,7 @@ export function SettingsWorkspaceCanvas() {
           />
           <div className="rounded-md border border-border/70 bg-surface-1/84 p-4 shadow-none">
             <p className="font-sans text-foreground-soft system-micro">Settings actions</p>
-            <p className="mt-1 text-sm leading-[1.45] text-foreground/68">
+            <p className="mt-1 text-sm leading-[1.45] text-foreground-muted">
               Shell close stays borderless in the rail. Content-side secondary actions use a quiet filled treatment so
               they remain visible without feeling like heavy outline buttons.
             </p>
@@ -180,7 +180,7 @@ export function SettingsWorkspaceCanvas() {
             <div className="space-y-3">
               <div className="px-1">
                 <p className="font-sans text-foreground-soft system-micro">Account detail state</p>
-                <p className="mt-1 text-sm leading-[1.45] text-foreground/68">
+                <p className="mt-1 text-sm leading-[1.45] text-foreground-muted">
                   Verified account detail with credentials, sync controls, and a single primary action rail.
                 </p>
               </div>
@@ -300,7 +300,7 @@ export function SettingsWorkspaceCanvas() {
             <div className="space-y-3">
               <div className="px-1">
                 <p className="font-sans text-foreground-soft system-micro">Add-account state</p>
-                <p className="mt-1 text-sm leading-[1.45] text-foreground/68">
+                <p className="mt-1 text-sm leading-[1.45] text-foreground-muted">
                   FreshRSS onboarding should still sit inside the same shell and right-side content discipline.
                 </p>
               </div>

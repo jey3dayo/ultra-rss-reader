@@ -55,12 +55,6 @@ export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBase
     nodeCount: 1,
     reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
   },
-  {
-    storyId: "shared-controls-icontoolbarsurfacebutton--chrome-variant-comparison",
-    ruleId: "color-contrast",
-    nodeCount: 2,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
 ];
 
 export function getUnknownAccessibilityBaselineStoryIds(

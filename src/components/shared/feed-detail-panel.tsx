@@ -231,7 +231,7 @@ function FeedDetailHeader({
             <p
               className={cn(
                 "mt-3 max-w-[48rem] text-[1rem] leading-7 text-foreground-soft",
-                isLowWire && "font-sans text-sm leading-6 text-foreground-soft/95",
+                isLowWire && "font-sans text-sm leading-6 text-foreground-soft",
               )}
             >
               {summaryText}

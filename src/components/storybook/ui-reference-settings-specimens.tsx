@@ -61,7 +61,7 @@ export function ReferenceRadioGroup() {
                     SETTINGS_CONTROL_SURFACE_CLASS,
                     checked
                       ? "border-border-strong bg-surface-3 text-foreground"
-                      : "border-border bg-surface-1 text-foreground/72 hover:bg-surface-2",
+                      : "border-border bg-surface-1 text-foreground-soft hover:bg-surface-2",
                   )}
                 >
                   <Radio.Root
@@ -190,7 +190,7 @@ export function LabelHelpSwitchSpecimen() {
           />
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         Keep the short summary with its label, reserve the trailing rail for the setting, and open longer help in a
         portal popover.
       </p>
@@ -254,7 +254,7 @@ export function PrimitiveControlMatrixSpecimen() {
         className="grid gap-3 rounded-md border border-border/70 bg-surface-1/90 p-3 md:grid-cols-2"
       >
         <div className="grid gap-2">
-          <label htmlFor="reference-primitive-input-default" className="font-sans text-xs text-foreground/72">
+          <label htmlFor="reference-primitive-input-default" className="font-sans text-xs text-foreground-soft">
             Input / default
           </label>
           <Input
@@ -264,7 +264,7 @@ export function PrimitiveControlMatrixSpecimen() {
           />
         </div>
         <div className="grid gap-2">
-          <label htmlFor="reference-primitive-input-invalid" className="font-sans text-xs text-foreground/72">
+          <label htmlFor="reference-primitive-input-invalid" className="font-sans text-xs text-foreground-soft">
             Input / invalid
           </label>
           <Input
@@ -275,7 +275,7 @@ export function PrimitiveControlMatrixSpecimen() {
           />
         </div>
         <div className="grid gap-2">
-          <label htmlFor="reference-primitive-input-disabled" className="font-sans text-xs text-foreground/72">
+          <label htmlFor="reference-primitive-input-disabled" className="font-sans text-xs text-foreground-soft">
             Input / disabled
           </label>
           <Input
@@ -286,7 +286,7 @@ export function PrimitiveControlMatrixSpecimen() {
           />
         </div>
         <div className="grid gap-2">
-          <span className="font-sans text-xs text-foreground/72">Select / default</span>
+          <span className="font-sans text-xs text-foreground-soft">Select / default</span>
           <Select defaultValue="Comfortable">
             <SelectTrigger aria-label="Primitive select default" className="w-full">
               <SelectValue />
@@ -299,7 +299,7 @@ export function PrimitiveControlMatrixSpecimen() {
           </Select>
         </div>
         <div className="grid gap-2">
-          <span className="font-sans text-xs text-foreground/72">Select / invalid</span>
+          <span className="font-sans text-xs text-foreground-soft">Select / invalid</span>
           <Select defaultValue="Missing folder">
             <SelectTrigger aria-label="Primitive select invalid" aria-invalid="true" className="w-full">
               <SelectValue />
@@ -311,7 +311,7 @@ export function PrimitiveControlMatrixSpecimen() {
           </Select>
         </div>
         <div className="grid gap-2">
-          <span className="font-sans text-xs text-foreground/72">Select / disabled</span>
+          <span className="font-sans text-xs text-foreground-soft">Select / disabled</span>
           <Select defaultValue="Offline">
             <SelectTrigger aria-label="Primitive select disabled" className="w-full" disabled>
               <SelectValue />
@@ -322,23 +322,23 @@ export function PrimitiveControlMatrixSpecimen() {
           </Select>
         </div>
         <div className={PRIMITIVE_STATE_ROW_CLASS}>
-          <span className="font-sans text-xs text-foreground/72">Checkbox / checked</span>
+          <span className="font-sans text-xs text-foreground-soft">Checkbox / checked</span>
           <Checkbox aria-label="Primitive checkbox checked" checked onCheckedChange={() => {}} />
         </div>
         <div className={PRIMITIVE_STATE_ROW_CLASS}>
-          <span className="font-sans text-xs text-foreground/72">Checkbox / disabled</span>
+          <span className="font-sans text-xs text-foreground-soft">Checkbox / disabled</span>
           <Checkbox aria-label="Primitive checkbox disabled" disabled />
         </div>
         <div className={PRIMITIVE_STATE_ROW_CLASS}>
-          <span className="font-sans text-xs text-foreground/72">Switch / checked</span>
+          <span className="font-sans text-xs text-foreground-soft">Switch / checked</span>
           <Switch aria-label="Primitive switch checked" checked onCheckedChange={() => {}} />
         </div>
         <div className={PRIMITIVE_STATE_ROW_CLASS}>
-          <span className="font-sans text-xs text-foreground/72">Switch / disabled</span>
+          <span className="font-sans text-xs text-foreground-soft">Switch / disabled</span>
           <Switch aria-label="Primitive switch disabled" disabled />
         </div>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         Low-level primitives stay thin. Use this matrix to verify base states before promoting a repeated product
         pattern into shared.
       </p>
@@ -377,14 +377,14 @@ export function DisabledSwitchSpecimen() {
       >
         <LabeledControlRow label="ミュート時に自動既読">
           <div className="flex items-center gap-3">
-            <span className="rounded-full border border-dashed border-border/70 px-2.5 py-1 text-(length:--font-size-2xs) text-foreground/72">
+            <span className="rounded-full border border-dashed border-border/70 px-2.5 py-1 text-(length:--font-size-2xs) text-foreground-soft">
               工事中
             </span>
             <GradientSwitch checked={false} disabled aria-label="ミュート時に自動既読" />
           </div>
         </LabeledControlRow>
       </div>
-      <p className="mt-3 text-xs leading-[1.45] text-foreground/72">
+      <p className="mt-3 text-xs leading-[1.45] text-foreground-soft">
         利用予定だが今は無効、という状態の見本。注記と disabled control を同時に見せる。
       </p>
     </SurfaceCard>

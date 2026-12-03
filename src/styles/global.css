@@ -20,6 +20,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-foreground-soft: var(--foreground-soft);
+  --color-foreground-muted: var(--foreground-muted);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -222,6 +223,7 @@
   --background: var(--theme-canvas);
   --foreground: var(--theme-foreground);
   --foreground-soft: rgba(38, 37, 30, 0.72);
+  --foreground-muted: color-mix(in srgb, var(--foreground) 70%, transparent);
   --card: var(--theme-card);
   --card-foreground: var(--theme-foreground);
   --popover: var(--theme-surface-1);
@@ -532,8 +534,6 @@
   --bg-content: var(--background);
   --text-primary: var(--foreground);
   --text-secondary: rgba(38, 37, 30, 0.74);
-  --text-tertiary: rgba(38, 37, 30, 0.58);
-  --text-muted: rgba(38, 37, 30, 0.44);
   --accent-blue: #7d98c8;
   --accent-orange: var(--primary);
   --border-subtle: rgba(38, 37, 30, 0.2);
@@ -582,6 +582,7 @@
   --background: var(--theme-canvas);
   --foreground: var(--theme-foreground);
   --foreground-soft: rgba(243, 239, 230, 0.7);
+  --foreground-muted: color-mix(in srgb, var(--foreground) 60%, transparent);
   --card: var(--theme-card);
   --card-foreground: var(--theme-foreground);
   --popover: #211d18;
@@ -887,8 +888,6 @@
   --bg-content: var(--background);
   --text-primary: var(--foreground);
   --text-secondary: rgba(243, 239, 230, 0.76);
-  --text-tertiary: rgba(243, 239, 230, 0.58);
-  --text-muted: rgba(243, 239, 230, 0.42);
   --accent-blue: #9fbbe0;
   --accent-orange: var(--primary);
   --border-subtle: rgba(243, 239, 230, 0.22);
@@ -920,6 +919,7 @@
     --background: Canvas;
     --foreground: CanvasText;
     --foreground-soft: CanvasText;
+    --foreground-muted: CanvasText;
     --card: Canvas;
     --card-foreground: CanvasText;
     --popover: Canvas;
