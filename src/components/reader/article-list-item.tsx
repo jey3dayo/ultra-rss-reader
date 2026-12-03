@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { memo, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,7 +28,6 @@ type ArticleRowClassNameInput = {
   selectionStyle: string;
   isSelected: boolean;
   isActivePane: boolean;
-  dimmed: boolean;
 };
 
 function selectionClassName(selectionStyle: string, isSelected: boolean, isActivePane: boolean) {
@@ -50,22 +50,39 @@ function selectionClassName(selectionStyle: string, isSelected: boolean, isActiv
   );
 }
 
-function articleRowClassName({ selectionStyle, isSelected, isActivePane, dimmed }: ArticleRowClassNameInput) {
+function articleRowClassName({ selectionStyle, isSelected, isActivePane }: ArticleRowClassNameInput) {
   return cn(
     "relative isolate flex w-full cursor-pointer select-none flex-col gap-1 rounded-md px-4 py-3 text-left outline-none transition-[background-color,border-color,box-shadow,color,opacity] duration-150 motion-reduce:transition-none",
     selectionClassName(selectionStyle, isSelected, isActivePane),
     !isSelected && "hover:bg-surface-1/72 focus-visible:bg-[image:var(--sidebar-focus-gradient)]",
-    dimmed && "opacity-50",
   );
 }
 
-function titleToneClassName(isSelected: boolean, isUnread: boolean) {
-  if (isSelected) return "font-semibold text-foreground";
-  return isUnread ? "font-medium text-foreground/92" : "text-foreground/78";
+const titleToneVariants = cva("", {
+  variants: {
+    tone: {
+      selected: "font-semibold text-foreground",
+      unread: "font-medium text-foreground",
+      read: "text-foreground-soft",
+      dimmed: "text-foreground-muted",
+    },
+  },
+});
+
+const supportingTextToneVariants = cva("text-foreground-soft", {
+  variants: { dimmed: { true: "text-foreground-muted", false: "" } },
+});
+
+const dimmedGlyphVariants = cva("", { variants: { dimmed: { true: "opacity-50", false: "" } } });
+
+function titleTone(isSelected: boolean, isUnread: boolean, dimmed: boolean) {
+  if (isSelected) return "selected";
+  if (isUnread) return "unread";
+  return dimmed ? "dimmed" : "read";
 }
 
 type ArticleListItemSecondaryRowProps = {
-  isSelected: boolean;
+  dimmed: boolean;
   imagePreviews: string;
   showSummary: boolean;
   normalizedSummary: string;
@@ -74,7 +91,7 @@ type ArticleListItemSecondaryRowProps = {
 };
 
 function ArticleListItemSecondaryRow({
-  isSelected,
+  dimmed,
   imagePreviews,
   showSummary,
   normalizedSummary,
@@ -86,8 +103,8 @@ function ArticleListItemSecondaryRow({
       {showSummary && (
         <p
           className={cn(
-            "line-clamp-2 flex-1 text-xs leading-relaxed text-foreground-soft transition-colors duration-150 motion-reduce:transition-none",
-            isSelected && "text-foreground/68",
+            "line-clamp-2 flex-1 text-xs leading-relaxed transition-colors duration-150 motion-reduce:transition-none",
+            supportingTextToneVariants({ dimmed }),
           )}
         >
           {normalizedSummary}
@@ -97,6 +114,7 @@ function ArticleListItemSecondaryRow({
         <div
           className={cn(
             "relative shrink-0 overflow-hidden rounded",
+            dimmedGlyphVariants({ dimmed }),
             imagePreviews === "small" && "h-12 w-16",
             imagePreviews === "medium" && "h-16 w-20",
             imagePreviews === "large" && "h-20 w-28",
@@ -148,6 +166,8 @@ export const ArticleListItem = memo(function ArticleListItem({
     untitledFallback: t("article_untitled_fallback"),
   });
 
+  const dimmed = presentation.isRead && !isSelected && (isRecentlyRead || dimArchived === "true");
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) {
       return;
@@ -180,7 +200,6 @@ export const ArticleListItem = memo(function ArticleListItem({
         selectionStyle,
         isSelected,
         isActivePane,
-        dimmed: presentation.isRead && !isSelected && (isRecentlyRead || dimArchived === "true"),
       })}
     >
       <div className="flex items-start gap-2">
@@ -193,7 +212,7 @@ export const ArticleListItem = memo(function ArticleListItem({
             <h3
               className={cn(
                 "line-clamp-2 flex-1 text-sm leading-snug",
-                titleToneClassName(isSelected, presentation.isUnread),
+                titleToneVariants({ tone: titleTone(isSelected, presentation.isUnread, dimmed) }),
               )}
             >
               {presentation.normalizedTitle}
@@ -205,6 +224,7 @@ export const ArticleListItem = memo(function ArticleListItem({
               className={cn(
                 MOTION_ARTICLE_STATE_SLOT_CLASS_NAME,
                 "mt-0.5 flex size-3 shrink-0 items-center justify-center",
+                dimmedGlyphVariants({ dimmed }),
               )}
             >
               {article.is_starred ? <StarIcon starred className="size-3" data-testid="article-star-indicator" /> : null}
@@ -216,8 +236,8 @@ export const ArticleListItem = memo(function ArticleListItem({
       {presentation.metaLabel && (
         <p
           className={cn(
-            "pl-4 text-xs text-foreground-soft transition-colors duration-150 motion-reduce:transition-none",
-            isSelected && "text-foreground/72",
+            "pl-4 text-xs transition-colors duration-150 motion-reduce:transition-none",
+            supportingTextToneVariants({ dimmed }),
           )}
         >
           {presentation.metaLabel}
@@ -226,7 +246,7 @@ export const ArticleListItem = memo(function ArticleListItem({
 
       {presentation.showSecondaryRow && (
         <ArticleListItemSecondaryRow
-          isSelected={isSelected}
+          dimmed={dimmed}
           imagePreviews={imagePreviews}
           showSummary={presentation.showSummary}
           normalizedSummary={presentation.normalizedSummary}

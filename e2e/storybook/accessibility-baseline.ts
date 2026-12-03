@@ -14,46 +14,11 @@ export type StorybookAccessibilityRuleDrift = {
 
 export const storybookAccessibilityBaseline: readonly StorybookAccessibilityBaselineEntry[] = [
   {
-    storyId: "reader-article-articlecontentview--fresh-rss-git-hub-release-enclosure-avatar",
-    ruleId: "color-contrast",
-    nodeCount: 5,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-article-articlecontentview--worst-case-article-typography",
-    ruleId: "color-contrast",
-    nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-article-list-articlelistscreenview--dense-narrow-viewport",
-    ruleId: "color-contrast",
-    nodeCount: 6,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-article-list-articlelistscreenview--selected-japanese-unread-with-scrollbar",
-    ruleId: "color-contrast",
-    nodeCount: 6,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-article-list-articlelistscreenview--selected-japanese-unread-with-scrollbar-dark",
-    ruleId: "color-contrast",
-    nodeCount: 6,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
-    storyId: "reader-article-list-articlelistscreenview--selected-japanese-unread-with-scrollbar-light",
-    ruleId: "color-contrast",
-    nodeCount: 6,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
-  },
-  {
     storyId: "reader-sidebar-feedtreeview--folder-reorder-insertion-line",
     ruleId: "color-contrast",
     nodeCount: 1,
-    reason: "既存の配色トークンと状態表現の見直しにはデザイン判断が必要なため、現状のコントラスト違反を記録する。",
+    reason:
+      "ドラッグ中のフォルダ区画に掛ける opacity-55 が原因で、ドラッグ中だけの一時状態。ドラッグ元を示す手がかり自体の再設計が要るため、許容として記録する。",
   },
 ];
 

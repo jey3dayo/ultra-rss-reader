@@ -12,6 +12,7 @@ const darkStoryFrameStyle: CssVariableProperties = {
   "--background": "#1c1915",
   "--foreground": "#f3efe6",
   "--foreground-soft": "rgba(243, 239, 230, 0.7)",
+  "--foreground-muted": "color-mix(in srgb, var(--foreground) 60%, transparent)",
   "--card": "#26221d",
   "--card-foreground": "#f3efe6",
   "--muted-foreground": "rgba(243, 239, 230, 0.65)",

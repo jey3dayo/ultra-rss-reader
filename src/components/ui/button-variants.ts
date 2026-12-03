@@ -19,7 +19,7 @@ const buttonVariants = cva(
           "bg-transparent text-foreground-soft shadow-none hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-foreground focus-visible:border-transparent",
         destructive:
           "border-state-danger-border bg-state-danger-surface text-state-danger-foreground shadow-none hover:border-state-danger-border hover:bg-state-danger-surface-hover focus-visible:border-state-danger-border focus-visible:ring-destructive",
-        link: "border-transparent p-0 text-[color:color-mix(in_srgb,var(--primary)_68%,var(--foreground))] shadow-none underline-offset-4 hover:text-primary hover:underline",
+        link: "border-transparent p-0 text-link shadow-none underline-offset-4 hover:text-link-hover hover:underline",
       },
       size: {
         default: "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
