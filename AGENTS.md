@@ -45,7 +45,7 @@ and compatibility regex next to the parser or schema that owns the fallback.
 
 ## Quality Gates
 
-- `mise run check` is the default day-to-day fast gate for the current OS: format (with autofix), lint, Rust tests, CI planner tests, and node Vitest.
+- `mise run check` is the default day-to-day fast gate for the current OS: format (with autofix), lint, the Knip gate, Rust tests, CI planner tests, and node Vitest.
 - Escalate by impact. Add `mise run test:unit:dom` for jsdom, DOM, React rendering, Testing Library, or browser global changes. Use `mise run ci` for release, native, Storybook, build output, PR handoff, broad UI behavior, or full repository confidence. Add `mise run check:wsl` when formatter/linter stability or WSL parity matters. Per-area detail is in the Verification Matrix of [CONTRIBUTING.md](CONTRIBUTING.md#verification-matrix).
 - Record the checks you ran in the `確認済み` checklist of the PR template (`.github/PULL_REQUEST_TEMPLATE.md`).
 - React Doctor: CI runs `mise run quality:react-doctor:diff` as `Check: React Doctor Diff` on pull requests with frontend changes, and Quality Gate requires it. The full scan is manual.
