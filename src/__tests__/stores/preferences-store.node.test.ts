@@ -21,11 +21,7 @@ vi.mock("@/api/tauri-commands", () => ({
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred as createTestDeferred } from "@tests/helpers/deferred";
 import "@tests/helpers/i18n-setup";
-import {
-  PREFERENCES_LOAD_FALLBACK_OWNER,
-  resetPreferencesStoreRuntimeForTests,
-  usePreferencesStore,
-} from "../../stores/preferences-store";
+import { resetPreferencesStoreRuntimeForTests, usePreferencesStore } from "../../stores/preferences-store";
 
 setupBrowserTestDom();
 
@@ -754,10 +750,6 @@ describe("usePreferencesStore preferences", () => {
       await Promise.all([firstLoad, secondLoad]);
 
       expect(usePreferencesStore.getState().loaded).toBe(true);
-      expect(PREFERENCES_LOAD_FALLBACK_OWNER).toMatchObject({
-        fallbackBoundary: "backend load failure",
-        nullableParseHelper: false,
-      });
       expect(usePreferencesStore.getState().prefs).toMatchObject({
         theme: "light",
         language: "system",

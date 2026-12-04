@@ -18,10 +18,6 @@ type PlatformActions = {
 
 let platformInfoLoadRequestId = 0;
 
-export function supportsReadingListNativeMenu(platform: PlatformInfo): boolean {
-  return platform.kind === "macos" && platform.capabilities.supports_reading_list;
-}
-
 export const usePlatformStore = create<PlatformState & PlatformActions>()((set, getState) => ({
   platform: DEFAULT_PLATFORM_INFO,
   loaded: false,
