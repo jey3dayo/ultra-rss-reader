@@ -837,8 +837,6 @@ async fn startup_repair_only_accounts_stay_background_and_report_needs_authoriza
         .contains(crate::infra::keyring_store::NEEDS_AUTH));
 }
 
-/// The Cloudflare Access read is the first credential store read of an Interactive attempt, so
-/// stubbing it to fail proves the store path was taken without touching the real Keychain.
 #[cfg(target_os = "macos")]
 #[tokio::test]
 async fn startup_sync_reads_the_credential_store_once_then_stays_background() {

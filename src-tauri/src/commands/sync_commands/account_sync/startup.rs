@@ -38,9 +38,6 @@ pub(crate) fn run_local_account_startup_import_supplement(
         .collect()
 }
 
-/// The first startup sync of a process that has accounts to sync may read the credential store;
-/// later ones, and runs with nothing to sync, never consume that one read. The result applies to
-/// the whole batch.
 pub(in crate::commands::sync_commands) fn startup_credential_policy(
     store_read_used: &AtomicBool,
     startup_sync_accounts: &[Account],
@@ -52,11 +49,8 @@ pub(in crate::commands::sync_commands) fn startup_credential_policy(
     }
 }
 
-/// Process-wide flags a startup sync run coordinates through.
 pub(crate) struct StartupSyncFlags<'a> {
     pub(crate) syncing: &'a AtomicBool,
-    /// Claimed by the first run that holds the guard and has accounts to sync; see
-    /// [`startup_credential_policy`].
     pub(crate) store_read_used: &'a AtomicBool,
 }
 
@@ -96,7 +90,6 @@ fn log_startup_finish_result(outcome: &StartupSyncAndRepairOutcome, finish_warni
 /// `finish` runs once the outcome is complete and, when the guard was
 /// acquired, while it is still held.
 ///
-/// Without `app_handle` the startup sync runs without progress events.
 pub(crate) async fn run_startup_sync_and_repair(
     db: &Mutex<DbManager>,
     flags: StartupSyncFlags<'_>,

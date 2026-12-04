@@ -282,7 +282,6 @@ pub struct AppState {
     pub shutdown_draining: Arc<AtomicBool>,
     pub automatic_sync_enabled: Arc<AtomicBool>,
     pub automatic_sync_notify: Arc<tokio::sync::Notify>,
-    /// Set by the first startup sync that syncs accounts; later ones in this process stay Background.
     pub startup_store_read_used: Arc<AtomicBool>,
     pub browser_webview: Mutex<BrowserWebviewTracker>,
 }

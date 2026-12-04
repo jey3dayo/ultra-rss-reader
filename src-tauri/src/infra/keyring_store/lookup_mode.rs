@@ -39,7 +39,6 @@ impl CredentialLookupMode {
         }
     }
 
-    /// Startup sync reads the credential store only on macOS; other targets keep Background.
     pub(crate) fn startup_sync_mode(
         is_macos: bool,
         uses_file_store: bool,

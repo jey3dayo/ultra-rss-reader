@@ -49,20 +49,15 @@ pub(crate) async fn sync_account(
     sync_account_with_mode(db, account, CredentialLookupMode::Background).await
 }
 
-/// Whether a failed Interactive sync drops the lease its own login granted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum LeaseOnFailure {
     Release,
     Keep,
 }
 
-/// Credential handling for accounts synced at startup. Repair-only accounts and every other
-/// sync entry point stay Background.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StartupCredentialPolicy {
     Background,
-    /// Reads the credential store when the account has no lease, and keeps the lease it granted
-    /// if a later sync call fails.
     ReadStore,
 }
 
@@ -204,7 +199,6 @@ fn confirm_connection_verified(db: &Mutex<DbManager>, account: &Account) {
 }
 
 /// An explicit setup sync that fails must not leave behind the lease it granted, matching a failed connection test.
-/// A startup sync keeps it: login already proved the credentials, so a later sync failure says nothing about them.
 #[cfg(any(target_os = "macos", test))]
 pub(super) fn release_lease_after_failed_interactive_sync<T>(
     mode: CredentialLookupMode,

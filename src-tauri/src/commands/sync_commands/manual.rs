@@ -38,8 +38,7 @@ use super::scheduler::{
 };
 
 /// Explicit credential access for a single-account sync. `Interactive` is reserved for
-/// user-initiated account setup, where it may read the OS store once and grant a lease. Startup
-/// sync does not use this type: it reads the OS store once per launch when an account has no lease.
+/// user-initiated account setup, where it may read the OS store once and grant a lease.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SyncCredentialAccess {

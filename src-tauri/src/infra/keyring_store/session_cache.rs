@@ -1,8 +1,3 @@
-//! macOS scheduler and wake syncs never open the OS credential store. The startup sync reads it
-//! once per launch, only for an account that has no lease. A successful explicit connection, that
-//! startup read, or a save that knows the secrets grants a bounded, process-local credential
-//! lease. An interactive connection that fails afterwards revokes the lease it started from; a
-//! startup sync keeps the lease it granted when only a later sync call fails.
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
