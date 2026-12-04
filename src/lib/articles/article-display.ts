@@ -28,18 +28,6 @@ export type ArticleDisplayResolveParams = {
   };
 };
 
-export type ArticleDisplayPrecedenceResolveParams = Omit<ArticleDisplayResolveParams, "appDefault" | "feedOverride"> & {
-  appDefault: ArticleDisplayModes;
-  folderOverride: {
-    readerMode: TriStateDisplayMode;
-    webPreviewMode: TriStateDisplayMode;
-  };
-  feedOverride: {
-    readerMode: TriStateDisplayMode;
-    webPreviewMode: TriStateDisplayMode;
-  };
-};
-
 export type ResolvedArticleDisplay = ArticleDisplayModes & {
   preset: ArticleDisplayPreset;
   fallbackReason: ArticleDisplayFallbackReason;
@@ -77,16 +65,6 @@ export function displayPresetToPreferenceValues(preset: ArticleDisplayPreset): {
     reader_mode_default: booleanToPreferenceValue(modes.readerMode),
     web_preview_mode_default: booleanToPreferenceValue(modes.webPreviewMode),
   };
-}
-
-export function appDefaultsToDisplayPreset(
-  readerModeDefault: string | undefined,
-  webPreviewModeDefault: string | undefined,
-): ArticleDisplayPreset {
-  return modesToDisplayPreset({
-    readerMode: readerModeDefault !== "false",
-    webPreviewMode: webPreviewModeDefault === "true",
-  });
 }
 
 export function resolveAppDefaultDisplayModes(prefs: PreferencesDto): ArticleDisplayModes {
@@ -157,21 +135,6 @@ export function resolveFeedDisplayPreset(feed: FeedLikeDisplaySettings | null | 
   return feedModesToDisplayPresetOption(overrides.readerMode, overrides.webPreviewMode);
 }
 
-export function resolveFolderDisplayPreset(feeds: Array<FeedLikeDisplaySettings>): FeedDisplayPresetOption | null {
-  if (feeds.length === 0) {
-    return "default";
-  }
-
-  if (feeds.some(hasInvalidDisplayAxis)) {
-    return null;
-  }
-
-  const [firstFeed, ...restFeeds] = feeds;
-  const firstPreset = resolveFeedDisplayPreset(firstFeed);
-
-  return restFeeds.every((feed) => resolveFeedDisplayPreset(feed) === firstPreset) ? firstPreset : null;
-}
-
 export function resolveFeedDisplayPresetLabel(params: {
   preset: FeedDisplayPresetOption;
   labels: {
@@ -229,14 +192,6 @@ export function webPreviewSessionModeToOverride(mode: WebPreviewSessionMode): Bi
   return null;
 }
 
-function hasInvalidDisplayAxis(feed: FeedLikeDisplaySettings): boolean {
-  return isInvalidPersistedDisplayAxis(feed.reader_mode) || isInvalidPersistedDisplayAxis(feed.web_preview_mode);
-}
-
-function isInvalidPersistedDisplayAxis(value: string | null | undefined): boolean {
-  return value != null && !isTriStateDisplayMode(value);
-}
-
 function booleanToPreferenceValue(value: boolean): PreferenceBooleanValue {
   return value ? "true" : "false";
 }
@@ -282,19 +237,4 @@ export function resolveArticleDisplay(params: ArticleDisplayResolveParams): Reso
     preset: modesToDisplayPreset({ readerMode, webPreviewMode }),
     fallbackReason,
   };
-}
-
-export function resolveArticleDisplayPrecedence(params: ArticleDisplayPrecedenceResolveParams): ResolvedArticleDisplay {
-  const readerAfterFolder = resolveTriState(params.appDefault.readerMode, params.folderOverride.readerMode);
-  const previewAfterFolder = resolveTriState(params.appDefault.webPreviewMode, params.folderOverride.webPreviewMode);
-
-  return resolveArticleDisplay({
-    appDefault: {
-      readerMode: readerAfterFolder,
-      webPreviewMode: previewAfterFolder,
-    },
-    feedOverride: params.feedOverride,
-    temporaryOverride: params.temporaryOverride,
-    articleCapabilities: params.articleCapabilities,
-  });
 }

@@ -16,8 +16,6 @@ import {
   buildFolderFeedIdSet,
   calculateArticleNavigationScrollTop,
   collectRetainedArticlesFromSources,
-  countStarredArticles,
-  countUnreadArticles,
   formatArticleTime,
   getAdjacentArticleId,
   getAdjacentItemId,
@@ -960,11 +958,6 @@ describe("article-list utils", () => {
     });
 
     expect(areArticleListsEquivalent([articleWithThrowingId], [])).toBe(false);
-  });
-
-  it("returns unread and starred counts from the currently visible list", () => {
-    expect(countUnreadArticles(sampleArticles)).toBe(1);
-    expect(countStarredArticles(sampleArticles)).toBe(1);
   });
 
   it("resolves the mark-all-read confirmation count from the selected feed or folder totals", () => {

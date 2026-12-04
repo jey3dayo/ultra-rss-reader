@@ -47,18 +47,6 @@ export function resolveSubscriptionsEmptyExceptionLabel(
   return null;
 }
 
-export function resolveSubscriptionsEmptyLabel(
-  activeSummaryFilter: SubscriptionSummaryFilterKey,
-  failedFeedCount: number | null,
-  summariesUnavailable: boolean,
-  labels: { default: string; fetchErrorsUnknown: string; fetchErrorsEmpty: string; summariesUnavailable: string },
-): string {
-  return (
-    resolveSubscriptionsEmptyExceptionLabel(activeSummaryFilter, failedFeedCount, summariesUnavailable, labels) ??
-    labels.default
-  );
-}
-
 export function buildSubscriptionsEmptyLabel(params: {
   exceptionLabel: string | null;
   activeSummaryFilter: SubscriptionSummaryFilterKey;

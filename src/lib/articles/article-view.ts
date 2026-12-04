@@ -6,12 +6,6 @@ import { resolveFeedWebsiteHref, resolveSiteHostLabel } from "@/lib/feed/feed";
 import { countFeedsInFolder } from "@/lib/sidebar/sidebar";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 
-export type LinkNavigationParams = {
-  openLinks: string;
-  metaKey: boolean;
-  ctrlKey: boolean;
-};
-
 export type ArticleViewSummaryState =
   | {
       kind: "feed";
@@ -188,11 +182,6 @@ export function findLatestArticleOrNull(articles: ArticleDto[] | undefined): Art
 function findLatestArticle(articles: ArticleDto[] | undefined): Result.Result<ArticleDto, "no_articles"> {
   const latestArticle = findLatestArticleOrNull(articles);
   return latestArticle ? Result.succeed(latestArticle) : Result.fail("no_articles");
-}
-
-export function shouldOpenArticleTitleInExternalBrowser(params: LinkNavigationParams): boolean {
-  const { openLinks, metaKey, ctrlKey } = params;
-  return metaKey || ctrlKey || openLinks === "default_browser";
 }
 
 export function normalizeArticleRemoteImageUrl(value: string | null | undefined): string | null {
@@ -393,9 +382,4 @@ export function buildArticleViewSummaryResult(params: BuildArticleViewSummaryPar
     smartKind: selection.kind,
     ...buildArticleSetSummaryFields(params, summaryArticles, summaryStats),
   });
-}
-
-export function buildArticleViewSummary(params: BuildArticleViewSummaryParams): ArticleViewSummaryState | undefined {
-  const result = buildArticleViewSummaryResult(params);
-  return Result.isSuccess(result) ? Result.unwrap(result) : undefined;
 }
