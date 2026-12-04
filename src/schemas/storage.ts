@@ -162,7 +162,7 @@ const DatabaseRestoreStorageReconciliationPolicySchemaBase = s.strictObject({
   retainKeys: v.tuple([v.literal(STORAGE_KEYS.theme)]),
 });
 
-export const DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY: v.InferInput<
+const DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY: v.InferInput<
   typeof DatabaseRestoreStorageReconciliationPolicySchemaBase
 > = {
   removeKeys: [
@@ -178,10 +178,6 @@ export const DatabaseRestoreStorageReconciliationPolicySchema = v.optional(
   DatabaseRestoreStorageReconciliationPolicySchemaBase,
   DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY,
 );
-
-export type DatabaseRestoreStorageReconciliationPolicy = v.InferOutput<
-  typeof DatabaseRestoreStorageReconciliationPolicySchema
->;
 
 export const STORAGE_SCHEMA_CAPACITY_FIXTURES = {
   commandHistory: {

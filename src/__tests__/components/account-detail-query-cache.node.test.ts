@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { AccountDto } from "@/api/tauri-commands";
 import {
   patchCachedAccount,
-  removeCachedAccount,
   updateCachedAccount,
   upsertCachedAccount,
 } from "@/components/settings/account-detail/query-cache";
@@ -81,16 +80,5 @@ describe("account-detail-query-cache", () => {
     upsertCachedAccount(queryClient, second);
 
     expect(queryClient.getQueryData(queryKeys.accounts.root)).toEqual([first, second]);
-  });
-
-  it("removes deleted accounts from the cache", () => {
-    const queryClient = createTestQueryClient();
-    const first = buildAccount("acc-1");
-    const second = buildAccount("acc-2");
-    queryClient.setQueryData(queryKeys.accounts.root, [first, second]);
-
-    removeCachedAccount(queryClient, first.id);
-
-    expect(queryClient.getQueryData(queryKeys.accounts.root)).toEqual([second]);
   });
 });

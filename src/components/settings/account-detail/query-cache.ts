@@ -16,12 +16,6 @@ export function upsertCachedAccount(queryClient: QueryClient, account: AccountDt
   patchCachedAccount(queryClient, account, { owner: "optimistic-update" });
 }
 
-export function removeCachedAccount(queryClient: QueryClient, accountId: string) {
-  queryClient.setQueryData<AccountDto[]>(queryKeys.accounts.root, (previous) =>
-    previous?.filter((item) => item.id !== accountId),
-  );
-}
-
 export function patchCachedAccount(queryClient: QueryClient, account: AccountDto, options: PatchCachedAccountOptions) {
   queryClient.setQueryData<AccountDto[]>(queryKeys.accounts.root, (previous) => {
     if (!previous) {

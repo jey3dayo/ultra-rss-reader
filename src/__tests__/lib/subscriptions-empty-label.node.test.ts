@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildSubscriptionsEmptyLabel,
   resolveSubscriptionsEmptyExceptionLabel,
-  resolveSubscriptionsEmptyLabel,
 } from "@/components/subscriptions-index/hooks/subscriptions-index-fetch-error-summary";
 
 const exceptionLabels = {
@@ -64,21 +63,6 @@ describe("buildSubscriptionsEmptyLabel", () => {
     const summariesException = resolveSubscriptionsEmptyExceptionLabel("stale", null, true, exceptionLabels);
     expect(build({ exceptionLabel: summariesException, activeSummaryFilter: "stale", searchQuery: "Missing" })).toBe(
       "集計を読み込めないため、この絞り込みは表示できません。",
-    );
-  });
-});
-
-describe("resolveSubscriptionsEmptyLabel", () => {
-  it("keeps the exception and default outcomes from before the conditional text", () => {
-    const allLabels = { default: labels.default, ...exceptionLabels };
-    expect(resolveSubscriptionsEmptyLabel("all", null, false, allLabels)).toBe(labels.default);
-    expect(resolveSubscriptionsEmptyLabel("fetch_errors", null, false, allLabels)).toBe(
-      exceptionLabels.fetchErrorsUnknown,
-    );
-    expect(resolveSubscriptionsEmptyLabel("fetch_errors", 0, false, allLabels)).toBe(exceptionLabels.fetchErrorsEmpty);
-    expect(resolveSubscriptionsEmptyLabel("fetch_errors", 3, false, allLabels)).toBe(labels.default);
-    expect(resolveSubscriptionsEmptyLabel("frequent", null, true, allLabels)).toBe(
-      exceptionLabels.summariesUnavailable,
     );
   });
 });

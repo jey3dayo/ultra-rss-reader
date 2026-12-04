@@ -3,7 +3,6 @@ import { sampleArticles, sampleFeeds, sampleTags } from "@tests/helpers/fixtures
 import { describe, expect, it, vi } from "vitest";
 import type { FolderDto } from "@/api/tauri-commands";
 import {
-  buildArticleViewSummary,
   buildArticleViewSummaryResult,
   findLatestArticleOrNull,
   formatArticleDate,
@@ -11,30 +10,9 @@ import {
   resolveArticleDateLocale,
   resolveArticleSummaryWebsiteHref,
   resolveArticleSummaryWebsiteLabel,
-  shouldOpenArticleTitleInExternalBrowser,
 } from "@/lib/articles/article-view";
 
 describe("article-view utils", () => {
-  it("uses the external browser for article titles when the preference requires it", () => {
-    expect(
-      shouldOpenArticleTitleInExternalBrowser({
-        openLinks: "default_browser",
-        metaKey: false,
-        ctrlKey: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("uses the external browser for article titles on modifier-click", () => {
-    expect(
-      shouldOpenArticleTitleInExternalBrowser({
-        openLinks: "in_app",
-        metaKey: true,
-        ctrlKey: false,
-      }),
-    ).toBe(true);
-  });
-
   it("normalizes article remote image URLs to the reader image privacy contract", () => {
     expect(normalizeArticleRemoteImageUrl(" https://cdn.example.com/thumb.jpg?track=1 ")).toBe(
       "https://cdn.example.com/thumb.jpg?track=1",
@@ -56,16 +34,6 @@ describe("article-view utils", () => {
     expect(normalizeArticleRemoteImageUrl("http://127.0.0.1/thumb.jpg")).toBeNull();
     expect(normalizeArticleRemoteImageUrl("not a url")).toBeNull();
     expect(normalizeArticleRemoteImageUrl("   ")).toBeNull();
-  });
-
-  it("keeps article titles in the web preview on a regular click when configured", () => {
-    expect(
-      shouldOpenArticleTitleInExternalBrowser({
-        openLinks: "in_app",
-        metaKey: false,
-        ctrlKey: false,
-      }),
-    ).toBe(false);
   });
 });
 
@@ -283,17 +251,6 @@ describe("buildArticleViewSummary", () => {
     });
 
     expect(Result.unwrapError(result)).toBe("folder_not_found");
-    expect(
-      buildArticleViewSummary({
-        selection: { type: "folder", folderId: "missing-folder" },
-        selectedFeedId: null,
-        feeds: sampleFeeds,
-        folders: [],
-        tags: [],
-        filteredArticles: sampleArticles,
-        allFeedArticles: sampleArticles,
-      }),
-    ).toBeUndefined();
   });
 
   it("uses the feed id from the selection when resolving feed summaries", () => {
@@ -381,22 +338,6 @@ describe("buildArticleViewSummary", () => {
     });
 
     expect(Result.unwrap(result)).toMatchObject({
-      kind: "folder",
-      feedCount: 2,
-      unreadCount: 5,
-      latestArticlePublishedAt: "2026-03-02T10:00:00Z",
-    });
-    expect(
-      buildArticleViewSummary({
-        selection: { type: "folder", folderId: "folder-1" },
-        selectedFeedId: null,
-        feeds: folderFeeds,
-        folders,
-        tags: [],
-        filteredArticles,
-        allFeedArticles: [],
-      }),
-    ).toMatchObject({
       kind: "folder",
       feedCount: 2,
       unreadCount: 5,

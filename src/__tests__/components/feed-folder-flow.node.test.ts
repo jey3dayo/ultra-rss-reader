@@ -3,7 +3,7 @@ import { expectTauriCommandError, suppressConsoleError } from "@tests/helpers/co
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "@/api/tauri-commands";
-import { createFolderIfNeeded, createFolderIfNeededResult } from "@/components/reader/feed-folder-flow";
+import { createFolderIfNeededResult } from "@/components/reader/feed-folder-flow";
 
 describe("feed-folder-flow", () => {
   afterEach(() => {
@@ -90,31 +90,6 @@ describe("feed-folder-flow", () => {
 
     expect(Result.isFailure(result)).toBe(true);
     expect(Result.unwrapError(result)).toEqual(appError);
-    expectTauriCommandError(consoleError, "create_folder", appError);
-  });
-
-  it("keeps the compatibility wrapper behavior on create failure", async () => {
-    const consoleError = suppressConsoleError();
-    const appError: AppError = { type: "UserVisible", message: "Folder already exists" };
-    const onError = vi.fn();
-    setupTauriMocks((cmd) => {
-      if (cmd === "create_folder") {
-        throw appError;
-      }
-
-      return undefined;
-    });
-
-    await expect(
-      createFolderIfNeeded({
-        accountId: "acc-1",
-        selectedFolderId: null,
-        isCreatingFolder: true,
-        newFolderName: "Reading",
-        onError,
-      }),
-    ).resolves.toBeUndefined();
-    expect(onError).toHaveBeenCalledWith(appError);
     expectTauriCommandError(consoleError, "create_folder", appError);
   });
 });

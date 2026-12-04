@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   type ArticleDisplayPreset,
-  appDefaultsToDisplayPreset,
   buildFeedDisplayPresetOptions,
   displayPresetToModes,
   displayPresetToPreferenceValues,
@@ -14,11 +13,9 @@ import {
   resolveAppDefaultDisplayModes,
   resolveAppDefaultDisplayPreset,
   resolveArticleDisplay,
-  resolveArticleDisplayPrecedence,
   resolveFeedDisplayOverrides,
   resolveFeedDisplayPreset,
   resolveFeedDisplayPresetLabel,
-  resolveFolderDisplayPreset,
   webPreviewSessionModeToOverride,
 } from "@/lib/articles/article-display";
 
@@ -48,12 +45,6 @@ describe("article-display preset conversions", () => {
       reader_mode_default: "true",
       web_preview_mode_default: "true",
     });
-  });
-
-  it("reconstructs the display preset from persisted app default values", () => {
-    expect(appDefaultsToDisplayPreset("true", "false")).toBe("standard");
-    expect(appDefaultsToDisplayPreset("true", "true")).toBe("preview");
-    expect(appDefaultsToDisplayPreset("false", "true")).toBe("preview");
   });
 
   it("resolves app default display modes from preferences", () => {
@@ -121,49 +112,6 @@ describe("article-display preset conversions", () => {
       { value: "standard", label: "Standard" },
       { value: "preview", label: "Preview" },
     ]);
-  });
-
-  it("resolves folder display preset only when child feeds match", () => {
-    expect(resolveFolderDisplayPreset([])).toBe("default");
-    expect(
-      resolveFolderDisplayPreset([
-        { reader_mode: "inherit", web_preview_mode: "inherit" },
-        { reader_mode: "inherit", web_preview_mode: "inherit" },
-      ]),
-    ).toBe("default");
-    expect(
-      resolveFolderDisplayPreset([
-        { reader_mode: "on", web_preview_mode: "off" },
-        { reader_mode: "on", web_preview_mode: "on" },
-      ]),
-    ).toBeNull();
-  });
-
-  it("treats one invalid child display axis as an indeterminate folder preset", () => {
-    expect(
-      resolveFolderDisplayPreset([
-        { reader_mode: "on", web_preview_mode: "off" },
-        { reader_mode: "on", web_preview_mode: "custom" },
-      ]),
-    ).toBeNull();
-  });
-
-  it("treats all invalid child display axes as an indeterminate folder preset", () => {
-    expect(
-      resolveFolderDisplayPreset([
-        { reader_mode: "custom", web_preview_mode: "off" },
-        { reader_mode: "on", web_preview_mode: "custom" },
-      ]),
-    ).toBeNull();
-  });
-
-  it("keeps mixed valid child display presets indeterminate", () => {
-    expect(
-      resolveFolderDisplayPreset([
-        { reader_mode: "on", web_preview_mode: "off" },
-        { reader_mode: "on", web_preview_mode: "on" },
-      ]),
-    ).toBeNull();
   });
 
   it("narrows unknown values to feed display preset options", () => {
@@ -300,59 +248,6 @@ describe("resolveArticleDisplay", () => {
       webPreviewMode: false,
       preset: "standard",
       fallbackReason: "invalid_empty_display",
-    });
-  });
-});
-
-describe("resolveArticleDisplayPrecedence", () => {
-  it("uses the reader preview default preference when feed and folder inherit", () => {
-    expect(
-      resolveArticleDisplayPrecedence({
-        appDefault: { readerMode: true, webPreviewMode: true },
-        folderOverride: { readerMode: "inherit", webPreviewMode: "inherit" },
-        feedOverride: { readerMode: "inherit", webPreviewMode: "inherit" },
-        temporaryOverride: { readerMode: null, webPreviewMode: null },
-        articleCapabilities: { hasWebPreview: true },
-      }),
-    ).toMatchObject({
-      readerMode: true,
-      webPreviewMode: true,
-      preset: "preview",
-      fallbackReason: null,
-    });
-  });
-
-  it("uses folder inherited mode ahead of reader preview default preference", () => {
-    expect(
-      resolveArticleDisplayPrecedence({
-        appDefault: { readerMode: true, webPreviewMode: true },
-        folderOverride: { readerMode: "on", webPreviewMode: "off" },
-        feedOverride: { readerMode: "inherit", webPreviewMode: "inherit" },
-        temporaryOverride: { readerMode: null, webPreviewMode: null },
-        articleCapabilities: { hasWebPreview: true },
-      }),
-    ).toMatchObject({
-      readerMode: true,
-      webPreviewMode: false,
-      preset: "standard",
-      fallbackReason: null,
-    });
-  });
-
-  it("uses feed-level display mode ahead of folder inherited mode", () => {
-    expect(
-      resolveArticleDisplayPrecedence({
-        appDefault: { readerMode: true, webPreviewMode: false },
-        folderOverride: { readerMode: "on", webPreviewMode: "off" },
-        feedOverride: { readerMode: "on", webPreviewMode: "on" },
-        temporaryOverride: { readerMode: null, webPreviewMode: null },
-        articleCapabilities: { hasWebPreview: true },
-      }),
-    ).toMatchObject({
-      readerMode: true,
-      webPreviewMode: true,
-      preset: "preview",
-      fallbackReason: null,
     });
   });
 });

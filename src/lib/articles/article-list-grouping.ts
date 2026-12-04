@@ -65,26 +65,6 @@ function formatArticleTimeInvalidFallback(value: string): string {
   return value;
 }
 
-export function countUnreadArticles(articles: ArticleDto[]): number {
-  let count = 0;
-  for (const article of articles) {
-    if (!article.is_read) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-export function countStarredArticles(articles: ArticleDto[]): number {
-  let count = 0;
-  for (const article of articles) {
-    if (article.is_starred) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
 export function resolveArticleListMarkAllReadCount(params: ArticleListMarkAllReadCountParams): number {
   const { selection, selectedFeedUnreadCount, folderUnreadCount } = params;
 
