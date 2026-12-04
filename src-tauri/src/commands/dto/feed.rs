@@ -277,14 +277,6 @@ impl ArticleDto {
         Self::from(article)
     }
 
-    pub fn list_item_from_view_history(
-        item: crate::domain::article::ArticleViewHistoryItem,
-    ) -> Self {
-        let mut dto = Self::list_item_from(item.article);
-        dto.viewed_at = Some(item.viewed_at.to_rfc3339());
-        dto
-    }
-
     pub fn list_item_from_summary_view_history(
         item: crate::domain::article::ArticleListHistoryItem,
     ) -> Self {
