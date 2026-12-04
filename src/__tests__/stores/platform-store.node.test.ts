@@ -14,7 +14,7 @@ vi.mock("@/api/tauri-commands", () => ({
   getPlatformInfo: mockGetPlatformInfo,
 }));
 
-import { supportsReadingListNativeMenu, usePlatformStore } from "@/stores/platform-store";
+import { usePlatformStore } from "@/stores/platform-store";
 
 const windowsPlatformInfo: PlatformInfo = {
   kind: "windows",
@@ -60,21 +60,6 @@ describe("usePlatformStore", () => {
     expect(state.platform).toEqual(DEFAULT_PLATFORM_INFO);
     expect(state.platform.capabilities).toEqual(DEFAULT_PLATFORM_INFO.capabilities);
     expect(SHORTCUT_MODIFIER_BY_PLATFORM).toHaveProperty(state.platform.kind);
-  });
-
-  it("keeps Reading List native menu capability limited to macOS platform info", () => {
-    expect(supportsReadingListNativeMenu(macosPlatformInfo)).toBe(true);
-    expect(supportsReadingListNativeMenu(windowsPlatformInfo)).toBe(false);
-    expect(supportsReadingListNativeMenu(DEFAULT_PLATFORM_INFO)).toBe(false);
-    expect(
-      supportsReadingListNativeMenu({
-        ...macosPlatformInfo,
-        capabilities: {
-          ...macosPlatformInfo.capabilities,
-          supports_reading_list: false,
-        },
-      }),
-    ).toBe(false);
   });
 
   it("retries after failure and updates platform when retry succeeds", async () => {

@@ -9,13 +9,6 @@ type NullableParseResult<TSchema extends RuntimeSchema> = SchemaOutput<TSchema> 
 
 export const PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS = [
   {
-    owner: "safeParseJsonWithSchema",
-    fallbackBoundary: "named nullable alias",
-    callsite: "src/schemas/parse.ts",
-    callCount: 1,
-    fallbackBehavior: "Delegates fallback ownership to the direct safeParseJsonWithSchema caller.",
-  },
-  {
     owner: "sidebar startup folder expansion",
     fallbackBoundary: "localStorage UI cache recovery",
     callsite: "src/components/reader/hooks/sidebar/use-sidebar-startup-folder-expansion.ts",
@@ -31,33 +24,6 @@ export const PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS = [
       "Drops malformed or schema-invalid persisted decisions and continues with in-memory decisions for the session.",
   },
 ] as const;
-
-export const JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS = {
-  commandHistory: {
-    owner: "command history localStorage",
-    fallbackBoundary: "explicit cleanup",
-    nullableParseHelper: false,
-    fallbackBehavior: "Malformed JSON and schema-invalid history are removed before returning an empty history.",
-  },
-  preferencesLoad: {
-    owner: "preferences store load",
-    fallbackBoundary: "backend load failure",
-    nullableParseHelper: false,
-    fallbackBehavior: "Backend load errors keep optimistic state or apply bootstrapped defaults.",
-  },
-  diagnostics: {
-    owner: "diagnostics and command DTOs",
-    fallbackBoundary: "throwing/schema error surface",
-    nullableParseHelper: false,
-    fallbackBehavior: "Malformed JSON and invalid payloads remain distinguishable for user-visible errors.",
-  },
-  storageCleanup: {
-    owner: "storage cleanup policy",
-    fallbackBoundary: "schema contract",
-    nullableParseHelper: false,
-    fallbackBehavior: "Cleanup policy drift fails schema validation instead of silently dropping keys.",
-  },
-} as const;
 
 export function isSchemaParseError(error: unknown): error is SchemaParseError {
   return isValiError(error);
@@ -96,14 +62,4 @@ export function parseJsonWithSchemaOrNull<TSchema extends RuntimeSchema>(
   } catch {
     return null;
   }
-}
-
-/**
- * Safe-named alias for callers that prefer a nullable parse helper name.
- */
-export function safeParseJsonWithSchema<TSchema extends RuntimeSchema>(
-  contents: string,
-  schema: TSchema,
-): NullableParseResult<TSchema> {
-  return parseJsonWithSchemaOrNull(contents, schema);
 }

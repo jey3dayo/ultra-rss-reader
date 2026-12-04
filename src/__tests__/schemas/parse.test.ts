@@ -1,12 +1,10 @@
 import { integer, isoTimestamp, minValue, number, object, parse, picklist, pipe, string, ValiError } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS,
   PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS,
   parseJsonWithSchema,
   parseJsonWithSchemaOrNull,
   parseWithSchema,
-  safeParseJsonWithSchema,
 } from "@/schemas/parse";
 
 const userSchema = object({
@@ -86,30 +84,12 @@ describe("schema parse helpers", () => {
 
   it("leaves null fallback behavior to the caller", () => {
     expect(
-      safeParseJsonWithSchema("not-json", userSchema) ?? {
-        id: "fallback",
-        unreadCount: 0,
-      },
-    ).toEqual({
-      id: "fallback",
-      unreadCount: 0,
-    });
-    expect(
       parseJsonWithSchemaOrNull('{"id":"acc-2","unreadCount":-1}', userSchema) ?? {
         id: "fallback",
         unreadCount: 0,
       },
     ).toEqual({
       id: "fallback",
-      unreadCount: 0,
-    });
-  });
-
-  it("keeps the safe JSON helper as the nullable fallback boundary", () => {
-    expect(safeParseJsonWithSchema("not-json", userSchema)).toBeNull();
-    expect(safeParseJsonWithSchema('{"id":"acc-2","unreadCount":-1}', userSchema)).toBeNull();
-    expect(safeParseJsonWithSchema('{"id":"acc-2","unreadCount":0}', userSchema)).toEqual({
-      id: "acc-2",
       unreadCount: 0,
     });
   });
@@ -162,25 +142,6 @@ describe("schema parse helpers", () => {
         PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS.map((owner) => [owner.callsite, owner.callCount]),
       ),
     );
-  });
-
-  it("keeps non-nullable fallback owners off the nullable JSON helper inventory", () => {
-    expect(JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS.commandHistory).toMatchObject({
-      fallbackBoundary: "explicit cleanup",
-      nullableParseHelper: false,
-    });
-    expect(JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS.preferencesLoad).toMatchObject({
-      fallbackBoundary: "backend load failure",
-      nullableParseHelper: false,
-    });
-    expect(JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS.diagnostics).toMatchObject({
-      fallbackBoundary: "throwing/schema error surface",
-      nullableParseHelper: false,
-    });
-    expect(JSON_SCHEMA_FALLBACK_BOUNDARY_OWNERS.storageCleanup).toMatchObject({
-      fallbackBoundary: "schema contract",
-      nullableParseHelper: false,
-    });
   });
 
   it("keeps date fixtures relative to a frozen clock", () => {
