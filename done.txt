@@ -98,3 +98,5 @@ x 2026-11-20 2026-08-16 Store審査結果対応→sideload検証→手動公開(
 x 2026-11-20 2026-10-10 macOS配布版で明示許可・再起動・期限切れ・拒否後の再試行・非ASCII認証情報をダミー値で実機検証 +keychain note:https://github.com/jey3dayo/ultra-rss-reader/issues/404 @manual
 x 2026-11-20 2026-10-10 配布版app.logにsync-failed/keyring-*行が出ることと実FreshRSSアカウントでの同期を手動検証 +keychain note:https://github.com/jey3dayo/ultra-rss-reader/pull/394 @manual
 x 2026-11-20 2026-11-17 死に状態・未使用機構を整理する（contentMode loading / isSyncDisabled / nativeLifecycleBlockers / store searchQuery） +frontend note:https://github.com/jey3dayo/ultra-rss-reader/issues/677
+x 2026-11-20 2026-11-20 jev-lint 指摘のテスト5件を直す（名前が主張する内容を検証していない） +quality note:https://github.com/jey3dayo/ultra-rss-reader/issues/744
+x 2026-11-27 2026-11-20 jev-lint 指摘の本体コード6件を直す（名前と振る舞いの食い違い・無言 catch） +quality note:https://github.com/jey3dayo/ultra-rss-reader/issues/743
