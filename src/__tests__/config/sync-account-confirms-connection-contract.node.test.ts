@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Structural regression guard: a successful FreshRSS sync is the only thing that clears a stale
-// connection-test `Error`, so `sync_account_with_mode` must reach the provider sync through
+// connection-test `Error`, so `sync_account_with_lease_policy` must reach the provider sync through
 // `sync_greader_account_and_confirm_connection`. Name-based scan; the behavior itself is covered
 // by sync_commands/tests/connection_verification.rs.
 
@@ -22,16 +22,16 @@ function extractBlock(source: string, pattern: RegExp, label: string): string {
 
 const syncAccountWithModeBody = extractBlock(
   ACCOUNT_SYNC_SOURCE,
-  /async fn sync_account_with_mode\([\s\S]*?\) -> Result<ProviderSyncOutcome, AppError> \{([\s\S]*?)\n\}/,
-  "sync_account_with_mode body",
+  /async fn sync_account_with_lease_policy\([\s\S]*?\) -> Result<ProviderSyncOutcome, AppError> \{([\s\S]*?)\n\}/,
+  "sync_account_with_lease_policy body",
 );
 const freshRssBranch = extractBlock(
   syncAccountWithModeBody,
   /ProviderKind::FreshRss => \{([\s\S]*?)ProviderKind::Quarantined/,
-  "FreshRss branch of sync_account_with_mode",
+  "FreshRss branch of sync_account_with_lease_policy",
 );
 
-describe("sync_account_with_mode connection confirmation contract", () => {
+describe("sync_account_with_lease_policy connection confirmation contract", () => {
   it("syncs FreshRSS accounts through sync_greader_account_and_confirm_connection", () => {
     expect(freshRssBranch).toContain("sync_greader_account_and_confirm_connection(");
   });

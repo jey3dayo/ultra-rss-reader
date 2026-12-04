@@ -1080,6 +1080,35 @@ fn user_sync_mode_is_interactive_on_non_macos_regardless_of_file_store_or_lease(
 }
 
 #[test]
+fn startup_sync_mode_is_interactive_without_file_store_or_lease_on_macos() {
+    assert_eq!(
+        super::CredentialLookupMode::startup_sync_mode(true, false, false),
+        super::CredentialLookupMode::Interactive
+    );
+}
+
+#[test]
+fn startup_sync_mode_is_background_with_a_lease_or_file_store_on_macos() {
+    for (uses_file_store, has_lease) in [(false, true), (true, false), (true, true)] {
+        assert_eq!(
+            super::CredentialLookupMode::startup_sync_mode(true, uses_file_store, has_lease),
+            super::CredentialLookupMode::Background
+        );
+    }
+}
+
+#[test]
+fn startup_sync_mode_stays_background_on_non_macos_regardless_of_file_store_or_lease() {
+    for (uses_file_store, has_lease) in [(false, false), (false, true), (true, false), (true, true)]
+    {
+        assert_eq!(
+            super::CredentialLookupMode::startup_sync_mode(false, uses_file_store, has_lease),
+            super::CredentialLookupMode::Background
+        );
+    }
+}
+
+#[test]
 fn credential_write_guard_blocks_second_acquirer_until_first_guard_is_dropped() {
     let first = super::credential_write_guard().expect("first guard should acquire");
     let (acquired_tx, acquired_rx) = std::sync::mpsc::channel();

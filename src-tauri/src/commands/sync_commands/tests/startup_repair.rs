@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::sync_commands::account_sync::{StartupCredentialPolicy, StartupSyncFlags};
 use crate::infra::log_capture_test_support::{child_scenario, run_in_isolated_process};
 
 const STARTUP_LOG_SENTINEL: &str = "startup-log-secret-sentinel";
@@ -19,7 +20,10 @@ async fn startup_completion_log_includes_finish_callback_warning() {
         repair_only_account.username = None;
         let outcome = run_startup_sync_and_repair(
             &db,
-            &AtomicBool::new(false),
+            StartupSyncFlags {
+                syncing: &AtomicBool::new(false),
+                store_read_used: &AtomicBool::new(false),
+            },
             None,
             Vec::new(),
             vec![repair_only_account],
@@ -99,7 +103,10 @@ async fn run_startup_sync_and_repair_skips_repair_when_sync_already_in_progress(
 
     let outcome = run_startup_sync_and_repair(
         &db,
-        &syncing,
+        StartupSyncFlags {
+            syncing: &syncing,
+            store_read_used: &AtomicBool::new(false),
+        },
         None,
         Vec::new(),
         vec![repair_only_account],
@@ -148,7 +155,10 @@ async fn run_startup_sync_and_repair_holds_guard_during_repair_and_releases_afte
 
     let outcome = run_startup_sync_and_repair(
         &db,
-        &syncing,
+        StartupSyncFlags {
+            syncing: &syncing,
+            store_read_used: &AtomicBool::new(false),
+        },
         None,
         Vec::new(),
         vec![repair_only_account.clone()],
@@ -199,7 +209,10 @@ async fn startup_repair_reports_missing_freshrss_server_url_as_failure() {
 
     let outcome = run_startup_sync_and_repair(
         &db,
-        &syncing,
+        StartupSyncFlags {
+            syncing: &syncing,
+            store_read_used: &AtomicBool::new(false),
+        },
         None,
         Vec::new(),
         vec![account],
@@ -534,7 +547,10 @@ async fn startup_remote_state_repair_is_not_complete_when_the_sync_guard_was_con
 
     let outcome = run_startup_sync_and_repair(
         &db,
-        &syncing,
+        StartupSyncFlags {
+            syncing: &syncing,
+            store_read_used: &AtomicBool::new(false),
+        },
         None,
         vec![startup_account.clone()],
         Vec::new(),
@@ -684,4 +700,194 @@ fn map_account_sync_status_reports_not_waiting_for_credential_access() {
 
     let json = serde_json::to_string(&status).expect("DTO should serialize");
     assert!(json.contains(r#""waiting_for_credential_access":false"#));
+}
+
+fn startup_policy_after(used: &AtomicBool, accounts: &[Account]) -> StartupCredentialPolicy {
+    crate::commands::sync_commands::account_sync::startup_credential_policy(used, accounts)
+}
+
+#[test]
+fn only_the_first_startup_batch_with_accounts_reads_the_credential_store() {
+    let used = AtomicBool::new(false);
+    let accounts = [test_sync_command_account(
+        "startup-once",
+        ProviderKind::FreshRss,
+        true,
+    )];
+
+    assert_eq!(
+        startup_policy_after(&used, &accounts),
+        StartupCredentialPolicy::ReadStore
+    );
+    assert_eq!(
+        startup_policy_after(&used, &accounts),
+        StartupCredentialPolicy::Background
+    );
+    assert_eq!(
+        startup_policy_after(&used, &accounts),
+        StartupCredentialPolicy::Background
+    );
+}
+
+#[test]
+fn a_startup_run_without_accounts_to_sync_leaves_the_credential_store_read_unused() {
+    let used = AtomicBool::new(false);
+
+    assert_eq!(
+        startup_policy_after(&used, &[]),
+        StartupCredentialPolicy::Background
+    );
+    assert!(!used.load(Ordering::SeqCst));
+    assert_eq!(
+        startup_policy_after(
+            &used,
+            &[test_sync_command_account(
+                "startup-later",
+                ProviderKind::FreshRss,
+                true
+            )]
+        ),
+        StartupCredentialPolicy::ReadStore
+    );
+}
+
+#[tokio::test]
+async fn a_contended_startup_run_leaves_the_credential_store_read_unused() {
+    let db = Mutex::new(DbManager::new_in_memory().unwrap());
+    let used = AtomicBool::new(false);
+
+    run_startup_sync_and_repair(
+        &db,
+        StartupSyncFlags {
+            syncing: &AtomicBool::new(true),
+            store_read_used: &used,
+        },
+        None,
+        vec![test_sync_command_account(
+            "startup-contended",
+            ProviderKind::FreshRss,
+            true,
+        )],
+        Vec::new(),
+        Vec::new(),
+        |_| {},
+    )
+    .await
+    .unwrap();
+
+    assert!(!used.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn a_repair_only_startup_run_leaves_the_credential_store_read_unused() {
+    let db = Mutex::new(DbManager::new_in_memory().unwrap());
+    let used = AtomicBool::new(false);
+    let mut repair_only =
+        test_sync_command_account("startup-repair-only-unused", ProviderKind::FreshRss, false);
+    repair_only.username = None;
+
+    run_startup_sync_and_repair(
+        &db,
+        StartupSyncFlags {
+            syncing: &AtomicBool::new(false),
+            store_read_used: &used,
+        },
+        None,
+        Vec::new(),
+        vec![repair_only],
+        Vec::new(),
+        |_| {},
+    )
+    .await
+    .unwrap();
+
+    assert!(!used.load(Ordering::SeqCst));
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn startup_repair_only_accounts_stay_background_and_report_needs_authorization() {
+    let db = Mutex::new(DbManager::new_in_memory().unwrap());
+    let repair_only = test_sync_command_account(
+        "startup-repair-only-background",
+        ProviderKind::FreshRss,
+        false,
+    );
+    crate::infra::keyring_store::session_cache::invalidate(repair_only.id.as_ref()).unwrap();
+
+    let outcome = run_startup_sync_and_repair(
+        &db,
+        StartupSyncFlags {
+            syncing: &AtomicBool::new(false),
+            store_read_used: &AtomicBool::new(false),
+        },
+        None,
+        Vec::new(),
+        vec![repair_only],
+        Vec::new(),
+        |_| {},
+    )
+    .await
+    .unwrap();
+
+    assert!(outcome.repaired_account_ids.is_empty());
+    assert_eq!(outcome.sync_result.failed.len(), 1);
+    assert!(outcome.sync_result.failed[0]
+        .message
+        .contains(crate::infra::keyring_store::NEEDS_AUTH));
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn startup_sync_reads_the_credential_store_once_then_stays_background() {
+    use crate::infra::keyring_store::cloudflare_access::{
+        test_support::SyncAccessGuard, AccessStoreError,
+    };
+    use crate::infra::keyring_store::session_cache::invalidate;
+    use crate::infra::keyring_store::{uses_dev_credential_store, NEEDS_AUTH};
+
+    assert!(
+        !uses_dev_credential_store(),
+        "needs the Keychain lease path"
+    );
+    let account =
+        test_sync_command_account("startup-store-read-once", ProviderKind::FreshRss, true);
+    invalidate(account.id.as_ref()).unwrap();
+    let _store_read = SyncAccessGuard::new(account.id.as_ref(), Err(AccessStoreError::Unavailable));
+    let db = Mutex::new(DbManager::new_in_memory().unwrap());
+    let syncing = AtomicBool::new(false);
+    let used = AtomicBool::new(false);
+
+    let mut failure_messages = Vec::new();
+    for _ in 0..2 {
+        let outcome = run_startup_sync_and_repair(
+            &db,
+            StartupSyncFlags {
+                syncing: &syncing,
+                store_read_used: &used,
+            },
+            None,
+            vec![account.clone()],
+            Vec::new(),
+            Vec::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+        assert_eq!(outcome.sync_result.failed.len(), 1);
+        failure_messages.push(outcome.sync_result.failed[0].message.clone());
+    }
+
+    assert!(used.load(Ordering::SeqCst));
+    assert!(
+        failure_messages[0].contains("OS keyring is unavailable")
+            && !failure_messages[0].contains(NEEDS_AUTH),
+        "the first startup sync should have tried the credential store: {}",
+        failure_messages[0]
+    );
+    assert!(
+        failure_messages[1].contains(NEEDS_AUTH),
+        "later startup syncs stay Background: {}",
+        failure_messages[1]
+    );
 }

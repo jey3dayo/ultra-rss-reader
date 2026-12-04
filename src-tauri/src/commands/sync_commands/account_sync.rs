@@ -35,8 +35,10 @@ use super::progress::{SyncGuard, SyncProgressReporter};
 use super::scheduler::{clear_scheduler_sync_status, load_bulk_sync_accounts};
 
 mod startup;
+#[cfg(test)]
+pub(super) use startup::startup_credential_policy;
 pub(crate) use startup::{
-    run_local_account_startup_import_supplement, run_startup_sync_and_repair,
+    run_local_account_startup_import_supplement, run_startup_sync_and_repair, StartupSyncFlags,
 };
 
 /// Sync a single account, returning warnings on soft anomalies and Err on hard failures.
@@ -47,10 +49,47 @@ pub(crate) async fn sync_account(
     sync_account_with_mode(db, account, CredentialLookupMode::Background).await
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LeaseOnFailure {
+    Release,
+    Keep,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StartupCredentialPolicy {
+    Background,
+    ReadStore,
+}
+
+impl StartupCredentialPolicy {
+    pub(super) fn mode_for(self, account: &Account) -> CredentialLookupMode {
+        match self {
+            Self::Background => CredentialLookupMode::Background,
+            Self::ReadStore => CredentialLookupMode::for_startup_sync(account.id.as_ref()),
+        }
+    }
+
+    pub(super) fn lease_on_failure(self) -> LeaseOnFailure {
+        match self {
+            Self::Background => LeaseOnFailure::Release,
+            Self::ReadStore => LeaseOnFailure::Keep,
+        }
+    }
+}
+
 pub(crate) async fn sync_account_with_mode(
     db: &Mutex<DbManager>,
     account: &Account,
     mode: CredentialLookupMode,
+) -> Result<ProviderSyncOutcome, AppError> {
+    sync_account_with_lease_policy(db, account, mode, LeaseOnFailure::Release).await
+}
+
+pub(super) async fn sync_account_with_lease_policy(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    mode: CredentialLookupMode,
+    lease_on_failure: LeaseOnFailure,
 ) -> Result<ProviderSyncOutcome, AppError> {
     match account.kind {
         ProviderKind::Local => {
@@ -106,7 +145,15 @@ pub(crate) async fn sync_account_with_mode(
             );
             let outcome = sync_greader_account_and_confirm_connection(db, account, &session).await;
             #[cfg(target_os = "macos")]
-            release_lease_after_failed_interactive_sync(mode, account, &session, &outcome);
+            release_lease_after_failed_interactive_sync(
+                mode,
+                lease_on_failure,
+                account,
+                &session,
+                &outcome,
+            );
+            #[cfg(not(target_os = "macos"))]
+            let _ = lease_on_failure;
             outcome
         }
         ProviderKind::Quarantined => Err(AppError::UserVisible {
@@ -155,13 +202,16 @@ fn confirm_connection_verified(db: &Mutex<DbManager>, account: &Account) {
 #[cfg(any(target_os = "macos", test))]
 pub(super) fn release_lease_after_failed_interactive_sync<T>(
     mode: CredentialLookupMode,
+    lease_on_failure: LeaseOnFailure,
     account: &Account,
     session: &GReaderSession,
     outcome: &Result<T, AppError>,
 ) {
     crate::commands::account_commands::release_lease_after_connection_test(
         &account.id,
-        mode == CredentialLookupMode::Interactive && outcome.is_err(),
+        mode == CredentialLookupMode::Interactive
+            && lease_on_failure == LeaseOnFailure::Release
+            && outcome.is_err(),
         session.lease_generation(),
     );
 }
@@ -287,8 +337,15 @@ pub(crate) async fn run_sync_for_accounts_with_mode(
         log_sync_request(trigger, None, true);
     }
 
-    let result =
-        run_sync_for_accounts_guarded_with_mode(db, accounts, reporter, mode, trigger).await?;
+    let result = run_sync_for_accounts_guarded_with_mode(
+        db,
+        accounts,
+        reporter,
+        mode,
+        LeaseOnFailure::Release,
+        trigger,
+    )
+    .await?;
     finish(&result);
     log_sync_completion(trigger, None, &result);
     Ok(result)
@@ -304,13 +361,15 @@ pub(crate) async fn run_sync_for_accounts_guarded(
     db: &Mutex<DbManager>,
     accounts: Vec<Account>,
     reporter: Option<SyncProgressReporter>,
+    credentials: StartupCredentialPolicy,
     trigger: SyncTrigger,
 ) -> Result<SyncResult, AppError> {
     run_sync_for_accounts_guarded_with_mode(
         db,
         accounts,
         reporter,
-        |_| CredentialLookupMode::Background,
+        |account| credentials.mode_for(account),
+        credentials.lease_on_failure(),
         trigger,
     )
     .await
@@ -321,6 +380,7 @@ async fn run_sync_for_accounts_guarded_with_mode(
     accounts: Vec<Account>,
     reporter: Option<SyncProgressReporter>,
     mode: impl Fn(&Account) -> CredentialLookupMode,
+    lease_on_failure: LeaseOnFailure,
     trigger: SyncTrigger,
 ) -> Result<SyncResult, AppError> {
     let total = accounts.len();
@@ -342,7 +402,8 @@ async fn run_sync_for_accounts_guarded_with_mode(
                 if let Some(reporter) = reporter.as_ref() {
                     reporter.emit_account_started(&account);
                 }
-                let result = sync_account_with_mode(db, &account, mode).await;
+                let result =
+                    sync_account_with_lease_policy(db, &account, mode, lease_on_failure).await;
                 if let Some(reporter) = reporter.as_ref() {
                     reporter.emit_account_finished(&account, result.is_ok());
                 }

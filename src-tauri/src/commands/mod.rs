@@ -282,6 +282,7 @@ pub struct AppState {
     pub shutdown_draining: Arc<AtomicBool>,
     pub automatic_sync_enabled: Arc<AtomicBool>,
     pub automatic_sync_notify: Arc<tokio::sync::Notify>,
+    pub startup_store_read_used: Arc<AtomicBool>,
     pub browser_webview: Mutex<BrowserWebviewTracker>,
 }
 

@@ -38,6 +38,22 @@ pub(crate) fn run_local_account_startup_import_supplement(
         .collect()
 }
 
+pub(in crate::commands::sync_commands) fn startup_credential_policy(
+    store_read_used: &AtomicBool,
+    startup_sync_accounts: &[Account],
+) -> StartupCredentialPolicy {
+    if startup_sync_accounts.is_empty() || store_read_used.swap(true, Ordering::SeqCst) {
+        StartupCredentialPolicy::Background
+    } else {
+        StartupCredentialPolicy::ReadStore
+    }
+}
+
+pub(crate) struct StartupSyncFlags<'a> {
+    pub(crate) syncing: &'a AtomicBool,
+    pub(crate) store_read_used: &'a AtomicBool,
+}
+
 pub(crate) struct StartupSyncAndRepairOutcome {
     pub(crate) sync_result: SyncResult,
     pub(crate) repaired_account_ids: Vec<String>,
@@ -74,18 +90,19 @@ fn log_startup_finish_result(outcome: &StartupSyncAndRepairOutcome, finish_warni
 /// `finish` runs once the outcome is complete and, when the guard was
 /// acquired, while it is still held.
 ///
-/// `app_handle` is only required when `startup_sync_accounts` is non-empty
-/// (it feeds the `SyncProgressReporter`); callers driving a repair-only
-/// startup pass may omit it.
 pub(crate) async fn run_startup_sync_and_repair(
     db: &Mutex<DbManager>,
-    syncing: &AtomicBool,
+    flags: StartupSyncFlags<'_>,
     app_handle: Option<AppHandle>,
     startup_sync_accounts: Vec<Account>,
     repair_only_accounts: Vec<Account>,
     local_startup_import_warnings: Vec<AccountSyncWarning>,
     finish: impl FnOnce(&mut StartupSyncAndRepairOutcome),
 ) -> Result<StartupSyncAndRepairOutcome, AppError> {
+    let StartupSyncFlags {
+        syncing,
+        store_read_used,
+    } = flags;
     if syncing
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
@@ -159,20 +176,22 @@ pub(crate) async fn run_startup_sync_and_repair(
             warnings: Vec::new(),
         }
     } else {
-        let app_handle =
-            app_handle.expect("app_handle is required when startup_sync_accounts is non-empty");
-        let reporter = SyncProgressReporter::new(
-            app_handle,
-            SyncProgressKind::ManualAll,
-            startup_sync_accounts.len(),
-        );
+        let reporter = app_handle.map(|app_handle| {
+            SyncProgressReporter::new(
+                app_handle,
+                SyncProgressKind::ManualAll,
+                startup_sync_accounts.len(),
+            )
+        });
         // The syncing guard is already held above, so call the guarded body
         // directly rather than `run_sync_for_accounts_with_progress`, which
         // would fail its own CAS against our already-true `syncing` flag.
+        let credentials = startup_credential_policy(store_read_used, &startup_sync_accounts);
         let mut result = run_sync_for_accounts_guarded(
             db,
             startup_sync_accounts,
-            Some(reporter),
+            reporter,
+            credentials,
             SyncTrigger::Startup,
         )
         .await?;
