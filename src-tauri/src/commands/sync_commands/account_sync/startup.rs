@@ -96,9 +96,7 @@ fn log_startup_finish_result(outcome: &StartupSyncAndRepairOutcome, finish_warni
 /// `finish` runs once the outcome is complete and, when the guard was
 /// acquired, while it is still held.
 ///
-/// `app_handle` is only required when `startup_sync_accounts` is non-empty
-/// (it feeds the `SyncProgressReporter`); callers driving a repair-only
-/// startup pass may omit it.
+/// Without `app_handle` the startup sync runs without progress events.
 pub(crate) async fn run_startup_sync_and_repair(
     db: &Mutex<DbManager>,
     flags: StartupSyncFlags<'_>,
@@ -185,13 +183,13 @@ pub(crate) async fn run_startup_sync_and_repair(
             warnings: Vec::new(),
         }
     } else {
-        let app_handle =
-            app_handle.expect("app_handle is required when startup_sync_accounts is non-empty");
-        let reporter = SyncProgressReporter::new(
-            app_handle,
-            SyncProgressKind::ManualAll,
-            startup_sync_accounts.len(),
-        );
+        let reporter = app_handle.map(|app_handle| {
+            SyncProgressReporter::new(
+                app_handle,
+                SyncProgressKind::ManualAll,
+                startup_sync_accounts.len(),
+            )
+        });
         // The syncing guard is already held above, so call the guarded body
         // directly rather than `run_sync_for_accounts_with_progress`, which
         // would fail its own CAS against our already-true `syncing` flag.
@@ -199,7 +197,7 @@ pub(crate) async fn run_startup_sync_and_repair(
         let mut result = run_sync_for_accounts_guarded(
             db,
             startup_sync_accounts,
-            Some(reporter),
+            reporter,
             credentials,
             SyncTrigger::Startup,
         )

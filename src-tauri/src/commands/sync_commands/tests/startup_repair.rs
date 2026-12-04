@@ -836,3 +836,60 @@ async fn startup_repair_only_accounts_stay_background_and_report_needs_authoriza
         .message
         .contains(crate::infra::keyring_store::NEEDS_AUTH));
 }
+
+/// The Cloudflare Access read is the first credential store read of an Interactive attempt, so
+/// stubbing it to fail proves the store path was taken without touching the real Keychain.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn startup_sync_reads_the_credential_store_once_then_stays_background() {
+    use crate::infra::keyring_store::cloudflare_access::{
+        test_support::SyncAccessGuard, AccessStoreError,
+    };
+    use crate::infra::keyring_store::session_cache::invalidate;
+    use crate::infra::keyring_store::{uses_dev_credential_store, NEEDS_AUTH};
+
+    assert!(
+        !uses_dev_credential_store(),
+        "needs the Keychain lease path"
+    );
+    let account =
+        test_sync_command_account("startup-store-read-once", ProviderKind::FreshRss, true);
+    invalidate(account.id.as_ref()).unwrap();
+    let _store_read = SyncAccessGuard::new(account.id.as_ref(), Err(AccessStoreError::Unavailable));
+    let db = Mutex::new(DbManager::new_in_memory().unwrap());
+    let syncing = AtomicBool::new(false);
+    let used = AtomicBool::new(false);
+
+    let mut failure_messages = Vec::new();
+    for _ in 0..2 {
+        let outcome = run_startup_sync_and_repair(
+            &db,
+            StartupSyncFlags {
+                syncing: &syncing,
+                store_read_used: &used,
+            },
+            None,
+            vec![account.clone()],
+            Vec::new(),
+            Vec::new(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+        assert_eq!(outcome.sync_result.failed.len(), 1);
+        failure_messages.push(outcome.sync_result.failed[0].message.clone());
+    }
+
+    assert!(used.load(Ordering::SeqCst));
+    assert!(
+        failure_messages[0].contains("OS keyring is unavailable")
+            && !failure_messages[0].contains(NEEDS_AUTH),
+        "the first startup sync should have tried the credential store: {}",
+        failure_messages[0]
+    );
+    assert!(
+        failure_messages[1].contains(NEEDS_AUTH),
+        "later startup syncs stay Background: {}",
+        failure_messages[1]
+    );
+}
