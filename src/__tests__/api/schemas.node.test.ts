@@ -125,6 +125,10 @@ const RUST_ARTICLE_COMMAND_MODULE_FILES = [
 const RUST_FEED_COMMAND_MODULE_FILES = [
   "mod.rs",
   "folders.rs",
+  "folders/create.rs",
+  "folders/rename.rs",
+  "folders/reorder.rs",
+  "folders/update_feed.rs",
   "feed_mutations.rs",
   "feed_add.rs",
   "tests/mod.rs",
