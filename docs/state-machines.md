@@ -294,7 +294,7 @@ owner: project-maintainers
 - 場所: `hooks/use-data-settings-controller.ts:180-456`、状態 `hooks/reducer.ts:16,24-35,57-74`
 - 符号化: reducer だが段階 enum なし。5つの独立 boolean（`backingUp/exportingSettingsProfile/importingSettingsProfile/vacuuming/openingLogDir`）＋ `actionFailures: Record<操作,string|null>`。相互排他は各ハンドラ冒頭 guard と view 側の合成条件で、ハンドラごとに条件が微妙に違う。DB サイズだけ明示 union `"loading"|"ready"|"error"`。
 - 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはファイル選択即実行で確認なし。
-- DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。復元後の整合処理 `reconcileDatabaseRestoreFrontendState` は本番コードからの呼び出し元がなくテストからのみ使われる未配線部品。
+- DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。
 
 ### 5.5 ドラッグ（feed／folder）— 同型マシンの二重実装＋状態の三層化
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPreferredAccountId, resolveRestoredAccountSelection } from "@/lib/account/account-selection";
+import { getPreferredAccountId } from "@/lib/account/account-selection";
 
 const accounts = [{ id: "acc-disabled", disabled: true }, { id: "acc-1" }, { id: "acc-2" }];
 
@@ -21,31 +21,5 @@ describe("account selection", () => {
     ).toBe("acc-active");
 
     expect(getPreferredAccountId([{ id: "acc-existing" }], "acc-existing")).toBe("acc-existing");
-  });
-
-  it("repairs restored selection when the selected account is disabled", () => {
-    expect(
-      resolveRestoredAccountSelection({
-        accounts,
-        selectedAccountId: "acc-disabled",
-        savedAccountId: "acc-2",
-      }),
-    ).toEqual({
-      accountId: "acc-2",
-      preferenceAccountId: "acc-2",
-    });
-  });
-
-  it("clears restored selection when no selectable accounts remain", () => {
-    expect(
-      resolveRestoredAccountSelection({
-        accounts: [{ id: "acc-disabled", disabled: true }],
-        selectedAccountId: "acc-disabled",
-        savedAccountId: "acc-disabled",
-      }),
-    ).toEqual({
-      accountId: null,
-      preferenceAccountId: "",
-    });
   });
 });
