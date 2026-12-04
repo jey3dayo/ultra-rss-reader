@@ -26,7 +26,7 @@ use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateSco
 
 use super::account_sync::{
     run_full_sync_with_progress, run_local_account_startup_import_supplement,
-    run_startup_sync_and_repair, run_sync_for_accounts_with_mode,
+    run_startup_sync_and_repair, run_sync_for_accounts_with_mode, StartupSyncFlags,
 };
 use super::failure_log::SyncTrigger;
 use super::finish_plan::{plan_finish, FinishInput, SyncEntry};
@@ -250,7 +250,10 @@ pub async fn trigger_startup_sync(
 
     let outcome = run_startup_sync_and_repair(
         &state.db,
-        &state.syncing,
+        StartupSyncFlags {
+            syncing: &state.syncing,
+            store_read_used: &state.startup_store_read_used,
+        },
         Some(app_handle.clone()),
         startup_sync_accounts.clone(),
         repair_only_accounts.clone(),

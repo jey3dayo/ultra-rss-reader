@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::sync_commands::account_sync::StartupSyncFlags;
 
 #[tokio::test]
 async fn second_sync_skips_when_flag_already_set() {
@@ -488,7 +489,10 @@ async fn startup_finish_step_runs_while_the_syncing_guard_is_held() {
 
     run_startup_sync_and_repair(
         &db,
-        &syncing,
+        StartupSyncFlags {
+            syncing: &syncing,
+            store_read_used: &AtomicBool::new(false),
+        },
         None,
         Vec::new(),
         Vec::new(),
