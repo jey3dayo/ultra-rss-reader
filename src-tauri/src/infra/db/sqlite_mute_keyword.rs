@@ -1,11 +1,12 @@
 use chrono::Utc;
 use rusqlite::{params, Connection, ErrorCode};
 
+#[cfg(test)]
 use crate::domain::article::Article;
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::mute_keyword::{MuteKeyword, MuteKeywordScope};
+#[cfg(test)]
 use crate::infra::sanitizer;
-use crate::repository::article::Pagination;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 
 pub struct SqliteMuteKeywordRepository<'a> {
@@ -50,6 +51,7 @@ fn is_unique_constraint_error(error: &rusqlite::Error) -> bool {
 // Mute keyword matching is intentionally ASCII-case-insensitive only.
 // It does not perform Unicode case folding or width normalization because the
 // SQL matcher relies on SQLite lower(), which has the same ASCII-only contract.
+#[cfg(test)]
 fn matches_mute_keyword(article: &Article, rule: &MuteKeyword) -> bool {
     let normalized_keyword = normalize_ascii(&rule.keyword);
     if normalized_keyword.is_empty() {
@@ -130,28 +132,6 @@ pub fn build_mute_keyword_exclusion_clause(title_expr: &str, body_expr: &str) ->
         "NOT {}",
         build_mute_keyword_match_clause(title_expr, body_expr)
     )
-}
-
-pub fn filter_articles_by_mute_keywords(
-    conn: &Connection,
-    articles: Vec<Article>,
-    pagination: &Pagination,
-) -> DomainResult<Vec<Article>> {
-    let rules = SqliteMuteKeywordRepository::new(conn).find_all()?;
-    if rules.is_empty() {
-        let start = pagination.offset.min(articles.len());
-        let end = (start + pagination.limit).min(articles.len());
-        return Ok(articles[start..end].to_vec());
-    }
-
-    let filtered = articles
-        .into_iter()
-        .filter(|article| !rules.iter().any(|rule| matches_mute_keyword(article, rule)))
-        .collect::<Vec<_>>();
-
-    let start = pagination.offset.min(filtered.len());
-    let end = (start + pagination.limit).min(filtered.len());
-    Ok(filtered[start..end].to_vec())
 }
 
 impl MuteKeywordRepository for SqliteMuteKeywordRepository<'_> {
