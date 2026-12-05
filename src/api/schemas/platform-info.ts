@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { DEFAULT_PLATFORM_INFO, PLATFORM_KINDS, type PlatformInfoShape, type PlatformKind } from "@/constants/platform";
+import * as s from "@/schemas/validation";
 
 export type PlatformInfo = PlatformInfoShape;
 

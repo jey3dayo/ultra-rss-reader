@@ -5,15 +5,15 @@ const isNonArrayObject = (input: unknown): boolean =>
 
 type ObjectInput<TEntries extends v.ObjectEntries> = v.InferInput<v.ObjectSchema<TEntries, undefined>>;
 
-type GuardedObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
+export type GuardedObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
   readonly [v.CustomSchema<ObjectInput<TEntries>, undefined>, v.ObjectSchema<TEntries, undefined>]
 >;
 
-type GuardedStrictObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
+export type GuardedStrictObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
   readonly [v.CustomSchema<ObjectInput<TEntries>, undefined>, v.StrictObjectSchema<TEntries, undefined>]
 >;
 
-type GuardedLooseObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
+export type GuardedLooseObjectSchema<TEntries extends v.ObjectEntries> = v.SchemaWithPipe<
   readonly [v.CustomSchema<ObjectInput<TEntries>, undefined>, v.LooseObjectSchema<TEntries, undefined>]
 >;
 
@@ -25,7 +25,10 @@ type RecordInput<TKey extends RecordKeySchema, TValue extends RecordValueSchema>
 >;
 
 type GuardedRecordSchema<TKey extends RecordKeySchema, TValue extends RecordValueSchema> = v.SchemaWithPipe<
-  readonly [v.CustomSchema<RecordInput<TKey, TValue>, undefined>, v.RecordSchema<TKey, TValue, undefined>]
+  readonly [
+    v.CustomSchema<RecordInput<TKey, TValue>, v.ErrorMessage<v.CustomIssue> | undefined>,
+    v.RecordSchema<TKey, TValue, undefined>,
+  ]
 >;
 
 export function object<const TEntries extends v.ObjectEntries>(entries: TEntries): GuardedObjectSchema<TEntries> {
@@ -47,6 +50,7 @@ export function looseObject<const TEntries extends v.ObjectEntries>(
 export function record<const TKey extends RecordKeySchema, const TValue extends RecordValueSchema>(
   key: TKey,
   value: TValue,
+  message?: string,
 ): GuardedRecordSchema<TKey, TValue> {
-  return v.pipe(v.custom<RecordInput<TKey, TValue>>(isNonArrayObject), v.record(key, value));
+  return v.pipe(v.custom<RecordInput<TKey, TValue>>(isNonArrayObject, message), v.record(key, value));
 }

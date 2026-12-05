@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { unwrapObjectSchema, unwrapStrictObjectSchema } from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import {
   accountNameSchema,
   nonBlankTrimmedIdSchema,

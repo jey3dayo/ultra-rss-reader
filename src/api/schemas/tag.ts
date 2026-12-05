@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import { NonnegativeIntegerSchema } from "./common";
 
 const nonBlankTrimmedStringSchema = v.pipe(v.string(), v.trim(), v.minLength(1));

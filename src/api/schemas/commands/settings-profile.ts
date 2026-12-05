@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import { textEncoder } from "./shared";
 
 // Must stay aligned with SETTINGS_PROFILE_IMPORT_MAX_BYTES in src-tauri/src/commands/settings_profile_commands/mod.rs.

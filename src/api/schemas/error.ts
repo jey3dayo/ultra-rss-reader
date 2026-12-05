@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { unwrapStrictObjectSchema } from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 
 export const APP_ERROR_MESSAGE_MAX_CHARS = 2048;
 

@@ -1,5 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import { unwrapStrictObjectSchema } from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import { IsoDateTimeStringSchema } from "./common";
 
 const nonnegativeIntegerSchema = v.pipe(v.number(), v.integer(), v.minValue(0), v.finite());
@@ -27,51 +28,51 @@ const AccountSyncErrorSchema = s.strictObject({
  * Rust enum and asserts en/ja locale keys exist for each.
  */
 export const AccountSyncWarningDetailSchema = v.variant("type", [
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("pending_mutation_retry"), mutation: mutationLabelSchema }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("dropped_pending_mutation"), mutation: mutationLabelSchema }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("deleted_greader_folders"), count: nonnegativeIntegerSchema }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("feed_skipped_entries"),
       feed_title: feedTitleSchema,
       count: nonnegativeIntegerSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("feed_articles_vanished"),
       feed_title: feedTitleSchema,
       count_before: nonnegativeIntegerSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("account_skipped_entries"),
       account_name: accountNameSchema,
       count: nonnegativeIntegerSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("local_feed_sync_failed"),
       feed_title: feedTitleSchema,
       message: nonBlankTrimmedStringSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("local_account_sync_operation_failed"),
       operation: nonBlankTrimmedStringSchema,
       message: nonBlankTrimmedStringSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("local_import_result"),
       conflicted: nonnegativeIntegerSchema,
@@ -79,26 +80,26 @@ export const AccountSyncWarningDetailSchema = v.variant("type", [
       rejected_operations: nonnegativeIntegerSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("startup_repair_marker_failed"), message: nonBlankTrimmedStringSchema }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("scheduler_load_failed"), message: nonBlankTrimmedStringSchema }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("backoff_persist_failed"),
       account_name: accountNameSchema,
       message: nonBlankTrimmedStringSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("credential_access_required"),
       account_name: accountNameSchema,
     }),
   ),
-  s.unwrapStrictObjectSchema(
+  unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("background_sync_retry_scheduled"),
       account_name: accountNameSchema,

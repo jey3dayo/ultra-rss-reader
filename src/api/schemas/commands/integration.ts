@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { isKnownPreferenceKey, isShortcutPreferenceKey, isValidPreferenceValue } from "@/schemas/preference-values";
+import * as s from "@/schemas/validation";
 import {
   controlCharPattern,
   countGraphemes,

@@ -1,5 +1,4 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import {
   isReservedUnknownPreferenceKey,
   isRetiredBackendPassthroughPreferenceKey,
@@ -7,6 +6,7 @@ import {
   preferenceKeyMaxLength,
   preferenceValueMaxUtf8Bytes,
 } from "@/schemas/preference-values";
+import * as s from "@/schemas/validation";
 
 const textEncoder = new TextEncoder();
 

@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import { MuteKeywordScopeSchema } from "../mute-keyword";
 import { nonBlankTrimmedIdSchema, nonBlankTrimmedStringSchema } from "./shared";
 
