@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 
 const nonBlankStringSchema = v.pipe(
   v.string(),

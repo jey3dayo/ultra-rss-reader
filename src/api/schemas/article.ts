@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { normalizeArticleRemoteImageUrl } from "@/lib/articles/article-view";
+import * as s from "@/schemas/validation";
 import { IsoDateTimeStringSchema } from "./common";
 
 const nullableNonBlankStringSchema = v.nullable(v.pipe(v.string(), v.trim(), v.minLength(1)));

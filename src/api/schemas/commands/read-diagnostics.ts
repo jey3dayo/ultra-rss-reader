@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
 import { unwrapObjectSchema } from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 
 // Schemas for the local-only read-state diagnostics IPC boundary (see
 // tmp/read-state/design-contract.md). Every field is a bounded enum, a small bounded number, or

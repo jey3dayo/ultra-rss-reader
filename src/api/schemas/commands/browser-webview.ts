@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import * as s from "@/api/schemas/validation";
+import * as s from "@/schemas/validation";
 import { BROWSER_WEBVIEW_BOUNDS_MAX_VALUE } from "./shared";
 import { automaticRequestUrlSchema, parseHttpUrl, webPreviewUrlSchema } from "./url";
 
