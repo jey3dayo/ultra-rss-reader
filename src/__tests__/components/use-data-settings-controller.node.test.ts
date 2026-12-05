@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { createDeferred } from "@tests/helpers/deferred";
 import { parse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SETTINGS_PROFILE_IMPORT_MAX_BYTES } from "@/api/schemas/commands/settings-profile";
@@ -1206,5 +1207,239 @@ describe("useDataSettingsController action failures", () => {
     expect(result.current.actionFailures.importProfile).toBe(expected);
     expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ message: expected, severity: "error" }));
     expect(importSettingsProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDataSettingsController stale results and overlapping actions", () => {
+  type DatabaseInfoResult = Awaited<ReturnType<typeof getDatabaseInfo>>;
+  type VacuumResult = Awaited<ReturnType<typeof vacuumDatabase>>;
+  type BackupResult = Awaited<ReturnType<typeof backupDatabase>>;
+  type ProfileImportResult = Awaited<ReturnType<typeof importSettingsProfile>>;
+
+  const infoResult = (size: number) =>
+    Result.succeed({
+      db_size_bytes: size,
+      wal_size_bytes: 0,
+      shm_size_bytes: 0,
+      total_size_bytes: size,
+    });
+  const emptyProfileImport = Result.succeed({
+    accounts_created: 0,
+    accounts_updated: 0,
+    preferences_imported: 0,
+    preferences_skipped: 0,
+    tags_created: 0,
+    tags_updated: 0,
+    mute_keywords_created: 0,
+    mute_keywords_skipped: 0,
+  });
+  const profileFile = () => new File(['{"version":1}'], "profile.json");
+
+  const renderController = (options: { reactStrictMode?: boolean } = {}) => {
+    const showToast = vi.fn();
+    const rendered = renderHook(
+      () =>
+        useDataSettingsController({
+          t: ((key: string) => key) as never,
+          showToast,
+        }),
+      options,
+    );
+    return { ...rendered, showToast };
+  };
+
+  const renderReadyController = async () => {
+    const rendered = renderController();
+    await waitFor(() => {
+      expect(rendered.result.current.databaseSizeStatus).toBe("ready");
+    });
+    return rendered;
+  };
+
+  const openProfileImportConfirm = async (controller: ReturnType<typeof useDataSettingsController>) => {
+    await act(async () => {
+      await controller.handleImportSettingsProfileFile(profileFile());
+    });
+  };
+
+  const confirmProfileImport = async () => {
+    await act(async () => {
+      void useUiStore.getState().confirmDialog.onConfirm?.();
+    });
+  };
+
+  it("ignores a database size response that a newer refresh has already superseded", async () => {
+    const staleInfo = createDeferred<DatabaseInfoResult>();
+    const refreshedInfo = createDeferred<DatabaseInfoResult>();
+    vi.mocked(getDatabaseInfo).mockReturnValueOnce(staleInfo.promise).mockReturnValueOnce(refreshedInfo.promise);
+    const { result } = renderController();
+
+    await openProfileImportConfirm(result.current);
+    await confirmProfileImport();
+
+    await act(async () => {
+      refreshedInfo.resolve(infoResult(2048));
+    });
+    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
+
+    await act(async () => {
+      staleInfo.resolve(infoResult(1024));
+    });
+    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
+  });
+
+  it("keeps the newest database size when a strict-mode remount requests it again", async () => {
+    const firstMountInfo = createDeferred<DatabaseInfoResult>();
+    const remountInfo = createDeferred<DatabaseInfoResult>();
+    vi.mocked(getDatabaseInfo).mockReturnValueOnce(firstMountInfo.promise).mockReturnValueOnce(remountInfo.promise);
+    const { result } = renderController({ reactStrictMode: true });
+
+    await act(async () => {
+      remountInfo.resolve(infoResult(2048));
+    });
+    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
+
+    await act(async () => {
+      firstMountInfo.resolve(infoResult(1024));
+    });
+    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
+  });
+
+  it("shows no vacuum result toast when the panel unmounts while vacuum is running", async () => {
+    const vacuumResult = createDeferred<VacuumResult>();
+    vi.mocked(vacuumDatabase).mockReturnValueOnce(vacuumResult.promise);
+    const { result, showToast, unmount } = await renderReadyController();
+
+    await act(async () => {
+      void result.current.handleVacuum();
+    });
+    unmount();
+
+    await act(async () => {
+      vacuumResult.resolve(infoResult(512));
+    });
+
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the database size after importing a confirmed settings profile", async () => {
+    vi.mocked(getDatabaseInfo).mockResolvedValueOnce(infoResult(1024)).mockResolvedValueOnce(infoResult(2048));
+    const { result } = await renderReadyController();
+    expect(result.current.databaseSizeValue).toBe("1.0 KiB");
+
+    await openProfileImportConfirm(result.current);
+    await confirmProfileImport();
+
+    await waitFor(() => {
+      expect(result.current.databaseSizeValue).toBe("2.0 KiB");
+    });
+  });
+
+  it("stops the settings profile import when the panel unmounts while the file is being read", async () => {
+    const fileRead = createDeferred<string>();
+    const file = profileFile();
+    vi.spyOn(file, "text").mockReturnValue(fileRead.promise);
+    const { result, showToast, unmount } = await renderReadyController();
+
+    let importing = Promise.resolve();
+    await act(async () => {
+      importing = result.current.handleImportSettingsProfileFile(file);
+    });
+    unmount();
+
+    await act(async () => {
+      fileRead.resolve('{"version":1}');
+      await importing;
+    });
+
+    expect(previewSettingsProfileImport).not.toHaveBeenCalled();
+    expect(importSettingsProfile).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("ignores a vacuum result that a newer database size refresh has superseded", async () => {
+    const profileImport = createDeferred<ProfileImportResult>();
+    const vacuumResult = createDeferred<VacuumResult>();
+    vi.mocked(getDatabaseInfo).mockResolvedValueOnce(infoResult(1024)).mockResolvedValueOnce(infoResult(4096));
+    vi.mocked(importSettingsProfile).mockReturnValueOnce(profileImport.promise);
+    vi.mocked(vacuumDatabase).mockReturnValueOnce(vacuumResult.promise);
+    const { result, showToast } = await renderReadyController();
+
+    await openProfileImportConfirm(result.current);
+    await confirmProfileImport();
+    await act(async () => {
+      void result.current.handleVacuum();
+    });
+    await act(async () => {
+      profileImport.resolve(emptyProfileImport);
+    });
+    expect(result.current.databaseSizeValue).toBe("4.0 KiB");
+
+    await act(async () => {
+      vacuumResult.resolve(infoResult(512));
+    });
+
+    expect(result.current.databaseSizeValue).toBe("4.0 KiB");
+    expect(showToast).not.toHaveBeenCalledWith("data.vacuum_success");
+  });
+
+  it("does not start vacuum while a database backup is running", async () => {
+    const backup = createDeferred<BackupResult>();
+    vi.mocked(backupDatabase).mockReturnValueOnce(backup.promise);
+    const { result } = await renderReadyController();
+
+    await act(async () => {
+      void result.current.handleBackupDatabase();
+    });
+    expect(result.current.backingUp).toBe(true);
+
+    await act(async () => {
+      await result.current.handleVacuum();
+    });
+    expect(vacuumDatabase).not.toHaveBeenCalled();
+
+    await act(async () => {
+      backup.resolve(Result.succeed(null));
+    });
+  });
+
+  it("does not start a database backup while a settings profile import is running", async () => {
+    const preview = createDeferred<ProfileImportResult>();
+    vi.mocked(previewSettingsProfileImport).mockReturnValueOnce(preview.promise);
+    const { result } = await renderReadyController();
+
+    await act(async () => {
+      void result.current.handleImportSettingsProfileFile(profileFile());
+    });
+    expect(result.current.importingSettingsProfile).toBe(true);
+
+    await act(async () => {
+      await result.current.handleBackupDatabase();
+    });
+    expect(backupDatabase).not.toHaveBeenCalled();
+
+    await act(async () => {
+      preview.resolve(emptyProfileImport);
+    });
+  });
+
+  it("does not open the log directory while a database backup is running", async () => {
+    const backup = createDeferred<BackupResult>();
+    vi.mocked(backupDatabase).mockReturnValueOnce(backup.promise);
+    const { result } = await renderReadyController();
+
+    await act(async () => {
+      void result.current.handleBackupDatabase();
+    });
+    expect(result.current.backingUp).toBe(true);
+
+    await act(async () => {
+      await result.current.handleOpenLogDir();
+    });
+    expect(openLogDir).not.toHaveBeenCalled();
+
+    await act(async () => {
+      backup.resolve(Result.succeed(null));
+    });
   });
 });
