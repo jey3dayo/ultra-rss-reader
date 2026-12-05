@@ -1,18 +1,19 @@
 import { isDevScenarioId } from "@/dev/scenario-ids";
+import { runOpenFeedFirstArticleScenario, runOpenUnreadShowcaseArticleScenario } from "@/dev/scenarios/feed-scenarios";
 import {
-  runOpenFeedFirstArticleScenario,
-  runOpenFeedFirstArticleWebPreviewScenario,
-  runOpenTagViewScenario,
-  runOpenUnreadShowcaseArticleScenario,
-  runOpenWebPreviewUrlScenario,
   runShowAccountCredentialWaitScenario,
   runShowAccountSyncFailureScenario,
   runShowFeedSyncFailureScenario,
   runShowUpdaterFailedScenario,
   runShowUpdaterReadyScenario,
-} from "@/dev/scenarios/helpers";
+} from "@/dev/scenarios/status-scenarios";
+import { runOpenTagViewScenario } from "@/dev/scenarios/tag-scenarios";
 import type { DevScenarioContext } from "@/dev/scenarios/types";
 import { DEV_SCENARIO_ID, DEV_SCENARIO_IDS, type DevScenario, type DevScenarioId } from "@/dev/scenarios/types";
+import {
+  runOpenFeedFirstArticleWebPreviewScenario,
+  runOpenWebPreviewUrlScenario,
+} from "@/dev/scenarios/web-preview-scenarios";
 import { resolveDevWebPreviewGeometryUrl } from "@/dev/web-preview-geometry";
 import type { AppAction } from "@/lib/app-actions";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
