@@ -2,110 +2,37 @@ import {
   getDefaultShortcutPreferenceValue,
   isLockedShortcutPreferenceKey,
   isShortcutPreferenceKey,
-  type KeyboardShortcutPrefs,
   type ShortcutPreferenceKey,
   shortcutDefaults,
 } from "@/lib/keyboard/keyboard-shortcuts";
 import { getEditDistanceWithinLimit } from "@/lib/settings/preference-key-edit-distance";
-import type {
-  AfterReadingPreference,
-  DebugAgentationVisibilityPreference,
-  FontSizePreference,
-  FontStylePreference,
-  LanguagePreference,
-  SidebarDensityPreference,
-  SortSubscriptions,
-  StartupFolderExpansionPreference,
-  Theme,
-  UnreadBadgePreference,
-} from "@/lib/settings/preference-value-options";
+import { type LanguagePreference, type Theme, themePreferenceValues } from "@/lib/settings/preference-value-options";
 import {
-  afterReadingPreferenceValues,
-  booleanStringPreferenceValues,
-  debugAgentationVisibilityPreferenceValues,
-  fontSizePreferenceValues,
-  fontStylePreferenceValues,
-  groupByPreferenceValues,
-  imagePreviewsPreferenceValues,
-  languagePreferenceValues,
-  layoutPreferenceValues,
-  listSelectionStylePreferenceValues,
-  openLinksPreferenceValues,
-  sidebarDensityPreferenceValues,
-  sortOrderPreferenceValues,
-  sortSubscriptionsPreferenceValues,
-  startupFolderExpansionPreferenceValues,
-  themePreferenceValues,
-  unreadBadgePreferenceValues,
-} from "@/lib/settings/preference-value-options";
+  hasControlCharacter,
+  isUtf8ByteLimitedString,
+  parseKnownPreferenceValue,
+  resolveLegacyPreferenceValue,
+  textEncoder,
+} from "@/lib/settings/preference-value-parsing";
+import type {
+  KnownPreferenceKey,
+  PreferenceRecord,
+  PreferenceValue,
+  PreferenceValueMap,
+} from "@/lib/settings/preference-value-types";
 
 export { isShortcutPreferenceKey } from "@/lib/keyboard/keyboard-shortcuts";
 export * from "@/lib/settings/preference-value-options";
+export { preferenceValueMaxUtf8Bytes } from "@/lib/settings/preference-value-parsing";
+export type {
+  KnownPreferenceKey,
+  PreferenceRecord,
+  PreferenceWritableKey,
+} from "@/lib/settings/preference-value-types";
 
 export const preferenceKeyMaxLength = 128;
-export const preferenceValueMaxUtf8Bytes = 1024;
 const reservedUnknownPreferenceKeyPrefixes = ["shortcut_"] as const;
-const textEncoder = new TextEncoder();
 const objectHasOwnProperty = Object.prototype.hasOwnProperty;
-
-type PreferenceValueMap = {
-  language: LanguagePreference;
-  unread_badge: UnreadBadgePreference;
-  open_links: (typeof openLinksPreferenceValues)[number];
-  open_links_background: (typeof booleanStringPreferenceValues)[number];
-  sort_unread: (typeof sortOrderPreferenceValues)[number];
-  group_by: (typeof groupByPreferenceValues)[number];
-  cmd_click_browser: (typeof booleanStringPreferenceValues)[number];
-  ask_before_mark_all: (typeof booleanStringPreferenceValues)[number];
-  list_selection_style: (typeof listSelectionStylePreferenceValues)[number];
-  sidebar_density: SidebarDensityPreference;
-  layout: (typeof layoutPreferenceValues)[number];
-  theme: Theme;
-  opaque_sidebars: (typeof booleanStringPreferenceValues)[number];
-  grayscale_favicons: (typeof booleanStringPreferenceValues)[number];
-  font_style: FontStylePreference;
-  font_size: FontSizePreference;
-  show_starred_count: (typeof booleanStringPreferenceValues)[number];
-  show_unread_count: (typeof booleanStringPreferenceValues)[number];
-  show_sidebar_unread: (typeof booleanStringPreferenceValues)[number];
-  show_sidebar_starred: (typeof booleanStringPreferenceValues)[number];
-  show_sidebar_recent_articles: (typeof booleanStringPreferenceValues)[number];
-  show_sidebar_tags: (typeof booleanStringPreferenceValues)[number];
-  startup_folder_expansion: StartupFolderExpansionPreference;
-  image_previews: (typeof imagePreviewsPreferenceValues)[number];
-  display_favicons: (typeof booleanStringPreferenceValues)[number];
-  text_preview: (typeof booleanStringPreferenceValues)[number];
-  dim_archived: (typeof booleanStringPreferenceValues)[number];
-  reader_mode_default: (typeof booleanStringPreferenceValues)[number];
-  web_preview_mode_default: (typeof booleanStringPreferenceValues)[number];
-  web_preview_keep_focus: (typeof booleanStringPreferenceValues)[number];
-  window_always_on_top: (typeof booleanStringPreferenceValues)[number];
-  reading_sort: (typeof sortOrderPreferenceValues)[number];
-  after_reading: AfterReadingPreference;
-  scroll_to_top_on_change: (typeof booleanStringPreferenceValues)[number];
-  open_first_article_on_feed_selection: (typeof booleanStringPreferenceValues)[number];
-  recent_articles_history_enabled: (typeof booleanStringPreferenceValues)[number];
-  sort_subscriptions: SortSubscriptions;
-  developer_mode: (typeof booleanStringPreferenceValues)[number];
-  action_copy_link: (typeof booleanStringPreferenceValues)[number];
-  action_open_browser: (typeof booleanStringPreferenceValues)[number];
-  debug_browser_hud: (typeof booleanStringPreferenceValues)[number];
-  debug_web_preview_url: string;
-  debug_agentation_visibility: DebugAgentationVisibilityPreference;
-  mute_auto_mark_read: (typeof booleanStringPreferenceValues)[number];
-};
-
-export type KnownPreferenceKey = keyof PreferenceValueMap;
-export type PreferenceWritableKey = KnownPreferenceKey | ShortcutPreferenceKey | "selected_account_id";
-type KnownPreferenceRecord = Partial<{
-  [K in KnownPreferenceKey]: string;
-}>;
-type ShortcutPreferenceRecord = KeyboardShortcutPrefs;
-type BackendPassthroughPreferenceRecord = {
-  [K in string]: string;
-};
-export type PreferenceRecord = KnownPreferenceRecord & ShortcutPreferenceRecord & BackendPassthroughPreferenceRecord;
-type PreferenceValue<K extends KnownPreferenceKey> = PreferenceValueMap[K];
 
 export const backendOwnedPreferenceKeys = ["selected_account_id", "startup_remote_state_repair_v1"] as const;
 const retiredBackendPassthroughPreferenceKeys = [] as const;
@@ -181,27 +108,6 @@ function isVisiblePreferenceDefaultKey(key: string): key is VisiblePreferenceDef
 
 function resolveVisiblePreferenceDefault(key: string): string | undefined {
   return isVisiblePreferenceDefaultKey(key) ? preferenceDefaults[key] : undefined;
-}
-
-const legacyAfterReadingValueMap: Record<string, AfterReadingPreference> = {
-  mark_as_read: "immediately",
-  do_nothing: "never",
-  archive: "never",
-};
-
-// Removed font styles stay valid in saved data and load as the default sans stack.
-const legacyFontStyleValueMap: Record<string, FontStylePreference> = {
-  serif: "sans_serif",
-};
-
-function resolveLegacyPreferenceValue(key: string, value: string): string {
-  if (key === "after_reading" && objectHasOwnProperty.call(legacyAfterReadingValueMap, value)) {
-    return legacyAfterReadingValueMap[value];
-  }
-  if (key === "font_style" && objectHasOwnProperty.call(legacyFontStyleValueMap, value)) {
-    return legacyFontStyleValueMap[value];
-  }
-  return value;
 }
 
 const corePreferenceDefaults = {
@@ -320,85 +226,6 @@ export const preferenceDefaults: PreferenceDefaultsRecord = {
   ...buildVisibleCorePreferenceDefaults(),
   ...shortcutDefaults,
 };
-
-function hasControlCharacter(value: string): boolean {
-  return Array.from(value).some((character) => {
-    const codePoint = character.codePointAt(0);
-    return codePoint !== undefined && ((codePoint >= 0 && codePoint <= 31) || (codePoint >= 127 && codePoint <= 159));
-  });
-}
-
-function isUtf8ByteLimitedString(value: string, maxBytes: number): boolean {
-  return !hasControlCharacter(value) && textEncoder.encode(value).length <= maxBytes;
-}
-
-type PicklistPreferenceKey = Exclude<KnownPreferenceKey, "debug_web_preview_url" | "debug_agentation_visibility">;
-
-const picklistPreferenceValues: Record<PicklistPreferenceKey, readonly string[]> = {
-  language: languagePreferenceValues,
-  unread_badge: unreadBadgePreferenceValues,
-  open_links: openLinksPreferenceValues,
-  open_links_background: booleanStringPreferenceValues,
-  sort_unread: sortOrderPreferenceValues,
-  group_by: groupByPreferenceValues,
-  cmd_click_browser: booleanStringPreferenceValues,
-  ask_before_mark_all: booleanStringPreferenceValues,
-  list_selection_style: listSelectionStylePreferenceValues,
-  sidebar_density: sidebarDensityPreferenceValues,
-  layout: layoutPreferenceValues,
-  theme: themePreferenceValues,
-  opaque_sidebars: booleanStringPreferenceValues,
-  grayscale_favicons: booleanStringPreferenceValues,
-  font_style: fontStylePreferenceValues,
-  font_size: fontSizePreferenceValues,
-  show_starred_count: booleanStringPreferenceValues,
-  show_unread_count: booleanStringPreferenceValues,
-  show_sidebar_unread: booleanStringPreferenceValues,
-  show_sidebar_starred: booleanStringPreferenceValues,
-  show_sidebar_recent_articles: booleanStringPreferenceValues,
-  show_sidebar_tags: booleanStringPreferenceValues,
-  startup_folder_expansion: startupFolderExpansionPreferenceValues,
-  image_previews: imagePreviewsPreferenceValues,
-  display_favicons: booleanStringPreferenceValues,
-  text_preview: booleanStringPreferenceValues,
-  dim_archived: booleanStringPreferenceValues,
-  reader_mode_default: booleanStringPreferenceValues,
-  web_preview_mode_default: booleanStringPreferenceValues,
-  web_preview_keep_focus: booleanStringPreferenceValues,
-  window_always_on_top: booleanStringPreferenceValues,
-  reading_sort: sortOrderPreferenceValues,
-  after_reading: afterReadingPreferenceValues,
-  scroll_to_top_on_change: booleanStringPreferenceValues,
-  open_first_article_on_feed_selection: booleanStringPreferenceValues,
-  recent_articles_history_enabled: booleanStringPreferenceValues,
-  sort_subscriptions: sortSubscriptionsPreferenceValues,
-  developer_mode: booleanStringPreferenceValues,
-  action_copy_link: booleanStringPreferenceValues,
-  action_open_browser: booleanStringPreferenceValues,
-  debug_browser_hud: booleanStringPreferenceValues,
-  mute_auto_mark_read: booleanStringPreferenceValues,
-};
-
-function pickAllowedValue(allowed: readonly string[], value: string): string | null {
-  return allowed.includes(value) ? value : null;
-}
-
-function parseKnownPreferenceValue<K extends KnownPreferenceKey>(key: K, value: string): PreferenceValue<K> | null {
-  if (key === "debug_web_preview_url") {
-    return isUtf8ByteLimitedString(value, preferenceValueMaxUtf8Bytes) ? (value as PreferenceValue<K>) : null;
-  }
-
-  if (key === "debug_agentation_visibility") {
-    if (value === "hide_in_settings") {
-      return "always" as PreferenceValue<K>;
-    }
-    return debugAgentationVisibilityPreferenceValues.includes(value as DebugAgentationVisibilityPreference)
-      ? (value as PreferenceValue<K>)
-      : null;
-  }
-
-  return pickAllowedValue(picklistPreferenceValues[key as PicklistPreferenceKey], value) as PreferenceValue<K> | null;
-}
 
 function normalizeShortcutPreferenceValue(key: ShortcutPreferenceKey, value: string): string {
   if (isLockedShortcutPreferenceKey(key)) {
