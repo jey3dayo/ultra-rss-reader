@@ -108,13 +108,7 @@ pub(super) fn browser_preview_bridge_message_action(
     should_accept_browser_preview_bridge_message(&message, snapshot).then_some(message.action)
 }
 
-// Scheme-navigation bridge actions are discarded at the native layer (see
-// `handle_browser_webview_shortcut_navigation`); the native shortcut handlers intercept those
-// keys before the WebView sees them. The one behavior this script owns is Space-key scrolling.
-#[cfg(any(test, not(windows)))]
-pub fn browser_preview_close_bridge_source(_prefs: &HashMap<String, String>) -> Option<String> {
-    Some(
-        r#"
+const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"
 (() => {
   if (window.__ULTRA_RSS_BROWSER_BRIDGE_INSTALLED__) return;
   Object.defineProperty(window, '__ULTRA_RSS_BROWSER_BRIDGE_INSTALLED__', {
@@ -163,9 +157,14 @@ pub fn browser_preview_close_bridge_source(_prefs: &HashMap<String, String>) -> 
     }
   }, true);
 })();
-"#
-        .to_string(),
-    )
+"#;
+
+// Scheme-navigation bridge actions are discarded at the native layer (see
+// `handle_browser_webview_shortcut_navigation`); the native shortcut handlers intercept those
+// keys before the WebView sees them. The one behavior this script owns is Space-key scrolling.
+#[cfg(any(test, not(windows)))]
+pub fn browser_preview_close_bridge_source(_prefs: &HashMap<String, String>) -> Option<String> {
+    Some(BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT.to_string())
 }
 
 // See the comment above `browser_preview_close_bridge_source`: the bindings/close/mouse
@@ -176,57 +175,5 @@ pub fn browser_preview_close_bridge_source(_prefs: &HashMap<String, String>) -> 
 pub(super) fn browser_preview_script_bridge_source(
     _prefs: &HashMap<String, String>,
 ) -> Option<String> {
-    Some(
-        r#"
-(() => {
-  if (window.__ULTRA_RSS_BROWSER_BRIDGE_INSTALLED__) return;
-  Object.defineProperty(window, '__ULTRA_RSS_BROWSER_BRIDGE_INSTALLED__', {
-    configurable: false,
-    value: true,
-  });
-
-  const isEditableTarget = (target) => {
-    if (!(target instanceof Element)) return false;
-    if (target.closest('[data-disable-global-shortcuts="true"]')) {
-      return true;
-    }
-    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
-      return true;
-    }
-    if (target.isContentEditable) {
-      return true;
-    }
-    return Boolean(target.closest(
-      'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], [role="searchbox"]'
-    ));
-  };
-  const getSpaceScrollDirection = (event) => {
-    if (event.altKey || event.metaKey || event.ctrlKey || event.key !== ' ') {
-      return 0;
-    }
-    return event.shiftKey ? -1 : 1;
-  };
-  const scrollByPageStep = (direction) => {
-    const scrollTarget = document.scrollingElement || document.documentElement || document.body;
-    if (!scrollTarget) {
-      return;
-    }
-    const amount = Math.max(72, Math.round(window.innerHeight * 0.8)) * direction;
-    scrollTarget.scrollBy({ top: amount, behavior: 'auto' });
-  };
-  window.addEventListener('keydown', (event) => {
-    if (isEditableTarget(event.target)) {
-      return;
-    }
-    const spaceScrollDirection = getSpaceScrollDirection(event);
-    if (!event.defaultPrevented && spaceScrollDirection !== 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      scrollByPageStep(spaceScrollDirection);
-    }
-  }, true);
-})();
-"#
-        .to_string(),
-    )
+    Some(BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT.to_string())
 }
