@@ -7,9 +7,9 @@ import {
   listFeeds,
   listTags,
 } from "@/api/tauri-commands";
-import { cancelOpenWebPreviewUrlScenarioReplay } from "@/dev/scenarios/helpers";
 import { getDevScenario } from "@/dev/scenarios/registry";
 import type { DevScenarioContext, DevScenarioId } from "@/dev/scenarios/types";
+import { cancelOpenWebPreviewUrlScenarioReplay } from "@/dev/scenarios/web-preview-scenarios";
 import { executeAction } from "@/lib/actions";
 import { queryClient } from "@/lib/query/query-client";
 import { useUiStore } from "@/stores/ui-store";
