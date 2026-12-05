@@ -1,7 +1,7 @@
 {
   "name": "ultra-rss-reader",
   "private": true,
-  "version": "0.67.53",
+  "version": "0.67.54",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
