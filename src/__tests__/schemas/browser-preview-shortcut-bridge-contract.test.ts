@@ -122,8 +122,13 @@ describe("browser preview shortcut bridge contract", () => {
   it("keeps the Windows injected script free of bindings/close/mouse capture and native snapshot filtering intact", () => {
     const windowsBridgeBlock = extractBlock(
       backendSource,
-      /fn browser_preview_script_bridge_source[\s\S]*?Some\(\s*r#"\n([\s\S]*?)"#\s*\n\s*\.to_string\(\),\s*\)/,
+      /const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"\n([\s\S]*?)"#;/,
       "Windows browser preview script bridge source",
+    );
+    const windowsBridgeFunctionBlock = extractBlock(
+      backendSource,
+      /fn browser_preview_script_bridge_source\([\s\S]*?\) -> Option<String> \{([\s\S]*?)\n\}/,
+      "Windows browser preview script bridge function",
     );
     const nativeMessageHandlerBlock = extractBlock(
       backendSource,
@@ -149,6 +154,7 @@ describe("browser preview shortcut bridge contract", () => {
     // Bindings dispatch via postMessage, and mouse button 3/4 capture, are discarded at the
     // native layer, so keydown capture here must be limited to Space-key page scrolling and
     // the page-forgeable postMessage channel must be gone entirely.
+    expect(windowsBridgeFunctionBlock).toContain("BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT");
     expect(windowsBridgeBlock).not.toContain("postMessage");
     expect(windowsBridgeBlock).not.toContain("bindings");
     expect(windowsBridgeBlock).not.toContain("mousedown");
@@ -222,7 +228,7 @@ describe("browser preview shortcut bridge contract", () => {
   it("keeps the non-Windows injected script free of close/bindings/mouse capture (native monitors own those channels)", () => {
     const closeBridgeBlock = extractBlock(
       backendSource,
-      /pub fn browser_preview_close_bridge_source[\s\S]*?Some\(\s*r#"\n([\s\S]*?)"#\s*\n\s*\.to_string\(\),\s*\)/,
+      /const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"\n([\s\S]*?)"#;/,
       "non-Windows browser preview close bridge source",
     );
 
@@ -247,7 +253,7 @@ describe("browser preview shortcut bridge contract", () => {
   it("keeps bindings dispatch and its scheme-navigation queue out of the non-Windows injected script", () => {
     const closeBridgeBlock = extractBlock(
       backendSource,
-      /pub fn browser_preview_close_bridge_source[\s\S]*?Some\(\s*r#"\n([\s\S]*?)"#\s*\n\s*\.to_string\(\),\s*\)/,
+      /const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"\n([\s\S]*?)"#;/,
       "non-Windows browser preview close bridge source",
     );
     const specs = extractBrowserPreviewShortcutSpecs(backendSource);

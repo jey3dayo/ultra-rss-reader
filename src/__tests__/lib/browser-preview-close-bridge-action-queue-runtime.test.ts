@@ -3,7 +3,8 @@ import browserWebviewBridgeSource from "../../../src-tauri/src/browser_webview/b
 
 /**
  * Extracts the raw `r#"..."#` script body embedded in
- * `pub fn browser_preview_close_bridge_source` and renders it into real,
+ * `BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT` (returned by
+ * `browser_preview_close_bridge_source`) and renders it into real,
  * executable JavaScript so the test can execute the actual generated bridge
  * script at runtime (via `eval`) instead of asserting on string fragments of
  * the Rust source.
@@ -14,9 +15,12 @@ import browserWebviewBridgeSource from "../../../src-tauri/src/browser_webview/b
  */
 function renderCloseBridgeScript(): string {
   const raw = browserWebviewBridgeSource.match(
-    /pub fn browser_preview_close_bridge_source[\s\S]*?Some\(\s*r#"\n([\s\S]*?)"#\s*\n\s*\.to_string\(\),\s*\)/,
+    /const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"\n([\s\S]*?)"#;/,
   )?.[1];
-  if (!raw) {
+  const closeBridgeFunction = browserWebviewBridgeSource.match(
+    /pub fn browser_preview_close_bridge_source\([\s\S]*?\) -> Option<String> \{([\s\S]*?)\n\}/,
+  )?.[1];
+  if (!raw || !closeBridgeFunction?.includes("BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT")) {
     throw new Error("Could not find non-Windows browser preview close bridge source");
   }
 
