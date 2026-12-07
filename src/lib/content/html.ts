@@ -233,7 +233,8 @@ function isSafeReaderContentUrl(url: URL, allowedProtocols: ReadonlySet<string>)
 }
 
 // http: must stay allowed here to match the documented compatibility
-// contract (docs/feed-content-privacy.md:23,756) and the Rust sanitizer's
+// contract (docs/feed-content-privacy.md, "Current Product Decision" and
+// "Article Content Image Loading Policy") and the Rust sanitizer's
 // url_schemes allowlist (src-tauri/src/infra/sanitizer.rs:54), which both
 // permit http: article images/thumbnails.
 const ARTICLE_IMAGE_PROTOCOLS = new Set(["http:", "https:"]);
