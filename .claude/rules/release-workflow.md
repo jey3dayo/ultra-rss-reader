@@ -30,7 +30,6 @@ paths:
 - GitHub Actions の action 参照は `.github/workflows/actions.lock` で固定する
   - `uses:` は完全なバージョンタグか同一リポジトリの `./` 参照にし、lockfile は `mise run actions-lock:generate` で再生成する
   - コミット SHA の直接指定は、その commit を指す tag がない `dtolnay/rust-toolchain` と、lockfile が固定しない別リポジトリの reusable workflow 呼び出しだけに限定する
-  - 例外の正本は `scripts/check-workflow-pins.mjs` の `bareShaActions` であり、`mise run lint:workflow-pins` は表にない SHA や tag 以外の ref をエラーにする
   - `gh-actions-lock` は `dtolnay/rust-toolchain` に対して `sha-as-ref` の警告を出し続けるが、v0.4.0 に抑制フラグがないため想定内として扱う
 - GitHub Actions の更新は手動でバージョンタグを書き換えて行う
   - `pnpm update --include-github-actions` は使わない（`uses:` を SHA へ書き換え、`minimumReleaseAge` も無視するため。pnpm/pnpm#13923）
