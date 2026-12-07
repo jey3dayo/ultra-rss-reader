@@ -114,7 +114,7 @@ inline record at the finding, which is the narrow case the repository-wide rule 
 suppression exempts:
 
 ```ts
-// react-doctor-disable-next-line <full rule id> -- accepted risk (<family>), <path to the classification record>:<line>
+// react-doctor-disable-next-line <full rule id> -- accepted risk (<family>), <path to the classification record>#<anchor>
 ```
 
 Copy the rule id exactly as the scan printed it. Not every rule carries the `react-doctor/`
@@ -129,12 +129,13 @@ no such reference is not permitted: it asserts a judgement without saying who ma
 which is the failure mode the general rule is guarding against. Do not add one for a finding
 that has not been classified yet; classify it first, or leave the gate red and say so.
 
-Those `<record>.md:<line>` pointers are load-bearing and nothing in the record keeps them
-true — inserting a paragraph moves every entry below it, and the disables then name body text.
-`src/__tests__/config/react-doctor-disable-reference-contract.node.test.ts` requires each
-pointer to land on a heading or on a table row naming the referencing file, which is a drift
-guard rather than a proof: a pointer that slips onto a different heading still passes. After
-editing a classification record, re-derive the line numbers rather than trusting a green run.
+Those `<record>.md#<anchor>` pointers name a section, not a line, so editing a record cannot
+silently move them. A warning-classification anchor is registered in
+`scripts/quality/react-doctor-record-anchors.ts` and must resolve to exactly one heading of that
+record; a complexity-record anchor is the function name of the row for the referencing file.
+`src/__tests__/config/react-doctor-disable-reference-contract.node.test.ts` fails when an anchor
+does not resolve, when a registered anchor is cited by no source file, or when a
+`<record>.md:<line>` pointer comes back. Renaming a heading means updating its registry entry.
 
 Inline disables are honoured by the scan, so adding one moves the full-scan counts. The
 constant to re-pin is `reactDoctorBaselines.full`, which is what `runReactDoctor` compares the

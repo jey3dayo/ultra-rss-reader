@@ -162,21 +162,21 @@ export function useAccountDetailDangerZone({
     persistMessage: setDataSectionErrorMessage,
   });
   const showLocalSyncSettingsError = useCallback(
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md:146（B. useCallback(factory(t, key), [])）
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md#use-callback-factory-deps（B. useCallback(factory(t, key), [])）
     createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
       persistMessage: setDataSectionErrorMessage,
     }),
     [],
   );
   const showLocalSyncExportError = useCallback(
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md:146（B. useCallback(factory(t, key), [])）
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md#use-callback-factory-deps（B. useCallback(factory(t, key), [])）
     createAccountDetailErrorToast(t, "account.local_sync_export_failed", {
       persistMessage: setDataSectionErrorMessage,
     }),
     [],
   );
   const showLocalSyncImportError = useCallback(
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md:146（B. useCallback(factory(t, key), [])）
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- accepted risk (frozen t, unreachable language change), docs/react-doctor-warning-classification-249.md#use-callback-factory-deps（B. useCallback(factory(t, key), [])）
     createAccountDetailErrorToast(t, "account.local_sync_import_failed", {
       persistMessage: setDataSectionErrorMessage,
     }),
