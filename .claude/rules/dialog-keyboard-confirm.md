@@ -40,19 +40,22 @@ HTML の implicit submission は、フォーム内に submit ボタンがない�
 
 ### user-event の Enter は実ブラウザの implicit submission ではない
 
-`@testing-library/user-event` 14.6.7 の `event/behavior/keypress.js` は Enter に対して:
+`@testing-library/user-event` 14.6.14 の `dist/esm/event/behavior/keypress.js` は、Enter を `input` 要素で受けたときに:
 
 ```js
-const submit = form?.querySelector('input[type="submit"], button:not([type]), button[type="submit"]');
-if (submit) return () => instance.dispatchUIEvent(submit, 'click');
-else if (form && SubmitSingleInputOnEnter.includes(target.type) && form.querySelectorAll('input').length === 1)
-  return () => instance.dispatchUIEvent(form, 'submit');
+} else if (isElementType(target, 'input')) {
+  const form = target.form;
+  const submit = form?.querySelector('input[type="submit"], button:not([type]), button[type="submit"]');
+  if (submit) return () => instance.dispatchUIEvent(submit, 'click');
+  else if (form && SubmitSingleInputOnEnter.includes(target.type) && Array.from(form.querySelectorAll('input')).filter((el) => BlockImplicitSubmission.includes(el.type)).length === 1)
+    return () => instance.dispatchUIEvent(form, 'submit');
+}
 ```
 
-2 点が HTML 仕様と食い違う。
+HTML 仕様との食い違いは次の 2 点。
 
 - submit ボタンの探索が `form.querySelector(...)` = **子孫検索**。`form` 属性で関連付けただけのフォーム外ボタンは見つからない
-- fallback 分岐の `querySelectorAll('input').length === 1` は **radio も数える**。仕様上 radio は implicit submission の対象入力欄ではないため、色ピッカーのような radio 群があるフォームは仕様では implicit submission が成立するのに user-event では成立しない
+- submit ボタンがないとき、仕様は implicit submission を阻害するフィールドが 2 つ以上ある場合に中止し、それ以外は送信する。user-event は、`form` の子孫にある阻害フィールド（`BlockImplicitSubmission` の type）がちょうど 1 つで、押された入力の type が `SubmitSingleInputOnEnter` のときだけ `form` に submit を送出する。`form` 属性で関連付けただけのフォーム外のフィールドは数えない
 
 したがって Enter の契約テストは、**実ブラウザ確認とセットでなければ完結しない**。テストだけで閉じると、1 入力のフォームは関連付けが壊れていても通ってしまう。
 

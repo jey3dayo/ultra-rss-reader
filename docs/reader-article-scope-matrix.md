@@ -29,14 +29,14 @@ owner: project-maintainers
 | `filter` | `all`      | 現在の母集合の全件                   |
 | `filter` | `starred`  | 現在スター付きの記事                 |
 
-`selectedAccountId === null` の場合は `ReaderQuery | null` の `null` を返し、hook 側は取得を無効化する。全アカウント横断ビューは現行仕様の対象外であり、将来必要になった場合だけ `{ type: "global" }` を追加する。
+`selectedAccountId === null` の場合は `{ source: "disabled", reason: "missing_account" }` を返し、hook 側は取得を無効化する。全アカウント横断ビューは現行仕様の対象外であり、将来必要になった場合だけ `{ type: "global" }` を追加する。
 
 ## UX Mapping
 
 | 操作                           | ReaderQuery                     | 下部フィルター         | 備考                                              |
 | ------------------------------ | ------------------------------- | ---------------------- | ------------------------------------------------- |
 | 未読スマートビュー             | `articles + account + unread`   | 未読のみ               | 全購読の未読。`viewMode` よりスマートビューを優先 |
-| スタースマートビュー           | `articles + account + starred`  | 未読 / すべて          | スター記事だけを母集合にする                      |
+| スタースマートビュー           | `articles + account + starred`  | スターのみ             | スター記事だけを母集合にする                      |
 | 最近見た記事                   | `recent + account + all`        | 未読 / すべて / スター | 最近見た順を維持                                  |
 | 最近見た + 未読                | `recent + account + unread`     | 未読 / すべて / スター | 最近見た集合を現在の未読状態で絞る                |
 | 最近見た + スター              | `recent + account + starred`    | 未読 / すべて / スター | 最近見た集合を現在のスター状態で絞る              |

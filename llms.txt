@@ -21,7 +21,7 @@ It supports local RSS/Atom feeds and FreshRSS, subscription review workflows, We
 
 ## Critical Constraints
 
-- Default fast local verification is `mise run check`; it covers format, lint, Rust tests, CI planner tests, and node Vitest.
+- Default fast local verification is `mise run check`; it covers format, lint, the Knip gate, Rust tests, CI planner tests, and node Vitest.
 - Run `mise run test:unit:dom` for DOM, React rendering, Testing Library, or browser global changes.
 - Do not claim completion without running `mise run check` unless the task is explicitly docs-only and a narrower docs gate is recorded.
 - Tauri IPC calls go through `src/api/tauri-commands.ts` via `safeInvoke`.
@@ -62,7 +62,7 @@ It supports local RSS/Atom feeds and FreshRSS, subscription review workflows, We
 - `mise run app:dev:signed`: macOS-only signed one-shot dev run for Keychain dialog behavior.
 - `mise run app:dev:subscriptions-index`: native dev mode that opens the subscriptions index workspace.
 - `mise run app:dev:web-preview`: native dev mode that opens `VITE_DEV_WEB_URL` in Web Preview.
-- `mise run check`: fast format, lint, Rust tests, and node Vitest.
+- `mise run check`: fast format, lint, Knip gate, Rust tests, CI planner tests, and node Vitest.
 - `mise run ci`: format check, lint, tests, and build.
 - `mise run test:unit:dom`: jsdom Vitest for DOM/rendering changes.
 - `mise run test:e2e`: Playwright browser-mode E2E coverage.

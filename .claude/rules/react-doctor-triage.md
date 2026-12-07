@@ -62,7 +62,7 @@ Classify every React Doctor warning before suppressing or fixing it:
 - `false-positive`: tool cannot model the local contract; record the proof near the code only when a local comment prevents future churn.
 - `suppress`: last resort for unavoidable tool noise; include the warning id, scope, reason, owner, and review trigger in the suppression location.
 
-Suppression records belong in the narrowest durable place: local code comment for one-line false positives, `.claude/rules/` for repeated project policy, or `scripts/quality/react-doctor-triage.ts` only for pinned baseline count changes. Re-run the matching pinned React Doctor task after changing suppressions or baseline counts.
+Suppression records belong in the narrowest durable place: local code comment for one-line false positives, `.claude/rules/` for repeated project policy, or `scripts/quality/react-doctor-pin.json` for pinned baseline count changes and `scripts/quality/react-doctor-triage.ts` for classified counts. Re-run the matching pinned React Doctor task after changing suppressions or baseline counts.
 
 ### CI And Manual Scans
 
@@ -138,12 +138,13 @@ does not resolve, when a registered anchor is cited by no source file, or when a
 `<record>.md:<line>` pointer comes back. Renaming a heading means updating its registry entry.
 
 Inline disables are honoured by the scan, so adding one moves the full-scan counts. The
-constant to re-pin is `reactDoctorBaselines.full`, which is what `runReactDoctor` compares the
-report against. `reactDoctorFullScanTriageStatus.untriagedWarningCountAtScan` is derived and
-needs no direct edit, but the two totals it subtracts do: decrement
-`classifiedFindingCount` when the suppressed finding was in the classified complexity family,
-and decrement the matching entry's `count` in `classifiedWarningFamilies` when it belonged to
-one of those. Re-pinning the warning total alone leaves the stale classified count subtracting
+value to re-pin is `full` in `scripts/quality/react-doctor-pin.json`, which
+`reactDoctorBaselines.full` reads and `runReactDoctor` compares the report against;
+`node scripts/check-react-doctor-pin-consistency.ts --write` rewrites it.
+`reactDoctorFullScanTriageStatus.untriagedWarningCountAtScan` is derived and needs no direct
+edit, but the two totals it subtracts do: decrement `classifiedFindingCount` when the
+suppressed finding was in the classified complexity family, and decrement the matching entry's
+`count` in `classifiedWarningFamilies` when it belonged to one of those. Re-pinning the warning total alone leaves the stale classified count subtracting
 a finding the scan no longer reports, which understates the untriaged number by one per missed
 decrement. Record in the commit that the delta came from a documented disposition rather than
 from findings disappearing.
@@ -224,8 +225,9 @@ test-only accepted risk — with the per-finding evidence and reasoning in
 [../../docs/react-doctor-error-triage.md](../../docs/react-doctor-error-triage.md). The fix for a
 must-fix finding is to move the ref write into a `useLayoutEffect`, so only a committed render's
 value reaches the reader; group a batch of them by reader type rather than landing them all at
-once. The two findings that remain in the full scan are this record's own false positive and its
-test-only accepted risk, so `errorClassification.mustFix` is 0.
+once. The findings that remain in the full scan are false positives and the test-only accepted
+risk; `errorClassification` in `scripts/quality/react-doctor-triage.ts` records the current split,
+and `errorClassification.mustFix` is 0.
 
 ### Untriaged Warning Classification (Issue #249)
 
@@ -378,11 +380,9 @@ Standing accepted risk:
   reset would remount the dialog and drop focus; and the prop is owned by the caller, so the
   event that changes it is outside this component. What the rule describes as the cost — the
   disabled button showing its fill for the frame before the effect runs — is reasoning from
-  the render order, not something observed on screen. The candidate improvement is to gate the
-  *visual* state on `enabled && holding` while leaving the timer teardown in the effect, which
-  would shorten that window without removing the reset; that is a state-ownership change to
-  code outside the change that surfaced this, so it belongs in its own pass. Reviewed
-  2026-09-09.
+  the render order, not something observed on screen. The returned `holding` is gated as
+  `holding && enabled` while the timer teardown stays in the effect, which shortens that window
+  without removing the reset. Reviewed 2026-09-09.
 
 - `use-subscriptions-index-state.ts` — the feed deep-link effect applies a queued navigation
   request (`navigateToFeed`) once the rows finish loading: it consumes the request, resets the
@@ -405,7 +405,7 @@ Standing accepted risk:
   Leaving the request set is the defect this guards against — the list pane would replay the
   scroll over every later scroll-to-top reset. Reviewed 2026-11-23.
 
-- `use-subscriptions-feed-dialogs.ts` — the stale-target effect calls `setDeleteTargetFeed(null)`
+- `use-subscriptions-feed-dialogs.ts` — the stale-target effect calls `setDeleteTarget(null)`
   when the target feed's account is no longer selected and no delete is in flight. None of the
   three remedies reaches it: the target records a user's click on a specific feed, so no prop
   it could be derived from exists; the finding is in a hook, so there is no component to `key`,

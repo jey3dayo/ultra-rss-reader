@@ -36,7 +36,7 @@ mise run app:dev
 
 `mise run app:dev` is the default development entry point. It wraps the Tauri dev configuration used by this repository.
 Under the hood, Tauri starts the Vite dev server with `beforeDevCommand` and loads the frontend from `devUrl`
-(`http://localhost:1420`).
+(`http://127.0.0.1:1420`).
 By default, `mise run app:dev` sets `DEV_CREDENTIALS=1`, so FreshRSS account credentials go to the dev file store instead of the native OS keyring.
 Use `mise run app:dev:native-keyring` when you need to verify Keychain or Credential Manager behavior in development. For keyring validation, ensure the dev override is disabled (neither `DEV_CREDENTIALS` nor its alias `ULTRA_RSS_DEV_CREDENTIALS` is set to `1`, `true`, `yes`, or `on` in the environment that launches the app) and select OS keyring in Data settings; with the override disabled, these tasks follow the selected credential storage mode.
 
@@ -117,7 +117,7 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 
 ### Test Scope
 
-- `mise run check` is the default fast verification loop for local work (format + lint + Rust tests + CI planner tests + node Vitest).
+- `mise run check` is the default fast verification loop for local work (format + lint + Knip gate + Rust tests + CI planner tests + node Vitest).
 - `mise run check:wsl` is the WSL-backed static-analysis gate for formatter/linter stability. On Windows, install a WSL distribution visible to the current Windows user, then set `WSL_REPO_DIR` to that WSL checkout path before running it.
 - `mise run test` runs the full repository test set (Rust + Vitest).
 - `mise run test:ci` runs the quieter CI test gate with Vitest first, then Rust tests.
@@ -134,19 +134,19 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 
 ### Verification Matrix
 
-| Area                                      | Default CI / local gate                        | Additional verification                                     |
-| ----------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------- |
-| TypeScript / Rust / node unit regressions | `mise run check`                               | `mise run ci` before PR handoff or broad changes            |
-| DOM / React rendering regressions         | `mise run ci`                                  | Focused `mise run test:unit:dom` during local iteration     |
-| Browser-mode UI flow                      | `mise run test:e2e`                            | Optional manual pass in `mise run app:dev:browser`          |
-| Storybook accessibility                   | Ubuntu Chromium on UI/Storybook or full plans  | `mise run build:storybook` + `mise run test:storybook:a11y` |
-| Storybook reference canvases              | Smoke tests remain local                       | `mise run build:storybook` + `mise run test:storybook:e2e`  |
-| FreshRSS real-server integration          | Not part of default CI                         | `mise run test:live` with real credentials                  |
-| Native keyring integration                | Unit / integration tests around app logic only | Manual verification on each target OS                       |
-| Updater download / install                | Config and command-level checks only           | Manual verification on packaged builds per target OS        |
-| Code quality baseline reports             | Not part of default CI                         | `mise run report:knip` / `mise run report:similarity`       |
-| Knip baseline gate                        | CI Toolchain job                               | `mise run quality:knip`                                     |
-| jev-lint diff review (LLM, advisory)      | Not part of default CI                         | `mise run report:jev` (needs `TYPESAFE_API_KEY`)            |
+| Area                                      | Default CI / local gate                                                                                             | Additional verification                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| TypeScript / Rust / node unit regressions | `mise run check`                                                                                                    | `mise run ci` before PR handoff or broad changes                        |
+| DOM / React rendering regressions         | `mise run ci`                                                                                                       | Focused `mise run test:unit:dom` during local iteration                 |
+| Browser-mode UI flow                      | Not part of default CI                                                                                              | `mise run test:e2e`; optional manual pass in `mise run app:dev:browser` |
+| Storybook accessibility                   | Ubuntu Chromium on UI/Storybook or full plans                                                                       | `mise run build:storybook` + `mise run test:storybook:a11y`             |
+| Storybook reference canvases              | Smoke tests remain local                                                                                            | `mise run build:storybook` + `mise run test:storybook:e2e`              |
+| FreshRSS real-server integration          | Not part of default CI                                                                                              | `mise run test:live` with real credentials                              |
+| Native keyring integration                | Unit / integration tests around app logic, plus `mise run test:keychain-session` on macOS CI for credential changes | Manual verification on each target OS                                   |
+| Updater download / install                | Config and command-level checks only                                                                                | Manual verification on packaged builds per target OS                    |
+| Code quality baseline reports             | Not part of default CI                                                                                              | `mise run report:knip` / `mise run report:similarity`                   |
+| Knip baseline gate                        | CI Toolchain job                                                                                                    | `mise run quality:knip`                                                 |
+| jev-lint diff review (LLM, advisory)      | Not part of default CI                                                                                              | `mise run report:jev` (needs `TYPESAFE_API_KEY`)                        |
 
 > **Windows Rust scope:** Windows CI's `mise run test:rust` runs `cargo nextest run --test integration_test` only. Full Rust library tests run in Linux CI and on macOS/Linux with `mise run check`.
 
@@ -173,7 +173,7 @@ Execution steps for headless browser checks when no dedicated browser tool is av
 
 ### Rust Backend (`src-tauri/src/`)
 
-Strict layered architecture — dependencies only flow inward:
+Layered architecture. `domain/`, `repository/`, and `infra/` do not import `commands/`; `service/sync_scheduler/` is the exception and imports `commands::dto`, `commands::sync_commands`, and `AppState`:
 
 ```text
 Commands (IPC boundary)
@@ -197,23 +197,23 @@ Commands (IPC boundary)
 | `startup/`         | App initialization, logging, panic hook, and database bootstrap                    |
 | `cli/`             | CLI diagnostics and command-line helpers                                           |
 
-Error mapping: `DomainError` → `AppError` at the command boundary (`Network` → `Retryable`, others → `UserVisible`).
+Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, `ResponseHeaderTimeout`, `RateLimit` → `Retryable`; `RateLimitWithRetryAfter` → `RetryableWithMetadata`; `CredentialStore` → `AppError::CredentialStore`; others → `UserVisible`).
 
 ### Sync & Concurrency
 
-| Mechanism                  | Location                                       | Purpose                                                                                                            |
-| -------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `AtomicBool` + `SyncGuard` | `commands/sync_commands/progress.rs`           | Prevents overlapping sync runs (scheduler vs manual trigger)                                                       |
-| WAL journal mode           | `infra/db/connection/mod.rs`                   | Allows concurrent reads during writes                                                                              |
-| `busy_timeout = 5000`      | `infra/db/connection/mod.rs`                   | Retries on lock contention for up to 5 seconds                                                                     |
-| Reader/writer split        | `DbManager`                                    | Dedicated connections for reads and writes                                                                         |
-| Scoped `Mutex` locks       | All command handlers                           | Locks released before `.await` points (see [.claude/rules/rust-async-mutex.md](.claude/rules/rust-async-mutex.md)) |
-| Pending mutations dedup    | `infra/db/sqlite_pending_mutation.rs`          | Latest mutation wins per `(account_id, remote_entry_id)`                                                           |
+| Mechanism                  | Location                              | Purpose                                                                                                            |
+| -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `AtomicBool` + `SyncGuard` | `commands/sync_commands/progress.rs`  | Prevents overlapping sync runs (scheduler vs manual trigger)                                                       |
+| WAL journal mode           | `infra/db/connection/mod.rs`          | Allows concurrent reads during writes                                                                              |
+| `busy_timeout = 5000`      | `infra/db/connection/mod.rs`          | Retries on lock contention for up to 5 seconds                                                                     |
+| Reader/writer split        | `DbManager`                           | Dedicated connections for reads and writes                                                                         |
+| Scoped `Mutex` locks       | All command handlers                  | Locks released before `.await` points (see [.claude/rules/rust-async-mutex.md](.claude/rules/rust-async-mutex.md)) |
+| Pending mutations dedup    | `infra/db/sqlite_pending_mutation.rs` | Latest mutation wins per `(account_id, remote_entry_id)` and axis (read state or star state)                       |
 
 #### Current Sync Consistency Rules
 
 - Remote-state accounts push queued `pending_mutations` before applying remote state.
-- FreshRSS pending mutations are replayed one item at a time. A successful push is deleted from the queue immediately, while a failed push remains queued and reports a retry warning for the next sync attempt.
+- FreshRSS pending mutations are grouped by mutation type and pushed in batches of up to 200 items. A successful batch is deleted from the queue immediately, while a failed batch remains queued and reports a retry warning for the next sync attempt.
 - When remote state is applied, entries that still have pending local mutations and entries pushed successfully in the same sync are excluded from overwrite so local intent wins until the provider catches up.
 - Unread counts are recalculated after the sync flow completes.
 - FreshRSS API responses are still treated as success or failure per mutation request; there is no deeper provider-specific partial-success detection inside a single edit-tag request.
@@ -261,7 +261,7 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network` �
 | `dev/mock-data.ts`                | Deterministic sample data for browser/dev-only mocks                                                               |
 | `locales/`                        | i18next resources; Japanese product copy lives under `locales/ja/`                                                 |
 | `../tests/helpers/`               | Shared test-only helpers: fixtures, Tauri mock setup, test-only mock call contracts, wrappers, and story renderers |
-| `styles/global.css`               | Tailwind CSS v4 with OKLCH design tokens                                                                           |
+| `styles/global.css`               | Tailwind CSS v4 with design tokens                                                                                 |
 
 ## Coding Conventions
 

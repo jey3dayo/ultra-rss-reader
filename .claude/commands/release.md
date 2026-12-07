@@ -9,7 +9,7 @@ description: "Release: version bump, release notes, tag, push, trigger GitHub Re
 GitHub Actions の release workflow がクロスプラットフォームビルド + ドラフト GitHub Release を作成する。
 ビルド完了を待ってアーティファクトを検証し、Release を publish するまでが既定の完了地点。
 
-Local CLI 経路では品質ゲートを lefthook に委譲する: `git push` 時に pre-push フック（format:check / lint / test:unit:ci / test:rust / build）が自動実行されるため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）だけ `release:preflight:local` で行う。
+Local CLI 経路では品質ゲートを lefthook と `release:preflight:local` に委譲する: `git push` 時の pre-push フックは Rust 変更時の `test:rust` だけを（macOS で）自動実行し、format:check / lint:types / test:unit:ci は push 直前の `release:preflight:local` が実行するため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）も `release:preflight:local` で行う。
 
 ## 引数
 
@@ -110,7 +110,7 @@ git rev-list -n 1 v{new_version}   # release commit hash と一致すること
 RELEASE_TAG=v{new_version} mise run release:preflight:local
 ```
 
-`release:preflight:local` は通常の commit hook ではなく、release commit と annotated tag を作った後、push 直前だけに実行するリリース固有の検証（version parity、release build contamination）ゲート。format / lint / test は pre-push フックでも走る。
+`release:preflight:local` は通常の commit hook ではなく、release commit と annotated tag を作った後、push 直前だけに実行する検証（version parity、release build contamination、format:check / lint:types / test:unit:ci）ゲート。pre-push フックが走らせるのは Rust 変更時の `test:rust` だけ。
 
 push 前に「旧→新バージョン、リリースノート、コミットハッシュ、タグ名」を表示し、確認を待たずに続行する。
 
