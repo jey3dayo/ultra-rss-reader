@@ -69,7 +69,9 @@ function lintDirectory(directory: string): DirectoryRun {
   return {
     status: result.status,
     pluginPaths: new Set(
-      report.diagnostics.filter((diagnostic) => diagnostic.category === "plugin").map((d) => d.location.path),
+      report.diagnostics
+        .filter((diagnostic) => diagnostic.category === "plugin")
+        .map((d) => d.location.path.split("\\").join("/")),
     ),
     diagnosticCount: report.diagnostics.length,
   };
