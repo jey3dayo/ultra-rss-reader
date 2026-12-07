@@ -40,19 +40,18 @@ HTML の implicit submission は、フォーム内に submit ボタンがない�
 
 ### user-event の Enter は実ブラウザの implicit submission ではない
 
-`@testing-library/user-event` 14.6.7 の `event/behavior/keypress.js` は Enter に対して:
+`@testing-library/user-event` 14.6.13 の `event/behavior/keypress.js` は Enter に対して:
 
 ```js
 const submit = form?.querySelector('input[type="submit"], button:not([type]), button[type="submit"]');
 if (submit) return () => instance.dispatchUIEvent(submit, 'click');
-else if (form && SubmitSingleInputOnEnter.includes(target.type) && form.querySelectorAll('input').length === 1)
+else if (form && SubmitSingleInputOnEnter.includes(target.type) && Array.from(form.querySelectorAll('input')).filter((el) => BlockImplicitSubmission.includes(el.type)).length === 1)
   return () => instance.dispatchUIEvent(form, 'submit');
 ```
 
-2 点が HTML 仕様と食い違う。
+1 点が HTML 仕様と食い違う。
 
 - submit ボタンの探索が `form.querySelector(...)` = **子孫検索**。`form` 属性で関連付けただけのフォーム外ボタンは見つからない
-- fallback 分岐の `querySelectorAll('input').length === 1` は **radio も数える**。仕様上 radio は implicit submission の対象入力欄ではないため、色ピッカーのような radio 群があるフォームは仕様では implicit submission が成立するのに user-event では成立しない
 
 したがって Enter の契約テストは、**実ブラウザ確認とセットでなければ完結しない**。テストだけで閉じると、1 入力のフォームは関連付けが壊れていても通ってしまう。
 
