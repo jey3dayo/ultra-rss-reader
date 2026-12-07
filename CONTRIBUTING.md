@@ -267,8 +267,6 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, 
 
 **TypeScript** — Biome: double quotes, semicolons, 2-space indent, 120-char line width. Strict mode enabled. Functional components only. All Tauri calls go through `safeInvoke`.
 
-**Rust** — `cargo fmt` + Clippy with `-D warnings` (zero warnings policy). `std::sync::Mutex` locks must never be held across `.await` points.
-
 ## Localization
 
 Japanese locale files live under `src/locales/ja/` and are treated as product UI, not mechanical translation.
@@ -287,7 +285,7 @@ Keep labels short enough for dense controls, prefer natural Japanese over litera
 
 ## Release
 
-Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release. Version is kept in sync across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, and `msix/Package.appxmanifest`.
+Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release.
 
 macOS release artifacts are built under a no Developer ID policy. The release config uses ad-hoc signing, validates the packaged `.app` with `codesign --verify --deep --strict`, and only treats Gatekeeper notarization assessment as required when Apple notarization credentials are configured.
 
