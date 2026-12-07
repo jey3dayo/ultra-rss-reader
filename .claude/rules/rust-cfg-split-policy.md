@@ -10,12 +10,12 @@ paths:
 ## 制約
 
 - ゲートされたアイテムを別ファイルへ移すとき、**その `use` にも同じ cfg を付ける**。使用箇所だけがゲートされ import が無条件だと、別ターゲットで未使用 import になる
-- 分割後に `mise run check` が通っても、それは**開発機のターゲットで通っただけ**。cfg 分岐を含む分割は、CI の `Lint (ubuntu-latest)` と `Lint (windows-latest)` が両方通るまでマージしない
+- 分割後に `mise run check` が通っても、それは**開発機のターゲットで通っただけ**。cfg 分岐を含む分割は、CI の `Check: Rust Clippy (ubuntu-latest)` と `Check: Rust Clippy (windows-latest)` が両方通るまでマージしない
 - clippy は CI で `-D warnings` のため、unused import は warning ではなく **error としてビルドを止める**
 
 ## 根拠
 
-macOS の開発機では `#[cfg(target_os = "macos")]` のアイテムがコンパイルされるため、無条件 import も「使われている」と判定される。pre-push フルゲートも同じ環境で走るため通過してしまうが、Linux / Windows で初めて未使用になり CI の lint で落ちる。ローカル実行の成功だけをマージの根拠にすると、この問題を見落とす。
+macOS の開発機では `#[cfg(target_os = "macos")]` のアイテムがコンパイルされるため、無条件 import も「使われている」と判定される。手元の実行（`mise run check`、pre-push の `test:rust`）も同じ環境で走るため通過してしまうが、Linux / Windows で初めて未使用になり CI の lint で落ちる。ローカル実行の成功だけをマージの根拠にすると、この問題を見落とす。
 
 この失敗は過去に 2 回発生している（`browser_webview` 分割と `keyring_store` 分割）。いずれもローカルでは通ったまま Linux / Windows の lint で落ちた。
 
