@@ -40,7 +40,7 @@ Use this page when the app is already failing and you need the fastest path to t
 
 - Packaged builds write file logs.
 - Use the in-app "Open log directory" flow (`open_log_dir`).
-- `open_log_dir` opens the native folder picker and intentionally does not expose the resolved filesystem path to the webview.
+- `open_log_dir` opens the log directory in the OS file manager and intentionally does not expose the resolved filesystem path to the webview.
 - Packaged release log timestamps use local time (`TimezoneStrategy::UseLocal`). When escalating logs across timezones, record the OS timezone, UTC offset, and whether the excerpt crosses a DST boundary instead of converting timestamps in place.
 - Treat release log filenames as retention/rotation labels, not as the canonical event timezone. Use the log line timestamp plus the recorded OS timezone context for support correlation.
 - Keep the log bundle before retrying destructive recovery steps.
@@ -76,6 +76,7 @@ Search the release log for `target="read_diagnostics"` lines (or filter on `even
 - `slow` / `failure` (backend, from `mark_article_read` itself): the DB lock wait, transaction, or total time crossed a provisional warning threshold, or the mutation failed; `stage` names which part of the transaction was in flight (`lock`, `update_read`, `recalculate_count`, `queue_mutation`, `commit`) and `error_class` is a safe SQLite/domain error category, never the raw error text.
 - `settled` (frontend, from the mutation's own promise so it is recorded even if the reader pane unmounted first): `outcome` is `success` or `failure`, `duration_ms` is request-to-settle time, and `stale_owner: true` means the article/account/view had already moved on by the time the result arrived.
 - `pending_slow`: the mutation had not answered after 5 seconds; this is an observation, not a timeout, and a `settled` line for the same `request_id` should still follow later.
+- `dropped`: only `dropped_count` is logged; the frontend could not keep that many events before sending a batch (ring eviction while full, a single event too large to fit, or a non-finite time value).
 
 These diagnostics observe the existing auto-mark and `mark_article_read` behavior; they do not change timing, retries, or sync. A repeated `failure`/`slow` `stage` across multiple `request_id`s is the strongest signal for where to look next; an isolated `pending_slow` with no later `settled` for the same `request_id` suggests the app was closed or killed before the operation finished.
 
