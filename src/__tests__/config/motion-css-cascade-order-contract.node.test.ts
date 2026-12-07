@@ -177,7 +177,7 @@ describe("motion.css cascade order contract", () => {
     },
     {
       label: "a global.css import example inside a template literal expression",
-      source: 'const example = `${"x"}\nimport "./styles/global.css";\n`;\nimport "./styles/motion.css";\n',
+      source: `const example = \`\${"x"}\nimport "./styles/global.css";\n\`;\nimport "./styles/motion.css";\n`,
     },
   ])("rejects $label", ({ source }) => {
     expect(() => assertImportOrder(source, "fixture")).toThrow();
