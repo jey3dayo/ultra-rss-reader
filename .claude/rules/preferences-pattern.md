@@ -24,7 +24,7 @@ Preference は UI state であると同時に local persisted data でもある�
 
 ## Preference Allowlist
 
-許可される preference key の一覧は `tests/helpers/preference-allowlist-contract.ts` が持つ。`src/schemas/preferences.ts` と Rust preference allowlist から導かれる契約で、preference schema contract test の対象。key を追加・削除するときは、このファイルも同じ変更で更新する。
+許可される preference key の一覧は `src/schemas/preference-allowlist-contract.ts` が持つ。`src/schemas/preferences.ts` と Rust preference allowlist から導かれる契約で、preference schema contract test の対象。
 
 ## 例
 

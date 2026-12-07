@@ -1,4 +1,3 @@
-import { preferenceAllowlistContract } from "@tests/helpers/preference-allowlist-contract";
 import { expectSortedKeysForTarget } from "@tests/helpers/repo-contract-parser";
 import { settingsPreferenceLabelKeys } from "@tests/helpers/settings-fixtures";
 import type { BaseIssue, BaseSchema } from "valibot";
@@ -8,6 +7,7 @@ import { PreferencesDtoSchema } from "@/api/schemas/preferences";
 import keyboardShortcutsSource from "@/lib/keyboard/keyboard-shortcuts.ts?raw";
 import enSettings from "@/locales/en/settings.json";
 import jaSettings from "@/locales/ja/settings.json";
+import { preferenceAllowlistContract } from "@/schemas/preference-allowlist-contract";
 import preferenceValuesSource from "@/schemas/preference-values.ts?raw";
 import {
   backendOwnedPreferenceKeys,
