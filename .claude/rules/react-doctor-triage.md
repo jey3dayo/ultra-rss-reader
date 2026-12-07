@@ -147,6 +147,9 @@ a finding the scan no longer reports, which understates the untriaged number by 
 decrement. Record in the commit that the delta came from a documented disposition rather than
 from findings disappearing.
 
+Squash-merging drops a feature-branch SHA, so a pin on it names a commit nobody can fetch to
+reproduce the measurement; that is why the pin uses the SHA on `origin/main`.
+
 **`scanSha` names the tree the scan ran against, not a commit that agrees with this block.**
 Adopted 2026-09-18. Four parts:
 
