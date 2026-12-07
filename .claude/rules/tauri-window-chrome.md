@@ -27,12 +27,12 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 
 ## 現在の実装
 
-- ネイティブ側は `src-tauri/src/lib.rs` で macOS のみ `tauri::TitleBarStyle::Overlay`、それ以外は `Visible` を使う
+- ネイティブ側は `src-tauri/src/startup/window.rs` の `main_window_title_bar_style()` で macOS のみ `tauri::TitleBarStyle::Overlay`、それ以外は `Visible` を使う
 - フロント側の判定入口は `src/lib/window/window-chrome.ts` の `hasTauriRuntime()` と `shouldUseDesktopOverlayTitlebar()` に閉じる
 - `shouldUseDesktopOverlayTitlebar()` は `macos + Tauri runtime` のときだけ `true`
 - 初回 desktop render で `platformKind === "unknown"` でも、`navigator.platform` が macOS なら一時的に overlay として扱い、1 フレームだけ macOS 用の余白が跳ねるのを防ぐ
 - `src/components/app-layout.tsx` は top flush を保ち、pane header 自体が上端を取る
-- `src/components/app-shell.tsx` は shell-wide の透明 drag strip を置かず、pane header / toolbar が個別に top chrome を持つ
+- `src/components/app-shell.tsx` は overlay titlebar のときだけ `desktop-titlebar-drag-strip`（`pointer-events-none` の透明 drag strip。高さは `--desktop-titlebar-offset` のみ）を上端に置き、pane header / toolbar も個別に top chrome を持つ
 - `src/components/shared/workspace-header.tsx` は 3 モードで責務を分ける
   - `browser`: drag-region なし、desktop offset なし、eyebrow は top row
   - `windows + Tauri`: compact desktop header。drag-region なし、macOS 用 offset なし、eyebrow は top row
@@ -46,7 +46,7 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 - OS ごとの titlebar 方針を勝手に共通化しない
 - macOS overlay titlebar を使う変更では、Rust 側の `TitleBarStyle` とフロント側の offset / drag region を必ずセットで見直す
 - `desktop-titlebar-offset` / `desktop-overlay-titlebar` を `AppLayout` や pane root に再度付けない
-- shell-wide の透明 drag overlay を再導入しない。visible な pane header / toolbar の drag spacer を優先する
+- shell-wide の透明 drag overlay を増やさない。`app-shell.tsx` の `desktop-titlebar-drag-strip`（`pointer-events-none`）だけが存在する。visible な pane header / toolbar の drag spacer を優先する
 - header の見た目だけを直すために、`padding-top` や `top` を場当たり的に足して帳尻を合わせない
 - `data-tauri-drag-region` を interactive 要素まで広げない。button / input / link / menu trigger / search field / toggle は drag region に含めない
 - browser mode に desktop chrome 前提の offset / drag-region / padding を混入させない
@@ -60,7 +60,7 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 - macOS overlay titlebar では、ユーザーが自然に掴む visible header / toolbar の非インタラクティブ面を drag 可能にする
 - drag は「狭い spacer を探して掴む」前提にしない。タイトル、eyebrow、説明文、空き面などの passive content があるなら、その面を drag に使ってよい
 - 一方で action button や search input などの操作要素は必ず drag から外す。クリック性・入力可能性を優先する
-- shell-wide の透明 drag 層ではなく、各 pane の visible header / toolbar がそれぞれ drag 責務を持つ
+- shell-wide の drag 層は `app-shell.tsx` の `desktop-titlebar-drag-strip`（`pointer-events-none`、高さは titlebar offset のみ）だけで、各 pane の visible header / toolbar がそれぞれ drag 責務を持つ
 - 祖先クラス経由の CSS `app-region` 依存で drag を成立させる設計は避け、Tauri の `data-tauri-drag-region` を直接使う構造を優先する
 - 「header 全体を drag にする」か「中央 spacer のみ」に固定するのではなく、`操作要素を除いた visible surface` を drag にするのがデフォルト方針
 - browser overlay のように上端 rail 自体がほぼ passive surface の場合は、その rail 全体を drag region にしてよい
@@ -101,4 +101,5 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 
 ## 強制
 
+- [x] 契約テスト（`src/__tests__/components/app-shell.test.tsx`、`sidebar-header-view.test.tsx`、`design-shared-components.test.tsx`）
 - [x] 手動レビュー
