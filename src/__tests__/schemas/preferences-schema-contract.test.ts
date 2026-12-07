@@ -1,3 +1,4 @@
+import { preferenceAllowlistContract } from "@tests/helpers/preference-allowlist-contract";
 import { expectSortedKeysForTarget } from "@tests/helpers/repo-contract-parser";
 import { settingsPreferenceLabelKeys } from "@tests/helpers/settings-fixtures";
 import type { BaseIssue, BaseSchema } from "valibot";
@@ -22,7 +23,6 @@ import {
   type VisiblePreferenceDefaultKey,
 } from "@/schemas/preferences";
 import frontendSource from "@/schemas/preferences.ts?raw";
-import preferenceRulesSource from "../../../.claude/rules/preferences-pattern.md?raw";
 import backendSource from "../../../src-tauri/src/domain/preference.rs?raw";
 
 function safeParsePreferenceSchema(
@@ -113,16 +113,6 @@ function collectDuplicates(keys: string[]): string[] {
   return [...duplicates].toSorted();
 }
 
-function extractPreferenceAllowlistTableKeys(source: string): string[] {
-  const block = extractBlock(
-    source,
-    /<!-- preference-allowlist:start -->([\s\S]*?)<!-- preference-allowlist:end -->/,
-    "preference rule allowlist table",
-  );
-
-  return [...block.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1]);
-}
-
 const afterReadingStoredValueCases = [
   { stored: "mark_as_read", normalized: "immediately" },
   { stored: "do_nothing", normalized: "never" },
@@ -182,7 +172,7 @@ describe("preference contract", () => {
   it("keeps preference rule allowlist table generated from schema and backend allowlists", () => {
     const backendAllowedKeys = extractBackendAllowedKeys(backendSource);
     const backendShortcutKeys = extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`);
-    const documentedKeys = extractPreferenceAllowlistTableKeys(preferenceRulesSource);
+    const documentedKeys = preferenceAllowlistContract.map(({ key }) => key);
 
     expect(documentedKeys).toEqual([...backendAllowedKeys, ...backendShortcutKeys]);
   });
