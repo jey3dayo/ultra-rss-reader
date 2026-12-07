@@ -47,4 +47,5 @@ paths:
 
 ## 強制
 
+- [x] 契約テスト（`src/__tests__/config/repo-contracts.node.test.ts` の dev scenario production guard、`src/__tests__/dev/scenarios/runner.node.test.ts`）
 - [x] 手動レビュー
