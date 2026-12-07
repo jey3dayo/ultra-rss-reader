@@ -134,19 +134,19 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 
 ### Verification Matrix
 
-| Area                                      | Default CI / local gate                                                                                             | Additional verification                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| TypeScript / Rust / node unit regressions | `mise run check`                                                                                                    | `mise run ci` before PR handoff or broad changes            |
-| DOM / React rendering regressions         | `mise run ci`                                                                                                       | Focused `mise run test:unit:dom` during local iteration     |
-| Browser-mode UI flow                      | Not part of default CI                                                                                              | Optional manual pass in `mise run app:dev:browser`          |
-| Storybook accessibility                   | Ubuntu Chromium on UI/Storybook or full plans                                                                       | `mise run build:storybook` + `mise run test:storybook:a11y` |
-| Storybook reference canvases              | Smoke tests remain local                                                                                            | `mise run build:storybook` + `mise run test:storybook:e2e`  |
-| FreshRSS real-server integration          | Not part of default CI                                                                                              | `mise run test:live` with real credentials                  |
-| Native keyring integration                | Unit / integration tests around app logic, plus `mise run test:keychain-session` on macOS CI for credential changes | Manual verification on each target OS                       |
-| Updater download / install                | Config and command-level checks only                                                                                | Manual verification on packaged builds per target OS        |
-| Code quality baseline reports             | Not part of default CI                                                                                              | `mise run report:knip` / `mise run report:similarity`       |
-| Knip baseline gate                        | CI Toolchain job                                                                                                    | `mise run quality:knip`                                     |
-| jev-lint diff review (LLM, advisory)      | Not part of default CI                                                                                              | `mise run report:jev` (needs `TYPESAFE_API_KEY`)            |
+| Area                                      | Default CI / local gate                                                                                             | Additional verification                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| TypeScript / Rust / node unit regressions | `mise run check`                                                                                                    | `mise run ci` before PR handoff or broad changes                        |
+| DOM / React rendering regressions         | `mise run ci`                                                                                                       | Focused `mise run test:unit:dom` during local iteration                 |
+| Browser-mode UI flow                      | Not part of default CI                                                                                              | `mise run test:e2e`; optional manual pass in `mise run app:dev:browser` |
+| Storybook accessibility                   | Ubuntu Chromium on UI/Storybook or full plans                                                                       | `mise run build:storybook` + `mise run test:storybook:a11y`             |
+| Storybook reference canvases              | Smoke tests remain local                                                                                            | `mise run build:storybook` + `mise run test:storybook:e2e`              |
+| FreshRSS real-server integration          | Not part of default CI                                                                                              | `mise run test:live` with real credentials                              |
+| Native keyring integration                | Unit / integration tests around app logic, plus `mise run test:keychain-session` on macOS CI for credential changes | Manual verification on each target OS                                   |
+| Updater download / install                | Config and command-level checks only                                                                                | Manual verification on packaged builds per target OS                    |
+| Code quality baseline reports             | Not part of default CI                                                                                              | `mise run report:knip` / `mise run report:similarity`                   |
+| Knip baseline gate                        | CI Toolchain job                                                                                                    | `mise run quality:knip`                                                 |
+| jev-lint diff review (LLM, advisory)      | Not part of default CI                                                                                              | `mise run report:jev` (needs `TYPESAFE_API_KEY`)                        |
 
 > **Windows Rust scope:** Windows CI's `mise run test:rust` runs `cargo nextest run --test integration_test` only. Full Rust library tests run in Linux CI and on macOS/Linux with `mise run check`.
 
