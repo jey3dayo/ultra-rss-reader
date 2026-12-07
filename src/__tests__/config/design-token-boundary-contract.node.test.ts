@@ -31,9 +31,9 @@ const INLINE_EASING =
 const TOKEN_LAYER_EASING_FILES = ["constants/motion.ts", "styles/global.css"];
 const TRANSITION_END_LISTENER = /transitionend/i;
 const PX_RADIUS_CLASS =
-  /\brounded(?:-[a-z]{1,2})?-\[[^\]]*\d\.?\d*px[^\]]*\]|\[border(?:-[a-z]+)*-radius:[^\]]*\d\.?\d*px/;
-const PX_RADIUS_STYLE_PROP = /\bborder(?:Top|Bottom|Start|End)?(?:Left|Right)?Radius\s*:\s*(?:\d|["'`]-?\d*\.?\d+px)/;
-const HIGH_CONTRAST_SPECIAL_CASE = /forced-colors|forced-color-adjust|prefers-contrast|contrast-more|contrast-less/;
+  /\brounded(?:-[a-z]{1,2})?-\[[^\]]*\d\.?\d*px[^\]]*\]|\[border(?:-[a-z]+)*-radius:[^\]]*\d\.?\d*px/i;
+const PX_RADIUS_STYLE_PROP = /\bborder\w*Radius\s*:\s*(?:\d|["'`][^"'`]*\d\.?\d*px)/i;
+const HIGH_CONTRAST_SPECIAL_CASE = /forced-colors|forced-?color-?adjust|prefers-contrast|contrast-more|contrast-less/i;
 const ALPHA_LITERAL_BACKGROUND = /\bbg-(?:black|white)\/(?:\d+|\[[^\]]+\])|\bbg-\[\s*(?:rgba?|hsla?|oklch)\(/;
 
 const CSS_PX_RADIUS_DECLARATION = /border(?:-[a-z]+)*-radius\s*:[^;{}]*\d\.?\d*px[^;{}]*/g;
@@ -131,6 +131,10 @@ describe("design token boundary contract", () => {
       expect(PX_RADIUS_CLASS.test('className="rounded-[8px_12px]"')).toBe(true);
       expect(PX_RADIUS_CLASS.test('className="[border-radius:8px]"')).toBe(true);
       expect(PX_RADIUS_STYLE_PROP.test("style={{ borderTopLeftRadius: 8 }}")).toBe(true);
+      expect(PX_RADIUS_STYLE_PROP.test('style={{ borderRadius: "0 8px" }}')).toBe(true);
+      expect(PX_RADIUS_STYLE_PROP.test("style={{ borderStartStartRadius: 8 }}")).toBe(true);
+      expect(PX_RADIUS_CLASS.test('className="rounded-[8PX]"')).toBe(true);
+      expect(PX_RADIUS_STYLE_PROP.test('style={{ borderRadius: "var(--radius-md)" }}')).toBe(false);
       expect(cssPxRadiusDeclarations(".a { .b { color: red; }\n  border-radius: 8px; }")).toEqual([
         "border-radius: 8px",
       ]);
@@ -169,6 +173,7 @@ describe("design token boundary contract", () => {
       expect(HIGH_CONTRAST_SPECIAL_CASE.test('matchMedia("(forced-colors: active)")')).toBe(true);
       expect(HIGH_CONTRAST_SPECIAL_CASE.test('className="forced-color-adjust-none"')).toBe(true);
       expect(HIGH_CONTRAST_SPECIAL_CASE.test("forced-color-adjust: none;")).toBe(true);
+      expect(HIGH_CONTRAST_SPECIAL_CASE.test('style={{ forcedColorAdjust: "none" }}')).toBe(true);
       expect(HIGH_CONTRAST_SPECIAL_CASE.test('className="border-border"')).toBe(false);
     });
   });

@@ -404,7 +404,7 @@ Manual/a11y smoke:
 ### Expandable Sections
 
 - Section and sidebar disclosure patterns should feel calm and mechanical, not springy or theatrical.
-- Use `--motion-ease-standard` for disclosure UI in both directions, with `--motion-duration-disclosure`, through the `motion-disclosure-*` classes in `src/styles/motion.css`.
+- Use `--motion-ease-standard` for disclosure UI in both directions, with `--motion-duration-disclosure`, through the `motion-disclosure-*` classes in `src/styles/motion.css`. Do not inline a curve in a component.
 - A disclosure section stays mounted and opens and closes in place, so it uses that standard curve both ways. A row that leaves the tree, such as a sidebar feed or folder row that is removed, collapses with `--motion-ease-collapse` and `--motion-duration-contextual` for both height and opacity (`motion-sidebar-row-collapse`).
 - Chevron rotation, section header emphasis, and body reveal should complete together within the disclosure duration.
 - Expandable content should prefer layout-safe reveal patterns such as `grid-template-rows`, opacity, and a small vertical translate instead of abrupt mount/unmount swaps when the component family benefits from continuity.
