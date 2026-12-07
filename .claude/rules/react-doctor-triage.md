@@ -62,7 +62,7 @@ Classify every React Doctor warning before suppressing or fixing it:
 - `false-positive`: tool cannot model the local contract; record the proof near the code only when a local comment prevents future churn.
 - `suppress`: last resort for unavoidable tool noise; include the warning id, scope, reason, owner, and review trigger in the suppression location.
 
-Suppression records belong in the narrowest durable place: local code comment for one-line false positives, `.claude/rules/` for repeated project policy, or `scripts/quality/react-doctor-pin.json` only for pinned baseline count changes. Re-run the matching pinned React Doctor task after changing suppressions or baseline counts.
+Suppression records belong in the narrowest durable place: local code comment for one-line false positives, `.claude/rules/` for repeated project policy, or `scripts/quality/react-doctor-pin.json` for pinned baseline count changes and `scripts/quality/react-doctor-triage.ts` for classified counts. Re-run the matching pinned React Doctor task after changing suppressions or baseline counts.
 
 ### CI And Manual Scans
 
