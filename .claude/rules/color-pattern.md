@@ -10,7 +10,7 @@ paths:
 
 ## フォーカスリング
 
-- キーボードフォーカスリングには、`src/styles/global.css` で定義された落ち着いたブルーグレー系の `--ring` / `--focus-ring`（`@theme inline` の `--color-ring` / `--color-focus-ring`、Tailwind では `ring-ring` / `ring-focus-ring` / `border-ring`）を使う
+- キーボードフォーカスリングには、`src/styles/global.css` で定義された落ち着いたブルーグレー系の `--ring` / `--focus-ring`（`@theme inline` の `--color-ring` / `--color-focus-ring`、Tailwind では `ring-focus-ring` / `border-ring`）を使う
 - 彩度の高い `primary`（ブランド CTA 色）は、通常の入力欄やコントロールのフォーカスリングに使わない
 - コントラスト設定（`prefers-contrast: more` / `forced-colors: active`）での上書きが効くよう、色リテラルを直書きせずトークン経由で参照する
 
@@ -20,7 +20,7 @@ paths:
   - ON: `var(--gradient-switch-track-on)`（暖色セカンダリの `var(--control-active-warm)`）
   - OFF: `var(--gradient-switch-track-off)`（`var(--color-input)`）
 - **ベース UI の `Switch` / `Checkbox`（`src/components/ui/`）**
-  - ON / チェック済み: `bg-state-success-surface` / `border-state-success-border` / `text-state-success-foreground`
+  - ON / チェック済み: `bg-state-success-surface` / `text-state-success-foreground`（`Checkbox` はさらに `border-state-success-border`）
   - OFF / 未チェック: `Switch` は `bg-input`、`Checkbox` は `border-border bg-surface-1`
 
 ## 注意
