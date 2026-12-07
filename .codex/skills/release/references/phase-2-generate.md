@@ -20,7 +20,7 @@ Run the repository-owned bump script.
 node scripts/release/bump-version.ts <new_version>
 ```
 
-Use `node scripts/release/bump-version.ts <new_version> --check` to preview the five changes without writing them.
+Use `node scripts/release/bump-version.ts <new_version> --check` to preview the version changes without writing them.
 
 Refresh Cargo metadata after the bump:
 
