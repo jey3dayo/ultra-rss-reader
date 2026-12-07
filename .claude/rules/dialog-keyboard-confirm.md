@@ -52,9 +52,10 @@ HTML の implicit submission は、フォーム内に submit ボタンがない�
 }
 ```
 
-1 点が HTML 仕様と食い違う。
+HTML 仕様との食い違いは次の 2 点。
 
 - submit ボタンの探索が `form.querySelector(...)` = **子孫検索**。`form` 属性で関連付けただけのフォーム外ボタンは見つからない
+- submit ボタンがないとき、仕様は implicit submission を阻害するフィールドが 2 つ以上ある場合に中止し、それ以外は送信する。user-event は、`form` の子孫にある阻害フィールド（`BlockImplicitSubmission` の type）がちょうど 1 つで、押された入力の type が `SubmitSingleInputOnEnter` のときだけ `form` に submit を送出する。`form` 属性で関連付けただけのフォーム外のフィールドは数えない
 
 したがって Enter の契約テストは、**実ブラウザ確認とセットでなければ完結しない**。テストだけで閉じると、1 入力のフォームは関連付けが壊れていても通ってしまう。
 
