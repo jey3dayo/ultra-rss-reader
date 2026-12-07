@@ -18,10 +18,14 @@ function listSourceFiles(): string[] {
   );
 }
 
+function stripBlockComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
 function findDefinitions(name: string, files: string[]): string[] {
   const pattern = definitionPattern(name);
 
-  return files.filter((file) => pattern.test(readFileSync(join(repoRoot, file), "utf8")));
+  return files.filter((file) => pattern.test(stripBlockComments(readFileSync(join(repoRoot, file), "utf8"))));
 }
 
 describe("shared test helper redefinition", () => {
@@ -40,6 +44,12 @@ describe("shared test helper redefinition", () => {
     "const createDeferred: Factory = make();",
   ])("flags the definition %s", (source) => {
     expect(definitionPattern("createDeferred").test(source)).toBe(true);
+  });
+
+  it("ignores a definition inside a block comment", () => {
+    const source = ["/*", "const createDeferred = () => {};", "*/", "export const value = 1;"].join("\n");
+
+    expect(definitionPattern("createDeferred").test(stripBlockComments(source))).toBe(false);
   });
 
   it.each([
