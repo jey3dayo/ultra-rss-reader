@@ -5,7 +5,8 @@ import { parseComplexityClassificationRecordRows } from "../../../scripts/qualit
 import { reactDoctorRecordAnchors } from "../../../scripts/quality/react-doctor-record-anchors.ts";
 
 const REPO_ROOT = process.cwd();
-const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md)#([^\s（]+)/g;
+const DISABLE_LINE_PATTERN = /react-doctor-disable/;
+const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md)(?:#([^\s（]*))?/g;
 const ANCHOR_SHAPE = /^[A-Za-z0-9_$-]+$/;
 const LINE_POINTER_PATTERN = /docs\/react-doctor-[a-z0-9-]+\.md:\d+/;
 const COMPLEXITY_RECORD = "docs/react-doctor-complexity-classification.md";
@@ -28,11 +29,16 @@ type Reference = {
 };
 
 function extractReferences(source: string, contents: string): Reference[] {
-  return [...contents.matchAll(REFERENCE_PATTERN)].map(([, record, anchor]) => ({
-    source,
-    record: String(record),
-    anchor: String(anchor),
-  }));
+  return contents
+    .split("\n")
+    .filter((line) => DISABLE_LINE_PATTERN.test(line))
+    .flatMap((line) =>
+      [...line.matchAll(REFERENCE_PATTERN)].map(([, record, anchor]) => ({
+        source,
+        record: String(record),
+        anchor: anchor ?? "",
+      })),
+    );
 }
 
 function collectReferences(): Reference[] {
@@ -102,10 +108,27 @@ describe("React Doctor disable record references", () => {
   it("reads the whole anchor token, so a broken suffix is not cut off", () => {
     const [reference] = extractReferences(
       "src/components/settings/add-account/account-config-form.tsx",
-      `-- accepted-risk, ${COMPLEXITY_RECORD}#AccountConfigForm_typo`,
+      `// react-doctor-disable-next-line x -- accepted-risk, ${COMPLEXITY_RECORD}#AccountConfigForm_typo`,
     );
 
     expect(reference?.anchor).toBe("AccountConfigForm_typo");
+  });
+
+  it.each([
+    { label: "an empty anchor", suffix: "#" },
+    { label: "no anchor", suffix: "" },
+  ])("extracts a reference with $label so it fails instead of dropping out", ({ suffix }) => {
+    const references = extractReferences(
+      "src/components/settings/add-account/account-config-form.tsx",
+      `// react-doctor-disable-next-line x -- accepted-risk, ${COMPLEXITY_RECORD}${suffix}`,
+    );
+
+    expect(references.map(({ anchor }) => anchor)).toEqual([""]);
+    expect(references.map(findAnchorProblem)).not.toEqual([undefined]);
+  });
+
+  it("checks only the reference on a disable line", () => {
+    expect(extractReferences("src/x.ts", `const note = "${COMPLEXITY_RECORD}#Name";`)).toEqual([]);
   });
 
   it.each([

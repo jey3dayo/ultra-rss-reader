@@ -169,12 +169,32 @@ describe("preference contract", () => {
     expect(backendAllowedKeys.toSorted()).toEqual([...frontendKeys, ...backendOwnedPreferenceKeys].toSorted());
   });
 
-  it("keeps preference rule allowlist table generated from schema and backend allowlists", () => {
+  it("keeps the preference allowlist contract keys aligned with the schema and backend allowlists", () => {
     const backendAllowedKeys = extractBackendAllowedKeys(backendSource);
     const backendShortcutKeys = extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`);
     const documentedKeys = preferenceAllowlistContract.map(({ key }) => key);
 
     expect(documentedKeys).toEqual([...backendAllowedKeys, ...backendShortcutKeys]);
+  });
+
+  it("keeps each preference allowlist row's source and default owner aligned with where its key is defined", () => {
+    const frontendKeys = new Set(extractFrontendPreferenceKeys(frontendSource));
+    const backendOwnedKeys = new Set<string>(backendOwnedPreferenceKeys);
+    const shortcutKeys = new Set(extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`));
+
+    const mismatchedKeys = preferenceAllowlistContract
+      .filter(({ key, source, defaultOwner }) => {
+        if (backendOwnedKeys.has(key)) {
+          return source !== "backend-owned" || defaultOwner !== "backend/runtime only";
+        }
+        if (shortcutKeys.has(key)) {
+          return source !== "shortcut definition" || defaultOwner !== "shortcutDefaults";
+        }
+        return !frontendKeys.has(key) || source !== "frontend schema" || defaultOwner !== "required unless hidden";
+      })
+      .map(({ key }) => key);
+
+    expect(mismatchedKeys).toEqual([]);
   });
 
   it("does not expose removed Inoreader preference keys", () => {
