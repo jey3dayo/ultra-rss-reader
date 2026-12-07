@@ -123,7 +123,7 @@ function exportBindings(specifiers: unknown[]): Pick<ModuleReference, "importedN
   return { importedNames, hasNonNamedBinding: false };
 }
 
-function referenceOf(node: AstRecord): ModuleReference | null {
+function referenceOf(node: AstRecord, requireIsGlobal: boolean): ModuleReference | null {
   const source = staticStringOf(recordField(node, "source"));
   switch (node.type) {
     case "ImportDeclaration": {
@@ -167,7 +167,11 @@ function referenceOf(node: AstRecord): ModuleReference | null {
       const callee = recordField(node, "callee");
       const [firstArgument] = arrayField(node, "arguments");
       const requiredSpecifier = isRecord(firstArgument) ? staticStringOf(firstArgument) : null;
-      return callee !== null && callee.type === "Identifier" && callee.name === "require" && requiredSpecifier !== null
+      return requireIsGlobal &&
+        callee !== null &&
+        callee.type === "Identifier" &&
+        callee.name === "require" &&
+        requiredSpecifier !== null
         ? { specifier: requiredSpecifier, kind: "require", importedNames: [], hasNonNamedBinding: true }
         : null;
     }
@@ -176,10 +180,68 @@ function referenceOf(node: AstRecord): ModuleReference | null {
   }
 }
 
+function patternBindsName(pattern: unknown, name: string): boolean {
+  if (!isRecord(pattern)) {
+    return false;
+  }
+  switch (pattern.type) {
+    case "Identifier":
+      return pattern.name === name;
+    case "ObjectPattern":
+      return arrayField(pattern, "properties").some((property) =>
+        isRecord(property) && property.type === "RestElement"
+          ? patternBindsName(property.argument, name)
+          : isRecord(property) && patternBindsName(property.value, name),
+      );
+    case "ArrayPattern":
+      return arrayField(pattern, "elements").some((element) => patternBindsName(element, name));
+    case "AssignmentPattern":
+      return patternBindsName(pattern.left, name);
+    case "RestElement":
+      return patternBindsName(pattern.argument, name);
+    case "TSParameterProperty":
+      return patternBindsName(pattern.parameter, name);
+    default:
+      return false;
+  }
+}
+
+function bindsName(node: AstRecord, name: string): boolean {
+  switch (node.type) {
+    case "VariableDeclarator":
+    case "TSImportEqualsDeclaration":
+      return patternBindsName(node.id, name);
+    case "FunctionDeclaration":
+    case "FunctionExpression":
+    case "ClassDeclaration":
+    case "ClassExpression":
+      return (
+        patternBindsName(node.id, name) || arrayField(node, "params").some((param) => patternBindsName(param, name))
+      );
+    case "ArrowFunctionExpression":
+      return arrayField(node, "params").some((param) => patternBindsName(param, name));
+    case "CatchClause":
+      return patternBindsName(node.param, name);
+    case "ImportSpecifier":
+    case "ImportDefaultSpecifier":
+    case "ImportNamespaceSpecifier":
+      return patternBindsName(node.local, name);
+    default:
+      return false;
+  }
+}
+
 export function collectModuleReferences(source: string, lang: ScriptLang): ModuleReference[] {
+  const program = parseAst(source, { lang });
+  let requireIsGlobal = true;
+  walkAst(program, (node) => {
+    if (bindsName(node, "require")) {
+      requireIsGlobal = false;
+    }
+  });
   const references: ModuleReference[] = [];
-  walkAst(parseAst(source, { lang }), (node) => {
-    const reference = referenceOf(node);
+  walkAst(program, (node) => {
+    const reference = referenceOf(node, requireIsGlobal);
     if (reference !== null) {
       references.push(reference);
     }

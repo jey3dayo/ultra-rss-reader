@@ -45,6 +45,21 @@ describe(".tsx byethrow import contract", () => {
     expect(importsByethrow(source)).toBe(true);
   });
 
+  it.each([
+    ["a local const", `const require = createLocalLoader();\nconst loaded = require("${BYETHROW_SPECIFIER}");`],
+    ["a destructured binding", `const { require } = lookup;\nconst loaded = require("${BYETHROW_SPECIFIER}");`],
+    ["a function parameter", `function load(require) {\n  return require("${BYETHROW_SPECIFIER}");\n}`],
+    ["an arrow function parameter", `const load = (require) => require("${BYETHROW_SPECIFIER}");`],
+    ["a function declaration", `function require(name) {\n  return name;\n}\nrequire("${BYETHROW_SPECIFIER}");`],
+    ["an imported name", `import { require } from "./loader";\nrequire("${BYETHROW_SPECIFIER}");`],
+  ])("does not treat a call to a locally bound require as a module load (%s)", (_label, source) => {
+    expect(importsByethrow(source)).toBe(false);
+  });
+
+  it("still treats a global require call as a module load when only another name is bound", () => {
+    expect(importsByethrow(`const loader = 1;\nconst loaded = require("${BYETHROW_SPECIFIER}");`)).toBe(true);
+  });
+
   it("ignores unrelated imports, namespace aliases, and string mentions", () => {
     expect(importsByethrow(`import { useState } from "react";\nconst name = "${BYETHROW_SPECIFIER}";`)).toBe(false);
     expect(importsByethrow(`import Alias = Other.Thing;\nconst text = \`${BYETHROW_SPECIFIER}\`;`)).toBe(false);
