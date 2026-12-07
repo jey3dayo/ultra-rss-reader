@@ -25,6 +25,6 @@ paths:
 - アプリ固有コンポーネントは `src/components/<feature>/` に配置する
 - 既存の feature 境界は `reader/`, `settings/`, `subscriptions-index/` を優先する
 - 複数 feature で使うコンポーネントは `src/components/shared/` に配置する
-- ファイル名は kebab-case（`article-list.tsx`）、コンポーネント名は PascalCase とする
+- コンポーネント名は PascalCase とする
 - 300 行を超えたら分割を検討する
 - 分割時は同じディレクトリ内にファイルを抽出する（例: `feed-tree-row.tsx`, `feed-tree-folder-section.tsx`）

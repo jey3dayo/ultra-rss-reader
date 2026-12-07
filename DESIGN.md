@@ -211,7 +211,7 @@ The shadow values are owned by `--shadow-elevation-1` through `--shadow-elevatio
 
 ### Dialogs and Toasts
 
-- Dialog and Popup Shells: Dialogs, command palettes, and other popup shells should use named scrim roles from the token layer instead of ad hoc alpha literals. Use the standard dialog scrim for modal separation and the readable scrim only when the content behind the popup needs to stay legible as a softened surface instead of falling into darkness.
+- Dialog and Popup Shells: Dialogs, command palettes, and other popup shells should use named scrim roles from the token layer. Use the standard dialog scrim for modal separation and the readable scrim only when the content behind the popup needs to stay legible as a softened surface instead of falling into darkness.
 - Confirmation Dialogs: Build the hierarchy from a compact semantic icon badge beside a visible left-aligned title, followed by one visible secondary description. Do not duplicate visible copy with hidden or `aria-hidden` text; the title and description remain the dialog's accessible name and description.
 - Confirmation Actions: Keep cancel first in source and Tab order, styled with the outline variant like form cancel actions, then place the compact tonal confirmation action at the trailing edge. Keep both controls at least 44px high, use an 8px gap, and allow labels to wrap and the group to reflow in narrow viewports without stretching desktop actions to full width. Place hold-to-confirm guidance below the action group.
 - Confirmation Semantics: Warning and destructive badges and actions use their existing semantic state tokens, with icon or text communicating meaning in addition to color. Confirmation dialogs use the readable scrim when background context should remain legible; do not change the global dialog preset for this local need.
@@ -290,8 +290,6 @@ Radius comes from the Tailwind `rounded-*` utilities, whose values are owned by 
 | `rounded-2xl` and larger | Confirmation dialogs, the command palette, and context menus                                                           |
 | `rounded-full`           | Pills and switches                                                                                                     |
 
-The scrollbar thumb in `src/styles/global.css` (`3px`) is the only production stylesheet exception using a small px radius literal. Production UI components use Tailwind radius utilities rather than px literals (the dev-only debug HUD frame is an accepted non-production exception).
-
 Surface governance:
 
 - Reusable surfaces should go through shared primitives before introducing feature-local radius rules.
@@ -326,7 +324,7 @@ Surface governance:
 - Components use the tokens and do not hard-code a focus color. A control that shows focus through background and text color instead of a ring is a deliberate exception: sidebar section toggles, sidebar footer actions, account switcher menu rows and the borderless icon-toolbar variant set `focus-visible:ring-0` and carry their own indicator, and the dev-only debug HUD keeps its own on-dark treatment.
 - Do not choose the primary orange as a component's own focus color, and do not leave the browser's default vivid blue ring in place.
 - Loading (the progress blue) and ring (focus) are different roles. Do not borrow one for the other.
-- High-contrast and forced-colors modes redefine the same tokens in `src/styles/global.css` (a primary-tinted ring, or the system highlight color). Components keep using the tokens and do not special-case those modes.
+- High-contrast and forced-colors modes redefine the same tokens in `src/styles/global.css` (a primary-tinted ring, or the system highlight color).
 
 ### Accessibility Baseline Checklist
 
@@ -369,7 +367,7 @@ Manual/a11y smoke:
 - The shared easing tokens are not interchangeable. Pick by what the motion has to communicate, not by whichever token is nearest.
 - `--motion-ease-standard` and `--motion-ease-emphasized` are entrance curves: both spend most of their progress in the opening moments so an arriving element lands quickly and settles. Measured on a 36px row over 180ms, the two are effectively the same curve — 14.5px and 14.2px remaining at 30ms — so swapping one for the other is not a way to change how a transition reads.
 - A collapse or fold of an element that leaves the tree needs a curve that starts slowly, otherwise the element is perceptually gone before the fold is legible and the motion reads as the same abrupt removal it was meant to replace. `--motion-ease-collapse` exists for that case; the same measurement leaves 32.9px at 30ms. A disclosure section that opens and closes in place is not that case: it keeps the standard curve in both directions, as the disclosure rules below describe.
-- Introduce a new easing token only when an existing one cannot express the intent, and record the intent at the token rather than at one call site. Do not inline a `cubic-bezier()` in a component.
+- Introduce a new easing token only when an existing one cannot express the intent, and record the intent at the token rather than at one call site.
 - Keep a departing element's opacity on the same curve as its size. Fading faster than the fold hides the motion that explains where the element went.
 
 ### Compact Action Feedback
@@ -406,7 +404,7 @@ Manual/a11y smoke:
 ### Expandable Sections
 
 - Section and sidebar disclosure patterns should feel calm and mechanical, not springy or theatrical.
-- Use `--motion-ease-standard` for disclosure UI in both directions, with `--motion-duration-disclosure`, through the `motion-disclosure-*` classes in `src/styles/motion.css`. Do not inline a curve in a component.
+- Use `--motion-ease-standard` for disclosure UI in both directions, with `--motion-duration-disclosure`, through the `motion-disclosure-*` classes in `src/styles/motion.css`.
 - A disclosure section stays mounted and opens and closes in place, so it uses that standard curve both ways. A row that leaves the tree, such as a sidebar feed or folder row that is removed, collapses with `--motion-ease-collapse` and `--motion-duration-contextual` for both height and opacity (`motion-sidebar-row-collapse`).
 - Chevron rotation, section header emphasis, and body reveal should complete together within the disclosure duration.
 - Expandable content should prefer layout-safe reveal patterns such as `grid-template-rows`, opacity, and a small vertical translate instead of abrupt mount/unmount swaps when the component family benefits from continuity.
