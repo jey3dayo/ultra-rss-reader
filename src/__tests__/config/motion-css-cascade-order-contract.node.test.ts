@@ -35,9 +35,20 @@ const previewSource = readRepoFile(".storybook/preview.ts");
 const globalCssSource = readRepoFile("src/styles/global.css");
 const motionCssSource = readRepoFile("src/styles/motion.css");
 
+function stripScriptComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+}
+
+const IMPORT_SPECIFIER_PATTERN = /^\s*import\s+(?:[^;'"]*?\s+from\s+)?["']([^"']+)["']/gm;
+
+function importSpecifiers(source: string): string[] {
+  return [...stripScriptComments(source).matchAll(IMPORT_SPECIFIER_PATTERN)].map(([, specifier]) => String(specifier));
+}
+
 function assertImportOrder(source: string, label: string) {
-  const globalCssImportIndex = source.indexOf("styles/global.css");
-  const motionCssImportIndex = source.indexOf("styles/motion.css");
+  const specifiers = importSpecifiers(source);
+  const globalCssImportIndex = specifiers.findIndex((specifier) => specifier.endsWith("styles/global.css"));
+  const motionCssImportIndex = specifiers.findIndex((specifier) => specifier.endsWith("styles/motion.css"));
 
   expect(globalCssImportIndex, `${label} should import global.css`).toBeGreaterThanOrEqual(0);
   expect(motionCssImportIndex, `${label} should import motion.css`).toBeGreaterThanOrEqual(0);
@@ -61,5 +72,32 @@ describe("motion.css cascade order contract", () => {
 
   it("does not re-import motion.css from inside global.css", () => {
     expect(stripCssComments(globalCssSource)).not.toMatch(/@import\s+["']\.\/motion\.css["']/);
+  });
+
+  it.each([
+    {
+      label: "reversed imports",
+      source: 'import "./styles/motion.css";\nimport "./styles/global.css";\n',
+    },
+    {
+      label: "reversed imports behind a line comment naming global.css first",
+      source: '// styles/global.css\nimport "./styles/motion.css";\nimport "./styles/global.css";\n',
+    },
+    {
+      label: "reversed imports behind a block comment naming global.css first",
+      source: '/* import "./styles/global.css"; */\nimport "./styles/motion.css";\nimport "./styles/global.css";\n',
+    },
+    {
+      label: "a commented-out global.css import",
+      source: '// import "./styles/global.css";\nimport "./styles/motion.css";\n',
+    },
+  ])("rejects $label", ({ source }) => {
+    expect(() => assertImportOrder(source, "fixture")).toThrow();
+  });
+
+  it("accepts motion.css imported after global.css", () => {
+    expect(() =>
+      assertImportOrder('import "../src/styles/global.css";\nimport "../src/styles/motion.css";\n', "fixture"),
+    ).not.toThrow();
   });
 });
