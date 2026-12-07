@@ -41,14 +41,44 @@ function isOverlayRootElement(node: AstNode): boolean {
   return node.type === "JSXElement" && openingAttributeNames(node).includes(OVERLAY_ROOT_ATTRIBUTE);
 }
 
-function textOf(node: AstNode): string | null {
+const KNOWN_NAMED_REFERENCES: Readonly<Record<string, string>> = {
+  nbsp: "\u00a0",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  hyphen: "-",
+  dash: "-",
+  Tab: "\t",
+  NewLine: "\n",
+};
+const NUMERIC_REFERENCE = /&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));/g;
+const NAMED_REFERENCE = /&([A-Za-z][A-Za-z0-9]*);/g;
+
+function fromCodePointOrEmpty(codePoint: number): string {
+  return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : "";
+}
+
+function decodeJsxAttributeString(raw: string): string[] {
+  const numericDecoded = raw.replace(
+    NUMERIC_REFERENCE,
+    (_match, hex: string | undefined, decimal: string | undefined) =>
+      fromCodePointOrEmpty(hex !== undefined ? Number.parseInt(hex, 16) : Number.parseInt(decimal ?? "0", 10)),
+  );
+  const decodeNamed = (unknown: string) =>
+    numericDecoded.replace(NAMED_REFERENCE, (match, name: string) => KNOWN_NAMED_REFERENCES[name] ?? unknown ?? match);
+  return [decodeNamed(" "), decodeNamed("")];
+}
+
+function textsOf(node: AstNode, isJsxAttributeValue: boolean): string[] {
   if (node.type === "Literal" && typeof node.value === "string") {
-    return node.value;
+    return isJsxAttributeValue ? decodeJsxAttributeString(node.value) : [node.value];
   }
   if (node.type === "TemplateElement" && isRecord(node.value) && typeof node.value.cooked === "string") {
-    return node.value.cooked;
+    return [node.value.cooked];
   }
-  return null;
+  return [];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -56,30 +86,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function classTokens(text: string): string[] {
-  return text.split(/\s+/).filter((token) => token !== "");
+  return text.split(/[\s\u00a0]+/).filter((token) => token !== "");
 }
 
-function collectViolations(node: AstNode, insideOverlayRoot: boolean): Violation[] {
+function tokensOf(node: AstNode, isJsxAttributeValue: boolean): string[] {
+  return textsOf(node, isJsxAttributeValue).flatMap(classTokens);
+}
+
+function collectViolations(node: AstNode, insideOverlayRoot: boolean, isJsxAttributeValue = false): Violation[] {
   const inside = insideOverlayRoot || isOverlayRootElement(node);
-  const text = textOf(node);
+  const tokens = tokensOf(node, isJsxAttributeValue);
   const own: Violation[] = [];
-  if (text !== null) {
-    const tokens = classTokens(text);
-    if (tokens.includes(OFFSET_CLASS)) {
-      own.push("offset-class");
-    }
-    if (tokens.includes(OVERLAY_CLASS) && !inside) {
-      own.push("overlay-class-outside-overlay-root");
-    }
+  if (tokens.includes(OFFSET_CLASS)) {
+    own.push("offset-class");
   }
-  return [...own, ...childNodes(node).flatMap((child) => collectViolations(child, inside))];
+  if (tokens.includes(OVERLAY_CLASS) && !inside) {
+    own.push("overlay-class-outside-overlay-root");
+  }
+  const childIsAttributeValue = node.type === "JSXAttribute";
+  return [...own, ...childNodes(node).flatMap((child) => collectViolations(child, inside, childIsAttributeValue))];
 }
 
-function countAllowedOverlayClass(node: AstNode, insideOverlayRoot: boolean): number {
+function countAllowedOverlayClass(node: AstNode, insideOverlayRoot: boolean, isJsxAttributeValue = false): number {
   const inside = insideOverlayRoot || isOverlayRootElement(node);
-  const text = textOf(node);
-  const own = inside && text !== null && classTokens(text).includes(OVERLAY_CLASS) ? 1 : 0;
-  return own + childNodes(node).reduce((sum, child) => sum + countAllowedOverlayClass(child, inside), 0);
+  const own = inside && tokensOf(node, isJsxAttributeValue).includes(OVERLAY_CLASS) ? 1 : 0;
+  const childIsAttributeValue = node.type === "JSXAttribute";
+  return (
+    own +
+    childNodes(node).reduce((sum, child) => sum + countAllowedOverlayClass(child, inside, childIsAttributeValue), 0)
+  );
 }
 
 function programNodes(source: string, lang: ScriptLang): AstNode[] {
@@ -181,6 +216,26 @@ describe("desktop titlebar class boundary contract", () => {
     [
       "the offset class on the overlay root",
       'export const A = () => <div data-browser-overlay-root="" className="absolute desktop-titlebar-offset" />;',
+      ["offset-class"],
+    ],
+    [
+      "a numeric character reference for the separator",
+      'export const A = () => <div className="flex-1&#32;desktop-titlebar-offset&#32;desktop-overlay-titlebar" />;',
+      ["offset-class", "overlay-class-outside-overlay-root"],
+    ],
+    [
+      "a hexadecimal character reference for the separator",
+      'export const A = () => <div className="flex&#x20;desktop-titlebar-offset" />;',
+      ["offset-class"],
+    ],
+    [
+      "a character reference inside the class name",
+      'export const A = () => <div className="desktop&#45;titlebar&#45;offset" />;',
+      ["offset-class"],
+    ],
+    [
+      "an unknown named reference next to the class name",
+      'export const A = () => <div className="flex&unknownref;desktop-titlebar-offset" />;',
       ["offset-class"],
     ],
     ["the offset class in a constant", "export const OFFSET = 'desktop-titlebar-offset';", ["offset-class"]],
