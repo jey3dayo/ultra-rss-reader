@@ -32,11 +32,11 @@ paths:
   - コミット SHA の直接指定は、その commit を指す tag がない `dtolnay/rust-toolchain` と、lockfile が固定しない別リポジトリの reusable workflow 呼び出しだけに限定する
   - 例外の正本は `scripts/check-workflow-pins.mjs` の `bareShaActions`、検証は `mise run lint:workflow-pins`
   - `gh-actions-lock` は `dtolnay/rust-toolchain` に対して `sha-as-ref` の警告を出し続けるが、v0.4.0 に抑制フラグがないため想定内として扱う
-- GitHub Actions の更新は手動でバージョンタグを書き換えて行う
+- GitHub Actions を手動で更新するときの手順
   - `pnpm update --include-github-actions` は使わない（`uses:` を SHA へ書き換え、`minimumReleaseAge` も無視するため。pnpm/pnpm#13923）
   - 更新候補は `mise run deps:outdated:actions`（read-only）で確認し、更新先バージョンは公開から 7 日以上経過したものに限る（公開日は `gh release view <tag> -R <owner>/<repo>` で確認）
   - 全 workflow の `uses:` タグを書き換えたあと `mise run actions-lock:generate` を実行し、`actions.lock` の diff を確認する（`--accept-moved` は使わない）
-  - Dependabot の `github-actions` 更新（月次）が `.github/dependabot.yml` に設定されている
+  - Dependabot の `github-actions` 更新（月次、`.github/dependabot.yml`）の PR を受けたときも、`mise run actions-lock:generate` で `actions.lock` を再生成してから merge する
 - CI の `Check: Toolchain` は `mise run actions-lock:verify:online`（`gh-actions-lock --verify`、`GH_TOKEN: ${{ github.token }}`）で、lockfile の網羅性と各 commit の upstream 到達性を毎回検証する
   - ロック対象はすべて public である必要がある。private / internal の action を追加するときは `--verify-local` へ戻す（`GITHUB_TOKEN` は現在のリポジトリにしかアクセスできないため）
   - lefthook の pre-commit は offline の `actions-lock:verify` のまま維持する
