@@ -41,7 +41,7 @@ Derived roles used across the product:
 - Browser Overlay Detail Surface (`rgba(247, 247, 244, 0.85)` in light mode): Inset support surface for technical detail inside browser overlay issue cards
 - Success (`rgb(6, 95, 70)` on `rgba(16, 185, 129, 0.08)` in light mode): Positive state and successful completion messaging
 - Unread (`#9fbbe0`): Fixed semantic accent for unread state, unread markers, and reading-context navigation
-- Loading (`#9fbbe0`): Fixed semantic accent for indeterminate loading, startup progress, settings loading, and sync-progress bars; implemented as `--tone-loading`. Keep it separate from focus rings (`--ring` / `--focus-ring`)
+- Loading (`#9fbbe0`): Fixed semantic accent for indeterminate loading, startup progress, settings loading, and sync-progress bars; implemented as `--tone-loading`. Keep it separate from focus rings (`--focus-ring`) and border emphasis (`--ring`)
 - Starred (`#facc15`): Fixed semantic accent for starred state, starred markers, and star-focused navigation
 
 Unread and loading intentionally share `#9fbbe0`, but they must stay separate semantic roles. Use the role name, not the hue, to decide where the color appears.
@@ -57,7 +57,7 @@ Color governance:
 - If an existing semantic token can express a color, use the token instead of a literal value in code.
 - If a repeated UI meaning needs a new color role, add it here and to the token layer before spreading literals in code.
 - Unread and starred UI are fixed semantic roles. Define them in `DESIGN.md` and the shared token layer before using them in multiple components.
-- Loading is a fixed semantic role for indeterminate progress feedback. Keep it separate from the focus ring tokens (`--ring` / `--focus-ring`) and from unread-reading context.
+- Loading is a fixed semantic role for indeterminate progress feedback. Keep it separate from the focus ring token (`--focus-ring`), the border emphasis token (`--ring`), and from unread-reading context.
 - Tag palettes and provider brand colors are exceptions and should be managed as central palettes, not mixed into the base theme colors.
 
 Body text tiers:
@@ -185,7 +185,7 @@ The shadow values are owned by `--shadow-elevation-1` through `--shadow-elevatio
 
 ### Inputs, Filters, and Selection
 
-- Inputs and Forms: Inputs should stay neutral and legible, with warm borders and a restrained focus treatment. Prefer border emphasis and the muted blue-gray focus ring (`--ring` / `--focus-ring`) over saturated primary-orange rings; primary is too CTA-like for routine text-editing focus. Text selection should use the dedicated softer selection token (`--text-selection`) rather than `primary`. Shared input-like primitives use `rounded-md`; switches remain `rounded-full`.
+- Inputs and Forms: Inputs should stay neutral and legible, with warm borders and a restrained focus treatment. Prefer border emphasis (`--ring`) and the muted blue-gray focus ring (`--focus-ring`) over saturated primary-orange rings; primary is too CTA-like for routine text-editing focus. Text selection should use the dedicated softer selection token (`--text-selection`) rather than `primary`. Shared input-like primitives use `rounded-md`; switches remain `rounded-full`.
 - Chips and Tags: Secondary and filter chips should read as pill elements by default. Use full-pill radius, muted warm surfaces, and restrained text contrast. Selected chips deepen through surface tone before introducing stronger chroma. In dense workspace toolbars and cleanup-style filter clusters, compact filter chips may step down to `rounded-md`, and their count badges may step down again to `rounded-sm` so the controls feel more editorial and less soft.
 - Mobile Filter Controls: On small screens, filter and segmented controls should usually keep their resting state transparent or only lightly surfaced. Keep the outer hit target comfortably sized, but let the visible selected surface live on a smaller inner label pill when the control sits in compact reader or toolbar chrome. Use tonal fill, text emphasis, and semantic accenting for the selected state, and avoid making every option look like a boxed button at rest. Desktop treatments with stronger borders, shadows, or label density should not be mechanically scaled down into mobile chrome.
 - Dense Names: User-created feed, folder, account, and tag names in dense lists should live inside a `min-w-0` row region, cap at the available row width, and truncate with ellipsis instead of pushing action controls. Use `dir="auto"` on the visible name. Pointer tooltip/title may expose the full display name when the value is a user-created name; do not use that policy for URLs, tokens, paths, or other privacy-sensitive values.

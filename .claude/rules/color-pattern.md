@@ -10,7 +10,7 @@ paths:
 
 ## フォーカスリング
 
-- キーボードフォーカスリングには、`src/styles/global.css` で定義された落ち着いたブルーグレー系の `--ring` / `--focus-ring`（`@theme inline` の `--color-ring` / `--color-focus-ring`、Tailwind では `ring-focus-ring` / `border-ring`）を使う
+- キーボードフォーカスリングは、`src/styles/global.css` で定義された落ち着いたブルーグレー系の不透明トークン `--focus-ring`（`@theme inline` の `--color-focus-ring`、Tailwind では `ring-focus-ring`）で描く。半透明の `--ring`（`--color-ring`）は枠線の強調（`border-ring`）用で、リングの色には使わない
 - 彩度の高い `primary`（ブランド CTA 色）は、通常の入力欄やコントロールのフォーカスリングに使わない
 - コントラスト設定（`prefers-contrast: more` / `forced-colors: active`）での上書きが効くよう、色リテラルを直書きせずトークン経由で参照する
 
@@ -26,5 +26,5 @@ paths:
 ## 注意
 
 - `primary` はブランド CTA や主要な強調アクション用。トグルのトラックや通常のフォーカスリングには使わない
-- ローディング表示は `--tone-loading` の役割であり、フォーカスリング（`--ring` / `--focus-ring`）とは分離して扱う
+- ローディング表示は `--tone-loading` の役割であり、フォーカスリング（`--focus-ring`）や枠線の強調（`--ring`）とは分離して扱う
 - 新しいトグル系コンポーネント（Checkbox、Radio など）を追加する際も、生の Tailwind パレット（`gray-600` など）や色リテラルを直書きせず、`src/styles/global.css` のセマンティックトークンを優先する

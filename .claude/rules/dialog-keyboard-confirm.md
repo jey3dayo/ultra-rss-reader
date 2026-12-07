@@ -40,13 +40,16 @@ HTML の implicit submission は、フォーム内に submit ボタンがない�
 
 ### user-event の Enter は実ブラウザの implicit submission ではない
 
-`@testing-library/user-event` 14.6.13 の `event/behavior/keypress.js` は Enter に対して:
+`@testing-library/user-event` 14.6.14 の `dist/esm/event/behavior/keypress.js` は、Enter を `input` 要素で受けたときに:
 
 ```js
-const submit = form?.querySelector('input[type="submit"], button:not([type]), button[type="submit"]');
-if (submit) return () => instance.dispatchUIEvent(submit, 'click');
-else if (form && SubmitSingleInputOnEnter.includes(target.type) && Array.from(form.querySelectorAll('input')).filter((el) => BlockImplicitSubmission.includes(el.type)).length === 1)
-  return () => instance.dispatchUIEvent(form, 'submit');
+} else if (isElementType(target, 'input')) {
+  const form = target.form;
+  const submit = form?.querySelector('input[type="submit"], button:not([type]), button[type="submit"]');
+  if (submit) return () => instance.dispatchUIEvent(submit, 'click');
+  else if (form && SubmitSingleInputOnEnter.includes(target.type) && Array.from(form.querySelectorAll('input')).filter((el) => BlockImplicitSubmission.includes(el.type)).length === 1)
+    return () => instance.dispatchUIEvent(form, 'submit');
+}
 ```
 
 1 点が HTML 仕様と食い違う。

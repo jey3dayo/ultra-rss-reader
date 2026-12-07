@@ -408,8 +408,9 @@ Confirm and record:
   non-US layout, because a US-only check cannot distinguish the two paths.
 - Fixed virtual-key names resolve from the platform-independent table in
   `browser_shortcut_key_from_virtual_key_name` (Enter, Tab, Backspace, Space,
-  the arrow keys, F1-F12, Escape) or from the unshifted digit and letter arms of
-  `browser_shortcut_key_from_virtual_key`, and never reach `ToUnicode`. Verify
+  the arrow keys, F1-F12, Escape), from the digit arm of
+  `browser_shortcut_key_from_virtual_key` when Shift is not held, or from its
+  A-Z letter arm whether or not Shift is held, and never reach `ToUnicode`. Verify
   that they fire, but do not treat them as layout-dependent; expecting a layout
   to change them would fail a check the implementation is not trying to
   satisfy.
