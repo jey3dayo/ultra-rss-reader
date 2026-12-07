@@ -5,20 +5,16 @@ import { parse } from "yaml";
 
 const repoRoot = process.cwd();
 
-type LefthookJob = { name?: string; run?: string };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function readPreCommitRuns(source: string): string[] {
   const config: unknown = parse(source);
-  if (typeof config !== "object" || config === null || !("pre-commit" in config)) {
-    return [];
-  }
-  const preCommit = config["pre-commit"];
-  if (typeof preCommit !== "object" || preCommit === null || !("jobs" in preCommit) || !Array.isArray(preCommit.jobs)) {
-    return [];
-  }
-  const jobs: LefthookJob[] = preCommit.jobs;
+  const preCommit = isRecord(config) ? config["pre-commit"] : undefined;
+  const jobs = isRecord(preCommit) && Array.isArray(preCommit.jobs) ? preCommit.jobs : [];
 
-  return jobs.flatMap((job) => (typeof job.run === "string" ? [job.run] : []));
+  return jobs.flatMap((job) => (isRecord(job) && typeof job.run === "string" ? [job.run] : []));
 }
 
 describe("lefthook pre-commit actions lock", () => {

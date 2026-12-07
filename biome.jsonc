@@ -22,10 +22,7 @@
           "level": "error",
           "options": {
             "paths": {
-              "@tauri-apps/api/core": {
-                "importNames": ["invoke"],
-                "message": "Call Tauri commands through safeInvoke in src/api/tauri-commands/runtime.ts."
-              }
+              "@tauri-apps/api/core": "Call Tauri commands through safeInvoke in src/api/tauri-commands/runtime.ts."
             }
           }
         },

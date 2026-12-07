@@ -14,7 +14,7 @@ function listSourceFiles(): string[] {
   return scannedDirectories.flatMap((directory) =>
     readdirSync(join(repoRoot, directory), { recursive: true, encoding: "utf8" })
       .filter((relativePath) => /\.tsx?$/.test(relativePath))
-      .map((relativePath) => `${directory}/${relativePath}`),
+      .map((relativePath) => `${directory}/${relativePath.replaceAll("\\", "/")}`),
   );
 }
 
