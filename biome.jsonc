@@ -17,6 +17,25 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@tauri-apps/api/core": {
+                "importNames": ["invoke"],
+                "message": "Call Tauri commands through safeInvoke in src/api/tauri-commands/runtime.ts."
+              }
+            }
+          }
+        },
+        "useConsistentTypeDefinitions": {
+          "level": "error",
+          "options": {
+            "style": "type"
+          }
+        }
+      },
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
@@ -28,6 +47,26 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/api/tauri-commands/runtime.ts", "src/__tests__/**", "tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.d.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentTypeDefinitions": "off"
+          }
+        }
+      }
+    },
     {
       // Article option groups belong to a listbox, and the subscription filter bar groups toggle buttons; fieldset semantics are for form controls.
       "includes": [

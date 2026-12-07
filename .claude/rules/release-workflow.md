@@ -39,7 +39,6 @@ paths:
   - Dependabot の `github-actions` 更新（月次）が `.github/dependabot.yml` に設定されている
 - CI の `Check: Toolchain` は `mise run actions-lock:verify:online`（`gh-actions-lock --verify`、`GH_TOKEN: ${{ github.token }}`）で、lockfile の網羅性と各 commit の upstream 到達性を毎回検証する
   - ロック対象はすべて public である必要がある。private / internal の action を追加するときは `--verify-local` へ戻す（`GITHUB_TOKEN` は現在のリポジトリにしかアクセスできないため）
-  - lefthook の pre-commit は offline の `actions-lock:verify` のまま維持する
 - `fail-fast: false` で一部のプラットフォーム失敗が他に波及しないようにする
 - macOS は Developer ID なし前提でリリースする。`src-tauri/tauri.release.conf.json` は ad-hoc signing（`signingIdentity: "-"`）を使い、workflow は `codesign --verify --deep --strict` を必須検証にする
 - Gatekeeper / notarization 評価は Apple 公証情報が設定されている場合のみ必須。未設定時の `spctl` reject は既知の配布制約として記録し、release failure 扱いにしない
