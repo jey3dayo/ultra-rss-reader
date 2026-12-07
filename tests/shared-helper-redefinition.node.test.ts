@@ -18,15 +18,81 @@ function listSourceFiles(): string[] {
   );
 }
 
-function stripBlockComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "");
+function maskNonCode(source: string): string {
+  const out: string[] = [];
+  let index = 0;
+
+  function mask(count: number) {
+    for (let end = Math.min(index + count, source.length); index < end; index += 1) {
+      out.push(source[index] === "\n" ? "\n" : " ");
+    }
+  }
+
+  function maskString(quote: string) {
+    let length = 1;
+    while (index + length < source.length && source[index + length] !== quote && source[index + length] !== "\n") {
+      length += source[index + length] === "\\" ? 2 : 1;
+    }
+    mask(length + 1);
+  }
+
+  function maskTemplate() {
+    mask(1);
+    while (index < source.length && source[index] !== "`") {
+      if (source[index] === "\\") {
+        mask(2);
+      } else if (source[index] === "$" && source[index + 1] === "{") {
+        mask(2);
+        scanCode(true);
+      } else {
+        mask(1);
+      }
+    }
+    mask(1);
+  }
+
+  function scanCode(untilClosingBrace: boolean) {
+    let depth = 0;
+    while (index < source.length) {
+      const char = source[index];
+      const next = source[index + 1];
+      if (char === "/" && next === "/") {
+        const end = source.indexOf("\n", index);
+        mask((end === -1 ? source.length : end) - index);
+      } else if (char === "/" && next === "*") {
+        const end = source.indexOf("*/", index + 2);
+        mask((end === -1 ? source.length : end + 2) - index);
+      } else if (char === '"' || char === "'") {
+        maskString(char);
+      } else if (char === "`") {
+        maskTemplate();
+      } else if (untilClosingBrace && char === "}" && depth === 0) {
+        mask(1);
+        return;
+      } else {
+        if (untilClosingBrace && char === "{") {
+          depth += 1;
+        } else if (untilClosingBrace && char === "}") {
+          depth -= 1;
+        }
+        out.push(char);
+        index += 1;
+      }
+    }
+  }
+
+  scanCode(false);
+
+  return out.join("");
 }
 
 function findDefinitions(name: string, files: string[]): string[] {
   const pattern = definitionPattern(name);
 
-  return files.filter((file) => pattern.test(stripBlockComments(readFileSync(join(repoRoot, file), "utf8"))));
+  return files.filter((file) => pattern.test(maskNonCode(readFileSync(join(repoRoot, file), "utf8"))));
 }
+
+const INTERPOLATION_OPEN = ["$", "{"].join("");
 
 describe("shared test helper redefinition", () => {
   const files = listSourceFiles();
@@ -46,10 +112,35 @@ describe("shared test helper redefinition", () => {
     expect(definitionPattern("createDeferred").test(source)).toBe(true);
   });
 
-  it("ignores a definition inside a block comment", () => {
-    const source = ["/*", "const createDeferred = () => {};", "*/", "export const value = 1;"].join("\n");
+  it.each([
+    { label: "a block comment", source: ["/*", "const createDeferred = () => {};", "*/"].join("\n") },
+    { label: "a template literal", source: ["const doc = `", "const createDeferred = () => {};", "`;"].join("\n") },
+    {
+      label: "a template literal with an interpolation",
+      source: [
+        `const doc = \`${INTERPOLATION_OPEN}name}`,
+        "const createDeferred = () => {};",
+        `${INTERPOLATION_OPEN}other}\`;`,
+      ].join("\n"),
+    },
+    { label: "a multi-line string", source: ['const doc = "a\\', 'const createDeferred = () => {};"'].join("\n") },
+  ])("ignores a definition inside $label", ({ source }) => {
+    expect(definitionPattern("createDeferred").test(maskNonCode(source))).toBe(false);
+  });
 
-    expect(definitionPattern("createDeferred").test(stripBlockComments(source))).toBe(false);
+  it.each([
+    { label: "after a template literal", source: ["const a = `x`;", "const createDeferred = () => {};"].join("\n") },
+    {
+      label: "after a backtick in a string",
+      source: ["const a = '`';", "const createDeferred = () => {};"].join("\n"),
+    },
+    {
+      label: "inside an interpolation",
+      source: [`const a = \`${INTERPOLATION_OPEN}(() => {`, "const createDeferred = () => {};", `})()}\`;`].join("\n"),
+    },
+    { label: "after a line comment", source: ["// note", "const createDeferred = () => {};"].join("\n") },
+  ])("keeps a definition $label", ({ source }) => {
+    expect(definitionPattern("createDeferred").test(maskNonCode(source))).toBe(true);
   });
 
   it.each([
