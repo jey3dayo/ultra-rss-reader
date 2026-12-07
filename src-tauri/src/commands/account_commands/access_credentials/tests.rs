@@ -19,6 +19,7 @@ struct FakeStore {
     password_unreadable: Cell<Option<CredentialFailureCause>>,
     password_undeletable: Cell<Option<CredentialFailureCause>>,
     password: RefCell<Option<String>>,
+    deleted_password_ids: RefCell<Vec<String>>,
     access: RefCell<Option<CloudflareAccess>>,
     malformed: RefCell<Option<String>>,
     failures: RefCell<Vec<&'static str>>,
@@ -135,7 +136,7 @@ impl AccountCredentialStore for FakeStore {
         }
         Ok(())
     }
-    fn delete_password(&self, _: &str) -> Result<(), AppError> {
+    fn delete_password(&self, id: &str) -> Result<(), AppError> {
         if let Some(cause) = self.password_undeletable.get() {
             return Err(password_error(cause));
         }
@@ -145,6 +146,7 @@ impl AccountCredentialStore for FakeStore {
                 "dummy keyring unavailable".into(),
             )));
         }
+        self.deleted_password_ids.borrow_mut().push(id.to_string());
         *self.password.borrow_mut() = None;
         Ok(())
     }
@@ -252,6 +254,25 @@ fn delete_non_freshrss_account_succeeds_when_access_keyring_is_unavailable() {
                 .expect_err("deleting a removed account should report the missing account");
         assert_eq!(retry.to_string(), "Account not found");
         assert!(!syncing.load(Ordering::SeqCst));
+    }
+}
+
+#[test]
+fn delete_non_freshrss_account_removes_stored_password() {
+    for kind in [ProviderKind::Local, ProviderKind::Quarantined] {
+        let (_dir, db, account) = deletion_db(kind);
+        let syncing = AtomicBool::new(false);
+        let store = configured();
+
+        delete_account_with_sync_boundary_with_store(&db, &syncing, account.id.clone(), &store)
+            .expect("non-FreshRSS deletion should succeed");
+
+        assert!(!account_exists(&db, &account.id));
+        assert!(store.password.borrow().is_none());
+        assert_eq!(
+            store.deleted_password_ids.borrow().as_slice(),
+            &[account.id.as_ref().to_string()]
+        );
     }
 }
 

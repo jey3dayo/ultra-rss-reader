@@ -118,6 +118,9 @@ flate2 = "1"
 mockito = "1"
 tempfile = "3"
 
+[lints.clippy]
+await_holding_lock = "forbid"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
