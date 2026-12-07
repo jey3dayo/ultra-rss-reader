@@ -19,6 +19,7 @@ struct FakeStore {
     password_unreadable: Cell<Option<CredentialFailureCause>>,
     password_undeletable: Cell<Option<CredentialFailureCause>>,
     password: RefCell<Option<String>>,
+    deleted_password_ids: RefCell<Vec<String>>,
     access: RefCell<Option<CloudflareAccess>>,
     malformed: RefCell<Option<String>>,
     failures: RefCell<Vec<&'static str>>,
@@ -135,7 +136,7 @@ impl AccountCredentialStore for FakeStore {
         }
         Ok(())
     }
-    fn delete_password(&self, _: &str) -> Result<(), AppError> {
+    fn delete_password(&self, id: &str) -> Result<(), AppError> {
         if let Some(cause) = self.password_undeletable.get() {
             return Err(password_error(cause));
         }
@@ -145,6 +146,7 @@ impl AccountCredentialStore for FakeStore {
                 "dummy keyring unavailable".into(),
             )));
         }
+        self.deleted_password_ids.borrow_mut().push(id.to_string());
         *self.password.borrow_mut() = None;
         Ok(())
     }
@@ -267,6 +269,10 @@ fn delete_non_freshrss_account_removes_stored_password() {
 
         assert!(!account_exists(&db, &account.id));
         assert!(store.password.borrow().is_none());
+        assert_eq!(
+            store.deleted_password_ids.borrow().as_slice(),
+            &[account.id.as_ref().to_string()]
+        );
     }
 }
 

@@ -1,17 +1,38 @@
 language js(typescript, jsx);
 
+pattern has_drag_region() {
+  contains or { `data-tauri-drag-region`, `data-tauri-drag-region=$_` }
+}
+
+pattern has_interactive_attribute() {
+  contains or {
+    `role="$_"`,
+    `role={$_}`,
+    `onClick={$_}`,
+    `contentEditable`,
+    `contentEditable=$_`,
+    `data-titlebar-interactive`,
+    `data-titlebar-interactive=$_`
+  }
+}
+
 or {
   `<$tag $props>$children</$tag>` where {
-    $props <: contains or { `data-tauri-drag-region`, `data-tauri-drag-region=$_` },
+    $props <: has_drag_region(),
+    $children <: not r"\s*",
     register_diagnostic(span = $tag, message = "data-tauri-drag-region must sit on a childless element so it cannot cover interactive content", severity = "error")
   },
-  `<$tag $props />` where {
-    $props <: contains or { `data-tauri-drag-region`, `data-tauri-drag-region=$_` },
+  or { `<$tag $props />`, `<$tag $props>$children</$tag>` } where {
+    $props <: has_drag_region(),
     or {
       $tag <: r"[A-Z].*",
       $tag <: or { `button`, `input`, `a`, `select`, `textarea`, `summary` },
-      $props <: or { contains `role="$_"`, contains `role={$_}`, contains `onClick={$_}` }
+      $props <: has_interactive_attribute()
     },
     register_diagnostic(span = $tag, message = "data-tauri-drag-region must not be placed on an interactive element", severity = "error")
+  },
+  or { `<$tag $props />`, `<$tag $props>$children</$tag>` } where {
+    $props <: contains `{...$spread}` where { $spread <: r".*data-tauri-drag-region.*" },
+    register_diagnostic(span = $tag, message = "data-tauri-drag-region must be written as a literal JSX attribute, not spread", severity = "error")
   }
 }
