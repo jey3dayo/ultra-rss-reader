@@ -30,7 +30,7 @@ It supports local RSS/Atom feeds and FreshRSS, subscription review workflows, We
 - Shared UI is imported through `@/design-system` (`src/design-system/index.ts`); `src/components/ui/` and `src/components/shared/` stay implementation owners.
 - Refactor-time owner selection and helper extraction destinations are routed by `.claude/rules/boundary-ownership.md`.
 - Cross-feature constants live in `src/constants/`; shared type-only contracts live in `src/lib/**/*.types.ts`; reusable test helpers live in `tests/helpers/` and are imported as `@tests/helpers/*`.
-- Rust follows `commands -> service -> repository -> domain -> infra`.
+- Rust follows `commands -> service -> repository -> domain -> infra`; `service/sync_scheduler/` is the exception and imports `commands::dto`, `commands::sync_commands`, and `AppState`.
 - Do not hold `std::sync::Mutex` locks across `.await` points.
 - Credentials live in the OS keyring by default, or unencrypted in `credentials.json` in the app data directory when the user opts in to local-file storage; never store FreshRSS passwords or tokens in SQLite. `DEV_CREDENTIALS=1` is development-only.
 - Japanese UI copy under `src/locales/ja/` is product copy: concise, natural, and covered by copy-sensitive tests when changed.
