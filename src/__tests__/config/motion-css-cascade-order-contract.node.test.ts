@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseAst } from "vite";
 import { describe, expect, it } from "vitest";
 
 // Structural regression guard for the global.css -> motion.css extraction.
@@ -35,97 +36,16 @@ const previewSource = readRepoFile(".storybook/preview.ts");
 const globalCssSource = readRepoFile("src/styles/global.css");
 const motionCssSource = readRepoFile("src/styles/motion.css");
 
-const IMPORT_DECLARATION_PATTERN = /^[ \t]*import\s+(?:[^;"]*?\s+from\s+)?"S(\d+)"/gm;
+type ScriptLang = "ts" | "tsx";
 
-function scanScript(source: string): { code: string; literals: string[] } {
-  const literals: string[] = [];
-  let index = 0;
-
-  function readQuoted(quote: string): string {
-    let value = "";
-    index += 1;
-    while (index < source.length && source[index] !== quote && source[index] !== "\n") {
-      if (source[index] === "\\") {
-        value += source[index + 1] ?? "";
-        index += 2;
-        continue;
-      }
-      value += source[index];
-      index += 1;
-    }
-    index += 1;
-
-    return value;
-  }
-
-  function skipTemplate(): void {
-    while (index < source.length) {
-      const char = source[index];
-      if (char === "\\") {
-        index += 2;
-      } else if (char === "`") {
-        index += 1;
-        return;
-      } else if (char === "$" && source[index + 1] === "{") {
-        index += 2;
-        scanCode(true);
-      } else {
-        index += 1;
-      }
-    }
-  }
-
-  function scanCode(insideExpression: boolean): string {
-    let code = "";
-    let braceDepth = 0;
-    while (index < source.length) {
-      const char = source[index];
-      const next = source[index + 1];
-      if (char === "/" && next === "/") {
-        while (index < source.length && source[index] !== "\n") {
-          index += 1;
-        }
-      } else if (char === "/" && next === "*") {
-        const end = source.indexOf("*/", index + 2);
-        index = end === -1 ? source.length : end + 2;
-        code += " ";
-      } else if (char === '"' || char === "'") {
-        literals.push(readQuoted(char));
-        code += `"S${literals.length - 1}"`;
-      } else if (char === "`") {
-        index += 1;
-        skipTemplate();
-        code += "``";
-      } else if (insideExpression && char === "}" && braceDepth === 0) {
-        index += 1;
-        return code;
-      } else {
-        if (insideExpression && char === "{") {
-          braceDepth += 1;
-        } else if (insideExpression && char === "}") {
-          braceDepth -= 1;
-        }
-        code += char;
-        index += 1;
-      }
-    }
-
-    return code;
-  }
-
-  return { code: scanCode(false), literals };
-}
-
-function importSpecifiers(source: string): string[] {
-  const { code, literals } = scanScript(source);
-
-  return [...code.matchAll(IMPORT_DECLARATION_PATTERN)].map(([, literalIndex]) =>
-    String(literals[Number(literalIndex)]),
+function importSpecifiers(source: string, lang: ScriptLang): string[] {
+  return parseAst(source, { lang }).body.flatMap((node) =>
+    node.type === "ImportDeclaration" ? [String(node.source.value)] : [],
   );
 }
 
-function assertImportOrder(source: string, label: string) {
-  const specifiers = importSpecifiers(source);
+function assertImportOrder(source: string, label: string, lang: ScriptLang) {
+  const specifiers = importSpecifiers(source, lang);
   const globalCssImportIndex = specifiers.findIndex((specifier) => specifier.endsWith("styles/global.css"));
   const motionCssImportIndex = specifiers.findIndex((specifier) => specifier.endsWith("styles/motion.css"));
 
@@ -138,11 +58,11 @@ function assertImportOrder(source: string, label: string) {
 
 describe("motion.css cascade order contract", () => {
   it("imports motion.css after global.css in the app entry point", () => {
-    assertImportOrder(mainTsxSource, "src/main.tsx");
+    assertImportOrder(mainTsxSource, "src/main.tsx", "tsx");
   });
 
   it("imports motion.css after global.css in the Storybook preview", () => {
-    assertImportOrder(previewSource, ".storybook/preview.ts");
+    assertImportOrder(previewSource, ".storybook/preview.ts", "ts");
   });
 
   it("keeps motion.css unlayered so it still wins over Tailwind's layered utilities", () => {
@@ -176,16 +96,37 @@ describe("motion.css cascade order contract", () => {
         'const example = `\nimport "./styles/global.css";\n`;\nimport "./styles/motion.css";\nimport "./styles/global.css";\n',
     },
     {
-      label: "a global.css import example inside a template literal expression",
-      source: `const example = \`\${"x"}\nimport "./styles/global.css";\n\`;\nimport "./styles/motion.css";\n`,
+      label: "a global.css import example inside a template literal expression with a regex literal",
+      source: `const example = \`\${/}/}\nimport "./styles/global.css";\n\`;\nimport "./styles/motion.css";\nimport "./styles/global.css";\n`,
+    },
+    {
+      label: "a global.css import example inside JSX text",
+      source:
+        'const view = <p>\nimport "./styles/global.css";\n</p>;\nimport "./styles/motion.css";\nimport "./styles/global.css";\n',
+    },
+    {
+      label: "a dynamic global.css import instead of a static declaration",
+      source: 'import "./styles/motion.css";\nconst load = () => import("./styles/global.css");\n',
     },
   ])("rejects $label", ({ source }) => {
-    expect(() => assertImportOrder(source, "fixture")).toThrow();
+    expect(() => assertImportOrder(source, "fixture", "tsx")).toThrow();
   });
 
-  it("accepts motion.css imported after global.css", () => {
-    expect(() =>
-      assertImportOrder('import "../src/styles/global.css";\nimport "../src/styles/motion.css";\n', "fixture"),
-    ).not.toThrow();
+  it.each([
+    {
+      label: "plain imports",
+      source: 'import "../src/styles/global.css";\nimport "../src/styles/motion.css";\n',
+    },
+    {
+      label: "a regex literal containing a block comment opener before the imports",
+      source: 'const pattern = /[/*]/;\nimport "../src/styles/global.css";\nimport "../src/styles/motion.css";\n',
+    },
+    {
+      label: "a template literal containing import text between the imports",
+      source:
+        'import "../src/styles/global.css";\nconst example = `\nimport "./styles/motion.css";\n`;\nimport "../src/styles/motion.css";\n',
+    },
+  ])("accepts motion.css imported after global.css with $label", ({ source }) => {
+    expect(() => assertImportOrder(source, "fixture", "tsx")).not.toThrow();
   });
 });
