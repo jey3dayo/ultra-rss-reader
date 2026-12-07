@@ -30,7 +30,6 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 - ネイティブ側は `src-tauri/src/startup/window.rs` の `main_window_title_bar_style()` で macOS のみ `tauri::TitleBarStyle::Overlay`、それ以外は `Visible` を使う
 - フロント側の判定入口は `src/lib/window/window-chrome.ts` の `hasTauriRuntime()` と `shouldUseDesktopOverlayTitlebar()` に閉じる
 - `shouldUseDesktopOverlayTitlebar()` は Tauri runtime 上で、`platformKind` が `macos` のとき、または `unknown` でも `navigator` が macOS を示すときだけ `true`
-- 初回 desktop render で `platformKind === "unknown"` でも、`navigator.platform` が macOS なら一時的に overlay として扱い、1 フレームだけ macOS 用の余白が跳ねるのを防ぐ
 - `src/components/app-layout.tsx` は top flush を保ち、pane header 自体が上端を取る
 - `src/components/app-shell.tsx` は overlay titlebar のときだけ `desktop-titlebar-drag-strip`（`pointer-events-none` の透明 drag strip。高さは `--desktop-titlebar-offset` のみ）を上端に置き、pane header / toolbar も個別に top chrome を持つ
 - `src/components/shared/workspace-header.tsx` は 3 モードで責務を分ける
