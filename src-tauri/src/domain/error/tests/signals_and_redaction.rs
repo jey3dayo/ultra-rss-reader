@@ -1,8 +1,9 @@
 use super::*;
+use crate::tests::collapse_whitespace;
 
 #[test]
 fn frontend_offline_online_signal_is_only_a_hint_for_native_network_errors() {
-    let docs = include_str!("../../../../../docs/incident-runbook.md");
+    let docs = collapse_whitespace(include_str!("../../../../../docs/incident-runbook.md"));
 
     let offline = crate::domain::error::network_signal_contract(FrontendNetworkSignal::Offline);
     assert_eq!(offline.frontend_signal, FrontendNetworkSignal::Offline);
@@ -40,8 +41,8 @@ fn frontend_offline_online_signal_is_only_a_hint_for_native_network_errors() {
 #[test]
 fn user_facing_error_correlation_contract_keeps_support_code_stable_and_diagnostics_ephemeral() {
     let docs = [
-        include_str!("../../../../../docs/incident-runbook.md"),
-        include_str!("../../../../../docs/feed-content-privacy.md"),
+        collapse_whitespace(include_str!("../../../../../docs/incident-runbook.md")),
+        collapse_whitespace(include_str!("../../../../../docs/feed-content-privacy.md")),
     ]
     .join("\n");
 
