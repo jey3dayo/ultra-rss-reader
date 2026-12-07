@@ -9,8 +9,9 @@ pattern has_interactive_attribute() {
     `role="$_"`,
     `role={$_}`,
     `onClick={$_}`,
-    `contentEditable`,
-    `contentEditable=$_`,
+    JsxAttribute(name = $contentEditableName, initializer = .) where $contentEditableName <: r"contentEditable",
+    `contentEditable="$value"` where $value <: not "false",
+    `contentEditable={$value}` where $value <: not `false`,
     `data-titlebar-interactive`,
     `data-titlebar-interactive=$_`
   }
@@ -19,7 +20,7 @@ pattern has_interactive_attribute() {
 or {
   `<$tag $props>$children</$tag>` where {
     $props <: has_drag_region(),
-    $children <: not r"\s*",
+    $children <: not r"\s*(?:\{\s*(?:/\*[\s\S]*?\*/|//[^\n]*\n)\s*\}\s*)*",
     register_diagnostic(span = $tag, message = "data-tauri-drag-region must sit on a childless element so it cannot cover interactive content", severity = "error")
   },
   or { `<$tag $props />`, `<$tag $props>$children</$tag>` } where {
