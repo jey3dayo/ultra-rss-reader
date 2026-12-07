@@ -1,0 +1,17 @@
+language js(typescript, jsx);
+
+or {
+  `<$tag $props>$children</$tag>` where {
+    $props <: contains or { `data-tauri-drag-region`, `data-tauri-drag-region=$_` },
+    register_diagnostic(span = $tag, message = "data-tauri-drag-region must sit on a childless element so it cannot cover interactive content", severity = "error")
+  },
+  `<$tag $props />` where {
+    $props <: contains or { `data-tauri-drag-region`, `data-tauri-drag-region=$_` },
+    or {
+      $tag <: r"[A-Z].*",
+      $tag <: or { `button`, `input`, `a`, `select`, `textarea`, `summary` },
+      $props <: or { contains `role="$_"`, contains `role={$_}`, contains `onClick={$_}` }
+    },
+    register_diagnostic(span = $tag, message = "data-tauri-drag-region must not be placed on an interactive element", severity = "error")
+  }
+}
