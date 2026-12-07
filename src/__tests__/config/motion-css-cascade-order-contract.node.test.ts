@@ -35,14 +35,93 @@ const previewSource = readRepoFile(".storybook/preview.ts");
 const globalCssSource = readRepoFile("src/styles/global.css");
 const motionCssSource = readRepoFile("src/styles/motion.css");
 
-function stripScriptComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+const IMPORT_DECLARATION_PATTERN = /^[ \t]*import\s+(?:[^;"]*?\s+from\s+)?"S(\d+)"/gm;
+
+function scanScript(source: string): { code: string; literals: string[] } {
+  const literals: string[] = [];
+  let index = 0;
+
+  function readQuoted(quote: string): string {
+    let value = "";
+    index += 1;
+    while (index < source.length && source[index] !== quote && source[index] !== "\n") {
+      if (source[index] === "\\") {
+        value += source[index + 1] ?? "";
+        index += 2;
+        continue;
+      }
+      value += source[index];
+      index += 1;
+    }
+    index += 1;
+
+    return value;
+  }
+
+  function skipTemplate(): void {
+    while (index < source.length) {
+      const char = source[index];
+      if (char === "\\") {
+        index += 2;
+      } else if (char === "`") {
+        index += 1;
+        return;
+      } else if (char === "$" && source[index + 1] === "{") {
+        index += 2;
+        scanCode(true);
+      } else {
+        index += 1;
+      }
+    }
+  }
+
+  function scanCode(insideExpression: boolean): string {
+    let code = "";
+    let braceDepth = 0;
+    while (index < source.length) {
+      const char = source[index];
+      const next = source[index + 1];
+      if (char === "/" && next === "/") {
+        while (index < source.length && source[index] !== "\n") {
+          index += 1;
+        }
+      } else if (char === "/" && next === "*") {
+        const end = source.indexOf("*/", index + 2);
+        index = end === -1 ? source.length : end + 2;
+        code += " ";
+      } else if (char === '"' || char === "'") {
+        literals.push(readQuoted(char));
+        code += `"S${literals.length - 1}"`;
+      } else if (char === "`") {
+        index += 1;
+        skipTemplate();
+        code += "``";
+      } else if (insideExpression && char === "}" && braceDepth === 0) {
+        index += 1;
+        return code;
+      } else {
+        if (insideExpression && char === "{") {
+          braceDepth += 1;
+        } else if (insideExpression && char === "}") {
+          braceDepth -= 1;
+        }
+        code += char;
+        index += 1;
+      }
+    }
+
+    return code;
+  }
+
+  return { code: scanCode(false), literals };
 }
 
-const IMPORT_SPECIFIER_PATTERN = /^\s*import\s+(?:[^;'"]*?\s+from\s+)?["']([^"']+)["']/gm;
-
 function importSpecifiers(source: string): string[] {
-  return [...stripScriptComments(source).matchAll(IMPORT_SPECIFIER_PATTERN)].map(([, specifier]) => String(specifier));
+  const { code, literals } = scanScript(source);
+
+  return [...code.matchAll(IMPORT_DECLARATION_PATTERN)].map(([, literalIndex]) =>
+    String(literals[Number(literalIndex)]),
+  );
 }
 
 function assertImportOrder(source: string, label: string) {
@@ -90,6 +169,15 @@ describe("motion.css cascade order contract", () => {
     {
       label: "a commented-out global.css import",
       source: '// import "./styles/global.css";\nimport "./styles/motion.css";\n',
+    },
+    {
+      label: "a global.css import example inside a leading template literal",
+      source:
+        'const example = `\nimport "./styles/global.css";\n`;\nimport "./styles/motion.css";\nimport "./styles/global.css";\n',
+    },
+    {
+      label: "a global.css import example inside a template literal expression",
+      source: 'const example = `${"x"}\nimport "./styles/global.css";\n`;\nimport "./styles/motion.css";\n',
     },
   ])("rejects $label", ({ source }) => {
     expect(() => assertImportOrder(source, "fixture")).toThrow();
