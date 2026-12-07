@@ -256,6 +256,21 @@ fn delete_non_freshrss_account_succeeds_when_access_keyring_is_unavailable() {
 }
 
 #[test]
+fn delete_non_freshrss_account_removes_stored_password() {
+    for kind in [ProviderKind::Local, ProviderKind::Quarantined] {
+        let (_dir, db, account) = deletion_db(kind);
+        let syncing = AtomicBool::new(false);
+        let store = configured();
+
+        delete_account_with_sync_boundary_with_store(&db, &syncing, account.id.clone(), &store)
+            .expect("non-FreshRSS deletion should succeed");
+
+        assert!(!account_exists(&db, &account.id));
+        assert!(store.password.borrow().is_none());
+    }
+}
+
+#[test]
 fn delete_freshrss_account_preserves_account_while_access_keyring_is_unavailable() {
     let (_dir, db, account) = deletion_db(ProviderKind::FreshRss);
     let syncing = AtomicBool::new(false);
