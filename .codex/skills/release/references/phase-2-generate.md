@@ -14,19 +14,11 @@ python3 .codex/skills/release/scripts/release_checks.py bump <current_version> <
 
 ## Update Versioned Files
 
-Run the repository-owned bump script. It validates that the existing version owners are already aligned, then updates all five owners in one operation:
+Run the repository-owned bump script.
 
 ```bash
 node scripts/release/bump-version.ts <new_version>
 ```
-
-The updated files are:
-
-- `package.json`;
-- `src-tauri/Cargo.toml` in the `[package]` section;
-- `src-tauri/Cargo.lock` for the `ultra-rss-reader` package entry;
-- `src-tauri/tauri.conf.json`;
-- `msix/Package.appxmanifest` with `Identity Version` in `X.Y.Z.0` form.
 
 Use `node scripts/release/bump-version.ts <new_version> --check` to preview the five changes without writing them.
 
