@@ -30,10 +30,6 @@
   },
   "overrides": [
     {
-      "includes": ["src/**", "!src/__tests__/**", "!**/*.stories.tsx", "!**/*.test.ts", "!**/*.test.tsx"],
-      "plugins": ["./biome-plugins/desktop-titlebar-class-boundary.grit"]
-    },
-    {
       // Article option groups belong to a listbox, and the subscription filter bar groups toggle buttons; fieldset semantics are for form controls.
       "includes": [
         "src/components/reader/article-groups-view.tsx",
