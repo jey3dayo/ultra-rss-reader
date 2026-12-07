@@ -45,6 +45,7 @@ Routing rules:
 - settings-form row behavior, control rail alignment, and shared radius rules belong in `shared` once they repeat
 - semantic state-surface button colors (warning / danger / success) must come from `stateSurfaceButtonVariants({ tone })` in `src/components/shared/state-surface-button.ts`; do not hand-write the `border/bg/text/hover` state-token recipe in components (the shadcn-managed `destructive` variant in `src/components/ui/button-variants.ts` is the one accepted duplicate)
 - do not mix shell examples into section or form reference surfaces
+- when adjusting radius in these reference canvases, prefer shared scale utilities such as `rounded-md` through `rounded-2xl` instead of pixel literals
 - feature-local exceptions to shared form-row behavior require explicit review justification
 
 ## Review Flow

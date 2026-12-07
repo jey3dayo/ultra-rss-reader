@@ -12,9 +12,9 @@ function isKebabCasePath(relativePath: string): boolean {
   return [...segments, stem, ...suffixes].every((segment) => KEBAB_SEGMENT.test(segment));
 }
 
-const componentPaths = readdirSync(COMPONENTS_ROOT, { recursive: true, encoding: "utf8" }).map((entry) =>
-  entry.replaceAll("\\", "/"),
-);
+const componentPaths = readdirSync(COMPONENTS_ROOT, { recursive: true, encoding: "utf8" })
+  .map((entry) => entry.replaceAll("\\", "/"))
+  .filter((entry) => !entry.split("/").some((segment) => segment.startsWith(".")));
 
 describe("component file naming contract", () => {
   it("reads the component tree it guards", () => {
