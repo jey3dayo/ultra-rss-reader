@@ -49,6 +49,7 @@ repo.upsert(&articles)?;
 ## 強制
 
 - [x] clippy（`clippy::await_holding_lock`。`mise run lint:clippy` が `-D warnings` で実行し、CI の `Check: Rust Clippy` が通す）
+  - `--tests` / `--all-targets` を付けないため、`#[cfg(test)]` 内のロック保持は対象外
 - [x] 手動レビュー
 
 ## 関連ルール
