@@ -29,3 +29,7 @@ mod preferences_logs_focus;
 mod shutdown_and_runtime;
 mod startup_messages;
 mod window_geometry;
+
+pub(crate) fn collapse_whitespace(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}

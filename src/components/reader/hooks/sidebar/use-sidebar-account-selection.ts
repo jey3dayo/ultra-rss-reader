@@ -99,14 +99,14 @@ export function useSidebarAccountSelection({
       return;
     }
 
-    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (external store convergent correction), docs/react-doctor-warning-classification-300.md:219
+    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (external store convergent correction), docs/react-doctor-warning-classification-300.md#external-store-convergence-effect
     restoreAccountSelection(action.accountId, {
       focusedPane: action.focusedPane,
     });
 
     if (action.persistPreference) {
-      // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (preference repair persist), docs/react-doctor-warning-classification-300.md:281
-      // react-doctor-disable-next-line react-doctor/no-pass-live-state-to-parent -- accepted risk (preference repair persist), docs/react-doctor-warning-classification-300.md:281
+      // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (preference repair persist), docs/react-doctor-warning-classification-300.md#preference-repair-persist
+      // react-doctor-disable-next-line react-doctor/no-pass-live-state-to-parent -- accepted risk (preference repair persist), docs/react-doctor-warning-classification-300.md#preference-repair-persist
       setSelectedAccountPreference(action.accountId);
     }
   }, [

@@ -85,7 +85,7 @@ fn startup_migration_recovery_message_matches_backup_restore_runbook_contract() 
         &DomainError::Migration("duplicate column at /Users/example/app/private.db".to_string()),
         db_path,
     );
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
 
     assert!(message.contains("Backup directory"));
     assert!(message.contains("Do not delete the database file"));
@@ -134,7 +134,7 @@ fn db_recovery_startup_messages_keep_restore_copy_redacted() {
 
 #[test]
 fn incident_runbook_keeps_database_recovery_path_redaction_contract() {
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
 
     assert!(incident_runbook.contains("redacted database or backup label"));
     assert!(incident_runbook.contains("backup directory label"));

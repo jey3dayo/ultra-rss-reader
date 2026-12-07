@@ -1,4 +1,5 @@
 use super::*;
+use crate::tests::collapse_whitespace;
 
 #[test]
 fn sqlite_errors_map_to_persistence_and_user_visible_app_errors() {
@@ -369,7 +370,7 @@ fn platform_permission_denied_copy_is_action_specific() {
         );
     }
 
-    let docs = include_str!("../../../../../docs/incident-runbook.md");
+    let docs = collapse_whitespace(include_str!("../../../../../docs/incident-runbook.md"));
     for required in [
         "File permission denied",
         "Dialog permission denied",

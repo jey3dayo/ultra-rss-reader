@@ -7,6 +7,7 @@ import { PreferencesDtoSchema } from "@/api/schemas/preferences";
 import keyboardShortcutsSource from "@/lib/keyboard/keyboard-shortcuts.ts?raw";
 import enSettings from "@/locales/en/settings.json";
 import jaSettings from "@/locales/ja/settings.json";
+import { preferenceAllowlistContract } from "@/schemas/preference-allowlist-contract";
 import preferenceValuesSource from "@/schemas/preference-values.ts?raw";
 import {
   backendOwnedPreferenceKeys,
@@ -22,7 +23,6 @@ import {
   type VisiblePreferenceDefaultKey,
 } from "@/schemas/preferences";
 import frontendSource from "@/schemas/preferences.ts?raw";
-import preferenceRulesSource from "../../../.claude/rules/preferences-pattern.md?raw";
 import backendSource from "../../../src-tauri/src/domain/preference.rs?raw";
 
 function safeParsePreferenceSchema(
@@ -113,16 +113,6 @@ function collectDuplicates(keys: string[]): string[] {
   return [...duplicates].toSorted();
 }
 
-function extractPreferenceAllowlistTableKeys(source: string): string[] {
-  const block = extractBlock(
-    source,
-    /<!-- preference-allowlist:start -->([\s\S]*?)<!-- preference-allowlist:end -->/,
-    "preference rule allowlist table",
-  );
-
-  return [...block.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1]);
-}
-
 const afterReadingStoredValueCases = [
   { stored: "mark_as_read", normalized: "immediately" },
   { stored: "do_nothing", normalized: "never" },
@@ -179,12 +169,32 @@ describe("preference contract", () => {
     expect(backendAllowedKeys.toSorted()).toEqual([...frontendKeys, ...backendOwnedPreferenceKeys].toSorted());
   });
 
-  it("keeps preference rule allowlist table generated from schema and backend allowlists", () => {
+  it("keeps the preference allowlist contract keys aligned with the schema and backend allowlists", () => {
     const backendAllowedKeys = extractBackendAllowedKeys(backendSource);
     const backendShortcutKeys = extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`);
-    const documentedKeys = extractPreferenceAllowlistTableKeys(preferenceRulesSource);
+    const documentedKeys = preferenceAllowlistContract.map(({ key }) => key);
 
     expect(documentedKeys).toEqual([...backendAllowedKeys, ...backendShortcutKeys]);
+  });
+
+  it("keeps each preference allowlist row's source and default owner aligned with where its key is defined", () => {
+    const frontendKeys = new Set(extractFrontendPreferenceKeys(frontendSource));
+    const backendOwnedKeys = new Set<string>(backendOwnedPreferenceKeys);
+    const shortcutKeys = new Set(extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`));
+
+    const mismatchedKeys = preferenceAllowlistContract
+      .filter(({ key, source, defaultOwner }) => {
+        if (backendOwnedKeys.has(key)) {
+          return source !== "backend-owned" || defaultOwner !== "backend/runtime only";
+        }
+        if (shortcutKeys.has(key)) {
+          return source !== "shortcut definition" || defaultOwner !== "shortcutDefaults";
+        }
+        return !frontendKeys.has(key) || source !== "frontend schema" || defaultOwner !== "required unless hidden";
+      })
+      .map(({ key }) => key);
+
+    expect(mismatchedKeys).toEqual([]);
   });
 
   it("does not expose removed Inoreader preference keys", () => {
