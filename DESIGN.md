@@ -39,7 +39,7 @@ Derived roles used across the product:
 - Border Strong (`rgba(38, 37, 30, 0.2)`): Focused, active, or emphasized border
 - Browser Overlay Loading Halo (`rgba(247, 247, 244, 0.8)` in light mode): Ambient glow behind embedded-browser loading feedback
 - Browser Overlay Detail Surface (`rgba(247, 247, 244, 0.85)` in light mode): Inset support surface for technical detail inside browser overlay issue cards
-- Success (`#1f8a65`): Positive state and successful completion messaging
+- Success (`rgb(6, 95, 70)` on `rgba(16, 185, 129, 0.08)`): Positive state and successful completion messaging
 - Unread (`#9fbbe0`): Fixed semantic accent for unread state, unread markers, and reading-context navigation
 - Loading (`#9fbbe0`): Fixed semantic accent for indeterminate loading, startup progress, settings loading, and sync-progress bars; implemented as `--tone-loading`. Keep it separate from focus rings (`--ring` / `--focus-ring`)
 - Starred (`#facc15`): Fixed semantic accent for starred state, starred markers, and star-focused navigation
@@ -516,8 +516,7 @@ Take literals from the `## Colors` section above rather than from a second copy 
 Primary, Secondary, Unread, Loading, and Starred are pinned against `src/styles/global.css` by
 `src/__tests__/config/repo-contracts.node.test.ts`; every other literal in that section is
 prose that nothing re-checks, so confirm it against `src/styles/global.css` before relying on
-it. Success is the known divergence: treat its `#1f8a65` entry as descriptive and use the
-`--state-success-*` token family, which is emerald rather than that literal.
+it.
 
 #### Example Prompt Framing
 
