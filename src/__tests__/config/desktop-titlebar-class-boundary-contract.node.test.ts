@@ -41,39 +41,21 @@ function isOverlayRootElement(node: AstNode): boolean {
   return node.type === "JSXElement" && openingAttributeNames(node).includes(OVERLAY_ROOT_ATTRIBUTE);
 }
 
-const KNOWN_NAMED_REFERENCES: Readonly<Record<string, string>> = {
-  nbsp: "\u00a0",
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  hyphen: "-",
-  dash: "-",
-  Tab: "\t",
-  NewLine: "\n",
-};
 const NUMERIC_REFERENCE = /&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));/g;
-const NAMED_REFERENCE = /&([A-Za-z][A-Za-z0-9]*);/g;
 
 function fromCodePointOrEmpty(codePoint: number): string {
   return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : "";
 }
 
-function decodeJsxAttributeString(raw: string): string[] {
-  const numericDecoded = raw.replace(
-    NUMERIC_REFERENCE,
-    (_match, hex: string | undefined, decimal: string | undefined) =>
-      fromCodePointOrEmpty(hex !== undefined ? Number.parseInt(hex, 16) : Number.parseInt(decimal ?? "0", 10)),
+function decodeNumericReferences(raw: string): string {
+  return raw.replace(NUMERIC_REFERENCE, (_match, hex: string | undefined, decimal: string | undefined) =>
+    fromCodePointOrEmpty(hex !== undefined ? Number.parseInt(hex, 16) : Number.parseInt(decimal ?? "0", 10)),
   );
-  const decodeNamed = (unknown: string) =>
-    numericDecoded.replace(NAMED_REFERENCE, (match, name: string) => KNOWN_NAMED_REFERENCES[name] ?? unknown ?? match);
-  return [decodeNamed(" "), decodeNamed("")];
 }
 
 function textsOf(node: AstNode, isJsxAttributeValue: boolean): string[] {
   if (node.type === "Literal" && typeof node.value === "string") {
-    return isJsxAttributeValue ? decodeJsxAttributeString(node.value) : [node.value];
+    return [isJsxAttributeValue ? decodeNumericReferences(node.value) : node.value];
   }
   if (node.type === "TemplateElement" && isRecord(node.value) && typeof node.value.cooked === "string") {
     return [node.value.cooked];
@@ -86,7 +68,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function classTokens(text: string): string[] {
-  return text.split(/[\s\u00a0]+/).filter((token) => token !== "");
+  return text.split(/[ \t\n\f\r]+/).filter((token) => token !== "");
 }
 
 function tokensOf(node: AstNode, isJsxAttributeValue: boolean): string[] {
@@ -183,6 +165,14 @@ describe("desktop titlebar class boundary contract", () => {
       "the shell modifier and the custom property",
       'export const A = () => <div className={cn("desktop-overlay-titlebar-shell", "pt-[var(--desktop-titlebar-offset)]")} />;',
     ],
+    [
+      "a named reference, which stays literal text and does not separate classes",
+      'export const A = () => <div className="flex-1&Tab;desktop-overlay-titlebar&nbsp;desktop-titlebar-offset" />;',
+    ],
+    [
+      "a numeric reference to a non-breaking space, which does not separate classes",
+      'export const A = () => <div className="flex-1&#160;desktop-titlebar-offset" />;',
+    ],
   ])("accepts %s", (_name, source) => {
     expect(violationsIn(source, "tsx")).toEqual([]);
   });
@@ -231,11 +221,6 @@ describe("desktop titlebar class boundary contract", () => {
     [
       "a character reference inside the class name",
       'export const A = () => <div className="desktop&#45;titlebar&#45;offset" />;',
-      ["offset-class"],
-    ],
-    [
-      "an unknown named reference next to the class name",
-      'export const A = () => <div className="flex&unknownref;desktop-titlebar-offset" />;',
       ["offset-class"],
     ],
     ["the offset class in a constant", "export const OFFSET = 'desktop-titlebar-offset';", ["offset-class"]],
