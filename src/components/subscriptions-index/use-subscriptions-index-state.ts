@@ -289,7 +289,7 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     if (pendingFeedNavigation !== null) return;
     if (visibleRows.length === 0) {
       if (selectedFeedId !== null) {
-        // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- accepted risk (derived-data selection repair), docs/react-doctor-warning-classification-300.md:374
+        // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- accepted risk (derived-data selection repair), docs/react-doctor-warning-classification-300.md#derived-data-repair
         setSelectedFeedId(null);
       }
       return;

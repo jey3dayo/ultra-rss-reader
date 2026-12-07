@@ -68,7 +68,7 @@ The sidebar contains smart views, subscription folders/feeds, and tags. It owns 
 | `ArrowLeft`  | Open the account pane and focus the selected account row.                                                                        |
 | `ArrowRight` | Move focus to the article list. Focus the selected article row when present; otherwise focus the first readable row/list target. |
 
-Section disclosure headers such as Subscriptions and Tags may receive focus, but they should use tonal background focus. They must not show the orange ring style used by general form controls.
+Section disclosure headers such as Subscriptions and Tags may receive focus, but they should use tonal background focus. They must not show the `--focus-ring` ring style used by general form controls.
 
 ## Article List Pane
 
@@ -189,7 +189,7 @@ Rules:
 - Focus-only states use subtle gray or tonal backgrounds.
 - Section headers and footer tabs use gray/tonal backgrounds for keyboard focus.
 - Avoid `focus-visible:ring-ring/*` for reader navigation rows, section headers, and footer tabs.
-- Keep orange or primary rings for form controls and dialog controls where a conventional focus ring is still appropriate.
+- Keep `--focus-ring` rings for form controls and dialog controls where a conventional focus ring is still appropriate.
 
 Dense control keyboard contract:
 

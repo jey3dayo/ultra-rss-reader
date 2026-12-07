@@ -6,6 +6,7 @@ use super::{
     record_read_diagnostics_batch, reserve_diagnostics_budget, ReadDiagnosticsBatchSizeCalc,
 };
 use crate::commands::dto::{ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg};
+use crate::tests::collapse_whitespace;
 use std::sync::atomic::AtomicU64;
 
 fn assert_user_visible_recovery_message(result: Result<(), crate::commands::dto::AppError>) {
@@ -52,8 +53,8 @@ fn log_dir_privacy_checklist_covers_sensitive_diagnostics() {
 #[test]
 fn diagnostics_storage_boundary_contract_matches_support_docs() {
     let policy = diagnostics_size_policy();
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
 
     assert_eq!(policy.total_log_cap_bytes, 35_000_000);
     assert_eq!(policy.per_log_file_cap_bytes, 5_000_000);

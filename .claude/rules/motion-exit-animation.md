@@ -28,7 +28,7 @@ CSS トランジションは、変更前の計算値が存在して初めて補�
 
 grid item の automatic minimum size は幅も高さも content size で下限が固定される。`min-height: 0` は「0fr のトラックが実際に高さ 0 まで縮める」ために必要だが、`min-width: 0` がないと横方向が同じ理由で縮まない。行ラベルが `white-space: nowrap` なら min-content 幅は省略前のタイトル全体になり、単一 auto 列がペイン幅を無視して広がって、行の右端にある数値が祖先の `overflow: hidden` の外へ押し出されて消える。`truncate` は自身の box が文字より狭くならないと省略記号を出さないため、この状態では省略記号も出ない。
 
-jsdom には layout engine がないため、これも DOM テストでは検出できない（#309）。宣言の存在を source-shape 契約で固定し、振る舞いは実画面で測る。
+jsdom には layout engine がないため、これも DOM テストでは検出できない（#309）。宣言は `src/styles/motion.css` の `.motion-sidebar-row-collapse > *` にあり、振る舞いは実画面で測る。
 
 ## 例
 
@@ -57,7 +57,7 @@ jsdom には layout engine がないため、これも DOM テストでは検出
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
-  margin-top: 0;
+  margin-block-end: 0;
 }
 ```
 

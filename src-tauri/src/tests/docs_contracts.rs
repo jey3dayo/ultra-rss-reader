@@ -4,7 +4,8 @@ use super::*;
 fn release_bundle_identifier_contract_matches_app_data_migration_policy() {
     let tauri_config = include_str!("../../tauri.conf.json");
     let release_tauri_config = include_str!("../../tauri.release.conf.json");
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
 
     assert!(tauri_config.contains("\"identifier\": \"com.jey3dayo.ultra-rss-reader\""));
     assert!(release_tauri_config.contains("\"identifier\": \"com.jey3dayo.ultra-rss-reader\""));
@@ -15,7 +16,8 @@ fn release_bundle_identifier_contract_matches_app_data_migration_policy() {
 
 #[test]
 fn rust_test_cfg_inventory_records_production_only_release_gaps() {
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
 
     assert!(release_manual.contains("Rust Test cfg(test) And Production-Only Coverage Inventory"));
     assert!(release_manual.contains("Tauri runtime startup"));
@@ -27,7 +29,7 @@ fn rust_test_cfg_inventory_records_production_only_release_gaps() {
 
 #[test]
 fn privacy_docs_record_local_database_encryption_decision() {
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
 
     assert!(privacy_doc.contains("do not add app-managed local database encryption at rest"));
     assert!(privacy_doc.contains("Credentials remain outside the database in the OS keyring"));
@@ -37,11 +39,12 @@ fn privacy_docs_record_local_database_encryption_decision() {
 
 #[test]
 fn support_artifact_retention_contract_covers_reset_and_uninstall_docs() {
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
 
-    for doc in [privacy_doc, release_manual, incident_runbook] {
+    for doc in [&privacy_doc, &release_manual, &incident_runbook] {
         assert!(doc.contains("support/debug logs"));
         assert!(doc.contains("support dumps"));
     }
@@ -56,10 +59,11 @@ fn support_artifact_retention_contract_covers_reset_and_uninstall_docs() {
 
 #[test]
 fn support_debug_copy_fingerprint_decision_excludes_stable_identifiers() {
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
 
-    for doc in [privacy_doc, release_manual] {
+    for doc in [&privacy_doc, &release_manual] {
         assert!(doc.contains("app version"));
         assert!(doc.contains("OS family"));
         assert!(doc.contains("CPU architecture"));
@@ -81,7 +85,7 @@ fn support_debug_copy_fingerprint_decision_excludes_stable_identifiers() {
 
 #[test]
 fn support_dump_policy_requires_consent_and_redaction_preview() {
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
 
     assert!(privacy_doc.contains("explicit user consent and a redaction preview"));
     assert!(privacy_doc.contains("before the artifact is generated"));
@@ -91,7 +95,7 @@ fn support_dump_policy_requires_consent_and_redaction_preview() {
 
 #[test]
 fn support_error_correlation_policy_avoids_stable_diagnostics_identifiers() {
-    let privacy_doc = include_str!("../../../docs/feed-content-privacy.md");
+    let privacy_doc = collapse_whitespace(include_str!("../../../docs/feed-content-privacy.md"));
 
     assert!(privacy_doc.contains("stable support code"));
     assert!(privacy_doc.contains("ephemeral log-correlation values"));
@@ -101,7 +105,7 @@ fn support_error_correlation_policy_avoids_stable_diagnostics_identifiers() {
 
 #[test]
 fn incident_runbook_covers_runtime_database_recovery_surface() {
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
 
     assert!(incident_runbook.contains("runtime database recovery"));
     assert!(incident_runbook.contains("read-only degraded mode"));

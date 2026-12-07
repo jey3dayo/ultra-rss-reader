@@ -11,7 +11,7 @@ paths:
 - keyring 操作は `keyring_store::set_password` / `get_password` / `delete_password` を経由する
 - keyring 保存は DB 保存より先に行う（fail fast: keyring が使えない環境で不整合を防ぐ）
 - `delete_password` は NotFound を無視する
-- keyring エラーは `DomainError::Keychain` にマッピングする
+- keyring のパスワード操作（get / set / delete）の失敗は `DomainError::CredentialStore` に、それ以外（ロック取得、保存モード、OS keyring バックエンド、移行など）は `DomainError::Keychain` にマッピングする
 
 ## Dev モード（Keychain バイパス）
 

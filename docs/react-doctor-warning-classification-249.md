@@ -323,7 +323,7 @@ accepted-risk と判定した finding は、記録するだけでは `quality:re
 inline record を置く。
 
 ```text
-// react-doctor-disable-next-line <full rule id> -- accepted risk (<family>), docs/react-doctor-warning-classification-249.md:<line>
+// react-doctor-disable-next-line <full rule id> -- accepted risk (<family>), docs/react-doctor-warning-classification-249.md#<anchor>
 ```
 
 inline record を置くと full scan の件数が動くので、`reactDoctorBaselines.full` の再 pin と

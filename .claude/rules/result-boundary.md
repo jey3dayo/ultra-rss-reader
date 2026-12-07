@@ -27,5 +27,5 @@ paths:
 
 - A Tauri command wrapper returning `Result.ResultAsync<T, AppError>` belongs in `src/api/**`.
 - URL normalization that returns a user-visible article action error belongs in `src/lib/articles/**`.
-- A `.tsx` menu component should call `openArticleEmailShare(...)` or `openFeedWebsite(...)`, not inspect `Result.isFailure(...)` inline.
+- A `.tsx` menu component should call `openArticleEmailShare(...)` or `openFeedSiteInBrowser(...)`, not inspect `Result.isFailure(...)` inline.
 - React Query `queryFn: () => listFeeds(accountId).then(Result.unwrap)` is allowed inside the query adapter layer because React Query owns the error state.

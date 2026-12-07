@@ -1,29 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-
-// Every accepted-risk / false-positive React Doctor disable carries a
-// `<record>.md:<line>` pointer, and `react-doctor-triage.md` forbids an inline
-// disable without one. Those line numbers are load-bearing but nothing keeps
-// them true: inserting a paragraph into a classification record silently moves
-// every heading below it, and the disables then point at prose or at the wrong
-// family's section. The two existing records hold 20+ such pointers, so the
-// drift is invisible by inspection.
-//
-// The two records hold their per-finding entries in different shapes, so the
-// contract accepts either: a Markdown heading (the warning-classification
-// records use one section per family) or a table row (the complexity record is
-// one row per finding). A row is checked harder, because it names the file it
-// is about: it has to mention the basename of the file whose disable points at
-// it, which is what caught this test's own first premise being wrong.
-//
-// This is a drift guard, not a proof. A pointer that slips a few lines can land
-// on a different heading or row and still pass. What it does stop is the common
-// failure: inserting prose into a record, moving every entry below it, and
-// leaving the disables pointing at body text.
+import { parseComplexityClassificationRecordRows } from "../../../scripts/quality/react-doctor-classification.ts";
+import { reactDoctorRecordAnchors } from "../../../scripts/quality/react-doctor-record-anchors.ts";
 
 const REPO_ROOT = process.cwd();
-const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md):(\d+)/g;
+const DISABLE_LINE_PATTERN = /react-doctor-disable/;
+const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md)(?:#([^\s（]*))?/g;
+const ANCHOR_SHAPE = /^[A-Za-z0-9_$-]+$/;
+const LINE_POINTER_PATTERN = /docs\/react-doctor-[a-z0-9-]+\.md:\d+/;
+const COMPLEXITY_RECORD = "docs/react-doctor-complexity-classification.md";
 
 function collectSourceFiles(directory: string): string[] {
   return readdirSync(join(REPO_ROOT, directory), { withFileTypes: true }).flatMap((entry) => {
@@ -39,33 +25,65 @@ function collectSourceFiles(directory: string): string[] {
 type Reference = {
   source: string;
   record: string;
-  line: number;
+  anchor: string;
 };
 
-function collectReferences(): Reference[] {
-  return collectSourceFiles("src").flatMap((source) => {
-    const contents = readFileSync(join(REPO_ROOT, source), "utf8");
-
-    return [...contents.matchAll(REFERENCE_PATTERN)].map(([, record, line]) => ({
-      source,
-      record: String(record),
-      line: Number(line),
-    }));
-  });
+function extractReferences(source: string, contents: string): Reference[] {
+  return contents
+    .split("\n")
+    .filter((line) => DISABLE_LINE_PATTERN.test(line))
+    .flatMap((line) =>
+      [...line.matchAll(REFERENCE_PATTERN)].map(([, record, anchor]) => ({
+        source,
+        record: String(record),
+        anchor: anchor ?? "",
+      })),
+    );
 }
 
-const recordLineCache = new Map<string, string[]>();
+function collectReferences(): Reference[] {
+  return collectSourceFiles("src").flatMap((source) =>
+    extractReferences(source, readFileSync(join(REPO_ROOT, source), "utf8")),
+  );
+}
 
-function readRecordLines(record: string): string[] {
-  const cached = recordLineCache.get(record);
-  if (cached) {
+const recordTextCache = new Map<string, string>();
+
+function readRecordText(record: string): string {
+  const cached = recordTextCache.get(record);
+  if (cached !== undefined) {
     return cached;
   }
 
-  const lines = readFileSync(join(REPO_ROOT, record), "utf8").split("\n");
-  recordLineCache.set(record, lines);
+  const text = readFileSync(join(REPO_ROOT, record), "utf8");
+  recordTextCache.set(record, text);
 
-  return lines;
+  return text;
+}
+
+function findAnchorProblem({ source, record, anchor }: Reference): string | undefined {
+  if (!ANCHOR_SHAPE.test(anchor)) {
+    return `${record}#${anchor} is not a well-formed anchor token`;
+  }
+
+  if (record === COMPLEXITY_RECORD) {
+    const rows = parseComplexityClassificationRecordRows(readRecordText(record)).filter(
+      (row) => row.functionName === anchor && row.normalizedFilePath === source,
+    );
+
+    return rows.length === 1 ? undefined : `${record} has no unique row for ${anchor} in ${source}`;
+  }
+
+  const heading = reactDoctorRecordAnchors[record]?.[anchor];
+  if (heading === undefined) {
+    return `${record}#${anchor} is not a registered anchor`;
+  }
+
+  const matches = readRecordText(record)
+    .split("\n")
+    .filter((line) => line.trimEnd() === heading);
+
+  return matches.length === 1 ? undefined : `${record} has no unique heading for #${anchor}`;
 }
 
 describe("React Doctor disable record references", () => {
@@ -75,20 +93,76 @@ describe("React Doctor disable record references", () => {
     expect(references.length).toBeGreaterThan(0);
   });
 
-  it.each(references)("$source points at its entry in $record:$line", ({ source, record, line }) => {
-    const referenced = readRecordLines(record)[line - 1];
+  it("uses no record line-number pointers", () => {
+    const filesWithLinePointers = collectSourceFiles("src").filter((source) =>
+      LINE_POINTER_PATTERN.test(readFileSync(join(REPO_ROOT, source), "utf8")),
+    );
 
-    expect(referenced, `${record}:${line} does not exist`).toBeDefined();
-    const entry = referenced ?? "";
-    const isHeading = entry.startsWith("#");
-    const isTableRow = entry.trimStart().startsWith("|");
+    expect(filesWithLinePointers).toEqual([]);
+  });
 
-    expect(isHeading || isTableRow, `${record}:${line} is neither a heading nor a table row: ${entry}`).toBe(true);
+  it.each(references)("$source points at its entry $record#$anchor", (reference) => {
+    expect(findAnchorProblem(reference)).toBeUndefined();
+  });
 
-    if (isTableRow) {
-      const basename = source.slice(source.lastIndexOf("/") + 1);
-      expect(entry, `${record}:${line} is a row about another file`).toContain(basename);
-    }
+  it("reads the whole anchor token, so a broken suffix is not cut off", () => {
+    const [reference] = extractReferences(
+      "src/components/settings/add-account/account-config-form.tsx",
+      `// react-doctor-disable-next-line x -- accepted-risk, ${COMPLEXITY_RECORD}#AccountConfigForm_typo`,
+    );
+
+    expect(reference?.anchor).toBe("AccountConfigForm_typo");
+  });
+
+  it.each([
+    { label: "an empty anchor", suffix: "#" },
+    { label: "no anchor", suffix: "" },
+  ])("extracts a reference with $label so it fails instead of dropping out", ({ suffix }) => {
+    const references = extractReferences(
+      "src/components/settings/add-account/account-config-form.tsx",
+      `// react-doctor-disable-next-line x -- accepted-risk, ${COMPLEXITY_RECORD}${suffix}`,
+    );
+
+    expect(references.map(({ anchor }) => anchor)).toEqual([""]);
+    expect(references.map(findAnchorProblem)).not.toEqual([undefined]);
+  });
+
+  it("checks only the reference on a disable line", () => {
+    expect(extractReferences("src/x.ts", `const note = "${COMPLEXITY_RECORD}#Name";`)).toEqual([]);
+  });
+
+  it.each([
+    {
+      source: "src/components/settings/add-account/account-config-form.tsx",
+      record: COMPLEXITY_RECORD,
+      anchor: "AccountConfigForm_typo",
+    },
+    {
+      source: "src/components/settings/add-account/account-config-form.tsx",
+      record: COMPLEXITY_RECORD,
+      anchor: "AccountConfigForm.",
+    },
+    {
+      source: "src/components/reader/hooks/sidebar/use-sidebar-feed-drag-state.ts",
+      record: "docs/react-doctor-warning-classification-300.md",
+      anchor: "external-store-convergence-effect_typo",
+    },
+    {
+      source: "src/components/reader/hooks/sidebar/use-sidebar-feed-drag-state.ts",
+      record: "docs/react-doctor-warning-classification-300.md",
+      anchor: "external-store-convergence-effect)",
+    },
+  ])("rejects the broken reference $record#$anchor", (reference) => {
+    expect(findAnchorProblem(reference)).toBeDefined();
+  });
+
+  it("registers only anchors that a source file cites", () => {
+    const cited = new Set(references.map(({ record, anchor }) => `${record}#${anchor}`));
+    const registered = Object.entries(reactDoctorRecordAnchors).flatMap(([record, anchors]) =>
+      Object.keys(anchors).map((anchor) => `${record}#${anchor}`),
+    );
+
+    expect(registered.filter((key) => !cited.has(key))).toEqual([]);
   });
 });
 

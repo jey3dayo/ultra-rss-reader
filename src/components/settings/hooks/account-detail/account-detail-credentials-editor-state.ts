@@ -34,7 +34,7 @@ const CLOUDFLARE_ACCESS_ERROR_MESSAGE_KEY = {
   client_secret_required: "account.error_cloudflare_access_secret_required",
   https_required: "account.error_cloudflare_access_https_required",
 } as const satisfies Record<CloudflareAccessDraftError, string>;
-// react-doctor-disable-next-line react-doctor/no-secrets-in-client-code -- false positive (error-message marker, not a secret), docs/react-doctor-warning-classification-300.md:194
+// react-doctor-disable-next-line react-doctor/no-secrets-in-client-code -- false positive (error-message marker, not a secret), docs/react-doctor-warning-classification-300.md#credentials-editor-secrets
 const MISSING_PASSWORD_ERROR_MARKER = "Password is not configured";
 
 export type AccountDetailCredentialsEditorState = {

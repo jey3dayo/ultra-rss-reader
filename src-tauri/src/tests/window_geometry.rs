@@ -125,7 +125,8 @@ fn main_window_restores_only_size_without_monitor_bound_state() {
     let tauri_config = include_str!("../../tauri.conf.json");
     let dev_tauri_config = include_str!("../../tauri.dev.conf.json");
     let cargo_toml = include_str!("../../Cargo.toml");
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
 
     for config in [tauri_config, dev_tauri_config] {
         let config_json: serde_json::Value =

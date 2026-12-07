@@ -193,7 +193,7 @@ export function useArticleTagPickerPopover({
     }
 
     if (availableTagCount < previousAvailableTagCount) {
-      // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (available-tag shrink close), docs/react-doctor-warning-classification-300.md:313
+      // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent -- accepted risk (available-tag shrink close), docs/react-doctor-warning-classification-300.md#parent-state-write
       closePicker(true);
       return;
     }

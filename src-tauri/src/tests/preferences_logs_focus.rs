@@ -61,8 +61,9 @@ fn startup_log_cleanup_removes_expired_files_and_preserves_current_app_log() {
 #[test]
 fn release_log_rotation_contract_matches_support_docs() {
     let lib_rs = include_str!("../lib.rs");
-    let incident_runbook = include_str!("../../../docs/incident-runbook.md");
-    let release_manual = include_str!("../../../docs/release-manual-verification.md");
+    let incident_runbook = collapse_whitespace(include_str!("../../../docs/incident-runbook.md"));
+    let release_manual =
+        collapse_whitespace(include_str!("../../../docs/release-manual-verification.md"));
 
     assert_eq!(RELEASE_LOG_MAX_FILE_SIZE_BYTES, 5_000_000);
     assert_eq!(RELEASE_LOG_RETENTION_DAYS, 7);
