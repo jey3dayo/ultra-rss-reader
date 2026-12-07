@@ -7,6 +7,7 @@ import {
   type ModuleReference,
   readRepoSource,
   recordField,
+  staticStringOf,
   stringField,
   walkAst,
 } from "@tests/helpers/ts-source-scan";
@@ -24,26 +25,27 @@ const productionFiles = listSourceFiles(repoRoot, ["src"], [".ts", ".tsx"]).filt
 );
 
 function reachesRawInvoke(reference: ModuleReference): boolean {
-  if (!TAURI_CORE_SPECIFIERS.includes(reference.specifier)) {
-    return false;
-  }
   return (
-    reference.kind !== "import" ||
-    reference.hasNonNamedBinding ||
-    reference.importedNames.some((name) => RAW_INVOKE_NAMES.includes(name))
+    TAURI_CORE_SPECIFIERS.includes(reference.specifier) &&
+    (reference.hasNonNamedBinding || reference.importedNames.some((name) => RAW_INVOKE_NAMES.includes(name)))
   );
 }
 
-function isInvokeMemberCall(node: AstRecord): boolean {
+function namedMember(node: AstRecord | null, name: string): boolean {
+  if (node === null) {
+    return false;
+  }
+  return node.type === "Identifier" ? node.name === name : staticStringOf(node) === name;
+}
+
+function isInternalsInvokeCall(node: AstRecord): boolean {
   const callee = recordField(node, "callee");
-  const property = callee === null ? null : recordField(callee, "property");
-  return (
-    node.type === "CallExpression" &&
-    callee !== null &&
-    callee.type === "MemberExpression" &&
-    property !== null &&
-    property.name === "invoke"
-  );
+  if (node.type !== "CallExpression" || callee === null || callee.type !== "MemberExpression") {
+    return false;
+  }
+  const owner = recordField(callee, "object");
+  const ownerName = owner !== null && owner.type === "MemberExpression" ? recordField(owner, "property") : owner;
+  return namedMember(recordField(callee, "property"), "invoke") && namedMember(ownerName, "__TAURI_INTERNALS__");
 }
 
 function rawInvokeViolations(source: string, lang: "ts" | "tsx"): string[] {
@@ -51,8 +53,8 @@ function rawInvokeViolations(source: string, lang: "ts" | "tsx"): string[] {
     .filter(reachesRawInvoke)
     .map((reference) => `${reference.kind} of ${reference.specifier}`);
   walkAst(parseAst(source, { lang }), (node) => {
-    if (isInvokeMemberCall(node)) {
-      violations.push("member call .invoke(...)");
+    if (isInternalsInvokeCall(node)) {
+      violations.push("__TAURI_INTERNALS__.invoke(...) call");
     }
   });
   return violations;
@@ -123,13 +125,22 @@ describe("Tauri invoke boundary contract", () => {
       `const core = await import("@tauri-apps/api/core");`,
       "dynamic-import of @tauri-apps/api/core",
     ],
-    ["an internals member call", `window.__TAURI_INTERNALS__.invoke("cmd");`, "member call .invoke(...)"],
+    ["an internals member call", `window.__TAURI_INTERNALS__.invoke("cmd");`, "__TAURI_INTERNALS__.invoke(...) call"],
+    [
+      "a computed internals member call",
+      `window["__TAURI_INTERNALS__"].invoke("cmd");`,
+      "__TAURI_INTERNALS__.invoke(...) call",
+    ],
+    ["a bare internals member call", `__TAURI_INTERNALS__.invoke("cmd");`, "__TAURI_INTERNALS__.invoke(...) call"],
   ])("flags %s", (_label, source, violation) => {
     expect(rawInvokeViolations(source, "ts")).toEqual([violation]);
   });
 
   it.each([
     ["another export of the core module", `import { convertFileSrc } from "@tauri-apps/api/core";`],
+    ["a re-export of another core export", `export { convertFileSrc } from "@tauri-apps/api/core";`],
+    ["an unrelated invoke method", `callback.invoke("cmd");`],
+    ["a side-effect import of the core module", `import "@tauri-apps/api/core";`],
     ["the event module", `import { listen } from "@tauri-apps/api/event";`],
     [
       "an existence check of the internals invoke",

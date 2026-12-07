@@ -41,8 +41,19 @@ function arrayField(node: AstRecord, key: string): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function literalString(node: AstRecord | null): string | null {
-  return node !== null && node.type === "Literal" ? stringField(node, "value") : null;
+export function staticStringOf(node: AstRecord | null): string | null {
+  if (node === null) {
+    return null;
+  }
+  if (node.type === "Literal") {
+    return stringField(node, "value");
+  }
+  if (node.type !== "TemplateLiteral" || arrayField(node, "expressions").length > 0) {
+    return null;
+  }
+  const [quasi] = arrayField(node, "quasis");
+  const value = isRecord(quasi) ? recordField(quasi, "value") : null;
+  return value === null ? null : stringField(value, "cooked");
 }
 
 export function walkAst(root: unknown, visit: (node: AstRecord, ancestors: AstRecord[]) => void): void {
@@ -76,7 +87,7 @@ function nameOf(node: AstRecord | null): string | null {
   if (node === null) {
     return null;
   }
-  return stringField(node, "name") ?? literalString(node);
+  return stringField(node, "name") ?? staticStringOf(node);
 }
 
 function importBindings(specifiers: unknown[]): Pick<ModuleReference, "importedNames" | "hasNonNamedBinding"> {
@@ -113,7 +124,7 @@ function exportBindings(specifiers: unknown[]): Pick<ModuleReference, "importedN
 }
 
 function referenceOf(node: AstRecord): ModuleReference | null {
-  const source = literalString(recordField(node, "source"));
+  const source = staticStringOf(recordField(node, "source"));
   switch (node.type) {
     case "ImportDeclaration": {
       if (source === null) {
@@ -142,10 +153,20 @@ function referenceOf(node: AstRecord): ModuleReference | null {
       return source === null
         ? null
         : { specifier: source, kind: "import-type", importedNames: [], hasNonNamedBinding: true };
+    case "TSImportEqualsDeclaration": {
+      const moduleReference = recordField(node, "moduleReference");
+      const requiredSource =
+        moduleReference !== null && moduleReference.type === "TSExternalModuleReference"
+          ? staticStringOf(recordField(moduleReference, "expression"))
+          : null;
+      return requiredSource === null
+        ? null
+        : { specifier: requiredSource, kind: "require", importedNames: [], hasNonNamedBinding: true };
+    }
     case "CallExpression": {
       const callee = recordField(node, "callee");
       const [firstArgument] = arrayField(node, "arguments");
-      const requiredSpecifier = isRecord(firstArgument) ? literalString(firstArgument) : null;
+      const requiredSpecifier = isRecord(firstArgument) ? staticStringOf(firstArgument) : null;
       return callee !== null && callee.type === "Identifier" && callee.name === "require" && requiredSpecifier !== null
         ? { specifier: requiredSpecifier, kind: "require", importedNames: [], hasNonNamedBinding: true }
         : null;

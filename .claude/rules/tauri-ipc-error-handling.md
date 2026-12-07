@@ -7,6 +7,7 @@ paths:
 
 ## 制約
 
+- すべての Tauri invoke 呼び出しは `safeInvoke` 経由で行う（`src/api/tauri-commands.ts` / `src/api/tauri-commands/` に集約）
 - 呼び出し元では `Result.pipe` + `Result.inspectError` でエラーを処理する
 - fire-and-forget（戻り値を待たない）パターンでも最低限 `console.error` でログを残す
 - ユーザーに見せるべきエラーは、表示先がある場合はその場（フィールド直下、セクション内のバナーなど）に出し、表示先がない場合は自動消去しない `showToast`（persistent error toast）で通知する。表示先がある失敗を toast だけにしない（`DESIGN.md` の「Failure and Status Messages」を参照）

@@ -37,12 +37,17 @@ describe(".tsx byethrow import contract", () => {
     ["a dynamic import", `const loaded = await import("${BYETHROW_SPECIFIER}");`],
     ["an import type", `type Loaded = import("${BYETHROW_SPECIFIER}").Result;`],
     ["a require call", `const loaded = require("${BYETHROW_SPECIFIER}");`],
+    ["a template literal dynamic import", `const loaded = await import(\`${BYETHROW_SPECIFIER}\`);`],
+    ["a template literal require call", `const loaded = require(\`${BYETHROW_SPECIFIER}\`);`],
+    ["an import-equals declaration", `import R = require("${BYETHROW_SPECIFIER}");`],
+    ["an exported import-equals declaration", `export import R = require("${BYETHROW_SPECIFIER}");`],
   ])("detects %s of byethrow", (_label, source) => {
     expect(importsByethrow(source)).toBe(true);
   });
 
-  it("ignores unrelated imports and string mentions", () => {
+  it("ignores unrelated imports, namespace aliases, and string mentions", () => {
     expect(importsByethrow(`import { useState } from "react";\nconst name = "${BYETHROW_SPECIFIER}";`)).toBe(false);
+    expect(importsByethrow(`import Alias = Other.Thing;\nconst text = \`${BYETHROW_SPECIFIER}\`;`)).toBe(false);
   });
 
   it("keeps @praha/byethrow out of production .tsx components; move Result inspection into a helper, src/lib, or an adapter hook", () => {
