@@ -8,13 +8,13 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
         - 'taiki-e/install-action@v2.90.11'
     '.github/workflows/deploy-site.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
     '.github/workflows/label-sync.yml':
         - 'actions/checkout@v7.0.1'
@@ -25,7 +25,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
         - 'tauri-apps/tauri-action@v1.0.0'
@@ -34,11 +34,11 @@ workflows:
         - 'jey3dayo/pr-insights-labeler@v1.15.4'
     '.github/workflows/release-start.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
         - 'tauri-apps/tauri-action@v1.0.0'
@@ -46,7 +46,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc'
-        - 'jdx/mise-action@v5.3.0'
+        - 'jdx/mise-action@v5.5.0'
         - 'microsoft/setup-winappcli@v0.3'
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
@@ -81,9 +81,9 @@ dependencies:
         commit: 'sha1-df2a88e9fe4098bad09cb42c3dec7187f15861fc'
         owner_id: 1940490
         repo_id: 260749683
-    'jdx/mise-action@v5.3.0':
-        ref: 'v5.3.0'
-        commit: 'sha1-924e7c586e33d7d4bae9c14e26c5d22e2beb6e78'
+    'jdx/mise-action@v5.5.0':
+        ref: 'v5.5.0'
+        commit: 'sha1-7e2b3c3d1450331892809a84e22e30e3f52c1e92'
         owner_id: 216188
         repo_id: 738284564
     'jey3dayo/pr-insights-labeler@v1.15.4':
