@@ -5,7 +5,8 @@ import { parseComplexityClassificationRecordRows } from "../../../scripts/qualit
 import { reactDoctorRecordAnchors } from "../../../scripts/quality/react-doctor-record-anchors.ts";
 
 const REPO_ROOT = process.cwd();
-const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md)#([A-Za-z0-9-]+)/g;
+const REFERENCE_PATTERN = /(docs\/react-doctor-[a-z0-9-]+\.md)#([^\s（]+)/g;
+const ANCHOR_SHAPE = /^[A-Za-z0-9_$-]+$/;
 const LINE_POINTER_PATTERN = /docs\/react-doctor-[a-z0-9-]+\.md:\d+/;
 const COMPLEXITY_RECORD = "docs/react-doctor-complexity-classification.md";
 
@@ -26,16 +27,18 @@ type Reference = {
   anchor: string;
 };
 
-function collectReferences(): Reference[] {
-  return collectSourceFiles("src").flatMap((source) => {
-    const contents = readFileSync(join(REPO_ROOT, source), "utf8");
+function extractReferences(source: string, contents: string): Reference[] {
+  return [...contents.matchAll(REFERENCE_PATTERN)].map(([, record, anchor]) => ({
+    source,
+    record: String(record),
+    anchor: String(anchor),
+  }));
+}
 
-    return [...contents.matchAll(REFERENCE_PATTERN)].map(([, record, anchor]) => ({
-      source,
-      record: String(record),
-      anchor: String(anchor),
-    }));
-  });
+function collectReferences(): Reference[] {
+  return collectSourceFiles("src").flatMap((source) =>
+    extractReferences(source, readFileSync(join(REPO_ROOT, source), "utf8")),
+  );
 }
 
 const recordTextCache = new Map<string, string>();
@@ -50,6 +53,31 @@ function readRecordText(record: string): string {
   recordTextCache.set(record, text);
 
   return text;
+}
+
+function findAnchorProblem({ source, record, anchor }: Reference): string | undefined {
+  if (!ANCHOR_SHAPE.test(anchor)) {
+    return `${record}#${anchor} is not a well-formed anchor token`;
+  }
+
+  if (record === COMPLEXITY_RECORD) {
+    const rows = parseComplexityClassificationRecordRows(readRecordText(record)).filter(
+      (row) => row.functionName === anchor && row.normalizedFilePath === source,
+    );
+
+    return rows.length === 1 ? undefined : `${record} has no unique row for ${anchor} in ${source}`;
+  }
+
+  const heading = reactDoctorRecordAnchors[record]?.[anchor];
+  if (heading === undefined) {
+    return `${record}#${anchor} is not a registered anchor`;
+  }
+
+  const matches = readRecordText(record)
+    .split("\n")
+    .filter((line) => line.trimEnd() === heading);
+
+  return matches.length === 1 ? undefined : `${record} has no unique heading for #${anchor}`;
 }
 
 describe("React Doctor disable record references", () => {
@@ -67,24 +95,42 @@ describe("React Doctor disable record references", () => {
     expect(filesWithLinePointers).toEqual([]);
   });
 
-  it.each(references)("$source points at its entry $record#$anchor", ({ source, record, anchor }) => {
-    if (record === COMPLEXITY_RECORD) {
-      const rows = parseComplexityClassificationRecordRows(readRecordText(record)).filter(
-        (row) => row.functionName === anchor && row.normalizedFilePath === source,
-      );
+  it.each(references)("$source points at its entry $record#$anchor", (reference) => {
+    expect(findAnchorProblem(reference)).toBeUndefined();
+  });
 
-      expect(rows, `${record} has no unique row for ${anchor} in ${source}`).toHaveLength(1);
+  it("reads the whole anchor token, so a broken suffix is not cut off", () => {
+    const [reference] = extractReferences(
+      "src/components/settings/add-account/account-config-form.tsx",
+      `-- accepted-risk, ${COMPLEXITY_RECORD}#AccountConfigForm_typo`,
+    );
 
-      return;
-    }
+    expect(reference?.anchor).toBe("AccountConfigForm_typo");
+  });
 
-    const heading = reactDoctorRecordAnchors[record]?.[anchor];
-    expect(heading, `${record}#${anchor} is not a registered anchor`).toBeDefined();
-
-    const matches = readRecordText(record)
-      .split("\n")
-      .filter((line) => line.trimEnd() === heading);
-    expect(matches, `${record} has no unique heading for #${anchor}`).toHaveLength(1);
+  it.each([
+    {
+      source: "src/components/settings/add-account/account-config-form.tsx",
+      record: COMPLEXITY_RECORD,
+      anchor: "AccountConfigForm_typo",
+    },
+    {
+      source: "src/components/settings/add-account/account-config-form.tsx",
+      record: COMPLEXITY_RECORD,
+      anchor: "AccountConfigForm.",
+    },
+    {
+      source: "src/components/reader/hooks/sidebar/use-sidebar-feed-drag-state.ts",
+      record: "docs/react-doctor-warning-classification-300.md",
+      anchor: "external-store-convergence-effect_typo",
+    },
+    {
+      source: "src/components/reader/hooks/sidebar/use-sidebar-feed-drag-state.ts",
+      record: "docs/react-doctor-warning-classification-300.md",
+      anchor: "external-store-convergence-effect)",
+    },
+  ])("rejects the broken reference $record#$anchor", (reference) => {
+    expect(findAnchorProblem(reference)).toBeDefined();
   });
 
   it("registers only anchors that a source file cites", () => {
