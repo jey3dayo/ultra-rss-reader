@@ -11,7 +11,7 @@ paths:
 
 - Result creation, conversion, and classification should live in `src/api/**` or `src/lib/**`.
 - React Query adapters may handle Result directly in `src/hooks/create-query.ts` and `src/hooks/create-mutation.ts`.
-- `.tsx` components should not import `@praha/byethrow` directly. Move Result inspection into a feature helper, `src/lib/**`, or an adapter hook.
+- Move Result inspection into a feature helper, `src/lib/**`, or an adapter hook.
 - `src/components/**/hooks/**` should avoid direct Result handling unless the hook owns a local async lifecycle policy. If the same Result inspection repeats, extract the conversion to helper or lib code.
 - Treat `src/hooks/use-*.ts`, `src/stores/**`, and `src/dev/**` case by case. Keep latest-only behavior, toast execution, store access, listener lifecycle, and optimistic update policy with the owning feature.
 - Do not introduce production `{ ok: ... }`, `{ success: ... }`, or similar custom result shapes just to avoid byethrow imports. Prefer a named helper that returns a domain value, throws inside an adapter, or invokes success/failure callbacks.

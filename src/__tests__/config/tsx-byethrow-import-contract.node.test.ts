@@ -1,0 +1,55 @@
+import {
+  collectModuleReferences,
+  isTestSourceFile,
+  listSourceFiles,
+  readRepoSource,
+} from "@tests/helpers/ts-source-scan";
+import { describe, expect, it } from "vitest";
+
+const BYETHROW_SPECIFIER = "@praha/byethrow";
+const repoRoot = process.cwd();
+
+const componentSourceFiles = listSourceFiles(repoRoot, ["src"], [".tsx"]).filter(
+  (relativePath) => !isTestSourceFile(relativePath),
+);
+
+function importsByethrow(source: string): boolean {
+  return collectModuleReferences(source, "tsx").some((reference) => reference.specifier === BYETHROW_SPECIFIER);
+}
+
+describe(".tsx byethrow import contract", () => {
+  it("scans production .tsx files and finds byethrow imports in the .ts owners", () => {
+    expect(componentSourceFiles.length).toBeGreaterThan(100);
+    expect(componentSourceFiles).not.toContain("src/__tests__/app.test.tsx");
+    const ownerSource = readRepoSource(repoRoot, "src/hooks/create-query.ts");
+    expect(collectModuleReferences(ownerSource, "ts").map((reference) => reference.specifier)).toContain(
+      BYETHROW_SPECIFIER,
+    );
+  });
+
+  it.each([
+    ["a value import", `import { Result } from "${BYETHROW_SPECIFIER}";`],
+    ["a type-only import", `import type { Result } from "${BYETHROW_SPECIFIER}";`],
+    ["a namespace import", `import * as R from "${BYETHROW_SPECIFIER}";`],
+    ["a side-effect import", `import "${BYETHROW_SPECIFIER}";`],
+    ["a re-export", `export { Result } from "${BYETHROW_SPECIFIER}";`],
+    ["a star re-export", `export * from "${BYETHROW_SPECIFIER}";`],
+    ["a dynamic import", `const loaded = await import("${BYETHROW_SPECIFIER}");`],
+    ["an import type", `type Loaded = import("${BYETHROW_SPECIFIER}").Result;`],
+    ["a require call", `const loaded = require("${BYETHROW_SPECIFIER}");`],
+  ])("detects %s of byethrow", (_label, source) => {
+    expect(importsByethrow(source)).toBe(true);
+  });
+
+  it("ignores unrelated imports and string mentions", () => {
+    expect(importsByethrow(`import { useState } from "react";\nconst name = "${BYETHROW_SPECIFIER}";`)).toBe(false);
+  });
+
+  it("keeps @praha/byethrow out of production .tsx components; move Result inspection into a helper, src/lib, or an adapter hook", () => {
+    const offenders = componentSourceFiles.filter((relativePath) =>
+      importsByethrow(readRepoSource(repoRoot, relativePath)),
+    );
+
+    expect(offenders).toEqual([]);
+  });
+});
