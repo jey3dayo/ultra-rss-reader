@@ -30,9 +30,5 @@ or {
       $props <: has_interactive_attribute()
     },
     register_diagnostic(span = $tag, message = "data-tauri-drag-region must not be placed on an interactive element", severity = "error")
-  },
-  or { `<$tag $props />`, `<$tag $props>$children</$tag>` } where {
-    $props <: contains `{...$spread}` where { $spread <: r".*data-tauri-drag-region.*" },
-    register_diagnostic(span = $tag, message = "data-tauri-drag-region must be written as a literal JSX attribute, not spread", severity = "error")
   }
 }

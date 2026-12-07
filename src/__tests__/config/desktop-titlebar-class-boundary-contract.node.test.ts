@@ -1,135 +1,104 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import {
+  fixturePath,
+  lintPluginFixtures,
+  PLUGIN_FIXTURE_SETUP_TIMEOUT_MS,
+  type PluginFixture,
+  type PluginFixtureRun,
+} from "@tests/helpers/biome-plugin-fixtures";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const srcRoot = join(process.cwd(), "src");
-const OVERLAY_ROOT_OWNER = "components/app-shell.tsx";
-const OVERLAY_ROOT_MARKER = "data-browser-overlay-root";
-const OFFSET_CLASS = /(?<![\w-])desktop-titlebar-offset(?![\w-])/g;
-const OVERLAY_CLASS = /(?<![\w-])desktop-overlay-titlebar(?![\w-])/g;
-
-function collectProductionSources(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const fullPath = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return entry.name === "__tests__" ? [] : collectProductionSources(fullPath);
-    }
-    const isSource = /\.tsx?$/.test(entry.name) && !/\.(test|stories)\.tsx?$/.test(entry.name);
-    return isSource ? [fullPath] : [];
-  });
+function fixture(name: string, body: string, flagged: boolean): PluginFixture {
+  return { name, source: `export const Shell = () => (\n${body}\n);\n`, flagged };
 }
 
-function loadSources(): Map<string, string> {
-  return new Map(
-    collectProductionSources(srcRoot).map((file) => [
-      relative(srcRoot, file).split("\\").join("/"),
-      readFileSync(file, "utf8"),
-    ]),
-  );
-}
+const OVERLAY_ROOT_ON_SELF_CLOSING = `  <div className="relative">
+    <div data-browser-overlay-root="" className={cn("absolute inset-0", overlayTitlebar && "desktop-overlay-titlebar")} />
+    <div className="min-h-0 flex-1">
+      <AppLayout />
+    </div>
+  </div>`;
 
-function occurrenceOffsets(text: string, pattern: RegExp): number[] {
-  return [...text.matchAll(pattern)].map((match) => match.index);
-}
+const FIXTURES: readonly PluginFixture[] = [
+  fixture(
+    "layout-wrapper-next-to-overlay-root",
+    `  <div className="relative">
+    <div data-browser-overlay-root="" className="absolute inset-0" />
+    <div className="min-h-0 flex-1 desktop-overlay-titlebar">
+      <AppLayout />
+    </div>
+  </div>`,
+    true,
+  ),
+  fixture(
+    "overlay-root-closed-by-empty-tag-then-wrapper",
+    `  <div className="relative">
+    <div data-browser-overlay-root=""></div>
+    <div className={cn("min-h-0 flex-1", overlayTitlebar && "desktop-overlay-titlebar")}>
+      <AppLayout />
+    </div>
+  </div>`,
+    true,
+  ),
+  fixture("pane-root", '  <section className="flex h-full desktop-overlay-titlebar" />', true),
+  fixture("overlay-class-in-template", "  <div className={`pane desktop-overlay-titlebar`} />", true),
+  fixture("offset-on-layout", '  <div className="flex desktop-titlebar-offset" />', true),
+  fixture(
+    "offset-on-overlay-root",
+    '  <div data-browser-overlay-root="" className="absolute desktop-titlebar-offset" />',
+    true,
+  ),
+  { name: "offset-in-constant", source: "export const OFFSET = 'desktop-titlebar-offset';\n", flagged: true },
+  fixture("overlay-root-self-closing", OVERLAY_ROOT_ON_SELF_CLOSING, false),
+  fixture(
+    "overlay-root-with-empty-open-close-tags",
+    '  <div data-browser-overlay-root="" className="desktop-overlay-titlebar"></div>',
+    false,
+  ),
+  fixture(
+    "descendant-of-overlay-root",
+    `  <div data-browser-overlay-root>
+    <div className="desktop-overlay-titlebar" />
+  </div>`,
+    false,
+  ),
+  fixture(
+    "token-in-comments",
+    `  <div className="relative">
+    {/* desktop-overlay-titlebar desktop-titlebar-offset */}
+    <div className="min-h-0" />
+  </div>`,
+    false,
+  ),
+  fixture(
+    "shell-modifier-and-custom-property",
+    `  <div className={cn("desktop-overlay-titlebar-shell", "pt-[calc(var(--desktop-titlebar-offset)+0.75rem)]")} />`,
+    false,
+  ),
+];
 
-function overlayRootSpan(text: string): readonly [number, number] | null {
-  const markerIndex = text.indexOf(OVERLAY_ROOT_MARKER);
-  if (markerIndex === -1) {
-    return null;
-  }
-  const start = text.lastIndexOf("<div", markerIndex);
-  const end = text.indexOf("/>", markerIndex);
-  return start === -1 || end === -1 ? null : [start, end];
-}
+let run: PluginFixtureRun;
 
-function overlayClassOutsideOverlayRoot(text: string): number[] {
-  const span = overlayRootSpan(text);
-  return occurrenceOffsets(text, OVERLAY_CLASS).filter(
-    (offset) => span === null || offset < span[0] || offset > span[1],
-  );
-}
+beforeAll(() => {
+  run = lintPluginFixtures(FIXTURES);
+}, PLUGIN_FIXTURE_SETUP_TIMEOUT_MS);
 
-function boundaryViolations(sources: ReadonlyMap<string, string>): string[] {
-  return [...sources].flatMap(([path, text]) => {
-    const violations: string[] = [];
-    if (occurrenceOffsets(text, OFFSET_CLASS).length > 0) {
-      violations.push(`${path}: desktop-titlebar-offset`);
-    }
-    if (path !== OVERLAY_ROOT_OWNER && occurrenceOffsets(text, OVERLAY_CLASS).length > 0) {
-      violations.push(`${path}: desktop-overlay-titlebar outside the app shell`);
-    }
-    if (path === OVERLAY_ROOT_OWNER && overlayClassOutsideOverlayRoot(text).length > 0) {
-      violations.push(`${path}: desktop-overlay-titlebar outside the overlay root element`);
-    }
-    return violations;
-  });
-}
-
-const APP_SHELL_FIXTURE = `<div className="relative">
-  <div
-    data-browser-overlay-root=""
-    className={cn("absolute inset-0", overlayTitlebar && "desktop-overlay-titlebar")}
-  />
-  <div className="min-h-0 flex-1">
-    <AppLayout />
-  </div>
-</div>`;
+afterAll(() => {
+  run.cleanup();
+});
 
 describe("desktop titlebar class boundary contract", () => {
-  it("sees the overlay titlebar class inside the app shell overlay root element", () => {
-    const appShell = loadSources().get(OVERLAY_ROOT_OWNER) ?? "";
-    const span = overlayRootSpan(appShell);
-
-    expect(span).not.toBeNull();
-    expect(occurrenceOffsets(appShell, OVERLAY_CLASS).length).toBeGreaterThan(0);
-    expect(overlayClassOutsideOverlayRoot(appShell)).toEqual([]);
+  it("fails the repository lint when any violating fixture is present", () => {
+    expect(run.flaggedStatus).not.toBe(0);
   });
 
-  it("keeps the desktop titlebar classes off every element except the app shell overlay root", () => {
-    expect(boundaryViolations(loadSources())).toEqual([]);
+  it("passes the repository lint with no diagnostics for the accepted fixtures", () => {
+    expect(run.acceptedStatus).toBe(0);
+    expect(run.acceptedDiagnosticCount).toBe(0);
   });
 
-  it("accepts the overlay class on the overlay root element of the app shell", () => {
-    expect(boundaryViolations(new Map([[OVERLAY_ROOT_OWNER, APP_SHELL_FIXTURE]]))).toEqual([]);
-  });
-
-  it("flags the offset class placed on AppLayout and the overlay class placed on a pane root", () => {
-    const sources = new Map([
-      ["components/app-layout.tsx", '<div className="flex desktop-titlebar-offset">'],
-      ["components/reader/article-pane.tsx", "cn('h-full', overlay && 'desktop-overlay-titlebar')"],
-    ]);
-
-    expect(boundaryViolations(sources)).toEqual([
-      "components/app-layout.tsx: desktop-titlebar-offset",
-      "components/reader/article-pane.tsx: desktop-overlay-titlebar outside the app shell",
-    ]);
-  });
-
-  it("flags the overlay class on the AppLayout wrapper inside the app shell", () => {
-    const wrapped = APP_SHELL_FIXTURE.replace(
-      '<div className="min-h-0 flex-1">',
-      '<div className="min-h-0 flex-1 desktop-overlay-titlebar">',
-    );
-
-    expect(boundaryViolations(new Map([[OVERLAY_ROOT_OWNER, wrapped]]))).toEqual([
-      `${OVERLAY_ROOT_OWNER}: desktop-overlay-titlebar outside the overlay root element`,
-    ]);
-  });
-
-  it("flags the offset class even inside the app shell overlay root", () => {
-    const offsetOnRoot = APP_SHELL_FIXTURE.replace('"absolute inset-0"', '"absolute inset-0 desktop-titlebar-offset"');
-
-    expect(boundaryViolations(new Map([[OVERLAY_ROOT_OWNER, offsetOnRoot]]))).toEqual([
-      `${OVERLAY_ROOT_OWNER}: desktop-titlebar-offset`,
-    ]);
-  });
-
-  it("does not flag the shell modifier class or the offset custom property", () => {
-    const sources = new Map([
-      ["components/app-shell.tsx", 'overlayTitlebar && "desktop-overlay-titlebar-shell"'],
-      ["components/reader/account-pane.tsx", '"pt-[calc(var(--desktop-titlebar-offset)+0.75rem)]"'],
-    ]);
-
-    expect(boundaryViolations(sources)).toEqual([]);
-  });
+  for (const flagged of FIXTURES.filter((candidate) => candidate.flagged)) {
+    it(`reports a plugin diagnostic for ${flagged.name}`, () => {
+      expect(run.flaggedPluginPaths.has(fixturePath(flagged))).toBe(true);
+    });
+  }
 });

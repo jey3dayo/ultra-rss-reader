@@ -5,12 +5,13 @@ import { describe, expect, it } from "vitest";
 
 const srcTauriRoot = join(process.cwd(), "src-tauri");
 const KEYRING_STORE_DIR = "src/infra/keyring_store/";
+const KEYRING_IDENT = "(?:r#)?keyring";
 const KEYRING_CRATE_REFERENCE = new RegExp(
   [
-    String.raw`(?<![\w])keyring::`,
-    String.raw`\bextern\s+crate\s+keyring\b`,
-    String.raw`\buse\s+(?:::)?keyring\b`,
-    String.raw`\buse\s+(?:::)?\{[^}]*\bkeyring\b`,
+    String.raw`(?<![\w#])${KEYRING_IDENT}\s*::`,
+    String.raw`\bextern\s+crate\s+${KEYRING_IDENT}\b`,
+    String.raw`\buse\s+(?:::\s*)?${KEYRING_IDENT}\b`,
+    String.raw`\buse\s+(?:::\s*)?\{[^}]*\b${KEYRING_IDENT}\b`,
   ].join("|"),
 );
 
@@ -141,6 +142,10 @@ describe("keyring crate boundary contract", () => {
     ["multi-line grouped import", "use ::{\n    serde,\n    keyring as platform_keyring,\n};"],
     ["extern crate alias", "extern crate keyring as platform_keyring;"],
     ["absolute path call", 'let _ = ::keyring::Entry::new("s", "a");'],
+    ["raw identifier alias import", "use ::r#keyring as platform_keyring;"],
+    ["comment between crate and path", 'let _ = keyring /* c */ ::Entry::new("s", "a");'],
+    ["line comment between crate and path", 'let _ = keyring // c\n    ::Entry::new("s", "a");'],
+    ["raw identifier path", 'let _ = r#keyring::Entry::new("s", "a");'],
     ["call after a lifetime", "fn f<'a>(x: &'a str) { let _ = keyring::Entry::new(x, x); }"],
     ["call after a char literal", "fn f() { let _ = 'x'; let _ = keyring::Entry::new(a, b); }"],
   ])("flags %s", (_name, text) => {

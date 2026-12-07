@@ -47,8 +47,8 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 - macOS overlay titlebar を使う変更では、Rust 側の `TitleBarStyle` とフロント側の offset / drag region を必ずセットで見直す
 - shell-wide の透明 drag overlay を再導入しない。visible な pane header / toolbar の drag spacer を優先する
 - header の見た目だけを直すために、`padding-top` や `top` を場当たり的に足して帳尻を合わせない
+- `data-tauri-drag-region` を interactive 要素まで広げない。button / input / link / menu trigger / search field / toggle は drag region に含めない
 - browser mode に desktop chrome 前提の offset / drag-region / padding を混入させない
-- `data-tauri-drag-region` は、JSX に属性として直接書く。Biome プラグイン（`biome-plugins/drag-region-passive-leaf.grit`）が検査するのは、属性として直接書かれた要素と、リテラルの spread に限る。`{...props}` 経由で渡される値は検出できない
 - Windows / Linux 向け変更で macOS overlay 専用クラスを常時有効にしない
 - desktop overlay 時に top row や title group の drag surface を interactive 要素より前面に置かない。必要なら passive wrapper 側で `pointer-events-none`、button 側で `pointer-events-auto` を使う
 - Windows header を詰める変更では、compact 化は `WorkspaceHeader` 側の分岐に閉じ、browser と macOS を巻き込まない

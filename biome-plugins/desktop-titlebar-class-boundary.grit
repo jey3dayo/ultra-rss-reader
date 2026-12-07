@@ -1,0 +1,28 @@
+language js(typescript, jsx);
+
+pattern overlay_root_attribute() {
+  contains or { `data-browser-overlay-root`, `data-browser-overlay-root=$_` }
+}
+
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $text where {
+  or {
+    and {
+      $text <: or {
+        r".*[ \"'`]desktop-overlay-titlebar[ \"'`].*",
+        r"(?:.* )?desktop-overlay-titlebar(?: .*)?"
+      },
+      $text <: not within or {
+        `<$tag $props />` where { $props <: overlay_root_attribute() },
+        `<$tag $props>$children</$tag>` where { $props <: overlay_root_attribute() }
+      },
+      register_diagnostic(span = $text, message = "desktop-overlay-titlebar belongs only on the element marked data-browser-overlay-root or inside it", severity = "error")
+    },
+    and {
+      $text <: or {
+        r".*[ \"'`]desktop-titlebar-offset[ \"'`].*",
+        r"(?:.* )?desktop-titlebar-offset(?: .*)?"
+      },
+      register_diagnostic(span = $text, message = "desktop-titlebar-offset must not be applied as a class on any element", severity = "error")
+    }
+  }
+}
