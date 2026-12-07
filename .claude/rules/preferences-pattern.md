@@ -11,7 +11,6 @@ paths:
 - 既知 preference の default / legacy value / invalid value fallback は `src/schemas/preferences.ts` の `preferenceDefaults` と `resolvePreferenceValue` を source of truth にする
 - component 側に ad hoc な `?? "default"` を増やさず、既存の selector / view-props hook / resolver pattern に寄せる
 - 書き込みは `setPref(key, value)` を使う。直接 `prefs` を変更しない
-- preferences の値はすべて `string` 型。boolean は `"true"` / `"false"` で管理する
 - 新しい preference を追加するときは frontend schema/default、Tauri allowlist、load normalization、persist failure surface、UI selector の 5 点を同じ変更範囲で確認する
 - persist failure は optimistic state を維持するか rollback するかを明示し、ユーザーに見せるべき失敗は toast で通知する
 - browser API や storage と連動する preference は、runtime unavailable / throwing API / listener cleanup を focused test に含める
