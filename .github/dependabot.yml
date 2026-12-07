@@ -12,7 +12,15 @@ updates:
       prefix: "chore"
       include: "scope"
     groups:
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+        update-types:
+          - "minor"
+          - "patch"
       minor-and-patch:
+        exclude-patterns:
+          - "@tauri-apps/*"
         update-types:
           - "minor"
           - "patch"
@@ -28,7 +36,17 @@ updates:
       prefix: "chore"
       include: "scope"
     groups:
+      tauri:
+        patterns:
+          - "tauri"
+          - "tauri-*"
+        update-types:
+          - "minor"
+          - "patch"
       minor-and-patch:
+        exclude-patterns:
+          - "tauri"
+          - "tauri-*"
         update-types:
           - "minor"
           - "patch"
