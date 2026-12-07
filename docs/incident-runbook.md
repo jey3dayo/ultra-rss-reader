@@ -76,7 +76,7 @@ Search the release log for `target="read_diagnostics"` lines (or filter on `even
 - `slow` / `failure` (backend, from `mark_article_read` itself): the DB lock wait, transaction, or total time crossed a provisional warning threshold, or the mutation failed; `stage` names which part of the transaction was in flight (`lock`, `update_read`, `recalculate_count`, `queue_mutation`, `commit`) and `error_class` is a safe SQLite/domain error category, never the raw error text.
 - `settled` (frontend, from the mutation's own promise so it is recorded even if the reader pane unmounted first): `outcome` is `success` or `failure`, `duration_ms` is request-to-settle time, and `stale_owner: true` means the article/account/view had already moved on by the time the result arrived.
 - `pending_slow`: the mutation had not answered after 5 seconds; this is an observation, not a timeout, and a `settled` line for the same `request_id` should still follow later.
-- `dropped`: only `dropped_count` is logged; the frontend could not keep that many events before sending a batch (ring eviction while full, a single event too large to fit, or a non-finite time value).
+- `dropped`: carries only `dropped_count`, the number of events a batch's sender could not keep.
 
 These diagnostics observe the existing auto-mark and `mark_article_read` behavior; they do not change timing, retries, or sync. A repeated `failure`/`slow` `stage` across multiple `request_id`s is the strongest signal for where to look next; an isolated `pending_slow` with no later `settled` for the same `request_id` suggests the app was closed or killed before the operation finished.
 
