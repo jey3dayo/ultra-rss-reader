@@ -287,7 +287,7 @@ Keep labels short enough for dense controls, prefer natural Japanese over litera
 
 ## Release
 
-Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release. Version is kept in sync across `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`, and `msix/Package.appxmanifest`.
+Tagging `v*` triggers a GitHub Actions release build for macOS Apple Silicon and Windows, then creates a draft GitHub Release.
 
 macOS release artifacts are built under a no Developer ID policy. The release config uses ad-hoc signing, validates the packaged `.app` with `codesign --verify --deep --strict`, and only treats Gatekeeper notarization assessment as required when Apple notarization credentials are configured.
 

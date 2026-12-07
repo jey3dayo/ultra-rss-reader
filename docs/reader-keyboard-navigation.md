@@ -74,17 +74,6 @@ Section disclosure headers such as Subscriptions and Tags may receive focus, but
 
 The article list owns article-row navigation and article selection.
 
-| Key          | Behavior                                                                |
-| ------------ | ----------------------------------------------------------------------- |
-| `ArrowUp`    | Move to the previous article row.                                       |
-| `ArrowDown`  | Move to the next article row.                                           |
-| `ArrowLeft`  | Open/focus the sidebar and focus the current sidebar selection.         |
-| `ArrowRight` | Select the focused article row when needed, then focus article content. |
-
-Global shortcuts can still apply when the event is not one of the pane-owned arrow keys.
-
-When the selected smart view is `recent`, article selection must not record the selected article back into recently viewed history. The list order should stay stable while the user moves with `ArrowUp` and `ArrowDown`.
-
 ## Article Content Pane
 
 Article content is not a row list. It should prioritize content reading, scrolling, and article-local controls.
@@ -96,8 +85,6 @@ Article content is not a row list. It should prioritize content reading, scrolli
 | `ArrowDown`                                      | Reserved for content scroll or focused article-local controls. Do not move the article list selection.                                                                                                                                                |
 | `Space` (customizable `scroll_article_down`)     | Scrolls the article content viewport down ~85% of its height, focus-independent, unless a native-activation target (button/link) is focused or the browser overlay is active. At the bottom of the content, falls through to next-article navigation. |
 | `Shift+Space` (customizable `scroll_article_up`) | Scrolls the article content viewport up ~85% of its height, focus-independent, with the same native-activation and browser-overlay guards. No special behavior at the top.                                                                            |
-
-When `ArrowLeft` originates from an article-list row while the app state still says content is focused, route back to the sidebar. This preserves the leftward chain from article content to article list to sidebar.
 
 ## Subscriptions Workspace
 
@@ -188,7 +175,6 @@ Rules:
 - Account rows, sidebar rows, and article rows may use a thin contextual indicator line.
 - Focus-only states use subtle gray or tonal backgrounds.
 - Section headers and footer tabs use gray/tonal backgrounds for keyboard focus.
-- Avoid `focus-visible:ring-ring/*` for reader navigation rows, section headers, and footer tabs.
 - Keep `--focus-ring` rings for form controls and dialog controls where a conventional focus ring is still appropriate.
 
 Dense control keyboard contract:
@@ -294,7 +280,6 @@ Keyboard shortcut migration path:
 - A renamed customizable shortcut action must keep the old `shortcut_<old_id>` accepted long enough to read existing user preferences.
 - Migration must copy the old value to `shortcut_<new_id>` only when the new key is absent, then stop writing the old key.
 - The TypeScript `ShortcutActionId` union, `shortcutDefinitions`, frontend schemas, Rust `ALLOWED_SHORTCUT_IDS`, and preference command tests must move together.
-- Browser preview shortcut bridge coverage must be updated when the renamed action is one of the bridge-owned keys: `shortcut_close_or_clear`, `shortcut_toggle_read`, `shortcut_toggle_star`, `shortcut_open_external_browser`, `shortcut_next_article`, `shortcut_prev_article`, `shortcut_next_feed`, `shortcut_prev_feed`, or `shortcut_reload_webview`.
 - A pure label rename does not require preference migration when the `ShortcutActionId` suffix stays unchanged.
 
 Shortcut help content contract:

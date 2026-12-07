@@ -143,8 +143,6 @@ stale content banner のポリシー:
 | コマンドパレットの記事              | context-aware feed 遷移後に記事を選択                         | context-aware feed 遷移後に記事を選択                          |
 | 記事本文/記事リストからの feed 遷移 | context-aware action に従う                                   | context-aware action に従う                                    |
 
-通常のフォルダ・フィード・タグクリックは、新しい購読スコープへ明示移動した操作なので `unread` に戻す。スター文脈から購読ツリーをたどる操作では `starred` を維持する。
-
 `selectFeed` / `selectFolder` / `selectTag` は互換用の通常選択 action として残す。ユーザー操作で現在文脈を引き継ぐ経路は `selectFeedFromCurrentContext` / `selectFolderFromCurrentContext` / `selectTagFromCurrentContext` を正規ルートにする。
 
 ## Debugging Checklist

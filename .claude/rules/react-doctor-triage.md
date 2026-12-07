@@ -50,8 +50,6 @@ policy, including the React Doctor scan scope, lives in [quality-policy.md](./qu
 React Doctor run and finding, and `quality-policy.md` and `AGENTS.md` tell the agent to read it
 before one. The source files listed are the ones this rule names or that carry an inline
 `react-doctor-disable` record, so editing one loads the decision it is bound by.
-`react-doctor-disable-reference-contract.node.test.ts` fails when a file with an inline record is
-missing from that list.
 
 ## React Doctor Warning Categories
 
@@ -149,9 +147,8 @@ a finding the scan no longer reports, which understates the untriaged number by 
 decrement. Record in the commit that the delta came from a documented disposition rather than
 from findings disappearing.
 
-Do not re-pin from a feature branch. `reactDoctorFullScanTriageStatusBase.scanSha` must name a
-commit reachable from `main`, and a branch commit is not — squash-merging drops it, and the pin
-then names something nobody can fetch to reproduce the measurement.
+Squash-merging drops a feature-branch SHA, so a pin on it names a commit nobody can fetch to
+reproduce the measurement; that is why the pin uses the SHA on `origin/main`.
 
 **`scanSha` names the tree the scan ran against, not a commit that agrees with this block.**
 Adopted 2026-09-18. Four parts:
