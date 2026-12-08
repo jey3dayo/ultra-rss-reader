@@ -1,4 +1,4 @@
-import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
+import { MOBILE_LAYOUT_BREAKPOINT_PX, READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 
 export type BrowserViewerScope = "content-pane" | "main-stage";
 
@@ -132,6 +132,8 @@ export function resolveBrowserViewerGeometry({
     return resolveMainStageGeometry(viewportWidth, diagnosticsVisible, overlayTitlebar);
   }
 
+  const contentPaneInset = normalizeViewportWidth(viewportWidth) >= MOBILE_LAYOUT_BREAKPOINT_PX ? 16 : 12;
+
   return {
     compact: false,
     ultraCompact: false,
@@ -158,11 +160,11 @@ export function resolveBrowserViewerGeometry({
       visualHeaderHeight: READER_CHROME_HEIGHT_PX,
       leadingSafeInset: 16,
       leading: {
-        left: 12,
+        left: contentPaneInset,
         top: 2,
       },
       action: {
-        right: 12,
+        right: contentPaneInset,
         top: 2,
         size: 44,
       },
