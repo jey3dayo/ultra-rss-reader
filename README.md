@@ -66,13 +66,13 @@ To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - 🌐 **Web Preview** — Embedded publisher pages with dedicated browser controls
 - 🧹 **Subscription review** — A subscriptions index workspace that flags stale feeds and fetch errors, and helps you exclude feeds from review or unsubscribe
 - 📥 **OPML** — Import and export feed lists
-- 🎨 **Theming** — Light/dark with system detection, OKLCH color tokens
+- 🎨 **Theming** — Light/dark with system detection, CSS custom-property color tokens
 - 🇯🇵 **Japanese localization** — In-app copy carefully tuned, not machine-translated
 - 🔐 **Secure by default** — HTML sanitized in Rust before rendering; credentials never touch SQLite
 
 ## Keyboard Shortcuts
 
-Most bindings are customizable in Settings (except `⌘,` / `Ctrl+,`). Defaults (use `Ctrl` instead of `⌘` on Windows):
+Most bindings are customizable in Settings (except `⌘,` / `Ctrl+,`; `⌘R` / `Ctrl+R`, `F11`, and `?` are also reserved by the native menu or help). Defaults (use `Ctrl` instead of `⌘` on Windows):
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |

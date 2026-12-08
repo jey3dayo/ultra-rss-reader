@@ -72,15 +72,14 @@ paths:
 
 ## コミット・ラベル・リリースノートの対応
 
-コミット prefix、PR ラベル、リリースノートカテゴリは一致させる。
-
-| コミット prefix              | PR ラベル  | リリースノートカテゴリ |
-| ---------------------------- | ---------- | ---------------------- |
-| `feat:`                      | `feature`  | 🚀 Features            |
-| `fix:`                       | `fix`      | 🐛 Bug Fixes           |
-| `docs:`                      | `docs`     | 📚 Documentation       |
-| `chore:`/`refactor:`/`test:` | `chore`    | 🔧 Maintenance         |
-| (breaking change)            | `breaking` | 💥 Breaking Changes    |
+| コミット prefix              | PR ラベル      | リリースノートカテゴリ |
+| ---------------------------- | -------------- | ---------------------- |
+| `feat:`                      | `feature`      | 🚀 Features            |
+| `fix:`                       | `fix`          | 🐛 Bug Fixes           |
+| `docs:`                      | `docs`         | 📚 Documentation       |
+| `chore:`/`refactor:`/`test:` | `chore`        | 🔧 Maintenance         |
+| (依存更新)                   | `dependencies` | 📦 Dependencies        |
+| (breaking change)            | `breaking`     | 💥 Breaking Changes    |
 
 ## リリースコマンド構造
 
@@ -138,7 +137,6 @@ Tauri アプリのクロスプラットフォームビルドは OS 固有のツ�
 現在の updater は `latest.json` を差し替えることで全ユーザーへ即時に更新を届ける構成であり、段階配信（staged rollout）は未実装である。これは以下の accepted-risk として明文化する:
 
 - リリース後に重大不具合が見つかった場合は fix-forward で対応する（`docs/incident-runbook.md` の Schema Bump Release Regression 参照）
-- 段階配信の実装は将来 TODO として分離する
 
 ## スコープ外（将来追加可能）
 

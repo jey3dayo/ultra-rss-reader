@@ -116,6 +116,7 @@ and compatibility regex next to the parser or schema that owns the fallback.
 - Use `tauri-webview-geometry` for child webview sizing or pixel-ratio issues. Save native-window screenshots under `tmp/screenshots/`.
 - Every deployed skill copy is APM-managed: the sources of truth are `apm.yml` (external dependencies) and `.apm/skills/` (local skills), so never edit deployed copies directly.
 - Use the `tauri` skill for framework-level guidance when changing Tauri-facing code. Its repository-specific commands, paths, binding workflow, and domain examples are non-authoritative here; resolve those from [CONTRIBUTING.md](CONTRIBUTING.md) and current local code. The skill is APM-managed, so do not edit deployed copies.
+- The same non-authoritative caveat applies to the other external skills: `rust-best-practices`' clippy command (`--all-features`) conflicts with this repo's `mise run lint:clippy` (`--all-features` would enable the optional `tauri-plugin-mcp-bridge`), and `agentation-self-driving` assumes `agent-browser` and `/agentation`, which are not installed here.
 
 ## Feature Work Reminder
 

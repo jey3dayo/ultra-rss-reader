@@ -173,16 +173,15 @@ What the shipped v1 profile does not do:
 
 - account entries carry whatever `server_url` and `username` they hold, copied as-is. FreshRSS accounts always have both. Local accounts usually leave them unset, but `add_account` and `update_account_credentials` accept both for `ProviderKind::Local`, so a Local account keeps them once a user supplies them. These are not secrets, but they are private identifiers: the artifact reveals which servers a user syncs with and under which account name. Treat an exported profile as private user data and store it in a private location.
 - the export is plaintext JSON. It is not app-encrypted, and no reviewed key-management design exists for it.
-- there is no conflict preview before an import overwrites local settings.
+- an import shows a conflict preview (accounts/tags/preferences counts) and requires confirmation before overwriting local settings (`preview_settings_profile_import` + confirm dialog).
 - export and import each run as a single command. There is no progress surface, no cancel point, and no partial-artifact cleanup step to confirm.
 - it is not a backup and cannot restore an article library. Library recovery is still a database backup plus re-entering credentials in the OS keyring.
 
 The unmet items remain governing constraints for any future profile version:
 
-- how conflicts are previewed before overwriting local settings
 - whether the export is plaintext, externally encrypted by the user, or app-encrypted by a reviewed key-management design
 
-Support and release docs must describe the profile as a settings transfer, must not present it as a backup or recovery path, and must not claim the conflict-preview and encryption preconditions are satisfied.
+Support and release docs must describe the profile as a settings transfer, must not present it as a backup or recovery path, and must not claim the encryption precondition is satisfied.
 
 ### Import/Export Progress Cancellation
 
@@ -335,7 +334,7 @@ Decision: long-running updater download, file export, and database backup flows 
 
 | Surface          | Stance      | Rationale                                                                                                                                                                                                                                                                                                                       |
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Updater download | Unsupported | Fully delegated to `tauri-plugin-updater`'s `download_and_install()`. The app has no interrupt detection, partial-cleanup evidence, or cancel API of its own, so a partial artifact stays untrusted until it is revalidated (see [incident-runbook.md](./incident-runbook.md) sleep/restart triage).                            |
+| Updater download | Unsupported | Download (`update.download()`, progress- and cancel-aware) and install (`update.install(bytes)`) are separate steps. A partial artifact stays untrusted until it is revalidated (see [incident-runbook.md](./incident-runbook.md) sleep/restart triage).                                                                        |
 | OPML export      | Guarded     | `export_opml_to_file` writes the artifact itself through a temp-file-then-rename atomic write with temp cleanup on failure, so a sleep- or crash-interrupted export can never become a finalized partial file and every retry starts fresh. The destination comes from a native save dialog with the OS overwrite confirmation. |
 | Database backup  | Guarded     | `src-tauri/src/infra/db/backup/mod.rs` already performs a temp-file-then-rename atomic write with integrity checks before and after the copy and temp-file cleanup on failure, so a partial write can never become a finalized backup and every retry starts fresh.                                                             |
 
@@ -406,7 +405,7 @@ The current same-origin assumptions are:
 - browser history tracking is browser-surface state only and must not mutate article read/star state without an app-controlled user action
 - app scripts stay limited to `'self'`; any future script injection surface for preview automation requires a separate security review and packaged-build verification
 - a channel is not an authentication mechanism for app actions merely because the app injected the script that uses it: custom-scheme navigation (`ultra-rss-browser-shortcut://`) and the Windows `WebMessageReceived` postMessage bridge are both readable and reproducible by the hosted page's own scripts, so neither may dispatch `MENU_ACTION_EVENT`; an injected-script nonce does not close this gap because the page can read and replay it. Only native, page-independent input handling (the macOS Escape `NSEvent` monitor and the Windows `AcceleratorKeyPressed` handler) may dispatch app actions from inside the embedded browser webview.
-- known Phase A trade-off (tracked in plan 019): with page-origin dispatch removed and no native replacement yet on Linux, in-webview keyboard shortcuts do not work on Linux, and page-driven mouse back/forward (buttons 3/4) does not trigger app navigation on any OS. Recovery is scoped to a later phase and must stay native/page-independent; it must not reintroduce scheme- or postMessage-based dispatch.
+- known Phase A trade-off: with page-origin dispatch removed and no native replacement yet on Linux, in-webview keyboard shortcuts do not work on Linux, and page-driven mouse back/forward (buttons 3/4) does not trigger app navigation on any OS. Recovery is scoped to a later phase and must stay native/page-independent; it must not reintroduce scheme- or postMessage-based dispatch.
 
 Future changes that merge reader and browser state, add cross-origin messaging, or expose webview navigation data to app actions must update this contract before implementation.
 
@@ -1117,8 +1116,8 @@ settings UI.
 
 ## Verification Checklist
 
-Use the checklist entries below as the execution units for P3 feed content
-privacy hardening measurement. Keep the reader thumbnail, reader sanitized
+Use the checklist entries below as the execution units for feed content
+privacy hardening verification. Keep the reader thumbnail, reader sanitized
 body, and Web Preview checks as separate records so manual verification results
 do not merge reader-mode privacy impact with embedded-browser compatibility.
 

@@ -9,7 +9,7 @@ description: "Release: version bump, release notes, tag, push, trigger GitHub Re
 GitHub Actions の release workflow がクロスプラットフォームビルド + ドラフト GitHub Release を作成する。
 ビルド完了を待ってアーティファクトを検証し、Release を publish するまでが既定の完了地点。
 
-Local CLI 経路では品質ゲートを lefthook と `release:preflight:local` に委譲する: `git push` 時の pre-push フックは Rust 変更時の `test:rust` だけを（macOS で）自動実行し、format:check / lint:types / test:unit:ci は push 直前の `release:preflight:local` が実行するため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）も `release:preflight:local` で行う。
+Local CLI 経路では品質ゲートを lefthook と `release:preflight:local` に委譲する: `git push` 時の pre-push フックは Rust 変更時の `test:rust` だけを（macOS で）自動実行し、format:check / lint:types / test:unit:ci は push 直前の `release:preflight:local` が実行するため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）も `release:preflight:local` で行う。事前条件の正本は `.codex/skills/release/references/phase-1-prechecks.md` とする（working tree の clean 要求、`mise run check` の必須化、bump 未指定時は質問して確認）。
 
 ## 引数
 
@@ -39,10 +39,9 @@ Actions 経路ではローカルフックの実行を仮定せず、同じ Phase
 2. `git fetch origin main` 後、ローカル HEAD が `origin/main` と一致（behind ならエラー終了）
 3. uncommitted changes（`git status --porcelain`）:
    - 空なら続行
-   - リリース対象として意図された作業内容（直前の会話での修正など）なら、先に適切な conventional commit でコミットして続行
-   - 無関係または意図不明なら中止して内容を報告
+   - 空でなければ中止して内容を報告する（未コミット変更はリリースに含めない。先に別途コミットしてから再実行する）
 4. `package.json` から現在のバージョンを読み取る
-5. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析し、`feat:` があれば minor、`!` 付きがあれば major を提案して確認。それ以外は patch のまま続行
+5. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析した結果を提示し、bump 種別を確認してから続行する（patch が適切な場合も確認を省かない）
 
 ## Phase 2: 変更生成＋リリースノート
 
@@ -162,6 +161,7 @@ gh release view v{new_version} --json isDraft,isPrerelease,assets --jq '{isDraft
 
 - 各プラットフォームのインストーラー（macOS `.dmg` / `.app.tar.gz`、Windows `.exe` / `.msi`）を確認する
 - updater 構成（`src-tauri/tauri.conf.json` に `plugins.updater`）なら `latest.json` と各 `.sig` も確認する
+- ドラフト資産・署名・provenance は `node scripts/release/artifacts.ts verify-draft-release --expected-tag v{new_version} --source-sha <release-commit> --run-id <run-id> --attempt <n> --output-root tmp/release-verification/<unique-dir>` で機械検証する（詳細は `.codex/skills/release/references/artifact-verification.md`）
 - 欠落があれば publish せず報告する
 
 ### 4d. publish

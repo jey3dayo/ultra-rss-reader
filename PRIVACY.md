@@ -1,6 +1,6 @@
 # Privacy Policy — Ultra RSS Reader
 
-Last updated: 2026-10-29
+Last updated: 2026-12-08
 
 Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what data the app handles and where it goes.
 
@@ -9,12 +9,13 @@ Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what
 - Articles, feeds, and reading state (read/starred status, search index) are stored in a local SQLite database on your machine. They are never uploaded to us.
 - Account credentials for RSS sync services (such as a FreshRSS server you configure) are stored in your operating system's credential manager (macOS Keychain / Windows Credential Manager) by default. Optional Cloudflare Access Service Token credentials for FreshRSS are stored in the same place, separately from SQLite, and are sent only to the account's configured HTTPS origin. When Access is enabled, redirects to another origin are rejected. If you opt in to the "Local file" credential storage setting, these credentials are instead stored unencrypted in a `credentials.json` file in the app data folder on your device (readable only by your user on Unix-like systems), and the OS credential manager is not used.
 - Preferences (theme, layout, shortcuts) are stored locally.
+- If you enable the "Local sync folder" setting, account data is exported to the local folder you choose, and can be imported back from it. The folder is on your own machine; nothing is uploaded.
 
 ## Network access
 
 - The app fetches RSS/Atom feeds and web pages from the URLs you subscribe to or open.
 - Reader articles and thumbnails can automatically load remote images from publisher-controlled or other third-party hosts. Those hosts may receive your IP address, user agent, request timing, and the requested image URL.
-- To display feed icons, the app requests favicons from Google's favicon service. The request includes the feed site's hostname; Google also receives the usual connection information, such as your IP address and user agent.
+- To display feed icons, the app first tries the feed-provided `icon_url` when present and falls back to Google's favicon service. The request includes the feed site's hostname; Google also receives the usual connection information, such as your IP address and user agent. You can disable favicon fetching entirely in Settings ("Display feed favicons").
 - If you connect a sync account, the app communicates directly with the server you specify (for example, your FreshRSS instance via the Google Reader API).
 - The app checks GitHub Releases for application updates (direct-download builds only; Microsoft Store builds are updated through the Store).
 
@@ -30,5 +31,5 @@ The app uses [Sentry](https://sentry.io) to process crash reports and error diag
 
 ## Contact
 
-For questions or concerns, open an issue at
+For questions or concerns, email <support@jey3dayo.net> or open an issue at
 <https://github.com/jey3dayo/ultra-rss-reader/issues>.

@@ -148,13 +148,13 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 | Knip baseline gate                        | CI Toolchain job                                                                                                    | `mise run quality:knip`                                                 |
 | jev-lint diff review (LLM, advisory)      | Not part of default CI                                                                                              | `mise run report:jev` (needs `TYPESAFE_API_KEY`)                        |
 
-> **Windows Rust scope:** Windows CI's `mise run test:rust` runs `cargo nextest run --test integration_test` only. Full Rust library tests run in Linux CI and on macOS/Linux with `mise run check`.
+> **Windows Rust scope:** On Windows, `mise run test:rust` runs `cargo nextest run --test integration_test` only (local and CI alike). Full Rust library tests run in Linux CI and on macOS/Linux with `mise run check`.
 
 `mise run ci` intentionally covers format, lint, repository tests, and frontend build. It runs the quiet Vitest unit gate before lint, Rust tests, and build so unit failures surface before heavier checks. It does not run Playwright, Storybook static build, live-service tests, or native packaged-app checks, so release validation still needs the checklist in [docs/release-manual-verification.md](docs/release-manual-verification.md).
 
 ### Change-scoped Pull Request CI
 
-CI computes PR changes with a complete-history, NUL-delimited `git diff` of the PR base/head merge base, including deletions and both rename paths. Known UI components/styles/design-system JS/TS/TSX/CSS, UI tests, and locale JSON changes run the complete Ubuntu TypeScript/lint, Node, jsdom shard, and frontend build lanes. Rust, IPC, native resources, capabilities, and Tauri build changes retain the complete frontend baseline on Linux/Windows and add Linux/Windows Clippy and Rust tests plus macOS/Windows native smoke. Native smoke verifies a debug build; it does not launch the GUI or verify desktop interactions. Credential/account/session changes enable the macOS dummy-value credential session test.
+CI computes PR changes with a complete-history, NUL-delimited `git diff` of the PR base/head merge base, including deletions and both rename paths. Known UI components/styles/design-system JS/TS/TSX/CSS, UI tests, and locale JSON changes run the complete Ubuntu TypeScript/lint, Node, jsdom shard, and frontend build lanes. Rust, IPC, native resources, capabilities, and Tauri build changes retain the complete frontend baseline on Linux/Windows and add Linux/Windows/macOS Clippy and Linux/Windows Rust tests plus macOS/Windows native smoke. Native smoke verifies a debug build; it does not launch the GUI or verify desktop interactions. Credential/account/session changes enable the macOS dummy-value credential session test.
 
 Shared frontend libraries/hooks/stores/schemas/constants, platform/updater boundaries, unknown paths, shared configuration, dependency manifests/locks, and CI/process/release scripts select all lanes. Main pushes and manual dispatch always select all lanes, including dependency audits and credential verification. Toolchain and format checks always run. Quality Gate requires a successful planner and every selected job; only explicitly unneeded jobs may be skipped. Failed, cancelled, missing, or unexpected results fail the gate. Release workflows and full local/release verification remain unchanged.
 
@@ -234,7 +234,9 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, 
 | `lib/debug/`                      | Debug HUD element summaries and input trace formatting/dispatch helpers                                            |
 | `lib/dom/`                        | DOM focus, scroll, and geometry helpers                                                                            |
 | `lib/feed/`                       | Feed URL/host helpers and feed landing display/article selection helpers                                           |
-| `lib/i18n/`                       | i18next initialization, locale resource loading, and language utilities                                            |
+| `lib/i18n-resources.ts`           | Locale resource loading (`@/locales/en\|ja/*.json`)                                                                |
+| `lib/i18n.ts`                     | i18next initialization                                                                                             |
+| `lib/i18n/`                       | React hooks for i18n resource namespaces                                                                           |
 | `lib/keyboard/`                   | Keyboard shortcut definitions, display labels, preference defaults, and action resolution                          |
 | `lib/layout/`                     | Responsive layout mode resolution and pane sizing contracts                                                        |
 | `lib/platform/`                   | Frontend platform capability helpers and OS-specific shortcut/UI branching                                         |

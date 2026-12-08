@@ -48,7 +48,7 @@ repo.upsert(&articles)?;
 
 ## 強制
 
-- [x] clippy（`clippy::await_holding_lock`。`mise run lint:clippy` が `-D warnings` で実行し、CI の `Check: Rust Clippy` が通す）
+- [x] clippy（`clippy::await_holding_lock`。`src-tauri/Cargo.toml` `[lints.clippy]` で `forbid` 強制。`mise run lint:clippy` はさらに `-D warnings` で実行し、CI の `Check: Rust Clippy` が通す）
   - `--tests` / `--all-targets` を付けないため、`#[cfg(test)]` 内のロック保持は対象外
   - ガードをタプルや構造体に入れて保持する形は検出されない
 - [x] 手動レビュー

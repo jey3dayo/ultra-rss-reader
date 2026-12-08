@@ -112,7 +112,7 @@ gate mechanics, and per-rule finding classifications, and it loads on its own on
 
 ## Similarity Report Baseline
 
-Use `mise run report:similarity` for the regular duplicate-code report. It wraps `similarity-ts --threshold 0.9 src/`, records TODO-backed false positives in `scripts/similarity-report.ts`, and treats drift as report output until it is triaged into TODO updates or refactoring work. Pair-level classifications and the inventory that explains the display baselines live in [../../docs/similarity-pair-classification.md](../../docs/similarity-pair-classification.md).
+Use `mise run report:similarity` for the regular duplicate-code report. It wraps `similarity-ts --threshold 0.9 src/`, records TODO-backed false positives as `similarityFalsePositiveBaseline` entries in `scripts/similarity-report.ts`, and treats drift as report output until it is triaged into TODO updates or refactoring work. Pair-level classifications and the inventory that explains the display baselines live in [../../docs/similarity-pair-classification.md](../../docs/similarity-pair-classification.md).
 
 ### Rust Similarity Scan
 
@@ -130,4 +130,4 @@ Threshold usage:
 - `0.9`: regular baseline for TODO triage and recurring report updates.
 - `0.87`: exploratory scan matching the tool default; use it only when looking for broader patterns after the `0.9` baseline is understood.
 
-Record false positives only when the pair is structurally similar but intentionally has different ownership, lifecycle, or domain boundaries. TODO-backed pairs should keep the TODO label in the report baseline until the main TODO entry is removed.
+Record false positives only when the pair is structurally similar but intentionally has different ownership, lifecycle, or domain boundaries. TODO-backed pairs should keep the TODO reference in the report baseline entry until the main TODO entry is removed.
