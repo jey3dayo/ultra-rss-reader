@@ -25,7 +25,14 @@ function nodeOf(value: unknown): AstRecord | null {
 }
 
 function nodesOf(value: unknown): AstRecord[] {
-  return Array.isArray(value) ? value.flatMap((item) => nodeOf(item) ?? []) : [];
+  const nodes: AstRecord[] = [];
+  for (const item of Array.isArray(value) ? value : []) {
+    const node = nodeOf(item);
+    if (node !== null) {
+      nodes.push(node);
+    }
+  }
+  return nodes;
 }
 
 function parameterName(selector: AstRecord): string | null {
