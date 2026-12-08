@@ -1,26 +1,42 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const COMPONENTS_ROOT = join(process.cwd(), "src/components");
 const KEBAB_SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IGNORED_ENTRY_SEGMENTS = new Set(["node_modules", ".DS_Store"]);
 
+type ComponentEntry = { segments: string[]; isDirectory: boolean };
+
+function isKebabCaseEntry({ segments, isDirectory }: ComponentEntry): boolean {
+  if (isDirectory) {
+    return segments.every((segment) => KEBAB_SEGMENT.test(segment));
+  }
+  const directories = segments.slice(0, -1);
+  const [stem, ...suffixes] = (segments.at(-1) ?? "").split(".");
+  return [...directories, stem, ...suffixes].every((segment) => KEBAB_SEGMENT.test(segment));
+}
+
 function isKebabCasePath(relativePath: string): boolean {
-  const segments = relativePath.split("/");
-  const fileName = segments.pop() ?? "";
-  const [stem, ...suffixes] = fileName.split(".");
-  return [...segments, stem, ...suffixes].every((segment) => KEBAB_SEGMENT.test(segment));
+  return isKebabCaseEntry({ segments: relativePath.split("/"), isDirectory: false });
 }
 
-function listComponentPaths(root: string): string[] {
-  return readdirSync(root, { recursive: true, encoding: "utf8" })
-    .map((entry) => entry.replaceAll("\\", "/"))
-    .filter((entry) => !entry.split("/").some((segment) => IGNORED_ENTRY_SEGMENTS.has(segment)));
+function listComponentEntries(root: string): ComponentEntry[] {
+  return readdirSync(root, { recursive: true, withFileTypes: true })
+    .map((dirent) => ({
+      segments: relative(root, join(dirent.parentPath, dirent.name)).split(sep),
+      isDirectory: dirent.isDirectory(),
+    }))
+    .filter(({ segments }) => !segments.some((segment) => IGNORED_ENTRY_SEGMENTS.has(segment)));
 }
 
-const componentPaths = listComponentPaths(COMPONENTS_ROOT);
+function entryPath({ segments }: ComponentEntry): string {
+  return segments.join("/");
+}
+
+const componentEntries = listComponentEntries(COMPONENTS_ROOT);
+const componentPaths = componentEntries.map(entryPath);
 
 describe("component file naming contract", () => {
   it("reads the component tree it guards", () => {
@@ -29,7 +45,7 @@ describe("component file naming contract", () => {
   });
 
   it("names every file and directory under src/components in kebab-case", () => {
-    expect(componentPaths.filter((path) => !isKebabCasePath(path))).toEqual([]);
+    expect(componentEntries.filter((entry) => !isKebabCaseEntry(entry)).map(entryPath)).toEqual([]);
   });
 
   it("accepts kebab-case stems with dotted role suffixes and rejects other casings", () => {
@@ -53,13 +69,36 @@ describe("component file naming contract", () => {
       writeFileSync(join(root, "reader", ".DS_Store"), "");
       writeFileSync(join(root, "reader", "article-list.tsx"), "");
 
-      const offenders = listComponentPaths(root).filter((path) => !isKebabCasePath(path));
+      const offenders = listComponentEntries(root)
+        .filter((entry) => !isKebabCaseEntry(entry))
+        .map(entryPath);
 
       expect(offenders.toSorted()).toEqual([
         "reader/.HiddenWidget.tsx",
         "reader/.hidden",
         "reader/.hidden/HiddenWidget.tsx",
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("checks an empty directory as a directory and a file name containing a literal backslash as one segment", () => {
+    const root = mkdtempSync(join(tmpdir(), "component-naming-"));
+    try {
+      mkdirSync(join(root, "reader", "empty.bad-dir"), { recursive: true });
+      writeFileSync(join(root, "reader", "article-list.test.tsx"), "");
+      if (sep === "/") {
+        writeFileSync(join(root, "reader", "literal\\backslash.test.tsx"), "");
+      }
+
+      const offenders = listComponentEntries(root)
+        .filter((entry) => !isKebabCaseEntry(entry))
+        .map(entryPath);
+
+      expect(offenders.toSorted()).toEqual(
+        sep === "/" ? ["reader/empty.bad-dir", "reader/literal\\backslash.test.tsx"] : ["reader/empty.bad-dir"],
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
