@@ -25,7 +25,7 @@ CI runs `mise run audit:deps` (pnpm, prod paths) and `mise run audit:deps:rust` 
 - Ignore: dev/test/CLI-only-path advisories must be registered explicitly in the ignore list (`auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` for npm; `.cargo/audit.toml` for Rust) with advisory ID, reason, and date recorded here. Anonymous ignores are forbidden.
 - Review: ignore entries are re-triaged during release preflight.
 
-Known dev-path advisories (2 findings: `braces` high via shadcn / markdownlint-cli2 → micromatch, with no patched release published; `katex` low via markdownlint-cli2 → micromark-extension-math, whose `^0.16` range excludes the 0.18 fix) were vetted as unreachable from the shipping Tauri app and production Vite bundle on 2026-10-23. Advisory IDs for these two findings are not yet recorded here; add them from `pnpm audit` output.
+Known dev-path advisories: `katex` low (GHSA-238p-pmpm-9mq7) via markdownlint-cli2 → micromark-extension-math, whose `^0.16` range excludes the 0.18.2 fix; vetted as unreachable from the shipping Tauri app and production Vite bundle on 2026-10-23. The `braces` high advisory (GHSA-grv7-fg5c-xmjg) vetted at the same time is resolved: the lockfile now carries the patched braces 3.0.3 and `pnpm audit` no longer reports it (verified 2026-12-08).
 
 ## pnpm Version Enforcement
 
