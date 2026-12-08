@@ -290,6 +290,8 @@ Radius comes from the Tailwind `rounded-*` utilities, whose values are owned by 
 | `rounded-2xl` and larger | Confirmation dialogs, the command palette, and context menus                                                           |
 | `rounded-full`           | Pills and switches                                                                                                     |
 
+The scrollbar thumb in `src/styles/global.css` (`3px`) is the only production stylesheet exception using a small px radius literal. Production UI components use Tailwind radius utilities rather than px literals (the dev-only debug HUD frame is an accepted non-production exception).
+
 Surface governance:
 
 - Reusable surfaces should go through shared primitives before introducing feature-local radius rules.
@@ -324,7 +326,7 @@ Surface governance:
 - Components use the tokens and do not hard-code a focus color. A control that shows focus through background and text color instead of a ring is a deliberate exception: sidebar section toggles, sidebar footer actions, account switcher menu rows and the borderless icon-toolbar variant set `focus-visible:ring-0` and carry their own indicator, and the dev-only debug HUD keeps its own on-dark treatment.
 - Do not choose the primary orange as a component's own focus color, and do not leave the browser's default vivid blue ring in place.
 - Loading (the progress blue) and ring (focus) are different roles. Do not borrow one for the other.
-- High-contrast and forced-colors modes redefine the same tokens in `src/styles/global.css` (a primary-tinted ring, or the system highlight color).
+- High-contrast and forced-colors modes redefine the same tokens in `src/styles/global.css` (a primary-tinted ring, or the system highlight color). Components keep using the tokens and do not special-case those modes.
 
 ### Accessibility Baseline Checklist
 
@@ -367,7 +369,7 @@ Manual/a11y smoke:
 - The shared easing tokens are not interchangeable. Pick by what the motion has to communicate, not by whichever token is nearest.
 - `--motion-ease-standard` and `--motion-ease-emphasized` are entrance curves: both spend most of their progress in the opening moments so an arriving element lands quickly and settles. Measured on a 36px row over 180ms, the two are effectively the same curve — 14.5px and 14.2px remaining at 30ms — so swapping one for the other is not a way to change how a transition reads.
 - A collapse or fold of an element that leaves the tree needs a curve that starts slowly, otherwise the element is perceptually gone before the fold is legible and the motion reads as the same abrupt removal it was meant to replace. `--motion-ease-collapse` exists for that case; the same measurement leaves 32.9px at 30ms. A disclosure section that opens and closes in place is not that case: it keeps the standard curve in both directions, as the disclosure rules below describe.
-- Introduce a new easing token only when an existing one cannot express the intent, and record the intent at the token rather than at one call site.
+- Introduce a new easing token only when an existing one cannot express the intent, and record the intent at the token rather than at one call site. Do not inline a `cubic-bezier()` in a component.
 - Keep a departing element's opacity on the same curve as its size. Fading faster than the fold hides the motion that explains where the element went.
 
 ### Compact Action Feedback
