@@ -518,7 +518,7 @@ Use an installed older build plus a signed draft release.
 
 Before testing against an existing profile, show or record user-facing guidance
 that recommends preserving a private OS-level copy of the complete app data
-directory or database backup set. The copy must say that this backup is private
+directory or database backup set. In Local file credential mode, `credentials.json` (unencrypted) lives in the app data folder and is not part of a database backup set alone, so back up the complete app data directory to include it. The copy must say that this backup is private
 user data, is not app-encrypted by Ultra RSS Reader, and should be stored in a
 private location before continuing with installer replacement or updater
 verification. The user can continue without a backup only when the flow records
@@ -737,9 +737,9 @@ Confirm and record:
 - Uninstalling or deleting the app binary does not get described as deleting all private data unless app data, credentials, logs, support/debug logs, support dumps, and backups were checked separately.
 - Reinstalling the same or newer version is allowed to reuse existing app data, preferences, logs, and OS keyring credentials; this must be described as retention, not as a clean install.
 - Reinstalling the same or a newer version does not silently depend on stale support/debug logs or support dumps.
-- Private data reset guidance covers the local database, `-wal` / `-shm` sidecars, OS keyring credentials, preferences/local app state, release logs, stale support/debug logs, support dumps, and migration backups.
+- Private data reset guidance covers the local database, `-wal` / `-shm` sidecars, OS keyring credentials, Local-file credential store (`credentials.json`, when enabled), preferences/local app state, release logs, stale support/debug logs, support dumps, and migration backups.
 - Database backup/export copy says backups are private and not app-encrypted, and OPML export copy says subscription titles and URLs may be private even when secrets are excluded.
-- App settings export/import is presented as a settings transfer, not as a backup or recovery path. Confirm the build still has a schema version, a source app identifier, strict future-version import behavior, and the secret exclusion policy; the profile has no conflict preview and is plaintext JSON, so copy must not imply either.
+- App settings export/import is presented as a settings transfer, not as a backup or recovery path. Confirm the build still has a schema version, a source app identifier, strict future-version import behavior, and the secret exclusion policy; the profile shows a counts-based conflict preview with confirmation and is plaintext JSON, so copy must not present it as a backup or imply an item-level conflict preview.
 - Settings profile export copy in `src/locales/*/settings.json` says the file carries each account's server URL and username, and that it restores neither the article library nor sign-ins. Confirm both statements survive any release that touches settings profile copy; a contract test pins the substantive tokens, but reworded copy must keep the disclosure itself.
 - Manual log deletion and support dump deletion are documented as separate cleanup steps after an incident is resolved.
 - Support dumps are not generated before explicit user consent and a redaction preview; if the preview cannot be produced, generation fails closed.

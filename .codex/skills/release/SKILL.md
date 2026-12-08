@@ -36,7 +36,7 @@ Load only the reference needed for the current phase:
 - `references/artifact-verification.md`: machine-check the original build run, draft assets, updater signatures, checksums, manifest aliases, and provenance.
 - `references/subagents.md`: safe delegation prompts and ownership boundaries.
 
-Use `scripts/release_checks.py` for deterministic helper checks when useful. During an actual release, do not patch helper scripts; if a helper is wrong or missing behavior, stop the release and fix the helper in a separate non-release change.
+Use `.codex/skills/release/scripts/release_checks.py` for deterministic helper checks when useful. During an actual release, do not patch helper scripts; if a helper is wrong or missing behavior, stop the release and fix the helper in a separate non-release change.
 
 ## Parent Responsibilities
 

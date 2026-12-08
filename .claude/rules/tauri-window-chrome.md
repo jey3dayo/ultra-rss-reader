@@ -5,6 +5,7 @@ paths:
   - "src/components/app-shell.tsx"
   - "src/components/app-layout.tsx"
   - "src/components/shared/workspace-header.tsx"
+  - "src/components/shared/workspace-header-parts.tsx"
   - "src/components/shared/workspace-header.stories.tsx"
   - "src/components/reader/sidebar-header-view.tsx"
   - "src/components/reader/*"
@@ -32,7 +33,7 @@ Tauri の window chrome は OS ごとに前提が違う。特に macOS は overl
 - `shouldUseDesktopOverlayTitlebar()` は Tauri runtime 上で、`platformKind` が `macos` のとき、または `unknown` でも `navigator` が macOS を示すときだけ `true`
 - `src/components/app-layout.tsx` は top flush を保ち、pane header 自体が上端を取る
 - `src/components/app-shell.tsx` は overlay titlebar のときだけ `desktop-titlebar-drag-strip`（`pointer-events-none` の透明 drag strip。高さは `--desktop-titlebar-offset` のみ）を上端に置き、pane header / toolbar も個別に top chrome を持つ
-- `src/components/shared/workspace-header.tsx` は 3 モードで責務を分ける
+- `src/components/shared/workspace-header.tsx` は 3 モードで責務を分ける。レイアウト定数・内部パーツは #471 で `workspace-header-parts.tsx` へ移った
   - `browser`: drag-region なし、desktop offset なし、eyebrow は top row
   - `windows + Tauri`: compact desktop header。drag-region なし、macOS 用 offset なし、eyebrow は top row
   - `macOS + Tauri overlay`: drag-region あり、左 drag region 幅 `72px`、title group offset `24px`、eyebrow は title group

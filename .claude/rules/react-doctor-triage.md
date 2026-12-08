@@ -94,7 +94,7 @@ delta. `REACT_DOCTOR_DIFF_BASE` overrides the `--base` value for checkouts witho
 
 CI checks out the PR merge ref at depth 2, resolves its first parent to a SHA, verifies a merge
 base, and passes the SHA through `REACT_DOCTOR_DIFF_BASE`. The behaviour was observed on PR #622
-(healthy comparison, and red on a new warning); evidence is in `docs/react-doctor-gate-mechanics.md`. Tracking: [#431](https://github.com/jey3dayo/ultra-rss-reader/issues/431).
+(healthy comparison, and red on a new warning); evidence is in `docs/react-doctor-gate-mechanics.md`. Implemented in PR #622; #431 closed 2026-11-05.
 
 ### Recording An Accepted Risk So The Gate Can See It
 
@@ -224,7 +224,9 @@ must-fix finding is to move the ref write into a `useLayoutEffect`, so only a co
 value reaches the reader; group a batch of them by reader type rather than landing them all at
 once. The findings that remain in the full scan are false positives and the test-only accepted
 risk; `errorClassification` in `scripts/quality/react-doctor-triage.ts` records the current split,
-and `errorClassification.mustFix` is 0.
+and `errorClassification.mustFix` is 0. The 2026-11-28 pass (react-doctor 0.9.23) added 4
+`effect-needs-cleanup` errors, all false positives; see the 2026-11-28 section in
+[../../docs/react-doctor-error-triage.md](../../docs/react-doctor-error-triage.md).
 
 ### Untriaged Warning Classification (Issue #249)
 
@@ -430,7 +432,7 @@ performance win.
 Standing accepted risk:
 
 - `article-list-footer.tsx` — the reported spread-lookup is over the small fixed set of list
-  modes. `disabledModes.includes(...)` stays; building a `Set` on every render has no basis at
+  modes. `resolvedDisabledModes.includes(...)` stays (`disabledModes` prop resolved with `?? EMPTY_DISABLED_MODES`); building a `Set` on every render has no basis at
   that size. Reviewed 2026-09-08.
 - `use-account-detail-danger-zone.ts` — the reported filter-then-map runs once after an account
   is deleted. A single pass is possible while preserving order and the first-element fallback,

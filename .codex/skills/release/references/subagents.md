@@ -21,7 +21,7 @@ Ask for concise evidence:
 
 ```text
 Inspect non-merge commits in <range> for an Ultra RSS Reader release.
-Apply the release classification rules from references/phase-2-generate.md.
+Apply the release classification rules from phase-2-generate.md.
 Return Japanese release note bullets grouped by GitHub Release heading, with commit hashes and subjects as evidence.
 Do not edit files or run publishing commands.
 ```
