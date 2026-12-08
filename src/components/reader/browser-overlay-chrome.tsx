@@ -152,7 +152,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         <div
           ref={leadingActionsRef}
           data-testid="browser-overlay-chrome"
-          className="pointer-events-auto flex items-center gap-1"
+          className="pointer-events-auto flex items-center gap-1 touch:gap-0"
         >
           <BrowserOverlayIconAction
             actionKey="close-web-preview"
@@ -219,7 +219,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         <div
           ref={trailingActionsRef}
           data-testid="browser-overlay-trailing-actions"
-          className="pointer-events-auto flex items-center gap-1"
+          className="pointer-events-auto flex items-center gap-1 touch:gap-0"
         >
           <BrowserOverlayIconAction
             actionKey="open-external-browser"
