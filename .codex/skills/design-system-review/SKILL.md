@@ -29,25 +29,24 @@ Run the narrowest relevant checks first, then the repository gate before complet
 
 ```bash
 mise run test:unit:dom
-mise run test:e2e
+mise exec -- pnpm exec playwright test e2e/app.spec.ts
 mise run check
 ```
+
+`mise run test:e2e` also collects `e2e/storybook/`, whose specs need the Storybook server; use the `e2e/app.spec.ts` command above for the app flow only, and `mise run test:storybook:e2e` after Storybook changes.
 
 For browser-visible changes, also run `mise run app:dev:browser` and exercise the reader, settings modal, command palette, and subscriptions workspace with click and keyboard flows.
 
 ## Report Format
 
+Record per-viewpoint pass / finding / N/A with a short reason for each (`.claude/rules/ui-design-review-loop.md`): DESIGN.md consistency, information hierarchy, spacing and eye flow, state clarity and operation flow, copy, responsive breakage, and accessibility related to the change. Never mark an unconfirmed viewpoint as pass.
+
 ```markdown
-総合判定: OK | 調整推奨 | 大幅修正推奨
+観点ごとの判定: pass / finding / N/A（根拠付き）
 
-- Design-system routing: OK | 要修正
-- Token usage: OK | 要修正
-- Component reuse: OK | 要修正
-- Interaction/a11y: OK | 要修正
-- Storybook/tests: OK | 要修正
-
-優先修正:
+必須修正:
 1. ...
-2. ...
-3. ...
+
+Accepted risk（理由・owner・追跡先付き）:
+1. ...
 ```

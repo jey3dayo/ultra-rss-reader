@@ -89,7 +89,7 @@ Hazards this prevents:
 Additional rules:
 
 - Measure the rect from the single host element and convert units once at the
-  boundary (`references/geometry-model.md`). The drain loop moves rects; it
+  boundary (`geometry-model.md`). The drain loop moves rects; it
   never computes them.
 - Bounds queued during create must survive later non-fatal failures (e.g. a
   focus command rejecting) — flush pending bounds before or independently of

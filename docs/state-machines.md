@@ -4,16 +4,16 @@ title: Implicit State Machines Catalog
 description: Catalog of implicit state machines across the frontend stores, sync and updater flows, and the Rust backend, with the phased plan to make them explicit without behavior changes.
 resource: urn:ultra-rss-reader:docs:state-machines
 tags: [category/reference, audience/developer, audience/agent]
-timestamp: 2026-11-30
+timestamp: 2026-12-08
 audience: developer, agent
 owner: project-maintainers
 ---
 
 # URR 暗黙のステートマシン 全数調査（2026-11-17）
 
-初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-11-30 時点で Phase 0 の完了内容および現行スキーマ版数（`LATEST_VERSION = 33`）を反映済み。
+初回調査対象: `jey3dayo/ultra-rss-reader` @ `4bd8964`（v0.67.29）。2026-12-08 時点で Phase 0 の完了内容および現行スキーマ版数（`LATEST_VERSION = 36`）を反映済み。
 方法: 読み取り専用調査として、UI 層／データ・同期層／Rust 側／フロー横断の 4 方面で grep と実コード確認を実施し、主要な死に状態・未使用機構を洗い出した。
-前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 3 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
+前提: FSM ライブラリ（xstate 等）は未導入。状態管理は zustand 7 ストア＋React Query＋ローカル `useState`／`useReducer`＋Rust 側の Atomic／DB カラムで構成される。
 
 ## 結論：最善の判断（短く）
 
@@ -72,7 +72,7 @@ owner: project-maintainers
 
 ### 1.4 `SyncResultDto` → `SyncFeedback` の解釈
 
-- 場所: スキーマ `src/api/schemas/sync-result.ts:170-196`、解釈 `src/lib/sync/sync-result-feedback.ts:495-551`
+- 場所: スキーマ `src/api/schemas/sync-result.ts:140-166`、解釈 `src/lib/sync/sync-result-feedback.ts:305-329`
 - 符号化: `synced:false` は「失敗」ではなく「already-in-progress」の意味に流用。warnings の `kind`（generic/retry_pending/retry_scheduled）＋ `retry_at`／`retry_in_seconds` nullable 組で retry-scheduled／retry-pending／warnings を優先順位導出。
 - 弱点: 1回の結果に retry_scheduled と generic が混在すると単一 kind に潰れる。`synced:false` と「本当に何もしなかった」の区別なし。
 - UX: 「同期済み／実行中／一部失敗／再試行予定」のトースト文言がこの単一導出に全面依存。
@@ -91,13 +91,13 @@ owner: project-maintainers
 
 ### 1.7 ローカルフィード同期ステータス＋再試行
 
-- 場所: スキーマ `src/api/schemas/local-feed-sync-status.ts:241-254`、フック `src/hooks/use-local-feed-sync-statuses.ts:23-24,44-64,100-115`
+- 場所: スキーマ `src/api/schemas/local-feed-sync-status.ts:5-16`、フック `src/hooks/use-local-feed-sync-statuses.ts:23-24,44-64,100-115`
 - 符号化: (1) フィード状態は DTO の nullable 組み合わせ（attempt のみ＝失敗中、等は型に無い）。(2) 再試行中はモジュールスコープ `Set<string> pendingFeedRetryKeys`（JSON文字列キー）＋ `useSyncExternalStore` で「件数だけ」購読。React Query の mutation 状態とは別系統。
 - 弱点: mutation が何らかの理由で settle しないとキー残留＝そのフィードは二度と再試行不可（remount でもモジュール Set は生存）。対象可否は `accountsPending`＋`account.kind.toLowerCase()==="local"`＋ID正規化の3条件の積。
 
 ### 1.8 接続検証ステータス `connection_verification_status`
 
-- 場所: `src/api/schemas/account.ts:259,298-300`（picklist: verified/unverified/error/quarantined、ただし `v.optional` で欠落可）＋ `connection_verified_at`＋`connection_verification_error` の3点セット
+- 場所: `src/api/schemas/account.ts:45-47`（picklist: verified/unverified/error/quarantined、ただし `v.optional` で欠落可）＋ `connection_verified_at`＋`connection_verification_error` の3点セット
 - 弱点: status 本体が optional のため「未検証」と「状態不明（旧データ）」が同じ undefined。quarantined の遷移条件はフロントに無く表示専用。同期側の `waiting_for_credential_access` とは別軸で、同じ「資格情報問題」が2系統に分散。
 
 ### 1.9 構造的な核（同期の真実の4重化）
@@ -123,7 +123,7 @@ owner: project-maintainers
 
 ### 2.3 再起動ブロック判定（合成状態）
 
-- 場所: `src/hooks/updater/updater-toasts.ts:269-280`
+- 場所: `src/hooks/updater/updater-toasts.ts:91-98`
 - 符号化: 状態変数ではなく都度合成：`settingsOpen && (settingsDirty.dirty || pending || accountSetupSession.state が verifying/syncing)` OR `isAddFeedDialogOpen && (addFeed.dirty || pending)`。dirty/pending のスナップショットは別レジストリから取得。
 - UX: ready になっても再起動できない理由が、3系統の未保存／実行中状態の合成で決まるため追跡困難。
 
@@ -291,9 +291,9 @@ owner: project-maintainers
 
 ### 5.4 データ設定の各アクション
 
-- 場所: `hooks/use-data-settings-controller.ts:180-456`、状態 `hooks/reducer.ts:16,24-35,57-74`
+- 場所: `hooks/use-data-settings-controller.ts`、状態 `hooks/reducer.ts:16,24-35,57-74`
 - 符号化: reducer だが段階 enum なし。5つの独立 boolean（`backingUp/exportingSettingsProfile/importingSettingsProfile/vacuuming/openingLogDir`）＋ `actionFailures: Record<操作,string|null>`。相互排他は各ハンドラ冒頭 guard と view 側の合成条件で、ハンドラごとに条件が微妙に違う。DB サイズだけ明示 union `"loading"|"ready"|"error"`。
-- 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはファイル選択即実行で確認なし。
+- 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはプレビュー（件数）→ 確認ダイアログ → 実行。
 - DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。
 
 ### 5.5 ドラッグ（feed／folder）— 同型マシンの二重実装＋状態の三層化
@@ -311,9 +311,9 @@ owner: project-maintainers
 ### 5.7 購読一覧（Subscriptions Index）
 
 - 場所: `src/components/subscriptions-index/use-subscriptions-index-state.ts:46-80`
-- 符号化: useState が 9 個並列 — `activeAccountId`（ui-store の selectedAccountId とは別の二重管理で、prop変化を effect で追随）／`selectedFeedId`／`keptFeedIds: Set`／`searchQuery`／`sortKey`／`expandedGroups`／`activeSummaryFilter`／`listScrollState`／`listScrollResetKey`（スクロールリセット信号が state 本体とカウンターの二重）。
+- 符号化: `accountId` は prop 由来（`options?.accountId`）で、`activeAccountId` の二重管理は廃止済み。`searchQuery` は `initialSearchQuery` から初期化される useState。`sortKey` は `activeSummaryFilter` からの導出（`resolveSubscriptionSortKey`）で state ではない。
 - 弱点: `selectedFeedId` が visibleRows に無い状態は effect で後追い修復。
-- 再開の非対称: ワークスペースを跨いだ復元用 `returnState` に保存されるのは accountId・フィルター・選択 feed・展開グループ・スクロール・kept までで、ローカル state の `searchQuery` と `sortKey` は保存されない。閉じて戻ると検索・ソートだけ初期化される。
+- 再開の非対称: ワークスペースを跨いだ復元用 `returnState` に保存されるのは accountId・フィルター・選択 feed・展開グループ・スクロール・`searchQuery` までで、`sortKey` は保存されない（フィルターからの導出）。
 
 ---
 
@@ -335,7 +335,7 @@ owner: project-maintainers
 
 ### 6.3 一括既読＋ retained 表示
 
-- 場所: `src/hooks/use-article-mutations.ts:254-273`、保持先 `src/stores/ui-store-reader-actions.ts:472-478`（`retainedArticleIds:Set`）
+- 場所: `src/hooks/use-article-mutations.ts:254-273`、保持先 `src/stores/ui-store-reader-actions.ts:72`（`retainedArticleIds:Set`）
 - 符号化: `viewMode` が条件を満たすときだけ既読化した記事 ID を ui-store の Set に保持し、一覧フィルターが `is_read` でも保持対象を表示し続ける。「既読だが表示中」という第3の状態が記事データ外の Set で表現。
 - 弱点: Set のクリーンアップは選択変更・明示 clear のみ。キャッシュ再取得で記事が消えても ID が残留し得る。
 
@@ -363,9 +363,9 @@ owner: project-maintainers
 
 ### 6.8 健全と区別できる箇所（React Query／明示型が状態を担っている）
 
-- 読み取り基盤 `createQuery`（`src/hooks/create-query.ts:560-596`）: `enabled: queryId!==null` と `retry: shouldRetryReadQuery` を一元化。
-- 書き込み基盤 `createMutation`（`src/hooks/create-mutation.ts:626-653`）: 成功時 invalidation の失敗を mutation の error 状態に伝播させる規約をコメントで明文化。
-- 再試行ポリシー（`src/lib/query/query-client.ts:299-339`）: 読みは `AppError.type==="Retryable"` のみ上限2回、mutation は再試行なし、を型に基づいて一元決定。
+- 読み取り基盤 `createQuery`（`src/hooks/create-query.ts:128-129`）: `enabled: queryId!==null` と `retry: shouldRetryReadQuery` を一元化。
+- 書き込み基盤 `createMutation`（`src/hooks/create-mutation.ts:30-41`）: 成功時 invalidation の失敗を mutation の error 状態に伝播させる規約をコメントで明文化。
+- 再試行ポリシー（`src/lib/query/query-client.ts:17-22`）: 読みは `AppError.type==="Retryable"` のみ上限2回、mutation は再試行なし、を型に基づいて一元決定。
 - 明示 union として書けているもの: `PendingState`、`AccountSetupSession`、`SyncFeedback.kind`、`AppError` variant。ただし「型は明示的だが、遷移・実状態がモジュール変数や他ストアとの合成に分散している」のが残課題。
 
 ---
@@ -441,7 +441,7 @@ owner: project-maintainers
 
 ### 8.1 AppState.syncing（単一AtomicBoolの過負荷）
 
-- 場所: `commands/mod.rs:277-284`（`AppState{db, syncing, shutdown_draining, automatic_sync_enabled, automatic_sync_notify, browser_webview}`）、CAS取得は `sync_commands/account_sync.rs:260-283`、`manual.rs:142-158,251-267` ほか、RAIIは `progress.rs:19-25 SyncGuard`／`scheduling.rs:15-21 SchedulerSyncGuard`
+- 場所: `commands/mod.rs:277-285`（`AppState{db, syncing, shutdown_draining, automatic_sync_enabled, automatic_sync_notify, browser_webview, startup_store_read_used}`）、CAS取得は `sync_commands/account_sync.rs:260-283`、`manual.rs:142-158,251-267` ほか、RAIIは `progress.rs:19-25 SyncGuard`／`scheduling.rs:15-21 SchedulerSyncGuard`
 - 1つの bool が「手動全体／手動単体／フィード／自動／起動時修復」の全排他に加え、DB保守ガード（フィード削除・リネーム・フォルダ操作・整合性クリーンアップ・VACUUM・バックアップが借用）とアップデーターのインストール排他まで兼ねる。取得失敗はエラーでなく `SyncResult{synced:false,total:0,...}`。
 - **UX: `synced:false` が「実行中」「自動同期未有効」「起動時対象ゼロ」「CAS失敗」の4意味を区別できない。** 誰がいつ始めたか保持しない。保守ガード取得失敗時は一律 "Database maintenance is unavailable while syncing" と表示され実際の競合相手と食い違う。
 - 追加: `automatic_sync_enabled` は範囲内に false へ戻す書き込みなし＝ワンウェイ・ラッチ。「初回手動同期前」と「無効化」が同値。
@@ -477,7 +477,7 @@ owner: project-maintainers
 ### 8.7 GReaderパイプライン／ローカルフィード健全性
 
 - `PullResult`（`domain/provider.rs:45-60,71-97`）: `next_cursor: Option, has_more: bool, not_modified: bool` で has_more×not_modified の4組合せ検証なし。ローカル経路は not_modified のみ見て entries を捨て、GReader経路は not_modified を一切見ない。`RemoteState{read_ids, starred_ids}` は「集合に含まれる＝既読／スター、不在＝未読」で完全性フラグなし（空Vecが本当に0件か取得不完全か区別不能）。
-- ページングループ（`entries.rs:49-341`）: ローカル変数群 `cursor`／`latest_timestamp_usec`／カウンター群／`seen_continuations: HashSet`／`incomplete_reason: Option<&'static str>`。遷移判定自体は `PageStep{Continue,Done,Incomplete}` enum（良い例）。ただし `next_page_step` は `has_more=true` でも次継続トークンが無ければ `Done` を返すため、切り捨てが成功としてカーソル前進し得る。
+- ページングループ（`entries.rs:48-157`）: ローカル変数群 `cursor`／`latest_timestamp_usec`／カウンター群／`seen_continuations: HashSet`／`incomplete_reason: Option<&'static str>`。遷移判定自体は `PageStep{Continue,Done,Incomplete}` enum（良い例）。ただし `next_page_step` は `has_more=true` でも次継続トークンが無ければ `Done` を返すため、切り捨てが成功としてカーソル前進し得る。
 - 未読調整（`unread/mod.rs:24-209`）: 対象判定はサーバー未読数 ≠ ローカル未読数のカウンター比較。一致時も drift チェックが走り、その最終チェック時刻は SyncState の `greader_unread_drift` スコープの `last_success_at` を流用（24hクールダウン）。`mark_unread_drift_check_completed` は失敗・不完全でも時刻を前進させる＝この箇所では `last_success_at` が「成功」でなく「試行」を意味する。
 - `LocalFeedFailureRecord`（`local.rs:32-139`）: `SyncState.last_error: String` に `{error_kind, attempted_at, diagnostic_id}` のJSON文字列を格納する二重符号化（error_kind 自体は enum）。JSONでない旧形式・未知kind・不正な時刻／UUIDは読み取り側で `Other/None/None` に劣化。表示用 `last_attempt_at` は「エラーあり→失敗時刻、なし→成功時刻」の同名異義。
 - フィード stale 判定／verdict 診断: stale は永続化せず都度計算（最新20件、5件未満は判定不能 `None`、中央値gap）。verdict の結論は明示 enum `Verdict`（良い例）だが入力は `feed_scope_synced: bool`（＝sync_state行が存在するか）＋Option群の組合せで、行の有無が意味を変える。V23マイグレーションで空フィード行が削除されると同期済み→未同期扱いに戻り誤判定。

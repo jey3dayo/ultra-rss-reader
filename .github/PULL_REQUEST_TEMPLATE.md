@@ -41,6 +41,8 @@ DOM / CI / focused test は `mise run test:unit:dom` / `mise run ci` / focused t
 - [ ] 型エラー 0 件 (`mise run check` の `lint:types`)
 - [ ] リント違反 0 件 (`mise run check` の `lint`)
 - [ ] 高速テスト成功 (`mise run check` の `test:unit:fast` / `test:rust`)
+- [ ] Knip ゲート成功 (`mise run check` の `quality:knip`)
+- [ ] CI planner テスト成功 (`mise run check` の `test:change-plan`)
 - [ ] フォーマッター適用済み (`mise run check` の `format`)
 - [ ] DOM / React rendering / Storybook / native / release 影響時や PR 引き渡し時: DOM / CI / focused test の実行結果を記録
 - [ ] 環境変数の変更時: `.env` を暗号化 (`dotenvx encrypt`)

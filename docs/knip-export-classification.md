@@ -265,3 +265,9 @@ Knip 6.45.1 reports one additional unused export with unchanged repository surfa
 | `src/lib/articles/article-view.ts:89` | `BuildArticleViewSummaryError` | types | narrow | Used only inside its own file (`tsc --noUnusedLocals` passes after dropping the modifier); the `export` was added by a pure-move split helper and has no importer or `?raw` contract. |
 | `src/lib/runtime/diagnostics.ts:4` | `RuntimeDiagnosticPolicy` | types | narrow | Re-export added by the #483 split that nobody reaches; the only consumer imports it from `./runtime-diagnostic-policies`. Dropped from the re-export list. |
 | `src/hooks/article-mutation-requests.ts:50` | `ArticleMutationRequestRecord` | types | narrow | Used only inside its own file (`tsc --noUnusedLocals` passes after dropping the modifier); the `export` was added by a pure-move split helper and has no importer or `?raw` contract. |
+
+## Update (2026-12-08)
+
+- The Residual Follow-Up open decision is resolved: `get_platform_permission_denied_recovery` was retired in #703 (2026-11-19).
+- `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` is no longer exported (`src/api/schemas/commands/settings-profile.ts:7`), and `knipBaseline` is now 0/0 (`scripts/quality/knip.ts:10-13`).
+- The Knip baseline has narrowed since the 2026-11-16 re-baseline (4 issues / 4 findings, Knip 6.45.1) to 0/0 (Knip 6.51.1); the current values live in `scripts/quality/knip.ts`.

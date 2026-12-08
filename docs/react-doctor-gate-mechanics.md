@@ -145,3 +145,8 @@ comparison is what the new contract does.
 The contract change was recommended by an independent review (Codex `gpt-5.6-sol`) reading
 `5b90fbc20`, the state *before* contract B was implemented. That review is advisory on the design
 choice and is not an approval of the implementation in `4f7e51386`, which carries its own review.
+
+## Update (2026-12-08)
+
+- The check described above as "not built yet" is now built as `scripts/check-react-doctor-pin-consistency.ts` (`mise run quality:react-doctor-pin`), run in CI (`.github/workflows/ci.yml:81`).
+- The `scripts/release/validate-source.ts:60-61` / `:81` references above point at the 16-line shim; the `git fetch` / `merge-base --is-ancestor` implementation lives in `scripts/release/workflows/validate-source.ts`.

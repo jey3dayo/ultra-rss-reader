@@ -322,3 +322,7 @@ CI にも lefthook にも入っていないので、reintroduction を止める�
 | `src/hooks/use-updater.ts` の `setTimeout` | cleanup が `window.clearTimeout(startupCheckTimer)` で止める |
 
 どのサイトにも上の後始末があり、ルールがそれを認識できない理由は未確認（2026-11-28）。分類：**false-positive**（3 件、現在の main では 4 件）。must-fix はない。
+
+## Update (2026-12-08)
+
+- The "React Doctor is not in CI" statement in this record (2026-11-01) is superseded: the PR diff gate (`react-doctor-diff` job, `mise run quality:react-doctor:diff`) is in CI (`.github/workflows/ci.yml:152-183`).
