@@ -70,7 +70,7 @@ keyring = { version = "3", features = [
 async-trait = "0.1"
 thiserror = "2"
 quick-xml = { version = "0.42", features = ["encoding"] }
-kuchikiki = "0.8.8-speedreader"
+kuchikiki = "0.8.9-speedreader"
 open = "5.4"
 futures = "0.3.32"
 sys-locale = "0.3"
