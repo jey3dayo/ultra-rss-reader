@@ -145,8 +145,9 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         style={{
           left: `${controller.geometry.chrome.leading.left}px`,
           top: `${controller.geometry.chrome.leading.top}px`,
+          height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60]"
+        className="pointer-events-none absolute z-[60] flex items-center"
       >
         <div
           ref={leadingActionsRef}
@@ -211,13 +212,14 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
         style={{
           right: `${controller.geometry.chrome.action.right}px`,
           top: `${controller.geometry.chrome.action.top}px`,
+          height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60]"
+        className="pointer-events-none absolute z-[60] flex items-center"
       >
         <div
           ref={trailingActionsRef}
           data-testid="browser-overlay-trailing-actions"
-          className="pointer-events-auto flex items-center gap-2"
+          className="pointer-events-auto flex items-center gap-0"
         >
           <BrowserOverlayIconAction
             actionKey="open-external-browser"

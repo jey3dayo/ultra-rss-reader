@@ -264,6 +264,12 @@ describe("BrowserOverlayChrome", () => {
 
     const leadingChrome = within(screen.getByTestId("browser-overlay-chrome"));
     expect(screen.getByTestId("browser-overlay-chrome")).toHaveClass("gap-0");
+    expect(screen.getByTestId("browser-overlay-trailing-actions")).toHaveClass("gap-0");
+    for (const testId of ["browser-overlay-leading-action", "browser-overlay-actions"]) {
+      const wrapper = screen.getByTestId(testId);
+      expect(wrapper).toHaveClass("pointer-events-none", "flex", "items-center");
+      expect(wrapper).toHaveStyle({ height: `${controller.geometry.chrome.action.size}px` });
+    }
     const closeButton = leadingChrome.getByRole("button", {
       name: "Close Web Preview",
     });
