@@ -147,7 +147,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           top: `${controller.geometry.chrome.leading.top}px`,
           height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60] flex items-center"
+        className="pointer-events-none absolute z-[60] flex items-center pl-1 touch:pl-0"
       >
         <div
           ref={leadingActionsRef}
@@ -214,7 +214,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           top: `${controller.geometry.chrome.action.top}px`,
           height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60] flex items-center"
+        className="pointer-events-none absolute z-[60] flex items-center pr-1 touch:pr-0"
       >
         <div
           ref={trailingActionsRef}

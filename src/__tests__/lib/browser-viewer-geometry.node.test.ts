@@ -16,27 +16,12 @@ describe("resolveBrowserViewerGeometry", () => {
     expect(geometry.stage).toEqual({ left: 0, top: 0, right: 0, bottom: 0 });
     expect(geometry.host).toEqual({ left: 0, top: 48, right: 0, bottom: 0 });
     expect(geometry.chrome.visualHeaderHeight).toBe(48);
-    expect(geometry.chrome.leading.left).toBe(16);
+    expect(geometry.chrome.leading.left).toBe(12);
     expect(geometry.chrome.leading.top).toBe(2);
-    expect(geometry.chrome.action.right).toBe(16);
+    expect(geometry.chrome.action.right).toBe(12);
     expect(geometry.chrome.action.top).toBe(2);
     expect(geometry.chrome.action.size).toBe(44);
     expect(geometry.diagnostics).toEqual({ compact: false, top: 16 });
-  });
-
-  it.each([
-    [390, 12],
-    [639, 12],
-    [640, 16],
-  ])("aligns the content-pane insets with the mobile layout breakpoint at width %i", (viewportWidth, inset) => {
-    const geometry = resolveBrowserViewerGeometry({
-      scope: "content-pane",
-      viewportWidth,
-      diagnosticsVisible: false,
-    });
-
-    expect(geometry.chrome.leading.left).toBe(inset);
-    expect(geometry.chrome.action.right).toBe(inset);
   });
 
   it("moves the content-pane stage below diagnostics when diagnostics are visible", () => {
