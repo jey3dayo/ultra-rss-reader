@@ -147,12 +147,12 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           top: `${controller.geometry.chrome.leading.top}px`,
           height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60] flex items-center pl-1 touch:pl-0"
+        className="pointer-events-none absolute z-[60] flex items-center"
       >
         <div
           ref={leadingActionsRef}
           data-testid="browser-overlay-chrome"
-          className="pointer-events-auto flex items-center gap-1 touch:gap-0"
+          className="pointer-events-auto flex items-center gap-0"
         >
           <BrowserOverlayIconAction
             actionKey="close-web-preview"
@@ -214,12 +214,12 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           top: `${controller.geometry.chrome.action.top}px`,
           height: `${controller.geometry.chrome.action.size}px`,
         }}
-        className="pointer-events-none absolute z-[60] flex items-center pr-1 touch:pr-0"
+        className="pointer-events-none absolute z-[60] flex items-center"
       >
         <div
           ref={trailingActionsRef}
           data-testid="browser-overlay-trailing-actions"
-          className="pointer-events-auto flex items-center gap-1 touch:gap-0"
+          className="pointer-events-auto flex items-center gap-0"
         >
           <BrowserOverlayIconAction
             actionKey="open-external-browser"
