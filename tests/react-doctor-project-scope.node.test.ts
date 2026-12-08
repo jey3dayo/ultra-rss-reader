@@ -10,6 +10,18 @@ function hasProjectScope(tokens: readonly string[]): boolean {
   return tokens.some((token, index) => token === "--project" && tokens[index + 1] === ".");
 }
 
+const INFORMATIONAL_FLAGS = new Set(["--version", "-v", "-V", "--help", "-h"]);
+const NON_SCAN_SUBCOMMANDS = new Set(["why", "rules"]);
+
+function isScanInvocation(tokens: readonly string[]): boolean {
+  const afterBinary = tokens.slice(tokens.indexOf("react-doctor") + 1);
+  if (afterBinary.some((token) => INFORMATIONAL_FLAGS.has(token))) {
+    return false;
+  }
+  const firstPositional = afterBinary.find((token) => !token.startsWith("-"));
+  return firstPositional === undefined || !NON_SCAN_SUBCOMMANDS.has(firstPositional);
+}
+
 function isAstRecord(value: unknown): value is AstRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -40,7 +52,7 @@ function readPinnedScanCommands(): string[] {
 describe("React Doctor scan scope", () => {
   const argumentLists = collectReactDoctorArgumentLists(
     readFileSync(join(repoRoot, "scripts/quality/react-doctor.ts"), "utf8"),
-  );
+  ).filter(isScanInvocation);
 
   it("finds the react-doctor invocation the task runs", () => {
     expect(argumentLists).toHaveLength(1);
@@ -55,13 +67,39 @@ describe("React Doctor scan scope", () => {
 
     expect(commands).toHaveLength(2);
     expect(commands.every((command) => command.startsWith("react-doctor "))).toBe(true);
-    expect(commands.filter((command) => !hasProjectScope(command.split(" ")))).toEqual([]);
+    expect(
+      commands
+        .filter((command) => isScanInvocation(command.split(" ")))
+        .filter((command) => !hasProjectScope(command.split(" "))),
+    ).toEqual([]);
   });
 
   it("reports an invocation without --project .", () => {
     const source = 'spawnSync("pnpm", ["exec", "react-doctor", ".", "--verbose"]);';
 
-    expect(collectReactDoctorArgumentLists(source).filter((tokens) => !hasProjectScope(tokens))).toHaveLength(1);
+    expect(
+      collectReactDoctorArgumentLists(source)
+        .filter(isScanInvocation)
+        .filter((tokens) => !hasProjectScope(tokens)),
+    ).toHaveLength(1);
+  });
+
+  it("does not treat a version or help call as a scan", () => {
+    expect(isScanInvocation(["exec", "react-doctor", "--version"])).toBe(false);
+    expect(isScanInvocation(["exec", "react-doctor", "-v"])).toBe(false);
+    expect(isScanInvocation(["exec", "react-doctor", "--help"])).toBe(false);
+    expect(isScanInvocation(["exec", "react-doctor", "why", "src/a.ts:1:1"])).toBe(false);
+  });
+
+  it("does not require --project . on a version call", () => {
+    const source = 'spawnSync("pnpm", ["exec", "react-doctor", "--version"]);';
+
+    expect(collectReactDoctorArgumentLists(source).filter(isScanInvocation)).toEqual([]);
+  });
+
+  it("treats a target-carrying call as a scan", () => {
+    expect(isScanInvocation(["exec", "react-doctor", ".", "--verbose"])).toBe(true);
+    expect(isScanInvocation(["exec", "react-doctor", "src", "--json"])).toBe(true);
   });
 
   it("does not accept --project pointing elsewhere", () => {

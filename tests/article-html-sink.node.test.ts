@@ -18,7 +18,7 @@ const SANITIZED_BRAND = "SanitizedArticleHtml";
 const STRING_MINT = "fromSanitizedArticleHtml";
 const SANITIZED_FIELD = "content_sanitized";
 const HTML_ASSIGNMENT_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
-const HTML_WRITE_METHODS = new Set(["insertAdjacentHTML", "write", "writeln"]);
+const DOCUMENT_WRITE_METHODS = new Set(["write", "writeln"]);
 
 type Finding = { kind: string; offset: number };
 
@@ -28,6 +28,21 @@ function nameOf(node: AstRecord | null): string | null {
 
 function memberPropertyName(node: AstRecord | null): string | null {
   return node !== null && node.type === "MemberExpression" ? nameOf(recordField(node, "property")) : null;
+}
+
+function isDocumentReceiver(node: AstRecord | null): boolean {
+  if (node === null) {
+    return false;
+  }
+  return nameOf(node) === "document" || memberPropertyName(node) === "document";
+}
+
+function isDocumentWrite(callee: AstRecord | null): boolean {
+  return (
+    callee !== null &&
+    DOCUMENT_WRITE_METHODS.has(memberPropertyName(callee) ?? "") &&
+    isDocumentReceiver(recordField(callee, "object"))
+  );
 }
 
 function isBrandAssertion(node: AstRecord): boolean {
@@ -61,9 +76,11 @@ function collectFindings(source: string, lang: "ts" | "tsx"): Finding[] {
       record("html property assignment");
     } else if (
       node.type === "CallExpression" &&
-      HTML_WRITE_METHODS.has(memberPropertyName(recordField(node, "callee")) ?? "")
+      memberPropertyName(recordField(node, "callee")) === "insertAdjacentHTML"
     ) {
-      record("html write call");
+      record("insertAdjacentHTML call");
+    } else if (node.type === "CallExpression" && isDocumentWrite(recordField(node, "callee"))) {
+      record("document write call");
     } else if (node.type === "TSAsExpression" && isBrandAssertion(node)) {
       record("brand assertion");
     } else if (node.type === "CallExpression" && nameOf(recordField(node, "callee")) === STRING_MINT) {
@@ -116,6 +133,14 @@ describe("article HTML sink", () => {
 
   it("reports insertAdjacentHTML and document.write", () => {
     expect(collectFindings('node.insertAdjacentHTML("beforeend", a); document.write(a);', "ts")).toHaveLength(2);
+  });
+
+  it("reports document.writeln and window.document.write", () => {
+    expect(collectFindings("document.writeln(a); window.document.write(a);", "ts")).toHaveLength(2);
+  });
+
+  it("does not report write calls on unrelated receivers", () => {
+    expect(collectFindings('storage.write("dark"); logger.writeln(line); stream.write(chunk);', "ts")).toEqual([]);
   });
 
   it("reports a brand assertion", () => {
