@@ -202,7 +202,7 @@ function FetchErrorDetailCard({
 }
 
 type RemoteFetchFailureDetailCardProps = {
-  labels: { heading: string; body: string; lastSuccess: string };
+  labels: { heading: string; body: string; lastSuccess: string; guidance: string };
   formattedLastSuccess: string | null;
 };
 
@@ -218,6 +218,7 @@ function RemoteFetchFailureDetailCard({ labels, formattedLastSuccess }: RemoteFe
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
         {labels.body ? <p className="mt-1 text-sm leading-relaxed text-foreground">{labels.body}</p> : null}
+        {labels.guidance ? <p className="mt-1 text-sm leading-relaxed text-foreground">{labels.guidance}</p> : null}
         {formattedLastSuccess ? (
           <p className="mt-1 text-xs text-foreground-soft">
             {labels.lastSuccess}: {formattedLastSuccess}
@@ -232,7 +233,7 @@ type SubscriptionFetchStatusCardProps = {
   fetchError: LocalFeedSyncStatusDto | null | undefined;
   fetchErrorLabels: FetchErrorLabels;
   remoteFetchFailure: { lastSuccessAt: string } | null;
-  remoteFetchFailureLabels: { heading: string; body: string; lastSuccess: string };
+  remoteFetchFailureLabels: { heading: string; body: string; lastSuccess: string; guidance: string };
   retryOutcome: FeedRetryOutcomeKind | null | undefined;
   formattedLastAttempt: string | null;
   formattedLastSuccess: string | null;

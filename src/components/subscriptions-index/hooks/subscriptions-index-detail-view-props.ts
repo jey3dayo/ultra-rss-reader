@@ -79,8 +79,9 @@ type BuildSubscriptionsIndexDetailViewPropsParams = {
   listHeadingRef: RefObject<HTMLHeadingElement | null>;
 };
 
-function resolveReloadFeedLabel(isLocalAccount: boolean, isFreshRssAccount: boolean, label: string) {
-  if (isLocalAccount || isFreshRssAccount) return label;
+function resolveReloadFeedLabel(isLocalAccount: boolean, isFreshRssAccount: boolean, t: TFunction<"subscriptions">) {
+  if (isLocalAccount) return t("detail_feed_reload");
+  if (isFreshRssAccount) return t("detail_feed_reload_freshrss");
   return undefined;
 }
 
@@ -114,6 +115,7 @@ export function buildSubscriptionsIndexDetailViewProps({
       heading: t("detail_remote_fetch_error_heading"),
       body: t("detail_remote_fetch_error_body"),
       lastSuccess: t("detail_remote_fetch_error_last_success"),
+      guidance: t("detail_remote_fetch_error_guidance"),
     },
     fetchErrorLabels: {
       heading: t("detail_fetch_error_heading"),
@@ -142,7 +144,7 @@ export function buildSubscriptionsIndexDetailViewProps({
       reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => t(`fetch_error_reason_${kind}`),
     },
     selectedRetryOutcome: selectedRow ? retryOutcomeFor(selectedRow.feed.id) : null,
-    reloadFeedLabel: resolveReloadFeedLabel(isLocalAccount, isFreshRssAccount, t("detail_feed_reload")),
+    reloadFeedLabel: resolveReloadFeedLabel(isLocalAccount, isFreshRssAccount, t),
     onRetryFeed,
     onEditFeed: () => {
       if (selectedRow) onEditFeed(selectedRow.feed.id);
