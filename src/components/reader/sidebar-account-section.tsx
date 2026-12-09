@@ -1,4 +1,4 @@
-import { AlertCircle } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { NavRowButton } from "@/design-system";
@@ -60,7 +60,7 @@ export function SidebarAccountSection({
                 tone="sidebar"
                 title={title}
                 description={description}
-                leading={<AlertCircle aria-hidden="true" className="size-4" />}
+                leading={<KeyRound aria-hidden="true" className="size-4" />}
                 onClick={() => void checkConnection(account)}
                 disabled={checking}
                 aria-busy={checking}
