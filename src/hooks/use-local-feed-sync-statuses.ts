@@ -177,7 +177,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
 
       // A successful retry clears the error card that would hold its result, so the success needs its own surface.
       if (kind === "succeeded") {
-        showToast(t("fetch_error_retry_succeeded"));
+        showToast(t(isFreshRssAccount ? "fetch_error_retry_succeeded_freshrss" : "fetch_error_retry_succeeded"));
       }
       if (kind === "busy") {
         const statuses = queryClient.getQueryData<LocalFeedSyncStatusDto[]>(

@@ -54,6 +54,7 @@ type SubscriptionsIndexPageViewProps = {
     heading: string;
     body: string;
     lastSuccess: string;
+    guidance: string;
   };
   selectedRetryOutcome: FeedRetryOutcomeKind | null;
   reloadFeedLabel?: string;

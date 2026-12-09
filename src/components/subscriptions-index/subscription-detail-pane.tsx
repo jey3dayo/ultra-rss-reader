@@ -59,6 +59,7 @@ type SubscriptionDetailPaneProps = {
     heading: string;
     body: string;
     lastSuccess: string;
+    guidance: string;
   };
   retryOutcome?: FeedRetryOutcomeKind | null;
   onRetryFeed?: (feedId: string) => void;
@@ -123,6 +124,7 @@ export function SubscriptionDetailPane({
     heading: "Fetch failed",
     body: "",
     lastSuccess: "Last succeeded",
+    guidance: "",
   },
   fetchErrorLabels = {
     heading: "Fetch error",

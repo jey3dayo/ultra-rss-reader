@@ -280,7 +280,11 @@ describe("SubscriptionsIndexPage", () => {
       await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
       expect(await screen.findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
       const detailPane = screen.getByRole("region", { name: i18n.t("subscriptions:detail_heading") });
-      const reloadButton = within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload") });
+      const reloadButton = within(detailPane).getByRole("button", {
+        name: i18n.t(
+          accountKind === "local" ? "subscriptions:detail_feed_reload" : "subscriptions:detail_feed_reload_freshrss",
+        ),
+      });
       await user.click(reloadButton);
 
       await waitFor(() => expect(syncFeedIds).toEqual(["feed-2"]));
@@ -296,6 +300,57 @@ describe("SubscriptionsIndexPage", () => {
       );
     },
   );
+
+  it.each([
+    { accountKind: "FreshRss", toast: /^FreshRSS から再取得しました/ },
+    { accountKind: "local", toast: /^再取得しました/ },
+  ])("announces a successful $accountKind reload with the account-specific wording", async ({ accountKind, toast }) => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return createSampleAccounts().map((account) =>
+          account.id === "acc-1" ? { ...account, kind: accountKind } : account,
+        );
+      }
+      if (cmd === "list_feeds") return feedRows;
+      if (cmd === "trigger_sync_feed") return { synced: true, total: 1, succeeded: 1, failed: [], warnings: [] };
+      return undefined;
+    });
+
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+    const detailPane = screen.getByTestId("subscriptions-detail-pane");
+    await user.click(within(detailPane).getByRole("button", { name: /再取得/ }));
+
+    expect(await screen.findByTestId("test-toast-host")).toHaveTextContent(toast);
+  });
+
+  it("tells FreshRSS users to update a failed bridge feed in FreshRSS", async () => {
+    const user = userEvent.setup();
+    feedRows = feedRows.map((feed) => (feed.id === "feed-2" ? { ...feed, url: "http://manga-feeds/fresh.xml" } : feed));
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return createSampleAccounts().map((account) =>
+          account.id === "acc-1" ? { ...account, kind: "FreshRss" } : account,
+        );
+      }
+      if (cmd === "list_feeds") return feedRows;
+      if (cmd === "get_remote_feed_sync_statuses") {
+        return [
+          { feed_id: "feed-1", last_success_at: "2026-04-10T00:00:00Z" },
+          { feed_id: "feed-2", last_success_at: "2026-04-01T00:00:00Z" },
+        ];
+      }
+      return undefined;
+    });
+
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+
+    expect(await screen.findByTestId("subscriptions-remote-fetch-failure-detail")).toHaveTextContent(
+      i18n.t("subscriptions:detail_remote_fetch_error_guidance"),
+    );
+  });
 
   it("clears a failed FreshRSS reload after a newer account sync and keeps it cleared on reopen", async () => {
     const user = userEvent.setup();
@@ -336,7 +391,9 @@ describe("SubscriptionsIndexPage", () => {
     await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
     const detailPane = screen.getByTestId("subscriptions-detail-pane");
     expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
-    await user.click(within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload") }));
+    await user.click(
+      within(detailPane).getByRole("button", { name: i18n.t("subscriptions:detail_feed_reload_freshrss") }),
+    );
     expect(await screen.findByTestId("subscriptions-fetch-error-retry-outcome")).toHaveTextContent(
       "再取得が完了しませんでした",
     );
