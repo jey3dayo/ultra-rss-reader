@@ -103,7 +103,7 @@ jobs:
       - uses: $/.github/actions/setup-pnpm
         timeout-minutes: 10
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
           components: rustfmt
@@ -204,7 +204,7 @@ jobs:
         with:
           install_args: rust
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
           components: clippy
@@ -298,7 +298,7 @@ jobs:
         with:
           install_args: node rust aqua:nextest-rs/nextest/cargo-nextest
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
 
@@ -475,7 +475,7 @@ jobs:
       - uses: $/.github/actions/setup-pnpm
         timeout-minutes: 10
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
           components: clippy
@@ -534,7 +534,7 @@ jobs:
       - uses: $/.github/actions/setup-pnpm
         timeout-minutes: 10
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
 
@@ -590,7 +590,7 @@ jobs:
       - uses: $/.github/actions/setup-pnpm
         timeout-minutes: 10
 
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # v1 line: toolchain input is required
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
           toolchain: stable
 
