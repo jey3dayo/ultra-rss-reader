@@ -16,7 +16,7 @@ For the product overview, see [README.md](README.md). For agent workflow and rul
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) — task runner and tool version manager
-- Node.js (`26.13.0`, pinned in `mise.toml` / `package.json`) and pnpm (resolved via `packageManager` and installed automatically by mise)
+- Node.js (`26.15.0`, pinned in `mise.toml` / `package.json`) and pnpm (resolved via `packageManager` and installed automatically by mise)
 - Rust stable toolchain
 - Platform-specific Tauri prerequisites: [tauri.app/v2/guides/prerequisites](https://tauri.app/v2/guides/prerequisites)
 
