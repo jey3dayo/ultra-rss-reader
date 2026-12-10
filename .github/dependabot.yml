@@ -55,6 +55,8 @@ updates:
         update-types:
           - "version-update:semver-minor"
           - "version-update:semver-major"
+      - dependency-name: "ammonia"
+        versions: ["=4.2.6"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
