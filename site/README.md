@@ -15,7 +15,7 @@ dotenvx run -- mise run deploy:site
 The repository deploys automatically through `.github/workflows/deploy-site.yml`
 when a push to `main` changes `site/**`. The workflow can also be started with
 `workflow_dispatch`, uses the
-`CLOUDFLARE_API_TOKEN` GitHub Actions secret, and checks both public language pages
+`CLOUDFLARE_API_TOKEN` GitHub Actions secret, and checks all six public pages
 after deployment, retrying transient edge propagation failures.
 
 The custom domain needs a DNS record that Cloudflare does not create on its own:
@@ -33,9 +33,11 @@ injects the beacon at the edge — deliberately not in the HTML.
 
 ## Design constraints
 
-- Plain HTML with inline CSS. No React, no Tailwind, no build tool, no external CDN
-  dependency. The only script is inline in each page: the download-button logic
-  and the screenshot platform switcher.
+- Plain HTML with inline CSS. No React, no Tailwind, no build tool. The only
+  external asset is the Microsoft Store badge image loaded from
+  `get.microsoft.com` on the landing pages. The only script is inline in the
+  two landing pages: the download-button logic and the screenshot platform
+  switcher.
 - No build command. Cloudflare Pages serves this directory as-is; `site/` is the
   configured output directory.
 - Landing pages are `index.html` (EN) and `ja/index.html` (JA). Support and
