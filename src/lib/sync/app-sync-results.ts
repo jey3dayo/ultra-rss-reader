@@ -1,18 +1,7 @@
 import { Result } from "@praha/byethrow";
-import type { AccountDto, AppError } from "@/api/tauri-commands";
+import type { WakeSyncResultDto } from "@/api/schemas";
+import type { AppError } from "@/api/tauri-commands";
 import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
-
-export function extractSyncOnWakeAccountIds(accounts: readonly AccountDto[]): string[] {
-  const accountIds: string[] = [];
-
-  for (const account of accounts) {
-    if (account.sync_enabled && account.sync_on_wake) {
-      accountIds.push(account.id);
-    }
-  }
-
-  return accountIds;
-}
 
 export function logStartupSyncResult<TSuccess>(result: Result.Result<TSuccess, AppError>): void {
   Result.pipe(
@@ -23,20 +12,18 @@ export function logStartupSyncResult<TSuccess>(result: Result.Result<TSuccess, A
   );
 }
 
-export function readSyncOnWakeAccountsResult(result: Result.Result<AccountDto[], AppError>): AccountDto[] | null {
-  if (Result.isFailure(result)) {
-    logRuntimeDiagnostic("sync-on-wake", "Sync on wake failed to list accounts:", Result.unwrapError(result));
-    return null;
-  }
-
-  return Result.unwrap(result);
-}
-
-export function logSyncOnWakeAccountResult<TSuccess>(
-  accountId: string,
-  result: Result.Result<TSuccess, AppError>,
-): void {
-  if (Result.isFailure(result)) {
-    logRuntimeDiagnostic("sync-on-wake", "Sync on wake failed:", accountId, Result.unwrapError(result));
-  }
+export function logWakeSyncResult(result: Result.Result<WakeSyncResultDto, AppError>): void {
+  Result.pipe(
+    result,
+    Result.inspect((accounts) => {
+      for (const account of accounts) {
+        if (account.status === "failed") {
+          logRuntimeDiagnostic("sync-on-wake", "Sync on wake failed:", account.account_id, account.message);
+        }
+      }
+    }),
+    Result.inspectError((error) => {
+      logRuntimeDiagnostic("sync-on-wake", "Sync on wake failed:", error);
+    }),
+  );
 }

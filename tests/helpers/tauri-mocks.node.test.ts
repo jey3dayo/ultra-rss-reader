@@ -79,7 +79,8 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
 ].toSorted();
 
 function extractDefaultMockCommands(): string[] {
-  return extractCommandNames(readWorkspaceFile("tests/helpers/tauri-mocks.ts"), /case "([^"]+)":/g);
+  const sources = ["tests/helpers/tauri-mocks.ts", "tests/helpers/tauri-runtime-mocks.ts"].map(readWorkspaceFile);
+  return extractCommandNames(sources.join("\n"), /case "([^"]+)":/g);
 }
 
 function extractFrontendTauriCommands(): string[] {

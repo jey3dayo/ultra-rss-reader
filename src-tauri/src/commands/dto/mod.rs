@@ -27,5 +27,5 @@ pub use sync::{
     AccountSyncError, AccountSyncStatus, AccountSyncWarning, AccountSyncWarningDetail,
     AccountSyncWarningKind, FeedArticleSummaryDto, LocalFeedSyncErrorKind, LocalFeedSyncStatus,
     RemoteFeedSyncStatus, SyncProgressEvent, SyncProgressKind, SyncProgressStage, SyncResult,
-    COUNT_RESPONSE_MAX_VALUE,
+    WakeSyncAccountResult, COUNT_RESPONSE_MAX_VALUE,
 };

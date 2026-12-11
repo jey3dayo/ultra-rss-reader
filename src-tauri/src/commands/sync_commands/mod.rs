@@ -10,9 +10,11 @@ mod scheduler;
 
 pub(crate) use finish_plan::{plan_finish, FinishInput, SyncEntry};
 pub(crate) use progress::{
-    SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
+    SYNC_WARNING_EVENT,
 };
 
+pub(crate) use super::sync_providers::ProviderSyncOutcome;
 pub use account_sync::run_full_sync;
 pub(crate) use account_sync::sync_account;
 #[cfg(test)]
@@ -40,8 +42,9 @@ pub(crate) use remote_feed_health::{
 };
 #[cfg(not(test))]
 pub(crate) use scheduler::{
-    __cmd__trigger_automatic_sync, __cmd__trigger_startup_sync,
+    __cmd__trigger_automatic_sync, __cmd__trigger_startup_sync, __cmd__trigger_wake_sync,
     __tauri_command_name_trigger_automatic_sync, __tauri_command_name_trigger_startup_sync,
+    __tauri_command_name_trigger_wake_sync,
 };
 
 #[cfg(test)]
@@ -87,6 +90,7 @@ use scheduler::{
 };
 pub use scheduler::{
     purge_old_articles, run_automatic_sync, trigger_automatic_sync, trigger_startup_sync,
+    trigger_wake_sync,
 };
 #[cfg(test)]
 mod tests;

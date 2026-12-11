@@ -1,10 +1,9 @@
 use std::collections::{HashMap, HashSet};
-use std::panic::AssertUnwindSafe;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use futures::FutureExt;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -14,8 +13,8 @@ use crate::commands::dto::{
 };
 use crate::commands::sync_commands::{
     log_background_sync_outcome, log_sync_failure, log_sync_panic, plan_finish, purge_old_articles,
-    sync_account, FinishInput, SyncEntry, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
-    SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    sync_account, FinishInput, ProviderSyncOutcome, SyncEntry, SyncProgressReporter, SyncTrigger,
+    SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
 };
 use crate::domain::account::Account;
 #[cfg(test)]
@@ -35,6 +34,9 @@ mod backoff;
 mod lifecycle;
 mod outcomes;
 mod scheduling;
+mod wake;
+
+pub(crate) use wake::run_wake_sync;
 
 pub(crate) use backoff::waiting_for_credential_access;
 #[cfg(test)]
@@ -51,7 +53,7 @@ use scheduling::account_interval;
 use scheduling::{
     acquire_scheduler_sync_guard, prune_deleted_account_schedules, schedule_completed_account_sync,
     schedule_failed_account_sync, select_due_accounts_for_tick, upsert_account_schedule,
-    AccountSchedule,
+    AccountSchedule, ScheduleBook,
 };
 
 use accounts::*;
@@ -99,31 +101,20 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     let task = tauri::async_runtime::spawn(async move {
         let _running_guard = SchedulerTaskRunningGuard(running);
         let state = app_handle.state::<crate::commands::AppState>();
-        tracing::info!("Background sync is locked until the first manual sync completes");
-
-        tokio::select! {
-            () = wait_for_automatic_sync_enabled(
-                state.automatic_sync_enabled.as_ref(),
-                state.automatic_sync_notify.as_ref(),
-            ) => {}
-            () = shutdown.wait() => {
-                tracing::info!("Background sync scheduler stopped before automatic sync was enabled");
-                return;
-            }
-        }
-
-        let mut schedules: HashMap<String, AccountSchedule> = HashMap::new();
-
         loop {
             tokio::select! {
                 () = tokio::time::sleep(TICK_INTERVAL) => {}
+                () = wait_for_automatic_sync_enabled(
+                    &state.automatic_sync_enabled,
+                    &state.automatic_sync_notify,
+                ), if !state.automatic_sync_enabled.load(Ordering::SeqCst) => continue,
                 () = shutdown.wait() => {
                     tracing::info!("Background sync scheduler stopped");
                     return;
                 }
             }
 
-            run_scheduler_tick(&app_handle, state.inner(), &mut schedules).await;
+            run_scheduler_tick(&app_handle, state.inner()).await;
         }
     });
 
@@ -135,123 +126,140 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     register_scheduler_task(&mut lifecycle, task);
 }
 
-async fn run_scheduler_tick(
-    app_handle: &AppHandle,
+#[derive(Default)]
+pub(crate) struct SchedulerSchedules(tokio::sync::Mutex<ScheduleBook>);
+
+async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::AppState) {
+    run_scheduler_tick_with(
+        Some(app_handle),
+        state,
+        Instant::now(),
+        |account| async move { sync_account(&state.db, &account).await },
+    )
+    .await;
+}
+
+async fn run_scheduler_tick_with<F>(
+    app_handle: Option<&AppHandle>,
     state: &crate::commands::AppState,
-    schedules: &mut HashMap<String, AccountSchedule>,
-) {
-    if !state.automatic_sync_enabled.load(Ordering::SeqCst) {
+    now: Instant,
+    mut sync: impl FnMut(Account) -> F + Send,
+) where
+    F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
+{
+    if state.shutdown_draining.load(Ordering::SeqCst) {
         return;
     }
+    let Ok(mut schedules) = state.sync_schedules.0.try_lock() else {
+        return;
+    };
 
-    let accounts: Vec<Account> = match load_scheduler_accounts(&state.db) {
+    let automatic = state.automatic_sync_enabled.load(Ordering::SeqCst);
+    let accounts = match scheduler_tick_accounts(&state.db, &mut schedules, automatic, now) {
         Ok(accounts) => accounts,
         Err(error) => {
             tracing::warn!("Skipping scheduled sync: failed to load accounts: {error}");
-            if let Err(emit_error) = app_handle.emit(
-                SYNC_WARNING_EVENT,
-                vec![scheduler_load_failure_warning(&error)],
-            ) {
-                tracing::warn!("Failed to emit sync-warning event: {emit_error}");
+            if let Some(app_handle) = app_handle {
+                if let Err(emit_error) = app_handle.emit(
+                    SYNC_WARNING_EVENT,
+                    vec![scheduler_load_failure_warning(&error)],
+                ) {
+                    tracing::warn!("Failed to emit sync-warning event: {emit_error}");
+                }
             }
             return;
         }
     };
 
-    let now = Instant::now();
-    refresh_account_schedules(&state.db, schedules, &accounts, now);
-
-    let due_accounts = select_scheduler_due_accounts(&state.db, &accounts, schedules, now);
+    let due_accounts =
+        select_scheduler_due_accounts(&state.db, &accounts, &schedules.accounts, now);
     if due_accounts.is_empty() {
         return;
     }
 
-    // Skip if another sync (manual) is already in progress
     let _sync_guard = match acquire_scheduler_sync_guard(state.syncing.as_ref()) {
         Some(guard) => guard,
         None => {
-            tracing::debug!("Skipping scheduled sync: manual sync in progress");
+            tracing::debug!("Skipping scheduled sync: another sync in progress");
             return;
         }
     };
+    if state.shutdown_draining.load(Ordering::SeqCst) {
+        return;
+    }
 
     let mut any_synced = false;
     let mut all_succeeded = true;
     let mut warnings_to_emit = Vec::new();
-    let reporter = SyncProgressReporter::new(
-        app_handle.clone(),
-        SyncProgressKind::Automatic,
-        due_accounts.len(),
-    );
-    reporter.emit_started(None);
+    let reporter = app_handle.map(|app_handle| {
+        let reporter = SyncProgressReporter::new(
+            app_handle.clone(),
+            SyncProgressKind::Automatic,
+            due_accounts.len(),
+        );
+        reporter.emit_started(None);
+        reporter
+    });
 
     for account in due_accounts {
-        reporter.emit_account_started(account);
-        let result = AssertUnwindSafe(sync_account(&state.db, account))
-            .catch_unwind()
-            .await;
-
-        match result {
-            Ok(Ok(outcome)) => {
-                reporter.emit_account_finished(account, true);
-                let diagnostic_warnings = outcome
-                    .warnings
-                    .iter()
-                    .map(|warning| AccountSyncWarning {
-                        account_id: account.id.as_ref().to_string(),
-                        account_name: account.name.clone(),
-                        kind: warning.kind,
-                        message: warning.message.clone(),
-                        retry_at: warning.retry_at.clone(),
-                        retry_in_seconds: warning.retry_in_seconds,
-                        detail: warning.detail.clone(),
-                    })
-                    .collect();
-                let account_succeeded = handle_scheduled_sync_success(
-                    &state.db,
-                    schedules,
-                    account,
-                    diagnostic_warnings,
-                    &mut warnings_to_emit,
-                );
-                any_synced = true;
-                if !account_succeeded {
-                    all_succeeded = false;
-                }
-            }
-            Ok(Err(error)) => {
-                handle_scheduled_sync_failure(
-                    &state.db,
-                    schedules,
-                    account,
-                    &error,
-                    &reporter,
-                    &mut warnings_to_emit,
-                );
-                all_succeeded = false;
-            }
-            Err(_) => {
-                handle_scheduled_sync_panic(
-                    &state.db,
-                    schedules,
-                    account,
-                    &reporter,
-                    &mut warnings_to_emit,
-                );
-                all_succeeded = false;
-            }
+        if let Ok(schedule_updated) = run_background_account_sync(
+            &state.db,
+            &mut schedules.accounts,
+            account,
+            reporter.as_ref(),
+            &mut warnings_to_emit,
+            sync(account.clone()),
+        )
+        .await
+        {
+            any_synced = true;
+            all_succeeded &= schedule_updated;
+        } else {
+            all_succeeded = false;
         }
     }
 
-    reporter.emit_finished(any_synced);
+    if let Some(reporter) = reporter {
+        reporter.emit_finished(any_synced);
+    }
+    if let Some(app_handle) = app_handle {
+        emit_scheduler_tick_finish(
+            app_handle,
+            &state.db,
+            any_synced,
+            all_succeeded,
+            warnings_to_emit,
+            automatic,
+        );
+    }
+}
 
-    emit_scheduler_tick_finish(
-        app_handle,
-        &state.db,
-        any_synced,
-        all_succeeded,
-        warnings_to_emit,
-    );
+fn scheduler_tick_accounts(
+    db: &Mutex<DbManager>,
+    schedules: &mut ScheduleBook,
+    automatic: bool,
+    now: Instant,
+) -> DomainResult<Vec<Account>> {
+    if !automatic && schedules.wake_scheduled_accounts.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut accounts = load_scheduler_accounts(db)?;
+    prune_deleted_account_schedules(&mut schedules.accounts, &accounts);
+    if automatic {
+        schedules.wake_scheduled_accounts.clear();
+    } else {
+        accounts.retain(|account| {
+            account.sync_on_wake && schedules.wake_scheduled_accounts.contains(&account.id)
+        });
+        let eligible_ids: HashSet<_> = accounts.iter().map(|account| &account.id).collect();
+        schedules
+            .wake_scheduled_accounts
+            .retain(|id| eligible_ids.contains(id));
+    }
+
+    refresh_account_schedules(db, &mut schedules.accounts, &accounts, now);
+    Ok(accounts)
 }
 
 fn refresh_account_schedules(
@@ -260,8 +268,6 @@ fn refresh_account_schedules(
     accounts: &[Account],
     now: Instant,
 ) {
-    prune_deleted_account_schedules(schedules, accounts);
-
     // Ensure every account has a schedule entry and keep existing
     // entries aligned with account setting changes.
     for account in accounts {

@@ -10,7 +10,7 @@ pub mod repository;
 pub mod service;
 
 #[cfg(not(test))]
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 #[cfg(not(test))]
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -202,29 +202,14 @@ pub fn run() {
                         let Some(state) = handle.try_state::<AppState>() else {
                             return;
                         };
-                        let sync_in_flight = state.syncing.load(Ordering::SeqCst);
                         let update_download_in_flight =
                             commands::updater_commands::is_update_download_in_flight();
-                        match main_window_close_decision(
-                            state.shutdown_draining.load(Ordering::SeqCst),
-                            sync_in_flight,
+                        match begin_main_window_shutdown(
+                            &state.shutdown_draining,
+                            &state.syncing,
                             update_download_in_flight,
                         ) {
-                            MainWindowCloseDecision::StartShutdownDrain => {
-                                if state
-                                    .shutdown_draining
-                                    .compare_exchange(
-                                        false,
-                                        true,
-                                        Ordering::SeqCst,
-                                        Ordering::SeqCst,
-                                    )
-                                    .is_err()
-                                {
-                                    api.prevent_close();
-                                    return;
-                                }
-                            }
+                            MainWindowCloseDecision::StartShutdownDrain => {}
                             MainWindowCloseDecision::BlockNativeOperationInFlight => {
                                 api.prevent_close();
                                 emit_main_window_close_blocked(&handle);
@@ -297,6 +282,7 @@ pub fn run() {
                 shutdown_draining: Arc::new(AtomicBool::new(false)),
                 automatic_sync_enabled: Arc::new(AtomicBool::new(false)),
                 automatic_sync_notify: Arc::new(tokio::sync::Notify::new()),
+                sync_schedules: Default::default(),
                 startup_store_read_used: Arc::new(AtomicBool::new(false)),
                 browser_webview: Mutex::new(browser_webview::BrowserWebviewTracker::default()),
             });
@@ -343,6 +329,7 @@ pub fn run() {
             commands::sync_commands::trigger_sync_account,
             commands::sync_commands::trigger_sync_feed,
             commands::sync_commands::trigger_automatic_sync,
+            commands::sync_commands::trigger_wake_sync,
             commands::article_commands::get_article,
             commands::article_commands::list_articles,
             commands::article_commands::list_account_articles,

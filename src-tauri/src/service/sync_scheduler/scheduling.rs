@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::commands::dto::AppError;
 use crate::domain::account::Account;
+use crate::domain::types::AccountId;
 
 use super::DEFAULT_SYNC_INTERVAL_SECS;
 
@@ -10,6 +12,12 @@ use super::DEFAULT_SYNC_INTERVAL_SECS;
 pub(super) struct AccountSchedule {
     pub(super) next_sync: Instant,
     pub(super) interval: Duration,
+}
+
+#[derive(Default)]
+pub(super) struct ScheduleBook {
+    pub(super) accounts: HashMap<String, AccountSchedule>,
+    pub(super) wake_scheduled_accounts: HashSet<AccountId>,
 }
 
 pub(super) struct SchedulerSyncGuard<'a>(&'a AtomicBool);
@@ -34,6 +42,57 @@ pub(super) fn acquire_scheduler_sync_guard(syncing: &AtomicBool) -> Option<Sched
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .ok()
         .map(|_| SchedulerSyncGuard(syncing))
+}
+
+pub(super) async fn wait_for_scheduler_sync_guard<'a>(
+    syncing: &'a AtomicBool,
+    shutdown_draining: &AtomicBool,
+    timeout: Duration,
+) -> Result<SchedulerSyncGuard<'a>, AppError> {
+    let deadline = tokio::time::Instant::now() + timeout;
+    wait_for_scheduler_sync_guard_until(
+        syncing,
+        shutdown_draining,
+        deadline,
+        tokio::time::Instant::now,
+    )
+    .await
+}
+
+pub(super) async fn wait_for_scheduler_sync_guard_until<'a>(
+    syncing: &'a AtomicBool,
+    shutdown_draining: &AtomicBool,
+    deadline: tokio::time::Instant,
+    clock: impl Fn() -> tokio::time::Instant,
+) -> Result<SchedulerSyncGuard<'a>, AppError> {
+    loop {
+        check_wake_sync_shutdown(shutdown_draining)?;
+        let now = clock();
+        if now >= deadline {
+            break;
+        }
+        if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
+            if clock() >= deadline {
+                break;
+            }
+            check_wake_sync_shutdown(shutdown_draining)?;
+            return Ok(guard);
+        }
+        tokio::time::sleep_until((now + Duration::from_millis(100)).min(deadline)).await;
+    }
+    Err(AppError::Retryable {
+        message: "Wake sync timed out waiting for the current sync to finish".to_string(),
+    })
+}
+
+pub(super) fn check_wake_sync_shutdown(shutdown_draining: &AtomicBool) -> Result<(), AppError> {
+    if shutdown_draining.load(Ordering::SeqCst) {
+        Err(AppError::UserVisible {
+            message: "Wake sync interrupted by app shutdown".to_string(),
+        })
+    } else {
+        Ok(())
+    }
 }
 
 pub(super) fn upsert_account_schedule(

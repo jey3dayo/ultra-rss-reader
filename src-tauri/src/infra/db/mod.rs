@@ -322,8 +322,8 @@ mod tests {
                 include_str!("../../../../tests/helpers/settings-fixtures.ts"),
             ),
             (
-                "tests/helpers/tauri-mocks.ts",
-                include_str!("../../../../tests/helpers/tauri-mocks.ts"),
+                "tests/helpers/tauri-runtime-mocks.ts",
+                include_str!("../../../../tests/helpers/tauri-runtime-mocks.ts"),
             ),
             ("sqlite_account.rs", sqlite_account_source.as_str()),
             ("sqlite_article.rs", sqlite_article_source.as_str()),

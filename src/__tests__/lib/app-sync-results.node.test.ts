@@ -1,31 +1,24 @@
-import { describe, expect, it } from "vitest";
-import type { AccountDto } from "@/api/tauri-commands";
-import { extractSyncOnWakeAccountIds } from "@/lib/sync/app-sync-results";
+import { Result } from "@praha/byethrow";
+import { expect, it, vi } from "vitest";
+import { logWakeSyncResult } from "@/lib/sync/app-sync-results";
 
-function account(partial: Partial<AccountDto>): AccountDto {
-  return {
-    id: "acc-1",
-    name: "FreshRSS",
-    kind: "FreshRss",
-    server_url: "https://example.com",
-    username: "user",
-    sync_interval_secs: 3600,
-    sync_on_startup: true,
-    sync_on_wake: true,
-    sync_enabled: true,
-    keep_read_items_days: 30,
-    ...partial,
-  };
-}
+it("reports each failed wake account and treats planned deferrals as normal", () => {
+  const logError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-describe("extractSyncOnWakeAccountIds", () => {
-  it("excludes accounts whose sync is disabled even when sync on wake is on", () => {
-    expect(
-      extractSyncOnWakeAccountIds([
-        account({ id: "enabled-wake" }),
-        account({ id: "disabled-wake", sync_enabled: false }),
-        account({ id: "enabled-no-wake", sync_on_wake: false }),
-      ]),
-    ).toEqual(["enabled-wake"]);
-  });
+  logWakeSyncResult(
+    Result.succeed([
+      { status: "succeeded", account_id: "ready" },
+      { status: "failed", account_id: "failed-one", message: "Network error" },
+      { status: "backoff", account_id: "backoff", retry_at: "2026-12-11T12:00:00+09:00" },
+      { status: "waiting_for_credential_access", account_id: "locked" },
+      { status: "failed", account_id: "failed-two", message: "Database error" },
+    ]),
+  );
+
+  expect(logError.mock.calls).toEqual([
+    ["Sync on wake failed:", "failed-one", "Network error"],
+    ["Sync on wake failed:", "failed-two", "Database error"],
+  ]);
+
+  logError.mockRestore();
 });
