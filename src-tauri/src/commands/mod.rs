@@ -149,6 +149,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "update_feed_folder"
         | "trigger_sync"
         | "trigger_startup_sync"
+        | "trigger_wake_sync"
         | "trigger_sync_account"
         | "trigger_sync_feed"
         | "trigger_automatic_sync" => CommandDbLockPolicy::AsyncCommandBlockingLock,
@@ -282,6 +283,7 @@ pub struct AppState {
     pub shutdown_draining: Arc<AtomicBool>,
     pub automatic_sync_enabled: Arc<AtomicBool>,
     pub automatic_sync_notify: Arc<tokio::sync::Notify>,
+    pub(crate) sync_schedules: crate::service::sync_scheduler::SchedulerSchedules,
     pub startup_store_read_used: Arc<AtomicBool>,
     pub browser_webview: Mutex<BrowserWebviewTracker>,
 }

@@ -1,6 +1,65 @@
 //! Per-account outcome handling for scheduled syncs and tick-finish events.
 
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
+
+use futures::FutureExt;
+
+use crate::commands::sync_commands::ProviderSyncOutcome;
+
 use super::*;
+
+pub(super) async fn run_background_account_sync(
+    db: &Mutex<DbManager>,
+    schedules: &mut HashMap<String, AccountSchedule>,
+    account: &Account,
+    reporter: Option<&SyncProgressReporter>,
+    warnings_to_emit: &mut Vec<AccountSyncWarning>,
+    sync: impl Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
+) -> Result<bool, AppError> {
+    if let Some(reporter) = reporter {
+        reporter.emit_account_started(account);
+    }
+    let result = AssertUnwindSafe(sync).catch_unwind().await;
+    if let Some(reporter) = reporter {
+        reporter.emit_account_finished(account, matches!(&result, Ok(Ok(_))));
+    }
+    match result {
+        Ok(Ok(outcome)) => {
+            let diagnostic_warnings = outcome
+                .warnings
+                .into_iter()
+                .map(|warning| AccountSyncWarning {
+                    account_id: account.id.as_ref().to_string(),
+                    account_name: account.name.clone(),
+                    kind: warning.kind,
+                    message: warning.message,
+                    retry_at: warning.retry_at,
+                    retry_in_seconds: warning.retry_in_seconds,
+                    detail: warning.detail,
+                })
+                .collect();
+            Ok(handle_scheduled_sync_success(
+                db,
+                schedules,
+                account,
+                diagnostic_warnings,
+                warnings_to_emit,
+            ))
+        }
+        Ok(Err(error)) => {
+            handle_scheduled_sync_failure(db, schedules, account, &error, warnings_to_emit);
+            Err(error)
+        }
+        Err(_) => {
+            let error = AppError::UserVisible {
+                message: "Background sync panicked".to_string(),
+            };
+            handle_scheduled_sync_panic(db, schedules, account, &error, warnings_to_emit);
+            Err(error)
+        }
+    }
+}
 
 pub(super) fn finalize_successful_background_account_sync(
     account: &Account,
@@ -78,12 +137,10 @@ pub(super) fn handle_scheduled_sync_failure(
     schedules: &mut HashMap<String, AccountSchedule>,
     account: &Account,
     error: &AppError,
-    reporter: &SyncProgressReporter,
     warnings_to_emit: &mut Vec<AccountSyncWarning>,
 ) {
     tracing::warn!(account_id = %account.id.as_ref(), "Background sync failed: {error}");
     log_sync_failure(SyncTrigger::Background, &account.kind, error);
-    reporter.emit_account_finished(account, false);
     let mut finalized_with_backoff = false;
     match load_scheduler_account(db, &account.id) {
         Ok(Some(latest_account)) => {
@@ -119,22 +176,18 @@ pub(super) fn handle_scheduled_sync_panic(
     db: &Mutex<DbManager>,
     schedules: &mut HashMap<String, AccountSchedule>,
     account: &Account,
-    reporter: &SyncProgressReporter,
+    panic_error: &AppError,
     warnings_to_emit: &mut Vec<AccountSyncWarning>,
 ) {
     tracing::error!("Background sync panicked for account [redacted account], scheduler continues");
     log_sync_panic(SyncTrigger::Background, &account.kind);
-    reporter.emit_account_finished(account, false);
-    let panic_error = AppError::UserVisible {
-        message: "Background sync panicked".to_string(),
-    };
     let mut finalized_with_backoff = false;
     match load_scheduler_account(db, &account.id) {
         Ok(Some(latest_account)) => {
             let backoff = finalize_failed_background_account_sync(
                 db,
                 &latest_account,
-                &panic_error,
+                panic_error,
                 warnings_to_emit,
             );
             finalized_with_backoff = true;
@@ -153,7 +206,7 @@ pub(super) fn handle_scheduled_sync_panic(
         }
     }
     if !finalized_with_backoff {
-        log_background_sync_outcome(&account.kind, Err(&panic_error), &[]);
+        log_background_sync_outcome(&account.kind, Err(panic_error), &[]);
     }
 }
 

@@ -541,6 +541,8 @@ function createDefaultHandler(): MockHandler {
           failed: [],
           warnings: [],
         };
+      case "trigger_wake_sync":
+        return [];
       case "check_for_update":
       case "plugin:window|set_always_on_top":
       case "plugin:window|set_badge_count":

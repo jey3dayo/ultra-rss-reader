@@ -157,6 +157,21 @@ export const SyncResultSchema = v.pipe(
 export const SyncWarningPayloadSchema = v.array(AccountSyncWarningSchema);
 export const SyncCompletedPayloadSchema = v.null_();
 
+export const WakeSyncResultSchema = v.array(
+  v.variant("status", [
+    unwrapStrictObjectSchema(s.strictObject({ status: v.literal("succeeded"), account_id: v.string() })),
+    unwrapStrictObjectSchema(
+      s.strictObject({ status: v.literal("failed"), account_id: v.string(), message: nonBlankTrimmedStringSchema }),
+    ),
+    unwrapStrictObjectSchema(
+      s.strictObject({ status: v.literal("backoff"), account_id: v.string(), retry_at: IsoDateTimeStringSchema }),
+    ),
+    unwrapStrictObjectSchema(
+      s.strictObject({ status: v.literal("waiting_for_credential_access"), account_id: v.string() }),
+    ),
+  ]),
+);
+
 export type AccountSyncError = v.InferOutput<typeof AccountSyncErrorSchema>;
 export type AccountSyncWarning = v.InferOutput<typeof AccountSyncWarningSchema>;
 export type AccountSyncWarningDetail = v.InferOutput<typeof AccountSyncWarningDetailSchema>;
@@ -164,3 +179,4 @@ export type SyncWarningPayload = v.InferOutput<typeof SyncWarningPayloadSchema>;
 export type SyncCompletedPayload = v.InferOutput<typeof SyncCompletedPayloadSchema>;
 export type SyncIssueOwner = v.InferOutput<typeof SyncIssueOwnerSchema>;
 export type SyncResultDto = v.InferOutput<typeof SyncResultSchema>;
+export type WakeSyncResultDto = v.InferOutput<typeof WakeSyncResultSchema>;

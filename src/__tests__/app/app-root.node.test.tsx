@@ -6,7 +6,8 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { type DevIntentState, resetDevIntentState } from "@tests/helpers/dev-intent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import type { AccountDto, AppError } from "@/api/tauri-commands";
+import type { WakeSyncResultDto } from "@/api/schemas";
+import type { AppError } from "@/api/tauri-commands";
 import { MOTION_DATA_APP_BOOTING_ATTRIBUTE } from "@/constants";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS } from "@/constants/ui-runtime";
@@ -18,38 +19,28 @@ type UiState = {
   settingsOpen: boolean;
 };
 
-const {
-  loadPreferencesMock,
-  triggerStartupSyncMock,
-  syncAccountMock,
-  listAccountsMock,
-  preferencesState,
-  devIntentState,
-  uiState,
-} = await vi.hoisted(async () => {
-  const { createDevIntentState } = await import("@tests/helpers/dev-intent");
-  const devIntentState: DevIntentState = createDevIntentState();
-  const uiState: UiState = { selectedAccountId: null, settingsOpen: false };
+const { loadPreferencesMock, triggerStartupSyncMock, triggerWakeSyncMock, preferencesState, devIntentState, uiState } =
+  await vi.hoisted(async () => {
+    const { createDevIntentState } = await import("@tests/helpers/dev-intent");
+    const devIntentState: DevIntentState = createDevIntentState();
+    const uiState: UiState = { selectedAccountId: null, settingsOpen: false };
 
-  return {
-    loadPreferencesMock: vi.fn(),
-    triggerStartupSyncMock: vi.fn<(accountId?: string) => Promise<Result.Result<boolean, AppError>>>(() =>
-      Promise.resolve(Result.succeed(true)),
-    ),
-    syncAccountMock: vi.fn<
-      (accountId: string, credentialAccess?: "background" | "interactive") => Promise<Result.Result<boolean, AppError>>
-    >(() => Promise.resolve(Result.succeed(true))),
-    listAccountsMock: vi.fn<() => Promise<Result.Result<AccountDto[], AppError>>>(() =>
-      Promise.resolve(Result.succeed([])),
-    ),
-    preferencesState: {
-      prefs: {},
-      loaded: true,
-    },
-    devIntentState,
-    uiState,
-  };
-});
+    return {
+      loadPreferencesMock: vi.fn(),
+      triggerStartupSyncMock: vi.fn<(accountId?: string) => Promise<Result.Result<boolean, AppError>>>(() =>
+        Promise.resolve(Result.succeed(true)),
+      ),
+      triggerWakeSyncMock: vi.fn<() => Promise<Result.Result<WakeSyncResultDto, AppError>>>(() =>
+        Promise.resolve(Result.succeed([])),
+      ),
+      preferencesState: {
+        prefs: {},
+        loaded: true,
+      },
+      devIntentState,
+      uiState,
+    };
+  });
 
 vi.mock("@/components/app-shell", () => ({
   AppShell: () => <div>App Shell</div>,
@@ -75,8 +66,7 @@ vi.mock("@/stores/ui-store", () => ({
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
-  listAccounts: listAccountsMock,
-  syncAccount: syncAccountMock,
+  triggerWakeSync: triggerWakeSyncMock,
   triggerStartupSync: triggerStartupSyncMock,
 }));
 
@@ -95,22 +85,6 @@ vi.mock("agentation", () => ({
   Agentation: ({ className }: { className?: string }) => <div className={className} data-testid="agentation-toolbar" />,
 }));
 
-function createAccount(overrides: Partial<AccountDto> = {}): AccountDto {
-  return {
-    id: "acc-1",
-    kind: "local",
-    name: "Local",
-    server_url: null,
-    username: null,
-    sync_interval_secs: 3600,
-    sync_on_startup: true,
-    sync_on_wake: true,
-    sync_enabled: true,
-    keep_read_items_days: 30,
-    ...overrides,
-  };
-}
-
 function setDocumentHidden(hidden: boolean): void {
   Object.defineProperty(document, "hidden", {
     configurable: true,
@@ -127,8 +101,8 @@ describe("App", () => {
     localStorage.clear();
     loadPreferencesMock.mockClear();
     triggerStartupSyncMock.mockClear();
-    syncAccountMock.mockClear();
-    listAccountsMock.mockClear();
+    triggerWakeSyncMock.mockClear();
+    setDocumentHidden(false);
     preferencesState.prefs = {};
     preferencesState.loaded = true;
     resetDevIntentState(devIntentState);
@@ -178,7 +152,7 @@ describe("App", () => {
       expect(triggerStartupSyncMock).toHaveBeenCalledTimes(1);
     });
     expect(triggerStartupSyncMock).toHaveBeenCalledWith("acc-2");
-    expect(syncAccountMock).not.toHaveBeenCalled();
+    expect(triggerWakeSyncMock).not.toHaveBeenCalled();
   });
 
   it("checks account startup sync when the retired global preference is disabled", async () => {
@@ -311,66 +285,44 @@ describe("App", () => {
     dateNowSpy.mockRestore();
   });
 
-  it("keeps sync-on-wake account selection scoped to active sync-on-wake accounts after the hidden threshold", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    uiState.selectedAccountId = "acc-active";
-    listAccountsMock.mockResolvedValueOnce(
-      Result.succeed([
-        createAccount({ id: "acc-active", sync_on_wake: true }),
-        createAccount({ id: "acc-background", sync_on_wake: true }),
-        createAccount({ id: "acc-disabled", sync_on_wake: false }),
-      ]),
-    );
-    dateNowSpy.mockReturnValue(0);
+  it("requests one batch after the hidden threshold and consumes the visibility transition", async () => {
+    const pendingBatch = createDeferred<Awaited<ReturnType<typeof triggerWakeSyncMock>>>();
+    triggerWakeSyncMock.mockReturnValueOnce(pendingBatch.promise);
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
 
     render(<App />);
+    dispatchVisibilityChange();
 
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
+    expect(triggerWakeSyncMock).not.toHaveBeenCalled();
 
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
+    setDocumentHidden(true);
+    dispatchVisibilityChange();
+    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS);
+    setDocumentHidden(false);
+    dispatchVisibilityChange();
+    dispatchVisibilityChange();
 
-    await waitFor(() => {
-      expect(syncAccountMock).toHaveBeenCalledTimes(2);
-    });
-    expect(listAccountsMock).toHaveBeenCalledTimes(1);
-    expect(syncAccountMock).toHaveBeenCalledWith("acc-active", "background");
-    expect(syncAccountMock).toHaveBeenCalledWith("acc-background", "background");
-    expect(syncAccountMock).not.toHaveBeenCalledWith("acc-disabled", "background");
+    expect(triggerWakeSyncMock.mock.calls).toEqual([[]]);
+    pendingBatch.resolve(Result.succeed([]));
+    await pendingBatch.promise;
+    dispatchVisibilityChange();
+
+    expect(triggerWakeSyncMock).toHaveBeenCalledTimes(1);
     dateNowSpy.mockRestore();
   });
 
-  it("does not check sync-on-wake accounts when the app was hidden below the wake threshold", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    dateNowSpy.mockReturnValue(0);
+  it("does not request wake sync below the hidden threshold", () => {
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
 
     render(<App />);
 
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
+    setDocumentHidden(true);
+    dispatchVisibilityChange();
     dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS - 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
+    setDocumentHidden(false);
+    dispatchVisibilityChange();
 
-    expect(listAccountsMock).not.toHaveBeenCalled();
-    expect(syncAccountMock).not.toHaveBeenCalled();
+    expect(triggerWakeSyncMock).not.toHaveBeenCalled();
     dateNowSpy.mockRestore();
   });
 
@@ -397,225 +349,54 @@ describe("App", () => {
     removeEventListenerSpy.mockRestore();
   });
 
-  it("does not start duplicate sync-on-wake work while a wake sync is in flight", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const listAccountsDeferred = createDeferred<Awaited<ReturnType<typeof listAccountsMock>>>();
-    listAccountsMock.mockReturnValueOnce(listAccountsDeferred.promise);
-    dateNowSpy.mockReturnValue(0);
+  it("logs a failed wake command and can request sync on the next wake", async () => {
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = testRetryableAppError("temporary wake failure");
+    triggerWakeSyncMock.mockResolvedValueOnce(Result.fail(error));
 
     render(<App />);
 
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-      dispatchVisibilityChange();
-    });
-
-    expect(listAccountsMock).toHaveBeenCalledTimes(1);
-    expect(syncAccountMock).not.toHaveBeenCalled();
-
-    listAccountsDeferred.resolve(
-      Result.succeed([
-        createAccount({ id: "acc-wake", sync_on_wake: true }),
-        createAccount({ id: "acc-manual", sync_on_wake: false }),
-      ]),
-    );
+    setDocumentHidden(true);
+    dispatchVisibilityChange();
+    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS);
+    setDocumentHidden(false);
+    dispatchVisibilityChange();
 
     await waitFor(() => {
-      expect(syncAccountMock).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith("Sync on wake failed:", error);
     });
-    expect(syncAccountMock).toHaveBeenCalledWith("acc-wake", "background");
+
+    setDocumentHidden(true);
+    dispatchVisibilityChange();
+    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS * 2);
+    setDocumentHidden(false);
+    dispatchVisibilityChange();
+
+    expect(triggerWakeSyncMock).toHaveBeenCalledTimes(2);
     dateNowSpy.mockRestore();
+    warn.mockRestore();
   });
 
-  it("logs sync-on-wake list account failures", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = testUserVisibleAppError("list failed");
-    listAccountsMock.mockResolvedValueOnce(Result.fail(error));
-    dateNowSpy.mockReturnValue(0);
+  it("logs a rejected wake command at the app boundary", async () => {
+    const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = new Error("wake rejected");
+    triggerWakeSyncMock.mockRejectedValueOnce(error);
 
     render(<App />);
 
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
+    setDocumentHidden(true);
+    dispatchVisibilityChange();
+    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS);
+    setDocumentHidden(false);
+    dispatchVisibilityChange();
 
     await waitFor(() => {
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake failed to list accounts:", error);
-    });
-    expect(syncAccountMock).not.toHaveBeenCalled();
-    dateNowSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
-  });
-
-  it("logs retryable sync-on-wake list account failures", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = testRetryableAppError("temporary list failure");
-    listAccountsMock.mockResolvedValueOnce(Result.fail(error));
-    dateNowSpy.mockReturnValue(0);
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
-
-    await waitFor(() => {
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake failed to list accounts:", error);
-    });
-    expect(syncAccountMock).not.toHaveBeenCalled();
-    dateNowSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
-  });
-
-  it("logs sync-on-wake account sync failures", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = testUserVisibleAppError("sync failed");
-    listAccountsMock.mockResolvedValueOnce(Result.succeed([createAccount({ id: "acc-wake" })]));
-    syncAccountMock.mockResolvedValueOnce(Result.fail(error));
-    dateNowSpy.mockReturnValue(0);
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
-
-    await waitFor(() => {
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake failed:", "acc-wake", error);
+      expect(warn).toHaveBeenCalledWith("Sync on wake rejected at app boundary:", error);
     });
     dateNowSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
-  });
-
-  it("logs rejected sync-on-wake account promises and still waits for remaining account diagnostics", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rejectedError = new Error("sync rejected");
-    const failedError = testUserVisibleAppError("sync failed");
-    listAccountsMock.mockResolvedValueOnce(
-      Result.succeed([
-        createAccount({ id: "acc-rejected" }),
-        createAccount({ id: "acc-failed" }),
-        createAccount({ id: "acc-success" }),
-      ]),
-    );
-    syncAccountMock
-      .mockRejectedValueOnce(rejectedError)
-      .mockResolvedValueOnce(Result.fail(failedError))
-      .mockResolvedValueOnce(Result.succeed(true));
-    dateNowSpy.mockReturnValue(0);
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
-
-    await waitFor(() => {
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake rejected:", rejectedError);
-    });
-    expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake failed:", "acc-failed", failedError);
-    expect(syncAccountMock).toHaveBeenCalledTimes(3);
-    dateNowSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
-  });
-
-  it("catches rejected sync-on-wake list promises at the app boundary and allows the next wake retry", async () => {
-    const dateNowSpy = vi.spyOn(Date, "now");
-    const consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rejectedError = new Error("list rejected");
-    listAccountsMock.mockRejectedValueOnce(rejectedError);
-    dateNowSpy.mockReturnValue(0);
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(loadPreferencesMock).toHaveBeenCalledTimes(1);
-    });
-
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS + 1);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
-
-    await waitFor(() => {
-      expect(consoleWarnSpy).toHaveBeenCalledWith("Sync on wake rejected at app boundary:", rejectedError);
-    });
-
-    listAccountsMock.mockResolvedValueOnce(Result.succeed([createAccount({ id: "acc-retry" })]));
-    act(() => {
-      setDocumentHidden(true);
-      dispatchVisibilityChange();
-    });
-    dateNowSpy.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS * 2 + 2);
-    act(() => {
-      setDocumentHidden(false);
-      dispatchVisibilityChange();
-    });
-
-    await waitFor(() => {
-      expect(syncAccountMock).toHaveBeenCalledWith("acc-retry", "background");
-    });
-    dateNowSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
+    warn.mockRestore();
   });
 
   describe("boot motion suppression", () => {

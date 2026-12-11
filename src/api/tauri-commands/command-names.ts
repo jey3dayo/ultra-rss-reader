@@ -92,6 +92,7 @@ export const TAURI_COMMAND_NAMES = [
   "test_account_connection",
   "toggle_article_star",
   "trigger_automatic_sync",
+  "trigger_wake_sync",
   "trigger_startup_sync",
   "trigger_sync",
   "trigger_sync_account",

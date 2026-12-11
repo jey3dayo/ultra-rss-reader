@@ -387,6 +387,8 @@ export function setupDevMocks(): RestoreDevMocks {
         return runtimeMockCommands.triggerMockFeedSync(parseBrowserMockArgs("trigger_sync_feed", rawIpcPayload));
       case "trigger_automatic_sync":
         return runtimeMockCommands.getMockAutomaticSyncResult();
+      case "trigger_wake_sync":
+        return [];
       case "import_opml":
         parseBrowserMockArgs("import_opml", rawIpcPayload);
         throw {

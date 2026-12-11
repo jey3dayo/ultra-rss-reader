@@ -214,6 +214,8 @@ export {
   SyncResultSchema,
   type SyncWarningPayload,
   SyncWarningPayloadSchema,
+  type WakeSyncResultDto,
+  WakeSyncResultSchema,
 } from "./sync-result";
 export {
   TagArticleCountsSchema,

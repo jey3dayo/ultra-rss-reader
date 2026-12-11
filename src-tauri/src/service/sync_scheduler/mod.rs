@@ -1,10 +1,8 @@
 use std::collections::{HashMap, HashSet};
-use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use futures::FutureExt;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -13,9 +11,9 @@ use crate::commands::dto::{
     SyncProgressKind,
 };
 use crate::commands::sync_commands::{
-    log_background_sync_outcome, log_sync_failure, log_sync_panic, plan_finish, purge_old_articles,
-    sync_account, FinishInput, SyncEntry, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
-    SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    enable_automatic_sync, log_background_sync_outcome, log_sync_failure, log_sync_panic,
+    plan_finish, purge_old_articles, sync_account, FinishInput, SyncEntry, SyncProgressReporter,
+    SyncTrigger, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
 };
 use crate::domain::account::Account;
 #[cfg(test)]
@@ -35,6 +33,9 @@ mod backoff;
 mod lifecycle;
 mod outcomes;
 mod scheduling;
+mod wake;
+
+pub(crate) use wake::run_wake_sync;
 
 pub(crate) use backoff::waiting_for_credential_access;
 #[cfg(test)]
@@ -112,8 +113,6 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
             }
         }
 
-        let mut schedules: HashMap<String, AccountSchedule> = HashMap::new();
-
         loop {
             tokio::select! {
                 () = tokio::time::sleep(TICK_INTERVAL) => {}
@@ -123,7 +122,7 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
                 }
             }
 
-            run_scheduler_tick(&app_handle, state.inner(), &mut schedules).await;
+            run_scheduler_tick(&app_handle, state.inner()).await;
         }
     });
 
@@ -135,11 +134,10 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     register_scheduler_task(&mut lifecycle, task);
 }
 
-async fn run_scheduler_tick(
-    app_handle: &AppHandle,
-    state: &crate::commands::AppState,
-    schedules: &mut HashMap<String, AccountSchedule>,
-) {
+#[derive(Default)]
+pub(crate) struct SchedulerSchedules(tokio::sync::Mutex<HashMap<String, AccountSchedule>>);
+
+async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::AppState) {
     if !state.automatic_sync_enabled.load(Ordering::SeqCst) {
         return;
     }
@@ -158,19 +156,21 @@ async fn run_scheduler_tick(
         }
     };
 
+    let Ok(mut schedules) = state.sync_schedules.0.try_lock() else {
+        return;
+    };
     let now = Instant::now();
-    refresh_account_schedules(&state.db, schedules, &accounts, now);
+    refresh_account_schedules(&state.db, &mut schedules, &accounts, now);
 
-    let due_accounts = select_scheduler_due_accounts(&state.db, &accounts, schedules, now);
+    let due_accounts = select_scheduler_due_accounts(&state.db, &accounts, &schedules, now);
     if due_accounts.is_empty() {
         return;
     }
 
-    // Skip if another sync (manual) is already in progress
     let _sync_guard = match acquire_scheduler_sync_guard(state.syncing.as_ref()) {
         Some(guard) => guard,
         None => {
-            tracing::debug!("Skipping scheduled sync: manual sync in progress");
+            tracing::debug!("Skipping scheduled sync: another sync in progress");
             return;
         }
     };
@@ -186,60 +186,20 @@ async fn run_scheduler_tick(
     reporter.emit_started(None);
 
     for account in due_accounts {
-        reporter.emit_account_started(account);
-        let result = AssertUnwindSafe(sync_account(&state.db, account))
-            .catch_unwind()
-            .await;
-
-        match result {
-            Ok(Ok(outcome)) => {
-                reporter.emit_account_finished(account, true);
-                let diagnostic_warnings = outcome
-                    .warnings
-                    .iter()
-                    .map(|warning| AccountSyncWarning {
-                        account_id: account.id.as_ref().to_string(),
-                        account_name: account.name.clone(),
-                        kind: warning.kind,
-                        message: warning.message.clone(),
-                        retry_at: warning.retry_at.clone(),
-                        retry_in_seconds: warning.retry_in_seconds,
-                        detail: warning.detail.clone(),
-                    })
-                    .collect();
-                let account_succeeded = handle_scheduled_sync_success(
-                    &state.db,
-                    schedules,
-                    account,
-                    diagnostic_warnings,
-                    &mut warnings_to_emit,
-                );
-                any_synced = true;
-                if !account_succeeded {
-                    all_succeeded = false;
-                }
-            }
-            Ok(Err(error)) => {
-                handle_scheduled_sync_failure(
-                    &state.db,
-                    schedules,
-                    account,
-                    &error,
-                    &reporter,
-                    &mut warnings_to_emit,
-                );
-                all_succeeded = false;
-            }
-            Err(_) => {
-                handle_scheduled_sync_panic(
-                    &state.db,
-                    schedules,
-                    account,
-                    &reporter,
-                    &mut warnings_to_emit,
-                );
-                all_succeeded = false;
-            }
+        if let Ok(schedule_updated) = run_background_account_sync(
+            &state.db,
+            &mut schedules,
+            account,
+            Some(&reporter),
+            &mut warnings_to_emit,
+            sync_account(&state.db, account),
+        )
+        .await
+        {
+            any_synced = true;
+            all_succeeded &= schedule_updated;
+        } else {
+            all_succeeded = false;
         }
     }
 

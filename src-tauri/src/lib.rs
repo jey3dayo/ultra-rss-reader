@@ -297,6 +297,7 @@ pub fn run() {
                 shutdown_draining: Arc::new(AtomicBool::new(false)),
                 automatic_sync_enabled: Arc::new(AtomicBool::new(false)),
                 automatic_sync_notify: Arc::new(tokio::sync::Notify::new()),
+                sync_schedules: Default::default(),
                 startup_store_read_used: Arc::new(AtomicBool::new(false)),
                 browser_webview: Mutex::new(browser_webview::BrowserWebviewTracker::default()),
             });
@@ -343,6 +344,7 @@ pub fn run() {
             commands::sync_commands::trigger_sync_account,
             commands::sync_commands::trigger_sync_feed,
             commands::sync_commands::trigger_automatic_sync,
+            commands::sync_commands::trigger_wake_sync,
             commands::article_commands::get_article,
             commands::article_commands::list_articles,
             commands::article_commands::list_account_articles,

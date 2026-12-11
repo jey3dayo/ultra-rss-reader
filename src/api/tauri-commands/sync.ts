@@ -8,6 +8,7 @@ import {
   startupSyncArgs,
   syncAccountArgs,
   syncFeedArgs,
+  WakeSyncResultSchema,
 } from "@/api/schemas";
 import { safeInvoke } from "./runtime";
 
@@ -23,6 +24,8 @@ export const triggerStartupSync = (preferredAccountId?: string) =>
   );
 
 export const triggerAutomaticSync = () => safeInvoke("trigger_automatic_sync", { response: SyncResultSchema });
+
+export const triggerWakeSync = () => safeInvoke("trigger_wake_sync", { response: WakeSyncResultSchema });
 
 export const syncAccount = (accountId: string, credentialAccess?: "background" | "interactive") =>
   safeInvoke(

@@ -213,22 +213,25 @@ pub(super) fn calculate_backoff_secs(account: &Account, error_count: i32) -> u64
 }
 
 pub(super) fn is_in_backoff(db: &Mutex<DbManager>, account_id: &AccountId) -> bool {
-    let Some(db_guard) = db.lock().ok() else {
-        return false;
-    };
+    active_retry_at(db, account_id).is_ok_and(|retry_at| retry_at.is_some())
+}
+
+pub(super) fn active_retry_at(
+    db: &Mutex<DbManager>,
+    account_id: &AccountId,
+) -> DomainResult<Option<String>> {
+    let db_guard = db
+        .lock()
+        .map_err(|error| DomainError::Persistence(format!("Lock error: {error}")))?;
     let repo = SqliteSyncStateRepository::new(db_guard.reader());
-    let scope_key = SyncStateScopeKey::scheduler();
-    let Some(state) = repo.get(account_id, &scope_key).ok().flatten() else {
-        return false;
-    };
-    if state.error_count == 0 {
-        return false;
-    }
-    match state.next_retry_at.as_deref() {
-        Some(next_retry) => chrono::DateTime::parse_from_rfc3339(next_retry)
-            .is_ok_and(|retry_time| chrono::Utc::now() < retry_time),
-        None => false,
-    }
+    Ok(repo
+        .get(account_id, SyncStateScopeKey::scheduler())?
+        .filter(|state| state.error_count != 0)
+        .and_then(|state| state.next_retry_at)
+        .filter(|next_retry| {
+            chrono::DateTime::parse_from_rfc3339(next_retry)
+                .is_ok_and(|retry_time| chrono::Utc::now() < retry_time)
+        }))
 }
 
 /// Clears a persisted next_retry_at that cannot be parsed, so a corrupt value

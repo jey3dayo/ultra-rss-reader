@@ -36,6 +36,15 @@ pub(super) fn acquire_scheduler_sync_guard(syncing: &AtomicBool) -> Option<Sched
         .map(|_| SchedulerSyncGuard(syncing))
 }
 
+pub(super) async fn wait_for_scheduler_sync_guard(syncing: &AtomicBool) -> SchedulerSyncGuard<'_> {
+    loop {
+        if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
+            return guard;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 pub(super) fn upsert_account_schedule(
     schedules: &mut HashMap<String, AccountSchedule>,
     account_id: String,

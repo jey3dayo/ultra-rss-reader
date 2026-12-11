@@ -79,6 +79,7 @@ import {
   triggerAutomaticSync,
   triggerStartupSync,
   triggerSync,
+  triggerWakeSync,
   type UpdateInfoDto,
   unstarAccountArticles,
   untagArticle,
@@ -1454,6 +1455,21 @@ describe("safeInvoke args validation", () => {
     });
 
     Result.unwrap(await triggerStartupSync(" acc-1 "));
+  });
+
+  it("validates the account results returned by the wake sync command", async () => {
+    const results = [
+      { status: "succeeded", account_id: "first" },
+      { status: "failed", account_id: "second", message: "Provider unavailable" },
+      { status: "backoff", account_id: "third", retry_at: "2026-12-11T12:00:00+09:00" },
+      { status: "waiting_for_credential_access", account_id: "fourth" },
+    ];
+    setupTauriMocks((command) => (command === "trigger_wake_sync" ? results : null));
+
+    expect(Result.unwrap(await triggerWakeSync())).toEqual(results);
+
+    setupTauriMocks(() => [{ status: "backoff", account_id: "third" }]);
+    expect(Result.isFailure(await triggerWakeSync())).toBe(true);
   });
 
   it("trims account credential URL and username but preserves password text before invoking Tauri", async () => {

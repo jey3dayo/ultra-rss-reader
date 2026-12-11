@@ -6,7 +6,7 @@ use tracing::warn;
 
 use crate::commands::dto::{
     AccountSyncStatus, AccountSyncWarning, AccountSyncWarningDetail, AppError, SyncProgressKind,
-    SyncResult,
+    SyncResult, WakeSyncAccountResult,
 };
 use crate::commands::lock_db;
 use crate::commands::AppState;
@@ -489,4 +489,12 @@ pub async fn trigger_automatic_sync(
         },
     )
     .await
+}
+
+#[tauri::command]
+pub async fn trigger_wake_sync(
+    app_handle: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<WakeSyncAccountResult>, AppError> {
+    crate::service::sync_scheduler::run_wake_sync(&app_handle, state.inner()).await
 }
