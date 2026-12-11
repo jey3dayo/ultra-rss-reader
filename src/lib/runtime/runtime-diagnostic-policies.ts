@@ -75,7 +75,7 @@ export const RUNTIME_DIAGNOSTIC_POLICIES = {
     redactSecrets: true,
   },
   "sync-on-wake": {
-    console: "warn",
+    console: "error",
     devOnlyConsole: false,
     productionDiagnostics: true,
     once: false,

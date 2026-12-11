@@ -1,14 +1,17 @@
 use crate::commands::dto::WakeSyncAccountResult;
 use crate::commands::sync_commands::ProviderSyncOutcome;
+use crate::commands::AppState;
+use crate::repository::account::AccountSyncSettingsUpdate;
 
 use super::super::scheduling::wait_for_scheduler_sync_guard;
-use super::super::wake::{run_wake_accounts, select_wake_accounts};
+use super::super::wake::run_wake_sync_with;
 use super::*;
 
 fn save_account(db: &DbManager, name: &str, enabled: bool, wake: bool) -> Account {
     let mut account = test_account(300);
     account.id = AccountId(name.to_string());
     account.name = name.to_string();
+    account.sync_on_startup = false;
     account.sync_enabled = enabled;
     account.sync_on_wake = wake;
     SqliteAccountRepository::new(db.writer())
@@ -17,22 +20,77 @@ fn save_account(db: &DbManager, name: &str, enabled: bool, wake: bool) -> Accoun
     account
 }
 
+fn wake_state(db: DbManager) -> AppState {
+    AppState {
+        db: Mutex::new(db),
+        syncing: Default::default(),
+        shutdown_draining: Default::default(),
+        automatic_sync_enabled: Default::default(),
+        automatic_sync_notify: Default::default(),
+        sync_schedules: Default::default(),
+        startup_store_read_used: Default::default(),
+        browser_webview: Default::default(),
+    }
+}
+
 #[tokio::test]
-async fn wake_sync_waits_for_the_shared_sync_slot() {
-    let syncing = AtomicBool::new(false);
-    let active_sync = acquire_scheduler_sync_guard(&syncing).unwrap();
-    let wake = wait_for_scheduler_sync_guard(&syncing);
+async fn wake_sync_waits_for_the_shared_slot_and_holds_it_during_sync() {
+    let db = test_db();
+    let account = save_account(&db, "wake", true, true);
+    let state = wake_state(db);
+    let active_sync = acquire_scheduler_sync_guard(&state.syncing).unwrap();
+    let wake = run_wake_sync_with(&state, None, |_| async {
+        assert!(acquire_scheduler_sync_guard(&state.syncing).is_none());
+        Ok(ProviderSyncOutcome::default())
+    });
     tokio::pin!(wake);
 
     assert!(futures::poll!(&mut wake).is_pending());
     drop(active_sync);
-    let wake_guard = tokio::time::timeout(Duration::from_secs(2), wake)
+    let results = tokio::time::timeout(Duration::from_secs(5), wake)
         .await
+        .unwrap()
         .unwrap();
 
-    assert!(acquire_scheduler_sync_guard(&syncing).is_none());
-    drop(wake_guard);
-    assert!(acquire_scheduler_sync_guard(&syncing).is_some());
+    assert_eq!(
+        results,
+        [WakeSyncAccountResult::Succeeded {
+            account_id: account.id.0
+        }]
+    );
+    assert!(acquire_scheduler_sync_guard(&state.syncing).is_some());
+}
+
+#[tokio::test]
+async fn wake_sync_stops_waiting_when_shutdown_starts() {
+    let state = wake_state(test_db());
+    let active_sync = acquire_scheduler_sync_guard(&state.syncing).unwrap();
+    let wake = run_wake_sync_with(&state, None, |_| async {
+        panic!("wake sync must not start during shutdown")
+    });
+    tokio::pin!(wake);
+
+    assert!(futures::poll!(&mut wake).is_pending());
+    state.shutdown_draining.store(true, Ordering::SeqCst);
+    let error = tokio::time::timeout(Duration::from_secs(5), wake)
+        .await
+        .unwrap()
+        .expect_err("shutdown should interrupt waiting for the shared slot");
+
+    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert!(acquire_scheduler_sync_guard(&state.syncing).is_none());
+    drop(active_sync);
+}
+
+#[tokio::test]
+async fn wake_sync_returns_a_retryable_error_when_the_shared_slot_wait_expires() {
+    let syncing = AtomicBool::new(true);
+    let shutdown = AtomicBool::new(false);
+
+    let result = wait_for_scheduler_sync_guard(&syncing, &shutdown, Duration::ZERO).await;
+
+    assert!(matches!(result, Err(AppError::Retryable { .. })));
+    assert!(syncing.load(Ordering::SeqCst));
 }
 
 #[tokio::test]
@@ -48,23 +106,19 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
     let elapsed_retry = (chrono::Utc::now() - chrono::Duration::minutes(10)).to_rfc3339();
     insert_scheduler_sync_state(&db, &backoff.id, 2, Some(&retry_at));
     insert_scheduler_sync_state(&db, &first.id, 1, Some(&elapsed_retry));
-    let db = Mutex::new(db);
-
-    let (eligible, deferred) = select_wake_accounts(&db).unwrap();
-    assert_eq!(
-        deferred,
-        [WakeSyncAccountResult::Backoff {
-            account_id: backoff.id.0.clone(),
-            retry_at: retry_at.clone(),
-        }]
-    );
-
-    let mut schedules = HashMap::new();
-    let previous_tick = Instant::now() - Duration::from_secs(600);
-    refresh_account_schedules(&db, &mut schedules, &eligible, previous_tick);
-    assert!(!select_scheduler_due_accounts(&db, &eligible, &schedules, Instant::now()).is_empty());
+    let state = wake_state(db);
+    let accounts = [first.clone(), failing.clone(), last.clone()];
+    {
+        let mut schedules = state.sync_schedules.0.lock().await;
+        let previous_tick = Instant::now() - Duration::from_secs(600);
+        refresh_account_schedules(&state.db, &mut schedules, &accounts, previous_tick);
+        assert!(
+            !select_scheduler_due_accounts(&state.db, &accounts, &schedules, Instant::now())
+                .is_empty()
+        );
+    }
     let calls = Mutex::new(Vec::new());
-    let batch = run_wake_accounts(&db, &mut schedules, &eligible, None, |account| {
+    let results = run_wake_sync_with(&state, None, |account| {
         let calls = &calls;
         let failing_id = &failing.id;
         async move {
@@ -79,7 +133,8 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
             Ok(ProviderSyncOutcome::default())
         }
     })
-    .await;
+    .await
+    .unwrap();
 
     assert_eq!(
         calls.into_inner().unwrap(),
@@ -93,8 +148,12 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
         ]
     );
     assert_eq!(
-        batch.results,
+        results,
         [
+            WakeSyncAccountResult::Backoff {
+                account_id: backoff.id.0.clone(),
+                retry_at: retry_at.clone(),
+            },
             WakeSyncAccountResult::Succeeded {
                 account_id: first.id.0.clone(),
             },
@@ -108,9 +167,14 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
         ]
     );
 
-    let now = Instant::now();
-    assert!(select_scheduler_due_accounts(&db, &eligible, &schedules, now).is_empty());
-    let db = db.lock().unwrap();
+    {
+        let schedules = state.sync_schedules.0.lock().await;
+        assert!(
+            select_scheduler_due_accounts(&state.db, &accounts, &schedules, Instant::now())
+                .is_empty()
+        );
+    }
+    let db = state.db.lock().unwrap();
     let repository = SqliteSyncStateRepository::new(db.reader());
     let read = |account: &Account| {
         repository
@@ -126,4 +190,99 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
     assert_eq!(failure.error_count, 1);
     assert!(failure.next_retry_at.is_some());
     assert_eq!(read(&backoff).next_retry_at, Some(retry_at));
+}
+
+#[tokio::test]
+async fn wake_sync_skips_an_account_disabled_during_an_earlier_sync() {
+    let db = test_db();
+    let first = save_account(&db, "first", true, true);
+    let later = save_account(&db, "later", true, true);
+    let state = wake_state(db);
+    let calls = Mutex::new(Vec::new());
+
+    let results = run_wake_sync_with(&state, None, |account| {
+        let state = &state;
+        let first = &first;
+        let later = &later;
+        let calls = &calls;
+        async move {
+            if account.id == first.id {
+                let db = state.db.lock().unwrap();
+                SqliteAccountRepository::new(db.writer())
+                    .update_sync_settings(
+                        &later.id,
+                        AccountSyncSettingsUpdate {
+                            sync_enabled: false,
+                            sync_interval_secs: later.sync_interval_secs,
+                            sync_on_startup: later.sync_on_startup,
+                            sync_on_wake: later.sync_on_wake,
+                            keep_read_items_days: later.keep_read_items_days,
+                        },
+                    )
+                    .unwrap();
+            }
+            calls.lock().unwrap().push(account.id);
+            Ok(ProviderSyncOutcome::default())
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(calls.into_inner().unwrap(), [first.id.clone()]);
+    assert_eq!(
+        results,
+        [WakeSyncAccountResult::Succeeded {
+            account_id: first.id.0
+        }]
+    );
+}
+
+#[tokio::test]
+async fn first_wake_failure_arms_the_scheduler_with_a_retry_when_startup_sync_is_off() {
+    let db = test_db();
+    let account = save_account(&db, "wake", true, true);
+    let state = wake_state(db);
+    assert!(!state.automatic_sync_enabled.load(Ordering::SeqCst));
+
+    let results = run_wake_sync_with(&state, None, |_| async {
+        Err(AppError::Retryable {
+            message: "Provider unavailable".to_string(),
+        })
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(
+        results,
+        [WakeSyncAccountResult::Failed {
+            account_id: account.id.0.clone(),
+            message: "Provider unavailable".to_string(),
+        }]
+    );
+    tokio::time::timeout(
+        Duration::from_secs(2),
+        wait_for_automatic_sync_enabled(
+            &state.automatic_sync_enabled,
+            &state.automatic_sync_notify,
+        ),
+    )
+    .await
+    .expect("the scheduler should wake up even when the first wake account fails");
+
+    let schedules = state.sync_schedules.0.lock().await;
+    let now = Instant::now();
+    let scheduled_retry = schedules.get(account.id.as_ref()).unwrap().next_sync;
+    let retry_at = backoff::persisted_retry_next_sync(&state.db, &account.id, now).unwrap();
+    assert!(scheduled_retry > now);
+    assert!(scheduled_retry.max(retry_at) - scheduled_retry.min(retry_at) < TICK_INTERVAL);
+    let due = select_due_accounts_for_tick(
+        std::slice::from_ref(&account),
+        &schedules,
+        scheduled_retry,
+        1,
+    );
+    assert_eq!(
+        due.into_iter().map(|due| &due.id).collect::<Vec<_>>(),
+        [&account.id]
+    );
 }

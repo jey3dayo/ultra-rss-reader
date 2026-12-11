@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { logWakeSyncResult } from "@/lib/sync/app-sync-results";
 
 it("reports each failed wake account and treats planned deferrals as normal", () => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const logError = vi.spyOn(console, "error").mockImplementation(() => {});
 
   logWakeSyncResult(
     Result.succeed([
@@ -15,10 +15,10 @@ it("reports each failed wake account and treats planned deferrals as normal", ()
     ]),
   );
 
-  expect(warn.mock.calls).toEqual([
+  expect(logError.mock.calls).toEqual([
     ["Sync on wake failed:", "failed-one", "Network error"],
     ["Sync on wake failed:", "failed-two", "Database error"],
   ]);
 
-  warn.mockRestore();
+  logError.mockRestore();
 });

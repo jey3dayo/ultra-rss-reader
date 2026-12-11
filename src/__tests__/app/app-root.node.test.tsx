@@ -326,6 +326,34 @@ describe("App", () => {
     dateNowSpy.mockRestore();
   });
 
+  it("suppresses another qualifying wake while a batch is pending and allows a later wake", async () => {
+    const pendingBatch = createDeferred<Awaited<ReturnType<typeof triggerWakeSyncMock>>>();
+    triggerWakeSyncMock.mockReturnValueOnce(pendingBatch.promise);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+    const wakeAfterHiddenInterval = (wakeNumber: number) => {
+      setDocumentHidden(true);
+      dispatchVisibilityChange();
+      clock.mockReturnValue(APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS * wakeNumber);
+      setDocumentHidden(false);
+      dispatchVisibilityChange();
+    };
+
+    render(<App />);
+
+    wakeAfterHiddenInterval(1);
+    wakeAfterHiddenInterval(2);
+    const callsWhilePending = triggerWakeSyncMock.mock.calls.length;
+    await act(async () => {
+      pendingBatch.resolve(Result.succeed([]));
+      await pendingBatch.promise;
+    });
+
+    expect(callsWhilePending).toBe(1);
+    wakeAfterHiddenInterval(3);
+    expect(triggerWakeSyncMock).toHaveBeenCalledTimes(2);
+    clock.mockRestore();
+  });
+
   it("keeps one stable visibility listener across rerenders", async () => {
     const addEventListenerSpy = vi.spyOn(document, "addEventListener");
     const removeEventListenerSpy = vi.spyOn(document, "removeEventListener");
@@ -351,7 +379,7 @@ describe("App", () => {
 
   it("logs a failed wake command and can request sync on the next wake", async () => {
     const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
     const error = testRetryableAppError("temporary wake failure");
     triggerWakeSyncMock.mockResolvedValueOnce(Result.fail(error));
 
@@ -364,7 +392,7 @@ describe("App", () => {
     dispatchVisibilityChange();
 
     await waitFor(() => {
-      expect(warn).toHaveBeenCalledWith("Sync on wake failed:", error);
+      expect(logError).toHaveBeenCalledWith("Sync on wake failed:", error);
     });
 
     setDocumentHidden(true);
@@ -375,12 +403,12 @@ describe("App", () => {
 
     expect(triggerWakeSyncMock).toHaveBeenCalledTimes(2);
     dateNowSpy.mockRestore();
-    warn.mockRestore();
+    logError.mockRestore();
   });
 
   it("logs a rejected wake command at the app boundary", async () => {
     const dateNowSpy = vi.spyOn(Date, "now").mockReturnValue(0);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
     const error = new Error("wake rejected");
     triggerWakeSyncMock.mockRejectedValueOnce(error);
 
@@ -393,10 +421,10 @@ describe("App", () => {
     dispatchVisibilityChange();
 
     await waitFor(() => {
-      expect(warn).toHaveBeenCalledWith("Sync on wake rejected at app boundary:", error);
+      expect(logError).toHaveBeenCalledWith("Sync on wake rejected at app boundary:", error);
     });
     dateNowSpy.mockRestore();
-    warn.mockRestore();
+    logError.mockRestore();
   });
 
   describe("boot motion suppression", () => {

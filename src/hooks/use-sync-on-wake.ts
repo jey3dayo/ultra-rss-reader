@@ -9,6 +9,7 @@ export function useSyncOnWake(): void {
   useEffect(() => {
     let hiddenAt = document.hidden ? getCurrentTimeMs() : undefined;
     let active = true;
+    let inFlight = false;
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
@@ -17,9 +18,14 @@ export function useSyncOnWake(): void {
       }
       const hiddenSince = hiddenAt;
       hiddenAt = undefined;
-      if (hiddenSince === undefined || getCurrentTimeMs() - hiddenSince < APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS) {
+      if (
+        inFlight ||
+        hiddenSince === undefined ||
+        getCurrentTimeMs() - hiddenSince < APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS
+      ) {
         return;
       }
+      inFlight = true;
       void triggerWakeSync()
         .then((result) => {
           if (active) {
@@ -30,6 +36,9 @@ export function useSyncOnWake(): void {
           if (active) {
             logRuntimeDiagnostic("sync-on-wake", "Sync on wake rejected at app boundary:", error);
           }
+        })
+        .finally(() => {
+          inFlight = false;
         });
     };
 

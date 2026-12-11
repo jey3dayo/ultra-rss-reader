@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 
 use super::DEFAULT_SYNC_INTERVAL_SECS;
@@ -36,13 +37,29 @@ pub(super) fn acquire_scheduler_sync_guard(syncing: &AtomicBool) -> Option<Sched
         .map(|_| SchedulerSyncGuard(syncing))
 }
 
-pub(super) async fn wait_for_scheduler_sync_guard(syncing: &AtomicBool) -> SchedulerSyncGuard<'_> {
-    loop {
-        if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
-            return guard;
+pub(super) async fn wait_for_scheduler_sync_guard<'a>(
+    syncing: &'a AtomicBool,
+    shutdown_draining: &AtomicBool,
+    timeout: Duration,
+) -> Result<SchedulerSyncGuard<'a>, AppError> {
+    tokio::time::timeout(timeout, async {
+        while !shutdown_draining.load(Ordering::SeqCst) {
+            if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
+                if !shutdown_draining.load(Ordering::SeqCst) {
+                    return Ok(guard);
+                }
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+        Err(AppError::UserVisible {
+            message: "Wake sync interrupted by app shutdown".to_string(),
+        })
+    })
+    .await
+    .map_err(|_| AppError::Retryable {
+        message: "Wake sync timed out waiting for the current sync to finish".to_string(),
+    })?
 }
 
 pub(super) fn upsert_account_schedule(
