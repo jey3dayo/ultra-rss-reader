@@ -12,7 +12,9 @@ paths:
 - fire-and-forget（戻り値を待たない）パターンでも最低限 `console.error` でログを残す
 - ユーザーに見せるべきエラーは、表示先がある場合はその場（フィールド直下、セクション内のバナーなど）に出し、表示先がない場合は自動消去しない `showToast`（persistent error toast）で通知する。表示先がある失敗を toast だけにしない（`DESIGN.md` の「Failure and Status Messages」を参照）
 - 設定の Data 画面（`src/components/settings/hooks/`）では、行の操作の失敗を行ごとの `actionFailures` のバナーに出す。`recoverySurface`（`classifyDatabaseRuntimeRecoverySurface` の分類結果）は分類とログ専用で、Data 画面には表示しない。起動が止まる経路で画面が必要になったら、Database recovery panel として表示を改めて決める
-- 保存済みの同期エラー文字列のように、文字列で届く backend のエラーを種類で分けて表示するときは、`Network error:` などの接頭辞で分類する現行方式を使う。`credential_failure` のように構造化済みの分類がある場合はそれを使う。エラーコード化は IPC 契約の変更になるため行わない。接頭辞で分類しきれなくなったら、別 issue を立てて扱う
+- 既存の IPC エラーオブジェクトには、既存キーの名前・型・意味を維持したまま、省略可能な `kind` を追加できる。TypeScript は Valibot の `picklist` から `kind` の型を導出し、欠落時や未知の値を受け取ったときも既存フィールドを保持して互換フォールバックを使う
+- IPC エラーの分類に文言一致を新規追加しない。分類を増やすときは `kind` を使う。`credential_failure` などの既存の構造化フィールドは、その分類に引き続き使う
+- 永続化済みの同期エラーは文字列として扱い、`Network error:` など既存の接頭辞による分類を維持する。この形式には `kind` を適用しない
 
 ## 根拠
 
