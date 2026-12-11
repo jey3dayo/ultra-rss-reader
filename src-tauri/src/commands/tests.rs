@@ -185,6 +185,10 @@ fn command_db_lock_policy_classifies_command_categories() {
             "list_feed_article_summaries",
             CommandDbLockPolicy::BlockingLock,
         ),
+        (
+            "list_feed_starred_counts",
+            CommandDbLockPolicy::BlockingLock,
+        ),
         ("add_account", CommandDbLockPolicy::AsyncCommandBlockingLock),
         (
             "test_account_connection",

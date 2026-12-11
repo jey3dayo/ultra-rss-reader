@@ -146,6 +146,10 @@ pub trait ArticleListRepository {
     ) -> DomainResult<Vec<FeedArticleSummary>>;
     fn count_unread_by_account(&self, account_id: &AccountId) -> DomainResult<i32>;
     fn count_starred_by_account(&self, account_id: &AccountId) -> DomainResult<i32>;
+    fn list_feed_starred_counts_by_account(
+        &self,
+        account_id: &AccountId,
+    ) -> DomainResult<Vec<(FeedId, i32)>>;
 }
 
 pub trait ArticleHistoryRepository {

@@ -172,6 +172,10 @@ export function setupDevMocks(
         return articleMockCommands.listMockFeedArticleSummaries(
           parseBrowserMockArgs("list_feed_article_summaries", rawIpcPayload),
         );
+      case "list_feed_starred_counts":
+        return articleMockCommands.listMockFeedStarredCounts(
+          parseBrowserMockArgs("list_feed_starred_counts", rawIpcPayload),
+        );
       case "list_folder_articles":
         return articleMockCommands.listMockFolderArticles(parseBrowserMockArgs("list_folder_articles", rawIpcPayload));
       case "count_account_unread_articles":

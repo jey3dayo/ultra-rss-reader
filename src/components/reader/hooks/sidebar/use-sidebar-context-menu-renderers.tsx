@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import type { FeedDto } from "@/api/tauri-commands";
+import { useSameSiteFeedIndex } from "@/hooks/use-same-site-feed-index";
 import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
 import { FeedContextMenuContent } from "../../feed-context-menu";
 import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "../../feed-tree.types";
@@ -10,6 +12,7 @@ import { TagSectionContextMenu } from "../../tag-section-context-menu";
 import type { SidebarTagItem } from "./use-sidebar-tag-items";
 
 type UseSidebarContextMenuRenderersParams = {
+  feeds: FeedDto[] | undefined;
   folders: Array<{ id: string }> | undefined;
   setExpandedFolders: (folderIds: Iterable<string>) => void;
   onManageTags: () => void;
@@ -52,6 +55,7 @@ function toTagContextMenuTag(tag: SidebarTagItem) {
 }
 
 export function useSidebarContextMenuRenderers({
+  feeds,
   folders,
   setExpandedFolders,
   onManageTags,
@@ -73,9 +77,16 @@ export function useSidebarContextMenuRenderers({
     [folderOrderMode, onResetFolderOrder],
   );
 
+  const sameSiteFeedIndex = useSameSiteFeedIndex(feeds);
   const renderFeedContextMenu = useCallback(
-    (feed: FeedTreeFeedViewModel) => <FeedContextMenuContent feed={toFeedContextMenuFeed(feed)} />,
-    [],
+    (feed: FeedTreeFeedViewModel) => (
+      <FeedContextMenuContent
+        feed={toFeedContextMenuFeed(feed)}
+        allFeeds={feeds}
+        sameSiteFeedIndex={sameSiteFeedIndex}
+      />
+    ),
+    [feeds, sameSiteFeedIndex],
   );
 
   const renderTagContextMenu = useCallback(

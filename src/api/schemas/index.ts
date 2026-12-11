@@ -68,6 +68,7 @@ export {
   listArticlesArgs,
   listArticlesByTagArgs,
   listFeedArticleSummariesArgs,
+  listFeedStarredCountsArgs,
   listFeedsArgs,
   listFolderArticlesArgs,
   listFoldersArgs,
@@ -139,6 +140,8 @@ export {
   type FeedArticleSummaryDto,
   FeedArticleSummaryDtoListSchema,
   FeedArticleSummaryDtoSchema,
+  type FeedStarredCountDto,
+  FeedStarredCountDtoListSchema,
 } from "./feed-article-summary";
 export {
   type FeedIntegrityCleanupDto,

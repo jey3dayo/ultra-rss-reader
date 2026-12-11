@@ -10,6 +10,7 @@ export type {
   DiscoveredFeedDto,
   FeedArticleSummaryDto,
   FeedDto,
+  FeedStarredCountDto,
   FolderDto,
   LocalFeedSyncStatusDto,
   MuteKeywordDto,

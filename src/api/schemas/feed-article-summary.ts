@@ -18,4 +18,13 @@ export const FeedArticleSummaryDtoSchema = s.strictObject({
 
 export const FeedArticleSummaryDtoListSchema = v.array(FeedArticleSummaryDtoSchema);
 
+export const FeedStarredCountDtoListSchema = v.array(
+  s.strictObject({
+    feed_id: v.string(),
+    starred_count: NonnegativeIntegerSchema,
+  }),
+);
+
+export type FeedStarredCountDto = v.InferOutput<typeof FeedStarredCountDtoListSchema>[number];
+
 export type FeedArticleSummaryDto = v.InferOutput<typeof FeedArticleSummaryDtoSchema>;

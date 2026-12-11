@@ -95,6 +95,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "list_articles"
         | "list_account_articles"
         | "list_feed_article_summaries"
+        | "list_feed_starred_counts"
         | "list_folder_articles"
         | "list_starred_articles"
         | "list_recent_articles"

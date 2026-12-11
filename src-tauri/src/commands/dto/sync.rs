@@ -12,6 +12,12 @@ pub struct FeedArticleSummaryDto {
     pub recent_article_count: i32,
 }
 
+#[derive(Debug, Serialize)]
+pub struct FeedStarredCountDto {
+    pub feed_id: String,
+    pub starred_count: i32,
+}
+
 #[derive(Debug, Serialize, Clone)]
 pub struct SyncResult {
     /// Whether any sync actually ran (false = skipped because already in progress)

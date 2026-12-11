@@ -91,6 +91,8 @@ export const queryKeys = {
     root: QUERY_KEY_ROOTS.accountStarredCount,
     byAccount: (accountId: string | null) =>
       [...QUERY_KEY_ROOTS.accountStarredCount, normalizeQueryAccountId(accountId)] as const,
+    byFeed: (accountId: string | null) =>
+      [...QUERY_KEY_ROOTS.accountStarredCount, normalizeQueryAccountId(accountId), { groupBy: "feed" }] as const,
   },
   articlesByTag: {
     root: QUERY_KEY_ROOTS.articlesByTag,

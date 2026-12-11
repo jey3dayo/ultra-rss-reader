@@ -11,9 +11,11 @@ import {
   FeedDtoSchema,
   FeedIntegrityCleanupDtoSchema,
   FeedIntegrityReportDtoSchema,
+  FeedStarredCountDtoListSchema,
   FolderDtoListSchema,
   FolderDtoSchema,
   listFeedArticleSummariesArgs,
+  listFeedStarredCountsArgs,
   listFeedsArgs,
   listFoldersArgs,
   markFeedReadArgs,
@@ -42,6 +44,13 @@ export const listFeedArticleSummaries = (accountId: string) =>
       response: FeedArticleSummaryDtoListSchema,
       args: listFeedArticleSummariesArgs,
     },
+    { accountId },
+  );
+
+export const listFeedStarredCounts = (accountId: string) =>
+  safeInvoke(
+    "list_feed_starred_counts",
+    { response: FeedStarredCountDtoListSchema, args: listFeedStarredCountsArgs },
     { accountId },
   );
 

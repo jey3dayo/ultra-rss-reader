@@ -1,15 +1,14 @@
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useOldUnreadReadAction } from "@/components/reader/hooks/feed-actions/use-old-unread-read-action";
 import { useMarkFeedRead } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
-import { useFeeds } from "@/hooks/use-feeds";
 import { useMarkSameSiteFeedsRead } from "@/hooks/use-mark-same-site-feeds-read";
-import { useSameSiteFeedIndex } from "@/hooks/use-same-site-feed-index";
+import type { SameSiteFeedStats } from "@/hooks/use-same-site-feed-index";
 import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
-import { extractNormalizedSiteHost, resolveSiteHostLabel } from "@/lib/feed/feed";
+import { normalizeSiteHost, resolveSiteHostLabel } from "@/lib/feed/feed";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -22,6 +21,8 @@ import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
 type FeedContextMenuContentProps = {
   feed: FeedDto;
+  allFeeds: FeedDto[] | undefined;
+  sameSiteFeedIndex: ReadonlyMap<string, SameSiteFeedStats>;
 };
 
 type FeedContextMenuState = {
@@ -49,7 +50,7 @@ function feedContextMenuReducer(state: FeedContextMenuState, action: FeedContext
   }
 }
 
-export function FeedContextMenuContent({ feed }: FeedContextMenuContentProps) {
+export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: FeedContextMenuContentProps) {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const [state, dispatch] = useReducer(feedContextMenuReducer, initialFeedContextMenuState);
@@ -67,23 +68,11 @@ export function FeedContextMenuContent({ feed }: FeedContextMenuContentProps) {
   const unsubscribePendingRef = useRef(false);
   const [unsubscribePending, setUnsubscribePending] = useState(false);
 
-  const { data: allFeeds } = useFeeds(feed.account_id);
-  const sameSiteFeedIndex = useSameSiteFeedIndex(allFeeds);
   const markSameSiteFeedsRead = useMarkSameSiteFeedsRead();
-
-  const sameSiteStats = useMemo(() => {
-    const host = extractNormalizedSiteHost(feed.site_url, feed.url);
-    if (!host) {
-      return { feedIds: [], unreadCount: 0 };
-    }
-    const stats = sameSiteFeedIndex.get(host);
-    return stats ?? { feedIds: [], unreadCount: 0 };
-  }, [feed.site_url, feed.url, sameSiteFeedIndex]);
-
-  const sameSiteFeedsCount = sameSiteStats.feedIds.length;
-  const sameSiteUnreadCount = sameSiteStats.unreadCount;
-
   const siteHost = resolveSiteHostLabel(feed.site_url, feed.url);
+  const sameSiteStats = siteHost ? sameSiteFeedIndex.get(normalizeSiteHost(siteHost)) : undefined;
+  const sameSiteFeedsCount = sameSiteStats?.feedIds.length ?? 0;
+  const sameSiteUnreadCount = sameSiteStats?.unreadCount ?? 0;
 
   const handleOpenSite = useCallback(async () => {
     const url = feed.site_url || feed.url;

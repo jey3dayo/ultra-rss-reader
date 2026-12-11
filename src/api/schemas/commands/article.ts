@@ -43,6 +43,10 @@ export const listFeedArticleSummariesArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,
 });
 
+export const listFeedStarredCountsArgs = s.object({
+  accountId: nonBlankTrimmedIdSchema,
+});
+
 export const listFolderArticlesArgs = s.object({
   folderId: nonBlankTrimmedIdSchema,
   mode: v.optional(articleListModeSchema),

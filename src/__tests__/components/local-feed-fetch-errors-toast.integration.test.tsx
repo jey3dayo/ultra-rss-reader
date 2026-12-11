@@ -286,7 +286,12 @@ describe("subscription workspace toast actions", () => {
       if (cmd === "trigger_sync_feed") return { synced: true, total: 1, succeeded: 1, failed: [], warnings: [] };
       if (cmd === "rename_feed") return null;
       if (cmd === "list_feeds") return feedsByAccount["acc-b"];
-      if (cmd === "list_folders" || cmd === "list_feed_article_summaries" || cmd === "get_local_feed_sync_statuses")
+      if (
+        cmd === "list_folders" ||
+        cmd === "list_feed_article_summaries" ||
+        cmd === "get_local_feed_sync_statuses" ||
+        cmd === "list_feed_starred_counts"
+      )
         return [];
       return null;
     });
