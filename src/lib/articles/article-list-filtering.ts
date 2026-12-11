@@ -9,8 +9,6 @@ export type SelectVisibleArticlesParams = {
   articles: ArticleDto[] | undefined;
   searchResults: ArticleDto[] | undefined;
   feedId: string | null;
-  tagId: string | null;
-  folderFeedIds?: ReadonlySet<string> | null;
   viewMode: ViewMode;
   sourceFilter: ViewMode | null;
   preservesSourceOrder?: boolean;
@@ -27,44 +25,12 @@ export type RetainedArticlesSnapshot = {
   articles: ArticleDto[];
 };
 
-function filterByFolderFeedIds(
-  articles: ArticleDto[],
-  folderFeedIds: ReadonlySet<string> | null | undefined,
-): ArticleDto[] {
-  if (!folderFeedIds) {
-    return articles;
-  }
-
-  if (folderFeedIds.size === 0) {
-    return [];
-  }
-
-  return articles.filter((article) => folderFeedIds.has(article.feed_id));
-}
-
 function filterByFeedId(articles: ArticleDto[], feedId: string | null): ArticleDto[] {
   if (!feedId) {
     return articles;
   }
 
   return articles.filter((article) => article.feed_id === feedId);
-}
-
-function filterByTagArticles(
-  articles: ArticleDto[],
-  tagId: string | null,
-  tagArticles: ArticleDto[] | undefined,
-): ArticleDto[] {
-  if (!tagId) {
-    return articles;
-  }
-
-  if (tagArticles === undefined) {
-    return [];
-  }
-
-  const taggedArticleIds = new Set(tagArticles.map((article) => article.id));
-  return articles.filter((article) => taggedArticleIds.has(article.id));
 }
 
 function matchesArticleMode(article: ArticleDto, mode: ViewMode | null): boolean {
@@ -78,16 +44,12 @@ function requiresArticleRetention(article: ArticleDto, viewMode: ViewMode, sourc
 }
 
 function selectScopedArticles(params: ArticleListScopeParams, isActiveSearch: boolean): ArticleDto[] {
-  const { articles, searchResults, feedId, tagId, folderFeedIds } = params;
+  const { articles, searchResults, feedId } = params;
   if (isActiveSearch) {
-    return filterByTagArticles(
-      filterByFeedId(filterByFolderFeedIds(searchResults ?? [], folderFeedIds), feedId),
-      tagId,
-      articles,
-    );
+    return searchResults ?? [];
   }
 
-  return filterByFeedId(filterByFolderFeedIds(articles ?? [], folderFeedIds), feedId);
+  return filterByFeedId(articles ?? [], feedId);
 }
 
 export function collectArticleIdsRequiringRetention(params: ArticleListScopeParams): Set<string> {

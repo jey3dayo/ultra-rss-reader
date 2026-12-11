@@ -1,4 +1,6 @@
 import * as v from "valibot";
+import { unwrapStrictObjectSchema } from "@/api/schemas/validation";
+import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import * as s from "@/schemas/validation";
 import { readDiagnosticContextArgs } from "./read-diagnostics";
 import {
@@ -89,11 +91,34 @@ export const cleanupFeedIntegrityOrphansArgs = s.object({
   orphanedArticleIds: v.optional(v.array(nonBlankTrimmedIdSchema)),
 });
 
+const articleSearchModeSchema = v.picklist(["all", "unread", "starred", "unreadStarred"]);
+const articleSearchScopeFields = {
+  mode: v.optional(articleSearchModeSchema),
+  retainedArticleIds: v.optional(v.pipe(v.array(nonBlankTrimmedIdSchema), v.maxLength(MAX_RETAINED_ARTICLE_IDS))),
+};
+
+export const articleSearchScopeSchema = v.variant("kind", [
+  unwrapStrictObjectSchema(s.strictObject({ kind: v.literal("account"), ...articleSearchScopeFields })),
+  unwrapStrictObjectSchema(
+    s.strictObject({ kind: v.literal("feed"), id: nonBlankTrimmedIdSchema, ...articleSearchScopeFields }),
+  ),
+  unwrapStrictObjectSchema(
+    s.strictObject({ kind: v.literal("folder"), id: nonBlankTrimmedIdSchema, ...articleSearchScopeFields }),
+  ),
+  unwrapStrictObjectSchema(
+    s.strictObject({ kind: v.literal("tag"), id: nonBlankTrimmedIdSchema, ...articleSearchScopeFields }),
+  ),
+]);
+
+export type ArticleSearchMode = v.InferOutput<typeof articleSearchModeSchema>;
+export type ArticleSearchScope = v.InferOutput<typeof articleSearchScopeSchema>;
+
 export const searchArticlesArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,
   query: nonBlankTrimmedStringSchema,
   offset: v.optional(paginationOffsetSchema),
   limit: v.optional(paginationLimitSchema),
+  scope: v.optional(articleSearchScopeSchema),
 });
 
 export const markArticleReadArgs = s.object({

@@ -103,6 +103,50 @@ describe("useUpdateFeedFolder", () => {
     });
   });
 
+  it("invalidates cached folder-scoped searches without touching account, tag, or palette searches", async () => {
+    seedFeeds();
+    const oldFolderSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "folder",
+      id: "folder-1",
+      mode: "unread",
+    });
+    const otherFolderSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "folder",
+      id: "folder-2",
+      mode: "starred",
+    });
+    const tagSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "tag",
+      id: "tag-1",
+    });
+    const accountSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "account",
+      mode: "unread",
+    });
+    const paletteSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news");
+    for (const queryKey of [
+      oldFolderSearchKey,
+      otherFolderSearchKey,
+      tagSearchKey,
+      accountSearchKey,
+      paletteSearchKey,
+    ]) {
+      queryClient.setQueryData(queryKey, ["cached"]);
+    }
+    vi.spyOn(tauriCommands, "updateFeedFolder").mockResolvedValue(Result.succeed(null));
+
+    const { result } = renderHook(() => useUpdateFeedFolder(), { wrapper });
+    await result.current.mutateAsync({ feedId: "feed-1", folderId: "folder-3" });
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(oldFolderSearchKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(otherFolderSearchKey)?.isInvalidated).toBe(true);
+    });
+    expect(queryClient.getQueryState(tagSearchKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(accountSearchKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(paletteSearchKey)?.isInvalidated).toBe(false);
+  });
+
   it("optimistically updates cached feeds before the folder update resolves", async () => {
     seedFeeds();
     vi.spyOn(tauriCommands, "updateFeedFolder").mockImplementation(() => new Promise<never>(() => {}));

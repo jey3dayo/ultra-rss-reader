@@ -362,10 +362,8 @@ describe("ArticleList", () => {
         case "list_articles_by_tag":
           return [];
         case "search_articles":
-          return [
-            { ...sampleArticles[0], id: "art-tech", title: "Tech Article", feed_id: "feed-tech" },
-            { ...sampleArticles[1], id: "art-news", title: "News Article", feed_id: "feed-news" },
-          ];
+          expect(args.scope).toEqual({ kind: "folder", id: "folder-tech" });
+          return [{ ...sampleArticles[0], id: "art-tech", title: "Tech Article", feed_id: "feed-tech" }];
         default:
           return undefined;
       }
@@ -474,6 +472,7 @@ describe("ArticleList", () => {
         case "list_articles_by_tag":
           return [];
         case "search_articles":
+          expect(args.scope).toEqual({ kind: "account", mode: "starred" });
           return [
             {
               ...sampleArticles[0],
@@ -488,13 +487,6 @@ describe("ArticleList", () => {
               title: "Smart Search Starred Read",
               is_read: true,
               is_starred: true,
-            },
-            {
-              ...sampleArticles[0],
-              id: "smart-plain-unread",
-              title: "Smart Search Plain Unread",
-              is_read: false,
-              is_starred: false,
             },
           ];
         default:
@@ -511,7 +503,6 @@ describe("ArticleList", () => {
     await waitFor(() => {
       expect(screen.getByText("Smart Search Starred Unread")).toBeInTheDocument();
       expect(screen.getByText("Smart Search Starred Read")).toBeInTheDocument();
-      expect(screen.queryByText("Smart Search Plain Unread")).not.toBeInTheDocument();
     });
   });
 

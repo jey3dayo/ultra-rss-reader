@@ -32,6 +32,9 @@ use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 use crate::infra::sanitizer;
 use crate::platform::{platform_info_for_kind, PlatformKind};
 use crate::repository::article::{ArticleListMode, ArticleReadRepository, Pagination};
+use crate::repository::article::{
+    ArticleSearchLocation, ArticleSearchMode, MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS,
+};
 use crate::repository::feed::FeedRepository;
 use crate::repository::pending_mutation::{PendingMutationRepository, PendingMutationType};
 use mockito::Server;
@@ -84,6 +87,61 @@ fn backend_article_search_query_normalization_collapses_whitespace_and_caps_leng
     assert!(!normalized.contains('\n'));
     assert!(!normalized.contains('\t'));
     assert!(!normalized.contains("が"));
+}
+
+#[test]
+fn article_search_scope_input_validates_ids_mode_and_retained_limit() {
+    let account_id = AccountId("account-1".to_string());
+    let input: super::queries::ArticleSearchScopeInput =
+        serde_json::from_value(serde_json::json!({
+            "kind": "feed",
+            "id": "feed-1",
+            "mode": "unreadStarred",
+            "retainedArticleIds": ["article-1"]
+        }))
+        .expect("valid article search scope should deserialize");
+    let scope = input
+        .into_search_scope(&account_id)
+        .expect("valid article search scope should be accepted");
+    assert_eq!(
+        scope.location,
+        ArticleSearchLocation::Feed(FeedId("feed-1".to_string()))
+    );
+    assert_eq!(scope.mode, ArticleSearchMode::UnreadStarred);
+    assert_eq!(
+        scope.retained_article_ids,
+        vec![ArticleId("article-1".to_string())]
+    );
+
+    let missing_id: super::queries::ArticleSearchScopeInput =
+        serde_json::from_value(serde_json::json!({ "kind": "folder" }))
+            .expect("scope shape without an ID should still deserialize for validation");
+    assert!(missing_id.into_search_scope(&account_id).is_err());
+
+    let mismatched_account: super::queries::ArticleSearchScopeInput =
+        serde_json::from_value(serde_json::json!({ "kind": "account", "id": "another-account" }))
+            .expect("account scope should deserialize");
+    assert!(mismatched_account.into_search_scope(&account_id).is_err());
+
+    let maximum_ids = vec!["article"; MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS];
+    let at_limit: super::queries::ArticleSearchScopeInput = serde_json::from_value(
+        serde_json::json!({ "kind": "account", "retainedArticleIds": maximum_ids }),
+    )
+    .expect("maximum retained ID count should deserialize");
+    let scope = at_limit
+        .into_search_scope(&account_id)
+        .expect("maximum retained ID count should be accepted");
+    assert_eq!(
+        scope.retained_article_ids.len(),
+        MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS
+    );
+
+    let too_many_ids = vec!["article"; MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS + 1];
+    let over_limit: super::queries::ArticleSearchScopeInput = serde_json::from_value(
+        serde_json::json!({ "kind": "account", "retainedArticleIds": too_many_ids }),
+    )
+    .expect("retained IDs should deserialize before the limit is checked");
+    assert!(over_limit.into_search_scope(&account_id).is_err());
 }
 
 async fn head_rejected_then_stalled_get_url(path: &str) -> String {

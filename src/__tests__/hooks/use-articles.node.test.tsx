@@ -8,6 +8,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArticleSearchScope } from "@/api/schemas";
 import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
 import { QUERY_CACHE_KEY_VERSION } from "@/api/schemas/runtime-contracts";
 import type { AppError } from "@/api/tauri-commands";
@@ -345,10 +346,82 @@ describe("useToggleStar", () => {
     expect(resolveArticleSearchQueryOwner(" acc-1 ", "　ＦＴＳ\nquery  ")).toEqual({
       accountId: "acc-1",
       query: "FTS query",
-      key: "acc-1\0FTS query",
+      key: JSON.stringify(queryKeys.search.byAccountAndQuery("acc-1", "FTS query")),
     });
+    const feedScope = { kind: "feed", id: "feed-1", mode: "unread" } satisfies ArticleSearchScope;
+    expect(resolveArticleSearchQueryOwner("acc-1", "fresh", feedScope)?.key).toBe(
+      JSON.stringify(queryKeys.search.byAccountAndQuery("acc-1", "fresh", feedScope)),
+    );
     expect(resolveArticleSearchQueryOwner(null, "query")).toBeNull();
     expect(resolveArticleSearchQueryOwner("acc-1", "   ")).toBeNull();
+    expect(resolveArticleSearchQueryOwner("acc-1", "query", null)).toBeNull();
+  });
+
+  it("isolates search query data and requests by scope and mode without showing cross-scope results", async () => {
+    const folderSearch = createDeferred<Awaited<ReturnType<typeof tauriCommands.searchArticles>>>();
+    const searchArticlesSpy = vi
+      .spyOn(tauriCommands, "searchArticles")
+      .mockResolvedValueOnce(Result.succeed(sampleArticles))
+      .mockReturnValueOnce(folderSearch.promise);
+    const feedScope = { kind: "feed", id: "feed-1", mode: "unread" } satisfies ArticleSearchScope;
+    const folderScope = { kind: "folder", id: "folder-1", mode: "unread" } satisfies ArticleSearchScope;
+    const initialProps: { scope: ArticleSearchScope } = { scope: feedScope };
+
+    const { result, rerender } = renderHook(
+      ({ scope }: { scope: ArticleSearchScope }) => useSearchArticles("acc-1", "fresh", scope),
+      { initialProps, wrapper },
+    );
+
+    await waitFor(() => expect(result.current.data).toEqual(sampleArticles));
+    expect(searchArticlesSpy).toHaveBeenNthCalledWith(1, "acc-1", "fresh", undefined, undefined, feedScope);
+
+    rerender({ scope: folderScope });
+
+    expect(result.current.data).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.search.byAccountAndQuery("acc-1", "fresh", feedScope))).toEqual(
+      sampleArticles,
+    );
+    expect(queryClient.getQueryData(queryKeys.search.byAccountAndQuery("acc-1", "fresh", folderScope))).toBeUndefined();
+    await waitFor(() =>
+      expect(searchArticlesSpy).toHaveBeenNthCalledWith(2, "acc-1", "fresh", undefined, undefined, folderScope),
+    );
+    folderSearch.resolve(Result.succeed([sampleArticles[1]]));
+    await waitFor(() => expect(result.current.data).toEqual([sampleArticles[1]]));
+  });
+
+  it("restarts an in-flight same-scope search when retained ids change", async () => {
+    const initialSearch = createDeferred<Awaited<ReturnType<typeof tauriCommands.searchArticles>>>();
+    const retainedSearch = createDeferred<Awaited<ReturnType<typeof tauriCommands.searchArticles>>>();
+    const searchArticlesSpy = vi
+      .spyOn(tauriCommands, "searchArticles")
+      .mockReturnValueOnce(initialSearch.promise)
+      .mockReturnValueOnce(retainedSearch.promise);
+    const initialScope = {
+      kind: "account",
+      mode: "unread",
+      retainedArticleIds: [],
+    } satisfies ArticleSearchScope;
+    const retainedScope = {
+      kind: "account",
+      mode: "unread",
+      retainedArticleIds: ["retained-read"],
+    } satisfies ArticleSearchScope;
+    const initialProps: { scope: ArticleSearchScope } = { scope: initialScope };
+
+    const { result, rerender } = renderHook(
+      ({ scope }: { scope: ArticleSearchScope }) => useSearchArticles("acc-1", "fresh", scope),
+      { initialProps, wrapper },
+    );
+
+    await waitFor(() => expect(searchArticlesSpy).toHaveBeenCalledTimes(1));
+    rerender({ scope: retainedScope });
+
+    await waitFor(() => {
+      expect(searchArticlesSpy).toHaveBeenNthCalledWith(2, "acc-1", "fresh", undefined, undefined, retainedScope);
+    });
+    retainedSearch.resolve(Result.succeed([sampleArticles[0]]));
+    await waitFor(() => expect(result.current.data).toEqual([sampleArticles[0]]));
+    initialSearch.resolve(Result.succeed([]));
   });
 
   it("hides placeholder search data while the next search owner is fetching", async () => {
@@ -384,7 +457,7 @@ describe("useToggleStar", () => {
     expect(result.current.searchOwner).toEqual({
       accountId: "acc-1",
       query: "query b",
-      key: "acc-1\0query b",
+      key: JSON.stringify(queryKeys.search.byAccountAndQuery("acc-1", "query b")),
     });
     expect(result.current.data).toBeUndefined();
     expect(result.current.isPlaceholderData).toBe(false);

@@ -109,6 +109,7 @@ import { webPreviewUrlSchema } from "@/api/schemas/commands/url";
 import { MAX_DEV_WINDOW_DIMENSION_PX } from "@/api/schemas/platform-info";
 import { UpdateDownloadProgressEventPayloadSchema, UpdateReadyEventPayloadSchema } from "@/api/schemas/update-info";
 import { objectEntries } from "@/api/schemas/validation";
+import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { APP_ACTIONS, isAppAction } from "@/lib/app-actions";
 
 const RUST_COMMAND_DTO_MODULE_FILES = ["mod.rs", "error.rs", "feed.rs", "platform.rs", "sync.rs"];
@@ -2489,6 +2490,53 @@ describe("command args schemas", () => {
       offset: 0,
       limit: 50,
     });
+  });
+  it("validates scoped article search arguments and caps retained ids", () => {
+    expect(
+      parse(searchArticlesArgs, {
+        accountId: "acc-1",
+        query: "news",
+        scope: {
+          kind: "folder",
+          id: " folder-1 ",
+          mode: "unreadStarred",
+          retainedArticleIds: [" article-1 "],
+        },
+      }),
+    ).toEqual({
+      accountId: "acc-1",
+      query: "news",
+      scope: {
+        kind: "folder",
+        id: "folder-1",
+        mode: "unreadStarred",
+        retainedArticleIds: ["article-1"],
+      },
+    });
+    expect(() =>
+      parse(searchArticlesArgs, {
+        accountId: "acc-1",
+        query: "news",
+        scope: { kind: "feed", mode: "unread" },
+      }),
+    ).toThrow();
+    expect(() =>
+      parse(searchArticlesArgs, {
+        accountId: "acc-1",
+        query: "news",
+        scope: { kind: "tag", id: "tag-1", mode: "unread-starred" },
+      }),
+    ).toThrow();
+    expect(() =>
+      parse(searchArticlesArgs, {
+        accountId: "acc-1",
+        query: "news",
+        scope: {
+          kind: "account",
+          retainedArticleIds: Array.from({ length: MAX_RETAINED_ARTICLE_IDS + 1 }, () => "article-1"),
+        },
+      }),
+    ).toThrow();
   });
   it("parses listFeedArticleSummariesArgs", () => {
     expect(parse(listFeedArticleSummariesArgs, { accountId: "acc-1" })).toEqual({

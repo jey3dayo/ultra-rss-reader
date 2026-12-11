@@ -1815,6 +1815,26 @@ describe("safeInvoke args validation", () => {
     Result.unwrap(await searchArticles("acc-1", " fresh "));
   });
 
+  it("passes an optional article search scope through the final positional argument", async () => {
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "search_articles") {
+        expect(args).toEqual({
+          accountId: "acc-1",
+          query: "fresh",
+          offset: 0,
+          limit: 10,
+          scope: { kind: "folder", id: "folder-1", mode: "unread" },
+        });
+        return [];
+      }
+      return null;
+    });
+
+    Result.unwrap(
+      await searchArticles("acc-1", " fresh ", 0, 10, { kind: "folder", id: " folder-1 ", mode: "unread" }),
+    );
+  });
+
   it("rejects Reading List newline URLs before invoking Tauri", async () => {
     const consoleError = suppressConsoleError();
     let invoked = false;

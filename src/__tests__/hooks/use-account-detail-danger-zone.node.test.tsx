@@ -336,6 +336,10 @@ describe("useAccountDetailDangerZone", () => {
     queryClient.setQueryData(queryKeys.starredArticles.byAccount("acc-1"), sampleArticles);
     queryClient.setQueryData(queryKeys.articlesByTag.byTagAndAccount("tag-1", "acc-1", "unread"), sampleArticles);
     queryClient.setQueryData(queryKeys.search.byAccountAndQuery("acc-1", "hello"), sampleArticles);
+    queryClient.setQueryData(
+      queryKeys.search.byAccountAndQuery("acc-1", "hello", { kind: "folder", id: "folder-1", mode: "unread" }),
+      sampleArticles,
+    );
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
     const onAccountDeleted = vi.fn();
     useUiStore.setState({
@@ -392,6 +396,11 @@ describe("useAccountDetailDangerZone", () => {
       queryClient.getQueryData(queryKeys.articlesByTag.byTagAndAccount("tag-1", "acc-1", "unread")),
     ).toBeUndefined();
     expect(queryClient.getQueryData(queryKeys.search.byAccountAndQuery("acc-1", "hello"))).toBeUndefined();
+    expect(
+      queryClient.getQueryData(
+        queryKeys.search.byAccountAndQuery("acc-1", "hello", { kind: "folder", id: "folder-1", mode: "unread" }),
+      ),
+    ).toBeUndefined();
     expect(queryClient.getQueryData(queryKeys.articles.byFeed("feed-2", "unread"))).toEqual(sampleArticles);
     expect(queryClient.getQueryData(queryKeys.accountArticles.byAccount("acc-2", "unread"))).toEqual(sampleArticles);
     expect(usePreferencesStore.getState().prefs.selected_account_id).toBe("acc-2");

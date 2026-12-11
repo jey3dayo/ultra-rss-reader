@@ -6,10 +6,14 @@ mod orphaned;
 mod read;
 mod remote_state;
 mod search;
+mod search_scope;
 mod starred_counts;
 mod stats;
 mod unread;
 
+pub(super) use super::search::{
+    build_scoped_search_fts_sql_for_test, build_scoped_search_like_sql_for_test,
+};
 pub(super) use super::*;
 
 pub(super) use crate::domain::constants::{
@@ -78,6 +82,17 @@ pub(super) fn make_article(feed_id: &FeedId, title: &str) -> Article {
         is_starred: false,
         fetched_at: now,
     }
+}
+
+pub(super) fn seed_unrelated_articles(conn: &Connection, feed: &FeedId) {
+    conn.execute(
+        "WITH RECURSIVE fixture(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM fixture WHERE n < 256)
+         INSERT INTO articles (id, feed_id, title, published_at, fetched_at)
+         SELECT 'unrelated-' || n, ?1, '無関係', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
+         FROM fixture",
+        [&feed.0],
+    )
+    .unwrap();
 }
 
 pub(super) fn assert_utc_rfc3339(value: &str) {

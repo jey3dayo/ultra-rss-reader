@@ -1,0 +1,1 @@
+export const MAX_RETAINED_ARTICLE_IDS = 10000;

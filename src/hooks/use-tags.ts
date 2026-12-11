@@ -26,7 +26,7 @@ import {
   normalizeQueryAccountId,
   queryKeys,
 } from "@/lib/query/query-invalidation";
-import { TAGS_QUERY_KEY } from "@/lib/query/query-keys";
+import { isArticleSearchQueryKeyInScope, TAGS_QUERY_KEY } from "@/lib/query/query-keys";
 import type { ReaderFilter } from "@/lib/reader/reader-query";
 import { requireEnabledQueryValue } from "@/lib/require-enabled-query-value";
 import { useUiStore } from "@/stores/ui-store";
@@ -187,6 +187,15 @@ function invalidateTagQueries(qc: QueryClient) {
   invalidateTagQueryKeys(qc, resolveTagMutationInvalidationQueryKeys("metadata"));
 }
 
+function invalidateDeletedTagSearchQueries(qc: QueryClient, tagId: string) {
+  const searchQueryKeys = qc
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.search.root })
+    .map((query) => query.queryKey)
+    .filter((queryKey) => isArticleSearchQueryKeyInScope(queryKey, "tag", tagId));
+  invalidateQueryKeysLogOnly(qc, searchQueryKeys, { actionOwner: "tag-mutation" });
+}
+
 export const useRenameTag = createMutation(
   ({ tagId, name, color }: RenameTagMutationInput) => renameTag(tagId, name, color),
   (qc, args, tag) => {
@@ -216,6 +225,7 @@ export const useDeleteTag = createMutation(
   ({ tagId }: DeleteTagMutationInput) => deleteTag(tagId),
   (qc, args) => {
     invalidateTagQueries(qc);
+    invalidateDeletedTagSearchQueries(qc, args.tagId);
     useUiStore.getState().handleTagDeleted(args.tagId);
   },
 );

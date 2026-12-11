@@ -211,39 +211,25 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
         query: &str,
         pagination: &Pagination,
     ) -> DomainResult<Vec<ArticleListItem>> {
-        let Some(fts_query) = build_fts_query(query) else {
-            return Ok(Vec::new());
-        };
-        let select_cols_prefixed = Self::select_cols_prefixed(ARTICLE_LIST_SELECT_COLS, "a");
-        let mute_clause = search_mute_clause();
-        let search_sql = build_search_list_fts_sql(&select_cols_prefixed, &mute_clause);
-        let mut stmt = self.conn.prepare(&search_sql)?;
-        let articles = stmt
-            .query_map(
-                params![
-                    account_id.0,
-                    fts_query,
-                    pagination.limit as i64,
-                    pagination.offset as i64
-                ],
-                row_to_article_list_item,
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-        if !articles.is_empty() {
-            return Ok(articles);
-        }
-        if pagination.offset > 0
-            && search_fts_has_any(self.conn, account_id, &fts_query, &mute_clause)?
-        {
-            return Ok(Vec::new());
-        }
+        self.search_list_scoped(account_id, query, pagination, None)
+    }
+}
 
-        self.search_like(
+impl SqliteArticleRepository<'_> {
+    pub fn search_list_scoped(
+        &self,
+        account_id: &AccountId,
+        query: &str,
+        pagination: &Pagination,
+        scope: Option<&ArticleSearchScope>,
+    ) -> DomainResult<Vec<ArticleListItem>> {
+        let select_cols_prefixed = Self::select_cols_prefixed(ARTICLE_LIST_SELECT_COLS, "a");
+        self.search_with_scope(
             account_id,
             query,
             pagination,
+            scope,
             &select_cols_prefixed,
-            &mute_clause,
             row_to_article_list_item,
         )
     }

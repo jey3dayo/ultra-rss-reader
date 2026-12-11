@@ -23,9 +23,12 @@ export {
 } from "./browser-webview";
 export {
   type ArticleListMode,
+  type ArticleSearchMode,
+  type ArticleSearchScope,
   addAccountArgs,
   addLocalFeedArgs,
   addToReadingListArgs,
+  articleSearchScopeSchema,
   browserWebviewBoundsArgs,
   CloudflareAccessMetadataSchema,
   type CloudflareAccessUpdate,

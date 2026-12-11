@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { updateFeedFolder } from "@/api/tauri-commands";
-import { invalidateFeedRootQueries, queryKeys } from "@/lib/query/query-invalidation";
+import { invalidateFeedRootQueries, invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
+import { isArticleSearchQueryKeyInScope } from "@/lib/query/query-keys";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -43,6 +44,12 @@ export function useUpdateFeedFolder({ notifyOnError = true }: UseUpdateFeedFolde
     },
     onSuccess: () => {
       invalidateFeedRootQueries(qc, "feed-folder-move");
+      const scopedSearchKeys = qc
+        .getQueryCache()
+        .findAll({ queryKey: queryKeys.search.root })
+        .map((query) => query.queryKey)
+        .filter((queryKey) => isArticleSearchQueryKeyInScope(queryKey, "folder"));
+      invalidateQueryKeysLogOnly(qc, scopedSearchKeys, { actionOwner: "feed-folder-move" });
     },
     onError: (error, variables, context) => {
       for (const [queryKey, previousFeeds] of context?.previousFeedsQueries ?? []) {

@@ -27,6 +27,7 @@ fn sqlite_article_module_source() -> String {
         include_str!("../sqlite_article/diagnostics.rs"),
         include_str!("../sqlite_article/list.rs"),
         include_str!("../sqlite_article/read.rs"),
+        include_str!("../sqlite_article/search.rs"),
         include_str!("../sqlite_article/history.rs"),
         include_str!("../sqlite_article/maintenance.rs"),
         include_str!("../sqlite_article/mutation.rs"),
@@ -40,6 +41,7 @@ fn sqlite_article_module_source() -> String {
         include_str!("../sqlite_article/tests/maintenance.rs"),
         include_str!("../sqlite_article/tests/remote_state.rs"),
         include_str!("../sqlite_article/tests/search.rs"),
+        include_str!("../sqlite_article/tests/search_scope.rs"),
         include_str!("../sqlite_article/tests/orphaned.rs"),
     ]
     .join("\n")

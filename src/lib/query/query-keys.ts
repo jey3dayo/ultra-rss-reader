@@ -1,5 +1,6 @@
 // Query key roots, scoped key factories, and query-key inspection helpers.
 import type { QueryKey } from "@tanstack/react-query";
+import type { ArticleSearchScope } from "@/api/schemas";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
 import type { ReaderFilter } from "@/lib/reader/reader-query";
 
@@ -16,6 +17,14 @@ export function getQueryKeyRootName(queryKey: QueryKey): string | null {
 
 export function getQueryKeyScopeValue(queryKey: QueryKey, scopeIndex: number): unknown {
   return queryKey[scopeIndex + 2];
+}
+
+export function isArticleSearchQueryKeyInScope(
+  queryKey: QueryKey,
+  kind: ArticleSearchScope["kind"],
+  id?: string,
+): boolean {
+  return queryKey[4] === "scope" && queryKey[5] === kind && (id === undefined || queryKey[6] === id.trim());
 }
 
 export const QUERY_KEY_ROOTS = {
@@ -111,8 +120,26 @@ export const queryKeys = {
   },
   search: {
     root: QUERY_KEY_ROOTS.search,
-    byAccountAndQuery: (accountId: string | null, query: string) =>
-      [...QUERY_KEY_ROOTS.search, normalizeQueryAccountId(accountId), query] as const,
+    byAccountAndQuery: (accountId: string | null, query: string, scope?: ArticleSearchScope | null) => {
+      const normalizedAccountId = normalizeQueryAccountId(accountId);
+      if (scope === undefined) {
+        return [...QUERY_KEY_ROOTS.search, normalizedAccountId, query] as const;
+      }
+      if (scope === null) {
+        return [...QUERY_KEY_ROOTS.search, normalizedAccountId, query, "disabled"] as const;
+      }
+
+      const scopeId = scope.kind === "account" ? null : scope.id.trim();
+      return [
+        ...QUERY_KEY_ROOTS.search,
+        normalizedAccountId,
+        query,
+        "scope",
+        scope.kind,
+        scopeId,
+        scope.mode ?? "all",
+      ] as const;
+    },
   },
   feedIntegrityReport: {
     root: QUERY_KEY_ROOTS.feedIntegrityReport,

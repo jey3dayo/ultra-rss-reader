@@ -40,7 +40,6 @@ export function resolveFeedLandingArticleResult(params: {
     articles: params.articles,
     searchResults: undefined,
     feedId: null,
-    tagId: null,
     viewMode: params.viewMode ?? "unread",
     sourceFilter: null,
     showSearch: false,

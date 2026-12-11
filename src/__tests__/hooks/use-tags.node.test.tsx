@@ -549,6 +549,29 @@ describe("article tag mutations", () => {
     });
   });
 
+  it("invalidates only the deleted tag's scoped search cache", async () => {
+    const deletedTagSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "tag",
+      id: "tag-1",
+    });
+    const otherTagSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news", {
+      kind: "tag",
+      id: "tag-2",
+    });
+    const paletteSearchKey = queryKeys.search.byAccountAndQuery("acc-1", "news");
+    for (const queryKey of [deletedTagSearchKey, otherTagSearchKey, paletteSearchKey]) {
+      queryClient.setQueryData(queryKey, ["cached"]);
+    }
+    vi.spyOn(tauriCommands, "deleteTag").mockResolvedValue(Result.succeed(null));
+
+    const { result } = renderHook(() => useDeleteTag(), { wrapper });
+    await result.current.mutateAsync({ tagId: "tag-1" });
+
+    expect(queryClient.getQueryState(deletedTagSearchKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(otherTagSearchKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(paletteSearchKey)?.isInvalidated).toBe(false);
+  });
+
   it("falls back to all after deleting the currently selected tag", async () => {
     vi.spyOn(tauriCommands, "deleteTag").mockResolvedValue(Result.succeed(null));
     useUiStore.getState().selectTag("tag-1");
