@@ -131,7 +131,7 @@
     "heading": "ミュート",
     "add_heading": "キーワードを追加",
     "summary": "一致する記事を一覧・タグ・検索結果から非表示にします。",
-    "note": "保存したキーワードは、記事一覧、タグ一覧、検索結果からすぐ除外されます。",
+    "note": "保存したキーワードに一致する記事は、記事一覧・タグ一覧・検索結果からすぐ除外されます。",
     "keyword": "キーワード",
     "keyword_hint": "3文字以上",
     "keyword_info_aria_label": "キーワードのルールを表示",
@@ -312,7 +312,7 @@
     "local_sync_enabled_saved_off": "自動同期を無効にしました",
     "local_sync_export_success": "{{count}} 件の同期操作を書き出しました",
     "local_sync_import_success": "{{count}} 件の同期操作を適用しました",
-    "local_sync_import_blocked": "ローカル同期を一時停止しました: 却下 {{rejected}} 件、競合 {{conflicted}} 件",
+    "local_sync_import_blocked": "ローカル同期を一時停止しました: 却下ファイル {{rejected}} 件、競合ファイル {{conflicted}} 件",
     "delete_account": "アカウントを削除",
     "confirm_delete": "「{{name}}」を削除しますか？元に戻せません。関連するフィード、ローカル記事、アカウント設定も削除されます。",
     "delete_account_accessible_label": "アカウント「{{name}}」を削除します。元に戻せません。",
@@ -379,7 +379,7 @@
       "auth": "認証エラー: {{message}}",
       "validation": "同期の入力内容が無効です: {{message}}",
       "keychain": "認証情報ストレージエラー: {{message}}",
-      "keychain_needs_auth": "認証情報へのアクセスが未許可のため、自動同期を停止しています。「接続確認」を実行して macOS の確認を許可すると、この起動中（最大8時間）は自動同期が再開します。",
+      "keychain_needs_auth": "認証情報へのアクセスが未許可のため、自動同期を停止しています。「接続確認」を実行して macOS の確認を許可すると、アプリを起動している間（最大8時間）は自動同期が再開します。",
       "migration": "データベースの移行エラー: {{message}}"
     },
     "sync_failed": "同期に失敗しました: {{message}}",
@@ -403,7 +403,7 @@
     "coming_soon": "準備中",
     "back_to_services": "サービス選択に戻る",
     "credential_store_help": {
-      "keychain": "認証情報はキーチェーンに保存されます。接続確認や保存時にアクセス許可を求めることがあり、許可後は起動中（最大8時間）利用できます。自動同期では許可画面を開きません。",
+      "keychain": "認証情報はキーチェーンに保存されます。接続確認や保存時にアクセス許可を求めることがあり、許可後はアプリを起動している間（最大8時間）利用できます。自動同期では許可画面を開きません。",
       "credential_manager": "認証情報は Windows の資格情報マネージャーに保存します。",
       "local_file": "認証情報はこの端末のローカルファイルに保存します。OS の保管庫は使わないため、アクセス許可は求めません。",
       "os_store": "認証情報は OS の資格情報ストアに保存します。"

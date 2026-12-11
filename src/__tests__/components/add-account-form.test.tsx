@@ -28,7 +28,7 @@ vi.mock("react-i18next", () => {
       "account.category_local": "Local",
       "account.category_self_hosted": "Self-Hosted",
       "account.local_feeds": "Local Feeds",
-      "account.local_desc": "On My Mac",
+      "account.local_desc": "On this device",
       "account.freshrss": "FreshRSS",
       "account.freshrss_desc": "freshrss.org",
       "account.coming_soon": "Coming soon",
