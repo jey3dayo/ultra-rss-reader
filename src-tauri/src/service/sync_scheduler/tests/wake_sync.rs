@@ -169,6 +169,7 @@ async fn wake_sync_runs_eligible_accounts_sequentially_and_maintains_scheduler_s
             },
         ]
     );
+    assert!(state.automatic_sync_enabled.load(Ordering::SeqCst));
 
     {
         let schedules = state.sync_schedules.0.lock().await;

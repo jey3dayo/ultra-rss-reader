@@ -1,7 +1,9 @@
 use std::future::Future;
 
 use crate::commands::dto::WakeSyncAccountResult;
-use crate::commands::sync_commands::{emit_sync_event_log_only, ProviderSyncOutcome};
+use crate::commands::sync_commands::{
+    emit_sync_event_log_only, enable_automatic_sync, ProviderSyncOutcome,
+};
 use crate::commands::AppState;
 
 use super::backoff::active_retry_at;
@@ -53,6 +55,9 @@ where
     });
     let batch =
         run_wake_accounts(state, &mut schedules, account_ids, reporter.as_ref(), sync).await?;
+    if batch.any_synced {
+        enable_automatic_sync(&state.automatic_sync_enabled, &state.automatic_sync_notify);
+    }
     let clean = batch.all_succeeded
         && batch.warnings.is_empty()
         && results
