@@ -14,7 +14,8 @@ paths:
   - "package.json"
   - "scripts/release/bump-version.ts"
   - "scripts/release/validate-release-config.ts"
-  - ".codex/skills/release/scripts/release_checks.py"
+  - ".codex/skills/release/**"
+  - ".claude/commands/release.md"
 ---
 
 # リリースワークフロー
@@ -87,7 +88,7 @@ paths:
 
 以下は Local CLI 経路。Actions は Phase 1–3 を version PR → exact-main CI → Start Release に置き換え、Phase 4 に合流する。
 
-1. Phase 1: Pre-checks + Version Choice — ブランチ、ワークツリー、`origin/main` との一致、現在バージョン、bump 種別を確認
+1. Phase 1: Pre-checks + Version Choice — ブランチ、ワークツリー、`origin/main` との一致、`mise run check` 成功と整形後の clean tree 再確認、現在バージョン、bump 種別を確認
 2. Phase 2: Changes + Release Notes — 5 つの version owner、`CHANGELOG.md`、リリースノート、該当する `todo.txt` を更新
 3. Phase 3: Commit + Tag + Push — release commit、annotated tag、preflight、atomic push、draft Release ノート反映と workflow trigger の確認
 4. Phase 4: Build Wait + Publish — 対応する `release.yml` run の成功とアーティファクトを検証して draft を解除

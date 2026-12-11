@@ -75,6 +75,8 @@ Omit empty categories. Keep GitHub Release headings emoji-prefixed. Keep `CHANGE
 
 Write release notes and `CHANGELOG.md` entries in concise Japanese by default, grounded in the actual commit history. Summarize user-visible impact rather than mechanically translating commit subjects. Do not invent changes that are not present in the commits.
 
+Check for a SQLite schema bump with `git diff <prev_tag>..HEAD -- src-tauri/src/infra/db/migration/mod.rs`. When `LATEST_VERSION` changed, the release notes and `CHANGELOG.md` entry must state that downgrading to an older version after updating is blocked.
+
 ## Update CHANGELOG And TODO
 
 Update `CHANGELOG.md` so the top release area looks like this:
