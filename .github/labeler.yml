@@ -1,5 +1,5 @@
 # Source of truth: this file owns area and release-category labels derived from paths or branch prefixes.
-# PR Insights applies risk/*, size/*, auto/*, and category/* labels at runtime.
+# PR Insights applies risk/* and size/* labels at runtime; category/* labels are owned by this file.
 frontend:
   - changed-files:
       - any-glob-to-any-file:
@@ -47,6 +47,7 @@ maintenance-family:
       - any-glob-to-any-file:
           - "scripts/**"
           - "mise.toml"
+          - "mise/**"
 
 dependencies:
   - changed-files:

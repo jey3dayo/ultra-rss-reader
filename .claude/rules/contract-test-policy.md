@@ -8,6 +8,8 @@ paths:
 
 # Contract Test Policy
 
+Flaky-test quarantine and retirement policy: [docs/flaky-test-quarantine-policy.md](../../docs/flaky-test-quarantine-policy.md).
+
 Contract tests should capture durable boundaries: runtime inputs, DTO shapes, pure helper invariants, command arguments, query keys, and cross-feature behavior that would be expensive to rediscover in UI tests.
 
 ## Rules

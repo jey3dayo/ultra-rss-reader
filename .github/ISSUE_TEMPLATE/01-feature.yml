@@ -18,7 +18,7 @@ body:
       label: Summary
       description: 何を追加したいかを 2-4 行で簡潔に書いてください
       placeholder: |
-        Feedly のアカウント登録と同期対応を追加する。
+        購読一覧に未読数で絞り込むフィルタを追加する。
     validations:
       required: true
   - type: textarea

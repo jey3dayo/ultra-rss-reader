@@ -1,5 +1,5 @@
 ["quality:toolchain"]
-description = "Check Node/mise and pnpm/corepack toolchain version contract"
+description = "Check Node/pnpm version contract between package.json and mise.toml"
 run = "node ./scripts/check-toolchain-contract.ts"
 
 ["quality:markdownlint-contract"]

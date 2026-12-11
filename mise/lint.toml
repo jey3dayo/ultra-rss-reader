@@ -56,7 +56,7 @@ description = "Action refs must be version tags covered by actions.lock (bare SH
 run = "node scripts/check-workflow-pins.mjs"
 
 ["audit:deps"]
-description = "CI-enforced dependency audit (prod paths); dev-path advisories are triaged manually — see policy doc"
+description = "CI-enforced dependency audit (prod paths); dev-path advisories are triaged manually — see .claude/rules/code-policy.md"
 run = "pnpm audit --prod --audit-level high"
 run_windows = "pnpm.exe audit --prod --audit-level high"
 

@@ -37,6 +37,8 @@ Do not duplicate the same fact across documents; update the owning source and ke
 | Build, verification commands, and tool versions | [mise.toml](mise.toml), `mise/*.toml`, and [package.json](package.json) | mise tasks, package scripts, package manager version, engines, and toolchain contract |
 | Active work tracking | [todo.txt](todo.txt) and GitHub Issues | Lightweight one-line tasks in `todo.txt` (tuxedo); rich context, decisions, and discussion in GitHub Issues linked via `note:<issue URL>` |
 | Completed user-visible changes | [CHANGELOG.md](CHANGELOG.md) | Completed user-visible changes and release readiness notes |
+| User-facing privacy policy | [PRIVACY.md](PRIVACY.md) | Privacy claims, credential storage modes, and data-handling disclosure |
+| Official site sources and assets | [site/README.md](site/README.md) | Site copy, screenshot/icon source-of-truth, and copy-sync constraints |
 | Generated artifacts | `dist/` and `src-tauri/gen/schemas/` | Not source of truth; rebuild from owning source as needed. Tauri capability schemas are ignored generated output and are not tracked |
 
 Keep UI display messages, AI/dev prompt text, storage keys, protocol/action markers, and compatibility regex separate.
@@ -111,7 +113,7 @@ and compatibility regex next to the parser or schema that owns the fallback.
 
 - macOS is the primary day-to-day development environment. Treat Windows as authoritative for native Windows runtime/build checks, and use `mise run check:wsl` when static-analysis stability is more important than exercising Windows shims.
 - Browser-only UI checks: policy in `.claude/rules/ui-browser-prep.md`; cloud/Playwright execution steps in [CONTRIBUTING.md](CONTRIBUTING.md#cloud-ui-verification).
-- Native desktop checks start from `mise run app:dev`; avoid duplicate app instances and operate the development app.
+- Native desktop checks start from `mise run app:dev`; avoid duplicate app instances and operate the development app. Runbook: [docs/native-dev-verification.md](docs/native-dev-verification.md).
 - For native Tauri inspection, prefer `tauri-mcp-server` for DOM/computed-style/webview interaction and Computer Use for visible window state.
 - Use `tauri-webview-geometry` for child webview sizing or pixel-ratio issues. Save native-window screenshots under `tmp/screenshots/`.
 - Every deployed skill copy is APM-managed: the sources of truth are `apm.yml` (external dependencies) and `.apm/skills/` (local skills), so never edit deployed copies directly.
