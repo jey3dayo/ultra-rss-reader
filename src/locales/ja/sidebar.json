@@ -23,7 +23,7 @@
   "account_settings": "アカウント設定",
   "open_subscriptions_index": "購読一覧を開く",
   "account_connection_attention": "{{account}}: クリックして同期を再開",
-  "account_connection_check_prompt": "安全のため定期的に確認しています。キーチェーンの確認画面が出たら許可してください",
+  "account_connection_check_prompt": "安全のための確認で同期を一時停止中です。キーチェーンの確認画面が出たら許可してください",
   "account_connection_checking": "接続を確認しています…",
   "account_connection_check_failed": "「{{account}}」の接続確認に失敗しました: {{message}}",
   "account_connection_check_failed_reason": "「{{account}}」の接続確認に失敗しました。{{reason}}",
