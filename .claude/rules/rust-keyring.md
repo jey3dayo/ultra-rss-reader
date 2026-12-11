@@ -44,11 +44,12 @@ if account.kind == ProviderKind::FreshRss {
 // その後 DB に保存
 repo.save(&account)?;
 
-// アカウント削除: keyring をクリーンアップ
+// アカウント削除: DB を先に削除し、その後 keyring をクリーンアップ
+// （keyring 削除の失敗で削除済みアカウントを復活させない）
+repo.delete(&AccountId(account_id))?;
 if let Err(e) = keyring_store::delete_password(&account_id) {
     warn!("Failed to clean up keyring for account {account_id}: {e}");
 }
-repo.delete(&AccountId(account_id))?;
 ```
 
 ### 不正

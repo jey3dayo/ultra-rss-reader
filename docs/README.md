@@ -24,6 +24,7 @@ For the product overview, start with [README.md](../README.md); for architecture
 - [../llms.txt](../llms.txt): compressed LLM-oriented map of sources, constraints, and main code areas
 - [../todo.txt](../todo.txt): active and upcoming work as one-line tuxedo tasks; rich context lives in linked GitHub Issues
 - [../CHANGELOG.md](../CHANGELOG.md): completed user-visible changes
+- [../site/README.md](../site/README.md): official site sources, screenshot/icon source-of-truth, and copy-sync constraints
 
 ## Operational Docs & Runbooks
 

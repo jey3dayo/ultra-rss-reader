@@ -88,7 +88,7 @@ Practical guidance:
 ```bash
 mise run check        # fast format + lint + Knip + Rust + CI planner + node Vitest  (day-to-day local dev loop)
 mise run check:wsl    # WSL-backed static-analysis gate  (Windows delegates to WSL_REPO_DIR)
-mise run ci           # unit-first format + lint + test + build  (full CI gate)
+mise run ci           # format:check + test:unit:ci + test:change-plan + lint + test:rust + build  (full CI gate)
 mise run format       # Biome + cargo fmt + taplo + markdownlint (--fix)
 mise run lint         # tsc --noEmit + Biome + Clippy (-D warnings) + markdownlint + yamllint + jactionlint + ShellCheck + workflow pins
 mise run test         # Vitest + cargo nextest
@@ -100,6 +100,11 @@ mise run build:storybook    # Storybook static build check
 mise run test:storybook:a11y # axe against the prebuilt static Storybook
 mise run test:all     # Rust + Vitest + Playwright (including Storybook smoke)
 mise run test:live    # FreshRSS integration tests (requires .env credentials)
+mise run quality:knip # Knip unused-export gate
+mise run quality:react-doctor:diff # React Doctor diff gate (frontend changes)
+mise run quality:react-doctor:full # React Doctor full scan (manual)
+mise run deps:outdated # outdated dependency report
+mise run deps:update  # dependency updates
 mise run report:jev   # jev-lint LLM review of the diff against origin/main (needs TYPESAFE_API_KEY; advisory, not a gate)
 mise run app:dev      # Launch the native app in repository dev mode
 mise run app:dev:native-keyring     # Launch the native app in dev mode with the OS keyring backend
@@ -223,6 +228,8 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, 
 | Path                              | Responsibility                                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `api/tauri-commands.ts`           | All `invoke()` calls wrapped in `safeInvoke` returning `Result<T, AppError>`                                       |
+| `api/tauri-commands/`             | Per-domain Tauri command wrappers behind `api/tauri-commands.ts`                                                   |
+| `api/schemas/`                    | IPC DTO schemas for Tauri command inputs/outputs                                                                   |
 | `design-system/`                  | Public UI barrel (`index.ts`); app, feature, Storybook, and test code import shared UI as `@/design-system`        |
 | `schemas/`                        | Frontend-owned runtime schemas and schema parse helpers for config, storage, and preferences                       |
 | `constants/`                      | Cross-feature literal values, storage keys, layout constants, and motion tokens                                    |
@@ -263,7 +270,11 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, 
 | `dev/mock-data.ts`                | Deterministic sample data for browser/dev-only mocks                                                               |
 | `locales/`                        | i18next resources; Japanese product copy lives under `locales/ja/`                                                 |
 | `../tests/helpers/`               | Shared test-only helpers: fixtures, Tauri mock setup, test-only mock call contracts, wrappers, and story renderers |
+| `components/app-shell/`           | App shell layout, sidebar, and window chrome components                                                            |
+| `components/debug/`               | Debug HUD components                                                                                               |
+| `components/storybook/`           | Storybook-only shared story helpers/components                                                                     |
 | `styles/global.css`               | Tailwind CSS v4 with design tokens                                                                                 |
+| `styles/motion.css`               | Motion tokens and transition/animation rules split out of `global.css`                                             |
 
 ## Coding Conventions
 

@@ -52,7 +52,7 @@ includes = [
 # ========================================
 
 [tasks.format]
-description = "Format all (TS + Rust + TOML)"
+description = "Format all (TS + Rust + TOML + Markdown)"
 depends = ["format:biome", "format:rust", "format:toml", "format:md"]
 
 # ========================================
@@ -84,10 +84,6 @@ depends = [
   "lint:actions-shell",
   "lint:workflow-pins",
 ]
-
-# ========================================
-# ローカル品質ゲート / レポート
-# ========================================
 
 # ========================================
 # テスト
