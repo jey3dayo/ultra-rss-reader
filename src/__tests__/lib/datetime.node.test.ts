@@ -18,6 +18,7 @@ import {
   parseDateInput,
   parseDateInputResult,
   resolveDateTimeLocale,
+  resolveDateTimeZone,
 } from "@/lib/datetime";
 
 describe("datetime helpers", () => {
@@ -124,6 +125,16 @@ describe("datetime helpers", () => {
     });
     try {
       expect(getLocalTimeZone()).toBeUndefined();
+    } finally {
+      dateTimeFormat.mockRestore();
+    }
+  });
+
+  it("falls back to local formatting for the unknown time zone even if Intl accepts it", () => {
+    const utcFormatter = Intl.DateTimeFormat(undefined, { timeZone: "UTC" });
+    const dateTimeFormat = vi.spyOn(Intl, "DateTimeFormat").mockReturnValue(utcFormatter);
+    try {
+      expect(resolveDateTimeZone("Etc/Unknown")).toBeUndefined();
     } finally {
       dateTimeFormat.mockRestore();
     }

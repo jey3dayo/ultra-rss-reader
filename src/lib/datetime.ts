@@ -76,6 +76,19 @@ export function getLocalTimeZone(): string | undefined {
   }
 }
 
+export function resolveDateTimeZone(timeZone: string | undefined): string | undefined {
+  if (!timeZone || timeZone.toLowerCase() === "etc/unknown") {
+    return undefined;
+  }
+
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone });
+    return timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 export function addLocalDays(date: Date, amount: number): Date {
   return addDays(date, amount);
 }

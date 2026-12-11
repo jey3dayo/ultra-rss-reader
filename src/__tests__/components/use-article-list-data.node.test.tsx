@@ -132,6 +132,39 @@ describe("useArticleListData", () => {
     }
   });
 
+  it.each(["Etc/Unknown", "not-a-time-zone", ""])(
+    "uses the local calendar when the reported time zone is %j",
+    (timeZone) => {
+      vi.stubEnv("TZ", "America/Phoenix");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-11-02T18:00:00Z"));
+        const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+        vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+          this: Intl.DateTimeFormat,
+        ) {
+          return { ...resolvedOptions.call(this), timeZone };
+        });
+        const params = buildArticleListDataParams(
+          buildArticleListDataSourcePlan({ accountId: "acc-1", filter: "all" }),
+        );
+        const articles = [{ ...sampleArticles[0], published_at: "2026-11-01T06:30:00Z" }];
+        const initialProps = { ...params, source: { ...params.source, articles }, groupBy: "date" };
+        const { result } = renderHook(useArticleListData, { initialProps });
+
+        const october31 = new Date(2026, 9, 31, 12).toLocaleDateString(undefined, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+        expect(result.current.groupedArticles).toEqual({ [october31]: articles });
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it("keeps filtered article memo stable when an equivalent sourcePlan object is recreated", () => {
     const firstPlan = buildArticleListDataSourcePlan({
       accountId: "acc-1",

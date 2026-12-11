@@ -8,6 +8,7 @@ import {
   getLocalTimeZone,
   getStartOfLocalDay,
   parseDateInput,
+  resolveDateTimeZone,
 } from "@/lib/datetime";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 
@@ -103,12 +104,13 @@ export function groupArticles(params: GroupArticlesParams): Record<string, Artic
 
   const today = dateGroupingDay === undefined ? getStartOfLocalDay(getCurrentDate()) : new Date(dateGroupingDay);
   const yesterday = addLocalDays(today, -1);
+  const formattingTimeZone = resolveDateTimeZone(timeZone);
   const groups: Record<string, ArticleDto[]> = {};
   for (const article of articles) {
     const group =
       groupBy === "feed"
         ? (feedNameMap.get(article.feed_id) ?? "__unknown_feed__")
-        : getDateGroup(article.published_at, today, yesterday, timeZone);
+        : getDateGroup(article.published_at, today, yesterday, formattingTimeZone);
     if (!groups[group]) groups[group] = [];
     groups[group].push(article);
   }
