@@ -68,6 +68,14 @@ export function getStartOfLocalDay(date: Date): Date {
   return startOfDay(date);
 }
 
+export function getLocalTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 export function addLocalDays(date: Date, amount: number): Date {
   return addDays(date, amount);
 }
@@ -150,13 +158,14 @@ export function formatShortDateTime(value: DateInput, locale?: string): string |
   });
 }
 
-export function formatLongDate(value: DateInput, locale?: string): string | null {
+export function formatLongDate(value: DateInput, locale?: string, timeZone?: string): string | null {
   const date = parseDateInput(value);
   if (date === null) {
     return null;
   }
 
   return date.toLocaleDateString(resolveDateTimeLocale(locale), {
+    timeZone,
     year: "numeric",
     month: "long",
     day: "numeric",

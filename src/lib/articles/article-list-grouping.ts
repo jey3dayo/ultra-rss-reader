@@ -5,6 +5,7 @@ import {
   formatLocalHourMinute,
   formatLongDate,
   getCurrentDate,
+  getLocalTimeZone,
   getStartOfLocalDay,
   parseDateInput,
 } from "@/lib/datetime";
@@ -15,6 +16,7 @@ export type GroupArticlesParams = {
   groupBy: string;
   feedNameMap: Map<string, string>;
   dateGroupingDay?: number | undefined;
+  timeZone?: string | undefined;
 };
 
 export type ArticleGroupLabelToken = "today" | "yesterday" | "unknown_feed" | null;
@@ -39,7 +41,7 @@ export type BuildArticleGroupItemsParams = {
   recentlyReadIds: ReadonlySet<string>;
 };
 
-function getDateGroup(dateStr: string, today: Date, yesterday: Date): string {
+function getDateGroup(dateStr: string, today: Date, yesterday: Date, timeZone: string | undefined): string {
   const date = parseDateInput(dateStr);
   if (date === null) {
     return formatArticleDateGroupInvalidFallback(dateStr);
@@ -49,7 +51,7 @@ function getDateGroup(dateStr: string, today: Date, yesterday: Date): string {
 
   if (compareDateInputsAsc(articleDate, today) >= 0) return "TODAY";
   if (compareDateInputsAsc(articleDate, yesterday) >= 0) return "YESTERDAY";
-  return formatLongDate(date) ?? dateStr;
+  return formatLongDate(date, undefined, timeZone) ?? dateStr;
 }
 
 export function formatArticleTime(dateStr: string): string {
@@ -82,8 +84,18 @@ export function canMarkArticleListSelectionRead(selection: ArticleListMarkAllRea
   return selection.type === "feed" || selection.type === "folder";
 }
 
+export function resolveArticleListDateGrouping(groupBy: string) {
+  if (groupBy === "feed" || groupBy === "none") {
+    return { dateGroupingDay: undefined, timeZone: undefined };
+  }
+  return {
+    dateGroupingDay: getStartOfLocalDay(getCurrentDate()).getTime(),
+    timeZone: getLocalTimeZone(),
+  };
+}
+
 export function groupArticles(params: GroupArticlesParams): Record<string, ArticleDto[]> {
-  const { articles, groupBy, feedNameMap, dateGroupingDay } = params;
+  const { articles, groupBy, feedNameMap, dateGroupingDay, timeZone } = params;
 
   if (groupBy === "none") {
     return { "": articles };
@@ -96,7 +108,7 @@ export function groupArticles(params: GroupArticlesParams): Record<string, Artic
     const group =
       groupBy === "feed"
         ? (feedNameMap.get(article.feed_id) ?? "__unknown_feed__")
-        : getDateGroup(article.published_at, today, yesterday);
+        : getDateGroup(article.published_at, today, yesterday, timeZone);
     if (!groups[group]) groups[group] = [];
     groups[group].push(article);
   }

@@ -2,13 +2,18 @@ import { renderHook } from "@testing-library/react";
 import { buildArticleListDataParams, buildArticleListDataSourcePlan } from "@tests/helpers/article-list-data-params";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UseArticleListDataParams } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
+import * as articleList from "@/lib/articles/article-list";
 import { getRetainedArticleIdsAfterSelectingArticle } from "@/lib/articles/article-retention";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 
 setupBrowserTestDom();
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("useArticleListData", () => {
   it.each(["all", "unread", "starred"] as const)(
@@ -21,8 +26,14 @@ describe("useArticleListData", () => {
       const params = buildArticleListDataParams(sourcePlan);
       const articles = sampleArticles.map((article) => ({ ...article, is_read: false, is_starred: true }));
       const initialProps = { ...params, source: { ...params.source, articles }, groupBy: "date" };
+      const selectVisibleArticles = vi.spyOn(articleList, "selectVisibleArticles");
+      const groupArticles = vi.spyOn(articleList, "groupArticles");
       const { result, rerender } = renderHook(useArticleListData, { initialProps });
       const { filteredArticles, groupedArticles } = result.current;
+      expect(selectVisibleArticles).toHaveBeenCalled();
+      expect(groupArticles).toHaveBeenCalled();
+      selectVisibleArticles.mockClear();
+      groupArticles.mockClear();
 
       rerender({
         ...initialProps,
@@ -36,6 +47,8 @@ describe("useArticleListData", () => {
 
       expect(result.current.filteredArticles).toBe(filteredArticles);
       expect(result.current.groupedArticles).toBe(groupedArticles);
+      expect(selectVisibleArticles).not.toHaveBeenCalled();
+      expect(groupArticles).not.toHaveBeenCalled();
     },
   );
 
@@ -90,6 +103,32 @@ describe("useArticleListData", () => {
       expect(result.current.groupedArticles).toEqual({ YESTERDAY: articles });
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("updates date groups after a time zone change with the same local midnight timestamp", () => {
+    vi.stubEnv("TZ", "America/Denver");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-02T18:00:00Z"));
+      const params = buildArticleListDataParams(buildArticleListDataSourcePlan({ accountId: "acc-1", filter: "all" }));
+      const articles = [{ ...sampleArticles[0], published_at: "2026-11-01T06:30:00Z" }];
+      const initialProps = { ...params, source: { ...params.source, articles }, groupBy: "date" };
+      const { result, rerender } = renderHook(useArticleListData, { initialProps });
+      expect(result.current.groupedArticles).toEqual({ YESTERDAY: articles });
+
+      vi.stubEnv("TZ", "America/Phoenix");
+      rerender({ ...initialProps, selectedArticleId: "art-1" });
+
+      const october31 = new Date(2026, 9, 31, 12).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+      expect(result.current.groupedArticles).toEqual({ [october31]: articles });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
     }
   });
 

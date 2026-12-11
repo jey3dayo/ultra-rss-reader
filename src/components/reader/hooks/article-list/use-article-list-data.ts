@@ -6,10 +6,10 @@ import {
   buildFolderFeedIdSet,
   collectArticleIdsRequiringRetention,
   groupArticles,
+  resolveArticleListDateGrouping,
   resolveEffectiveRetainedArticleIds,
   selectVisibleArticles,
 } from "@/lib/articles/article-list";
-import { getCurrentDate, getStartOfLocalDay } from "@/lib/datetime";
 import type { UseArticleListDataParams, UseArticleListDataResult } from "./article-list-controller.types";
 
 function buildArticleListScope({
@@ -36,6 +36,7 @@ function buildArticleListScope({
 export function buildArticleListData(
   params: UseArticleListDataParams,
   dateGroupingDay?: number,
+  timeZone?: string,
 ): UseArticleListDataResult {
   const {
     source: { feeds },
@@ -63,6 +64,7 @@ export function buildArticleListData(
     groupBy,
     feedNameMap,
     dateGroupingDay,
+    timeZone,
   });
   const selectedFeed = feeds?.find((feed) => feed.id === feedId);
 
@@ -134,8 +136,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
   if (!sameRetainedIds) {
     setVisibleRetainedIds(nextVisibleRetainedIds);
   }
-  const dateGroupingDay =
-    groupBy === "feed" || groupBy === "none" ? undefined : getStartOfLocalDay(getCurrentDate()).getTime();
+  const { dateGroupingDay, timeZone } = resolveArticleListDateGrouping(groupBy);
 
   return useMemo(
     () =>
@@ -151,6 +152,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
           groupBy,
         },
         dateGroupingDay,
+        timeZone,
       ),
     [
       stableSourcePlan,
@@ -163,6 +165,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
       sortUnread,
       groupBy,
       dateGroupingDay,
+      timeZone,
     ],
   );
 }
