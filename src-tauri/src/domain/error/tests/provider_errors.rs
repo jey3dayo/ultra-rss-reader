@@ -18,6 +18,7 @@ fn sqlite_errors_map_to_persistence_and_user_visible_app_errors() {
             assert_eq!(message, "Persistence error: Query returned no rows");
         }
         AppError::Retryable { message }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("sqlite persistence errors must not become retryable: {message}");
@@ -55,6 +56,7 @@ fn provider_boundary_errors_keep_internal_kind_and_user_visible_messages() {
                 assert_eq!(message, expected_message);
             }
             AppError::Retryable { message }
+            | AppError::UserVisibleWithKind { message, .. }
             | AppError::RetryableWithMetadata { message, .. }
             | AppError::CredentialStore { message, .. } => {
                 panic!("provider boundary errors must not become retryable: {message}");
@@ -145,7 +147,9 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
                 true,
             ) => assert_eq!(message, expected_message),
             (
-                AppError::UserVisible { message } | AppError::CredentialStore { message, .. },
+                AppError::UserVisible { message }
+                | AppError::UserVisibleWithKind { message, .. }
+                | AppError::CredentialStore { message, .. },
                 false,
             ) => {
                 assert_eq!(message, expected_message)
@@ -157,7 +161,9 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
                 panic!("provider boundary error became unexpectedly retryable: {message}");
             }
             (
-                AppError::UserVisible { message } | AppError::CredentialStore { message, .. },
+                AppError::UserVisible { message }
+                | AppError::UserVisibleWithKind { message, .. }
+                | AppError::CredentialStore { message, .. },
                 true,
             ) => {
                 panic!("provider boundary error stopped being retryable: {message}");

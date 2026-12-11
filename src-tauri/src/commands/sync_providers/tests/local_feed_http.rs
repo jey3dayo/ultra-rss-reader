@@ -239,6 +239,7 @@ async fn sync_local_feed_returns_post_write_integrity_error() {
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("post-write DB failures should not be retryable: {message}");
         }
@@ -310,6 +311,7 @@ async fn sync_local_feed_rolls_back_articles_when_sync_state_save_fails() {
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("sync_state DB failures should not be retryable: {message}");
         }

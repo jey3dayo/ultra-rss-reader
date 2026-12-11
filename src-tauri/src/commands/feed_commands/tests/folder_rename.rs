@@ -114,7 +114,10 @@ async fn rename_folder_rejects_busy_sync_boundary() {
     )
     .await
     .expect_err("rename must not race with sync");
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 

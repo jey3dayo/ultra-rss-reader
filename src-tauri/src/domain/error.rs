@@ -3,9 +3,11 @@ use serde::Serialize;
 use std::time::Duration;
 use thiserror::Error;
 
+mod database;
 mod network_classification;
 mod redaction;
 
+pub use database::DatabaseErrorKind;
 use network_classification::classify_reqwest_network_error;
 #[cfg(test)]
 use network_classification::{
@@ -66,6 +68,11 @@ pub enum DomainError {
     Parse(String),
     #[error("Persistence error: {0}")]
     Persistence(String),
+    #[error("Persistence error: {message}")]
+    DatabasePersistence {
+        kind: DatabaseErrorKind,
+        message: String,
+    },
     #[error("Auth error: {0}")]
     Auth(String),
     #[error("Validation error: {0}")]
@@ -79,6 +86,11 @@ pub enum DomainError {
     },
     #[error("Migration error: {0}")]
     Migration(String),
+    #[error("Migration error: {message}")]
+    DatabaseMigration {
+        kind: DatabaseErrorKind,
+        message: String,
+    },
 }
 
 pub type DomainResult<T> = Result<T, DomainError>;
@@ -242,12 +254,6 @@ fn retry_after_seconds(headers: &HeaderMap) -> Option<u64> {
         .signed_duration_since(now)
         .num_seconds();
     Some((seconds.max(0) as u64).min(PROVIDER_RETRY_AFTER_MAX_SECONDS))
-}
-
-impl From<rusqlite::Error> for DomainError {
-    fn from(e: rusqlite::Error) -> Self {
-        Self::Persistence(e.to_string())
-    }
 }
 
 impl From<reqwest::Error> for DomainError {

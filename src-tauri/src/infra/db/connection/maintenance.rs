@@ -55,10 +55,10 @@ impl DbManager {
         self.replace_with_in_memory_connections()?;
         let backup_result = super::super::backup::create_backup(&db_path, schema_version);
 
-        let (writer, reader) = Self::open_file_connections(&db_path).map_err(|reopen_err| {
-            DomainError::Persistence(format!(
-                "Failed to reopen database connections after backup: {reopen_err}"
-            ))
+        let (writer, reader) = Self::open_file_connections(&db_path).map_err(|error| {
+            error.with_database_persistence_context(
+                "Failed to reopen database connections after backup",
+            )
         })?;
         self.writer = writer;
         self.reader = reader;
@@ -163,10 +163,10 @@ impl DbManager {
         db_path: &Path,
         vacuum_result: DomainResult<()>,
     ) -> DomainResult<DatabaseInfo> {
-        let (writer, reader) = Self::open_file_connections(db_path).map_err(|reopen_err| {
-            DomainError::Persistence(format!(
-                "Failed to reopen database connections after VACUUM: {reopen_err}"
-            ))
+        let (writer, reader) = Self::open_file_connections(db_path).map_err(|error| {
+            error.with_database_persistence_context(
+                "Failed to reopen database connections after VACUUM",
+            )
         })?;
         self.writer = writer;
         self.reader = reader;

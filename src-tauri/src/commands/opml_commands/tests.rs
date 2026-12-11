@@ -106,6 +106,7 @@ fn import_parser_errors_are_user_visible() {
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("OPML parser errors should not be retryable: {message}");
         }
@@ -123,6 +124,7 @@ fn import_parser_rejects_opml_content_over_large_file_limit() {
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("large OPML policy errors should not be retryable: {message}");
         }
@@ -166,6 +168,7 @@ fn import_parser_malformed_xml_error_matches_toast_surface() {
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("OPML malformed XML errors should not be retryable: {message}");
         }
@@ -499,7 +502,7 @@ fn import_opml_command_uses_maintenance_guard_before_db_lock() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == DATABASE_MAINTENANCE_BUSY_ERROR
+        AppError::UserVisibleWithKind { message, .. } if message == DATABASE_MAINTENANCE_BUSY_ERROR
     ));
     assert!(
         syncing.load(AtomicOrdering::SeqCst),

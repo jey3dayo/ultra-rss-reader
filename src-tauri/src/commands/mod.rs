@@ -21,7 +21,7 @@ pub mod updater_commands;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
-use dto::AppError;
+use dto::{AppError, AppErrorKind};
 use tauri::Url;
 
 use crate::browser_webview::BrowserWebviewTracker;
@@ -173,9 +173,14 @@ pub(crate) fn start_database_maintenance(
     syncing
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .map(|_| DatabaseMaintenanceGuard(syncing))
-        .map_err(|_| AppError::UserVisible {
-            message: DATABASE_MAINTENANCE_BUSY_ERROR.to_string(),
-        })
+        .map_err(|_| database_maintenance_busy_error())
+}
+
+pub(crate) fn database_maintenance_busy_error() -> AppError {
+    AppError::UserVisibleWithKind {
+        message: DATABASE_MAINTENANCE_BUSY_ERROR.to_string(),
+        kind: AppErrorKind::DatabaseMaintenanceBusy,
+    }
 }
 
 pub(crate) fn parse_browser_http_url(url: &str) -> Result<Url, AppError> {
@@ -245,8 +250,9 @@ fn redacted_browser_diagnostic_token(token: &str) -> String {
 pub(crate) fn try_lock_db(db: &Mutex<DbManager>) -> Result<MutexGuard<'_, DbManager>, AppError> {
     match db.try_lock() {
         Ok(guard) => Ok(guard),
-        Err(TryLockError::WouldBlock) => Err(AppError::UserVisible {
+        Err(TryLockError::WouldBlock) => Err(AppError::UserVisibleWithKind {
             message: DATABASE_BUSY_ERROR.to_string(),
+            kind: AppErrorKind::DatabaseLocked,
         }),
         Err(TryLockError::Poisoned(error)) => {
             tracing::error!("Database mutex poisoned: {error}");

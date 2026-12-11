@@ -43,7 +43,7 @@ pub(crate) fn database_init_error_message(
         .map(|p| p.join("backups"))
         .unwrap_or_default();
     match error {
-        DomainError::Migration(_) => format!(
+        DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => format!(
             "Failed to initialize database: {redacted_error}\n\
              Database file: {}\n\
              Backup directory: {}\n\

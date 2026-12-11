@@ -450,6 +450,7 @@ fn add_account_reports_original_db_error_and_recovery_when_keyring_rollback_fail
         }
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleWithKind { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("unexpected retryable error: {message}");
         }
@@ -915,7 +916,10 @@ fn delete_account_command_rejects_while_sync_boundary_is_busy() {
     )
     .expect_err("account delete should not run while sync boundary is busy");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 

@@ -71,7 +71,10 @@ async fn update_feed_folder_command_rejects_while_sync_boundary_is_busy() {
     .await
     .expect_err("feed folder move should not run while sync boundary is busy");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 

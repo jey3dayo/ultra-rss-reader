@@ -10,9 +10,9 @@ use crate::commands::database_commands::{
     NativeFileDialogDirectoryPolicy, NativeFileDialogExtensionPolicy,
     NativeFileDialogOverwritePolicy, PrivateDataResetStep, SleepResumeStance,
 };
-use crate::commands::dto::AppError;
 use crate::commands::start_database_maintenance;
 use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
+use crate::infra::db::backup::create_backup;
 use crate::infra::db::connection::{DatabaseInfo, DbManager};
 
 #[test]
@@ -23,12 +23,11 @@ fn vacuum_database_returns_syncing_error_before_trying_db_lock() {
 
     let error = vacuum_database_inner(&db, &syncing).expect_err("syncing should block vacuum");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, DATABASE_MAINTENANCE_BUSY_ERROR);
-        }
-        other => panic!("expected user-visible syncing error, got {other:?}"),
-    }
+    assert_eq!(error.to_string(), DATABASE_MAINTENANCE_BUSY_ERROR);
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
 }
 
 #[test]
@@ -39,12 +38,7 @@ fn backup_database_returns_syncing_error_before_trying_db_lock() {
 
     let error = backup_database_inner(&db, &syncing).expect_err("syncing should block backup");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, DATABASE_MAINTENANCE_BUSY_ERROR);
-        }
-        other => panic!("expected user-visible syncing error, got {other:?}"),
-    }
+    assert_eq!(error.to_string(), DATABASE_MAINTENANCE_BUSY_ERROR);
 }
 
 #[test]
@@ -55,15 +49,14 @@ fn get_database_info_returns_busy_error_when_db_is_locked() {
     let error =
         get_database_info_inner(&db).expect_err("busy DB should return command-level error");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(
-                message,
-                "Database is busy. Wait for the current operation to finish and try again."
-            );
-        }
-        other => panic!("expected user-visible busy error, got {other:?}"),
-    }
+    assert_eq!(
+        error.to_string(),
+        "Database is busy. Wait for the current operation to finish and try again."
+    );
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_locked"
+    );
 }
 
 #[test]
@@ -92,15 +85,10 @@ fn vacuum_database_returns_busy_error_when_not_syncing_and_db_is_locked() {
 
     let error = vacuum_database_inner(&db, &syncing).expect_err("busy DB should return an error");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(
-                message,
-                "Database is busy. Wait for the current operation to finish and try again."
-            );
-        }
-        other => panic!("expected user-visible busy error, got {other:?}"),
-    }
+    assert_eq!(
+        error.to_string(),
+        "Database is busy. Wait for the current operation to finish and try again."
+    );
 
     assert!(
         !syncing.load(Ordering::SeqCst),
@@ -133,15 +121,58 @@ fn database_maintenance_guard_returns_syncing_error_when_flag_is_reserved() {
     let error =
         start_database_maintenance(&syncing).expect_err("reserved flag should block vacuum");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, DATABASE_MAINTENANCE_BUSY_ERROR);
-        }
-        other => panic!("expected user-visible syncing error, got {other:?}"),
-    }
+    assert_eq!(error.to_string(), DATABASE_MAINTENANCE_BUSY_ERROR);
     assert!(
         syncing.load(Ordering::SeqCst),
         "failed maintenance start should not clear another operation's flag"
+    );
+}
+
+#[test]
+fn manual_backup_reports_a_migration_kind_when_schema_metadata_is_invalid() {
+    let dir = tempfile::tempdir().expect("temporary database directory");
+    let db = DbManager::new(&dir.path().join("reader.db")).expect("file database fixture");
+    db.writer()
+        .execute("DELETE FROM schema_version", [])
+        .expect("schema metadata fixture should become invalid");
+
+    let error = backup_database_inner(&Mutex::new(db), &AtomicBool::new(false))
+        .expect_err("manual backup should reject invalid schema metadata");
+
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_migration_failed"
+    );
+}
+
+#[test]
+fn vacuum_reports_the_sqlite_readonly_error_as_permission_denied() {
+    let db = DbManager::new_in_memory().expect("in-memory database fixture");
+    db.writer()
+        .pragma_update(None, "query_only", true)
+        .expect("database fixture should become read-only");
+
+    let error = vacuum_database_inner(&Mutex::new(db), &AtomicBool::new(false))
+        .expect_err("vacuum should reject the SQLite read-only connection");
+
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_permission_denied"
+    );
+}
+
+#[test]
+fn backup_reports_a_non_sqlite_file_as_database_corruption() {
+    let dir = tempfile::tempdir().expect("temporary database directory");
+    let path = dir.path().join("reader.db");
+    std::fs::write(&path, b"invalid SQLite file").expect("corrupt database fixture");
+
+    let error = create_backup(&path, 1).expect_err("backup should reject a non-SQLite source");
+
+    assert_eq!(
+        serde_json::to_value(crate::commands::dto::AppError::from(error))
+            .expect("IPC error should serialize")["kind"],
+        "database_corrupt"
     );
 }
 

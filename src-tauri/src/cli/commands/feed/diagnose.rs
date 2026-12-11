@@ -99,11 +99,11 @@ fn error_class(error: &DomainError) -> &'static str {
         DomainError::Network(_) | DomainError::ResponseHeaderTimeout { .. } => "network",
         DomainError::RateLimit(_) | DomainError::RateLimitWithRetryAfter { .. } => "rate_limit",
         DomainError::Parse(_) => "parse",
-        DomainError::Persistence(_) => "persistence",
+        DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => "persistence",
         DomainError::Auth(_) => "auth",
         DomainError::Validation(_) => "validation",
         DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
-        DomainError::Migration(_) => "migration",
+        DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => "migration",
     }
 }
 

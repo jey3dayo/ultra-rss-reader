@@ -48,7 +48,9 @@ fn local_feed_error_kind(error: &DomainError) -> LocalFeedSyncErrorKind {
         | DomainError::RateLimit(_)
         | DomainError::RateLimitWithRetryAfter { .. } => LocalFeedSyncErrorKind::Network,
         DomainError::Parse(_) => LocalFeedSyncErrorKind::Parse,
-        DomainError::Persistence(_) => LocalFeedSyncErrorKind::Persistence,
+        DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => {
+            LocalFeedSyncErrorKind::Persistence
+        }
         _ => LocalFeedSyncErrorKind::Other,
     }
 }

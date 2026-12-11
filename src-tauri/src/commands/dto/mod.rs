@@ -5,8 +5,8 @@ mod read_diagnostics;
 mod sync;
 
 pub use error::{
-    sync_issue_owner_for_app_error, user_facing_error_support_policy, AppError, SyncIssueOwner,
-    UserFacingErrorSupportPolicy, APP_ERROR_MESSAGE_MAX_CHARS,
+    sync_issue_owner_for_app_error, user_facing_error_support_policy, AppError, AppErrorKind,
+    SyncIssueOwner, UserFacingErrorSupportPolicy, APP_ERROR_MESSAGE_MAX_CHARS,
 };
 pub use feed::{
     AccountDto, AccountProviderCapabilitiesDto, ArticleDto, DiscoveredFeedDto, FeedDto,
