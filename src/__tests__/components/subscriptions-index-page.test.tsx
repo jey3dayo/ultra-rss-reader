@@ -352,6 +352,48 @@ describe("SubscriptionsIndexPage", () => {
     );
   });
 
+  it("tells FreshRSS users a failed reload needs their credentials instead of a generic incomplete result", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return createSampleAccounts().map((account) =>
+          account.id === "acc-1" ? { ...account, kind: "FreshRss" } : account,
+        );
+      }
+      if (cmd === "list_feeds") return feedRows;
+      if (cmd === "trigger_sync_feed") {
+        return {
+          synced: true,
+          total: 1,
+          succeeded: 0,
+          failed: [
+            {
+              account_id: "acc-1",
+              account_name: "FreshRSS",
+              message: "Keychain error: dummy",
+              action_owner: "credential",
+            },
+          ],
+          warnings: [],
+        };
+      }
+      return undefined;
+    });
+
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+    const detailPane = screen.getByTestId("subscriptions-detail-pane");
+    await user.click(
+      await within(detailPane).findByRole("button", { name: i18n.t("subscriptions:detail_feed_reload_freshrss") }),
+    );
+
+    const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
+    expect(outcome).toHaveTextContent(
+      "FreshRSS の認証情報を確認できませんでした。アカウント設定で再ログインしてください。",
+    );
+    expect(outcome).toHaveAttribute("role", "alert");
+  });
+
   it("clears a failed FreshRSS reload after a newer account sync and keeps it cleared on reopen", async () => {
     const user = userEvent.setup();
     const { queryClient, wrapper } = createQueryWrapper({ includeToastHost: true });

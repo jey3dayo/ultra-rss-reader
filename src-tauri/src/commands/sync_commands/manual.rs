@@ -337,19 +337,15 @@ pub async fn trigger_sync_feed(
                 }));
             reporter.emit_account_finished(&account, true);
         }
-        Err(e) => {
+        Err(failure) => {
             warn!(
                 account_id = %account.id.as_ref(),
                 feed_id = %feed.id.as_ref(),
-                "Sync failed for feed: {e}"
+                "Sync failed for feed: {}",
+                failure.error
             );
-            log_sync_failure(SyncTrigger::ManualFeed, &account.kind, &e);
-            result.failed.push(AccountSyncError {
-                account_id: account.id.as_ref().to_string(),
-                account_name: account.name.clone(),
-                action_owner: Some(sync_issue_owner_for_app_error(&e)),
-                message: e.to_string(),
-            });
+            log_sync_failure(SyncTrigger::ManualFeed, &account.kind, &failure.error);
+            result.failed.push(failure.to_account_sync_error(&account));
             reporter.emit_account_finished(&account, false);
         }
     }

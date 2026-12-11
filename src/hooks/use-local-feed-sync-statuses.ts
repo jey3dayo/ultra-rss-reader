@@ -8,7 +8,7 @@ import { useAccountSyncStatus } from "@/hooks/use-account-sync-status";
 import { useAccounts } from "@/hooks/use-accounts";
 import { getCurrentTimeMs, getDateInputTimeMs } from "@/lib/datetime";
 import { invalidateFeedRetryQueries, queryKeys } from "@/lib/query/query-invalidation";
-import { summarizeSyncResult } from "@/lib/sync/sync-result-feedback";
+import { hasCredentialSyncFailure, summarizeSyncResult } from "@/lib/sync/sync-result-feedback";
 import { useUiStore } from "@/stores/ui-store";
 
 export const localFeedSyncStatusesQueryKey = (accountId: string | null) =>
@@ -30,7 +30,7 @@ export function localFeedSyncStatusesQueryOptions(accountId: string | null, isLo
 type PendingFeedRetry = { accountId: string; feedId: string };
 type FeedRetryVariables = PendingFeedRetry & { attempt: number };
 
-export type FeedRetryOutcomeKind = "succeeded" | "busy" | "incomplete" | "failed" | "refresh-failed";
+export type FeedRetryOutcomeKind = "succeeded" | "busy" | "incomplete" | "credential" | "failed" | "refresh-failed";
 
 // settledAttemptAt is undefined until the post-retry status refresh settles, then pins the outcome to the status it explains.
 type FeedRetryOutcome = {
@@ -77,7 +77,8 @@ function notifyPendingFeedRetryChange(): void {
 function resolveRetryOutcomeKind(result: SyncResultDto): FeedRetryOutcomeKind {
   const feedback = summarizeSyncResult(result);
   if (feedback.kind === "already-in-progress") return "busy";
-  return feedback.kind === "success" ? "succeeded" : "incomplete";
+  if (feedback.kind === "success") return "succeeded";
+  return hasCredentialSyncFailure(result) ? "credential" : "incomplete";
 }
 
 function recordFeedRetryOutcome(variables: FeedRetryVariables, kind: FeedRetryOutcomeKind): void {

@@ -6,7 +6,7 @@ use tauri::AppHandle;
 use tracing::{info, warn};
 
 use crate::commands::dto::{
-    sync_issue_owner_for_app_error, AccountSyncError, AccountSyncWarning, AppError,
+    sync_issue_owner_for_app_error, AccountSyncError, AccountSyncWarning, AppError, SyncIssueOwner,
     SyncProgressKind, SyncResult,
 };
 use crate::commands::lock_db;
@@ -216,12 +216,46 @@ pub(super) fn release_lease_after_failed_interactive_sync<T>(
     );
 }
 
+#[derive(Debug)]
+pub(crate) struct FeedSyncFailure {
+    pub(crate) error: AppError,
+    credential: bool,
+}
+
+impl FeedSyncFailure {
+    pub(crate) fn owner(&self) -> SyncIssueOwner {
+        if self.credential {
+            SyncIssueOwner::Credential
+        } else {
+            sync_issue_owner_for_app_error(&self.error)
+        }
+    }
+
+    pub(crate) fn to_account_sync_error(&self, account: &Account) -> AccountSyncError {
+        AccountSyncError {
+            account_id: account.id.as_ref().to_string(),
+            account_name: account.name.clone(),
+            action_owner: Some(self.owner()),
+            message: self.error.to_string(),
+        }
+    }
+}
+
+impl From<AppError> for FeedSyncFailure {
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            credential: false,
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) async fn sync_feed(
     db: &Mutex<DbManager>,
     account: &Account,
     feed: &Feed,
-) -> Result<ProviderSyncOutcome, AppError> {
+) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
     sync_feed_with_mode(db, account, feed, CredentialLookupMode::Background).await
 }
 
@@ -230,7 +264,7 @@ pub(crate) async fn sync_feed_with_mode(
     account: &Account,
     feed: &Feed,
     mode: CredentialLookupMode,
-) -> Result<ProviderSyncOutcome, AppError> {
+) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
     match account.kind {
         ProviderKind::Local => {
             let provider = local_provider();
@@ -244,25 +278,39 @@ pub(crate) async fn sync_feed_with_mode(
                     GReaderSession::establish_interactive(account).await
                 }
             };
-            let session = match session_result {
-                Ok(session) => session,
-                Err(error @ SessionError::MissingUsername) => {
-                    error.log_skip_with_context(account, "single-feed sync");
-                    return Ok(ProviderSyncOutcome::default());
-                }
-                Err(error @ SessionError::MissingServerUrl) => {
-                    return Err(error.into_user_visible());
-                }
-                Err(SessionError::Auth(error) | SessionError::Credential(error)) => {
-                    return Err(error);
-                }
-            };
-            sync_greader_feed(db, account, feed, &session).await
+            sync_feed_with_session_result(db, account, feed, session_result).await
         }
         ProviderKind::Quarantined => Err(AppError::UserVisible {
             message: "Account configuration is quarantined".into(),
-        }),
+        }
+        .into()),
     }
+}
+
+pub(crate) async fn sync_feed_with_session_result(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    feed: &Feed,
+    session_result: Result<GReaderSession, SessionError>,
+) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
+    let session = match session_result {
+        Ok(session) => session,
+        Err(error @ SessionError::MissingUsername) => {
+            error.log_skip_with_context(account, "single-feed sync");
+            return Ok(ProviderSyncOutcome::default());
+        }
+        Err(error @ SessionError::MissingServerUrl) => {
+            return Err(error.into_user_visible().into());
+        }
+        Err(SessionError::Auth(error)) => return Err(error.into()),
+        Err(SessionError::Credential(error)) => {
+            return Err(FeedSyncFailure {
+                error,
+                credential: true,
+            });
+        }
+    };
+    Ok(sync_greader_feed(db, account, feed, &session).await?)
 }
 
 /// Run a full sync for all accounts. Shared by `trigger_sync` command and the background scheduler.

@@ -1,4 +1,5 @@
 mod connection_verification;
+mod feed_credential_failure;
 mod finish_plan;
 mod interactive_lease;
 mod local_sync;
