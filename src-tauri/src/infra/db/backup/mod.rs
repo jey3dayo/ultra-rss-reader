@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, OpenFlags};
 use sha2::{Digest, Sha256};
 use tracing::{info, warn};
 
-use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::error::{DatabaseErrorKind, DomainError, DomainResult};
 
 const SQLITE_AUXILIARY_SUFFIXES: [&str; 2] = ["wal", "shm"];
 const BACKUP_METADATA_FORMAT_VERSION: i32 = 1;
@@ -92,21 +92,20 @@ fn restore_old_path(final_path: &Path) -> PathBuf {
 }
 
 fn backup_checksum(path: &Path) -> DomainResult<String> {
-    let mut file = fs::File::open(path).map_err(|e| {
-        DomainError::Migration(format!(
-            "Failed to read backup checksum {}: {e}",
-            redacted_path_label(path)
-        ))
-    })?;
+    let checksum_error = |error| {
+        DomainError::database_migration_io(
+            format!(
+                "Failed to read backup checksum {}",
+                redacted_path_label(path)
+            ),
+            error,
+        )
+    };
+    let mut file = fs::File::open(path).map_err(checksum_error)?;
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 8192];
     loop {
-        let read = file.read(&mut buffer).map_err(|e| {
-            DomainError::Migration(format!(
-                "Failed to read backup checksum {}: {e}",
-                redacted_path_label(path)
-            ))
-        })?;
+        let read = file.read(&mut buffer).map_err(checksum_error)?;
         if read == 0 {
             break;
         }
@@ -119,10 +118,13 @@ fn checkpoint_wal(db_path: &Path) -> DomainResult<()> {
     let conn = Connection::open(db_path)?;
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
         .map_err(|e| {
-            DomainError::Migration(format!(
-                "Failed to checkpoint WAL for {}: {e}",
-                redacted_path_label(db_path)
-            ))
+            DomainError::database_migration_sqlite(
+                format!(
+                    "Failed to checkpoint WAL for {}",
+                    redacted_path_label(db_path)
+                ),
+                e,
+            )
         })?;
     Ok(())
 }
@@ -130,27 +132,36 @@ fn checkpoint_wal(db_path: &Path) -> DomainResult<()> {
 fn ensure_integrity_ok(db_path: &Path, operation: &str) -> DomainResult<()> {
     let conn =
         Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| {
-            DomainError::Migration(format!(
-                "Failed to open {} for SQLite integrity_check {operation}: {e}",
-                redacted_path_label(db_path)
-            ))
+            DomainError::database_migration_sqlite(
+                format!(
+                    "Failed to open {} for SQLite integrity_check {operation}",
+                    redacted_path_label(db_path)
+                ),
+                e,
+            )
         })?;
     let result: String = conn
         .query_row("PRAGMA integrity_check", [], |row| row.get(0))
         .map_err(|e| {
-            DomainError::Migration(format!(
-                "Failed to run SQLite integrity_check {operation} for {}: {e}",
-                redacted_path_label(db_path)
-            ))
+            DomainError::database_migration_sqlite(
+                format!(
+                    "Failed to run SQLite integrity_check {operation} for {}",
+                    redacted_path_label(db_path)
+                ),
+                e,
+            )
         })?;
     if result == "ok" {
         return Ok(());
     }
 
-    Err(DomainError::Migration(format!(
-        "SQLite integrity_check failed {operation} for {}: {result}",
-        redacted_path_label(db_path)
-    )))
+    Err(DomainError::DatabaseMigration {
+        kind: DatabaseErrorKind::Corrupt,
+        message: format!(
+            "SQLite integrity_check failed {operation} for {}: {result}",
+            redacted_path_label(db_path)
+        ),
+    })
 }
 
 fn write_backup_metadata(backup_path: &Path, schema_version: i32) -> DomainResult<()> {
@@ -200,25 +211,28 @@ fn copy_backup_file_atomic(src: &Path, dest: &Path) -> DomainResult<()> {
     let temp_dest = temp_backup_path(dest);
     if temp_dest.exists() {
         fs::remove_file(&temp_dest).map_err(|e| {
-            DomainError::Migration(format!(
-                "Failed to remove stale temporary backup {}: {e}",
-                redacted_path_label(&temp_dest)
-            ))
+            DomainError::database_migration_io(
+                format!(
+                    "Failed to remove stale temporary backup {}",
+                    redacted_path_label(&temp_dest)
+                ),
+                e,
+            )
         })?;
     }
     fs::copy(src, &temp_dest).map_err(|e| {
         let _ = fs::remove_file(&temp_dest);
-        DomainError::Migration(format!(
-            "Failed to backup {}: {e}",
-            redacted_path_label(src)
-        ))
+        DomainError::database_migration_io(
+            format!("Failed to backup {}", redacted_path_label(src)),
+            e,
+        )
     })?;
     fs::rename(&temp_dest, dest).map_err(|e| {
         let _ = fs::remove_file(&temp_dest);
-        DomainError::Migration(format!(
-            "Failed to finalize backup {}: {e}",
-            redacted_path_label(dest)
-        ))
+        DomainError::database_migration_io(
+            format!("Failed to finalize backup {}", redacted_path_label(dest)),
+            e,
+        )
     })?;
     Ok(())
 }
@@ -229,10 +243,13 @@ fn copy_backup_file_atomic(src: &Path, dest: &Path) -> DomainResult<()> {
 pub fn create_backup(db_path: &Path, schema_version: i32) -> DomainResult<PathBuf> {
     let dir = backups_dir(db_path)?;
     fs::create_dir_all(&dir).map_err(|e| {
-        DomainError::Migration(format!(
-            "Failed to create backup directory {}: {e}",
-            redacted_path_label(&dir)
-        ))
+        DomainError::database_migration_io(
+            format!(
+                "Failed to create backup directory {}",
+                redacted_path_label(&dir)
+            ),
+            e,
+        )
     })?;
 
     let dest = available_backup_path(db_path, schema_version);

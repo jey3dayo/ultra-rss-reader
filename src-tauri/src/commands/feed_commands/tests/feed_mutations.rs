@@ -22,7 +22,10 @@ fn delete_feed_command_rejects_while_sync_boundary_is_busy() {
     let error = delete_feed_with_sync_boundary(&db, &syncing, "missing-feed".to_string())
         .expect_err("feed delete should not run while sync boundary is busy");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 
@@ -242,7 +245,10 @@ async fn rename_feed_command_rejects_while_sync_boundary_is_busy() {
     .await
     .expect_err("feed rename should not run while sync boundary is busy");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize")["kind"],
+        "database_maintenance_busy"
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 

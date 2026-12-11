@@ -36,6 +36,11 @@ type UpdateInfo = {
 } | null;
 
 const sharedOperationBusyMessage = "Database maintenance is unavailable while syncing. Try again after sync completes.";
+const structuredBusyError: TestUserVisibleAppError = {
+  type: "UserVisible",
+  kind: "database_maintenance_busy",
+  message: "処理が終わるまでお待ちください",
+};
 const startupUpdateCheckDelayMs = 1_500;
 
 function updateInfo(version: string): NonNullable<UpdateInfo> {
@@ -464,7 +469,7 @@ describe("use-updater background download flow", () => {
     it.each([false, true])("waits for sync before retrying a manual download (cancel: %s)", async (cancel) => {
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
       mockDownloadUpdate
-        .mockResolvedValueOnce(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)))
+        .mockResolvedValueOnce(Result.fail(structuredBusyError))
         .mockResolvedValue(Result.succeed(null));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
       useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
@@ -681,9 +686,7 @@ describe("use-updater background download flow", () => {
     });
 
     it.each([false, true])("waits for sync before restart (cancel: %s)", async (cancel) => {
-      mockRestartApp
-        .mockResolvedValueOnce(Result.fail(testUserVisibleAppError(sharedOperationBusyMessage)))
-        .mockResolvedValue(Result.succeed(null));
+      mockRestartApp.mockResolvedValueOnce(Result.fail(structuredBusyError)).mockResolvedValue(Result.succeed(null));
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
       useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
       updaterModule.showRestartToast("1.2.3");

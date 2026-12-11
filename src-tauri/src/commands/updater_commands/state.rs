@@ -4,8 +4,8 @@ use std::sync::Arc;
 use tauri_plugin_updater::Update;
 use tokio::sync::Mutex;
 
+use super::super::database_maintenance_busy_error;
 use super::super::dto::AppError;
-use super::super::DATABASE_MAINTENANCE_BUSY_ERROR;
 
 pub(crate) static DOWNLOADING: AtomicBool = AtomicBool::new(false);
 pub(crate) static DOWNLOAD_SESSION_ID: AtomicU64 = AtomicU64::new(0);
@@ -131,9 +131,7 @@ impl<'a> SyncInstallGuard<'a> {
         syncing
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .map(|_| Self(syncing))
-            .map_err(|_| AppError::UserVisible {
-                message: DATABASE_MAINTENANCE_BUSY_ERROR.to_string(),
-            })
+            .map_err(|_| database_maintenance_busy_error())
     }
 }
 

@@ -45,94 +45,71 @@ export type DatabaseRuntimeRecoverySurface = {
 
 type DatabaseRuntimeOperation = "read" | "write";
 
-function getAppErrorMessage(error: AppError): string {
-  return error.message;
-}
-
-function isDatabaseLockedMessage(message: string): boolean {
-  return /\b(database is )?(busy|locked)\b/i.test(message);
-}
-
-function isPermissionDeniedMessage(message: string): boolean {
-  return /permission denied|access denied|readonly database|read-only database/i.test(message);
-}
-
-function isDiskFullMessage(message: string): boolean {
-  return /disk full|database or disk is full|no space left/i.test(message);
-}
-
-function isDatabaseCorruptionMessage(message: string): boolean {
-  return /corrupt|malformed|not a database|file is not a database|database disk image is malformed/i.test(message);
-}
-
-function isDatabaseDowngradeMessage(message: string): boolean {
-  return /newer than this application supports|downgrade startup is blocked/i.test(message);
-}
-
-function isDatabaseMigrationMessage(message: string): boolean {
-  return /migration error|migration failed|failed migration|schema_version/i.test(message);
+function databaseRecoveryKind({ kind, message }: AppError): AppError["kind"] | "downgrade_blocked" {
+  if (kind !== undefined) return kind;
+  if (/newer than this application supports|downgrade startup is blocked/i.test(message)) return "downgrade_blocked";
+  if (/migration error|migration failed|failed migration|schema_version/i.test(message)) {
+    return "database_migration_failed";
+  }
+  if (/\b(database is )?(busy|locked)\b/i.test(message)) return "database_locked";
+  if (/permission denied|access denied|readonly database|read-only database/i.test(message)) {
+    return "database_permission_denied";
+  }
+  if (/disk full|database or disk is full|no space left/i.test(message)) return "database_disk_full";
+  if (/corrupt|malformed|not a database/i.test(message)) return "database_corrupt";
+  return undefined;
 }
 
 export function classifyDatabaseRuntimeRecoverySurface(
   error: AppError,
   operation: DatabaseRuntimeOperation,
 ): DatabaseRuntimeRecoverySurface | null {
-  const message = getAppErrorMessage(error);
-  if (isDatabaseDowngradeMessage(message)) {
-    return {
-      failureKind: "downgrade_blocked",
-      mode: "startup_blocked",
-      actions: ["preserve_backup_and_restart", "restore_backup"],
-      actionSafety: ["read_only", "requires_explicit_confirmation"],
-      diagnosticsIdRequired: true,
-    };
+  const kind = databaseRecoveryKind(error);
+  switch (kind) {
+    case "downgrade_blocked":
+    case "database_migration_failed":
+      return {
+        failureKind: kind === "downgrade_blocked" ? "downgrade_blocked" : "migration_failed",
+        mode: "startup_blocked",
+        actions: ["preserve_backup_and_restart", "restore_backup"],
+        actionSafety: ["read_only", "requires_explicit_confirmation"],
+        diagnosticsIdRequired: true,
+      };
+    case "database_locked":
+      return {
+        failureKind: "locked",
+        mode: "retry_when_idle",
+        actions: ["retry"],
+        actionSafety: ["read_only"],
+        diagnosticsIdRequired: true,
+      };
+    case "database_permission_denied":
+      return {
+        failureKind: "permission_denied",
+        mode: "user_permission_fix",
+        actions: ["check_os_permissions"],
+        actionSafety: ["read_only"],
+        diagnosticsIdRequired: true,
+      };
+    case "database_disk_full":
+      return {
+        failureKind: "disk_full",
+        mode: "free_disk_space",
+        actions: ["free_disk_space"],
+        actionSafety: ["read_only"],
+        diagnosticsIdRequired: true,
+      };
+    case "database_corrupt":
+      return {
+        failureKind: operation === "read" ? "read_corruption" : "write_corruption",
+        mode: "read_only_degraded",
+        actions: ["run_integrity_check", "restore_backup"],
+        actionSafety: ["read_only", "requires_explicit_confirmation"],
+        diagnosticsIdRequired: true,
+      };
+    default:
+      return null;
   }
-  if (isDatabaseMigrationMessage(message)) {
-    return {
-      failureKind: "migration_failed",
-      mode: "startup_blocked",
-      actions: ["preserve_backup_and_restart", "restore_backup"],
-      actionSafety: ["read_only", "requires_explicit_confirmation"],
-      diagnosticsIdRequired: true,
-    };
-  }
-  if (isDatabaseLockedMessage(message)) {
-    return {
-      failureKind: "locked",
-      mode: "retry_when_idle",
-      actions: ["retry"],
-      actionSafety: ["read_only"],
-      diagnosticsIdRequired: true,
-    };
-  }
-  if (isPermissionDeniedMessage(message)) {
-    return {
-      failureKind: "permission_denied",
-      mode: "user_permission_fix",
-      actions: ["check_os_permissions"],
-      actionSafety: ["read_only"],
-      diagnosticsIdRequired: true,
-    };
-  }
-  if (isDiskFullMessage(message)) {
-    return {
-      failureKind: "disk_full",
-      mode: "free_disk_space",
-      actions: ["free_disk_space"],
-      actionSafety: ["read_only"],
-      diagnosticsIdRequired: true,
-    };
-  }
-  if (isDatabaseCorruptionMessage(message)) {
-    return {
-      failureKind: operation === "read" ? "read_corruption" : "write_corruption",
-      mode: "read_only_degraded",
-      actions: ["run_integrity_check", "restore_backup"],
-      actionSafety: ["read_only", "requires_explicit_confirmation"],
-      diagnosticsIdRequired: true,
-    };
-  }
-  return null;
 }
 
 export function logDatabaseRuntimeRecoverySurface(

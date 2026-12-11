@@ -30,12 +30,14 @@ fn try_lock_db_returns_user_visible_error_when_busy() {
         Err(error) => error,
     };
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, DATABASE_BUSY_ERROR);
-        }
-        other => panic!("expected user-visible error, got {other:?}"),
-    }
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize"),
+        serde_json::json!({
+            "type": "UserVisible",
+            "message": DATABASE_BUSY_ERROR,
+            "kind": "database_locked"
+        })
+    );
 }
 
 #[test]

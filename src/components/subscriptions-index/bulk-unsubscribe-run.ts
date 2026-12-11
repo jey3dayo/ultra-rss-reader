@@ -1,10 +1,10 @@
 import { Result } from "@praha/byethrow";
 import type { QueryClient } from "@tanstack/react-query";
-import { deleteFeed } from "@/api/tauri-commands";
+import { type AppError, deleteFeed } from "@/api/tauri-commands";
 import { invalidateDeleteFeedQueries } from "@/lib/query/query-invalidation";
 import { getErrorMessage } from "@/lib/ui/errors";
 import {
-  isDatabaseMaintenanceBusyMessage,
+  isDatabaseMaintenanceBusyError,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
 import {
@@ -19,9 +19,9 @@ type RunDeps = {
   queryClient: QueryClient;
 };
 
-async function unsubscribeFeed(feedId: string): Promise<string | null> {
+async function unsubscribeFeed(feedId: string): Promise<AppError | null> {
   const result = await deleteFeed(feedId);
-  return Result.isFailure(result) ? result.error.message : null;
+  return Result.isFailure(result) ? result.error : null;
 }
 
 export async function executeRun(request: BulkUnsubscribeRunRequest, { queryClient }: RunDeps) {
@@ -60,10 +60,10 @@ export async function executeRun(request: BulkUnsubscribeRunRequest, { queryClie
         firstAttempt = false;
       }
       const syncCompletedSeqAtAttempt = useBulkUnsubscribeStore.getState().syncCompletedSeq;
-      const failureMessage = await unsubscribeFeed(feedId);
+      const failure = await unsubscribeFeed(feedId);
       inFlightIndex = null;
 
-      if (failureMessage !== null && isDatabaseMaintenanceBusyMessage(failureMessage)) {
+      if (failure !== null && isDatabaseMaintenanceBusyError(failure)) {
         if (isCurrent()) {
           store.syncWaiting(index);
         }
@@ -78,7 +78,7 @@ export async function executeRun(request: BulkUnsubscribeRunRequest, { queryClie
       busyDelayMs = null;
       firstAttempt = true;
 
-      if (failureMessage === null) {
+      if (failure === null) {
         succeededFeedIds.push(feedId);
         if (isCurrent()) {
           store.rowDone(index);
@@ -88,7 +88,7 @@ export async function executeRun(request: BulkUnsubscribeRunRequest, { queryClie
 
       failureCount += 1;
       if (isCurrent()) {
-        store.rowFailed(index, localizeUserVisibleAppErrorMessage(failureMessage));
+        store.rowFailed(index, localizeUserVisibleAppErrorMessage(failure.message));
       }
     }
   } catch (error) {

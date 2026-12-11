@@ -1,3 +1,4 @@
+import type { AppError } from "@/api/schemas/error";
 import i18n from "@/lib/i18n";
 import {
   ARTICLE_URL_CREDENTIALS_MESSAGE,
@@ -9,13 +10,11 @@ import {
   UNSUPPORTED_HTTP_URL_MESSAGE,
 } from "@/lib/ui-errors";
 
-// Backend still returns this English UserVisible message; map it to locale copy for display.
 const DATABASE_MAINTENANCE_BUSY_MESSAGE =
   "Database maintenance is unavailable while syncing. Try again after sync completes.";
 const API_HTML_AUTH_ERROR_MESSAGE =
   "Auth error: The API returned an HTML page. Check the server URL and any access gateway settings.";
 
-// The English text stays the internal contract because error classification matches on it.
 const LOCALIZED_MESSAGE_BY_ENGLISH: ReadonlyMap<string, () => string> = new Map([
   [DATABASE_MAINTENANCE_BUSY_MESSAGE, () => i18n.t("errors.database_maintenance_busy")],
   [API_HTML_AUTH_ERROR_MESSAGE, () => i18n.t("errors.api_html_auth")],
@@ -50,6 +49,6 @@ export function isLocalizableUserVisibleAppErrorMessage(message: string): boolea
   return resolveLocalizer(message) !== undefined;
 }
 
-export function isDatabaseMaintenanceBusyMessage(message: string): boolean {
-  return message === DATABASE_MAINTENANCE_BUSY_MESSAGE;
+export function isDatabaseMaintenanceBusyError({ kind, message }: Pick<AppError, "kind" | "message">): boolean {
+  return kind === undefined ? message === DATABASE_MAINTENANCE_BUSY_MESSAGE : kind === "database_maintenance_busy";
 }

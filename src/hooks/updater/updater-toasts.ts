@@ -5,7 +5,7 @@ import { getSettingsDirtyStateSnapshot } from "@/components/settings/hooks/setti
 import { isUpdatePending, startPendingUpdate } from "@/hooks/updater/updater-pending-coordinator";
 import i18n from "@/lib/i18n";
 import {
-  isDatabaseMaintenanceBusyMessage,
+  isDatabaseMaintenanceBusyError,
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
@@ -78,8 +78,9 @@ function restartPreparedUpdate(version: string): void {
       if (isPreparedUpdateRestartBlocked()) return { type: "blocked" };
       const result = await restartApp();
       if (Result.isSuccess(result)) return { type: "done" };
-      const message = Result.unwrapError(result).message;
-      if (isDatabaseMaintenanceBusyMessage(message)) return { type: "busy" };
+      const error = Result.unwrapError(result);
+      if (isDatabaseMaintenanceBusyError(error)) return { type: "busy" };
+      const { message } = error;
       console.error("App restart failed:", message);
       return { type: "failed", reason: message };
     },

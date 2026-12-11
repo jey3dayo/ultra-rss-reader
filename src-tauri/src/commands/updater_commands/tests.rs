@@ -12,7 +12,6 @@ use super::state::{
     ACTIVE_DOWNLOAD_SESSION_ID, DOWNLOADING, DOWNLOAD_SESSION_ID,
 };
 use super::{next_download_progress_percent, should_emit_download_progress};
-use crate::commands::dto::AppError;
 use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
@@ -386,12 +385,14 @@ fn sync_install_guard_returns_shared_busy_error_when_flag_is_reserved() {
     let error = SyncInstallGuard::acquire(&syncing)
         .expect_err("reserved sync flag should block update install and restart");
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, DATABASE_MAINTENANCE_BUSY_ERROR);
-        }
-        other => panic!("expected user-visible shared busy error, got {other:?}"),
-    }
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize"),
+        serde_json::json!({
+            "type": "UserVisible",
+            "message": DATABASE_MAINTENANCE_BUSY_ERROR,
+            "kind": "database_maintenance_busy"
+        })
+    );
     assert!(
         syncing.load(Ordering::SeqCst),
         "failed updater guard acquire should not clear another operation's flag"

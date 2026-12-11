@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::domain::error::{CredentialFailure, DomainError};
+use crate::domain::error::{CredentialFailure, DatabaseErrorKind, DomainError};
 
 pub const APP_ERROR_MESSAGE_MAX_CHARS: usize = 2048;
 const APP_ERROR_FALLBACK_MESSAGE: &str = "An application error occurred";
@@ -10,6 +10,11 @@ const APP_ERROR_FALLBACK_MESSAGE: &str = "An application error occurred";
 pub enum AppError {
     UserVisible {
         message: String,
+    },
+    #[serde(rename = "UserVisible")]
+    UserVisibleWithKind {
+        message: String,
+        kind: AppErrorKind,
     },
     Retryable {
         message: String,
@@ -26,6 +31,28 @@ pub enum AppError {
     },
 }
 
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AppErrorKind {
+    DatabaseMaintenanceBusy,
+    DatabaseLocked,
+    DatabasePermissionDenied,
+    DatabaseDiskFull,
+    DatabaseCorrupt,
+    DatabaseMigrationFailed,
+}
+
+impl From<DatabaseErrorKind> for AppErrorKind {
+    fn from(kind: DatabaseErrorKind) -> Self {
+        match kind {
+            DatabaseErrorKind::Locked => Self::DatabaseLocked,
+            DatabaseErrorKind::PermissionDenied => Self::DatabasePermissionDenied,
+            DatabaseErrorKind::DiskFull => Self::DatabaseDiskFull,
+            DatabaseErrorKind::Corrupt => Self::DatabaseCorrupt,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UserFacingErrorSupportPolicy {
     StableSupportCodeOnly,
@@ -34,9 +61,9 @@ pub enum UserFacingErrorSupportPolicy {
 
 pub fn user_facing_error_support_policy(error: &AppError) -> UserFacingErrorSupportPolicy {
     match error {
-        AppError::UserVisible { .. } | AppError::CredentialStore { .. } => {
-            UserFacingErrorSupportPolicy::StableSupportCodeOnly
-        }
+        AppError::UserVisible { .. }
+        | AppError::UserVisibleWithKind { .. }
+        | AppError::CredentialStore { .. } => UserFacingErrorSupportPolicy::StableSupportCodeOnly,
         AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => {
             UserFacingErrorSupportPolicy::EphemeralDiagnosticsIdForLogs
         }
@@ -81,6 +108,15 @@ impl From<DomainError> for AppError {
                 message,
                 credential_failure: *failure,
             },
+            DomainError::DatabasePersistence { kind, .. }
+            | DomainError::DatabaseMigration { kind, .. } => AppError::UserVisibleWithKind {
+                message,
+                kind: (*kind).into(),
+            },
+            DomainError::Migration(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::DatabaseMigrationFailed,
+            },
             _ => AppError::UserVisible { message },
         }
     }
@@ -92,7 +128,9 @@ impl AppError {
     /// contains message text.
     pub fn diagnostic_kind(&self) -> &'static str {
         match self {
-            AppError::UserVisible { message } | AppError::CredentialStore { message, .. } => {
+            AppError::UserVisible { message }
+            | AppError::UserVisibleWithKind { message, .. }
+            | AppError::CredentialStore { message, .. } => {
                 const PREFIXED_KINDS: [(&str, &str); 5] = [
                     ("Keychain error:", "keychain"),
                     ("Auth error:", "auth"),
@@ -114,6 +152,7 @@ impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AppError::UserVisible { message }
+            | AppError::UserVisibleWithKind { message, .. }
             | AppError::Retryable { message }
             | AppError::RetryableWithMetadata { message, .. }
             | AppError::CredentialStore { message, .. } => {
@@ -155,6 +194,66 @@ mod tests {
         UserFacingErrorSupportPolicy,
     };
     use crate::domain::error::DomainError;
+
+    #[test]
+    fn sqlite_recovery_codes_serialize_with_the_original_user_visible_error() {
+        use rusqlite::ffi;
+
+        for (code, kind) in [
+            (ffi::SQLITE_BUSY, "database_locked"),
+            (ffi::SQLITE_LOCKED, "database_locked"),
+            (ffi::SQLITE_PERM, "database_permission_denied"),
+            (ffi::SQLITE_READONLY, "database_permission_denied"),
+            (ffi::SQLITE_FULL, "database_disk_full"),
+            (ffi::SQLITE_CORRUPT, "database_corrupt"),
+            (ffi::SQLITE_NOTADB, "database_corrupt"),
+        ] {
+            let sqlite =
+                rusqlite::Error::SqliteFailure(ffi::Error::new(code), Some("処理に失敗".into()));
+            let message = format!("Persistence error: {sqlite}");
+            let error = AppError::from(DomainError::from(sqlite));
+
+            assert_eq!(
+                serde_json::to_value(error).expect("IPC error should serialize"),
+                serde_json::json!({ "type": "UserVisible", "message": message, "kind": kind })
+            );
+        }
+    }
+
+    #[test]
+    fn backup_io_classifies_by_os_error_kind_and_keeps_the_context() {
+        use std::io::{Error, ErrorKind};
+
+        for (code, kind) in [
+            (ErrorKind::PermissionDenied, "database_permission_denied"),
+            (ErrorKind::ReadOnlyFilesystem, "database_permission_denied"),
+            (ErrorKind::StorageFull, "database_disk_full"),
+        ] {
+            let error = AppError::from(DomainError::database_migration_io(
+                "Failed to create backup directory",
+                Error::new(code, "処理に失敗"),
+            ));
+
+            assert_eq!(
+                serde_json::to_value(error).expect("IPC error should serialize"),
+                serde_json::json!({
+                    "type": "UserVisible",
+                    "message": "Migration error: Failed to create backup directory: 処理に失敗",
+                    "kind": kind
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn unrelated_persistence_errors_keep_the_original_wire_shape() {
+        let error = AppError::from(DomainError::Persistence("This contains locked".into()));
+
+        assert_eq!(
+            serde_json::to_value(error).expect("IPC error should serialize"),
+            serde_json::json!({ "type": "UserVisible", "message": "Persistence error: This contains locked" })
+        );
+    }
 
     #[test]
     fn credential_store_error_serializes_its_cause_under_the_user_visible_tag() {
@@ -213,7 +312,9 @@ mod tests {
             AppError::Retryable { message } | AppError::RetryableWithMetadata { message, .. } => {
                 assert_eq!(message, "Network error: timeout");
             }
-            AppError::UserVisible { message } | AppError::CredentialStore { message, .. } => {
+            AppError::UserVisible { message }
+            | AppError::UserVisibleWithKind { message, .. }
+            | AppError::CredentialStore { message, .. } => {
                 panic!("network errors should be retryable, got user-visible: {message}");
             }
         }
@@ -235,7 +336,8 @@ mod tests {
             let app_error = AppError::from(domain_error);
 
             match app_error {
-                AppError::UserVisible { message } => {
+                AppError::UserVisible { message }
+                | AppError::UserVisibleWithKind { message, .. } => {
                     assert_eq!(message, expected_message);
                 }
                 AppError::Retryable { message }
@@ -264,6 +366,7 @@ mod tests {
             let app_error = AppError::from(domain_error);
             let message = match app_error {
                 AppError::UserVisible { message }
+                | AppError::UserVisibleWithKind { message, .. }
                 | AppError::Retryable { message }
                 | AppError::RetryableWithMetadata { message, .. }
                 | AppError::CredentialStore { message, .. } => message,

@@ -392,6 +392,7 @@ pub(super) fn retry_after_seconds_from_app_error(error: &AppError) -> Option<u64
         AppError::Retryable { .. }
         | AppError::RetryableWithMetadata { .. }
         | AppError::UserVisible { .. }
+        | AppError::UserVisibleWithKind { .. }
         | AppError::CredentialStore { .. } => None,
     }
 }

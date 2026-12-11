@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import i18n from "@/lib/i18n";
 import {
+  isDatabaseMaintenanceBusyError,
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
@@ -9,6 +10,13 @@ const databaseMaintenanceBusyMessage =
   "Database maintenance is unavailable while syncing. Try again after sync completes.";
 const apiHtmlAuthErrorMessage =
   "Auth error: The API returned an HTML page. Check the server URL and any access gateway settings.";
+
+it("uses the legacy maintenance message only when an error has no recognized kind", () => {
+  expect(isDatabaseMaintenanceBusyError({ message: databaseMaintenanceBusyMessage })).toBe(true);
+  expect(isDatabaseMaintenanceBusyError({ message: databaseMaintenanceBusyMessage, kind: "database_locked" })).toBe(
+    false,
+  );
+});
 
 describe("localizeUserVisibleAppErrorMessage", () => {
   it("maps the known backend message to locale copy", async () => {

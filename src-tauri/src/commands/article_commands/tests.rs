@@ -1546,7 +1546,7 @@ fn cleanup_feed_integrity_orphans_rejects_while_syncing() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == DATABASE_MAINTENANCE_BUSY_ERROR
+        AppError::UserVisibleWithKind { message, .. } if message == DATABASE_MAINTENANCE_BUSY_ERROR
     ));
 }
 
@@ -1560,7 +1560,7 @@ fn get_feed_integrity_report_rejects_while_syncing_or_maintenance_is_reserved() 
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == DATABASE_MAINTENANCE_BUSY_ERROR
+        AppError::UserVisibleWithKind { message, .. } if message == DATABASE_MAINTENANCE_BUSY_ERROR
     ));
 }
 
