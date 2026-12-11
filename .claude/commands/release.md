@@ -9,11 +9,11 @@ description: "Release: version bump, release notes, tag, push, trigger GitHub Re
 GitHub Actions の release workflow がクロスプラットフォームビルド + ドラフト GitHub Release を作成する。
 ビルド完了を待ってアーティファクトを検証し、Release を publish するまでが既定の完了地点。
 
-Local CLI 経路では品質ゲートを lefthook と `release:preflight:local` に委譲する: `git push` 時の pre-push フックは Rust 変更時の `test:rust` だけを（macOS で）自動実行し、format:check / lint:types / test:unit:ci は push 直前の `release:preflight:local` が実行するため、このコマンド内では事前チェックを重複実行しない。リリース固有の検証（version parity、release contamination）も `release:preflight:local` で行う。事前条件の正本は `.codex/skills/release/references/phase-1-prechecks.md` とする（working tree の clean 要求、`mise run check` の必須化、bump 未指定時は質問して確認）。
+事前条件の正本は `.codex/skills/release/references/phase-1-prechecks.md` とする（working tree の clean 要求、`mise run check` の必須化、bump 未指定時は質問して確認）。Phase 1 の `mise run check` はリリースファイルの編集前に実行する必須ゲートで、省略しない。`release:preflight:local` は Phase 3 で release commit と annotated tag を作った後に実行する push 直前の検証（version parity、release contamination、format:check / lint:types / test:unit:ci）で、対象と時点が異なるため Phase 1 のゲートの代替にはならない。`git push` 時の lefthook pre-push フックは Rust 変更時の `test:rust` だけを（macOS で）自動実行する。
 
 ## 引数
 
-$ARGUMENTS（patch / minor / major。省略時は patch。ただしコミット分析で minor / major が適切と判断した場合は提案して確認する）
+$ARGUMENTS（patch / minor / major。未指定の場合は、前回タグ以降のコミット分析と推奨 bump を提示して1回確認する。patch が適切な場合も確認を省かない）
 
 ## 承認モデル
 
@@ -23,9 +23,17 @@ $ARGUMENTS（patch / minor / major。省略時は patch。ただしコミット�
   - 期待アーティファクトの欠落
   - semver prerelease タグ（`vX.Y.Z-alpha.1` 等）
   - ユーザーが「draft のみ」「publish しない」を明示した場合
-  - bump 種別の提案（引数省略時に minor / major が適切なケース）
+  - bump 種別が未指定の場合（Phase 1 の確認。patch が適切な場合も含む）
 - 引数で bump 種別が明示されていれば、コミット内容に関わらずそのまま使う
 - 失敗時はその時点で停止して報告し、ユーザーの修正指示をまたいで承認を持ち越さない
+
+## Hotfix 例外
+
+公開済みバージョンの回帰修正に限り、`/release patch` の明示指定で開始してよい。この場合、手動検証は影響範囲のテストと該当 OS のパッケージ確認に絞ってよい。ただし次は例外でも維持する:
+
+- clean tree と `origin/main` との同期（Phase 1 の事前条件）
+- 必須の自動ゲート（Phase 1 の `mise run check`、Phase 3 の preflight、ビルドの必須チェック）
+- 元のビルドにひもづくドラフト検証（Phase 4）
 
 ## Phase 1: 事前条件＋バージョン決定
 
@@ -40,8 +48,10 @@ Actions 経路ではローカルフックの実行を仮定せず、同じ Phase
 3. uncommitted changes（`git status --porcelain`）:
    - 空なら続行
    - 空でなければ中止して内容を報告する（未コミット変更はリリースに含めない。先に別途コミットしてから再実行する）
-4. `package.json` から現在のバージョンを読み取る
-5. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析した結果を提示し、bump 種別を確認してから続行する（patch が適切な場合も確認を省かない）
+4. `mise run check` を実行する。失敗したら中止して理由を報告する
+5. `mise run check` は自動整形を含むため、実行後に `git status --porcelain` を再確認する。差分が出ていたらバージョン更新前に停止し、内容を報告する（整形差分はリリースに含めない。先に別途コミットしてから再実行する）
+6. `package.json` から現在のバージョンを読み取る
+7. bump 種別の決定: 引数指定があればそれを使う。未指定なら前回タグ以降のコミットを分析した結果を提示し、bump 種別を確認してから続行する（patch が適切な場合も確認を省かない）
 
 ## Phase 2: 変更生成＋リリースノート
 
@@ -105,9 +115,11 @@ git log ${PREV_TAG:+${PREV_TAG}..}HEAD --oneline --no-merges
 3. push 前検証（失敗したら中止）:
 
 ```bash
-git rev-list -n 1 v{new_version}   # release commit hash と一致すること
+python3 .codex/skills/release/scripts/release_checks.py verify-tag v{new_version} {release_commit_hash} {new_version}
 RELEASE_TAG=v{new_version} mise run release:preflight:local
 ```
+
+`verify-tag` は、タグ名の存在確認だけでなく、annotated tag が指すコミット（`git rev-list -n 1 v{new_version}`）が release commit hash と一致することと、タグ時点の5ファイル（`package.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src-tauri/tauri.conf.json`、`msix/Package.appxmanifest`）のバージョン一致まで照合する。
 
 `release:preflight:local` は通常の commit hook ではなく、release commit と annotated tag を作った後、push 直前だけに実行する検証（version parity、release build contamination、format:check / lint:types / test:unit:ci）ゲート。pre-push フックが走らせるのは Rust 変更時の `test:rust` だけ。
 
@@ -121,11 +133,13 @@ git push --atomic origin main v{new_version}
 
 この push で lefthook pre-push フックが走る。フック失敗時は中止して報告する。
 
-push 後、タグの到達を確認し、なければ明示 push する:
+`--atomic` が使えない環境では `git push origin main --follow-tags` にフォールバックする。push 後はタグ単独の確認ではなく、リモートのタグが指すコミットまで照合する:
 
 ```bash
-git ls-remote --tags origin | grep "refs/tags/v{new_version}$" || git push origin v{new_version}
+python3 .codex/skills/release/scripts/release_checks.py verify-remote-tag v{new_version} {release_commit_hash}
 ```
+
+`verify-remote-tag` は `refs/tags/v{new_version}`（タグオブジェクト）と `refs/tags/v{new_version}^{}`（peeled した release commit）の両方を確認し、peeled したコミットが release commit hash と一致することを照合する。タグが届いていない場合に限り、`git push origin v{new_version}` で明示 push し、再度 `verify-remote-tag` で照合する。
 
 ### 3c. GitHub Release ノート反映
 
@@ -162,6 +176,7 @@ gh release view v{new_version} --json isDraft,isPrerelease,assets --jq '{isDraft
 - 各プラットフォームのインストーラー（macOS `.dmg` / `.app.tar.gz`、Windows `.exe` / `.msi`）を確認する
 - updater 構成（`src-tauri/tauri.conf.json` に `plugins.updater`）なら `latest.json` と各 `.sig` も確認する
 - ドラフト資産・署名・provenance は `node scripts/release/artifacts.ts verify-draft-release --expected-tag v{new_version} --source-sha <release-commit> --run-id <run-id> --attempt <n> --output-root tmp/release-verification/<unique-dir>` で機械検証する（詳細は `.codex/skills/release/references/artifact-verification.md`）
+- `verify-draft-release` は認証済み `gh` を使う前提のため、Local CLI 経路は認証済み `gh` が使える環境で実行する。検証を完了できなければ publish せず、ドラフトのまま止めて報告する
 - 欠落があれば publish せず報告する
 
 ### 4d. publish
