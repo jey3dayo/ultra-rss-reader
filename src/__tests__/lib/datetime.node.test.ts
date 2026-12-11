@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "@praha/byethrow";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   compareDateInputsAsc,
   createLocalDateTime,
@@ -14,9 +14,11 @@ import {
   formatShortDate,
   formatShortDateTime,
   getDateInputTimeMs,
+  getLocalTimeZone,
   parseDateInput,
   parseDateInputResult,
   resolveDateTimeLocale,
+  resolveDateTimeZone,
 } from "@/lib/datetime";
 
 describe("datetime helpers", () => {
@@ -115,6 +117,27 @@ describe("datetime helpers", () => {
   it("resolves supported locales and falls back when Intl locale support rejects the input", () => {
     expect(resolveDateTimeLocale("en-US", "ja")).toBe("en-US");
     expect(resolveDateTimeLocale("en_US", "ja")).toBe("ja");
+  });
+
+  it("returns no time zone when the runtime cannot report one", () => {
+    const dateTimeFormat = vi.spyOn(Intl, "DateTimeFormat").mockImplementationOnce(() => {
+      throw new Error("DateTimeFormat unavailable");
+    });
+    try {
+      expect(getLocalTimeZone()).toBeUndefined();
+    } finally {
+      dateTimeFormat.mockRestore();
+    }
+  });
+
+  it("falls back to local formatting for the unknown time zone even if Intl accepts it", () => {
+    const utcFormatter = Intl.DateTimeFormat(undefined, { timeZone: "UTC" });
+    const dateTimeFormat = vi.spyOn(Intl, "DateTimeFormat").mockReturnValue(utcFormatter);
+    try {
+      expect(resolveDateTimeZone("Etc/Unknown")).toBeUndefined();
+    } finally {
+      dateTimeFormat.mockRestore();
+    }
   });
 
   it("counts local calendar day boundaries across daylight saving time changes", () => {
