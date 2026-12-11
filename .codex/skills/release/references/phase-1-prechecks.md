@@ -9,6 +9,7 @@ git rev-parse HEAD
 git rev-parse origin/main
 git status --porcelain
 mise run check
+git status --porcelain
 ```
 
 Abort if:
@@ -16,7 +17,8 @@ Abort if:
 - the current branch is not `main`;
 - `HEAD` does not exactly match `origin/main`;
 - `git status --porcelain` is not empty;
-- `mise run check` fails.
+- `mise run check` fails;
+- `git status --porcelain` is not empty after `mise run check` (its format step can dirty the tree; stop and report the diffs before any version bump).
 
 Read `current_version` from `package.json` only after these gates pass.
 
