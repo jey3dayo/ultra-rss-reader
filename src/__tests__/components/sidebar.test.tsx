@@ -2569,7 +2569,7 @@ describe("Sidebar", () => {
       next_retry_at: null,
       waiting_for_credential_access: true,
     };
-    const attentionName = /FreshRSS: select to resume sync.*Checked periodically for your security/;
+    const attentionName = /FreshRSS: select to resume sync.*Sync is paused for a security check/;
     let credentialAccessAllowed: boolean;
     let connectionChecks: string[];
 

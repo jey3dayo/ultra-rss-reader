@@ -23,7 +23,7 @@
   "account_settings": "Account settings",
   "open_subscriptions_index": "Open subscriptions index",
   "account_connection_attention": "{{account}}: select to resume sync",
-  "account_connection_check_prompt": "Checked periodically for your security. If a Keychain prompt appears, allow access.",
+  "account_connection_check_prompt": "Sync is paused for a security check. If a Keychain prompt appears, allow access.",
   "account_connection_checking": "Checking connection…",
   "account_connection_check_failed": "Connection check failed for '{{account}}': {{message}}",
   "account_connection_check_failed_reason": "Connection check failed for '{{account}}'. {{reason}}",
