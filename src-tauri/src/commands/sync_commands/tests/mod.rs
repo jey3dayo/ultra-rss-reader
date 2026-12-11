@@ -1,10 +1,10 @@
 mod connection_verification;
-mod feed_credential_failure;
 mod finish_plan;
 mod interactive_lease;
 mod local_sync;
 mod progress;
 mod scheduler_purge;
+mod session_credential_failure;
 mod startup_repair;
 
 pub(super) use super::*;

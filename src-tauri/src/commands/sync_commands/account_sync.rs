@@ -46,7 +46,9 @@ pub(crate) async fn sync_account(
     db: &Mutex<DbManager>,
     account: &Account,
 ) -> Result<ProviderSyncOutcome, AppError> {
-    sync_account_with_mode(db, account, CredentialLookupMode::Background).await
+    sync_account_with_mode(db, account, CredentialLookupMode::Background)
+        .await
+        .map_err(|failure| failure.error)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +83,7 @@ pub(crate) async fn sync_account_with_mode(
     db: &Mutex<DbManager>,
     account: &Account,
     mode: CredentialLookupMode,
-) -> Result<ProviderSyncOutcome, AppError> {
+) -> Result<ProviderSyncOutcome, SyncFailure> {
     sync_account_with_lease_policy(db, account, mode, LeaseOnFailure::Release).await
 }
 
@@ -90,7 +92,7 @@ pub(super) async fn sync_account_with_lease_policy(
     account: &Account,
     mode: CredentialLookupMode,
     lease_on_failure: LeaseOnFailure,
-) -> Result<ProviderSyncOutcome, AppError> {
+) -> Result<ProviderSyncOutcome, SyncFailure> {
     match account.kind {
         ProviderKind::Local => {
             let provider = local_provider();
@@ -101,12 +103,14 @@ pub(super) async fn sync_account_with_lease_policy(
             let feeds = {
                 let db_guard = lock_db(db)?;
                 let feed_repo = SqliteFeedRepository::new(db_guard.reader());
-                feed_repo.find_by_account(&account.id)?
+                feed_repo
+                    .find_by_account(&account.id)
+                    .map_err(AppError::from)?
             };
             for feed in &feeds {
                 if let Err(error) = sync_local_feed(db, &provider, &account.id, feed).await {
                     if error.diagnostic_kind() == "persistence" {
-                        return Err(error);
+                        return Err(error.into());
                     }
                     warnings.push(local_feed_sync_warning(feed, &error));
                 }
@@ -124,42 +128,57 @@ pub(super) async fn sync_account_with_lease_policy(
                     GReaderSession::establish_interactive(account).await
                 }
             };
-            let session = match session_result {
-                Ok(session) => session,
-                Err(error @ SessionError::MissingUsername) => {
-                    error.log_skip(account);
-                    return Ok(ProviderSyncOutcome::default());
-                }
-                Err(error @ SessionError::MissingServerUrl) => {
-                    return Err(error.into_user_visible());
-                }
-                Err(SessionError::Auth(error) | SessionError::Credential(error)) => {
-                    return Err(error);
-                }
-            };
-            info!(
-                account_id = %account.id.as_ref(),
-                phase = "auth",
-                elapsed_ms = auth_started_at.elapsed().as_millis() as u64,
-                "FreshRSS sync phase completed"
-            );
-            let outcome = sync_greader_account_and_confirm_connection(db, account, &session).await;
-            #[cfg(target_os = "macos")]
-            release_lease_after_failed_interactive_sync(
+            sync_freshrss_account_with_session_result(
+                db,
+                account,
                 mode,
                 lease_on_failure,
-                account,
-                &session,
-                &outcome,
-            );
-            #[cfg(not(target_os = "macos"))]
-            let _ = lease_on_failure;
-            outcome
+                auth_started_at,
+                session_result,
+            )
+            .await
         }
         ProviderKind::Quarantined => Err(AppError::UserVisible {
             message: "Account configuration is quarantined".into(),
-        }),
+        }
+        .into()),
     }
+}
+
+pub(super) async fn sync_freshrss_account_with_session_result(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    mode: CredentialLookupMode,
+    lease_on_failure: LeaseOnFailure,
+    auth_started_at: Instant,
+    session_result: Result<GReaderSession, SessionError>,
+) -> Result<ProviderSyncOutcome, SyncFailure> {
+    let session = match session_result {
+        Ok(session) => session,
+        Err(error @ SessionError::MissingUsername) => {
+            error.log_skip(account);
+            return Ok(ProviderSyncOutcome::default());
+        }
+        Err(error) => return Err(error.into()),
+    };
+    info!(
+        account_id = %account.id.as_ref(),
+        phase = "auth",
+        elapsed_ms = auth_started_at.elapsed().as_millis() as u64,
+        "FreshRSS sync phase completed"
+    );
+    let outcome = sync_greader_account_and_confirm_connection(db, account, &session).await;
+    #[cfg(target_os = "macos")]
+    release_lease_after_failed_interactive_sync(
+        mode,
+        lease_on_failure,
+        account,
+        &session,
+        &outcome,
+    );
+    #[cfg(not(target_os = "macos"))]
+    let _ = (mode, lease_on_failure);
+    outcome.map_err(SyncFailure::from)
 }
 
 pub(super) async fn sync_greader_account_and_confirm_connection(
@@ -217,12 +236,12 @@ pub(super) fn release_lease_after_failed_interactive_sync<T>(
 }
 
 #[derive(Debug)]
-pub(crate) struct FeedSyncFailure {
+pub(crate) struct SyncFailure {
     pub(crate) error: AppError,
     credential: bool,
 }
 
-impl FeedSyncFailure {
+impl SyncFailure {
     pub(crate) fn owner(&self) -> SyncIssueOwner {
         if self.credential {
             SyncIssueOwner::Credential
@@ -241,7 +260,17 @@ impl FeedSyncFailure {
     }
 }
 
-impl From<AppError> for FeedSyncFailure {
+impl From<SessionError> for SyncFailure {
+    fn from(error: SessionError) -> Self {
+        let credential = matches!(error, SessionError::Credential(_));
+        Self {
+            error: error.into_user_visible(),
+            credential,
+        }
+    }
+}
+
+impl From<AppError> for SyncFailure {
     fn from(error: AppError) -> Self {
         Self {
             error,
@@ -255,7 +284,7 @@ pub(crate) async fn sync_feed(
     db: &Mutex<DbManager>,
     account: &Account,
     feed: &Feed,
-) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
+) -> Result<ProviderSyncOutcome, SyncFailure> {
     sync_feed_with_mode(db, account, feed, CredentialLookupMode::Background).await
 }
 
@@ -264,7 +293,7 @@ pub(crate) async fn sync_feed_with_mode(
     account: &Account,
     feed: &Feed,
     mode: CredentialLookupMode,
-) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
+) -> Result<ProviderSyncOutcome, SyncFailure> {
     match account.kind {
         ProviderKind::Local => {
             let provider = local_provider();
@@ -292,23 +321,14 @@ pub(crate) async fn sync_feed_with_session_result(
     account: &Account,
     feed: &Feed,
     session_result: Result<GReaderSession, SessionError>,
-) -> Result<ProviderSyncOutcome, FeedSyncFailure> {
+) -> Result<ProviderSyncOutcome, SyncFailure> {
     let session = match session_result {
         Ok(session) => session,
         Err(error @ SessionError::MissingUsername) => {
             error.log_skip_with_context(account, "single-feed sync");
             return Ok(ProviderSyncOutcome::default());
         }
-        Err(error @ SessionError::MissingServerUrl) => {
-            return Err(error.into_user_visible().into());
-        }
-        Err(SessionError::Auth(error)) => return Err(error.into()),
-        Err(SessionError::Credential(error)) => {
-            return Err(FeedSyncFailure {
-                error,
-                credential: true,
-            });
-        }
+        Err(error) => return Err(error.into()),
     };
     Ok(sync_greader_feed(db, account, feed, &session).await?)
 }
@@ -484,15 +504,10 @@ async fn run_sync_for_accounts_guarded_with_mode(
                     }
                 }));
             }
-            Err(e) => {
-                warn!(account_id = %account.id.as_ref(), "Sync failed for account: {e}");
-                log_sync_failure(trigger, &account.kind, &e);
-                failed.push(AccountSyncError {
-                    account_id: account.id.as_ref().to_string(),
-                    account_name: account.name.clone(),
-                    action_owner: Some(sync_issue_owner_for_app_error(&e)),
-                    message: e.to_string(),
-                });
+            Err(failure) => {
+                warn!(account_id = %account.id.as_ref(), "Sync failed for account: {}", failure.error);
+                log_sync_failure(trigger, &account.kind, &failure.error);
+                failed.push(failure.to_account_sync_error(&account));
             }
         }
     }

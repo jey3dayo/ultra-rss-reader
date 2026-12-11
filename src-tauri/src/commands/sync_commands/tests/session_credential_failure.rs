@@ -1,6 +1,9 @@
 use super::*;
 use crate::commands::dto::{AppError, SyncIssueOwner};
-use crate::commands::sync_commands::account_sync::sync_feed_with_session_result;
+use crate::commands::sync_commands::account_sync::{
+    sync_feed_with_session_result, sync_freshrss_account_with_session_result, LeaseOnFailure,
+    SyncFailure,
+};
 use crate::commands::sync_providers::SessionError;
 use crate::domain::error::{
     CredentialFailure, CredentialFailureCause, CredentialTarget, DomainError,
@@ -8,8 +11,10 @@ use crate::domain::error::{
 use crate::domain::types::FeedId;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
+use crate::infra::keyring_store::CredentialLookupMode;
 use crate::repository::account::AccountRepository;
 use crate::repository::sync_state::SyncStateScopeKey;
+use std::time::Instant;
 
 fn freshrss_feed(account: &Account) -> Feed {
     Feed {
@@ -140,4 +145,49 @@ async fn freshrss_feed_sync_keeps_network_session_failures_with_the_scheduler() 
     .expect_err("a network failure should fail the feed sync");
 
     assert_eq!(failure.owner(), SyncIssueOwner::Scheduler);
+}
+
+#[tokio::test]
+async fn freshrss_account_sync_classifies_credential_session_failures_as_credential() {
+    for error in credential_errors() {
+        let db = Mutex::new(DbManager::new_in_memory().expect("in-memory db should open"));
+        let account =
+            test_sync_command_account("account-credential-dummy", ProviderKind::FreshRss, true);
+
+        let failure = sync_freshrss_account_with_session_result(
+            &db,
+            &account,
+            CredentialLookupMode::Background,
+            LeaseOnFailure::Release,
+            Instant::now(),
+            Err(SessionError::Credential(error)),
+        )
+        .await
+        .expect_err("a credential failure should fail the account sync");
+
+        assert_eq!(
+            failure.to_account_sync_error(&account).action_owner,
+            Some(SyncIssueOwner::Credential)
+        );
+    }
+}
+
+#[test]
+fn session_failure_owner_keeps_auth_and_configuration_failures_unchanged() {
+    let needs_authorization = AppError::from(DomainError::Keychain("dummy lease".to_string()));
+    let rejected_login = AppError::from(DomainError::Auth("dummy rejected".to_string()));
+
+    for (error, owner) in [
+        (
+            SessionError::Auth(needs_authorization),
+            SyncIssueOwner::Account,
+        ),
+        (
+            SessionError::Auth(rejected_login),
+            SyncIssueOwner::Credential,
+        ),
+        (SessionError::MissingServerUrl, SyncIssueOwner::Account),
+    ] {
+        assert_eq!(SyncFailure::from(error).owner(), owner);
+    }
 }

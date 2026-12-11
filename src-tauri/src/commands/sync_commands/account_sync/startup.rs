@@ -145,24 +145,10 @@ pub(crate) async fn run_startup_sync_and_repair(
                 error.log_skip_with_context(account, "remote-state repair");
                 repaired_account_ids.push(account.id.as_ref().to_string());
             }
-            Err(error @ SessionError::MissingServerUrl) => {
-                let error = error.into_user_visible();
-                log_sync_failure(SyncTrigger::StartupRepair, &account.kind, &error);
-                repair_failures.push(AccountSyncError {
-                    account_id: account.id.as_ref().to_string(),
-                    account_name: account.name.clone(),
-                    action_owner: Some(sync_issue_owner_for_app_error(&error)),
-                    message: error.to_string(),
-                });
-            }
-            Err(SessionError::Auth(error) | SessionError::Credential(error)) => {
-                log_sync_failure(SyncTrigger::StartupRepair, &account.kind, &error);
-                repair_failures.push(AccountSyncError {
-                    account_id: account.id.as_ref().to_string(),
-                    account_name: account.name.clone(),
-                    action_owner: Some(sync_issue_owner_for_app_error(&error)),
-                    message: error.to_string(),
-                });
+            Err(error) => {
+                let failure = SyncFailure::from(error);
+                log_sync_failure(SyncTrigger::StartupRepair, &account.kind, &failure.error);
+                repair_failures.push(failure.to_account_sync_error(account));
             }
         }
     }

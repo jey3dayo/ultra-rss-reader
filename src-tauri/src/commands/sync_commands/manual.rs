@@ -7,8 +7,7 @@ use tauri::State;
 use tracing::warn;
 
 use crate::commands::dto::{
-    sync_issue_owner_for_app_error, AccountSyncError, AccountSyncStatus, AccountSyncWarning,
-    AppError, SyncProgressKind, SyncResult,
+    AccountSyncStatus, AccountSyncWarning, AppError, SyncProgressKind, SyncResult,
 };
 use crate::commands::lock_db;
 use crate::commands::AppState;
@@ -218,15 +217,14 @@ pub async fn trigger_sync_account(
                 }));
             reporter.emit_account_finished(&account, true);
         }
-        Err(e) => {
-            warn!(account_id = %account.id.as_ref(), "Sync failed for account: {e}");
-            log_sync_failure(SyncTrigger::ManualAccount, &account.kind, &e);
-            result.failed.push(AccountSyncError {
-                account_id: account.id.as_ref().to_string(),
-                account_name: account.name.clone(),
-                action_owner: Some(sync_issue_owner_for_app_error(&e)),
-                message: e.to_string(),
-            });
+        Err(failure) => {
+            warn!(
+                account_id = %account.id.as_ref(),
+                "Sync failed for account: {}",
+                failure.error
+            );
+            log_sync_failure(SyncTrigger::ManualAccount, &account.kind, &failure.error);
+            result.failed.push(failure.to_account_sync_error(&account));
             reporter.emit_account_finished(&account, false);
         }
     }
