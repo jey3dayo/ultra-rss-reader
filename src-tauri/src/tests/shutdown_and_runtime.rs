@@ -48,20 +48,24 @@ async fn startup_shutdown_contract_db_drain_times_out_when_lock_stays_busy() {
 
 #[test]
 fn main_window_close_blocks_native_sync_or_update_before_shutdown_drain() {
+    let shutdown = AtomicBool::new(false);
+    let syncing = AtomicBool::new(true);
     assert_eq!(
-        main_window_close_decision(false, false, false),
+        begin_main_window_shutdown(&shutdown, &syncing, false),
+        MainWindowCloseDecision::BlockNativeOperationInFlight
+    );
+    assert!(!shutdown.load(std::sync::atomic::Ordering::SeqCst));
+    syncing.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        begin_main_window_shutdown(&shutdown, &syncing, true),
+        MainWindowCloseDecision::BlockNativeOperationInFlight
+    );
+    assert_eq!(
+        begin_main_window_shutdown(&shutdown, &syncing, false),
         MainWindowCloseDecision::StartShutdownDrain
     );
     assert_eq!(
-        main_window_close_decision(false, true, false),
-        MainWindowCloseDecision::BlockNativeOperationInFlight
-    );
-    assert_eq!(
-        main_window_close_decision(false, false, true),
-        MainWindowCloseDecision::BlockNativeOperationInFlight
-    );
-    assert_eq!(
-        main_window_close_decision(true, true, true),
+        begin_main_window_shutdown(&shutdown, &syncing, true),
         MainWindowCloseDecision::IgnoreAlreadyDraining
     );
 }

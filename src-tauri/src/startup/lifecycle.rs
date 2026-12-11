@@ -51,15 +51,26 @@ pub(crate) enum MainWindowCloseDecision {
     IgnoreAlreadyDraining,
 }
 
-pub(crate) fn main_window_close_decision(
-    shutdown_draining: bool,
-    sync_in_flight: bool,
+pub(crate) fn begin_main_window_shutdown(
+    shutdown_draining: &AtomicBool,
+    syncing: &AtomicBool,
     update_download_in_flight: bool,
 ) -> MainWindowCloseDecision {
-    if shutdown_draining {
+    if shutdown_draining.load(Ordering::SeqCst) {
+        return MainWindowCloseDecision::IgnoreAlreadyDraining;
+    }
+    if update_download_in_flight
+        || syncing
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+    {
+        return MainWindowCloseDecision::BlockNativeOperationInFlight;
+    }
+
+    let was_draining = shutdown_draining.swap(true, Ordering::SeqCst);
+    syncing.store(false, Ordering::SeqCst);
+    if was_draining {
         MainWindowCloseDecision::IgnoreAlreadyDraining
-    } else if sync_in_flight || update_download_in_flight {
-        MainWindowCloseDecision::BlockNativeOperationInFlight
     } else {
         MainWindowCloseDecision::StartShutdownDrain
     }

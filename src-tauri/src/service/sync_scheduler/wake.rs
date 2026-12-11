@@ -5,7 +5,7 @@ use crate::commands::sync_commands::{emit_sync_event_log_only, ProviderSyncOutco
 use crate::commands::AppState;
 
 use super::backoff::active_retry_at;
-use super::scheduling::wait_for_scheduler_sync_guard;
+use super::scheduling::{check_wake_sync_shutdown, wait_for_scheduler_sync_guard};
 use super::*;
 
 const WAKE_SYNC_SLOT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -35,18 +35,13 @@ where
         WAKE_SYNC_SLOT_TIMEOUT,
     )
     .await?;
-    let (account_ids, mut results) = select_wake_accounts(&state.db)?;
-    if results
-        .iter()
-        .any(|result| matches!(result, WakeSyncAccountResult::Backoff { .. }))
-    {
-        enable_automatic_sync(&state.automatic_sync_enabled, &state.automatic_sync_notify);
-    }
+    let mut schedules = state.sync_schedules.0.lock().await;
+    check_wake_sync_shutdown(&state.shutdown_draining)?;
+    let (account_ids, mut results) = select_wake_accounts(&state.db, &mut schedules.wake_retries)?;
     if account_ids.is_empty() {
         return Ok(results);
     }
 
-    let mut schedules = state.sync_schedules.0.lock().await;
     let reporter = app_handle.map(|app_handle| {
         let reporter = SyncProgressReporter::new(
             app_handle.clone(),
@@ -56,22 +51,13 @@ where
         reporter.emit_started(None);
         reporter
     });
-    let batch = run_wake_accounts(
-        &state.db,
-        &mut schedules,
-        account_ids,
-        reporter.as_ref(),
-        sync,
-    )
-    .await;
+    let batch =
+        run_wake_accounts(state, &mut schedules, account_ids, reporter.as_ref(), sync).await?;
     let clean = batch.all_succeeded
         && batch.warnings.is_empty()
         && results
             .iter()
             .all(|result| !matches!(result, WakeSyncAccountResult::Failed { .. }));
-    if batch.attempted_sync {
-        enable_automatic_sync(&state.automatic_sync_enabled, &state.automatic_sync_notify);
-    }
     if let Some(reporter) = reporter {
         reporter.emit_finished(batch.any_synced);
     }
@@ -92,6 +78,7 @@ where
 
 fn select_wake_accounts(
     db: &Mutex<DbManager>,
+    wake_retries: &mut HashSet<AccountId>,
 ) -> DomainResult<(Vec<AccountId>, Vec<WakeSyncAccountResult>)> {
     let mut eligible = Vec::new();
     let mut deferred = Vec::new();
@@ -102,10 +89,13 @@ fn select_wake_accounts(
         let account_id = account.id.as_ref().to_string();
         clear_invalid_scheduler_next_retry_at(db, &account.id);
         match active_retry_at(db, &account.id) {
-            Ok(Some(retry_at)) => deferred.push(WakeSyncAccountResult::Backoff {
-                account_id,
-                retry_at,
-            }),
+            Ok(Some(retry_at)) => {
+                wake_retries.insert(account.id);
+                deferred.push(WakeSyncAccountResult::Backoff {
+                    account_id,
+                    retry_at,
+                });
+            }
             Ok(None) if waiting_for_credential_access(db, &account) => {
                 deferred.push(WakeSyncAccountResult::WaitingForCredentialAccess { account_id });
             }
@@ -122,30 +112,28 @@ fn select_wake_accounts(
 struct WakeSyncBatch {
     results: Vec<WakeSyncAccountResult>,
     warnings: Vec<AccountSyncWarning>,
-    attempted_sync: bool,
     any_synced: bool,
     all_succeeded: bool,
 }
 
 async fn run_wake_accounts<F>(
-    db: &Mutex<DbManager>,
-    schedules: &mut HashMap<String, AccountSchedule>,
+    state: &AppState,
+    schedules: &mut ScheduleBook,
     account_ids: Vec<AccountId>,
     reporter: Option<&SyncProgressReporter>,
     mut sync: impl FnMut(Account) -> F + Send,
-) -> WakeSyncBatch
+) -> Result<WakeSyncBatch, AppError>
 where
     F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
 {
     let mut batch = WakeSyncBatch {
         results: Vec::with_capacity(account_ids.len()),
         warnings: Vec::new(),
-        attempted_sync: false,
         any_synced: false,
         all_succeeded: true,
     };
     for account_id in account_ids {
-        let latest_account = match load_scheduler_account(db, &account_id) {
+        let latest_account = match load_scheduler_account(&state.db, &account_id) {
             Ok(Some(account)) if account.included_in_bulk_sync() && account.sync_on_wake => account,
             Ok(_) => continue,
             Err(error) => {
@@ -157,31 +145,34 @@ where
                 continue;
             }
         };
-        batch.attempted_sync = true;
+        check_wake_sync_shutdown(&state.shutdown_draining)?;
         let outcome = run_background_account_sync(
-            db,
-            schedules,
+            &state.db,
+            &mut schedules.accounts,
             &latest_account,
             reporter,
             &mut batch.warnings,
             sync(latest_account.clone()),
         )
         .await;
-        let account_id = latest_account.id.0;
         batch.results.push(match outcome {
             Ok(schedule_updated) => {
+                schedules.wake_retries.remove(&account_id);
                 batch.any_synced = true;
                 batch.all_succeeded &= schedule_updated;
-                WakeSyncAccountResult::Succeeded { account_id }
+                WakeSyncAccountResult::Succeeded {
+                    account_id: account_id.0,
+                }
             }
             Err(error) => {
+                schedules.wake_retries.insert(account_id.clone());
                 batch.all_succeeded = false;
                 WakeSyncAccountResult::Failed {
-                    account_id,
+                    account_id: account_id.0,
                     message: error.to_string(),
                 }
             }
         });
     }
-    batch
+    Ok(batch)
 }

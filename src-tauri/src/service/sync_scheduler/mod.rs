@@ -11,9 +11,9 @@ use crate::commands::dto::{
     SyncProgressKind,
 };
 use crate::commands::sync_commands::{
-    enable_automatic_sync, log_background_sync_outcome, log_sync_failure, log_sync_panic,
-    plan_finish, purge_old_articles, sync_account, FinishInput, SyncEntry, SyncProgressReporter,
-    SyncTrigger, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    log_background_sync_outcome, log_sync_failure, log_sync_panic, plan_finish, purge_old_articles,
+    sync_account, FinishInput, SyncEntry, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
+    SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
 };
 use crate::domain::account::Account;
 #[cfg(test)]
@@ -52,7 +52,7 @@ use scheduling::account_interval;
 use scheduling::{
     acquire_scheduler_sync_guard, prune_deleted_account_schedules, schedule_completed_account_sync,
     schedule_failed_account_sync, select_due_accounts_for_tick, upsert_account_schedule,
-    AccountSchedule,
+    AccountSchedule, ScheduleBook,
 };
 
 use accounts::*;
@@ -100,22 +100,13 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     let task = tauri::async_runtime::spawn(async move {
         let _running_guard = SchedulerTaskRunningGuard(running);
         let state = app_handle.state::<crate::commands::AppState>();
-        tracing::info!("Background sync is locked until the first manual sync completes");
-
-        tokio::select! {
-            () = wait_for_automatic_sync_enabled(
-                state.automatic_sync_enabled.as_ref(),
-                state.automatic_sync_notify.as_ref(),
-            ) => {}
-            () = shutdown.wait() => {
-                tracing::info!("Background sync scheduler stopped before automatic sync was enabled");
-                return;
-            }
-        }
-
         loop {
             tokio::select! {
                 () = tokio::time::sleep(TICK_INTERVAL) => {}
+                () = wait_for_automatic_sync_enabled(
+                    &state.automatic_sync_enabled,
+                    &state.automatic_sync_notify,
+                ), if !state.automatic_sync_enabled.load(Ordering::SeqCst) => continue,
                 () = shutdown.wait() => {
                     tracing::info!("Background sync scheduler stopped");
                     return;
@@ -135,14 +126,19 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
 }
 
 #[derive(Default)]
-pub(crate) struct SchedulerSchedules(tokio::sync::Mutex<HashMap<String, AccountSchedule>>);
+pub(crate) struct SchedulerSchedules(tokio::sync::Mutex<ScheduleBook>);
 
 async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::AppState) {
-    if !state.automatic_sync_enabled.load(Ordering::SeqCst) {
+    if state.shutdown_draining.load(Ordering::SeqCst) {
         return;
     }
+    let Ok(mut schedules) = state.sync_schedules.0.try_lock() else {
+        return;
+    };
 
-    let accounts: Vec<Account> = match load_scheduler_accounts(&state.db) {
+    let now = Instant::now();
+    let automatic = state.automatic_sync_enabled.load(Ordering::SeqCst);
+    let accounts = match scheduler_tick_accounts(&state.db, &mut schedules, automatic, now) {
         Ok(accounts) => accounts,
         Err(error) => {
             tracing::warn!("Skipping scheduled sync: failed to load accounts: {error}");
@@ -156,13 +152,8 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
         }
     };
 
-    let Ok(mut schedules) = state.sync_schedules.0.try_lock() else {
-        return;
-    };
-    let now = Instant::now();
-    refresh_account_schedules(&state.db, &mut schedules, &accounts, now);
-
-    let due_accounts = select_scheduler_due_accounts(&state.db, &accounts, &schedules, now);
+    let due_accounts =
+        select_scheduler_due_accounts(&state.db, &accounts, &schedules.accounts, now);
     if due_accounts.is_empty() {
         return;
     }
@@ -174,6 +165,9 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
             return;
         }
     };
+    if state.shutdown_draining.load(Ordering::SeqCst) {
+        return;
+    }
 
     let mut any_synced = false;
     let mut all_succeeded = true;
@@ -188,7 +182,7 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
     for account in due_accounts {
         if let Ok(schedule_updated) = run_background_account_sync(
             &state.db,
-            &mut schedules,
+            &mut schedules.accounts,
             account,
             Some(&reporter),
             &mut warnings_to_emit,
@@ -196,6 +190,7 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
         )
         .await
         {
+            schedules.wake_retries.remove(&account.id);
             any_synced = true;
             all_succeeded &= schedule_updated;
         } else {
@@ -211,7 +206,36 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
         any_synced,
         all_succeeded,
         warnings_to_emit,
+        automatic,
     );
+}
+
+fn scheduler_tick_accounts(
+    db: &Mutex<DbManager>,
+    schedules: &mut ScheduleBook,
+    automatic: bool,
+    now: Instant,
+) -> DomainResult<Vec<Account>> {
+    if !automatic && schedules.wake_retries.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut accounts = load_scheduler_accounts(db)?;
+    prune_deleted_account_schedules(&mut schedules.accounts, &accounts);
+    let wake_enabled: HashSet<_> = accounts
+        .iter()
+        .filter(|account| account.sync_on_wake)
+        .map(|account| &account.id)
+        .collect();
+    schedules
+        .wake_retries
+        .retain(|id| wake_enabled.contains(id));
+    if !automatic {
+        accounts.retain(|account| schedules.wake_retries.contains(&account.id));
+    }
+
+    refresh_account_schedules(db, &mut schedules.accounts, &accounts, now);
+    Ok(accounts)
 }
 
 fn refresh_account_schedules(
@@ -220,8 +244,6 @@ fn refresh_account_schedules(
     accounts: &[Account],
     now: Instant,
 ) {
-    prune_deleted_account_schedules(schedules, accounts);
-
     // Ensure every account has a schedule entry and keep existing
     // entries aligned with account setting changes.
     for account in accounts {

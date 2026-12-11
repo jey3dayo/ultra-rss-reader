@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use crate::commands::dto::AppError;
 use crate::domain::account::Account;
+use crate::domain::types::AccountId;
 
 use super::DEFAULT_SYNC_INTERVAL_SECS;
 
@@ -11,6 +12,12 @@ use super::DEFAULT_SYNC_INTERVAL_SECS;
 pub(super) struct AccountSchedule {
     pub(super) next_sync: Instant,
     pub(super) interval: Duration,
+}
+
+#[derive(Default)]
+pub(super) struct ScheduleBook {
+    pub(super) accounts: HashMap<String, AccountSchedule>,
+    pub(super) wake_retries: HashSet<AccountId>,
 }
 
 pub(super) struct SchedulerSyncGuard<'a>(&'a AtomicBool);
@@ -42,24 +49,31 @@ pub(super) async fn wait_for_scheduler_sync_guard<'a>(
     shutdown_draining: &AtomicBool,
     timeout: Duration,
 ) -> Result<SchedulerSyncGuard<'a>, AppError> {
-    tokio::time::timeout(timeout, async {
-        while !shutdown_draining.load(Ordering::SeqCst) {
-            if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
-                if !shutdown_draining.load(Ordering::SeqCst) {
-                    return Ok(guard);
-                }
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
+    let deadline = tokio::time::Instant::now() + timeout;
+    loop {
+        check_wake_sync_shutdown(shutdown_draining)?;
+        let now = tokio::time::Instant::now();
+        if now >= deadline {
+            return Err(AppError::Retryable {
+                message: "Wake sync timed out waiting for the current sync to finish".to_string(),
+            });
         }
+        if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
+            check_wake_sync_shutdown(shutdown_draining)?;
+            return Ok(guard);
+        }
+        tokio::time::sleep_until((now + Duration::from_millis(100)).min(deadline)).await;
+    }
+}
+
+pub(super) fn check_wake_sync_shutdown(shutdown_draining: &AtomicBool) -> Result<(), AppError> {
+    if shutdown_draining.load(Ordering::SeqCst) {
         Err(AppError::UserVisible {
             message: "Wake sync interrupted by app shutdown".to_string(),
         })
-    })
-    .await
-    .map_err(|_| AppError::Retryable {
-        message: "Wake sync timed out waiting for the current sync to finish".to_string(),
-    })?
+    } else {
+        Ok(())
+    }
 }
 
 pub(super) fn upsert_account_schedule(

@@ -216,6 +216,7 @@ pub(super) fn emit_scheduler_tick_finish(
     any_synced: bool,
     all_succeeded: bool,
     warnings_to_emit: Vec<AccountSyncWarning>,
+    automatic: bool,
 ) {
     let plan = plan_finish(
         &FinishInput {
@@ -245,7 +246,7 @@ pub(super) fn emit_scheduler_tick_finish(
             tracing::warn!("Failed to emit sync-succeeded event: {e}");
         }
     }
-    if plan.purge {
+    if automatic && plan.purge {
         purge_old_articles(db);
     }
 }
