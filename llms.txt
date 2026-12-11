@@ -32,7 +32,7 @@ It supports local RSS/Atom feeds and FreshRSS, subscription review workflows, We
 - Cross-feature constants live in `src/constants/`; shared type-only contracts live in `src/lib/**/*.types.ts`; reusable test helpers live in `tests/helpers/` and are imported as `@tests/helpers/*`.
 - Rust follows `commands -> service -> repository -> domain -> infra`; `service/sync_scheduler/` is the exception and imports `commands::dto`, `commands::sync_commands`, and `AppState`.
 - Do not hold `std::sync::Mutex` locks across `.await` points.
-- Credentials live in the OS keyring by default, or unencrypted in `credentials.json` in the app data directory when the user opts in to local-file storage; never store FreshRSS passwords or tokens in SQLite. `DEV_CREDENTIALS=1` is development-only.
+- Credentials (FreshRSS passwords, tokens, and Cloudflare Access Service Tokens) live in the OS keyring by default, or unencrypted in `credentials.json` in the app data directory when the user opts in to local-file storage; never store them in SQLite. `DEV_CREDENTIALS=1` (alias `ULTRA_RSS_DEV_CREDENTIALS`) is development-only and switches to a separate file-based store, except Cloudflare Access Service Tokens stay in the OS keyring under the dev override.
 - Japanese UI copy under `src/locales/ja/` is product copy: concise, natural, and covered by copy-sensitive tests when changed.
 - Put temporary artifacts under `tmp/`.
 
@@ -58,14 +58,14 @@ It supports local RSS/Atom feeds and FreshRSS, subscription review workflows, We
 
 - `mise run app:dev`: default native Tauri development mode with `DEV_CREDENTIALS=1`.
 - `mise run app:dev:browser`: browser-mode UI debugging on `http://127.0.0.1:4173/`.
-- `mise run app:dev:native-keyring`: native dev mode using the OS keyring backend.
+- `mise run app:dev:native-keyring`: native dev mode without `DEV_CREDENTIALS`; credentials follow the selected storage mode (OS keyring by default).
 - `mise run app:dev:signed`: macOS-only signed one-shot dev run for Keychain dialog behavior.
 - `mise run app:dev:subscriptions-index`: native dev mode that opens the subscriptions index workspace.
 - `mise run app:dev:web-preview`: native dev mode that opens `VITE_DEV_WEB_URL` in Web Preview.
 - `mise run check`: fast format, lint, Knip gate, Rust tests, CI planner tests, and node Vitest.
 - `mise run ci`: format check, lint, tests, and build.
 - `mise run test:unit:dom`: jsdom Vitest for DOM/rendering changes.
-- `mise run test:e2e`: Playwright browser-mode E2E coverage.
+- `mise run test:e2e`: Playwright browser-mode E2E; its default config also collects `e2e/storybook/` specs, which need the Storybook server. For the app flow only, run `mise exec -- pnpm exec playwright test e2e/app.spec.ts`.
 - `mise run test:live`: FreshRSS live integration tests requiring encrypted `.env` credentials.
 - `pnpm storybook`: Storybook component development server.
 
