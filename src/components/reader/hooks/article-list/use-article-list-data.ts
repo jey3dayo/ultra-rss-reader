@@ -12,14 +12,22 @@ import {
 import type { UseArticleListDataParams, UseArticleListDataResult } from "./article-list-controller.types";
 
 function buildArticleListScope({
-  source: { sourcePlan, articles },
+  source: { sourcePlan, feeds, articles },
   searchResults,
   showSearch,
   trimmedDebouncedQuery,
 }: Pick<UseArticleListDataParams, "source" | "searchResults" | "showSearch" | "trimmedDebouncedQuery">) {
-  const { feedId } = sourcePlan;
+  const { feedId, folderId } = sourcePlan;
+  const folderFeedIds =
+    showSearch && trimmedDebouncedQuery.length === 0 && folderId
+      ? new Set((feeds ?? []).filter((feed) => feed.folder_id === folderId).map((feed) => feed.id))
+      : null;
+  const scopedArticles = folderFeedIds
+    ? (articles ?? []).filter((article) => folderFeedIds.has(article.feed_id))
+    : articles;
+
   return {
-    articles,
+    articles: scopedArticles,
     searchResults,
     feedId,
     viewMode: sourcePlan.effectiveViewMode,
