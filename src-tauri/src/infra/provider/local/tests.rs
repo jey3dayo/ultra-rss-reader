@@ -1756,6 +1756,135 @@ async fn feed_parser_boundary_reads_declared_shift_jis_during_subscription_and_s
 }
 
 #[tokio::test]
+async fn feed_parser_boundary_reads_atom_entries_with_empty_text_constructs() {
+    let atom_feed = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Feed</title>
+  <subtitle/>
+  <id>https://example.com/</id>
+  <updated>2026-03-27T12:00:00Z</updated>
+  <entry>
+    <title>Empty Summary</title>
+    <id>entry-1</id>
+    <link href="https://example.com/1"/>
+    <published>2026-03-27T12:00:00Z</published>
+    <summary></summary>
+  </entry>
+  <entry>
+    <title>Self Closing And Blank</title>
+    <id>entry-2</id>
+    <link href="https://example.com/2"/>
+    <published>2026-03-26T12:00:00Z</published>
+    <summary/>
+    <content type="html">  </content>
+  </entry>
+  <entry>
+    <title>Kept Summary</title>
+    <id>entry-3</id>
+    <link href="https://example.com/3"/>
+    <published>2026-03-25T12:00:00Z</published>
+    <summary>Kept &amp; escaped</summary>
+  </entry>
+  <entry>
+    <title>External Content</title>
+    <id>entry-4</id>
+    <link href="https://example.com/4"/>
+    <published>2026-03-24T12:00:00Z</published>
+    <content type="text/html" src="https://example.com/4/body"/>
+  </entry>
+</feed>"#;
+    let mut server = mockito::Server::new_async().await;
+    let feed_url = format!("{}/atom.xml", server.url());
+    let mock = server
+        .mock("GET", "/atom.xml")
+        .with_body(atom_feed)
+        .with_header("content-type", "application/atom+xml; charset=utf-8")
+        .expect(2)
+        .create_async()
+        .await;
+
+    let provider = local_provider();
+    let subscription = provider.create_subscription(&feed_url, None).await.unwrap();
+    assert_eq!(subscription.title, "Atom Feed");
+
+    let scope = PullScope::Feed(FeedIdentifier::Local {
+        feed_url: feed_url.clone(),
+    });
+    let result = provider.pull_entries(scope, None).await.unwrap();
+
+    let observed: Vec<_> = result
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.id.as_deref(),
+                entry.title.as_str(),
+                entry.url.as_deref(),
+                entry.published_at.is_some(),
+                entry.summary.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        observed,
+        [
+            (
+                Some("entry-1"),
+                "Empty Summary",
+                Some("https://example.com/1"),
+                true,
+                None
+            ),
+            (
+                Some("entry-2"),
+                "Self Closing And Blank",
+                Some("https://example.com/2"),
+                true,
+                None
+            ),
+            (
+                Some("entry-3"),
+                "Kept Summary",
+                Some("https://example.com/3"),
+                true,
+                Some("Kept & escaped")
+            ),
+            (
+                Some("entry-4"),
+                "External Content",
+                Some("https://example.com/4"),
+                true,
+                None
+            ),
+        ]
+    );
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn feed_parser_boundary_keeps_parse_error_for_malformed_atom_with_empty_summary() {
+    let malformed_feed = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>Broken</title><id>x</id><entry><title>One</title><id>1</id><summary></summary></feed>"#;
+    let mut server = mockito::Server::new_async().await;
+    let feed_url = format!("{}/broken.xml", server.url());
+    let mock = server
+        .mock("GET", "/broken.xml")
+        .with_body(malformed_feed)
+        .with_header("content-type", "application/atom+xml")
+        .create_async()
+        .await;
+
+    let provider = local_provider();
+    let scope = PullScope::Feed(FeedIdentifier::Local { feed_url });
+    let error = provider
+        .pull_entries(scope, None)
+        .await
+        .expect_err("malformed atom should stay a parser error even with an empty summary");
+
+    assert!(matches!(error, DomainError::Parse(_)));
+    mock.assert_async().await;
+}
+
+#[tokio::test]
 async fn feed_parser_boundary_rejects_nested_entity_doctype() {
     let feed = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE rss [
