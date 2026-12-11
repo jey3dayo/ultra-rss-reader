@@ -21,7 +21,7 @@ import {
 } from "@/hooks/updater/updater-toasts";
 import i18n from "@/lib/i18n";
 import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
-import { isDatabaseMaintenanceBusyMessage } from "@/lib/ui/localize-app-error-message";
+import { isDatabaseMaintenanceBusyError } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 
 type UpdateInfo = UpdateInfoDto;
@@ -91,11 +91,11 @@ async function startDownload(
     });
   }
 
-  let failure: string | null = null;
+  let failure: Pick<AppError, "kind" | "message">;
   try {
     const result = await downloadUpdate();
     if (updaterState.activeDownloadRequestId !== downloadRequestId) return false;
-    if (Result.isFailure(result)) failure = Result.unwrapError(result).message;
+    if (Result.isFailure(result)) failure = result.error;
     else {
       if (!options.isPending || options.isPending()) completeActiveDownloadAsReady(downloadRequestId);
       else clearActiveDownload();
@@ -103,14 +103,14 @@ async function startDownload(
     }
   } catch (error: unknown) {
     if (updaterState.activeDownloadRequestId !== downloadRequestId) return false;
-    failure = getErrorMessage(error);
+    failure = { message: getErrorMessage(error) };
   }
   rememberStaleDownloadSession();
   clearActiveDownload();
   if (options.isPending && !options.isPending()) return false;
   if (options.silent) {
-    console.warn("Silent update download failed:", failure);
-  } else if (isDatabaseMaintenanceBusyMessage(failure)) {
+    console.warn("Silent update download failed:", failure.message);
+  } else if (isDatabaseMaintenanceBusyError(failure)) {
     const toast = useUiStore.getState().toastMessage;
     if (toast?.variant === "update" && toast.progress !== undefined) useUiStore.getState().clearToast();
     if (!options.isPending) {
@@ -129,10 +129,10 @@ async function startDownload(
     }
     return true;
   } else if (options.isPending) {
-    console.error("Update download failed:", failure);
-    throw new Error(failure);
+    console.error("Update download failed:", failure.message);
+    throw new Error(failure.message);
   } else {
-    showUpdateFailureToast(failure, onUpdateFailureCheckAgain);
+    showUpdateFailureToast(failure.message, onUpdateFailureCheckAgain);
   }
   return false;
 }

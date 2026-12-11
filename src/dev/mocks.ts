@@ -1,7 +1,12 @@
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { parse } from "valibot";
-import { type CommandArgsSchemaRegistry, commandArgsSchemas, SettingsProfileSchema } from "@/api/schemas";
-import { isInvokableCommandName } from "@/api/tauri-commands/command-names";
+import {
+  type AppError,
+  type CommandArgsSchemaRegistry,
+  commandArgsSchemas,
+  SettingsProfileSchema,
+} from "@/api/schemas";
+import { type InvokableCommandName, isInvokableCommandName } from "@/api/tauri-commands/command-names";
 import { DEFAULT_PLATFORM_INFO } from "@/constants/platform";
 import * as accountFeedMockCommands from "@/dev/mock-account-feed-commands";
 import * as articleMockCommands from "@/dev/mock-article-commands";
@@ -56,7 +61,9 @@ function resetDevMockState() {
   mockCloudflareAccessClientIds.clear();
 }
 
-export function setupDevMocks(): RestoreDevMocks {
+export function setupDevMocks(
+  databaseErrorKinds: Partial<Record<InvokableCommandName, NonNullable<AppError["kind"]>>> = {},
+): RestoreDevMocks {
   const restoreWindowGlobals = createDevMockWindowGlobalsRestore(captureDevMockWindowGlobals());
 
   if (window.__TAURI_INTERNALS__ && !window.__DEV_BROWSER_MOCKS__ && !window.__ULTRA_RSS_BROWSER_MOCKS__) {
@@ -77,6 +84,10 @@ export function setupDevMocks(): RestoreDevMocks {
   mockIPC(async (cmd, rawIpcPayload) => {
     if (!isInvokableCommandName(cmd)) {
       throw recordDevMockUnknownCommand(cmd);
+    }
+    const kind = databaseErrorKinds[cmd];
+    if (kind !== undefined) {
+      throw { type: "UserVisible", message: "Mock database operation failed.", kind } satisfies AppError;
     }
     switch (cmd) {
       case "plugin:window|set_badge_count":

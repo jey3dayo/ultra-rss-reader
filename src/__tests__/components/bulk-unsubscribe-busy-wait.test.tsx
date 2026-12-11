@@ -20,11 +20,11 @@ async function advance(ms: number) {
   });
 }
 
-function busyTimes(times: number) {
+function busyTimes(times: number, error: unknown = new Error(BUSY_MESSAGE)) {
   let attempts = 0;
   return () => {
     attempts += 1;
-    return attempts <= times ? Promise.reject(new Error(BUSY_MESSAGE)) : Promise.resolve(null);
+    return attempts <= times ? Promise.reject(error) : Promise.resolve(null);
   };
 }
 
@@ -49,7 +49,13 @@ describe("BulkUnsubscribeDialog busy wait", () => {
 
   it("waits out a busy feed with a growing delay, then finishes without counting busy as a failure", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    const { calls } = setupDeleteFeed({ b: busyTimes(2) });
+    const { calls } = setupDeleteFeed({
+      b: busyTimes(2, {
+        type: "UserVisible",
+        kind: "database_maintenance_busy",
+        message: "処理が終わるまでお待ちください",
+      }),
+    });
     const { onSettled, onClose } = renderDialog([makeTarget("a"), makeTarget("b"), makeTarget("c")]);
 
     await confirmWithKeyboard(user, 3);

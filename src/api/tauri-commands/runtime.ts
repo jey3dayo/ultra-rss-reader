@@ -129,27 +129,18 @@ function toAppError(cmd: InvokableCommandName, error: unknown): AppError {
 
 function toRedactedCommandError(error: unknown): AppError {
   const parsed = safeParse(AppErrorSchema, error);
-  if (parsed.success && isCloudflareAccessRollbackFailure(parsed.output)) {
-    return { type: "UserVisible", message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED };
+  if (parsed.success) {
+    const appError = parsed.output;
+    if (isCloudflareAccessRollbackFailure(appError)) {
+      return { type: "UserVisible", message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED };
+    }
+    if (appError.type !== "Diagnostics") {
+      return { ...appError, message: REDACTED_CREDENTIAL_OPERATION_MESSAGE };
+    }
+    return { type: "UserVisible", message: REDACTED_CREDENTIAL_OPERATION_MESSAGE };
   }
-  const credentialFailure =
-    parsed.success && parsed.output.type === "UserVisible" ? parsed.output.credential_failure : undefined;
-  if (credentialFailure !== undefined) {
-    return {
-      type: "UserVisible",
-      message: REDACTED_CREDENTIAL_OPERATION_MESSAGE,
-      credential_failure: credentialFailure,
-    };
-  }
-  const type = parsed.success
-    ? parsed.output.type === "Retryable"
-      ? "Retryable"
-      : "UserVisible"
-    : isRetryableRuntimeErrorMessage(runtimeErrorMessage(error))
-      ? "Retryable"
-      : "UserVisible";
   return {
-    type,
+    type: isRetryableRuntimeErrorMessage(runtimeErrorMessage(error)) ? "Retryable" : "UserVisible",
     message: REDACTED_CREDENTIAL_OPERATION_MESSAGE,
   };
 }

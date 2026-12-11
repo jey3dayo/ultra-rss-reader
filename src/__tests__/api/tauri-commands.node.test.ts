@@ -1600,13 +1600,16 @@ describe("safeInvoke args validation", () => {
     expect(consoleError).not.toHaveBeenCalled();
   });
 
-  it("keeps the structured credential failure when redacting an Access command error", async () => {
+  it.each([
+    { type: "UserVisible", credential_failure: { target: "cloudflare_access", cause: "canceled" } },
+    { type: "Retryable", retry_after_seconds: 30 },
+  ])("keeps structured $type metadata when redacting an Access command error", async (metadata) => {
     const consoleError = suppressConsoleError();
     setupTauriMocks(() => {
       throw {
-        type: "UserVisible",
+        ...metadata,
         message: "Keychain error: current-dummy-secret",
-        credential_failure: { target: "cloudflare_access", cause: "canceled" },
+        kind: "future_kind",
       };
     });
     const result = await updateAccountCredentials("acc-2", "https://reader.example.com", "alice", undefined, {
@@ -1615,9 +1618,8 @@ describe("safeInvoke args validation", () => {
       clientSecret: "current-dummy-secret",
     });
     expect(Result.unwrapError(result)).toEqual({
-      type: "UserVisible",
+      ...metadata,
       message: "Cloudflare Access credential operation failed. Check your connection and keyring access, then retry.",
-      credential_failure: { target: "cloudflare_access", cause: "canceled" },
     });
     expect(consoleError).not.toHaveBeenCalled();
   });
