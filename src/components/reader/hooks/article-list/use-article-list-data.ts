@@ -1,28 +1,51 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
+import { shallow } from "zustand/shallow";
 import {
   buildArticleListFeedNameMap,
   buildArticleListSourcePlanKey,
   buildFolderFeedIdSet,
+  collectArticleIdsRequiringRetention,
   groupArticles,
   resolveEffectiveRetainedArticleIds,
   selectVisibleArticles,
 } from "@/lib/articles/article-list";
-import type { ViewMode } from "@/lib/reader/view-mode.types";
+import { getCurrentDate, getStartOfLocalDay } from "@/lib/datetime";
 import type { UseArticleListDataParams, UseArticleListDataResult } from "./article-list-controller.types";
 
-export function buildArticleListData({
+function buildArticleListScope({
   source: { sourcePlan, feeds, articles },
-  selectedArticleId,
-  retainedArticleIds,
   searchResults,
   showSearch,
   trimmedDebouncedQuery,
-  sortUnread,
-  groupBy,
-}: UseArticleListDataParams): UseArticleListDataResult {
+}: Pick<UseArticleListDataParams, "source" | "searchResults" | "showSearch" | "trimmedDebouncedQuery">) {
   const { feedId, folderId, tagId } = sourcePlan;
-  const sourceFilter = sourcePlan.query?.filter ?? null;
-  const effectiveViewMode: ViewMode = sourcePlan.effectiveViewMode;
+  return {
+    articles,
+    searchResults,
+    feedId,
+    tagId,
+    folderFeedIds: showSearch ? buildFolderFeedIdSet(feeds, folderId) : null,
+    viewMode: sourcePlan.effectiveViewMode,
+    sourceFilter: sourcePlan.query?.filter ?? null,
+    preservesSourceOrder: sourcePlan.preservesRecentOrder,
+    showSearch,
+    searchQuery: trimmedDebouncedQuery,
+  };
+}
+
+export function buildArticleListData(
+  params: UseArticleListDataParams,
+  dateGroupingDay?: number,
+): UseArticleListDataResult {
+  const {
+    source: { feeds },
+    retainedArticleIds,
+    selectedArticleId,
+    sortUnread,
+    groupBy,
+  } = params;
+  const scope = buildArticleListScope(params);
+  const { feedId, viewMode: effectiveViewMode, sourceFilter } = scope;
   const effectiveRetainedArticleIds = resolveEffectiveRetainedArticleIds({
     sourceFilter,
     effectiveViewMode,
@@ -30,18 +53,8 @@ export function buildArticleListData({
     selectedArticleId,
   });
   const feedNameMap = buildArticleListFeedNameMap(feeds);
-  const folderFeedIds = buildFolderFeedIdSet(feeds, folderId);
   const filteredArticles = selectVisibleArticles({
-    articles,
-    searchResults,
-    feedId,
-    tagId,
-    folderFeedIds: showSearch ? folderFeedIds : null,
-    viewMode: effectiveViewMode,
-    sourceFilter,
-    preservesSourceOrder: sourcePlan.preservesRecentOrder,
-    showSearch,
-    searchQuery: trimmedDebouncedQuery,
+    ...scope,
     sortUnread,
     retainedArticleIds: effectiveRetainedArticleIds,
   });
@@ -49,6 +62,7 @@ export function buildArticleListData({
     articles: filteredArticles,
     groupBy,
     feedNameMap,
+    dateGroupingDay,
   });
   const selectedFeed = feeds?.find((feed) => feed.id === feedId);
 
@@ -73,36 +87,82 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
     sortUnread,
     groupBy,
   } = params;
-  // Equivalent plans retain their identity so loading or paging updates do not invalidate filtering.
   const sourcePlanRef = useRef(sourcePlan);
   if (buildArticleListSourcePlanKey(sourcePlanRef.current) !== buildArticleListSourcePlanKey(sourcePlan)) {
     sourcePlanRef.current = sourcePlan;
   }
   const stableSourcePlan = sourcePlanRef.current;
+  const [previousArticles, setPreviousArticles] = useState(articles);
+  const sameArticles =
+    previousArticles === articles ||
+    (previousArticles !== undefined &&
+      articles !== undefined &&
+      previousArticles.length === articles.length &&
+      previousArticles.every((article, index) => article === articles[index]));
+  const stableArticles = sameArticles ? previousArticles : articles;
+  if (!sameArticles) {
+    setPreviousArticles(articles);
+  }
+  const retentionCandidates = useMemo(
+    () =>
+      collectArticleIdsRequiringRetention(
+        buildArticleListScope({
+          source: { sourcePlan: stableSourcePlan, feeds, articles: stableArticles },
+          searchResults,
+          showSearch,
+          trimmedDebouncedQuery,
+        }),
+      ),
+    [stableSourcePlan, feeds, stableArticles, searchResults, showSearch, trimmedDebouncedQuery],
+  );
+  const [visibleRetainedIds, setVisibleRetainedIds] = useState(() => new Set<string>());
+  const nextVisibleRetainedIds = new Set<string>();
+  if (retentionCandidates.size > 0) {
+    const effectiveRetainedIds = resolveEffectiveRetainedArticleIds({
+      sourcePlan: stableSourcePlan,
+      retainedArticleIds,
+      selectedArticleId,
+    });
+    for (const id of effectiveRetainedIds) {
+      if (retentionCandidates.has(id)) {
+        nextVisibleRetainedIds.add(id);
+      }
+    }
+  }
+  const sameRetainedIds = shallow(visibleRetainedIds, nextVisibleRetainedIds);
+  const retainedIdsForList = sameRetainedIds ? visibleRetainedIds : nextVisibleRetainedIds;
+  if (!sameRetainedIds) {
+    setVisibleRetainedIds(nextVisibleRetainedIds);
+  }
+  const dateGroupingDay =
+    groupBy === "feed" || groupBy === "none" ? undefined : getStartOfLocalDay(getCurrentDate()).getTime();
 
   return useMemo(
     () =>
-      buildArticleListData({
-        source: { sourcePlan: stableSourcePlan, feeds, articles },
-        selectedArticleId,
-        retainedArticleIds,
-        searchResults,
-        showSearch,
-        trimmedDebouncedQuery,
-        sortUnread,
-        groupBy,
-      }),
+      buildArticleListData(
+        {
+          source: { sourcePlan: stableSourcePlan, feeds, articles: stableArticles },
+          selectedArticleId: null,
+          retainedArticleIds: retainedIdsForList,
+          searchResults,
+          showSearch,
+          trimmedDebouncedQuery,
+          sortUnread,
+          groupBy,
+        },
+        dateGroupingDay,
+      ),
     [
       stableSourcePlan,
-      selectedArticleId,
-      retainedArticleIds,
+      retainedIdsForList,
       feeds,
-      articles,
+      stableArticles,
       searchResults,
       showSearch,
       trimmedDebouncedQuery,
       sortUnread,
       groupBy,
+      dateGroupingDay,
     ],
   );
 }

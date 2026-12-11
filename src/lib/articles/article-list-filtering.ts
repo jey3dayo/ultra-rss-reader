@@ -20,6 +20,8 @@ export type SelectVisibleArticlesParams = {
   retainedArticleIds?: ReadonlySet<string>;
 };
 
+type ArticleListScopeParams = Omit<SelectVisibleArticlesParams, "sortUnread" | "retainedArticleIds">;
+
 export type RetainedArticlesSnapshot = {
   contextKey: string;
   articles: ArticleDto[];
@@ -65,36 +67,42 @@ function filterByTagArticles(
   return articles.filter((article) => taggedArticleIds.has(article.id));
 }
 
-function filterByViewMode(
-  articles: ArticleDto[],
-  viewMode: ViewMode,
-  sourceFilter: ViewMode | null,
-  retainedArticleIds: ReadonlySet<string> | undefined,
-): ArticleDto[] {
-  // In unread/starred views, keep the current row visible until the user changes
-  // screens. Marking an article read/starred should not make it disappear mid-click.
-  const applyMode = (candidates: ArticleDto[], mode: ViewMode): ArticleDto[] => {
-    if (mode === "unread") {
-      return candidates.filter((article) => !article.is_read || retainedArticleIds?.has(article.id));
-    }
+function matchesArticleMode(article: ArticleDto, mode: ViewMode | null): boolean {
+  if (mode === "unread") return !article.is_read;
+  if (mode === "starred") return article.is_starred;
+  return true;
+}
 
-    if (mode === "starred") {
-      return candidates.filter((article) => article.is_starred || retainedArticleIds?.has(article.id));
-    }
+function requiresArticleRetention(article: ArticleDto, viewMode: ViewMode, sourceFilter: ViewMode | null): boolean {
+  return !matchesArticleMode(article, sourceFilter) || !matchesArticleMode(article, viewMode);
+}
 
-    return candidates;
-  };
-
-  let filtered = articles;
-  if (sourceFilter !== null && sourceFilter !== "all") {
-    filtered = applyMode(filtered, sourceFilter);
+function selectScopedArticles(params: ArticleListScopeParams, isActiveSearch: boolean): ArticleDto[] {
+  const { articles, searchResults, feedId, tagId, folderFeedIds } = params;
+  if (isActiveSearch) {
+    return filterByTagArticles(
+      filterByFeedId(filterByFolderFeedIds(searchResults ?? [], folderFeedIds), feedId),
+      tagId,
+      articles,
+    );
   }
 
-  if (viewMode !== sourceFilter && viewMode !== "all") {
-    filtered = applyMode(filtered, viewMode);
+  return filterByFeedId(filterByFolderFeedIds(articles ?? [], folderFeedIds), feedId);
+}
+
+export function collectArticleIdsRequiringRetention(params: ArticleListScopeParams): Set<string> {
+  const { viewMode, sourceFilter, showSearch, searchQuery } = params;
+  const ids = new Set<string>();
+  if (viewMode === "all" && (sourceFilter === "all" || sourceFilter === null)) {
+    return ids;
   }
 
-  return [...filtered];
+  for (const article of selectScopedArticles(params, showSearch && searchQuery.length > 0)) {
+    if (requiresArticleRetention(article, viewMode, sourceFilter)) {
+      ids.add(article.id);
+    }
+  }
+  return ids;
 }
 
 function shouldPreserveArticleListSourceOrder(params: {
@@ -287,42 +295,13 @@ export function mergeResolvedArticlesWithRetained(
 }
 
 export function selectVisibleArticles(params: SelectVisibleArticlesParams): ArticleDto[] {
-  const {
-    articles,
-    searchResults,
-    feedId,
-    tagId,
-    folderFeedIds,
-    viewMode,
-    sourceFilter,
-    preservesSourceOrder,
-    showSearch,
-    searchQuery,
-    sortUnread,
-    retainedArticleIds,
-  } = params;
+  const { viewMode, sourceFilter, preservesSourceOrder, showSearch, searchQuery, sortUnread, retainedArticleIds } =
+    params;
 
-  let list: ArticleDto[];
   const isActiveSearch = showSearch && searchQuery.length > 0;
-  if (isActiveSearch) {
-    list = filterByViewMode(
-      filterByTagArticles(
-        filterByFeedId(filterByFolderFeedIds([...(searchResults ?? [])], folderFeedIds), feedId),
-        tagId,
-        articles,
-      ),
-      viewMode,
-      sourceFilter,
-      retainedArticleIds,
-    );
-  } else {
-    list = filterByViewMode(
-      filterByFeedId(filterByFolderFeedIds(articles ?? [], folderFeedIds), feedId),
-      viewMode,
-      sourceFilter,
-      retainedArticleIds,
-    );
-  }
+  const list = selectScopedArticles(params, isActiveSearch).filter(
+    (article) => !requiresArticleRetention(article, viewMode, sourceFilter) || retainedArticleIds?.has(article.id),
+  );
 
   if (
     shouldPreserveArticleListSourceOrder({
