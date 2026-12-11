@@ -39,7 +39,8 @@ where
     .await?;
     let mut schedules = state.sync_schedules.0.lock().await;
     check_wake_sync_shutdown(&state.shutdown_draining)?;
-    let (account_ids, mut results) = select_wake_accounts(&state.db, &mut schedules.wake_retries)?;
+    let (account_ids, mut results) =
+        select_wake_accounts(&state.db, &mut schedules.wake_scheduled_accounts)?;
     if account_ids.is_empty() {
         return Ok(results);
     }
@@ -83,7 +84,7 @@ where
 
 fn select_wake_accounts(
     db: &Mutex<DbManager>,
-    wake_retries: &mut HashSet<AccountId>,
+    wake_scheduled_accounts: &mut HashSet<AccountId>,
 ) -> DomainResult<(Vec<AccountId>, Vec<WakeSyncAccountResult>)> {
     let mut eligible = Vec::new();
     let mut deferred = Vec::new();
@@ -95,7 +96,7 @@ fn select_wake_accounts(
         clear_invalid_scheduler_next_retry_at(db, &account.id);
         match active_retry_at(db, &account.id) {
             Ok(Some(retry_at)) => {
-                wake_retries.insert(account.id);
+                wake_scheduled_accounts.insert(account.id);
                 deferred.push(WakeSyncAccountResult::Backoff {
                     account_id,
                     retry_at,
@@ -162,7 +163,6 @@ where
         .await;
         batch.results.push(match outcome {
             Ok(schedule_updated) => {
-                schedules.wake_retries.remove(&account_id);
                 batch.any_synced = true;
                 batch.all_succeeded &= schedule_updated;
                 WakeSyncAccountResult::Succeeded {
@@ -170,7 +170,7 @@ where
                 }
             }
             Err(error) => {
-                schedules.wake_retries.insert(account_id.clone());
+                schedules.wake_scheduled_accounts.insert(account_id.clone());
                 batch.all_succeeded = false;
                 WakeSyncAccountResult::Failed {
                     account_id: account_id.0,

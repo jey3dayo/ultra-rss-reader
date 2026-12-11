@@ -1,9 +1,13 @@
+use std::cell::Cell;
+
 use crate::commands::dto::WakeSyncAccountResult;
 use crate::commands::sync_commands::ProviderSyncOutcome;
 use crate::commands::AppState;
 use crate::repository::account::AccountSyncSettingsUpdate;
 
-use super::super::scheduling::wait_for_scheduler_sync_guard;
+use super::super::scheduling::{
+    wait_for_scheduler_sync_guard, wait_for_scheduler_sync_guard_until,
+};
 use super::super::wake::run_wake_sync_with;
 use super::*;
 
@@ -363,6 +367,61 @@ async fn a_fully_deferred_wake_registers_only_its_own_retries() {
 }
 
 #[tokio::test]
+async fn a_successful_wake_retry_keeps_its_account_scheduled_without_enabling_automatic_sync() {
+    let db = test_db();
+    let account = save_account(&db, "wake", true, true);
+    let other = save_account(&db, "other", true, false);
+    let retry_at = (chrono::Utc::now() + chrono::Duration::minutes(10)).to_rfc3339();
+    insert_scheduler_sync_state(&db, &account.id, 1, Some(&retry_at));
+    let state = wake_state(db);
+
+    assert!(matches!(
+        run_wake_sync_with(&state, None, |_| async {
+            panic!("wake should be deferred")
+        })
+        .await
+        .as_deref(),
+        Ok([WakeSyncAccountResult::Backoff { .. }])
+    ));
+
+    {
+        let db = state.db.lock().unwrap();
+        let repo = SqliteSyncStateRepository::new(db.writer());
+        let mut retry = repo
+            .get(&account.id, SyncStateScopeKey::scheduler())
+            .unwrap()
+            .unwrap();
+        retry.next_retry_at =
+            Some((chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339());
+        repo.save(&retry).unwrap();
+    }
+    let now = Instant::now();
+    {
+        let mut schedules = state.sync_schedules.0.lock().await;
+        refresh_account_schedules(
+            &state.db,
+            &mut schedules.accounts,
+            std::slice::from_ref(&other),
+            now - account_interval(&other),
+        );
+    }
+
+    let mut synced = Vec::new();
+    let mut sync = |account: Account| {
+        synced.push(account.id);
+        std::future::ready(Ok(ProviderSyncOutcome::default()))
+    };
+    run_scheduler_tick_with(None, &state, now, &mut sync).await;
+    run_scheduler_tick_with(None, &state, now, &mut sync).await;
+    let next_sync = state.sync_schedules.0.lock().await.accounts[account.id.as_ref()].next_sync;
+    assert!(next_sync >= now + account_interval(&account));
+    run_scheduler_tick_with(None, &state, next_sync, &mut sync).await;
+
+    assert_eq!(synced, [account.id.clone(), account.id]);
+    assert!(!state.automatic_sync_enabled.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
 async fn wake_sync_rechecks_shutdown_after_waiting_for_the_schedule_book() {
     let db = test_db();
     save_account(&db, "wake", true, true);
@@ -400,5 +459,28 @@ async fn wake_sync_does_not_take_a_slot_released_after_its_deadline() {
     syncing.store(false, Ordering::SeqCst);
 
     assert!(matches!(wake.await, Err(AppError::Retryable { .. })));
+    assert!(!syncing.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn wake_sync_releases_a_slot_acquired_after_its_deadline() {
+    let syncing = AtomicBool::new(true);
+    let shutdown = AtomicBool::new(false);
+    let before_deadline = tokio::time::Instant::now();
+    let deadline = before_deadline + Duration::from_millis(5);
+    let clock = Cell::new(before_deadline);
+
+    let result = wait_for_scheduler_sync_guard_until(&syncing, &shutdown, deadline, || {
+        let sampled_at = clock.replace(deadline);
+        if sampled_at < deadline {
+            std::thread::scope(|scope| {
+                scope.spawn(|| syncing.store(false, Ordering::SeqCst));
+            });
+        }
+        sampled_at
+    })
+    .await;
+
+    assert!(matches!(result, Err(AppError::Retryable { .. })));
     assert!(!syncing.load(Ordering::SeqCst));
 }

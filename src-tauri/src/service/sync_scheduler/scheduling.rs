@@ -17,7 +17,7 @@ pub(super) struct AccountSchedule {
 #[derive(Default)]
 pub(super) struct ScheduleBook {
     pub(super) accounts: HashMap<String, AccountSchedule>,
-    pub(super) wake_retries: HashSet<AccountId>,
+    pub(super) wake_scheduled_accounts: HashSet<AccountId>,
 }
 
 pub(super) struct SchedulerSyncGuard<'a>(&'a AtomicBool);
@@ -50,20 +50,39 @@ pub(super) async fn wait_for_scheduler_sync_guard<'a>(
     timeout: Duration,
 ) -> Result<SchedulerSyncGuard<'a>, AppError> {
     let deadline = tokio::time::Instant::now() + timeout;
+    wait_for_scheduler_sync_guard_until(
+        syncing,
+        shutdown_draining,
+        deadline,
+        tokio::time::Instant::now,
+    )
+    .await
+}
+
+pub(super) async fn wait_for_scheduler_sync_guard_until<'a>(
+    syncing: &'a AtomicBool,
+    shutdown_draining: &AtomicBool,
+    deadline: tokio::time::Instant,
+    clock: impl Fn() -> tokio::time::Instant,
+) -> Result<SchedulerSyncGuard<'a>, AppError> {
     loop {
         check_wake_sync_shutdown(shutdown_draining)?;
-        let now = tokio::time::Instant::now();
+        let now = clock();
         if now >= deadline {
-            return Err(AppError::Retryable {
-                message: "Wake sync timed out waiting for the current sync to finish".to_string(),
-            });
+            break;
         }
         if let Some(guard) = acquire_scheduler_sync_guard(syncing) {
+            if clock() >= deadline {
+                break;
+            }
             check_wake_sync_shutdown(shutdown_draining)?;
             return Ok(guard);
         }
         tokio::time::sleep_until((now + Duration::from_millis(100)).min(deadline)).await;
     }
+    Err(AppError::Retryable {
+        message: "Wake sync timed out waiting for the current sync to finish".to_string(),
+    })
 }
 
 pub(super) fn check_wake_sync_shutdown(shutdown_draining: &AtomicBool) -> Result<(), AppError> {
