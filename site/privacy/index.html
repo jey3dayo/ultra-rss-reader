@@ -218,7 +218,7 @@
         <ul class="card-list">
           <li>
             <span class="mini-label">Credentials</span>
-            <p>FreshRSS passwords, tokens, and optional Cloudflare Access credentials are stored in the OS keyring by default, not in SQLite (an optional local-file mode is also available in Settings).</p>
+            <p>FreshRSS passwords, tokens, and optional Cloudflare Access credentials are stored in the OS keyring by default, not in SQLite. If you opt in to the local-file credential storage setting, they are instead stored unencrypted in a credentials.json file in the app data folder. If you enable the local sync folder setting, account data is exported to the local folder you choose; nothing is uploaded.</p>
           </li>
           <li>
             <span class="mini-label">Local data</span>
@@ -249,6 +249,18 @@
             <span class="mini-label">What requests may expose</span>
             <p>Remote media requests may expose your IP address, user agent, and timing information to third-party hosts.</p>
           </li>
+          <li>
+            <span class="mini-label">Feed icons</span>
+            <p>To display feed icons, the app first tries the feed-provided icon and falls back to Google's favicon service, which receives the feed site's hostname plus the usual connection information. You can disable favicon fetching entirely in Settings.</p>
+          </li>
+          <li>
+            <span class="mini-label">Sync and updates</span>
+            <p>If you connect a sync account, the app communicates directly with the server you specify. Direct-download builds check GitHub Releases for application updates; Microsoft Store builds are updated through the Store.</p>
+          </li>
+          <li>
+            <span class="mini-label">Crash reporting</span>
+            <p>The app uses Sentry to process crash reports and error diagnostics, which can include an exception type, message, stack trace, and release environment. Sentry's default collection of personal data is disabled, and your articles, feed URLs, and credentials are not intentionally included.</p>
+          </li>
         </ul>
       </div>
     </div>
@@ -271,6 +283,10 @@
           <li>
             <span class="mini-label">What is not promised</span>
             <p>The app does not currently promise that opening an article avoids all third-party requests.</p>
+          </li>
+          <li>
+            <span class="mini-label">No analytics, no data sales</span>
+            <p>We do not collect analytics or usage tracking in the app, and we do not sell your data or share it with third parties for their own marketing or analytics.</p>
           </li>
         </ul>
       </div>
