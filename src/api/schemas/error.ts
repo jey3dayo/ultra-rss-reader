@@ -40,16 +40,40 @@ const CredentialFailureSchema = s.strictObject({
   cause: v.picklist(CREDENTIAL_FAILURE_CAUSES),
 });
 
+const appErrorKindSchema = v.fallback(
+  v.optional(
+    v.picklist([
+      "database_maintenance_busy",
+      "database_locked",
+      "database_permission_denied",
+      "database_disk_full",
+      "database_corrupt",
+      "database_migration_failed",
+    ]),
+  ),
+  undefined,
+);
+
 export const AppErrorSchema = v.variant("type", [
   unwrapStrictObjectSchema(
     s.strictObject({
       type: v.literal("UserVisible"),
       message: appErrorMessageSchema,
+      kind: appErrorKindSchema,
       credential_failure: v.optional(CredentialFailureSchema),
     }),
   ),
-  unwrapStrictObjectSchema(s.strictObject({ type: v.literal("Retryable"), message: appErrorMessageSchema })),
-  unwrapStrictObjectSchema(s.strictObject({ type: v.literal("Diagnostics"), message: appErrorMessageSchema })),
+  unwrapStrictObjectSchema(
+    s.strictObject({
+      type: v.literal("Retryable"),
+      message: appErrorMessageSchema,
+      kind: appErrorKindSchema,
+      retry_after_seconds: v.optional(v.nullable(v.pipe(v.number(), v.safeInteger(), v.minValue(0)))),
+    }),
+  ),
+  unwrapStrictObjectSchema(
+    s.strictObject({ type: v.literal("Diagnostics"), message: appErrorMessageSchema, kind: appErrorKindSchema }),
+  ),
 ]);
 
 export type AppError = v.InferOutput<typeof AppErrorSchema>;
