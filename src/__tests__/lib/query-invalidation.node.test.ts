@@ -188,6 +188,19 @@ describe("query-invalidation", () => {
       null,
       "fresh",
     ]);
+    expect(
+      queryKeys.search.byAccountAndQuery("acc-1", "fresh", {
+        kind: "folder",
+        id: " folder-1 ",
+        mode: "unread",
+      }),
+    ).toEqual([QUERY_CACHE_KEY_VERSION, "search", "acc-1", "fresh", "scope", "folder", "folder-1", "unread"]);
+    expect(
+      queryKeys.search.byAccountAndQuery("acc-1", "fresh", {
+        kind: "account",
+        mode: "starred",
+      }),
+    ).toEqual([QUERY_CACHE_KEY_VERSION, "search", "acc-1", "fresh", "scope", "account", null, "starred"]);
   });
 
   it("keeps every schema-owned query root behind the query cache version segment", () => {

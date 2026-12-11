@@ -151,17 +151,3 @@ export function buildArticleListFeedNameMap(feeds: FeedDto[] | undefined): Map<s
   }
   return map;
 }
-
-export function buildFolderFeedIdSet(feeds: FeedDto[] | undefined, folderId: string | null): Set<string> | null {
-  if (!folderId) {
-    return null;
-  }
-
-  const feedIds = new Set<string>();
-  for (const feed of feeds ?? []) {
-    if (feed.folder_id === folderId) {
-      feedIds.add(feed.id);
-    }
-  }
-  return feedIds;
-}

@@ -4,7 +4,7 @@ use crate::domain::article::{
     Article, ArticleListHistoryItem, ArticleListItem, ArticleViewHistoryItem,
 };
 use crate::domain::error::DomainResult;
-use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId};
+use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId, TagId};
 
 pub struct Pagination {
     pub offset: usize,
@@ -17,6 +17,32 @@ pub enum ArticleListMode {
     Unread,
     Starred,
 }
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ArticleSearchMode {
+    #[default]
+    All,
+    Unread,
+    Starred,
+    UnreadStarred,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ArticleSearchLocation {
+    Account,
+    Feed(FeedId),
+    Folder(FolderId),
+    Tag(TagId),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ArticleSearchScope {
+    pub location: ArticleSearchLocation,
+    pub mode: ArticleSearchMode,
+    pub retained_article_ids: Vec<ArticleId>,
+}
+
+pub const MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS: usize = 10_000;
 
 impl ArticleListMode {
     pub fn from_optional_str(value: Option<&str>) -> Result<Self, String> {

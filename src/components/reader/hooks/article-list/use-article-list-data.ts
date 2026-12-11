@@ -3,7 +3,6 @@ import { shallow } from "zustand/shallow";
 import {
   buildArticleListFeedNameMap,
   buildArticleListSourcePlanKey,
-  buildFolderFeedIdSet,
   collectArticleIdsRequiringRetention,
   groupArticles,
   resolveArticleListDateGrouping,
@@ -13,18 +12,16 @@ import {
 import type { UseArticleListDataParams, UseArticleListDataResult } from "./article-list-controller.types";
 
 function buildArticleListScope({
-  source: { sourcePlan, feeds, articles },
+  source: { sourcePlan, articles },
   searchResults,
   showSearch,
   trimmedDebouncedQuery,
 }: Pick<UseArticleListDataParams, "source" | "searchResults" | "showSearch" | "trimmedDebouncedQuery">) {
-  const { feedId, folderId, tagId } = sourcePlan;
+  const { feedId } = sourcePlan;
   return {
     articles,
     searchResults,
     feedId,
-    tagId,
-    folderFeedIds: showSearch ? buildFolderFeedIdSet(feeds, folderId) : null,
     viewMode: sourcePlan.effectiveViewMode,
     sourceFilter: sourcePlan.query?.filter ?? null,
     preservesSourceOrder: sourcePlan.preservesRecentOrder,

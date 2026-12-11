@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { ArticleSearchMode, ArticleSearchScope } from "@/api/schemas";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
+import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { ARTICLE_SEARCH_DEBOUNCE_MS } from "@/constants/reader";
 import { resolveArticleSearchQueryOwner, useSearchArticles } from "@/hooks/use-articles";
+import { resolveEffectiveRetainedArticleIds } from "@/lib/articles/article-list";
+import type { ReaderSourcePlan } from "@/lib/reader/reader-query";
+import type { ViewMode } from "@/lib/reader/view-mode.types";
 import { scheduleReaderFocusFrame } from "@/lib/reader-focus";
 import type { UseArticleListSearchParams, UseArticleListSearchResult } from "./article-list-controller.types";
 
@@ -23,6 +28,66 @@ const initialArticleListSearchState: ArticleListSearchState = {
   searchQuery: "",
   debouncedQuery: "",
 };
+
+type ResolveArticleListSearchScopeParams = {
+  sourceKind: ReaderSourcePlan["sourceKind"];
+  feedId: string | null;
+  folderId: string | null;
+  tagId: string | null;
+  sourceFilter: ViewMode | null;
+  effectiveViewMode: ViewMode;
+  retainedArticleIds: ReadonlySet<string>;
+  selectedArticleId: string | null;
+};
+
+export function resolveArticleListSearchScope({
+  sourceKind,
+  feedId,
+  folderId,
+  tagId,
+  sourceFilter,
+  effectiveViewMode,
+  retainedArticleIds,
+  selectedArticleId,
+}: ResolveArticleListSearchScopeParams): ArticleSearchScope | null | undefined {
+  if (sourceFilter === null) {
+    return null;
+  }
+
+  const mode: ArticleSearchMode =
+    sourceFilter === "all"
+      ? effectiveViewMode
+      : effectiveViewMode === "all" || effectiveViewMode === sourceFilter
+        ? sourceFilter
+        : "unreadStarred";
+  const modeFields = mode === "all" ? {} : { mode };
+  const effectiveRetainedIds =
+    mode === "all"
+      ? []
+      : [
+          ...resolveEffectiveRetainedArticleIds({
+            sourceFilter,
+            effectiveViewMode,
+            retainedArticleIds,
+            selectedArticleId,
+          }),
+        ].slice(-MAX_RETAINED_ARTICLE_IDS);
+  const retainedFields = effectiveRetainedIds.length > 0 ? { retainedArticleIds: effectiveRetainedIds } : {};
+
+  switch (sourceKind) {
+    case "account":
+    case "recent":
+      return mode === "all" ? undefined : { kind: "account", ...modeFields, ...retainedFields };
+    case "feed":
+      return feedId === null ? null : { kind: "feed", id: feedId, ...modeFields, ...retainedFields };
+    case "folder":
+      return folderId === null ? null : { kind: "folder", id: folderId, ...modeFields, ...retainedFields };
+    case "tag":
+      return tagId === null ? null : { kind: "tag", id: tagId, ...modeFields, ...retainedFields };
+    case "none":
+      return null;
+  }
+}
 
 function scheduleSearchFocusRetry(focus: () => void): () => void {
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
@@ -77,7 +142,10 @@ function articleListSearchReducer(
   }
 }
 
-export function useArticleListSearch({ selectedAccountId }: UseArticleListSearchParams): UseArticleListSearchResult {
+export function useArticleListSearch({
+  selectedAccountId,
+  scope,
+}: UseArticleListSearchParams): UseArticleListSearchResult {
   const [state, dispatch] = useReducer(articleListSearchReducer, initialArticleListSearchState);
   const { showSearch, searchQuery, debouncedQuery } = state;
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -124,7 +192,7 @@ export function useArticleListSearch({ selectedAccountId }: UseArticleListSearch
   }, [searchQuery]);
 
   const trimmedDebouncedQuery = showSearch ? debouncedQuery.trim() : "";
-  const currentSearchOwner = resolveArticleSearchQueryOwner(selectedAccountId, trimmedDebouncedQuery);
+  const currentSearchOwner = resolveArticleSearchQueryOwner(selectedAccountId, trimmedDebouncedQuery, scope);
   const {
     data: ownedSearchResults,
     isFetching: isSearchQueryFetching,
@@ -132,7 +200,7 @@ export function useArticleListSearch({ selectedAccountId }: UseArticleListSearch
     isError,
     error,
     searchOwner,
-  } = useSearchArticles(selectedAccountId, trimmedDebouncedQuery);
+  } = useSearchArticles(selectedAccountId, trimmedDebouncedQuery, scope);
   const isCurrentSearchOwner =
     currentSearchOwner !== null && searchOwner !== null && currentSearchOwner.key === searchOwner.key;
   const searchResults = isCurrentSearchOwner && !isPlaceholderSearchData ? ownedSearchResults : undefined;

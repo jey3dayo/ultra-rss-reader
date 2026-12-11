@@ -1,6 +1,6 @@
 import type { ArticleDto, FeedArticleSummaryDto, MuteKeywordDto } from "@/api/tauri-commands";
 import type { ParsedBrowserMockArgs } from "@/dev/mock-command-types";
-import { mockArticles, mockFeeds } from "@/dev/mock-data";
+import { mockArticles, mockArticleTags, mockFeeds } from "@/dev/mock-data";
 import { cloneMockResponse } from "@/dev/mock-response";
 import {
   applyMuteKeywordFilter,
@@ -232,13 +232,48 @@ export function searchMockArticles({
   query,
   offset = 0,
   limit = 50,
+  scope,
 }: ParsedBrowserMockArgs<"search_articles">) {
-  const feedIds = collectFeedIdsByAccount(accountId);
+  const accountFeedIds = collectFeedIdsByAccount(accountId);
+  const scopedFeedIds =
+    scope?.kind === "feed"
+      ? new Set([scope.id])
+      : scope?.kind === "folder"
+        ? collectFeedIdsByFolder(scope.id)
+        : accountFeedIds;
+  const taggedArticleIds =
+    scope?.kind === "tag"
+      ? new Set(
+          mockArticleTags
+            .filter((articleTag) => articleTag.tag_id === scope.id)
+            .map((articleTag) => articleTag.article_id),
+        )
+      : null;
+  const retainedArticleIds = new Set(scope?.retainedArticleIds ?? []);
   const normalizedQuery = query.toLowerCase();
   const articles = mockArticles.filter(
-    (article) => feedIds.has(article.feed_id) && article.title.toLowerCase().includes(normalizedQuery),
+    (article) =>
+      accountFeedIds.has(article.feed_id) &&
+      scopedFeedIds.has(article.feed_id) &&
+      (taggedArticleIds === null || taggedArticleIds.has(article.id)) &&
+      article.title.toLowerCase().includes(normalizedQuery),
   );
-  return cloneMockResponse(applyMuteKeywordFilter(articles).slice(offset, offset + limit));
+  const statusFilteredArticles = articles.filter((article) => {
+    if (retainedArticleIds.has(article.id)) {
+      return true;
+    }
+    if (scope?.mode === "unread") {
+      return !article.is_read;
+    }
+    if (scope?.mode === "starred") {
+      return article.is_starred;
+    }
+    if (scope?.mode === "unreadStarred") {
+      return !article.is_read && article.is_starred;
+    }
+    return true;
+  });
+  return cloneMockResponse(applyMuteKeywordFilter(statusFilteredArticles).slice(offset, offset + limit));
 }
 
 export function listMockMuteKeywords() {

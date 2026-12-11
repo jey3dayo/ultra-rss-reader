@@ -5,6 +5,7 @@ import {
   ArticleDtoListSchema,
   ArticleDtoSchema,
   type ArticleListMode,
+  type ArticleSearchScope,
   CountResponseSchema,
   clearArticleViewHistoryArgs,
   countAccountStarredArticlesArgs,
@@ -235,9 +236,15 @@ export const toggleArticleStar = (articleId: string, starred: boolean) =>
     { articleId, starred },
   );
 
-export const searchArticles = (accountId: string, query: string, offset?: number, limit?: number) =>
+export const searchArticles = (
+  accountId: string,
+  query: string,
+  offset?: number,
+  limit?: number,
+  scope?: ArticleSearchScope,
+) =>
   safeInvoke(
     "search_articles",
     { response: ArticleDtoListSchema, args: searchArticlesArgs },
-    { accountId, query, offset, limit },
+    { accountId, query, offset, limit, ...(scope === undefined ? {} : { scope }) },
   );

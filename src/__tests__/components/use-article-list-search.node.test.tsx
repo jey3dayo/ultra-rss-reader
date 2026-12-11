@@ -1,8 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useArticleListSearch } from "@/components/reader/hooks/article-list/use-article-list-search";
+import {
+  resolveArticleListSearchScope,
+  useArticleListSearch,
+} from "@/components/reader/hooks/article-list/use-article-list-search";
+import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { ARTICLE_SEARCH_DEBOUNCE_MS } from "@/constants/reader";
+import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 
 setupBrowserTestDom();
 
@@ -11,14 +16,18 @@ const { useSearchArticlesMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-articles", () => ({
-  resolveArticleSearchQueryOwner: (accountId: string | null, query: string) => {
+  resolveArticleSearchQueryOwner: (
+    accountId: string | null,
+    query: string,
+    scope?: { kind: string; id?: string; mode?: string } | null,
+  ) => {
     const normalizedAccountId = accountId?.trim() || null;
     const normalizedQuery = query.normalize("NFKC").replace(/\s+/gu, " ").trim();
-    return normalizedAccountId && normalizedQuery
+    return normalizedAccountId && normalizedQuery && scope !== null
       ? {
           accountId: normalizedAccountId,
           query: normalizedQuery,
-          key: `${normalizedAccountId}\0${normalizedQuery}`,
+          key: `${normalizedAccountId}\0${normalizedQuery}\0${scope === undefined ? "" : JSON.stringify([scope.kind, scope.id ?? null, scope.mode ?? "all"])}`,
         }
       : null;
   },
@@ -34,6 +43,23 @@ function stubWindowGlobal(key: "requestAnimationFrame", value: unknown): void {
   vi.stubGlobal(key, value);
 }
 
+function resolvePlanSearchScope(
+  sourcePlan: ReturnType<typeof resolveReaderSourcePlan>,
+  retainedArticleIds = new Set<string>(),
+  selectedArticleId: string | null = null,
+) {
+  return resolveArticleListSearchScope({
+    sourceKind: sourcePlan.sourceKind,
+    feedId: sourcePlan.feedId,
+    folderId: sourcePlan.folderId,
+    tagId: sourcePlan.tagId,
+    sourceFilter: sourcePlan.query?.filter ?? null,
+    effectiveViewMode: sourcePlan.effectiveViewMode,
+    retainedArticleIds,
+    selectedArticleId,
+  });
+}
+
 describe("useArticleListSearch", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -41,25 +67,51 @@ describe("useArticleListSearch", () => {
       callback(0);
       return 0;
     });
-    useSearchArticlesMock.mockImplementation((_accountId: string | null, query: string) => ({
-      data: query ? [{ id: "search-result" }] : undefined,
-      isFetching: false,
-      isPlaceholderData: false,
-      searchOwner:
-        _accountId && query
-          ? {
-              accountId: _accountId,
-              query,
-              key: `${_accountId}\0${query}`,
-            }
-          : null,
-    }));
+    useSearchArticlesMock.mockImplementation(
+      (_accountId: string | null, query: string, scope?: { kind: string; id?: string; mode?: string } | null) => ({
+        data: query ? [{ id: "search-result" }] : undefined,
+        isFetching: false,
+        isPlaceholderData: false,
+        searchOwner:
+          _accountId && query && scope !== null
+            ? {
+                accountId: _accountId,
+                query,
+                key: `${_accountId}\0${query}\0${scope === undefined ? "" : JSON.stringify([scope.kind, scope.id ?? null, scope.mode ?? "all"])}`,
+              }
+            : null,
+      }),
+    );
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("resolves scoped search modes from the reader source plan and caps retained ids for IPC", () => {
+    const starredUnreadPlan = resolveReaderSourcePlan({ type: "smart", kind: "starred" }, "unread", "acc-1");
+    expect(resolvePlanSearchScope(starredUnreadPlan)).toEqual({ kind: "account", mode: "unreadStarred" });
+
+    const folderPlan = resolveReaderSourcePlan({ type: "folder", folderId: "folder-1" }, "unread", "acc-1");
+    const retainedArticleIds = new Set(
+      Array.from({ length: MAX_RETAINED_ARTICLE_IDS + 2 }, (_, index) => `retained-${index}`),
+    );
+    const folderScope = resolvePlanSearchScope(folderPlan, retainedArticleIds);
+
+    expect(folderScope).toMatchObject({ kind: "folder", id: "folder-1", mode: "unread" });
+    expect(folderScope?.retainedArticleIds).toHaveLength(MAX_RETAINED_ARTICLE_IDS);
+    expect(folderScope?.retainedArticleIds?.[0]).toBe("retained-2");
+    expect(folderScope?.retainedArticleIds?.at(-1)).toBe(`retained-${MAX_RETAINED_ARTICLE_IDS + 1}`);
+  });
+
+  it("keeps recent search account-wide with its filter mode and disables invalid source plans", () => {
+    const recentPlan = resolveReaderSourcePlan({ type: "smart", kind: "recent" }, "starred", "acc-1");
+    expect(resolvePlanSearchScope(recentPlan)).toEqual({ kind: "account", mode: "starred" });
+
+    const invalidPlan = resolveReaderSourcePlan({ type: "feed", feedId: "feed-1" }, "all", null);
+    expect(resolvePlanSearchScope(invalidPlan)).toBeNull();
   });
 
   it("resets open search state and debounced query when the selected account changes", () => {
@@ -89,7 +141,7 @@ describe("useArticleListSearch", () => {
     expect(result.current.searchQuery).toBe("");
     expect(result.current.trimmedDebouncedQuery).toBe("");
     expect(result.current.searchResults).toBeUndefined();
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-2", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-2", "", undefined);
   });
 
   it("opens search without changing the debounced query until the debounce delay", () => {
@@ -103,7 +155,7 @@ describe("useArticleListSearch", () => {
     expect(result.current.showSearch).toBe(true);
     expect(result.current.searchQuery).toBe("  urgent  ");
     expect(result.current.trimmedDebouncedQuery).toBe("");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "", undefined);
 
     act(() => {
       vi.advanceTimersByTime(ARTICLE_SEARCH_DEBOUNCE_MS - 1);
@@ -116,7 +168,7 @@ describe("useArticleListSearch", () => {
     });
 
     expect(result.current.trimmedDebouncedQuery).toBe("urgent");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "urgent");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "urgent", undefined);
   });
 
   it("toggles search open and keeps it open on repeated toggle", () => {
@@ -249,7 +301,7 @@ describe("useArticleListSearch", () => {
     expect(result.current.showSearch).toBe(false);
     expect(result.current.searchQuery).toBe("");
     expect(result.current.trimmedDebouncedQuery).toBe("");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "", undefined);
   });
 
   it("does not pass stale debounced query to search while the search UI is closed", () => {
@@ -263,7 +315,7 @@ describe("useArticleListSearch", () => {
       vi.advanceTimersByTime(ARTICLE_SEARCH_DEBOUNCE_MS);
     });
 
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "urgent");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "urgent", undefined);
 
     act(() => {
       result.current.handleCloseSearch();
@@ -275,7 +327,7 @@ describe("useArticleListSearch", () => {
 
     expect(result.current.showSearch).toBe(false);
     expect(result.current.trimmedDebouncedQuery).toBe("");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "", undefined);
   });
 
   it("does not retain a query set while closed when search is reopened", () => {
@@ -297,7 +349,7 @@ describe("useArticleListSearch", () => {
     expect(result.current.showSearch).toBe(true);
     expect(result.current.searchQuery).toBe("");
     expect(result.current.trimmedDebouncedQuery).toBe("");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "", undefined);
   });
 
   it("does not revive a stale query when search is reopened before the old debounce timer flushes", () => {
@@ -322,23 +374,25 @@ describe("useArticleListSearch", () => {
     expect(result.current.showSearch).toBe(true);
     expect(result.current.searchQuery).toBe("");
     expect(result.current.trimmedDebouncedQuery).toBe("");
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "");
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", "", undefined);
   });
 
   it("does not expose stale placeholder results as current search results while the next owner is fetching", () => {
-    useSearchArticlesMock.mockImplementation((_accountId: string | null, query: string) => ({
-      data: query === "query b" ? [{ id: "query-a-result" }] : [{ id: "query-a-result" }],
-      isFetching: query === "query b",
-      isPlaceholderData: query === "query b",
-      searchOwner:
-        _accountId && query
-          ? {
-              accountId: _accountId,
-              query,
-              key: `${_accountId}\0${query}`,
-            }
-          : null,
-    }));
+    useSearchArticlesMock.mockImplementation(
+      (_accountId: string | null, query: string, scope?: { kind: string; id?: string; mode?: string } | null) => ({
+        data: query === "query b" ? [{ id: "query-a-result" }] : [{ id: "query-a-result" }],
+        isFetching: query === "query b",
+        isPlaceholderData: query === "query b",
+        searchOwner:
+          _accountId && query && scope !== null
+            ? {
+                accountId: _accountId,
+                query,
+                key: `${_accountId}\0${query}\0${scope === undefined ? "" : JSON.stringify([scope.kind, scope.id ?? null, scope.mode ?? "all"])}`,
+              }
+            : null,
+      }),
+    );
     const { result } = renderHook(() => useArticleListSearch({ selectedAccountId: "acc-1" }));
 
     act(() => {
@@ -366,21 +420,23 @@ describe("useArticleListSearch", () => {
 
   it("does not expose stale owner results as current search results after the query changes", () => {
     const error = { type: "Retryable", message: "Network offline" };
-    useSearchArticlesMock.mockImplementation((_accountId: string | null, query: string) => ({
-      data: [{ id: "query-a-result" }],
-      isFetching: query === "query b",
-      isPlaceholderData: false,
-      isError: true,
-      error,
-      searchOwner:
-        _accountId && query
-          ? {
-              accountId: _accountId,
-              query: "query a",
-              key: `${_accountId}\0query a`,
-            }
-          : null,
-    }));
+    useSearchArticlesMock.mockImplementation(
+      (_accountId: string | null, query: string, scope?: { kind: string; id?: string; mode?: string } | null) => ({
+        data: [{ id: "query-a-result" }],
+        isFetching: query === "query b",
+        isPlaceholderData: false,
+        isError: true,
+        error,
+        searchOwner:
+          _accountId && query && scope !== null
+            ? {
+                accountId: _accountId,
+                query: "query a",
+                key: `${_accountId}\0query a\0${scope === undefined ? "" : JSON.stringify([scope.kind, scope.id ?? null, scope.mode ?? "all"])}`,
+              }
+            : null,
+      }),
+    );
     const { result } = renderHook(() => useArticleListSearch({ selectedAccountId: "acc-1" }));
 
     act(() => {
@@ -410,19 +466,21 @@ describe("useArticleListSearch", () => {
   });
 
   it("does not report searching while the same query background-refetches with results still displayable", () => {
-    useSearchArticlesMock.mockImplementation((_accountId: string | null, query: string) => ({
-      data: query ? [{ id: "search-result" }] : undefined,
-      isFetching: true,
-      isPlaceholderData: false,
-      searchOwner:
-        _accountId && query
-          ? {
-              accountId: _accountId,
-              query,
-              key: `${_accountId}\0${query}`,
-            }
-          : null,
-    }));
+    useSearchArticlesMock.mockImplementation(
+      (_accountId: string | null, query: string, scope?: { kind: string; id?: string; mode?: string } | null) => ({
+        data: query ? [{ id: "search-result" }] : undefined,
+        isFetching: true,
+        isPlaceholderData: false,
+        searchOwner:
+          _accountId && query && scope !== null
+            ? {
+                accountId: _accountId,
+                query,
+                key: `${_accountId}\0${query}\0${scope === undefined ? "" : JSON.stringify([scope.kind, scope.id ?? null, scope.mode ?? "all"])}`,
+              }
+            : null,
+      }),
+    );
     const { result } = renderHook(() => useArticleListSearch({ selectedAccountId: "acc-1" }));
 
     act(() => {
@@ -450,6 +508,10 @@ describe("useArticleListSearch", () => {
     });
 
     expect(result.current.trimmedDebouncedQuery).toBe('"quoted"   OR   NEAR(search)   prefix*');
-    expect(useSearchArticlesMock).toHaveBeenLastCalledWith("acc-1", '"quoted"   OR   NEAR(search)   prefix*');
+    expect(useSearchArticlesMock).toHaveBeenLastCalledWith(
+      "acc-1",
+      '"quoted"   OR   NEAR(search)   prefix*',
+      undefined,
+    );
   });
 });

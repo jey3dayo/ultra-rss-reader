@@ -90,6 +90,7 @@ import {
   setPreference,
   syncAccount,
   syncFeed,
+  tagArticle,
   testAccountConnection,
   triggerAutomaticSync,
   triggerStartupSync,
@@ -860,6 +861,81 @@ describe("setupDevMocks", () => {
     expect(freshRssFirstPage).toHaveLength(0);
     expect(localFirstPage.map((article) => article.id)).toEqual(["dev-feed-100-art-0"]);
     expect(localSecondPage.map((article) => article.id)).toEqual(["dev-feed-100-art-1"]);
+  });
+
+  it("applies feed, folder, tag, account, and empty-folder search scopes before paging", async () => {
+    setupDevMocks();
+    const feed = Result.unwrap(await addLocalFeed("acc-local", "https://scope.example.com/feed.xml"));
+    const otherFeed = Result.unwrap(await addLocalFeed("acc-local", "https://other-scope.example.com/feed.xml"));
+    const folder = Result.unwrap(await createFolder("acc-local", "Search scope"));
+    const emptyFolder = Result.unwrap(await createFolder("acc-local", "Empty search scope"));
+    Result.unwrap(await updateFeedFolder(feed.id, folder.id));
+    const tag = Result.unwrap(await createTag("Search scope tag"));
+    Result.unwrap(await tagArticle("dev-feed-100-art-1", tag.id));
+
+    try {
+      const accountPage = Result.unwrap(await searchArticles("acc-local", "Article", 0, 20));
+      const feedPage = Result.unwrap(await searchArticles("acc-local", "Article", 0, 1, { kind: "feed", id: feed.id }));
+      const folderPage = Result.unwrap(
+        await searchArticles("acc-local", "Article", 0, 1, { kind: "folder", id: folder.id }),
+      );
+      const tagMatches = Result.unwrap(
+        await searchArticles("acc-local", "Article", 0, 10, { kind: "tag", id: tag.id }),
+      );
+      const emptyFolderMatches = Result.unwrap(
+        await searchArticles("acc-local", "Article", 0, 1, { kind: "folder", id: emptyFolder.id }),
+      );
+
+      expect(accountPage[0]?.id).toBe("dev-feed-100-art-0");
+      expect(new Set(accountPage.map((article) => article.feed_id))).toEqual(new Set([feed.id, otherFeed.id]));
+      expect(feedPage.map((article) => article.feed_id)).toEqual([feed.id]);
+      expect(folderPage.map((article) => article.feed_id)).toEqual([feed.id]);
+      expect(tagMatches.map((article) => article.id)).toEqual(["dev-feed-100-art-1"]);
+      expect(emptyFolderMatches).toEqual([]);
+    } finally {
+      setupDevMocks();
+    }
+  });
+
+  it("applies unread-starred, retained-id, mute, and account filters before search pagination", async () => {
+    setupDevMocks();
+    const feed = Result.unwrap(await addLocalFeed("acc-local", "https://retained-scope.example.com/feed.xml"));
+    const readStarredArticle = mockArticles.find((article) => article.id === "dev-feed-100-art-0");
+    const unreadStarredArticle = mockArticles.find((article) => article.id === "dev-feed-100-art-1");
+    const unreadPlainArticle = mockArticles.find((article) => article.id === "dev-feed-100-art-2");
+    expect(readStarredArticle).toBeDefined();
+    expect(unreadStarredArticle).toBeDefined();
+    expect(unreadPlainArticle).toBeDefined();
+    if (!readStarredArticle || !unreadStarredArticle || !unreadPlainArticle) {
+      throw new Error("Scoped search fixtures are missing");
+    }
+
+    readStarredArticle.is_read = true;
+    readStarredArticle.is_starred = true;
+    unreadStarredArticle.is_read = false;
+    unreadStarredArticle.is_starred = true;
+    unreadPlainArticle.is_read = false;
+    unreadPlainArticle.is_starred = false;
+
+    try {
+      const scope = {
+        kind: "feed" as const,
+        id: feed.id,
+        mode: "unreadStarred" as const,
+        retainedArticleIds: [readStarredArticle.id],
+      };
+      const firstPage = Result.unwrap(await searchArticles("acc-local", "Article", 0, 1, scope));
+      const secondPage = Result.unwrap(await searchArticles("acc-local", "Article", 1, 1, scope));
+      Result.unwrap(await createMuteKeyword("Sample article 1", "title"));
+      const mutedFirstPage = Result.unwrap(await searchArticles("acc-local", "Article", 0, 1, scope));
+
+      expect(firstPage.map((article) => article.id)).toEqual([readStarredArticle.id]);
+      expect(secondPage.map((article) => article.id)).toEqual([unreadStarredArticle.id]);
+      expect(mutedFirstPage.map((article) => article.id)).toEqual([unreadStarredArticle.id]);
+      expect(mutedFirstPage.map((article) => article.id)).not.toContain(unreadPlainArticle.id);
+    } finally {
+      setupDevMocks();
+    }
   });
 
   it("keeps browser-only list output ordering stable with lookup indexes", async () => {

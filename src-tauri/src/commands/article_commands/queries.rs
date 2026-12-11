@@ -1,15 +1,17 @@
+use serde::Deserialize;
 use tauri::State;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::commands::dto::{AppError, ArticleDto, FeedArticleSummaryDto, FeedStarredCountDto};
 use crate::commands::AppState;
 use crate::domain::article::Article;
-use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId};
+use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId, TagId};
 use crate::infra::db::sqlite_article::SqliteArticleRepository;
 use crate::infra::sanitizer;
 use crate::repository::article::{
     ArticleHistoryRepository, ArticleListMode, ArticleListRepository, ArticleMaintenanceRepository,
-    ArticleReadRepository, Pagination,
+    ArticleReadRepository, ArticleSearchLocation, ArticleSearchMode, ArticleSearchScope,
+    Pagination, MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS,
 };
 
 pub(crate) const DEFAULT_ARTICLE_LIST_LIMIT: usize = 50;
@@ -19,6 +21,104 @@ pub(crate) const MAX_ARTICLE_COMMAND_LIST_LIMIT: usize = 200;
 // articles are inserted, deleted, or reclassified between page requests.
 pub(crate) const MAX_ARTICLE_COMMAND_LIST_OFFSET: usize = 10_000;
 pub(crate) const ARTICLE_SEARCH_QUERY_MAX_CHARS: usize = 128;
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum ArticleSearchModeInput {
+    All,
+    Unread,
+    Starred,
+    UnreadStarred,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ArticleSearchScopeInput {
+    kind: ArticleSearchScopeKindInput,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    mode: Option<ArticleSearchModeInput>,
+    #[serde(default)]
+    retained_article_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum ArticleSearchScopeKindInput {
+    Account,
+    Feed,
+    Folder,
+    Tag,
+}
+
+impl ArticleSearchScopeInput {
+    pub(super) fn into_search_scope(
+        self,
+        account_id: &AccountId,
+    ) -> Result<ArticleSearchScope, AppError> {
+        let location = match self.kind {
+            ArticleSearchScopeKindInput::Account => {
+                if self
+                    .id
+                    .as_deref()
+                    .is_some_and(|scope_id| scope_id != account_id.0.as_str())
+                {
+                    return Err(AppError::UserVisible {
+                        message: "Article search account scope must match accountId".to_string(),
+                    });
+                }
+                ArticleSearchLocation::Account
+            }
+            ArticleSearchScopeKindInput::Feed => {
+                ArticleSearchLocation::Feed(FeedId(required_search_scope_id(self.id)?))
+            }
+            ArticleSearchScopeKindInput::Folder => {
+                ArticleSearchLocation::Folder(FolderId(required_search_scope_id(self.id)?))
+            }
+            ArticleSearchScopeKindInput::Tag => {
+                ArticleSearchLocation::Tag(TagId(required_search_scope_id(self.id)?))
+            }
+        };
+        let retained_ids = self.retained_article_ids.unwrap_or_default();
+        if retained_ids.len() > MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS {
+            return Err(AppError::UserVisible {
+                message: format!(
+                    "Article search may retain at most {MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS} article IDs"
+                ),
+            });
+        }
+        if retained_ids
+            .iter()
+            .any(|article_id| article_id.trim().is_empty())
+        {
+            return Err(AppError::UserVisible {
+                message: "Article search retained article IDs must not be empty".to_string(),
+            });
+        }
+        let retained_article_ids = retained_ids.into_iter().map(ArticleId).collect();
+        let mode = match self.mode {
+            None | Some(ArticleSearchModeInput::All) => ArticleSearchMode::All,
+            Some(ArticleSearchModeInput::Unread) => ArticleSearchMode::Unread,
+            Some(ArticleSearchModeInput::Starred) => ArticleSearchMode::Starred,
+            Some(ArticleSearchModeInput::UnreadStarred) => ArticleSearchMode::UnreadStarred,
+        };
+        Ok(ArticleSearchScope {
+            location,
+            mode,
+            retained_article_ids,
+        })
+    }
+}
+
+fn required_search_scope_id(id: Option<String>) -> Result<String, AppError> {
+    match id {
+        Some(id) if !id.trim().is_empty() => Ok(id),
+        _ => Err(AppError::UserVisible {
+            message: "Article search feed, folder, and tag scopes require an ID".to_string(),
+        }),
+    }
+}
 
 pub(crate) fn normalize_backend_article_search_query(query: &str) -> String {
     query
@@ -287,6 +387,7 @@ pub fn search_articles(
     state: State<'_, AppState>,
     account_id: String,
     query: String,
+    scope: Option<ArticleSearchScopeInput>,
     offset: Option<usize>,
     limit: Option<usize>,
 ) -> Result<Vec<ArticleDto>, AppError> {
@@ -294,6 +395,11 @@ pub fn search_articles(
     let repo = SqliteArticleRepository::new(db.writer());
     let pagination = article_command_pagination(offset, limit, DEFAULT_ARTICLE_LIST_LIMIT)?;
     let normalized_query = normalize_backend_article_search_query(&query);
-    let articles = repo.search_list(&AccountId(account_id), &normalized_query, &pagination)?;
+    let account_id = AccountId(account_id);
+    let scope = scope
+        .map(|scope| scope.into_search_scope(&account_id))
+        .transpose()?;
+    let articles =
+        repo.search_list_scoped(&account_id, &normalized_query, &pagination, scope.as_ref())?;
     Ok(article_summary_list_dtos(articles))
 }

@@ -15,7 +15,7 @@ use crate::infra::db::sqlite_mute_keyword::{
 };
 pub use crate::repository::article::FeedArticleSummary;
 use crate::repository::article::{
-    ArticleListMode, ArticleListRepository, ArticleReadRepository, Pagination,
+    ArticleListMode, ArticleListRepository, ArticleReadRepository, ArticleSearchScope, Pagination,
 };
 use crate::repository::mute_keyword::MuteKeywordRepository;
 
@@ -26,8 +26,15 @@ mod maintenance;
 mod mutation;
 mod read;
 mod remote_state;
+pub(super) mod search;
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+use search::{
+    build_fts_query, build_search_fts_sql, build_search_like_sql, build_search_list_fts_sql,
+    escaped_like_pattern, search_fts_has_any, search_mute_clause,
+};
 
 pub(in crate::infra::db) use mutation::{article_body_text, CONTENT_TEXT_VERSION};
 pub(crate) use mutation::{
@@ -157,56 +164,6 @@ impl<'a> SqliteArticleRepository<'a> {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(articles)
     }
-
-    fn search_like<T>(
-        &self,
-        account_id: &AccountId,
-        query: &str,
-        pagination: &Pagination,
-        select_cols_prefixed: &str,
-        mute_clause: &str,
-        map_row: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
-    ) -> DomainResult<Vec<T>> {
-        let like_pattern = escaped_like_pattern(query);
-        // Preserve LIKE's NUL handling and its error for oversized patterns.
-        let trigram = if query.contains('\0') || like_pattern.len() > SQLITE_MAX_LIKE_PATTERN_BYTES
-        {
-            None
-        } else {
-            build_trigram_query(query)
-        };
-        // Global postings can cost more to read than scanning a small account.
-        let trigram = match trigram {
-            Some(term) if self.has_large_search_scope(account_id)? => Some(term),
-            _ => None,
-        };
-        let sql = build_search_like_sql(select_cols_prefixed, mute_clause, trigram.is_some());
-        let mut stmt = self.conn.prepare(&sql)?;
-        let limit = pagination.limit as i64;
-        let offset = pagination.offset as i64;
-        let rows = match trigram {
-            Some(term) => stmt.query_map(
-                params![account_id.0, like_pattern, limit, offset, term],
-                map_row,
-            )?,
-            None => stmt.query_map(params![account_id.0, like_pattern, limit, offset], map_row)?,
-        };
-        Ok(rows.collect::<Result<Vec<_>, _>>()?)
-    }
-
-    fn has_large_search_scope(&self, account_id: &AccountId) -> DomainResult<bool> {
-        let exists = self.conn.query_row(
-            "SELECT EXISTS (
-               SELECT 1 FROM feeds f
-               JOIN articles a ON a.feed_id = f.id
-               WHERE f.account_id = ?1
-               LIMIT 1 OFFSET ?2
-             )",
-            params![account_id.0, SMALL_SEARCH_SCOPE_ARTICLE_LIMIT],
-            |row| row.get(0),
-        )?;
-        Ok(exists)
-    }
 }
 
 fn parse_datetime(s: &str) -> rusqlite::Result<DateTime<Utc>> {
@@ -242,135 +199,6 @@ const ARTICLE_LIST_SELECT_COLS: &str =
     "id, feed_id, title, summary, url, author, published_at, thumbnail, is_read, is_starred";
 const ARTICLE_ORDER_DESC: &str = "published_at DESC, fetched_at DESC, id DESC";
 const ARTICLE_ORDER_DESC_PREFIXED: &str = "a.published_at DESC, a.fetched_at DESC, a.id DESC";
-const SQLITE_MAX_LIKE_PATTERN_BYTES: usize = 50_000;
-const MAX_TRIGRAM_QUERY_TERMS: usize = 128;
-const SMALL_SEARCH_SCOPE_ARTICLE_LIMIT: i64 = 128;
-
-fn search_mute_clause() -> String {
-    build_mute_keyword_exclusion_clause(
-        "a.title",
-        "CASE WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '') ELSE a.content_text END",
-    )
-}
-
-fn quote_fts_term(term: &str) -> String {
-    format!("\"{}\"", term.replace('"', "\"\""))
-}
-
-fn build_fts_query(query: &str) -> Option<String> {
-    // Search treats every whitespace-separated token as literal text. FTS5
-    // operators, quotes, and prefix markers are intentionally not user syntax.
-    let terms = query
-        .split_whitespace()
-        .filter(|term| !term.is_empty())
-        .map(quote_fts_term)
-        .collect::<Vec<_>>();
-    if terms.is_empty() {
-        None
-    } else {
-        Some(terms.join(" "))
-    }
-}
-
-fn build_trigram_query(query: &str) -> Option<String> {
-    // Three-character terms let FTS5 use a positionless index. Cap the number
-    // of terms below SQLite's FTS5 expression-depth limit.
-    let chars = query
-        .chars()
-        .take(MAX_TRIGRAM_QUERY_TERMS + 2)
-        .collect::<Vec<_>>();
-    let terms = chars
-        .windows(3)
-        .map(|window| quote_fts_term(&window.iter().collect::<String>()))
-        .collect::<Vec<_>>();
-    (!terms.is_empty()).then(|| terms.join(" "))
-}
-
-fn escaped_like_pattern(query: &str) -> String {
-    let escaped_query = query
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_");
-    format!("%{escaped_query}%")
-}
-
-fn build_search_fts_sql(select_cols_prefixed: &str, mute_clause: &str) -> String {
-    format!(
-        "WITH matched(article_id, published_at, fetched_at) AS (
-           SELECT a.id, a.published_at, a.fetched_at FROM articles a
-           JOIN feeds f ON a.feed_id = f.id
-           JOIN articles_fts fts ON a.rowid = fts.rowid
-           WHERE f.account_id = ?1
-             AND articles_fts MATCH ?2
-             AND {mute_clause}
-         )
-         SELECT {select_cols_prefixed} FROM articles a
-         JOIN matched m ON m.article_id = a.id
-         ORDER BY m.published_at DESC, m.fetched_at DESC, m.article_id DESC
-         LIMIT ?3 OFFSET ?4"
-    )
-}
-
-fn build_search_list_fts_sql(select_cols_prefixed: &str, mute_clause: &str) -> String {
-    build_search_fts_sql(select_cols_prefixed, mute_clause)
-}
-
-fn build_search_like_sql(
-    select_cols_prefixed: &str,
-    mute_clause: &str,
-    use_trigram: bool,
-) -> String {
-    // MATCH can fold more characters than LIKE, so LIKE still decides membership.
-    let candidate_filter = if use_trigram {
-        "AND a.rowid IN (SELECT rowid FROM articles_trigram WHERE articles_trigram MATCH ?5)"
-    } else {
-        ""
-    };
-    format!(
-        "WITH matched(article_id, published_at, fetched_at) AS (
-           SELECT a.id, a.published_at, a.fetched_at FROM articles a
-           JOIN feeds f ON a.feed_id = f.id
-           WHERE f.account_id = ?1
-             {candidate_filter}
-             AND (
-               a.title LIKE ?2 ESCAPE '\\'
-               OR (
-                 CASE
-                   WHEN trim(coalesce(a.content_text, '')) = '' THEN coalesce(a.summary, '')
-                   ELSE a.content_text
-                 END
-               ) LIKE ?2 ESCAPE '\\'
-             )
-             AND {mute_clause}
-         )
-         SELECT {select_cols_prefixed} FROM articles a
-         JOIN matched m ON m.article_id = a.id
-         ORDER BY m.published_at DESC, m.fetched_at DESC, m.article_id DESC
-         LIMIT ?3 OFFSET ?4"
-    )
-}
-
-fn search_fts_has_any(
-    conn: &Connection,
-    account_id: &AccountId,
-    fts_query: &str,
-    mute_clause: &str,
-) -> DomainResult<bool> {
-    let sql = format!(
-        "SELECT 1 FROM articles a
-         JOIN feeds f ON a.feed_id = f.id
-         JOIN articles_fts fts ON a.rowid = fts.rowid
-         WHERE f.account_id = ?1
-           AND articles_fts MATCH ?2
-           AND {mute_clause}
-         LIMIT 1"
-    );
-    let has_any = conn
-        .query_row(&sql, params![account_id.0, fts_query], |_| Ok(()))
-        .optional()?
-        .is_some();
-    Ok(has_any)
-}
 
 fn row_to_article_view_history_item(
     row: &rusqlite::Row,

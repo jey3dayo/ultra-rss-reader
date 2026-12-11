@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import type { KeyboardEvent, RefObject } from "react";
+import type { ArticleSearchScope } from "@/api/schemas";
 import type { AppError } from "@/api/schemas/error";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import type { WebPreviewSessionMode } from "@/lib/articles/article-display";
@@ -239,6 +240,7 @@ export type UseArticleListHeaderControlsResult = {
 
 export type UseArticleListSearchParams = {
   selectedAccountId: string | null;
+  scope?: ArticleSearchScope | null;
 };
 
 export type UseArticleListSearchResult = {

@@ -1,7 +1,8 @@
 import { Result } from "@praha/byethrow";
 import type { QueryKey } from "@tanstack/react-query";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { ArticleSearchScope } from "@/api/schemas";
 import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
 import type { ArticleDto } from "@/api/tauri-commands";
 import {
@@ -95,18 +96,19 @@ export function normalizeArticleSearchQuery(query: string): string {
 export function resolveArticleSearchQueryOwner(
   accountId: string | null,
   query: string,
+  scope?: ArticleSearchScope | null,
 ): ArticleSearchQueryOwner | null {
   const normalizedAccountId = normalizeQueryAccountId(accountId);
   const normalizedQuery = normalizeArticleSearchQuery(query);
 
-  if (normalizedAccountId === null || normalizedQuery.length === 0) {
+  if (normalizedAccountId === null || normalizedQuery.length === 0 || scope === null) {
     return null;
   }
 
   return {
     accountId: normalizedAccountId,
     query: normalizedQuery,
-    key: `${normalizedAccountId}\0${normalizedQuery}`,
+    key: JSON.stringify(queryKeys.search.byAccountAndQuery(normalizedAccountId, normalizedQuery, scope)),
   };
 }
 
@@ -233,20 +235,46 @@ export function useAccountStarredCount(accountId: string | null) {
   });
 }
 
-export function useSearchArticles(accountId: string | null, query: string) {
+export function useSearchArticles(accountId: string | null, query: string, scope?: ArticleSearchScope | null) {
   const normalizedAccountId = normalizeQueryAccountId(accountId);
   const normalizedQuery = normalizeArticleSearchQuery(query);
-  const searchOwner = resolveArticleSearchQueryOwner(accountId, query);
+  const searchOwner = resolveArticleSearchQueryOwner(accountId, query, scope);
+  const queryClient = useQueryClient();
+  const retainedArticleIds = scope?.retainedArticleIds;
+  const retainedArticleIdsKey = useMemo(() => retainedArticleIds?.join("\0") ?? "", [retainedArticleIds]);
+  const previousRetainedArticleIdsKey = useRef(retainedArticleIdsKey);
+  const queryKey = useMemo(
+    () => queryKeys.search.byAccountAndQuery(normalizedAccountId, normalizedQuery, scope),
+    [normalizedAccountId, normalizedQuery, scope],
+  );
   const queryResult = useQuery({
-    queryKey: queryKeys.search.byAccountAndQuery(normalizedAccountId, normalizedQuery),
-    queryFn: () =>
-      searchArticles(
-        requireEnabledQueryValue(searchOwner?.accountId ?? null, "accountId"),
-        searchOwner?.query ?? "",
-      ).then(Result.unwrap()),
+    queryKey,
+    queryFn: () => {
+      const resolvedAccountId = requireEnabledQueryValue(searchOwner?.accountId ?? null, "accountId");
+      const resolvedQuery = requireEnabledQueryValue(searchOwner?.query ?? null, "query");
+      return (
+        scope === undefined
+          ? searchArticles(resolvedAccountId, resolvedQuery)
+          : searchArticles(resolvedAccountId, resolvedQuery, undefined, undefined, scope ?? undefined)
+      ).then(Result.unwrap());
+    },
     enabled: searchOwner !== null,
     placeholderData: undefined,
   });
+
+  useEffect(() => {
+    if (previousRetainedArticleIdsKey.current === retainedArticleIdsKey) {
+      return;
+    }
+    previousRetainedArticleIdsKey.current = retainedArticleIdsKey;
+    if (searchOwner?.key === undefined) {
+      return;
+    }
+
+    void queryClient
+      .cancelQueries({ queryKey, exact: true })
+      .then(() => queryClient.refetchQueries({ queryKey, exact: true, type: "active" }));
+  }, [queryClient, queryKey, retainedArticleIdsKey, searchOwner?.key]);
 
   return {
     ...queryResult,

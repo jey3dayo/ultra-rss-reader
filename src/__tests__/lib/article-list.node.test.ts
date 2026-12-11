@@ -13,7 +13,6 @@ import {
   buildArticleGroupItems,
   buildArticleListFeedNameMap,
   buildArticleListSourcePlanKey,
-  buildFolderFeedIdSet,
   calculateArticleNavigationScrollTop,
   collectRetainedArticlesFromSources,
   formatArticleTime,
@@ -73,7 +72,6 @@ describe("article-list utils", () => {
       articles: articles,
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: false,
@@ -110,7 +108,6 @@ describe("article-list utils", () => {
       articles: articles,
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: false,
@@ -134,7 +131,6 @@ describe("article-list utils", () => {
       articles: sampleArticles,
       searchResults: [sampleArticles[1]],
       feedId: "feed-1",
-      tagId: null,
       viewMode: "all",
       sourceFilter: null,
       showSearch: true,
@@ -163,7 +159,6 @@ describe("article-list utils", () => {
         },
       ],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: true,
@@ -193,7 +188,6 @@ describe("article-list utils", () => {
         },
       ],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: true,
@@ -210,7 +204,6 @@ describe("article-list utils", () => {
       articles: sampleArticles,
       searchResults: [sampleArticles[1]],
       feedId: "feed-1",
-      tagId: null,
       viewMode: "all",
       sourceFilter: null,
       showSearch: true,
@@ -239,7 +232,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: false,
@@ -249,43 +241,6 @@ describe("article-list utils", () => {
     });
 
     expect(result.map((article) => article.id)).toEqual(["newer-unread", "older-unread"]);
-  });
-
-  it("filters account articles to the selected folder feed ids before unread filtering", () => {
-    const result = selectVisibleArticles({
-      articles: [
-        {
-          ...sampleArticles[0],
-          id: "art-folder",
-          feed_id: "feed-1",
-          is_read: false,
-        },
-        {
-          ...sampleArticles[1],
-          id: "art-other",
-          feed_id: "feed-2",
-          is_read: false,
-        },
-        {
-          ...sampleArticles[0],
-          id: "art-read",
-          feed_id: "feed-1",
-          is_read: true,
-        },
-      ],
-      searchResults: [],
-      feedId: null,
-      tagId: null,
-      folderFeedIds: new Set(["feed-1"]),
-      viewMode: "unread",
-      sourceFilter: null,
-      showSearch: false,
-      searchQuery: "",
-      sortUnread: "newest_first",
-      retainedArticleIds: new Set(),
-    });
-
-    expect(result.map((article) => article.id)).toEqual(["art-folder"]);
   });
 
   it("filters feed articles by feed id when the source is account-scoped starred articles", () => {
@@ -308,7 +263,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: "feed-1",
-      tagId: null,
       viewMode: "starred",
       sourceFilter: null,
       showSearch: false,
@@ -318,75 +272,6 @@ describe("article-list utils", () => {
     });
 
     expect(result.map((article) => article.id)).toEqual(["starred-feed"]);
-  });
-
-  it("filters search results to the selected folder feed ids", () => {
-    const result = selectVisibleArticles({
-      articles: [],
-      searchResults: [
-        { ...sampleArticles[0], id: "art-folder", feed_id: "feed-1" },
-        { ...sampleArticles[1], id: "art-other", feed_id: "feed-2" },
-      ],
-      feedId: null,
-      tagId: null,
-      folderFeedIds: new Set(["feed-1"]),
-      viewMode: "all",
-      sourceFilter: null,
-      showSearch: true,
-      searchQuery: "Article",
-      sortUnread: "newest_first",
-      retainedArticleIds: new Set(),
-    });
-
-    expect(result.map((article) => article.id)).toEqual(["art-folder"]);
-  });
-
-  it("filters search results to the selected feed source", () => {
-    const result = selectVisibleArticles({
-      articles: [],
-      searchResults: [
-        { ...sampleArticles[0], id: "art-feed", feed_id: "feed-1" },
-        { ...sampleArticles[1], id: "art-other", feed_id: "feed-2" },
-      ],
-      feedId: "feed-1",
-      tagId: null,
-      viewMode: "all",
-      sourceFilter: null,
-      showSearch: true,
-      searchQuery: "Article",
-      sortUnread: "newest_first",
-      retainedArticleIds: new Set(),
-    });
-
-    expect(result.map((article) => article.id)).toEqual(["art-feed"]);
-  });
-
-  it("filters search results to the selected tag source", () => {
-    const taggedArticle = {
-      ...sampleArticles[0],
-      id: "tagged-match",
-      feed_id: "feed-1",
-    };
-    const untaggedArticle = {
-      ...sampleArticles[1],
-      id: "untagged-match",
-      feed_id: "feed-1",
-    };
-
-    const result = selectVisibleArticles({
-      articles: [taggedArticle],
-      searchResults: [taggedArticle, untaggedArticle],
-      feedId: null,
-      tagId: "tag-1",
-      viewMode: "all",
-      sourceFilter: null,
-      showSearch: true,
-      searchQuery: "Article",
-      sortUnread: "newest_first",
-      retainedArticleIds: new Set(),
-    });
-
-    expect(result.map((article) => article.id)).toEqual(["tagged-match"]);
   });
 
   it("keeps smart unread searches limited to unread articles", () => {
@@ -407,7 +292,6 @@ describe("article-list utils", () => {
         },
       ],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: "unread",
       showSearch: true,
@@ -443,7 +327,6 @@ describe("article-list utils", () => {
         },
       ],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: "starred",
       showSearch: true,
@@ -479,7 +362,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "all",
       showSearch: false,
       searchQuery: "",
@@ -515,7 +397,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       showSearch: false,
       searchQuery: "",
@@ -525,26 +406,6 @@ describe("article-list utils", () => {
     });
 
     expect(result.map((article) => article.id)).toEqual(["starred-unread"]);
-  });
-
-  it("returns no visible folder articles when the selected folder has no feeds", () => {
-    const result = selectVisibleArticles({
-      articles: [
-        { ...sampleArticles[0], id: "account-feed-1", feed_id: "feed-1" },
-        { ...sampleArticles[1], id: "account-feed-2", feed_id: "feed-2" },
-      ],
-      searchResults: [],
-      feedId: null,
-      tagId: null,
-      folderFeedIds: new Set(),
-      viewMode: "all",
-      sourceFilter: null,
-      showSearch: false,
-      searchQuery: "",
-      sortUnread: "newest_first",
-    });
-
-    expect(result).toEqual([]);
   });
 
   it("applies the active footer filter to tag articles", () => {
@@ -567,7 +428,6 @@ describe("article-list utils", () => {
       articles: tagArticles,
       searchResults: [],
       feedId: null,
-      tagId: "tag-1",
       viewMode: "unread",
       showSearch: false,
       searchQuery: "",
@@ -579,7 +439,6 @@ describe("article-list utils", () => {
       articles: tagArticles,
       searchResults: [],
       feedId: null,
-      tagId: "tag-1",
       viewMode: "starred",
       showSearch: false,
       searchQuery: "",
@@ -608,7 +467,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "all",
       showSearch: false,
       searchQuery: "",
@@ -741,7 +599,6 @@ describe("article-list utils", () => {
       ],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "all",
       sourceFilter: null,
       showSearch: false,
@@ -784,12 +641,8 @@ describe("article-list utils", () => {
     ]);
   });
 
-  it("builds feed lookup helpers for list grouping and folder filtering", () => {
+  it("builds feed lookup helpers for list grouping", () => {
     expect(buildArticleListFeedNameMap(sampleFeeds)).toEqual(new Map(sampleFeeds.map((feed) => [feed.id, feed.title])));
-    expect(buildFolderFeedIdSet(sampleFeeds, "folder-1")).toEqual(
-      new Set(sampleFeeds.filter((feed) => feed.folder_id === "folder-1").map((feed) => feed.id)),
-    );
-    expect(buildFolderFeedIdSet(sampleFeeds, null)).toBeNull();
   });
 
   it("collects retained articles from multiple sources without duplicates", () => {
@@ -1340,7 +1193,6 @@ describe("article-list utils", () => {
       articles: [readArticle, unreadArticle, oldReadArticle],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "unread",
       sourceFilter: null,
       showSearch: false,
@@ -1370,7 +1222,6 @@ describe("article-list utils", () => {
       articles: [unstarredArticle, starredArticle],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "starred",
       sourceFilter: null,
       showSearch: false,
@@ -1400,7 +1251,6 @@ describe("article-list utils", () => {
       articles: [unstarredArticle, starredArticle],
       searchResults: [],
       feedId: null,
-      tagId: null,
       viewMode: "starred",
       sourceFilter: null,
       showSearch: false,

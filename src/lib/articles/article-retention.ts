@@ -1,11 +1,9 @@
+import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
 
 type ArticleRetentionViewMode = ViewMode;
 
-// Keep a large but finite safety cap: this short-lived, non-persisted Set is
-// consumed only through O(1) membership checks, and 10,000 fixed 64-character
-// SHA-256 hex IDs are about 1.3 MB of string data.
-export const MAX_RETAINED_ARTICLE_IDS = 10000;
+export { MAX_RETAINED_ARTICLE_IDS };
 
 export type RetainedArticleSelectionParams = {
   articleId: string;
