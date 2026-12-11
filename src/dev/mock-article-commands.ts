@@ -74,6 +74,16 @@ export function listMockFeedArticleSummaries({ accountId }: ParsedBrowserMockArg
   return cloneMockResponse(summaries);
 }
 
+export function listMockFeedStarredCounts({ accountId }: ParsedBrowserMockArgs<"list_feed_starred_counts">) {
+  const feedIds = collectFeedIdsByAccount(accountId);
+  const starred = mockArticles.filter((article) => article.is_starred && feedIds.has(article.feed_id));
+  const countsByFeed = new Map<string, number>();
+  for (const article of applyMuteKeywordFilter(starred)) {
+    countsByFeed.set(article.feed_id, (countsByFeed.get(article.feed_id) ?? 0) + 1);
+  }
+  return Array.from(countsByFeed, ([feed_id, starred_count]) => ({ feed_id, starred_count }));
+}
+
 export function listMockFolderArticles({
   folderId,
   mode = "all",

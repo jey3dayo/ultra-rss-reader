@@ -55,6 +55,7 @@ export const TAURI_COMMAND_NAMES = [
   "list_articles",
   "list_articles_by_tag",
   "list_feed_article_summaries",
+  "list_feed_starred_counts",
   "list_feeds",
   "list_folder_articles",
   "list_folders",

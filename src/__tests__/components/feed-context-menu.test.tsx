@@ -3,12 +3,14 @@ import { sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FeedDto } from "@/api/tauri-commands";
 import * as tauriCommands from "@/api/tauri-commands";
 import { FeedContextMenuContent } from "@/components/reader/feed-context-menu";
+import type { SameSiteFeedStats } from "@/hooks/use-same-site-feed-index";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const { deleteFeedMutateAsyncMock, unsubscribeDialogPropsRef, sameSiteFeedIndexRef } = vi.hoisted(() => ({
+const { deleteFeedMutateAsyncMock, unsubscribeDialogPropsRef } = vi.hoisted(() => ({
   deleteFeedMutateAsyncMock: vi.fn(),
   unsubscribeDialogPropsRef: {
     current: null as null | {
@@ -16,9 +18,6 @@ const { deleteFeedMutateAsyncMock, unsubscribeDialogPropsRef, sameSiteFeedIndexR
       pending?: boolean;
       onConfirm: () => void;
     },
-  },
-  sameSiteFeedIndexRef: {
-    current: new Map() as Map<string | null, { feedIds: string[]; unreadCount: number }>,
   },
 }));
 
@@ -80,17 +79,15 @@ vi.mock("@/hooks/use-delete-feed", () => ({
   useDeleteFeed: () => ({ isPending: false, mutateAsync: deleteFeedMutateAsyncMock }),
 }));
 
-vi.mock("@/hooks/use-feeds", () => ({
-  useFeeds: () => ({ data: [] }),
-}));
-
 vi.mock("@/hooks/use-mark-same-site-feeds-read", () => ({
   useMarkSameSiteFeedsRead: () => vi.fn(),
 }));
 
-vi.mock("@/hooks/use-same-site-feed-index", () => ({
-  useSameSiteFeedIndex: () => sameSiteFeedIndexRef.current,
-}));
+let sameSiteFeedIndex = new Map<string, SameSiteFeedStats>();
+
+function renderFeedMenu(feed: FeedDto) {
+  return render(<FeedContextMenuContent feed={feed} allFeeds={sampleFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />);
+}
 
 describe("FeedContextMenuContent", () => {
   let calls: MockTauriCommandCall[] = [];
@@ -100,7 +97,7 @@ describe("FeedContextMenuContent", () => {
     vi.clearAllMocks();
     unsubscribeDialogPropsRef.current = null;
     deleteFeedMutateAsyncMock.mockResolvedValue(undefined);
-    sameSiteFeedIndexRef.current = new Map();
+    sameSiteFeedIndex = new Map();
     calls = [];
     usePreferencesStore.setState({ prefs: {}, loaded: true });
     useUiStore.setState(useUiStore.getInitialState());
@@ -119,7 +116,7 @@ describe("FeedContextMenuContent", () => {
       }
     });
 
-    render(<FeedContextMenuContent feed={sampleFeeds[0]} />);
+    renderFeedMenu(sampleFeeds[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Open example.com" }));
 
@@ -145,7 +142,7 @@ describe("FeedContextMenuContent", () => {
       }
     });
 
-    render(<FeedContextMenuContent feed={sampleFeeds[0]} />);
+    renderFeedMenu(sampleFeeds[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Open example.com" }));
 
@@ -163,7 +160,7 @@ describe("FeedContextMenuContent", () => {
     useUiStore.setState({ showToast });
     vi.spyOn(tauriCommands, "openInBrowser").mockRejectedValue(new Error("Native command rejected"));
 
-    render(<FeedContextMenuContent feed={sampleFeeds[0]} />);
+    renderFeedMenu(sampleFeeds[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Open example.com" }));
 
@@ -175,7 +172,7 @@ describe("FeedContextMenuContent", () => {
   it("passes zero unread feeds as unavailable for mark all read", () => {
     const feed = { ...sampleFeeds[0], unread_count: 0 };
 
-    render(<FeedContextMenuContent feed={feed} />);
+    renderFeedMenu(feed);
 
     expect(screen.getByRole("button", { name: "Open example.com" })).toHaveAttribute(
       "data-has-unread-articles",
@@ -191,7 +188,7 @@ describe("FeedContextMenuContent", () => {
       }),
     );
 
-    render(<FeedContextMenuContent feed={sampleFeeds[0]} />);
+    renderFeedMenu(sampleFeeds[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Unsubscribe…" }));
     expect(unsubscribeDialogPropsRef.current?.open).toBe(true);
@@ -210,36 +207,36 @@ describe("FeedContextMenuContent", () => {
   });
 
   it("hides mark same-site feeds item when only one feed exists", () => {
-    sameSiteFeedIndexRef.current = new Map([["example.com", { feedIds: [sampleFeeds[0].id], unreadCount: 5 }]]);
+    sameSiteFeedIndex = new Map([["example.com", { feedIds: [sampleFeeds[0].id], unreadCount: 5 }]]);
 
-    render(<FeedContextMenuContent feed={sampleFeeds[0]} />);
+    renderFeedMenu(sampleFeeds[0]);
 
     expect(screen.queryByRole("button", { name: /mark example\.com as read/i })).not.toBeInTheDocument();
   });
 
   it("hides mark same-site feeds item when same-site feeds have no unread articles", () => {
     const feed = { ...sampleFeeds[0], site_url: "https://example.com", unread_count: 0 };
-    sameSiteFeedIndexRef.current = new Map([["example.com", { feedIds: [feed.id, "feed-2"], unreadCount: 0 }]]);
+    sameSiteFeedIndex = new Map([["example.com", { feedIds: [feed.id, "feed-2"], unreadCount: 0 }]]);
 
-    render(<FeedContextMenuContent feed={feed} />);
+    renderFeedMenu(feed);
 
     expect(screen.queryByRole("button", { name: /mark example\.com as read/i })).not.toBeInTheDocument();
   });
 
   it("shows mark same-site feeds item when multiple feeds with unread exist", () => {
     const feed = { ...sampleFeeds[0], site_url: "https://example.com", unread_count: 5 };
-    sameSiteFeedIndexRef.current = new Map([["example.com", { feedIds: [feed.id, "feed-2"], unreadCount: 10 }]]);
+    sameSiteFeedIndex = new Map([["example.com", { feedIds: [feed.id, "feed-2"], unreadCount: 10 }]]);
 
-    render(<FeedContextMenuContent feed={feed} />);
+    renderFeedMenu(feed);
 
     expect(screen.getByRole("button", { name: /mark example\.com as read/i })).toBeInTheDocument();
   });
 
   it("hides mark same-site feeds item when feed host cannot be determined", () => {
     const feed = { ...sampleFeeds[0], site_url: "", url: "invalid-url", unread_count: 5 };
-    sameSiteFeedIndexRef.current = new Map();
+    sameSiteFeedIndex = new Map();
 
-    render(<FeedContextMenuContent feed={feed} />);
+    renderFeedMenu(feed);
 
     expect(screen.queryByRole("button", { name: /mark.*as read/i })).not.toBeInTheDocument();
   });

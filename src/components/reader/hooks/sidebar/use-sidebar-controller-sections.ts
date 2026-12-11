@@ -91,6 +91,7 @@ export function useSidebarControllerSections({
     renderTagSectionContextMenu,
     renderSubscriptionsSectionContextMenu,
   } = useSidebarContextMenuRenderers({
+    feeds,
     folders,
     setExpandedFolders,
     onManageTags: handleOpenTagSettings,

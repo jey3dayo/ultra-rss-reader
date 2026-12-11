@@ -177,6 +177,14 @@ function createDefaultHandler(): MockHandler {
             args,
           ),
         );
+      case "list_feed_starred_counts":
+        return mockFeeds
+          .filter((feed) => feed.account_id === args.accountId)
+          .map((feed) => ({
+            feed_id: feed.id,
+            starred_count: mockArticles.filter((article) => article.feed_id === feed.id && article.is_starred).length,
+          }))
+          .filter((count) => count.starred_count > 0);
       case "list_feed_article_summaries": {
         return mockFeeds
           .filter((feed) => feed.account_id === args.accountId)

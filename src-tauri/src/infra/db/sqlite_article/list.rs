@@ -2,15 +2,18 @@
 
 use super::*;
 
+const EXCLUDE_MUTED_ARTICLES: &str =
+    "NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)";
+
 impl ArticleListRepository for SqliteArticleRepository<'_> {
     fn list_feed_article_summaries_by_account(
         &self,
         account_id: &AccountId,
     ) -> DomainResult<Vec<FeedArticleSummary>> {
         let article_visible_clause = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
-            "a.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = a.id)"
+            format!("a.id IS NOT NULL AND {EXCLUDE_MUTED_ARTICLES}")
         } else {
-            "a.id IS NOT NULL"
+            "a.id IS NOT NULL".to_string()
         };
 
         // Recent activity window is bounded on both sides so future-dated rows
@@ -50,6 +53,32 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(summaries)
+    }
+
+    fn list_feed_starred_counts_by_account(
+        &self,
+        account_id: &AccountId,
+    ) -> DomainResult<Vec<(FeedId, i32)>> {
+        let mute_filter = if SqliteMuteKeywordRepository::new(self.conn).has_any()? {
+            format!("AND {EXCLUDE_MUTED_ARTICLES}")
+        } else {
+            String::new()
+        };
+        let sql = format!(
+            "SELECT a.feed_id, COUNT(*)
+             FROM articles a INDEXED BY idx_articles_is_starred
+             CROSS JOIN feeds f ON f.id = a.feed_id
+             WHERE a.is_starred = 1 AND f.account_id = ?1 {mute_filter}
+             GROUP BY a.feed_id
+             ORDER BY f.title ASC, f.id ASC"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let counts = stmt
+            .query_map(params![account_id.0], |row| {
+                Ok((FeedId(row.get(0)?), row.get(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(counts)
     }
 
     fn list_by_feed(

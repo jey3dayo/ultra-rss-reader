@@ -1,6 +1,8 @@
 import { type ReactElement, type MouseEvent as ReactMouseEvent, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
+import { useFeeds } from "@/hooks/use-feeds";
+import { useSameSiteFeedIndex } from "@/hooks/use-same-site-feed-index";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedContextMenuContent } from "./feed-context-menu";
 
@@ -18,6 +20,8 @@ type FeedContextMenuTriggerProps = {
 export function FeedContextMenuTrigger({ feed, onSelect, render }: FeedContextMenuTriggerProps) {
   const { contextMenuTarget, captureTarget, captureKeyboardTarget, clearTarget } = useContextMenuTargetSnapshot(feed);
   const isMenuOpenRef = useRef(false);
+  const { data: allFeeds } = useFeeds(contextMenuTarget.account_id);
+  const sameSiteFeedIndex = useSameSiteFeedIndex(allFeeds);
 
   // Some webviews emit `click` alongside `contextmenu` (macOS ctrl+click, touch
   // long-press). On summary cards selecting replaces the view that owns this
@@ -45,7 +49,7 @@ export function FeedContextMenuTrigger({ feed, onSelect, render }: FeedContextMe
         onKeyDownCapture={captureKeyboardTarget}
         onClick={handleClick}
       />
-      <FeedContextMenuContent feed={contextMenuTarget} />
+      <FeedContextMenuContent feed={contextMenuTarget} allFeeds={allFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />
     </ContextMenu.Root>
   );
 }

@@ -6,6 +6,7 @@ mod orphaned;
 mod read;
 mod remote_state;
 mod search;
+mod starred_counts;
 mod stats;
 mod unread;
 

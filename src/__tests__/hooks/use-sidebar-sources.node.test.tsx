@@ -2,7 +2,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FeedArticleSummaryDto, FeedDto } from "@/api/tauri-commands";
+import type { FeedDto } from "@/api/tauri-commands";
 import { useSidebarSources } from "@/components/reader/hooks/sidebar/use-sidebar-sources";
 
 setupBrowserTestDom();
@@ -13,7 +13,7 @@ const {
   useFoldersMock,
   useTagsMock,
   useTagArticleCountsMock,
-  useFeedArticleSummariesMock,
+  useFeedStarredCountsMock,
   useAccountStarredCountMock,
   useSidebarAccountStatusLabelsMock,
 } = vi.hoisted(() => ({
@@ -22,7 +22,7 @@ const {
   useFoldersMock: vi.fn(),
   useTagsMock: vi.fn(),
   useTagArticleCountsMock: vi.fn(),
-  useFeedArticleSummariesMock: vi.fn(),
+  useFeedStarredCountsMock: vi.fn(),
   useAccountStarredCountMock: vi.fn(),
   useSidebarAccountStatusLabelsMock: vi.fn(),
 }));
@@ -48,8 +48,8 @@ vi.mock("@/hooks/use-articles", () => ({
   useAccountStarredCount: (...args: unknown[]) => useAccountStarredCountMock(...args),
 }));
 
-vi.mock("@/hooks/use-feed-article-summaries", () => ({
-  useFeedArticleSummaries: (...args: unknown[]) => useFeedArticleSummariesMock(...args),
+vi.mock("@/hooks/use-feed-starred-counts", () => ({
+  useFeedStarredCounts: (...args: unknown[]) => useFeedStarredCountsMock(...args),
 }));
 
 vi.mock("@/components/reader/hooks/sidebar/use-sidebar-account-status-labels", () => ({
@@ -71,17 +71,6 @@ const makeFeed = (overrides: Partial<FeedDto> & { id: string }): FeedDto => ({
   ...overrides,
 });
 
-const makeFeedArticleSummary = (
-  overrides: Partial<FeedArticleSummaryDto> & { feed_id: string },
-): FeedArticleSummaryDto => ({
-  latest_article_at: null,
-  last_seen_article_at: null,
-  last_seen_article_probe_completed: false,
-  starred_count: 0,
-  recent_article_count: 0,
-  ...overrides,
-});
-
 describe("useSidebarSources starredCountByFeedId", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -93,17 +82,14 @@ describe("useSidebarSources starredCountByFeedId", () => {
     useSidebarAccountStatusLabelsMock.mockReturnValue({});
   });
 
-  it("derives per-feed starred counts from feed article summaries, matching the full DB count past the starred list's default page size", async () => {
-    // list_starred_articles defaults to a 50-row page, so deriving counts from that
-    // capped list under-counts once a feed's starred total pushes past it. Deriving from
-    // list_feed_article_summaries (a COUNT-based query) matches the DB truth instead.
+  it("shows per-feed starred counts beyond one page of starred articles", async () => {
     useFeedsMock.mockReturnValue({
       data: [makeFeed({ id: "feed-a" }), makeFeed({ id: "feed-b" })],
     });
-    useFeedArticleSummariesMock.mockReturnValue({
+    useFeedStarredCountsMock.mockReturnValue({
       data: [
-        makeFeedArticleSummary({ feed_id: "feed-a", starred_count: 30 }),
-        makeFeedArticleSummary({ feed_id: "feed-b", starred_count: 21 }),
+        { feed_id: "feed-a", starred_count: 30 },
+        { feed_id: "feed-b", starred_count: 21 },
       ],
     });
 
@@ -122,10 +108,10 @@ describe("useSidebarSources starredCountByFeedId", () => {
     useFeedsMock.mockReturnValue({
       data: [makeFeed({ id: "feed-a" }), makeFeed({ id: "feed-b" })],
     });
-    useFeedArticleSummariesMock.mockReturnValue({
+    useFeedStarredCountsMock.mockReturnValue({
       data: [
-        makeFeedArticleSummary({ feed_id: "feed-a", starred_count: 0 }),
-        makeFeedArticleSummary({ feed_id: "feed-b", starred_count: 4 }),
+        { feed_id: "feed-a", starred_count: 0 },
+        { feed_id: "feed-b", starred_count: 4 },
       ],
     });
 

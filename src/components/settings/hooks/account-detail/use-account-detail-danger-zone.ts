@@ -108,7 +108,8 @@ function isDeletedAccountArticleQuery(
       root === queryKeys.starredArticles.root[1] ||
       root === queryKeys.recentArticles.root[1] ||
       root === queryKeys.search.root[1] ||
-      root === queryKeys.feedArticleSummaries.root[1]) &&
+      root === queryKeys.feedArticleSummaries.root[1] ||
+      root === queryKeys.accountStarredCount.root[1]) &&
     getQueryKeyScopeValue(queryKey, 0) === deletedAccountId
   ) {
     return true;

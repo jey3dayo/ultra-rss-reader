@@ -928,6 +928,23 @@ describe("query-invalidation", () => {
     restoreDiagnosticsReporter();
   });
 
+  it("keeps cached per-feed starred counts on mark-read and invalidates them on star or mute changes", () => {
+    const queryClient = createTestQueryClient();
+    const queryKey = queryKeys.accountStarredCount.byFeed("acc-1");
+    const counts = [{ feed_id: "feed-1", starred_count: 1 }];
+    queryClient.setQueryData(queryKey, counts);
+
+    invalidateArticleMutationQueries(queryClient, "article-read");
+
+    expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(false);
+
+    for (const mutationKind of ["article-star", "mute-keyword"] as const) {
+      queryClient.setQueryData(queryKey, counts);
+      invalidateArticleMutationQueries(queryClient, mutationKind);
+      expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    }
+  });
+
   it("refreshes only the retried account's feed, article, and health caches", async () => {
     const { invalidateQueries, queryClient } = createInvalidateSpy();
 
@@ -936,6 +953,7 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.localFeedSyncStatuses.byAccount("acc-1") },
       { queryKey: queryKeys.feeds.byAccount("acc-1") },
       { queryKey: queryKeys.feedArticleSummaries.byAccount("acc-1") },
+      { queryKey: queryKeys.accountStarredCount.byFeed("acc-1") },
       { queryKey: queryKeys.accountArticles.byAccountPrefix("acc-1") },
       { queryKey: queryKeys.articles.byFeed("feed-1", "all") },
     ]);

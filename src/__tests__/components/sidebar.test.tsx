@@ -9,7 +9,7 @@ import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FeedArticleSummaryDto, FeedDto, FolderDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedStarredCountDto, FolderDto } from "@/api/tauri-commands";
 import { AppConfirmDialog } from "@/components/app-confirm-dialog";
 import { AccountPane } from "@/components/reader/account-pane";
 import { ArticleList } from "@/components/reader/article-list";
@@ -35,8 +35,8 @@ type SidebarSourceOverrides = {
   feedsData: FeedDto[] | undefined;
   foldersEnabled: boolean;
   foldersData: FolderDto[] | undefined;
-  feedArticleSummariesEnabled: boolean;
-  feedArticleSummariesData: FeedArticleSummaryDto[] | undefined;
+  feedStarredCountsEnabled: boolean;
+  feedStarredCountsData: FeedStarredCountDto[] | undefined;
   starredCountEnabled: boolean;
   starredCountData: number | undefined;
   tagArticleCountsEnabled: boolean;
@@ -49,8 +49,8 @@ const { sidebarSourceOverrides } = vi.hoisted(() => {
     feedsData: undefined,
     foldersEnabled: false,
     foldersData: undefined,
-    feedArticleSummariesEnabled: false,
-    feedArticleSummariesData: undefined,
+    feedStarredCountsEnabled: false,
+    feedStarredCountsData: undefined,
     starredCountEnabled: false,
     starredCountData: undefined,
     tagArticleCountsEnabled: false,
@@ -147,16 +147,16 @@ vi.mock("@/hooks/use-articles", async () => {
   };
 });
 
-vi.mock("@/hooks/use-feed-article-summaries", async () => {
-  const actual = await vi.importActual<typeof import("@/hooks/use-feed-article-summaries")>(
-    "@/hooks/use-feed-article-summaries",
+vi.mock("@/hooks/use-feed-starred-counts", async () => {
+  const actual = await vi.importActual<typeof import("@/hooks/use-feed-starred-counts")>(
+    "@/hooks/use-feed-starred-counts",
   );
   return {
     ...actual,
-    useFeedArticleSummaries: (accountId: string | null) => {
-      const result = actual.useFeedArticleSummaries(accountId);
-      return sidebarSourceOverrides.feedArticleSummariesEnabled
-        ? { ...result, data: sidebarSourceOverrides.feedArticleSummariesData }
+    useFeedStarredCounts: (accountId: string | null) => {
+      const result = actual.useFeedStarredCounts(accountId);
+      return sidebarSourceOverrides.feedStarredCountsEnabled
+        ? { ...result, data: sidebarSourceOverrides.feedStarredCountsData }
         : result;
     },
   };
@@ -236,8 +236,8 @@ describe("Sidebar", () => {
     sidebarSourceOverrides.feedsData = undefined;
     sidebarSourceOverrides.foldersEnabled = false;
     sidebarSourceOverrides.foldersData = undefined;
-    sidebarSourceOverrides.feedArticleSummariesEnabled = false;
-    sidebarSourceOverrides.feedArticleSummariesData = undefined;
+    sidebarSourceOverrides.feedStarredCountsEnabled = false;
+    sidebarSourceOverrides.feedStarredCountsData = undefined;
     sidebarSourceOverrides.starredCountEnabled = false;
     sidebarSourceOverrides.starredCountData = undefined;
     sidebarSourceOverrides.tagArticleCountsEnabled = false;
@@ -812,23 +812,15 @@ describe("Sidebar", () => {
       { id: "folder-starred", account_id: "acc-1", name: "Starred Folder", sort_order: 0 },
       { id: "folder-plain", account_id: "acc-1", name: "Plain Folder", sort_order: 1 },
     ];
-    sidebarSourceOverrides.feedArticleSummariesEnabled = true;
-    sidebarSourceOverrides.feedArticleSummariesData = [
+    sidebarSourceOverrides.feedStarredCountsEnabled = true;
+    sidebarSourceOverrides.feedStarredCountsData = [
       {
         feed_id: "feed-starred",
-        latest_article_at: null,
-        last_seen_article_at: null,
-        last_seen_article_probe_completed: false,
         starred_count: 1,
-        recent_article_count: 0,
       },
       {
         feed_id: "feed-plain",
-        latest_article_at: null,
-        last_seen_article_at: null,
-        last_seen_article_probe_completed: false,
         starred_count: 0,
-        recent_article_count: 0,
       },
     ];
     useUiStore.setState({
@@ -859,15 +851,11 @@ describe("Sidebar", () => {
 
   it("uses the starred article source for the starred subscription tree", async () => {
     const user = userEvent.setup();
-    sidebarSourceOverrides.feedArticleSummariesEnabled = true;
-    sidebarSourceOverrides.feedArticleSummariesData = [
+    sidebarSourceOverrides.feedStarredCountsEnabled = true;
+    sidebarSourceOverrides.feedStarredCountsData = [
       {
         feed_id: "feed-1",
-        latest_article_at: null,
-        last_seen_article_at: null,
-        last_seen_article_probe_completed: false,
         starred_count: 1,
-        recent_article_count: 0,
       },
     ];
     useUiStore.setState({
@@ -890,15 +878,11 @@ describe("Sidebar", () => {
     sidebarSourceOverrides.feedsData = [{ ...sampleFeeds[0], id: "feed-starred", title: "Snapshot Starred Feed" }];
     sidebarSourceOverrides.foldersEnabled = true;
     sidebarSourceOverrides.foldersData = [];
-    sidebarSourceOverrides.feedArticleSummariesEnabled = true;
-    sidebarSourceOverrides.feedArticleSummariesData = [
+    sidebarSourceOverrides.feedStarredCountsEnabled = true;
+    sidebarSourceOverrides.feedStarredCountsData = [
       {
         feed_id: "feed-starred",
-        latest_article_at: null,
-        last_seen_article_at: null,
-        last_seen_article_probe_completed: false,
         starred_count: 1,
-        recent_article_count: 0,
       },
     ];
     useUiStore.setState({
@@ -921,7 +905,7 @@ describe("Sidebar", () => {
 
     sidebarSourceOverrides.feedsData = undefined;
     sidebarSourceOverrides.foldersData = undefined;
-    sidebarSourceOverrides.feedArticleSummariesData = undefined;
+    sidebarSourceOverrides.feedStarredCountsData = undefined;
     queryClient.setQueryData(queryKeys.accounts.root, undefined);
     rerender(<Sidebar />);
 

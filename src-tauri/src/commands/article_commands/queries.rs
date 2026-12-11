@@ -1,7 +1,7 @@
 use tauri::State;
 use unicode_normalization::UnicodeNormalization;
 
-use crate::commands::dto::{AppError, ArticleDto, FeedArticleSummaryDto};
+use crate::commands::dto::{AppError, ArticleDto, FeedArticleSummaryDto, FeedStarredCountDto};
 use crate::commands::AppState;
 use crate::domain::article::Article;
 use crate::domain::types::{AccountId, ArticleId, FeedId, FolderId};
@@ -184,6 +184,23 @@ pub fn list_feed_article_summaries(
             last_seen_article_probe_completed: summary.last_seen_article_probe_completed,
             starred_count: summary.starred_count,
             recent_article_count: summary.recent_article_count,
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub fn list_feed_starred_counts(
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<Vec<FeedStarredCountDto>, AppError> {
+    let db = crate::commands::lock_db(&state.db)?;
+    let repo = SqliteArticleRepository::new(db.reader());
+    let counts = repo.list_feed_starred_counts_by_account(&AccountId(account_id))?;
+    Ok(counts
+        .into_iter()
+        .map(|(feed_id, starred_count)| FeedStarredCountDto {
+            feed_id: feed_id.0,
+            starred_count,
         })
         .collect())
 }

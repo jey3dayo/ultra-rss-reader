@@ -158,6 +158,7 @@ export function invalidateFeedRetryQueries(queryClient: QueryClient, accountId: 
       queryKeys.localFeedSyncStatuses.byAccount(accountId),
       queryKeys.feeds.byAccount(accountId),
       queryKeys.feedArticleSummaries.byAccount(accountId),
+      queryKeys.accountStarredCount.byFeed(accountId),
       queryKeys.accountArticles.byAccountPrefix(accountId),
       queryKeys.articles.byFeed(feedId, "all"),
     ],

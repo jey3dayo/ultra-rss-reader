@@ -36,17 +36,18 @@ pub use mutations::{
 pub use queries::{
     __cmd__count_account_starred_articles, __cmd__count_account_unread_articles,
     __cmd__get_article, __cmd__list_account_articles, __cmd__list_articles,
-    __cmd__list_feed_article_summaries, __cmd__list_folder_articles, __cmd__list_recent_articles,
-    __cmd__list_starred_articles, __cmd__search_articles,
-    __tauri_command_name_count_account_starred_articles,
+    __cmd__list_feed_article_summaries, __cmd__list_feed_starred_counts,
+    __cmd__list_folder_articles, __cmd__list_recent_articles, __cmd__list_starred_articles,
+    __cmd__search_articles, __tauri_command_name_count_account_starred_articles,
     __tauri_command_name_count_account_unread_articles, __tauri_command_name_get_article,
     __tauri_command_name_list_account_articles, __tauri_command_name_list_articles,
-    __tauri_command_name_list_feed_article_summaries, __tauri_command_name_list_folder_articles,
+    __tauri_command_name_list_feed_article_summaries,
+    __tauri_command_name_list_feed_starred_counts, __tauri_command_name_list_folder_articles,
     __tauri_command_name_list_recent_articles, __tauri_command_name_list_starred_articles,
     __tauri_command_name_search_articles, count_account_starred_articles,
     count_account_unread_articles, get_article, list_account_articles, list_articles,
-    list_feed_article_summaries, list_folder_articles, list_recent_articles, list_starred_articles,
-    search_articles,
+    list_feed_article_summaries, list_feed_starred_counts, list_folder_articles,
+    list_recent_articles, list_starred_articles, search_articles,
 };
 
 pub(crate) use queries::{article_command_pagination, DEFAULT_ARTICLE_LIST_LIMIT};
