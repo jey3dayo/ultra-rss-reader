@@ -66,9 +66,12 @@ impl ArticleListRepository for SqliteArticleRepository<'_> {
         };
         let sql = format!(
             "SELECT a.feed_id, COUNT(*)
-             FROM articles a INDEXED BY idx_articles_is_starred
+             FROM articles a INDEXED BY idx_articles_account_starred_published_fetched_id
              CROSS JOIN feeds f ON f.id = a.feed_id
-             WHERE a.is_starred = 1 AND f.account_id = ?1 {mute_filter}
+             WHERE a.account_id = ?1
+               AND a.is_starred = 1
+               AND a.id IS NOT NULL
+               AND f.account_id = ?1 {mute_filter}
              GROUP BY a.feed_id
              ORDER BY f.title ASC, f.id ASC"
         );

@@ -8,6 +8,7 @@ fn feed_starred_counts_match_sidebar_counts_from_article_summaries() {
     let feed = insert_test_feed(&db, &account);
     let muted_feed = insert_test_feed(&db, &account);
     insert_test_feed(&db, &account);
+    let null_id_feed = insert_test_feed(&db, &account);
     let other_feed = insert_test_feed(&db, &other_account);
     let repo = SqliteArticleRepository::new(db.writer());
 
@@ -31,6 +32,14 @@ fn feed_starred_counts_match_sidebar_counts_from_article_summaries() {
         make_article(&feed, "Unstarred"),
     ])
     .unwrap();
+
+    db.writer()
+        .execute(
+            "INSERT INTO articles (id, account_id, feed_id, title, published_at, fetched_at, is_starred)
+             VALUES (NULL, ?1, ?2, 'Starred without an ID', '2026-12-11', '2026-12-11', 1)",
+            params![account.0, null_id_feed.0],
+        )
+        .unwrap();
 
     let compare = |account_id: &AccountId| {
         let expected: Vec<_> = repo
