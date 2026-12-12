@@ -97,6 +97,28 @@ describe("Form fields", () => {
     });
   });
 
+  it("shows recovery guidance for an empty discovery and clears it when the URL changes", async () => {
+    setupTauriMocks((cmd) => (cmd === "discover_feeds" ? [] : undefined));
+    const user = userEvent.setup();
+    render(<AddFeedDialog open={true} onOpenChange={() => {}} accountId="acc-1" />, { wrapper: createWrapper() });
+
+    const input = screen.getByLabelText("Feed");
+    await user.type(input, "https://example.com");
+    await user.click(screen.getByRole("button", { name: "Discover" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "No feeds found. Enter a feed URL directly or try another page.",
+      );
+    });
+    expect(screen.queryByText("Ready to add as feed URL")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+
+    await user.type(input, "/feed.xml");
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
   it("add feed dialog rejects invalid manual URLs before discovery or submit", async () => {
     const user = userEvent.setup();
 
