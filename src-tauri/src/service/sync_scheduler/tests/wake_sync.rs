@@ -1,6 +1,5 @@
 use std::cell::Cell;
 
-use crate::commands::dto::WakeSyncAccountResult;
 use crate::commands::sync_commands::ProviderSyncOutcome;
 use crate::repository::account::AccountSyncSettingsUpdate;
 

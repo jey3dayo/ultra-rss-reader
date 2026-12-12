@@ -30,25 +30,6 @@ pub struct SyncResult {
     pub warnings: Vec<AccountSyncWarning>,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
-#[serde(tag = "status", rename_all = "snake_case")]
-pub enum WakeSyncAccountResult {
-    Succeeded {
-        account_id: String,
-    },
-    Failed {
-        account_id: String,
-        message: String,
-    },
-    Backoff {
-        account_id: String,
-        retry_at: String,
-    },
-    WaitingForCredentialAccess {
-        account_id: String,
-    },
-}
-
 #[derive(Debug, Serialize, Clone)]
 pub struct AccountSyncStatus {
     pub last_success_at: Option<String>,

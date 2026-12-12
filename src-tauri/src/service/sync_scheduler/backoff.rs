@@ -2,7 +2,6 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 use crate::domain::error::{DomainError, DomainResult, PROVIDER_RETRY_AFTER_MAX_SECONDS};
 use crate::domain::types::AccountId;
@@ -10,6 +9,7 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::infra::keyring_store::NEEDS_AUTH;
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::app_error::AppError;
 use crate::service::sync::warnings::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
 };
@@ -109,7 +109,7 @@ pub(super) fn push_scheduler_warning(
 pub(super) fn complete_failed_account_sync(
     db: &Mutex<DbManager>,
     account: &Account,
-    error: &crate::commands::dto::AppError,
+    error: &AppError,
     warnings_to_emit: &mut Vec<AccountSyncWarning>,
 ) -> Duration {
     let backoff_state = match increment_error_count(db, account, error) {
@@ -339,7 +339,7 @@ pub(super) fn reset_error_count(db: &Mutex<DbManager>, account_id: &AccountId) -
 pub(super) fn increment_error_count(
     db: &Mutex<DbManager>,
     account: &Account,
-    error: &crate::commands::dto::AppError,
+    error: &AppError,
 ) -> DomainResult<RetryBackoffState> {
     let db_guard = db
         .lock()
