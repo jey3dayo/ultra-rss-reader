@@ -35,8 +35,7 @@ use super::progress::{
     SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
 use super::scheduler::{
-    clear_scheduler_sync_status, enable_automatic_sync, load_bulk_sync_accounts,
-    map_account_sync_status,
+    clear_scheduler_sync_status, load_bulk_sync_accounts, map_account_sync_status,
 };
 
 /// Explicit credential access for a single-account sync. `Interactive` is reserved for
@@ -80,10 +79,7 @@ pub async fn trigger_sync(
         |result| {
             let plan = plan_finish(&finish_input_from_result(result), SyncEntry::ManualAll);
             if plan.enable_automatic {
-                enable_automatic_sync(
-                    state.automatic_sync_enabled.as_ref(),
-                    state.automatic_sync_notify.as_ref(),
-                );
+                state.scheduler.enable_automatic_sync();
             }
             if plan.purge {
                 purge_old_articles(&state.db);
@@ -235,10 +231,7 @@ pub async fn trigger_sync_account(
     reporter.emit_finished(result.failed.is_empty());
     let plan = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualAccount);
     if plan.enable_automatic {
-        enable_automatic_sync(
-            state.automatic_sync_enabled.as_ref(),
-            state.automatic_sync_notify.as_ref(),
-        );
+        state.scheduler.enable_automatic_sync();
     }
     if plan.emit_warning {
         emit_sync_warnings(&app_handle, &result);

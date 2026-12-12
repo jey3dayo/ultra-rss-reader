@@ -72,15 +72,6 @@ pub(crate) fn map_account_sync_status(sync_state: Option<SyncState>) -> AccountS
     }
 }
 
-pub(crate) fn enable_automatic_sync(
-    automatic_sync_enabled: &AtomicBool,
-    automatic_sync_notify: &tokio::sync::Notify,
-) {
-    if !automatic_sync_enabled.swap(true, Ordering::SeqCst) {
-        automatic_sync_notify.notify_waiters();
-    }
-}
-
 pub(crate) fn startup_remote_state_repair_pending(db: &Mutex<DbManager>) -> Result<bool, AppError> {
     let db_guard = lock_db(db)?;
     let preference_repo = SqlitePreferenceRepository::new(db_guard.reader());
@@ -276,10 +267,7 @@ pub async fn trigger_startup_sync(
                 &startup_sync_accounts,
                 &repair_only_accounts,
             ) {
-                enable_automatic_sync(
-                    state.automatic_sync_enabled.as_ref(),
-                    state.automatic_sync_notify.as_ref(),
-                );
+                state.scheduler.enable_automatic_sync();
             }
             let plan = plan_finish(
                 &finish_input_from_result(&outcome.sync_result),
@@ -424,7 +412,7 @@ pub async fn trigger_automatic_sync(
     run_automatic_sync_for_accounts_with_progress(
         &state.db,
         &state.syncing,
-        state.automatic_sync_enabled.as_ref(),
+        &state.scheduler.automatic_sync_enabled,
         accounts,
         Some(reporter),
         |result| {
@@ -451,5 +439,5 @@ pub async fn trigger_wake_sync(
     app_handle: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<WakeSyncAccountResult>, AppError> {
-    crate::service::sync_scheduler::run_wake_sync(&app_handle, state.inner()).await
+    crate::service::sync_scheduler::run_wake_sync(&app_handle, &state.scheduler).await
 }

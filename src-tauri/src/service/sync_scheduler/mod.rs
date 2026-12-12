@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::async_runtime::JoinHandle;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Notify;
 
 use crate::commands::dto::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind, AppError,
@@ -81,7 +82,8 @@ const RETRY_AFTER_MESSAGE_PREFIX: &str = "Rate limit error: HTTP 429 ";
 /// Each account is tracked independently. On failure, exponential backoff
 /// is applied using `sync_state.error_count`. On success, `error_count` is
 /// reset and the next sync is scheduled at `now + sync_interval_secs`.
-pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
+#[cfg(not(test))]
+pub(crate) fn start_sync_scheduler(app_handle: AppHandle, state: Arc<SchedulerState>) {
     tracing::info!("Starting background sync scheduler");
 
     let scheduler_start = {
@@ -100,7 +102,6 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     let running = scheduler_start.running;
     let task = tauri::async_runtime::spawn(async move {
         let _running_guard = SchedulerTaskRunningGuard(running);
-        let state = app_handle.state::<crate::commands::AppState>();
         loop {
             tokio::select! {
                 () = tokio::time::sleep(TICK_INTERVAL) => {}
@@ -114,7 +115,7 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
                 }
             }
 
-            run_scheduler_tick(&app_handle, state.inner()).await;
+            run_scheduler_tick(&app_handle, &state).await;
         }
     });
 
@@ -126,10 +127,43 @@ pub fn start_sync_scheduler(_db: &Mutex<DbManager>, app_handle: AppHandle) {
     register_scheduler_task(&mut lifecycle, task);
 }
 
-#[derive(Default)]
-pub(crate) struct SchedulerSchedules(tokio::sync::Mutex<ScheduleBook>);
+pub(crate) struct SchedulerState {
+    db: Arc<Mutex<DbManager>>,
+    syncing: Arc<AtomicBool>,
+    pub(crate) shutdown_draining: AtomicBool,
+    pub(crate) automatic_sync_enabled: AtomicBool,
+    automatic_sync_notify: Notify,
+    sync_schedules: tokio::sync::Mutex<ScheduleBook>,
+}
 
-async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::AppState) {
+impl SchedulerState {
+    pub(crate) fn new(db: Arc<Mutex<DbManager>>, syncing: Arc<AtomicBool>) -> Self {
+        Self {
+            db,
+            syncing,
+            shutdown_draining: AtomicBool::new(false),
+            automatic_sync_enabled: AtomicBool::new(false),
+            automatic_sync_notify: Notify::new(),
+            sync_schedules: Default::default(),
+        }
+    }
+
+    pub(crate) fn enable_automatic_sync(&self) {
+        enable_automatic_sync(&self.automatic_sync_enabled, &self.automatic_sync_notify);
+    }
+}
+
+pub(crate) fn enable_automatic_sync(
+    automatic_sync_enabled: &AtomicBool,
+    automatic_sync_notify: &Notify,
+) {
+    if !automatic_sync_enabled.swap(true, Ordering::SeqCst) {
+        automatic_sync_notify.notify_waiters();
+    }
+}
+
+#[cfg(not(test))]
+async fn run_scheduler_tick(app_handle: &AppHandle, state: &SchedulerState) {
     run_scheduler_tick_with(
         Some(app_handle),
         state,
@@ -141,7 +175,7 @@ async fn run_scheduler_tick(app_handle: &AppHandle, state: &crate::commands::App
 
 async fn run_scheduler_tick_with<F>(
     app_handle: Option<&AppHandle>,
-    state: &crate::commands::AppState,
+    state: &SchedulerState,
     now: Instant,
     mut sync: impl FnMut(Account) -> F + Send,
 ) where
@@ -150,7 +184,7 @@ async fn run_scheduler_tick_with<F>(
     if state.shutdown_draining.load(Ordering::SeqCst) {
         return;
     }
-    let Ok(mut schedules) = state.sync_schedules.0.try_lock() else {
+    let Ok(mut schedules) = state.sync_schedules.try_lock() else {
         return;
     };
 

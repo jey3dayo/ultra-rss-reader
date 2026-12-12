@@ -67,6 +67,8 @@ use crate::repository::sync_state::SyncStateRepository;
 #[cfg(test)]
 use crate::repository::sync_state::SyncStateScopeKey;
 #[cfg(test)]
+use crate::service::sync_scheduler::enable_automatic_sync;
+#[cfg(test)]
 use account_sync::{
     run_local_account_startup_import_supplement, run_startup_sync_and_repair,
     run_sync_for_accounts_with_mode, run_sync_for_accounts_with_progress,
@@ -80,7 +82,6 @@ use progress::{
     next_sync_progress_completed, next_sync_progress_session_id, sync_event_emit_warning, SyncGuard,
 };
 pub use remote_feed_health::get_remote_feed_sync_statuses;
-pub(crate) use scheduler::enable_automatic_sync;
 #[cfg(test)]
 use scheduler::{
     clear_scheduler_sync_status, map_account_sync_status, prioritize_startup_sync_accounts,
