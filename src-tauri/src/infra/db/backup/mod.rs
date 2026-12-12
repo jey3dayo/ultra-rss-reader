@@ -114,20 +114,12 @@ fn backup_checksum(path: &Path) -> DomainResult<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
-fn checkpoint_wal(db_path: &Path) -> DomainResult<()> {
+fn checkpoint_wal(db_path: &Path) -> DomainResult<bool> {
     let conn = Connection::open(db_path)?;
     let path = redacted_path_label(db_path);
     let context = format!("Failed to checkpoint WAL for {path}");
-    let busy: bool = conn
-        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
-        .map_err(|error| DomainError::database_migration_sqlite(&context, error))?;
-    if busy {
-        return Err(DomainError::DatabaseMigration {
-            kind: DatabaseErrorKind::Locked,
-            message: format!("{context}: database is busy"),
-        });
-    }
-    Ok(())
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
+        .map_err(|error| DomainError::database_migration_sqlite(context, error))
 }
 
 fn ensure_integrity_ok(db_path: &Path, operation: &str) -> DomainResult<()> {
@@ -256,7 +248,14 @@ pub fn create_backup(db_path: &Path, schema_version: i32) -> DomainResult<PathBu
     let dest = available_backup_path(db_path, schema_version);
 
     ensure_integrity_ok(db_path, "before backup")?;
-    checkpoint_wal(db_path)?;
+    let checkpoint_busy = checkpoint_wal(db_path)?;
+    if checkpoint_busy {
+        let path = redacted_path_label(db_path);
+        return Err(DomainError::DatabaseMigration {
+            kind: DatabaseErrorKind::Locked,
+            message: format!("Failed to checkpoint WAL for {path}: database is busy"),
+        });
+    }
 
     info!(
         "Creating DB backup: {} -> {}",
@@ -392,7 +391,7 @@ pub fn restore_backup(db_path: &Path, backup: &Path) -> DomainResult<()> {
         let _ = fs::remove_file(old_path);
     }
 
-    checkpoint_wal(db_path)?;
+    let _checkpoint_busy = checkpoint_wal(db_path)?;
     ensure_integrity_ok(db_path, "after restore")?;
 
     Ok(())
