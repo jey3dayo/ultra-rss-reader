@@ -111,8 +111,9 @@ git log ${PREV_TAG:+${PREV_TAG}..}HEAD --oneline --no-merges
 ### 3a. コミット＋タグ＋preflight
 
 1. 変更をステージして `release: v{new_version}` でコミットする
-2. `git rev-parse HEAD` を記録し、annotated タグを作成する: `git tag -a v{new_version} -m "v{new_version}"`
-3. push 前検証（失敗したら中止）:
+2. [未 push タグの保護手順](../../.codex/skills/release/references/phase-3-publish.md#protect-the-unpushed-tag)に従って、タグ作成前にこのリポジトリの保護状態を確認する
+3. `git rev-parse HEAD` を記録し、`git tag -a v{new_version} -m "v{new_version}"` で annotated タグを作成する
+4. push 前検証（失敗したら中止）:
 
 ```bash
 python3 .codex/skills/release/scripts/release_checks.py verify-tag v{new_version} {release_commit_hash} {new_version}
@@ -140,6 +141,8 @@ python3 .codex/skills/release/scripts/release_checks.py verify-remote-tag v{new_
 ```
 
 `verify-remote-tag` は `refs/tags/v{new_version}`（タグオブジェクト）と `refs/tags/v{new_version}^{}`（peeled した release commit）の両方を確認し、peeled したコミットが release commit hash と一致することを照合する。タグが届いていない場合に限り、`git push origin v{new_version}` で明示 push し、再度 `verify-remote-tag` で照合する。
+
+リモートのタグを確認できた場合やリリースを打ち切る場合は、[タグ prune の復元手順](../../.codex/skills/release/references/phase-3-publish.md#restore-tag-pruning)に従う。
 
 ### 3c. GitHub Release ノート反映
 
