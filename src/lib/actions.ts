@@ -1,5 +1,11 @@
 import { Result } from "@praha/byethrow";
-import { goBackBrowserWebview, goForwardBrowserWebview, reloadBrowserWebview } from "@/api/tauri-commands";
+import {
+  goBackBrowserWebview,
+  goForwardBrowserWebview,
+  openExternalUrl,
+  reloadBrowserWebview,
+} from "@/api/tauri-commands";
+import { SUPPORT_PAGE_URLS } from "@/constants/browser";
 import { APP_EVENTS } from "@/constants/events";
 import { runManualUpdateCheck } from "@/hooks/use-updater";
 import type { AppAction } from "@/lib/app-actions";
@@ -16,6 +22,7 @@ import {
   summarizeSyncResult,
 } from "@/lib/sync/sync-result-feedback";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
+import { resolveUiLanguage } from "@/lib/ui/ui-language";
 import { classifyRuntimeActionErrorCategory, type RuntimeActionErrorCategory } from "@/lib/ui-errors";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -369,6 +376,16 @@ function runNavigationBrowserAction(action: AppAction, store: UiStoreState): boo
       return true;
 
     // --- Browser ---
+    case "open-support":
+      runGlobalActionBoundary(action, "browser", async () => {
+        const language = resolveUiLanguage("system", i18n.resolvedLanguage ?? i18n.language);
+        const url = SUPPORT_PAGE_URLS[language];
+        const result = await openExternalUrl(url);
+        if (Result.isFailure(result)) {
+          throw new Error(i18n.t("reader:command_palette.open_support_failed", { url }));
+        }
+      });
+      return true;
     case "reload-webview":
       runGlobalActionBoundary(action, "browser", async () => {
         const result = await reloadBrowserWebview();

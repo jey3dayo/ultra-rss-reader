@@ -15,9 +15,9 @@ import jaSettings from "@/locales/ja/settings.json";
 describe("add-account-form utils", () => {
   it("returns local form config", () => {
     expect(getAddAccountFormConfig("Local")).toEqual({
-      sectionHeading: "Account",
+      sectionHeadingKey: "account.account",
       showServerUrl: false,
-      credentialLabel: null,
+      credentialLabelKey: null,
       credentialName: null,
       requiresCredentials: false,
     });
@@ -25,9 +25,9 @@ describe("add-account-form utils", () => {
 
   it("returns FreshRSS form config", () => {
     expect(getAddAccountFormConfig("FreshRss")).toEqual({
-      sectionHeading: "Server",
+      sectionHeadingKey: "account.server",
       showServerUrl: true,
-      credentialLabel: "Username",
+      credentialLabelKey: "account.username",
       credentialName: "username",
       requiresCredentials: true,
     });

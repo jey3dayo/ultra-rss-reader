@@ -3,6 +3,7 @@ import { type KeyboardEvent, useCallback, useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import { IconToolbarSurfaceButton, ScrollArea } from "@/design-system";
+import { useShortcutHints } from "@/hooks/use-keyboard";
 import { executeAction } from "@/lib/actions";
 import {
   formatArticleDate,
@@ -69,6 +70,7 @@ export function ArticleReaderBody({
   hasNextArticle = true,
 }: ArticleReaderBodyProps) {
   const { t, i18n } = useTranslation("reader");
+  const shortcuts = useShortcutHints();
   const { openReaderLink, readerLinkTitle } = useReaderLinkRouting(article.id);
   const selectFeedFromCurrentContext = useUiStore((s) => s.selectFeedFromCurrentContext);
   const setArticleReaderScrollPosition = useUiStore((s) => s.setArticleReaderScrollPosition);
@@ -362,6 +364,7 @@ export function ArticleReaderBody({
         <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
           <IconToolbarSurfaceButton
             label={t("shortcuts.next_article")}
+            shortcutHint={shortcuts.get("next_article")}
             variant="chrome"
             onClick={() => executeAction("next-article")}
           >

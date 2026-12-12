@@ -20,6 +20,7 @@ export const APP_ACTION_REGISTRY = {
   navigation: [
     "open-subscriptions-index",
     "open-command-palette",
+    "open-support",
     "restart-app",
     "prev-article",
     "next-article",

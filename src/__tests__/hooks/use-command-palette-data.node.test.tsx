@@ -4,12 +4,14 @@ import { createHookDataResult } from "@tests/helpers/typed-test-factories";
 import { SettingsIcon } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaletteAction } from "@/components/reader/command-palette.types";
+import { useCommandPaletteActions } from "@/components/reader/hooks/command-palette/use-command-palette-actions";
 import { useCommandPaletteData } from "@/components/reader/hooks/command-palette/use-command-palette-data";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { useRecentArticles, useSearchArticles } from "@/hooks/use-articles";
 import { useFeeds } from "@/hooks/use-feeds";
 import { useFolders } from "@/hooks/use-folders";
 import { useTags } from "@/hooks/use-tags";
+import i18n from "@/lib/i18n";
 import { sampleArticles, sampleFeeds, sampleFolders, sampleTags } from "../../../tests/helpers/fixtures";
 
 vi.mock("@/hooks/use-articles", () => ({
@@ -53,6 +55,33 @@ describe("useCommandPaletteData", () => {
     vi.mocked(useRecentArticles).mockReturnValue(
       createHookDataResult<ReturnType<typeof useRecentArticles>>(sampleArticles),
     );
+  });
+
+  it.each([
+    ["ja", "ヘルプ", "サポートページを開く"],
+    ["en", "support", "Open support page"],
+  ])("finds support without an account in %s", async (language, query, label) => {
+    await i18n.changeLanguage(language);
+    const { result } = renderHook(() => {
+      const actions = useCommandPaletteActions({
+        open: true,
+        platformKind: "macos",
+        manualUpdateCheckAvailable: false,
+        shortcutPrefs: {},
+        selectedAccountId: null,
+      });
+      return useCommandPaletteData({
+        actions,
+        preserveManualUpdateCheckHistory: false,
+        deferredQuery: query,
+        devScenarios: [],
+        prefix: null,
+        query,
+        selectedAccountId: null,
+      });
+    });
+
+    expect(result.current.filteredActions).toContainEqual(expect.objectContaining({ id: "open-support", label }));
   });
 
   it("keeps stored history when a resource query fails instead of pruning against an empty list", () => {

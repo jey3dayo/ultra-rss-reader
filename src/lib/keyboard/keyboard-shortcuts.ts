@@ -227,6 +227,7 @@ export type ShortcutConflict =
     };
 
 const platformSettingsShortcut = "\u2318+,";
+const shortcutsHelpKey = "?";
 // F11 is reserved for fullscreen: the View menu advertises it, and it is
 // dispatched by the native menu (macOS/Linux) or by use-keyboard (Windows),
 // so it must not be rebound to another action.
@@ -266,6 +267,10 @@ function isNativeMenuOwnedShortcut(key: string): boolean {
   return normalizedKey !== null && nativeMenuOwnedShortcuts.has(normalizedKey);
 }
 
+export function isShortcutsHelpBinding(key: string): boolean {
+  return key === shortcutsHelpKey || key.endsWith(`+${shortcutsHelpKey}`);
+}
+
 export function getShortcutConflict(
   targetId: ShortcutActionId,
   key: string,
@@ -284,7 +289,7 @@ export function getShortcutConflict(
     return { type: "native_menu" };
   }
 
-  if (normalizedKey === "?" || normalizedKey === "Shift+?") {
+  if (isShortcutsHelpBinding(normalizedKey)) {
     return { type: "shortcuts_help" };
   }
 
@@ -398,7 +403,7 @@ export function resolveKeyboardAction(
     return Result.fail("ignored_input");
   }
 
-  if (key === "?") {
+  if (key === shortcutsHelpKey) {
     return Result.succeed({ type: "open-shortcuts-help" });
   }
 

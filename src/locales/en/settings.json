@@ -211,8 +211,8 @@
     "name": "Name",
     "server_url": "Server URL",
     "server_url_placeholder": "https://your-freshrss.com",
-    "password": "Password",
-    "password_placeholder": "Enter new password",
+    "api_password": "API password",
+    "password_placeholder": "Enter new API password",
     "cloudflare_access": "Cloudflare Access",
     "cloudflare_access_description": "Add Access authentication",
     "cloudflare_access_info": "About Cloudflare Access",
@@ -237,7 +237,7 @@
     "cloudflare_access_unavailable": "Cloudflare Access settings can only be managed in the desktop app.",
     "cloudflare_access_metadata_required_for_origin_change": "Cloudflare Access settings could not be read. Reload this account before changing its server origin.",
     "cloudflare_access_save_failed": "Cloudflare Access credentials could not be saved. Check your connection and access permissions, then try again.",
-    "cloudflare_access_recovery_required": "Credentials could not be restored after a failed save. Re-enter your FreshRSS password and Cloudflare Access credentials, or remove Access, before reconnecting.",
+    "cloudflare_access_recovery_required": "Credentials could not be restored after a failed save. Re-enter your FreshRSS API password and Cloudflare Access credentials, or remove Access, before reconnecting.",
     "username": "Username",
     "credentials": "Credentials",
     "failed_to_add": "Failed to add account: {{message}}",
@@ -248,7 +248,7 @@
     "sync_settings_auto_save": "Sync settings are saved automatically when changed.",
     "open_credential_storage": "Open credential storage",
     "credential_storage_shared": "This setting applies to all FreshRSS accounts.",
-    "error_password_required": "Password is required",
+    "error_password_required": "API password is required",
     "error_cloudflare_access_client_id_required": "Enter a Cloudflare Access Client ID",
     "error_cloudflare_access_secret_required": "Enter a Client Secret when changing the Client ID or server origin",
     "error_cloudflare_access_https_required": "Cloudflare Access requires an HTTPS server URL",
@@ -345,7 +345,7 @@
     "setup_retry": "Retry setup",
     "setup_edit_credentials": "Edit credentials",
     "recovery_credentials_label": "Credential reset",
-    "recovery_credentials_detail": "Update the username or password, then test the connection.",
+    "recovery_credentials_detail": "Update the username or API password, then test the connection.",
     "recovery_server_url_label": "Server URL fix",
     "recovery_server_url_detail": "Correct the server URL typo before retrying setup.",
     "recovery_cache_label": "Cache clear",
@@ -415,7 +415,7 @@
       "os_store": "the OS credential store"
     },
     "credential_target": {
-      "password": "the password",
+      "password": "the API password",
       "cloudflare_access": "Cloudflare Access credentials"
     },
     "credential_failure": {

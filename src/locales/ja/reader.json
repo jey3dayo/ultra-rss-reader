@@ -257,6 +257,8 @@
     "actions": "アクション",
     "dev_scenarios": "開発シナリオ",
     "restart_app": "アプリを再起動",
+    "open_support": "サポートページを開く",
+    "open_support_failed": "サポートページを開けませんでした。ブラウザで {{url}} を開いてください。",
     "check_for_updates": "アップデートを確認",
     "theme_action": "テーマ: {{theme}}",
     "filter_action": "フィルター: {{filter}}",

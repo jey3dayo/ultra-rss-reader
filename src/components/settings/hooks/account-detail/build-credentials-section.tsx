@@ -105,7 +105,7 @@ export function buildCredentialsSection({
       usernameValue={controller.credUsername ?? account.username ?? ""}
       usernameInputRef={controller.usernameInputRef}
       onUsernameChange={controller.setCredUsername}
-      passwordLabel={t("account.password")}
+      passwordLabel={t("account.api_password")}
       passwordValue={controller.passwordDisplayValue}
       passwordPlaceholder={t("account.password_placeholder")}
       passwordFailureNotice={passwordFailureNotice}

@@ -73,6 +73,12 @@ export function useCommandPaletteActions({
         icon: CircleHelpIcon,
       },
       {
+        id: "open-support",
+        label: t("command_palette.open_support"),
+        keywords: ["support", "help", "サポート", "ヘルプ"],
+        icon: CircleHelpIcon,
+      },
+      {
         id: "set-theme-light",
         label: t("command_palette.theme_action", {
           theme: tSettings("appearance.light"),
