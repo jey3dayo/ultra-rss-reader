@@ -3,6 +3,7 @@ import * as v from "valibot";
 export type ReleaseVerificationAsset = {
   browserDownloadUrl: string;
   digest: string;
+  id: number;
   name: string;
   size: number;
 };
@@ -103,18 +104,22 @@ const releaseRoute = (
   return { origin: url.origin, repositoryPath, slug };
 };
 
-export const publicAssetUrl = (
+export const releaseAssetUrls = (
   release: ReleaseVerificationRelease,
   tag: string,
   asset: ReleaseVerificationAsset,
-): string => {
+): string[] => {
   const route = releaseRoute(release, tag);
   const metadataUrl = publicUrl(asset.browserDownloadUrl, `release asset ${asset.name} URL`);
   const aliasPath = `${route.repositoryPath}/releases/download/${encodeURIComponent(route.slug)}/${encodeURIComponent(asset.name)}`;
   if (metadataUrl.origin !== route.origin || metadataUrl.pathname !== aliasPath) {
     fail(`release asset ${asset.name} URL does not match this draft release ID, tag, and filename`);
   }
-  return `${route.origin}${route.repositoryPath}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(asset.name)}`;
+  const taggedUrl = `${route.origin}${route.repositoryPath}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(asset.name)}`;
+  if (route.origin === "https://github.com") {
+    return [taggedUrl, `https://api.github.com/repos${route.repositoryPath}/releases/assets/${asset.id}`];
+  }
+  return [taggedUrl];
 };
 
 export const parseJsonRecord = (bytes: Uint8Array, label: string): Record<string, unknown> => {

@@ -58,6 +58,7 @@ const releaseApiSchema = v.object({
     v.object({
       browser_download_url: v.string(),
       digest: v.string(),
+      id: positiveInteger,
       name: v.string(),
       size: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
     }),
@@ -103,6 +104,7 @@ const parseRelease = (value: unknown): { id: number; release: ReleaseVerificatio
       assets: parsed.assets.map((asset) => ({
         browserDownloadUrl: asset.browser_download_url,
         digest: asset.digest,
+        id: asset.id,
         name: asset.name,
         size: asset.size,
       })),

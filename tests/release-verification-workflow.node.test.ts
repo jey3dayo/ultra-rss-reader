@@ -10,6 +10,7 @@ import {
   addOptionalLinuxReleaseAssets,
   createFixture,
   isRecord,
+  MAC_UPDATER_ASSET_NAME,
   refreshRelease,
   writeLatest,
 } from "./helpers/release-verification-fixture.ts";
@@ -61,6 +62,7 @@ const createDependencies = (fixture: ReturnType<typeof createFixture>) => {
         assets: fixture.release.assets.map((asset) => ({
           browser_download_url: asset.browserDownloadUrl,
           digest: asset.digest,
+          id: asset.id,
           name: asset.name,
           size: asset.size,
         })),
@@ -136,8 +138,19 @@ const unwrapSuccess = (result: ReturnType<typeof runDraftReleaseVerificationWork
 };
 
 describe("draft release verification workflow", () => {
-  it("verifies signed release evidence through the complete workflow", () => {
+  it("verifies signed release evidence with asset ID URLs through the complete workflow", () => {
     const fixture = createFixture();
+    for (const [platform, entry] of Object.entries(fixture.manifestPlatforms)) {
+      const asset = fixture.release.assets.find(
+        ({ browserDownloadUrl }) => isRecord(entry) && entry.url === browserDownloadUrl,
+      );
+      if (!isRecord(entry) || !asset) {
+        throw new Error(`missing asset for fixture manifest platform ${platform}`);
+      }
+      entry.url = `https://api.github.com/repos/jey3dayo/ultra-rss-reader/releases/assets/${asset.id}`;
+    }
+    writeLatest(fixture);
+    refreshRelease(fixture);
     const { dependencies } = createDependencies(fixture);
 
     const result = runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies);
@@ -256,7 +269,7 @@ describe("draft release verification workflow", () => {
 
   it("rejects a tampered downloaded signature through the release verifier", () => {
     const fixture = createFixture();
-    const signatureName = "Ultra.RSS.Reader_aarch64.app.tar.gz.sig";
+    const signatureName = `${MAC_UPDATER_ASSET_NAME}.sig`;
     fixture.files.set(signatureName, Buffer.from("malformed"));
     for (const key of ["darwin-aarch64", "darwin-aarch64-app"]) {
       const entry = fixture.manifestPlatforms[key];
