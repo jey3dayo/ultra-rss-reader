@@ -222,6 +222,25 @@ describe("ArticleReaderBody", () => {
     }
   });
 
+  it.each([
+    { shortcut: "?", modifiers: {} },
+    { shortcut: "Shift+?", modifiers: { shiftKey: true } },
+    { shortcut: "⌘+Shift+?", modifiers: { ctrlKey: true, shiftKey: true } },
+  ])("opens help without advertising $shortcut for next article", async ({ shortcut, modifiers }) => {
+    const user = userEvent.setup();
+    usePreferencesStore.setState({ prefs: { shortcut_next_article: shortcut } });
+    renderHook(() => useKeyboard());
+    render(<ArticleReaderBody article={baseArticle} hasNextArticle={true} />);
+
+    fireEvent.keyDown(window, { key: "?", ...modifiers });
+    expect(useUiStore.getState().shortcutsHelpOpen).toBe(true);
+
+    const button = screen.getByRole("button", { name: "Next article" });
+    await user.hover(button);
+    expect(await screen.findByText(/^Next article/)).toHaveTextContent(/^Next article$/);
+    expect(button).not.toHaveAttribute("aria-description");
+  });
+
   it("hides the floating next-article button on the last article", () => {
     render(<ArticleReaderBody article={baseArticle} hasNextArticle={false} />);
 

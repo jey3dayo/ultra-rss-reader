@@ -16,6 +16,7 @@ import {
 import {
   buildKeyToActionMap,
   formatKeyForDisplay,
+  isShortcutsHelpBinding,
   type KeyboardAction,
   type keyboardEvents,
   resolveKeyboardAction,
@@ -256,6 +257,9 @@ export function useShortcutHints() {
   return useMemo(() => {
     const hints = new Map<ShortcutActionId, string>();
     for (const [key, action] of keyToAction) {
+      if (isShortcutsHelpBinding(key)) {
+        continue;
+      }
       hints.set(action, formatKeyForDisplay(key, platformKind));
     }
     return hints;
