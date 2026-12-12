@@ -46,6 +46,7 @@ const appErrorKindSchema = v.fallback(
       "database_maintenance_busy",
       "database_locked",
       "database_permission_denied",
+      "database_file_moved",
       "database_disk_full",
       "database_corrupt",
       "database_migration_failed",

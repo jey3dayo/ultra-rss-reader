@@ -16,6 +16,7 @@ type DatabaseRuntimeFailureKind =
   | "downgrade_blocked"
   | "locked"
   | "permission_denied"
+  | "file_moved"
   | "disk_full";
 
 type DatabaseRuntimeRecoveryMode =
@@ -23,6 +24,7 @@ type DatabaseRuntimeRecoveryMode =
   | "startup_blocked"
   | "retry_when_idle"
   | "user_permission_fix"
+  | "restart_required"
   | "free_disk_space";
 
 type DatabaseRuntimeRecoveryAction =
@@ -88,6 +90,14 @@ export function classifyDatabaseRuntimeRecoverySurface(
         failureKind: "permission_denied",
         mode: "user_permission_fix",
         actions: ["check_os_permissions"],
+        actionSafety: ["read_only"],
+        diagnosticsIdRequired: true,
+      };
+    case "database_file_moved":
+      return {
+        failureKind: "file_moved",
+        mode: "restart_required",
+        actions: ["preserve_backup_and_restart"],
         actionSafety: ["read_only"],
         diagnosticsIdRequired: true,
       };

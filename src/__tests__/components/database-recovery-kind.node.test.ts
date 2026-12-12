@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AppError } from "@/api/schemas/error";
+import { type AppError, parseAppErrorOrNull } from "@/api/schemas/error";
 import { classifyDatabaseRuntimeRecoverySurface } from "@/components/settings/hooks/recovery";
 
 describe("database recovery IPC kinds", () => {
@@ -28,5 +28,19 @@ describe("database recovery IPC kinds", () => {
     } satisfies AppError;
 
     expect(classifyDatabaseRuntimeRecoverySurface(error, "write")).toBeNull();
+  });
+
+  it("distinguishes a moved database file from write permission errors with the same message", () => {
+    const error = { type: "UserVisible", message: "attempt to write a readonly database" };
+    const moved = parseAppErrorOrNull({ ...error, kind: "database_file_moved" });
+    const denied = parseAppErrorOrNull({ ...error, kind: "database_permission_denied" });
+
+    expect(moved?.kind).toBe("database_file_moved");
+    expect(moved && classifyDatabaseRuntimeRecoverySurface(moved, "write")?.actions).toEqual([
+      "preserve_backup_and_restart",
+    ]);
+    expect(denied && classifyDatabaseRuntimeRecoverySurface(denied, "write")?.actions).toEqual([
+      "check_os_permissions",
+    ]);
   });
 });
