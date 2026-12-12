@@ -3,6 +3,8 @@ export const SUPPORT_PAGE_URLS = {
   ja: "https://ultra-rss.jey3dayo.net/ja/support/",
 } as const;
 
+export const RELEASE_NOTES_URL = "https://github.com/jey3dayo/ultra-rss-reader/releases";
+
 export const BROWSER_WINDOW_EVENTS = {
   stateChanged: "browser-webview-state-changed",
   closed: "browser-webview-closed",

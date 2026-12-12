@@ -7,13 +7,16 @@ import { languagePreferenceValues, preferenceSchemas } from "@/schemas/preferenc
 
 const t = i18n.getFixedT("en", "settings");
 const tJa = i18n.getFixedT("ja", "settings");
+const commonT = i18n.getFixedT("en", "common");
+const aboutProps = {
+  commonT,
+  manualUpdateCheckAvailable: undefined,
+  onCheckForUpdates: vi.fn(),
+  onOpenReleaseNotes: vi.fn(),
+};
 
 function getLanguageControl(tFunction = t) {
-  const props = buildGeneralSettingsViewProps({
-    t: tFunction,
-    prefs: {},
-    setPref: vi.fn(),
-  });
+  const props = buildGeneralSettingsViewProps({ ...aboutProps, t: tFunction, prefs: {}, setPref: vi.fn() });
   const control = props.sections
     .flatMap((section) => section.controls)
     .find((candidate) => candidate.id === "language");
@@ -30,14 +33,10 @@ function getControlsById(props: ReturnType<typeof buildGeneralSettingsViewProps>
 }
 
 describe("useGeneralSettingsViewProps", () => {
-  it("keeps general settings scoped to app and navigation controls", () => {
-    const props = buildGeneralSettingsViewProps({
-      t,
-      prefs: {},
-      setPref: vi.fn(),
-    });
+  it("keeps the about section in general settings", () => {
+    const props = buildGeneralSettingsViewProps({ ...aboutProps, t, prefs: {}, setPref: vi.fn() });
 
-    expect(props.sections.map((section) => section.id)).toEqual(["app", "navigation"]);
+    expect(props.sections.map((section) => section.id)).toEqual(["app", "navigation", "about"]);
     expect(props.sections.flatMap((section) => section.controls).map((control) => control.id)).toEqual([
       "language",
       "unread-badge",
@@ -46,6 +45,8 @@ describe("useGeneralSettingsViewProps", () => {
       "show-sidebar-recent-articles",
       "show-sidebar-tags",
       "startup-folder-expansion",
+      "app-version",
+      "release-notes",
     ]);
   });
 
@@ -73,6 +74,7 @@ describe("useGeneralSettingsViewProps", () => {
         "@/components/settings/hooks/use-general-settings-view-props"
       );
       const props = buildPropsWithMockedLanguages({
+        ...aboutProps,
         t,
         prefs: {},
         setPref: vi.fn(),
@@ -106,6 +108,7 @@ describe("useGeneralSettingsViewProps", () => {
   it("maps sidebar visibility and startup folder expansion controls to their preference keys", () => {
     const setPref = vi.fn();
     const props = buildGeneralSettingsViewProps({
+      ...aboutProps,
       t,
       prefs: {
         show_sidebar_unread: "true",

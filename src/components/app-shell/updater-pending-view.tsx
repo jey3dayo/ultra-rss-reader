@@ -21,7 +21,7 @@ function getPendingMessage(pending: Exclude<PendingState, { status: "idle" }>, t
   return t(pending.kind === "restart" ? "updater.restart_pending_after_sync" : "updater.download_pending_after_sync");
 }
 
-export function UpdaterPendingView() {
+export function UpdaterPendingLiveRegion() {
   const pending = useUpdaterPendingStore((state) => state.pending);
   const { t } = useTranslation("common");
   const announcement = useRef<HTMLOutputElement>(null);
@@ -49,11 +49,22 @@ export function UpdaterPendingView() {
   }, [pending, t]);
   // Keep the live region mounted at a stable position so announcements are not
   // lost when the visible surface appears or disappears.
-  const liveRegion = (
-    <output ref={announcement} aria-live="polite" className="sr-only" data-testid="updater-pending-live-region" />
+  return (
+    <output
+      ref={announcement}
+      aria-live="polite"
+      className="sr-only"
+      data-testid="updater-pending-live-region"
+      data-dialog-inert-exempt=""
+    />
   );
+}
+
+export function UpdaterPendingView() {
+  const pending = useUpdaterPendingStore((state) => state.pending);
+  const { t } = useTranslation("common");
   if (pending.status === "idle" || (pending.status === "attempting" && pending.kind === "download")) {
-    return liveRegion;
+    return null;
   }
   const failed = pending.status === "failed";
   const message = getPendingMessage(pending, t);
@@ -69,17 +80,14 @@ export function UpdaterPendingView() {
       ? [{ label: t("updater.cancel_restart_pending"), onClick: cancelPendingUpdate }]
       : [];
   return (
-    <>
-      {liveRegion}
-      <div className="pointer-events-auto">
-        <AppToastView
-          position="static"
-          testId="updater-pending"
-          hideClose={pending.status === "attempting"}
-          onClose={cancelPendingUpdate}
-          toastMessage={{ message, actions, variant: "update", severity: failed ? "error" : undefined }}
-        />
-      </div>
-    </>
+    <div className="pointer-events-auto">
+      <AppToastView
+        position="static"
+        testId="updater-pending"
+        hideClose={pending.status === "attempting"}
+        onClose={cancelPendingUpdate}
+        toastMessage={{ message, actions, variant: "update", severity: failed ? "error" : undefined }}
+      />
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import {
   Activity,
@@ -16,7 +17,7 @@ import {
   resetSettingsModalPreloadSession,
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
-import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
@@ -54,6 +55,11 @@ import { AppConfirmDialog } from "./app-confirm-dialog";
 import { AppLayout } from "./app-layout";
 
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
+const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
+  variants: {
+    aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
+  },
+});
 
 const LazyFocusDebugHud = lazy(async () => {
   const mod = await import("./app-shell/focus-debug-hud");
@@ -147,7 +153,7 @@ class AppShellErrorBoundary extends Component<AppShellErrorBoundaryProps, AppShe
 function Toast() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
-  const browserUrl = useUiStore((state) => state.browserUrl);
+  const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
   const [renderedToast, setRenderedToast] = useState(toastMessage);
   const [isExiting, setIsExiting] = useState(false);
@@ -222,17 +228,20 @@ function ToastLiveRegion() {
 
   // Rendered under body, not the app root: modal dialogs hide the root from assistive tech.
   return createPortal(
-    <output
-      aria-live="polite"
-      aria-atomic="false"
-      className="sr-only"
-      data-testid="toast-live-region"
-      data-dialog-inert-exempt=""
-    >
-      {toastAnnouncements.map((announcement) => (
-        <div key={announcement.id}>{announcement.message}</div>
-      ))}
-    </output>,
+    <>
+      <UpdaterPendingLiveRegion />
+      <output
+        aria-live="polite"
+        aria-atomic="false"
+        className="sr-only"
+        data-testid="toast-live-region"
+        data-dialog-inert-exempt=""
+      >
+        {toastAnnouncements.map((announcement) => (
+          <div key={announcement.id}>{announcement.message}</div>
+        ))}
+      </output>
+    </>,
     portalTarget,
   );
 }
@@ -270,6 +279,7 @@ function AppShellContent() {
   const shortcutsHelpOpen = useUiStore((state) => state.shortcutsHelpOpen);
   const closeShortcutsHelp = useUiStore((state) => state.closeShortcutsHelp);
   const settingsOpen = useUiStore((state) => state.settingsOpen);
+  const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
   const toastMessage = useUiStore((state) => state.toastMessage);
@@ -354,6 +364,13 @@ function AppShellContent() {
     ]);
   }, [overlayTitlebar]);
 
+  const notifications = (
+    <div className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}>
+      <UpdaterPendingView />
+      <Toast />
+    </div>
+  );
+
   return (
     <div
       className={cn(
@@ -388,8 +405,8 @@ function AppShellContent() {
             onTelemetryError={reportSettingsModalBoundaryError}
             onUserRecoveryRequired={closeSettings}
           >
-            <Suspense fallback={null}>
-              <LazySettingsModal />
+            <Suspense fallback={notifications}>
+              <LazySettingsModal notifications={notifications} />
             </Suspense>
           </AppShellErrorBoundary>
         </AppShellErrorBoundary>
@@ -404,15 +421,7 @@ function AppShellContent() {
         </Suspense>
       ) : null}
       <ToastLiveRegion />
-      <div
-        className={cn(
-          "pointer-events-none fixed right-4 bottom-4 flex flex-col items-end gap-2",
-          APP_STACKING_CLASS_NAMES.toast,
-        )}
-      >
-        <UpdaterPendingView />
-        <Toast />
-      </div>
+      {!settingsOpen && notifications}
       {commandPaletteOpen ? (
         <AppShellErrorBoundary onTelemetryError={reportLazyChunkBoundaryError}>
           <Suspense fallback={null}>

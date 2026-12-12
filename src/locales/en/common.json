@@ -32,6 +32,13 @@
     "unknown": "Unknown error"
   },
   "updater": {
+    "about": "About",
+    "version": "Version",
+    "updates": "Updates",
+    "check_for_updates": "Check for updates",
+    "release_notes": "Release notes",
+    "open_release_notes": "Open release notes",
+    "release_notes_open_failed": "Couldn't open the release notes. Open {{url}} in your browser.",
     "restarting": "Applying the update and restarting…",
     "restart_pending_after_sync": "The update will be applied and the app will restart when the current operation finishes.",
     "download_pending_after_sync": "The update download will start when the current operation finishes.",
