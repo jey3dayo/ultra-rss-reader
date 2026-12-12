@@ -237,7 +237,7 @@
     "cloudflare_access_unavailable": "Cloudflare Access の設定はデスクトップアプリで管理できます。",
     "cloudflare_access_metadata_required_for_origin_change": "Cloudflare Access の設定を読み込めません。サーバーの接続先を変更する前に、このアカウントを開き直してください。",
     "cloudflare_access_save_failed": "Cloudflare Access の認証情報を保存できませんでした。接続とアクセス許可を確認して、もう一度お試しください。",
-    "cloudflare_access_recovery_required": "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS のパスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
+    "cloudflare_access_recovery_required": "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS の API パスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
     "username": "ユーザー名",
     "credentials": "認証情報",
     "failed_to_add": "アカウントの追加に失敗しました: {{message}}",
@@ -345,7 +345,7 @@
     "setup_retry": "再試行",
     "setup_edit_credentials": "認証情報を修正",
     "recovery_credentials_label": "認証情報リセット",
-    "recovery_credentials_detail": "ユーザー名またはパスワードを更新して、接続を確認します。",
+    "recovery_credentials_detail": "ユーザー名または API パスワードを更新して、接続を確認します。",
     "recovery_server_url_label": "サーバーURL修正",
     "recovery_server_url_detail": "セットアップ再試行前にサーバーURLの誤りを修正します。",
     "recovery_cache_label": "キャッシュクリア",
@@ -415,7 +415,7 @@
       "os_store": "OS の資格情報ストア"
     },
     "credential_target": {
-      "password": "パスワード",
+      "password": "API パスワード",
       "cloudflare_access": "Cloudflare Access の認証情報"
     },
     "credential_failure": {

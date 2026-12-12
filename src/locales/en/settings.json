@@ -237,7 +237,7 @@
     "cloudflare_access_unavailable": "Cloudflare Access settings can only be managed in the desktop app.",
     "cloudflare_access_metadata_required_for_origin_change": "Cloudflare Access settings could not be read. Reload this account before changing its server origin.",
     "cloudflare_access_save_failed": "Cloudflare Access credentials could not be saved. Check your connection and access permissions, then try again.",
-    "cloudflare_access_recovery_required": "Credentials could not be restored after a failed save. Re-enter your FreshRSS password and Cloudflare Access credentials, or remove Access, before reconnecting.",
+    "cloudflare_access_recovery_required": "Credentials could not be restored after a failed save. Re-enter your FreshRSS API password and Cloudflare Access credentials, or remove Access, before reconnecting.",
     "username": "Username",
     "credentials": "Credentials",
     "failed_to_add": "Failed to add account: {{message}}",
@@ -345,7 +345,7 @@
     "setup_retry": "Retry setup",
     "setup_edit_credentials": "Edit credentials",
     "recovery_credentials_label": "Credential reset",
-    "recovery_credentials_detail": "Update the username or password, then test the connection.",
+    "recovery_credentials_detail": "Update the username or API password, then test the connection.",
     "recovery_server_url_label": "Server URL fix",
     "recovery_server_url_detail": "Correct the server URL typo before retrying setup.",
     "recovery_cache_label": "Cache clear",
@@ -415,7 +415,7 @@
       "os_store": "the OS credential store"
     },
     "credential_target": {
-      "password": "the password",
+      "password": "the API password",
       "cloudflare_access": "Cloudflare Access credentials"
     },
     "credential_failure": {

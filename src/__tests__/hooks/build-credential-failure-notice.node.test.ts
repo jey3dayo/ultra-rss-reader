@@ -66,7 +66,7 @@ describe("buildCredentialFailureNotice", () => {
 
     const [first] = buildCredentialFailureNotice(notice, storeKind, ja, createHandlers()).lines;
 
-    expect(first).toBe(`パスワードを${name}に保存できませんでした。`);
+    expect(first).toBe(`API パスワードを${name}に保存できませんでした。`);
     expect(first).not.toContain("キーリング");
   });
 

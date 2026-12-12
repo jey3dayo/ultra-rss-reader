@@ -426,6 +426,7 @@ describe("AccountDetail", () => {
     render(<AccountDetail />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Credential reset")).toBeInTheDocument();
+    expect(screen.getByText("Update the username or API password, then test the connection.")).toBeInTheDocument();
     expect(screen.getByText("Server URL fix")).toBeInTheDocument();
     expect(screen.getByText("Cache clear")).toBeInTheDocument();
     expect(screen.getByText("Retry setup clears stale account status and feed cache first.")).toBeInTheDocument();
@@ -1112,6 +1113,7 @@ describe("AccountDetail", () => {
     render(<AccountDetailWithSaveBarHarness />, { wrapper: createWrapper() });
 
     const passwordInput = await findPasswordInput();
+    expect(passwordInput).toHaveAttribute("placeholder", "Enter new API password");
     expect(passwordInput).toHaveValue("••••••••");
     await user.click(passwordInput);
     await user.type(passwordInput, "new-secret");
