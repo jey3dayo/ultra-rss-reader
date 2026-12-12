@@ -14,13 +14,17 @@ release: v{new_version}
 
 ### Protect the Unpushed Tag
 
-Before creating the tag, record the current repository-local value with the release state:
+On a retry, reuse `tag_prune_before` from the original checkpoint and keep the temporary setting in place.
+
+For a new release, read the current repository-local setting before creating the tag:
 
 ```bash
 git config --local --get --bool fetch.pruneTags
 ```
 
-Exit status 1 with no output means the local value is unset. If it is unset or `true`, set it to `false`:
+Exit status 1 with no output means the local value is unset. Before changing the setting, include `tag_prune_before=<unset|true|false>` in the release checkpoint for this tag. Carry that value through subsequent checkpoints.
+
+If the recorded value is `unset` or `true`, set it to `false`:
 
 ```bash
 git config --local fetch.pruneTags false
@@ -97,6 +101,8 @@ Keep `fetch.pruneTags=false` while the tag is unpublished, including during a de
 - Previously unset: run `git config --local --unset fetch.pruneTags`.
 - Previously `true`: run `git config --local fetch.pruneTags true`.
 - Previously `false`: leave it as is.
+
+If the original checkpoint cannot be recovered, leave the override in place and report that the previous local value is unknown.
 
 ## Workflow Constraints
 
