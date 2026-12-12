@@ -89,6 +89,7 @@ describe("published release asset names", () => {
     const workflow = parseDocument(workflowSource);
     expect([...base.errors, ...overlay.errors, ...workflow.errors]).toEqual([]);
 
+    expect(overlay.has("version"), "tauri.release.conf.json must inherit the base version").toBe(false);
     expect(overlay.get("productName") ?? base.get("productName")).toBe("Ultra RSS Reader");
     expect(overlay.getIn(["bundle", "active"]) ?? base.getIn(["bundle", "active"])).toBe(true);
     expect(overlay.getIn(["bundle", "targets"]) ?? base.getIn(["bundle", "targets"])).toBe("all");
