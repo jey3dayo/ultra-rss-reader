@@ -5,7 +5,7 @@ import {
   openExternalUrl,
   reloadBrowserWebview,
 } from "@/api/tauri-commands";
-import { SUPPORT_PAGE_URLS } from "@/constants/browser";
+import { RELEASE_NOTES_URL, SUPPORT_PAGE_URLS } from "@/constants/browser";
 import { APP_EVENTS } from "@/constants/events";
 import { runManualUpdateCheck } from "@/hooks/use-updater";
 import type { AppAction } from "@/lib/app-actions";
@@ -46,6 +46,8 @@ type GlobalActionRuntimeError = {
   category: RuntimeActionErrorCategory;
 };
 
+type GlobalAction = AppAction | "open-release-notes";
+
 /** Emit a keyboard-style DOM event that existing components already listen for. */
 function emitEvent(name: string): void {
   window.dispatchEvent(new Event(name));
@@ -62,7 +64,7 @@ function emitArticleShareEvent(
 
 type UiStoreState = ReturnType<typeof useUiStore.getState>;
 
-function logGlobalActionFailure(action: AppAction, category: GlobalActionDiagnosticCategory, error: unknown): void {
+function logGlobalActionFailure(action: GlobalAction, category: GlobalActionDiagnosticCategory, error: unknown): void {
   logRuntimeDiagnostic(actionDiagnosticPolicyByCategory[category], `[actions:${category}] ${action} failed.`, error);
 }
 
@@ -77,7 +79,7 @@ function toGlobalActionRuntimeError(error: unknown): GlobalActionRuntimeError {
 }
 
 function runGlobalActionBoundary(
-  action: AppAction,
+  action: GlobalAction,
   category: GlobalActionDiagnosticCategory,
   operation: () => Promise<void>,
 ): void {
@@ -212,6 +214,15 @@ export function executeAction(action: AppAction): void {
   }
 
   console.warn(`[actions] Unknown action: ${action}`);
+}
+
+export function openReleaseNotes(): void {
+  runGlobalActionBoundary("open-release-notes", "browser", async () => {
+    const result = await openExternalUrl(RELEASE_NOTES_URL);
+    if (Result.isFailure(result)) {
+      throw new Error(i18n.t("common:updater.release_notes_open_failed", { url: RELEASE_NOTES_URL }));
+    }
+  });
 }
 
 function runViewPreferenceAction(action: AppAction, store: UiStoreState): boolean {

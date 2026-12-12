@@ -1,15 +1,75 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
-import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { beforeEach, describe, expect, it } from "vitest";
 import { GeneralSettings } from "@/components/settings/general-settings";
+import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useUiStore } from "@/stores/ui-store";
+import { version as appVersion } from "../../../package.json";
 
 describe("GeneralSettings", () => {
   beforeEach(() => {
     setupTauriMocks();
     usePreferencesStore.setState({ prefs: {}, loaded: true });
+    usePlatformStore.setState(usePlatformStore.getInitialState());
+  });
+
+  it.each([false, undefined])("hides update check when platform capability is unavailable (%s)", (available) => {
+    usePlatformStore.setState((state) => ({
+      ...state,
+      platform: { ...state.platform, manual_update_check_available: available },
+    }));
+
+    render(<GeneralSettings />, { wrapper: createWrapper() });
+
+    expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
+  });
+
+  it("routes check for updates through the existing updater action", async () => {
+    const user = userEvent.setup();
+    const { calls, handler } = createTauriMockCallRecorder(() => null);
+    setupTauriMocks(handler);
+    usePlatformStore.setState((state) => ({
+      ...state,
+      platform: { ...state.platform, manual_update_check_available: true },
+    }));
+
+    render(<GeneralSettings />, { wrapper: createWrapper() });
+    expect(screen.getByText(appVersion)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check for updates" }));
+
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "check_for_update", args: {} });
+    });
+  });
+
+  it("always opens the release notes URL and reports opener failures", async () => {
+    const user = userEvent.setup();
+    const { calls, handler } = createTauriMockCallRecorder(() => null);
+    setupTauriMocks(handler);
+
+    render(<GeneralSettings />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole("button", { name: "Open release notes" }));
+
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "plugin:opener|open_url",
+        args: { url: "https://github.com/jey3dayo/ultra-rss-reader/releases" },
+      });
+    });
+
+    setupTauriMocks(() => {
+      throw new Error("opener unavailable");
+    });
+    await user.click(screen.getByRole("button", { name: "Open release notes" }));
+
+    await waitFor(() => {
+      expect(useUiStore.getState().toastMessage?.message).toBe(
+        "Couldn't open the release notes. Open https://github.com/jey3dayo/ultra-rss-reader/releases in your browser.",
+      );
+    });
   });
 
   it("renders sidebar section switches and updates preferences", async () => {

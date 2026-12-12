@@ -32,6 +32,7 @@ export type SettingsModalViewProps = {
   contentResetKey?: string;
   contentScrollBehavior?: SettingsModalContentScrollBehavior;
   footer?: ReactNode;
+  notifications?: ReactNode;
   statusBanner?: ReactNode;
   leaveConfirmation?: ReactNode;
   isLoading?: boolean;
@@ -54,6 +55,7 @@ export function SettingsModalView({
   contentResetKey = "",
   contentScrollBehavior = "auto",
   footer,
+  notifications,
   statusBanner,
   leaveConfirmation,
   isLoading,
@@ -202,6 +204,7 @@ export function SettingsModalView({
           </div>
           {footer}
         </div>
+        {notifications}
         {leaveConfirmation}
       </DialogContent>
     </Dialog>
