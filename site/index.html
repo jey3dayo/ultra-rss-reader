@@ -197,15 +197,27 @@
     filter: brightness(1.05);
   }
 
-  .fine-print {
-    font-size: 0.82rem;
-    opacity: 0.7;
-    max-width: 560px;
+  .install-guide {
+    max-width: 640px;
     margin: 0 auto;
+    text-align: left;
   }
 
-  .fine-print a {
-    text-decoration: underline;
+  .install-guide summary {
+    cursor: pointer;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .install-guide h2 {
+    margin: 1.25em 0 0;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .install-guide p {
+    margin: 0.5em 0;
   }
 
   .all-platforms {
@@ -540,11 +552,45 @@
         <a class="btn btn-secondary" href="https://github.com/jey3dayo/ultra-rss-reader">View on GitHub</a>
       </div>
 
-      <p class="fine-print" id="gatekeeper-note">
-        <strong>macOS note:</strong> releases are currently ad-hoc signed (no Apple Developer ID), so Gatekeeper will
-        warn on first launch. Right-click the app → <strong>Open</strong>, or run
-        <code>xattr -dr com.apple.quarantine "/Applications/Ultra RSS Reader.app"</code>.
-      </p>
+      <details class="install-guide" id="gatekeeper-note">
+        <summary>Installation, security warnings, and first launch</summary>
+        <h2>macOS (Apple Silicon)</h2>
+        <p>Open the <code>.dmg</code>, drag Ultra RSS Reader to <strong>Applications</strong>, then open it from there.</p>
+        <p>
+          The app currently uses an ad-hoc signature without an Apple Developer ID or Apple notarization.
+          Gatekeeper may warn that it can't verify the developer on first launch.
+        </p>
+        <p>
+          If you see this warning, confirm you downloaded the app from the
+          <a href="https://github.com/jey3dayo/ultra-rss-reader/releases/latest">official GitHub release</a>,
+          then follow the steps for your macOS version.
+        </p>
+        <ul>
+          <li><strong>macOS 13 or later</strong> — System Settings → Privacy &amp; Security → Open Anyway</li>
+          <li><strong>macOS 11 and 12</strong> — System Preferences → Security &amp; Privacy → General → Open Anyway</li>
+        </ul>
+        <h2>Windows</h2>
+        <p>
+          Run the file ending in <code>-setup.exe</code>. If SmartScreen says “Windows protected your PC,”
+          select <strong>More info</strong> to check the file name and publisher. The publisher may appear as unknown.
+          Choose <strong>Run anyway</strong>
+          only if you can confirm the download came from the official release page.
+        </p>
+        <p>The <code>.msi</code> is for updating existing MSI installations.</p>
+        <h2>First launch</h2>
+        <p>If the article list is empty and you see <strong>Add account…</strong>, select it to get started.</p>
+        <ul>
+          <li>
+            To read on this device without signing up, choose <strong>Local Feeds</strong> → <strong>Add</strong>.
+            Use <strong>+</strong> in the top left to enter a site or feed URL.
+          </li>
+          <li>
+            To sync, choose <strong>FreshRSS</strong>, enter your server URL, username, and API password,
+            then select <strong>Add</strong>.
+          </li>
+        </ul>
+        <p>If you reinstall the app, your previous data may still be on the device.</p>
+      </details>
       <a class="all-platforms" href="https://github.com/jey3dayo/ultra-rss-reader/releases/latest">
         See all platforms and installers →
       </a>

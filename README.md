@@ -43,15 +43,33 @@ If you want a polished native reader on Apple platforms, [NetNewsWire](https://n
 
 ## Install
 
-Download the latest installer from [**GitHub Releases**](https://github.com/jey3dayo/ultra-rss-reader/releases/latest):
+Download the file for your platform from [GitHub Releases](https://github.com/jey3dayo/ultra-rss-reader/releases/latest).
 
-| Platform | Artifact |
-| --- | --- |
-| macOS (Apple Silicon) | `.dmg` |
-| Windows | `.exe` |
+### macOS (Apple Silicon)
 
-> **macOS note**: Releases are currently ad-hoc signed (no Apple Developer ID), so Gatekeeper will warn on first launch. Right-click the app → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Ultra RSS Reader.app"`.
-> **Windows note**: For new installs, use the `.exe` (NSIS) installer or the [Microsoft Store](https://apps.microsoft.com/detail/9N85DQ7XKQ20). The `.msi` package stays attached to Releases only so existing MSI installs keep receiving updates through the updater.
+Open the `.dmg`, drag Ultra RSS Reader to **Applications**, then open it from there.
+
+The app currently uses an ad-hoc signature without an Apple Developer ID or Apple notarization. Gatekeeper may warn that it can't verify the developer on first launch.
+
+If you see this warning, confirm you downloaded the app from the official GitHub release, then follow the steps for your macOS version.
+
+- **macOS 13 or later** — System Settings → Privacy & Security → Open Anyway
+- **macOS 11 and 12** — System Preferences → Security & Privacy → General → Open Anyway
+
+### Windows
+
+Run the file ending in `-setup.exe`. If SmartScreen says “Windows protected your PC,” select **More info** to check the file name and publisher. The publisher may appear as unknown. Choose **Run anyway** only if you can confirm the download came from the official release page.
+
+A paid version is also available from the [Microsoft Store](https://apps.microsoft.com/detail/9N85DQ7XKQ20). The `.msi` is for updating existing MSI installations.
+
+### First launch
+
+If the article list is empty and you see **Add account…**, select it to get started.
+
+- To read on this device without signing up, choose **Local Feeds** → **Add**. Use **+** in the top left to enter a site or feed URL.
+- To sync, choose **FreshRSS**, enter your server URL, username, and API password, then select **Add**.
+
+If you reinstall the app, your previous data may still be on the device.
 
 To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

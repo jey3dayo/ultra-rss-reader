@@ -199,15 +199,27 @@
     filter: brightness(1.05);
   }
 
-  .fine-print {
-    font-size: 0.82rem;
-    opacity: 0.7;
-    max-width: 560px;
+  .install-guide {
+    max-width: 640px;
     margin: 0 auto;
+    text-align: left;
   }
 
-  .fine-print a {
-    text-decoration: underline;
+  .install-guide summary {
+    cursor: pointer;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .install-guide h2 {
+    margin: 1.25em 0 0;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .install-guide p {
+    margin: 0.5em 0;
   }
 
   .all-platforms {
@@ -543,11 +555,37 @@
         <a class="btn btn-secondary" href="https://github.com/jey3dayo/ultra-rss-reader">GitHub で見る</a>
       </div>
 
-      <p class="fine-print" id="gatekeeper-note">
-        <strong>macOS でのご注意:</strong> 現在のリリースは ad-hoc 署名（Apple Developer ID
-        なし）のため、初回起動時に Gatekeeper の警告が表示されます。アプリを右クリックして「開く」を選ぶか、
-        <code>xattr -dr com.apple.quarantine "/Applications/Ultra RSS Reader.app"</code> を実行してください。
-      </p>
+      <details class="install-guide" id="gatekeeper-note">
+        <summary>インストールと初回起動の手順・警告が出たときの対処</summary>
+        <h2>macOS（Apple Silicon）</h2>
+        <p><code>.dmg</code> を開き、Ultra RSS Reader を「アプリケーション」にドラッグして、そこから起動します。</p>
+        <p>
+          現在の配布版は ad-hoc 署名（Apple Developer ID なし）で、Apple の公証を受けていません。初回起動時に Gatekeeper
+          が開発元を確認できないと警告することがあります。
+        </p>
+        <p>
+          この警告が出たら、<a href="https://github.com/jey3dayo/ultra-rss-reader/releases/latest">公式の GitHub Releases</a>
+          から入手したことを確かめてから、次の手順で開きます。
+        </p>
+        <ul>
+          <li><strong>macOS 13 以降</strong> 「システム設定」→「プライバシーとセキュリティ」→「このまま開く」</li>
+          <li><strong>macOS 11・12</strong> 「システム環境設定」→「セキュリティとプライバシー」→「一般」→「このまま開く」</li>
+        </ul>
+        <h2>Windows</h2>
+        <p>
+          <code>-setup.exe</code> で終わるファイルを実行します。SmartScreen に「Windows によって PC
+          が保護されました」と表示されたら「詳細情報」でファイル名と発行元を確認します。発行元が「不明」と表示されることもあります。公式の GitHub Releases
+          から入手したことを確認できた場合だけ「実行」を選びます。
+        </p>
+        <p><code>.msi</code> は既存の MSI 版の更新用です。</p>
+        <h2>初回起動</h2>
+        <p>記事一覧が空で「アカウントを追加…」と表示されたら、クリックして使い方を選びます。</p>
+        <ul>
+          <li>この端末だけで読むには「ローカルフィード」→「追加」を選びます。サービスへの登録は不要です。左上の「+」から読みたいサイトやフィードの URL を入力します。</li>
+          <li>同期するには「FreshRSS」を選び、サーバー URL、ユーザー名、API パスワードを入力して「追加」を選びます。</li>
+        </ul>
+        <p>再インストール時は以前のデータが残っていることがあります。</p>
+      </details>
       <a class="all-platforms" href="https://github.com/jey3dayo/ultra-rss-reader/releases/latest">
         すべてのプラットフォームとインストーラーを見る →
       </a>
