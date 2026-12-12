@@ -1,3 +1,8 @@
+export const SUPPORT_PAGE_URLS = {
+  en: "https://ultra-rss.jey3dayo.net/support/",
+  ja: "https://ultra-rss.jey3dayo.net/ja/support/",
+} as const;
+
 export const BROWSER_WINDOW_EVENTS = {
   stateChanged: "browser-webview-state-changed",
   closed: "browser-webview-closed",
