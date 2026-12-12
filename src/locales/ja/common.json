@@ -32,6 +32,13 @@
     "unknown": "不明なエラー"
   },
   "updater": {
+    "about": "アプリについて",
+    "version": "バージョン",
+    "updates": "アップデート",
+    "check_for_updates": "アップデートを確認",
+    "release_notes": "リリースノート",
+    "open_release_notes": "リリースノートを開く",
+    "release_notes_open_failed": "リリースノートを開けませんでした。ブラウザで {{url}} を開いてください。",
     "restarting": "アップデートを適用して再起動しています…",
     "restart_pending_after_sync": "実行中の処理が完了し次第、アップデートを適用して再起動します。",
     "download_pending_after_sync": "実行中の処理が完了し次第、アップデートのダウンロードを開始します。",

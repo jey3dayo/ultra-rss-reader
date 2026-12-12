@@ -1,5 +1,7 @@
+import type { TFunction } from "i18next";
 import { supportedLanguages } from "@/lib/i18n";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { version as appVersion } from "../../../../package.json";
 import type { GeneralSettingsViewProps } from "../general-settings-view";
 import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
 
@@ -8,11 +10,56 @@ const languageSelfLabels: Partial<Record<(typeof supportedLanguages)[number], st
   ja: "日本語",
 };
 
+type GeneralSettingsViewPropsParams = SettingsPreferenceViewPropsParams & {
+  commonT: TFunction<"common">;
+  manualUpdateCheckAvailable: boolean | undefined;
+  manualUpdateCheckInFlight?: boolean;
+  onCheckForUpdates: () => void;
+  onOpenReleaseNotes: () => void;
+};
+
 export function useGeneralSettingsViewProps({
   t,
+  commonT,
   prefs,
   setPref,
-}: SettingsPreferenceViewPropsParams): GeneralSettingsViewProps {
+  manualUpdateCheckAvailable,
+  manualUpdateCheckInFlight = false,
+  onCheckForUpdates,
+  onOpenReleaseNotes,
+}: GeneralSettingsViewPropsParams): GeneralSettingsViewProps {
+  const aboutSection: GeneralSettingsViewProps["sections"][number] = {
+    id: "about",
+    heading: commonT("updater.about"),
+    controls: [
+      {
+        id: "app-version",
+        type: "info",
+        label: commonT("updater.version"),
+        value: appVersion,
+      },
+      ...(manualUpdateCheckAvailable === true
+        ? [
+            {
+              id: "check-for-updates",
+              type: "action" as const,
+              label: commonT("updater.updates"),
+              actionLabel: commonT("updater.check_for_updates"),
+              onAction: onCheckForUpdates,
+              actionLoading: manualUpdateCheckInFlight,
+            },
+          ]
+        : []),
+      {
+        id: "release-notes",
+        type: "action",
+        label: commonT("updater.release_notes"),
+        actionLabel: commonT("updater.open_release_notes"),
+        onAction: onOpenReleaseNotes,
+      },
+    ],
+  };
+
   return {
     title: t("general.heading"),
     sections: [
@@ -97,6 +144,7 @@ export function useGeneralSettingsViewProps({
           },
         ],
       },
+      aboutSection,
     ],
   };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { refetchAccountSyncStatusWithErrorSurface } from "@/components/settings/account-detail/sync-status-refetch";
@@ -168,15 +168,17 @@ function SettingsContent({
   }
 }
 
-export function SettingsModal() {
+type SettingsModalProps = { notifications?: ReactNode };
+
+export function SettingsModal({ notifications }: SettingsModalProps) {
   return (
     <SettingsDirtyStateRegistryProvider>
-      <SettingsModalContent />
+      <SettingsModalContent notifications={notifications} />
     </SettingsDirtyStateRegistryProvider>
   );
 }
 
-function SettingsModalContent() {
+function SettingsModalContent({ notifications }: SettingsModalProps) {
   const settingsOpen = useUiStore((s) => s.settingsOpen);
   const t = useStableOpenTranslation("settings", settingsOpen);
   const settingsCategory = useUiStore((s) => s.settingsCategory);
@@ -396,5 +398,5 @@ function SettingsModalContent() {
     setupLockReason: isSetupLocked ? t("account.setup_lock_reason") : dirtyStateLockReason,
   });
 
-  return <SettingsModalView {...viewProps} />;
+  return <SettingsModalView {...viewProps} notifications={notifications} />;
 }
