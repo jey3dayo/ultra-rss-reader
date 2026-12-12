@@ -5,6 +5,7 @@ import { useCommandPaletteHandlers } from "@/components/reader/hooks/command-pal
 import { useCommandPaletteRuntime } from "@/components/reader/hooks/command-palette/use-command-palette-runtime";
 import { useCommandPaletteUiState } from "@/components/reader/hooks/command-palette/use-command-palette-ui-state";
 import { useCommandPaletteViewProps } from "@/components/reader/hooks/command-palette/use-command-palette-view-props";
+import { useCachedReaderAccountId } from "@/hooks/use-accounts";
 import { useFeedLanding } from "@/hooks/use-feed-landing";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import type { CommandPaletteControllerResult } from "../../command-palette.types";
@@ -15,7 +16,7 @@ export function useCommandPaletteController(): CommandPaletteControllerResult {
     closeCommandPalette,
     openShortcutsHelp,
     showToast,
-    selectedAccountId,
+    selectedAccountId: storedAccountId,
     selectFeedFromCurrentContext,
     selectFolderFromCurrentContext,
     selectTagFromCurrentContext,
@@ -26,7 +27,8 @@ export function useCommandPaletteController(): CommandPaletteControllerResult {
     shortcutPrefs,
   } = useCommandPaletteUiState();
   const t = useStableOpenTranslation("reader", open);
-  const openFeedLanding = useFeedLanding();
+  const selectedAccountId = useCachedReaderAccountId(storedAccountId);
+  const openFeedLanding = useFeedLanding(selectedAccountId);
   const selectedAccountIdRef = useRef(selectedAccountId);
   // paletteSessionId must be visible to useCommandPaletteHandlers within the
   // same render that flips `open`, so it is derived with React's documented

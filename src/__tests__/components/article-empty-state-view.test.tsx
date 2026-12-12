@@ -1,8 +1,10 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
-import { sampleArticles } from "@tests/helpers/fixtures";
+import { createDeferred } from "@tests/helpers/deferred";
+import { sampleAccounts, sampleArticles } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppLayout } from "@/components/app-layout";
 import { ArticleEmptyStateView } from "@/components/reader/article-empty-state-view";
 import { ArticleList } from "@/components/reader/article-list";
 import { ArticleView } from "@/components/reader/article-view";
@@ -10,16 +12,21 @@ import { useArticleViewSelection } from "@/components/reader/hooks/article/use-a
 import { useArticleListController } from "@/components/reader/hooks/article-list/use-article-list-controller";
 import * as search from "@/components/reader/hooks/article-list/use-article-list-search";
 import * as sources from "@/components/reader/hooks/article-list/use-article-list-sources";
+import { useCommandPaletteController } from "@/components/reader/hooks/command-palette/use-command-palette-controller";
 import { readerPassiveCardClassName, readerPassiveCardPaddingClassName } from "@/components/reader/reader-passive-card";
 import { Sidebar } from "@/components/reader/sidebar";
+import { useBadge } from "@/hooks/use-badge";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
+import * as tauriWindow from "@/lib/window/tauri-window";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
 describe("first-run choices", () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    usePreferencesStore.setState(usePreferencesStore.getInitialState());
     useUiStore.setState(useUiStore.getInitialState());
   });
 
@@ -28,7 +35,42 @@ describe("first-run choices", () => {
       queryClientConfig: { defaultOptions: { queries: { staleTime: Infinity } } },
     });
     queryClient.setQueryData(queryKeys.accounts.root, []);
-    return wrapper;
+    return { wrapper, queryClient };
+  }
+
+  function mockArticleQueries(
+    selectedAccountId: string | null,
+    articleState: "ready" | "loading" | "error",
+    searchState: "off" | "ready" | "loading" | "error",
+    cached: boolean,
+  ) {
+    const showSearch = searchState !== "off";
+    const articles = cached ? sampleArticles : [];
+    const term = showSearch ? "rss" : "";
+    vi.spyOn(sources, "useArticleListSources").mockReturnValue({
+      sourcePlan: resolveReaderSourcePlan({ type: "all" }, "all", selectedAccountId),
+      feeds: [],
+      articles,
+      isLoadingArticles: articleState === "loading",
+      isArticlesError: articleState === "error",
+      articlesError: null,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+    });
+    vi.spyOn(search, "useArticleListSearch").mockReturnValue({
+      showSearch,
+      searchQuery: term,
+      searchInputRef: { current: null },
+      trimmedDebouncedQuery: term,
+      searchResults: showSearch ? articles : undefined,
+      isSearching: searchState === "loading",
+      isSearchError: searchState === "error",
+      searchError: null,
+      openSearch: vi.fn(),
+      handleToggleSearch: vi.fn(),
+      handleCloseSearch: vi.fn(),
+      setSearchQuery: vi.fn(),
+    });
   }
 
   const layouts = [
@@ -41,30 +83,28 @@ describe("first-run choices", () => {
     ["mobile", "list", "removed", "first-run"],
     ["mobile", "content", "removed", "setup"],
   ] as const;
-  const flags = [false, true];
+  const articleStates = ["ready", "loading", "error"] as const;
+  const searchStates = ["off", "ready", "loading", "error"] as const;
   const cases = layouts.flatMap(([layoutMode, focusedPane, selectedAccountId, variant]) =>
-    flags.flatMap((showSearch) =>
-      flags.flatMap((loading) =>
-        flags.flatMap((error) =>
-          flags.map((cached) => ({
-            layoutMode,
-            focusedPane,
-            selectedAccountId,
-            variant,
-            showSearch,
-            loading,
-            error,
-            cached,
-          })),
-        ),
+    articleStates.flatMap((articleState) =>
+      searchStates.flatMap((searchState) =>
+        [false, true].map((cached) => ({
+          layoutMode,
+          focusedPane,
+          selectedAccountId,
+          variant,
+          articleState,
+          searchState,
+          cached,
+        })),
       ),
     ),
   );
 
   it.each(cases)(
-    "prioritizes zero accounts in $layoutMode/$focusedPane id=$selectedAccountId search=$showSearch loading=$loading error=$error cached=$cached",
-    ({ layoutMode, focusedPane, selectedAccountId, variant, showSearch, loading, error, cached }) => {
-      const wrapper = setupEmptyAccounts();
+    "prioritizes zero accounts in $layoutMode/$focusedPane id=$selectedAccountId articles=$articleState search=$searchState cached=$cached",
+    ({ layoutMode, focusedPane, selectedAccountId, variant, articleState, searchState, cached }) => {
+      const { wrapper } = setupEmptyAccounts();
       useUiStore.setState({
         ...useUiStore.getInitialState(),
         layoutMode,
@@ -72,33 +112,7 @@ describe("first-run choices", () => {
         selectedAccountId,
         viewMode: "all",
       });
-      const articles = cached ? sampleArticles : [];
-      const term = showSearch ? "rss" : "";
-      vi.spyOn(sources, "useArticleListSources").mockReturnValue({
-        sourcePlan: resolveReaderSourcePlan({ type: "all" }, "all", selectedAccountId),
-        feeds: [],
-        articles,
-        isLoadingArticles: loading,
-        isArticlesError: error,
-        articlesError: null,
-        hasNextPage: false,
-        isFetchingNextPage: false,
-      });
-      vi.spyOn(search, "useArticleListSearch").mockReturnValue({
-        showSearch,
-        searchQuery: term,
-        searchInputRef: { current: null },
-        trimmedDebouncedQuery: term,
-        searchResults: showSearch ? articles : undefined,
-        isSearching: loading,
-        isSearchError: error,
-        searchError: null,
-        openSearch: vi.fn(),
-        handleToggleSearch: vi.fn(),
-        handleCloseSearch: vi.fn(),
-        setSearchQuery: vi.fn(),
-      });
-
+      mockArticleQueries(selectedAccountId, articleState, searchState, cached);
       const { result } = renderHook(useArticleListController, { wrapper });
       expect(result.current.bodyProps).toMatchObject({
         emptyStateVariant: variant,
@@ -116,26 +130,40 @@ describe("first-run choices", () => {
     ["compact", ArticleList],
     ["mobile", Sidebar],
     ["mobile", ArticleList],
-  ] as const)("does not query a removed account from %s (case %#)", (layoutMode, Pane) => {
-    const staleRequests: string[] = [];
-    setupTauriMocks((cmd, args) => {
-      if (args.accountId === "removed") staleRequests.push(cmd);
-      return undefined;
-    });
-    useUiStore.setState({
-      ...useUiStore.getInitialState(),
-      layoutMode,
-      focusedPane: "list",
-      selectedAccountId: "removed",
-      selection: { type: "all" },
-    });
-    render(<Pane />, { wrapper: setupEmptyAccounts() });
-    expect(staleRequests).toEqual([]);
-  });
+  ] as const)(
+    "does not query a removed account from %s even after refetch failure (case %#)",
+    async (layoutMode, Pane) => {
+      const staleRequests: string[] = [];
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") throw new Error("Account list unavailable");
+        if (args.accountId === "removed" || args.articleId === "removed-article" || args.feedId === "removed-feed") {
+          staleRequests.push(cmd);
+        }
+        return undefined;
+      });
+      useUiStore.setState({
+        ...useUiStore.getInitialState(),
+        layoutMode,
+        focusedPane: "list",
+        selectedAccountId: "removed",
+        selectedArticleId: "removed-article",
+        selection: { type: "feed", feedId: "removed-feed" },
+      });
+      const { wrapper, queryClient } = setupEmptyAccounts();
+      const { rerender } = render(<Pane />, { wrapper });
+      expect(staleRequests).toEqual([]);
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: queryKeys.accounts.root, exact: true });
+      });
+      expect(queryClient.getQueryState(queryKeys.accounts.root)).toMatchObject({ status: "error", data: [] });
+      rerender(<Pane />);
+      expect(staleRequests).toEqual([]);
+    },
+  );
 
   it.each(["wide", "compact", "mobile"] as const)("ignores a stale article selection in %s", (layoutMode) => {
     setupTauriMocks();
-    const wrapper = setupEmptyAccounts();
+    const { wrapper } = setupEmptyAccounts();
     useUiStore.setState({
       ...useUiStore.getInitialState(),
       layoutMode,
@@ -148,34 +176,122 @@ describe("first-run choices", () => {
     expect(result.current).toEqual({ kind: "empty", emptyReason: "no-accounts" });
   });
 
-  it.each([
-    ["wide", ArticleView],
-    ["compact", ArticleList],
-    ["mobile", Sidebar],
-  ] as const)("hides both choices after an account refetch fails in %s layout", async (layoutMode, Pane) => {
-    let fail = false;
-    setupTauriMocks((cmd) => {
-      if (cmd !== "list_accounts") return undefined;
-      if (fail) throw new Error("Account list unavailable");
-      return [];
-    });
-    useUiStore.setState({ ...useUiStore.getInitialState(), layoutMode, focusedPane: "list" });
-    const { wrapper, queryClient } = createQueryWrapper();
-    render(<Pane />, { wrapper });
-    const local = { name: "Start on this device" };
-    const fresh = { name: "Connect to FreshRSS" };
-    expect(await screen.findByRole("button", local)).toBeInTheDocument();
-    expect(screen.getByRole("button", fresh)).toBeInTheDocument();
+  function expectChoices(pane: "list" | "sidebar" | "content" | null) {
+    for (const name of ["Start on this device", "Connect to FreshRSS"]) {
+      const buttons = screen.queryAllByRole("button", { name });
+      expect(buttons).toHaveLength(pane ? 1 : 0);
+      if (!pane) continue;
+      const [button] = buttons;
+      expect(button).toBeVisible();
+      if (pane === "content") {
+        expect(screen.getByTestId("main-stage")).toContainElement(button);
+        expect(button.closest("[data-article-list-pane], [data-sidebar-pane]")).toBeNull();
+      } else {
+        expect(button.closest(pane === "list" ? "[data-article-list-pane]" : "[data-sidebar-pane]")).toBeTruthy();
+      }
+    }
+  }
 
-    fail = true;
-    await act(async () => {
-      await queryClient.refetchQueries({ queryKey: queryKeys.accounts.root, exact: true });
+  it.each([
+    ["wide", "list", null, "content", "loading", "ready"],
+    ["wide", "list", "removed", "content", "ready", "error"],
+    ["compact", "list", null, "list", "error", "ready"],
+    ["compact", "list", "removed", "list", "ready", "loading"],
+    ["compact", "content", "removed", "content", "ready", "off"],
+    ["mobile", "list", null, "sidebar", "ready", "off"],
+    ["mobile", "list", null, "sidebar", "error", "loading"],
+    ["mobile", "list", "removed", "list", "loading", "off"],
+    ["mobile", "list", "removed", "list", "ready", "error"],
+    ["mobile", "content", "removed", "content", "error", "ready"],
+  ] as const)(
+    "shows exactly one pair only for confirmed zero accounts in %s/%s id=%s pane=%s articles=%s search=%s",
+    async (layoutMode, focusedPane, selectedAccountId, pane, articleState, searchState) => {
+      const refetch = createDeferred<typeof sampleAccounts>();
+      setupTauriMocks((cmd) => (cmd === "list_accounts" ? refetch.promise : undefined));
+      useUiStore.setState({
+        ...useUiStore.getInitialState(),
+        layoutMode,
+        focusedPane,
+        selectedAccountId,
+        viewMode: "all",
+      });
+      mockArticleQueries(selectedAccountId, articleState, searchState, searchState !== "ready");
+      const { wrapper, queryClient } = setupEmptyAccounts();
+      const key = queryKeys.accounts.root;
+      const { rerender } = render(<AppLayout />, { wrapper });
+      await waitFor(() => expectChoices(pane));
+
+      const request = queryClient.refetchQueries({ queryKey: key, exact: true });
+      expect(queryClient.getQueryState(key)).toMatchObject({ status: "success", data: [], fetchStatus: "fetching" });
+      await waitFor(() => expectChoices(null));
+
+      await act(async () => {
+        refetch.reject(new Error("Account list unavailable"));
+        await request;
+      });
+      expect(queryClient.getQueryState(key)).toMatchObject({ status: "error", data: [] });
+      rerender(<AppLayout />);
+      expectChoices(null);
+
+      queryClient.setQueryData(key, []);
+      await waitFor(() => expectChoices(pane));
+      queryClient.setQueryData(key, sampleAccounts);
+      await waitFor(() => expectChoices(null));
+    },
+  );
+
+  it("waits for the first account response before offering setup", async () => {
+    const accounts = createDeferred<typeof sampleAccounts>();
+    setupTauriMocks((cmd) => (cmd === "list_accounts" ? accounts.promise : undefined));
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<ArticleView />, { wrapper });
+    expect(queryClient.getQueryState(queryKeys.accounts.root)).toMatchObject({ status: "pending", data: undefined });
+    expectChoices(null);
+    accounts.resolve([]);
+    expect(await screen.findByRole("button", { name: "Start on this device" })).toBeVisible();
+  });
+
+  it("does not clear the sidebar selection from an unconfirmed empty cache", async () => {
+    const accounts = createDeferred<typeof sampleAccounts>();
+    setupTauriMocks((cmd) => (cmd === "list_accounts" ? accounts.promise : undefined));
+    usePreferencesStore.setState({ loaded: true });
+    useUiStore.setState({ selectedAccountId: "removed" });
+    const { wrapper, queryClient } = createQueryWrapper();
+    const key = queryKeys.accounts.root;
+    queryClient.setQueryData(key, []);
+    const { rerender } = render(<Sidebar />, { wrapper });
+    expect(queryClient.getQueryState(key)).toMatchObject({ status: "success", fetchStatus: "fetching" });
+    expect(useUiStore.getState().selectedAccountId).toBe("removed");
+    accounts.reject(new Error("Account list unavailable"));
+    await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe("error"));
+    rerender(<Sidebar />);
+    expect(useUiStore.getState().selectedAccountId).toBe("removed");
+    queryClient.setQueryData(key, []);
+    await waitFor(() => expect(useUiStore.getState().selectedAccountId).toBeNull());
+  });
+
+  it("does not query a removed account when opening the command palette", () => {
+    const staleRequests: string[] = [];
+    setupTauriMocks((cmd, args) => {
+      if (args.accountId === "removed") staleRequests.push(cmd);
+      return undefined;
     });
-    expect(queryClient.getQueryState(queryKeys.accounts.root)).toMatchObject({ status: "error", data: [] });
-    await waitFor(() => {
-      expect(screen.queryByRole("button", local)).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", fresh)).not.toBeInTheDocument();
+    useUiStore.setState({ selectedAccountId: "removed", commandPaletteOpen: true });
+    renderHook(useCommandPaletteController, setupEmptyAccounts());
+    expect(staleRequests).toEqual([]);
+  });
+
+  it.each(["all_unread", "only_inbox"])("ignores a removed account for the %s badge", (unread_badge) => {
+    const staleRequests: string[] = [];
+    setupTauriMocks((cmd, args) => {
+      if (args.accountId === "removed") staleRequests.push(cmd);
+      return undefined;
     });
+    useUiStore.setState({ selectedAccountId: "removed" });
+    usePreferencesStore.setState({ prefs: { unread_badge } });
+    vi.spyOn(tauriWindow, "getWindowBadgeCountTarget").mockResolvedValue({ setBadgeCount: vi.fn() });
+    renderHook(useBadge, setupEmptyAccounts());
+    expect(staleRequests).toEqual([]);
   });
 });
 

@@ -13,8 +13,12 @@ import type { SidebarSourcesParams, SidebarSourcesResult } from "../../sidebar-s
 
 export function useSidebarSources({ selectedAccountId: storedAccountId }: SidebarSourcesParams): SidebarSourcesResult {
   const accountQuery = useAccounts();
-  const accounts = accountQuery.data;
-  const { isFirstRun, queryAccountId: selectedAccountId } = resolveReaderAccountScope(accountQuery, storedAccountId);
+  const {
+    isFirstRun,
+    hasEmptyAccountList,
+    queryAccountId: selectedAccountId,
+  } = resolveReaderAccountScope(accountQuery, storedAccountId);
+  const accounts = hasEmptyAccountList && !isFirstRun ? undefined : accountQuery.data;
   const { data: feeds } = useFeeds(selectedAccountId);
   const { data: folders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();

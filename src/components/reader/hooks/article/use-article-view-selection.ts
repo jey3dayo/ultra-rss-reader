@@ -197,17 +197,22 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
   const browserUrl = useUiStore((s) => s.browserUrl);
   const subscriptionsWorkspace = useUiStore((s) => s.subscriptionsWorkspace);
   const storedAccountId = useUiStore((s) => s.selectedAccountId);
-  const { isFirstRun, queryAccountId: selectedAccountId } = resolveReaderAccountScope(useAccounts(), storedAccountId);
-  const selectedArticleId = useUiStore((s) => s.selectedArticleId);
+  const {
+    isFirstRun,
+    hasEmptyAccountList,
+    queryAccountId: selectedAccountId,
+  } = resolveReaderAccountScope(useAccounts(), storedAccountId);
+  const storedArticleId = useUiStore((s) => s.selectedArticleId);
+  const selectedArticleId = hasEmptyAccountList ? null : storedArticleId;
   const selection = useUiStore((s) => s.selection);
   const retainedArticleIds = useUiStore((s) => s.retainedArticleIds);
   // Owned by the article list pane, which decides where "next article" actually goes.
   const hasNextArticle = useUiStore((s) => s.hasNextArticle);
   const viewMode = useUiStore((s) => s.viewMode);
   const webPreviewSessionMode = useUiStore((s) => s.webPreviewSessionMode);
-  const selectedFeedId = !isFirstRun && selection.type === "feed" ? selection.feedId : null;
-  const selectedFolderId = !isFirstRun && selection.type === "folder" ? selection.folderId : null;
-  const selectedTagId = !isFirstRun && selection.type === "tag" ? selection.tagId : null;
+  const selectedFeedId = !hasEmptyAccountList && selection.type === "feed" ? selection.feedId : null;
+  const selectedFolderId = !hasEmptyAccountList && selection.type === "folder" ? selection.folderId : null;
+  const selectedTagId = !hasEmptyAccountList && selection.type === "tag" ? selection.tagId : null;
   const isRecentSmartView = selection.type === "smart" && selection.kind === "recent";
   const { data: folders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();
@@ -221,9 +226,7 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
   const { data: allRecentArticles } = useRecentArticles(isRecentSmartView ? selectedAccountId : null, {
     mode: "all",
   });
-  const { data: fullSelectedArticle, isPending: isSelectedArticlePending } = useArticle(
-    isFirstRun ? null : selectedArticleId,
-  );
+  const { data: fullSelectedArticle, isPending: isSelectedArticlePending } = useArticle(selectedArticleId);
   const prefs = usePreferencesStore((s) => s.prefs);
   const sortUnread = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "reading_sort"));
   const groupBy = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "group_by"));
@@ -248,7 +251,7 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
     return { kind: "subscriptions-index" };
   }
 
-  if (contentMode === "browser" && browserUrl && !selectedArticleId) {
+  if (contentMode === "browser" && browserUrl && !storedArticleId) {
     return { kind: "browser-only", browserUrl };
   }
 

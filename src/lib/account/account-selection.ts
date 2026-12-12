@@ -1,3 +1,5 @@
+import type { FetchStatus } from "@tanstack/react-query";
+
 type SelectableAccountLike = {
   id: string;
   disabled?: boolean;
@@ -5,11 +7,19 @@ type SelectableAccountLike = {
 };
 
 export function resolveReaderAccountScope(
-  query: { isSuccess: boolean; data: readonly SelectableAccountLike[] | undefined },
+  query: {
+    isSuccess: boolean;
+    fetchStatus: FetchStatus;
+    data: readonly SelectableAccountLike[] | undefined;
+  },
   selectedAccountId: string | null,
 ) {
-  const isFirstRun = query.isSuccess && query.data?.length === 0;
-  return { isFirstRun, queryAccountId: isFirstRun ? null : selectedAccountId };
+  const hasEmptyAccountList = query.data?.length === 0;
+  return {
+    hasEmptyAccountList,
+    isFirstRun: hasEmptyAccountList && query.isSuccess && query.fetchStatus === "idle",
+    queryAccountId: hasEmptyAccountList ? null : selectedAccountId,
+  };
 }
 
 function isSelectableAccount(account: SelectableAccountLike): boolean {
