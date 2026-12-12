@@ -12,7 +12,7 @@ pub mod service;
 #[cfg(not(test))]
 use std::sync::atomic::AtomicBool;
 #[cfg(not(test))]
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 #[cfg(not(test))]
@@ -205,7 +205,7 @@ pub fn run() {
                         let update_download_in_flight =
                             commands::updater_commands::is_update_download_in_flight();
                         match begin_main_window_shutdown(
-                            &state.shutdown_draining,
+                            &state.scheduler.shutdown_draining,
                             &state.syncing,
                             update_download_in_flight,
                         ) {
@@ -276,21 +276,13 @@ pub fn run() {
 
             focus_main_webview_on_startup(app.handle().clone(), startup_focus_restore_active);
 
-            app.manage(AppState {
-                db: Mutex::new(db),
-                syncing: Arc::new(AtomicBool::new(false)),
-                shutdown_draining: Arc::new(AtomicBool::new(false)),
-                automatic_sync_enabled: Arc::new(AtomicBool::new(false)),
-                automatic_sync_notify: Arc::new(tokio::sync::Notify::new()),
-                sync_schedules: Default::default(),
-                startup_store_read_used: Arc::new(AtomicBool::new(false)),
-                browser_webview: Mutex::new(browser_webview::BrowserWebviewTracker::default()),
-            });
+            let state = AppState::new(db);
+            let scheduler = Arc::clone(&state.scheduler);
+            app.manage(state);
             app.manage(PendingUpdate::default());
 
             // Start background periodic sync
-            let state = app.state::<AppState>();
-            service::sync_scheduler::start_sync_scheduler(&state.db, app.handle().clone());
+            service::sync_scheduler::start_sync_scheduler(app.handle().clone(), scheduler);
 
             if let Ok(log_dir) = app.path().app_log_dir() {
                 cleanup_startup_logs(&log_dir);

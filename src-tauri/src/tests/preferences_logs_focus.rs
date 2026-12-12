@@ -73,7 +73,7 @@ fn release_log_rotation_contract_matches_support_docs() {
     assert!(lib_rs.contains("RotationStrategy::KeepAll"));
     assert!(lib_rs.contains("TimezoneStrategy::UseLocal"));
     let startup_cleanup = lib_rs
-        .split("service::sync_scheduler::start_sync_scheduler(&state.db, app.handle().clone());")
+        .split("service::sync_scheduler::start_sync_scheduler(")
         .nth(1)
         .and_then(|setup| setup.split("            Ok(())").next())
         .expect("startup cleanup should follow scheduler startup");

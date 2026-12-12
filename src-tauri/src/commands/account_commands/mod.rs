@@ -166,10 +166,7 @@ pub fn update_account_sync(
         message: "Account not found".into(),
     })?;
     if !existing.sync_enabled && account.sync_enabled {
-        crate::commands::sync_commands::enable_automatic_sync(
-            state.automatic_sync_enabled.as_ref(),
-            state.automatic_sync_notify.as_ref(),
-        );
+        state.scheduler.enable_automatic_sync();
     }
     account_dto_from_repo(&repo, account)
 }

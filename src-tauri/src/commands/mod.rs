@@ -26,6 +26,7 @@ use tauri::Url;
 
 use crate::browser_webview::BrowserWebviewTracker;
 use crate::infra::db::connection::DbManager;
+use crate::service::sync_scheduler::SchedulerState;
 
 const BROWSER_URL_SCHEME_ERROR: &str = "Only http:// and https:// URLs are supported";
 const DATABASE_BUSY_ERROR: &str =
@@ -285,14 +286,27 @@ pub(crate) fn lock_browser_webview(
 }
 
 pub struct AppState {
-    pub db: Mutex<DbManager>,
+    pub db: Arc<Mutex<DbManager>>,
     pub syncing: Arc<AtomicBool>,
-    pub shutdown_draining: Arc<AtomicBool>,
-    pub automatic_sync_enabled: Arc<AtomicBool>,
-    pub automatic_sync_notify: Arc<tokio::sync::Notify>,
-    pub(crate) sync_schedules: crate::service::sync_scheduler::SchedulerSchedules,
+    pub(crate) scheduler: Arc<SchedulerState>,
     pub startup_store_read_used: Arc<AtomicBool>,
     pub browser_webview: Mutex<BrowserWebviewTracker>,
+}
+
+#[cfg(not(test))]
+impl AppState {
+    pub(crate) fn new(db: DbManager) -> Self {
+        let db = Arc::new(Mutex::new(db));
+        let syncing = Arc::new(AtomicBool::new(false));
+        let scheduler = Arc::new(SchedulerState::new(Arc::clone(&db), Arc::clone(&syncing)));
+        Self {
+            db,
+            syncing,
+            scheduler,
+            startup_store_read_used: Arc::new(AtomicBool::new(false)),
+            browser_webview: Mutex::new(BrowserWebviewTracker::default()),
+        }
+    }
 }
 
 #[cfg(test)]

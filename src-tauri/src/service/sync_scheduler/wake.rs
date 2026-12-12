@@ -1,10 +1,7 @@
 use std::future::Future;
 
 use crate::commands::dto::WakeSyncAccountResult;
-use crate::commands::sync_commands::{
-    emit_sync_event_log_only, enable_automatic_sync, ProviderSyncOutcome,
-};
-use crate::commands::AppState;
+use crate::commands::sync_commands::{emit_sync_event_log_only, ProviderSyncOutcome};
 
 use super::backoff::active_retry_at;
 use super::scheduling::{check_wake_sync_shutdown, wait_for_scheduler_sync_guard};
@@ -14,7 +11,7 @@ const WAKE_SYNC_SLOT_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub(crate) async fn run_wake_sync(
     app_handle: &AppHandle,
-    state: &AppState,
+    state: &SchedulerState,
 ) -> Result<Vec<WakeSyncAccountResult>, AppError> {
     let db = &state.db;
     run_wake_sync_with(state, Some(app_handle), |account| async move {
@@ -24,7 +21,7 @@ pub(crate) async fn run_wake_sync(
 }
 
 pub(super) async fn run_wake_sync_with<F>(
-    state: &AppState,
+    state: &SchedulerState,
     app_handle: Option<&AppHandle>,
     sync: impl FnMut(Account) -> F + Send,
 ) -> Result<Vec<WakeSyncAccountResult>, AppError>
@@ -37,7 +34,7 @@ where
         WAKE_SYNC_SLOT_TIMEOUT,
     )
     .await?;
-    let mut schedules = state.sync_schedules.0.lock().await;
+    let mut schedules = state.sync_schedules.lock().await;
     check_wake_sync_shutdown(&state.shutdown_draining)?;
     let (account_ids, mut results) =
         select_wake_accounts(&state.db, &mut schedules.wake_scheduled_accounts)?;
@@ -57,7 +54,7 @@ where
     let batch =
         run_wake_accounts(state, &mut schedules, account_ids, reporter.as_ref(), sync).await?;
     if batch.any_synced {
-        enable_automatic_sync(&state.automatic_sync_enabled, &state.automatic_sync_notify);
+        state.enable_automatic_sync();
     }
     let clean = batch.all_succeeded
         && batch.warnings.is_empty()
@@ -123,7 +120,7 @@ struct WakeSyncBatch {
 }
 
 async fn run_wake_accounts<F>(
-    state: &AppState,
+    state: &SchedulerState,
     schedules: &mut ScheduleBook,
     account_ids: Vec<AccountId>,
     reporter: Option<&SyncProgressReporter>,
