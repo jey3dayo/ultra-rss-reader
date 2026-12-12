@@ -399,8 +399,9 @@ fn test_extract_feed_links_ignores_cross_origin_base_href_even_with_path_travers
 fn test_extract_feed_links_dedupes_normalized_final_urls() {
     let html = r#"
         <html><head>
-        <link rel="alternate" type="application/rss+xml" title="First RSS" href="/feeds/../feed.xml">
-        <link rel="alternate" type="application/rss+xml" title="Duplicate RSS" href="https://example.com:443/feed.xml">
+        <link rel="alternate" type="application/rss+xml" title="First RSS" href="/feeds/../feed.xml#first">
+        <link rel="alternate" type="application/rss+xml" title="Duplicate RSS" href="https://EXAMPLE.COM:443/feed.xml">
+        <link rel="alternate" type="application/rss+xml" title="Fragment RSS" href="/feed.xml#rss">
         <link rel="alternate" type="application/atom+xml" title="Atom" href="./atom.xml">
         </head><body></body></html>
     "#;
@@ -413,7 +414,7 @@ fn test_extract_feed_links_dedupes_normalized_final_urls() {
             .map(|feed| (feed.url.as_str(), feed.title.as_str()))
             .collect::<Vec<_>>(),
         vec![
-            ("https://example.com/feed.xml", "First RSS"),
+            ("https://example.com/feed.xml#first", "First RSS"),
             ("https://example.com/articles/atom.xml", "Atom"),
         ],
     );

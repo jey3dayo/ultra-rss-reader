@@ -282,18 +282,14 @@ pub(crate) fn update_feed_url_in_db(
         .unchecked_transaction()
         .map_err(DomainError::from)?;
     let feed_repo = SqliteFeedRepository::new(&tx);
-    for existing in [
-        feed_repo.find_by_url(&feed.account_id, url)?,
-        feed_repo.find_by_remote_id(&feed.account_id, url)?,
-    ]
-    .into_iter()
-    .flatten()
+    if feed_repo.has_feed_with_url_identity(&feed.account_id, url, Some(&feed.id))?
+        || feed_repo
+            .find_by_remote_id(&feed.account_id, url)?
+            .is_some_and(|existing| existing.id != feed.id)
     {
-        if existing.id != feed.id {
-            return Err(AppError::UserVisible {
-                message: "Feed URL is already subscribed".into(),
-            });
-        }
+        return Err(AppError::UserVisible {
+            message: "Feed URL is already subscribed".into(),
+        });
     }
 
     // Article IDs derive from the feed URL, so re-key the feed's articles to

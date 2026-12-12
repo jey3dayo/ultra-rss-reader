@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::domain::error::{DomainError, DomainResult};
-use crate::domain::feed::Feed;
+use crate::domain::feed::{feed_url_identity, Feed};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::repository::feed::FeedRepository;
@@ -34,6 +34,31 @@ impl<'a> SqliteFeedRepository<'a> {
             params![account_id],
             |row| row.get::<_, bool>(0),
         )?)
+    }
+
+    pub(crate) fn has_feed_with_url_identity(
+        &self,
+        account_id: &AccountId,
+        url: &str,
+        excluded_feed_id: Option<&FeedId>,
+    ) -> DomainResult<bool> {
+        let Some(key) = feed_url_identity(url) else {
+            return Ok(self
+                .find_by_url(account_id, url)?
+                .is_some_and(|feed| Some(&feed.id) != excluded_feed_id));
+        };
+
+        let mut stmt = self
+            .conn
+            .prepare("SELECT url FROM feeds WHERE account_id = ?1 AND id IS NOT ?2")?;
+        let mut rows = stmt.query(params![account_id.0, excluded_feed_id.map(|id| &id.0)])?;
+        while let Some(row) = rows.next()? {
+            let stored_url: &str = row.get_ref(0)?.as_str().map_err(rusqlite::Error::from)?;
+            if feed_url_identity(stored_url).as_deref() == Some(key.as_str()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn validate_display_mode(name: &str, mode: &str) -> DomainResult<()> {

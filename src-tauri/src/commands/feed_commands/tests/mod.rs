@@ -3,6 +3,7 @@ mod feed_mutations;
 mod fixtures;
 mod folder_rename;
 mod folders;
+mod url_identity;
 
 pub(super) use async_trait::async_trait;
 pub(super) use rusqlite::params;

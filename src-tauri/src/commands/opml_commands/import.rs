@@ -10,7 +10,7 @@ use crate::commands::start_database_maintenance;
 use crate::commands::try_lock_db;
 use crate::commands::AppState;
 use crate::domain::error::DomainError;
-use crate::domain::feed::Feed;
+use crate::domain::feed::{feed_url_identity, Feed};
 use crate::domain::folder::Folder;
 use crate::domain::types::{AccountId, FeedId, FolderId};
 use crate::infra::db::connection::DbManager;
@@ -87,7 +87,7 @@ pub(crate) fn import_opml_in_db(
         .map_err(AppError::from)?;
     let mut imported_feed_url_keys: HashSet<String> = existing_feeds
         .iter()
-        .filter_map(|feed| normalized_feed_url_key(&feed.url))
+        .filter_map(|feed| feed_url_identity(&feed.url))
         .collect();
 
     for f in &existing_folders {
@@ -97,7 +97,7 @@ pub(crate) fn import_opml_in_db(
     let mut sort_order = next_import_folder_sort_order(&existing_folders);
 
     for opml_feed in parsed_feeds {
-        let Some(feed_url_key) = normalized_feed_url_key(&opml_feed.xml_url) else {
+        let Some(feed_url_key) = feed_url_identity(&opml_feed.xml_url) else {
             continue;
         };
 
@@ -237,82 +237,6 @@ pub(crate) fn validate_opml_feed_url(url: &str) -> Result<String, AppError> {
     })?;
 
     Ok(url.trim_ascii().to_string())
-}
-
-pub(crate) fn normalized_feed_url_key(raw_url: &str) -> Option<String> {
-    let mut url = reqwest::Url::parse(raw_url).ok()?;
-    if url.scheme() != "http" && url.scheme() != "https" {
-        return None;
-    }
-
-    url.set_fragment(None);
-
-    let mut query_pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
-    query_pairs.sort();
-    url.set_query(None);
-    if !query_pairs.is_empty() {
-        let mut pairs = url.query_pairs_mut();
-        for (key, value) in &query_pairs {
-            pairs.append_pair(key, value);
-        }
-    }
-
-    let host = url.host_str()?.to_ascii_lowercase();
-    let host = if host.contains(':') {
-        format!("[{host}]")
-    } else {
-        host
-    };
-    let port = url.port().map_or(String::new(), |port| format!(":{port}"));
-    let path = normalize_feed_url_key_path(url.path());
-    let query = url
-        .query()
-        .map_or(String::new(), |query| format!("?{query}"));
-
-    Some(format!("{}://{host}{port}{path}{query}", url.scheme()))
-}
-
-pub(crate) fn normalize_feed_url_key_path(path: &str) -> String {
-    let mut normalized = normalize_unreserved_percent_encoding(path);
-    while normalized.len() > 1 && normalized.ends_with('/') {
-        normalized.pop();
-    }
-    normalized
-}
-
-pub(crate) fn normalize_unreserved_percent_encoding(value: &str) -> String {
-    let bytes = value.as_bytes();
-    let mut normalized = String::with_capacity(value.len());
-    let mut index = 0;
-
-    while index < bytes.len() {
-        if bytes[index] == b'%' && index + 2 < bytes.len() {
-            let high = bytes[index + 1];
-            let low = bytes[index + 2];
-            if let (Some(high), Some(low)) = (hex_value(high), hex_value(low)) {
-                let byte = (high << 4) | low;
-                if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
-                    normalized.push(byte as char);
-                    index += 3;
-                    continue;
-                }
-            }
-        }
-
-        normalized.push(bytes[index] as char);
-        index += 1;
-    }
-
-    normalized
-}
-
-pub(crate) fn hex_value(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

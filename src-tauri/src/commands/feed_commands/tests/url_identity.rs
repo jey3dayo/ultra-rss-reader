@@ -1,0 +1,170 @@
+use super::fixtures::*;
+use super::*;
+use crate::domain::feed::feed_url_identity;
+
+const LEGACY_URLS: [&str; 4] = [
+    "https://example.com/feed.xml",
+    "https://EXAMPLE.COM/feed.xml",
+    "https://example.com:443/feed.xml",
+    "https://example.com/feed.xml#old",
+];
+
+#[test]
+fn subscription_add_checks_urls_within_one_account() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let other_account_id = insert_test_account(&db, "Other");
+    insert_test_feed_with_url(&db, &account_id, LEGACY_URLS[1]);
+
+    for url in LEGACY_URLS {
+        let error = validate_add_local_feed_duplicate_url_in_db(&db, &account_id, url)
+            .expect_err("an equivalent URL in the same account should be rejected");
+        assert!(matches!(
+            error,
+            AppError::UserVisible { message } if message == "Feed URL is already subscribed"
+        ));
+    }
+    assert!(
+        validate_add_local_feed_duplicate_url_in_db(&db, &other_account_id, LEGACY_URLS[0]).is_ok()
+    );
+}
+
+#[test]
+fn updating_feed_url_checks_other_feeds_in_the_account() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let feed_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old.xml");
+    insert_test_feed_with_url(&db, &account_id, LEGACY_URLS[1]);
+    let db = Mutex::new(db);
+
+    let error = update_feed_url_with_boundary(
+        &db,
+        &AtomicBool::new(false),
+        feed_id.0.clone(),
+        "https://EXAMPLE.COM:443/feed.xml#new".to_string(),
+    )
+    .expect_err("another feed already uses an equivalent URL");
+    assert!(matches!(
+        error,
+        AppError::UserVisible { message } if message == "Feed URL is already subscribed"
+    ));
+
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
+    let stored = repo.find_by_id(&feed_id).unwrap().unwrap();
+    assert_eq!(stored.url, "https://example.com/old.xml");
+}
+
+#[test]
+fn four_legacy_spellings_can_coexist() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let feed_ids = LEGACY_URLS.map(|url| insert_test_feed_with_url(&db, &account_id, url));
+    let db = Mutex::new(db);
+
+    let error = update_feed_url_with_boundary(
+        &db,
+        &AtomicBool::new(false),
+        feed_ids[0].0.clone(),
+        "https://example.com/feed.xml#new".to_string(),
+    )
+    .expect_err(
+        "equivalent legacy feeds should block the update even when the feed itself matches",
+    );
+    assert!(matches!(
+        error,
+        AppError::UserVisible { message } if message == "Feed URL is already subscribed"
+    ));
+
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
+    assert_eq!(repo.find_by_account(&account_id).unwrap().len(), 4);
+    for (id, url) in feed_ids.iter().zip(LEGACY_URLS) {
+        let stored = repo.find_by_id(id).unwrap().unwrap();
+        assert_eq!(stored.url, url);
+    }
+}
+
+#[test]
+fn updating_feed_url_allows_the_same_feed_and_matches_only_within_its_account() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let other_account_id = insert_test_account(&db, "Other");
+    let feed_id = insert_test_feed_with_url(&db, &account_id, LEGACY_URLS[1]);
+    insert_test_feed_with_url(&db, &other_account_id, LEGACY_URLS[3]);
+    let db = Mutex::new(db);
+
+    update_feed_url_with_boundary(
+        &db,
+        &AtomicBool::new(false),
+        feed_id.0.clone(),
+        LEGACY_URLS[3].to_string(),
+    )
+    .expect("only this feed matches in the same account");
+
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
+    let stored = repo.find_by_id(&feed_id).unwrap().unwrap();
+    assert_eq!(stored.url, LEGACY_URLS[3]);
+}
+
+#[test]
+fn feed_url_identity_normalizes_http_url_spellings() {
+    for (url, expected) in [
+        ("HTTP://EXAMPLE.COM:80/feed#x", "http://example.com/feed"),
+        ("https://EXAMPLE.COM:443/feed#", "https://example.com/feed"),
+        (
+            "https://bücher.example/feed",
+            "https://xn--bcher-kva.example/feed",
+        ),
+        (
+            "https://[2001:DB8::1]:443/feed#x",
+            "https://[2001:db8::1]/feed",
+        ),
+        (
+            "https://user:dummy@EXAMPLE.COM:443/feed#x",
+            "https://user:dummy@example.com/feed",
+        ),
+    ] {
+        assert_eq!(feed_url_identity(url).as_deref(), Some(expected), "{url}");
+    }
+}
+
+#[test]
+fn feed_url_identity_keeps_distinct_feed_urls() {
+    let base = feed_url_identity("https://example.com/~feed?b=2&a=1");
+    assert!(base.is_some());
+    for url in [
+        "http://example.com/~feed?b=2&a=1",
+        "https://www.example.com/~feed?b=2&a=1",
+        "https://example.com:8443/~feed?b=2&a=1",
+        "https://example.com/~feed/?b=2&a=1",
+        "https://example.com/~feed?a=1&b=2",
+        "https://example.com/~feed?b=2&a=3",
+        "https://example.com/%7Efeed?b=2&a=1",
+        "https://user@example.com/~feed?b=2&a=1",
+    ] {
+        let key = feed_url_identity(url);
+        assert!(key.is_some(), "{url}");
+        assert_ne!(key, base, "{url}");
+    }
+    assert_ne!(
+        feed_url_identity("https://example.com/%7Efeed"),
+        feed_url_identity("https://example.com/%7efeed")
+    );
+}
+
+#[test]
+fn feed_url_identity_rejects_invalid_or_non_http_inputs() {
+    for input in [
+        "",
+        " ",
+        "not a URL",
+        "https://",
+        "https://example.com:bad",
+        "ftp://example.com/feed",
+        "file:///feed",
+    ] {
+        assert_eq!(feed_url_identity(input), None, "{input}");
+    }
+}

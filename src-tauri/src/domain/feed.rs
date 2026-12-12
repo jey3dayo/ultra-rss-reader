@@ -2,6 +2,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
+pub(crate) fn feed_url_identity(raw_url: &str) -> Option<String> {
+    let mut url = reqwest::Url::parse(raw_url).ok()?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    url.set_fragment(None);
+    Some(url.into())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Feed {
     pub id: FeedId,

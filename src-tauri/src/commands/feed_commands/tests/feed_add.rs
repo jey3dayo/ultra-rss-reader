@@ -546,9 +546,10 @@ async fn add_local_feed_uses_create_fetch_for_metadata_and_pull_fetch_for_articl
 }
 
 #[tokio::test]
-async fn add_local_feed_rejects_duplicate_url_without_deleting_existing_feed() {
+async fn add_local_feed_rejects_equivalent_url_without_deleting_existing_feed() {
     let mut server = mockito::Server::new_async().await;
     let feed_url = format!("{}/feed.xml", server.url());
+    let stored_url = format!("{feed_url}#stored");
     let mock = server
         .mock("GET", "/feed.xml")
         .with_status(200)
@@ -566,7 +567,7 @@ async fn add_local_feed_rejects_duplicate_url_without_deleting_existing_feed() {
             .writer()
             .execute(
                 "INSERT INTO feeds (id, account_id, title, url) VALUES (?1, ?2, ?3, ?4)",
-                params!["existing-feed", account_id.0, "Existing", feed_url],
+                params!["existing-feed", account_id.0, "Existing", stored_url],
             )
             .unwrap();
         account_id
@@ -590,7 +591,7 @@ async fn add_local_feed_rejects_duplicate_url_without_deleting_existing_feed() {
             .reader()
             .query_row(
                 "SELECT COUNT(*) FROM feeds WHERE account_id = ?1 AND url = ?2",
-                params![account_id.0, feed_url],
+                params![account_id.0, stored_url],
                 |row| row.get(0),
             )
             .unwrap()

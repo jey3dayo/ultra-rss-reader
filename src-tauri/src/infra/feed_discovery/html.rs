@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use super::DiscoveredFeed;
+use crate::domain::feed::feed_url_identity;
 use crate::domain::url_policy::{is_private_host, validate_user_provided_feed_url};
 
 /// Extract feed URLs from HTML `<link>` tags using simple string parsing.
@@ -43,7 +44,10 @@ pub(crate) fn extract_feed_links(html: &str, base_url: &str) -> Vec<DiscoveredFe
         let Some(resolved_url) = resolve_feed_candidate_url(&feed_base_url, &href) else {
             continue;
         };
-        if !seen_urls.insert(resolved_url.clone()) {
+        let Some(key) = feed_url_identity(&resolved_url) else {
+            continue;
+        };
+        if !seen_urls.insert(key) {
             continue;
         }
 
