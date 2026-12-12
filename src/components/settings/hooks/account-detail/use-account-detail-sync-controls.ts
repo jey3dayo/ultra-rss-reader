@@ -67,7 +67,6 @@ type RunAccountSetupSyncParams = {
   t: TFunction<"settings">;
   onSyncStatusChanged?: () => void;
   owner?: AccountSetupSessionOwner;
-  shouldApplyFinalUiAction?: () => boolean;
 };
 
 function resolveAccountDetailLocalFeedSyncFailures(t: TFunction<"settings">) {
@@ -114,9 +113,12 @@ export async function runAccountSetupSync({
   t,
   onSyncStatusChanged,
   owner,
-  shouldApplyFinalUiAction,
 }: RunAccountSetupSyncParams) {
-  useUiStore.getState().startAccountSetup(accountId, { owner });
+  const { startAccountSetup, setSettingsAccountId } = useUiStore.getState();
+  startAccountSetup(accountId, { owner });
+  if (owner === "add-account") {
+    setSettingsAccountId(accountId);
+  }
   const setupSession = useUiStore.getState().accountSetupSession;
   const isCurrentSetupSession = () => useUiStore.getState().accountSetupSession === setupSession;
 
@@ -161,11 +163,17 @@ export async function runAccountSetupSync({
   if (!isCurrentSetupSession()) {
     return;
   }
-  uiState.markAccountSetupSucceeded(accountId);
-  if (shouldApplyFinalUiAction && !shouldApplyFinalUiAction()) {
+  if (
+    owner === "add-account" &&
+    (!uiState.settingsOpen ||
+      uiState.settingsCategory !== "accounts" ||
+      uiState.settingsAccountId !== accountId ||
+      uiState.settingsAddAccount)
+  ) {
     uiState.clearAccountSetup();
     return;
   }
+  uiState.markAccountSetupSucceeded(accountId);
   uiState.selectAccount(accountId);
   uiState.selectSmartView("unread");
   uiState.closeSettings();
