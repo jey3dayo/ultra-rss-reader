@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 
 use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::feed::preprocess_feed_url;
 use crate::domain::url_policy::{
     is_blocked_ip, validate_public_http_url, HostPolicy, PRIVATE_URL_VALIDATION_MESSAGE,
     UNSUPPORTED_URL_VALIDATION_MESSAGE,
@@ -64,11 +65,15 @@ pub async fn discover_feeds(url: &str) -> DomainResult<Vec<DiscoveredFeed>> {
     let client = http_defaults::build_http_client(client)?;
 
     let response = client
-        .get(initial_url)
+        .get(initial_url.clone())
         .send()
         .await
         .map_err(http::map_feed_discovery_request_error)?;
-    let final_url = response.url().to_string();
+    let final_url = if response.url() == &initial_url {
+        preprocess_feed_url(url).into_owned()
+    } else {
+        response.url().to_string()
+    };
 
     let content_type = response
         .headers()

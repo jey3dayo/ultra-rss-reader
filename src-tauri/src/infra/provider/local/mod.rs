@@ -11,6 +11,7 @@ use tokio::sync::Semaphore;
 
 use super::http_defaults;
 use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::feed::preprocess_feed_url;
 use crate::domain::provider::*;
 use crate::domain::url_policy::{
     is_private_host, validate_user_provided_feed_url, UNSUPPORTED_URL_VALIDATION_MESSAGE,
@@ -242,7 +243,8 @@ impl FeedProvider for LocalProvider {
         _folder: Option<&str>,
     ) -> DomainResult<RemoteSubscription> {
         // For local feeds, just validate the URL by fetching and parsing
-        let (url, resolved_addrs) = self.validate_feed_url(url).await?;
+        let feed_url = preprocess_feed_url(url);
+        let (url, resolved_addrs) = self.validate_feed_url(&feed_url).await?;
         let _permit = self.acquire_discovery_request_permit().await?;
         let client =
             self.feed_http_client(&url, &resolved_addrs, http_defaults::http_client_builder())?;
@@ -265,14 +267,14 @@ impl FeedProvider for LocalProvider {
             .unwrap_or_else(|| metadata::select_feed_site_url(&feed, url.as_str()));
 
         Ok(RemoteSubscription {
-            remote_id: url.to_string(),
+            remote_id: feed_url.to_string(),
             title: feed
                 .title
                 .as_ref()
                 .map(|t| t.content.clone())
                 .or_else(|| xml::has_empty_rss_channel_title(&bytes).then(String::new))
                 .unwrap_or_else(|| url.to_string()),
-            url: url.to_string(),
+            url: feed_url.into_owned(),
             site_url,
             folder_remote_id: None,
             icon_url: feed

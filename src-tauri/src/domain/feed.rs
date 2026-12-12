@@ -1,16 +1,37 @@
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
+pub(crate) fn preprocess_feed_url(raw_url: &str) -> Cow<'_, str> {
+    let trimmed = raw_url.trim_matches(|ch| ch <= ' ');
+    if trimmed.contains(['\t', '\n', '\r']) {
+        Cow::Owned(trimmed.replace(['\t', '\n', '\r'], ""))
+    } else {
+        Cow::Borrowed(trimmed)
+    }
+}
+
 pub(crate) fn feed_url_identity(raw_url: &str) -> Option<String> {
-    let url = reqwest::Url::parse(raw_url).ok()?;
+    let raw_url = preprocess_feed_url(raw_url);
+    let url = reqwest::Url::parse(&raw_url).ok()?;
+    let (prefix, suffix) = feed_url_prefix_and_suffix(&raw_url, &url)?;
+    let path_and_query = suffix.split_once('#').map_or(suffix, |(head, _)| head);
+    Some(prefix + path_and_query)
+}
+
+pub(crate) fn feed_url_prefix_and_suffix<'a>(
+    raw_url: &'a str,
+    url: &reqwest::Url,
+) -> Option<(String, &'a str)> {
     let scheme = url.scheme();
     if !matches!(scheme, "http" | "https") {
         return None;
     }
 
     let (_, after_scheme) = raw_url.split_once(':')?;
-    let after_scheme = after_scheme.trim_start_matches(['/', '\\', '\t', '\n', '\r']);
+    let after_scheme = after_scheme.trim_start_matches(['/', '\\']);
     let authority_end = after_scheme
         .find(['/', '\\', '?', '#'])
         .unwrap_or(after_scheme.len());
@@ -21,8 +42,7 @@ pub(crate) fn feed_url_identity(raw_url: &str) -> Option<String> {
         .port()
         .and_then(|_| authority.rfind(':'))
         .map_or("", |start| &authority[start..]);
-    let path_and_query = suffix.split('#').next()?;
-    Some(format!("{scheme}://{userinfo}{host}{port}{path_and_query}"))
+    Some((format!("{scheme}://{userinfo}{host}{port}"), suffix))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

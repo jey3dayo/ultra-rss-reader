@@ -19,6 +19,67 @@ const RAW_URL_PAIRS: [(&str, &str); 3] = [
 ];
 
 #[test]
+fn feed_url_identity_ignores_url_parser_whitespace() {
+    let url = "https://example.com/%7EFeed?q='";
+    let expected = feed_url_identity(url);
+    assert!(expected.is_some());
+    for variant in [
+        "\u{1f} https://example.com/%7EFeed?q=' \u{1f}",
+        "htt\tps://exa\nmple.com/%7EFe\red?q=\n'",
+        "https://example.com/%7EFeed?q='\t\r\n",
+    ] {
+        assert_eq!(feed_url_identity(variant), expected, "{variant:?}");
+    }
+}
+
+#[tokio::test]
+async fn adding_feed_preserves_raw_url_and_rejects_an_existing_raw_duplicate() {
+    let mut server = mockito::Server::new_async().await;
+    let feed_request = server
+        .mock("GET", "/feed.xml")
+        .match_query(Matcher::UrlEncoded("q".to_string(), "'".to_string()))
+        .with_status(200)
+        .with_header("content-type", "application/rss+xml")
+        .with_body(SAMPLE_RSS)
+        .expect_at_least(1)
+        .create_async()
+        .await;
+    let raw_url = format!("{}/feed.xml?q='", server.url());
+    let encoded_url = format!("{}/feed.xml?q=%27", server.url());
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let existing_id = insert_test_feed_with_url(&db, &account_id, &raw_url);
+    let db = Mutex::new(db);
+    let provider = LocalProvider::new();
+
+    let duplicate =
+        add_local_feed_with_provider(&db, account_id.0.clone(), raw_url.clone(), &provider)
+            .await
+            .expect_err("adding the stored raw URL should be rejected as a duplicate");
+    assert!(
+        matches!(duplicate, AppError::UserVisible { message } if message == "Feed URL is already subscribed")
+    );
+
+    let added =
+        add_local_feed_with_provider(&db, account_id.0.clone(), encoded_url.clone(), &provider)
+            .await
+            .expect("an explicitly encoded query is a distinct feed URL");
+    assert_eq!(added.url, encoded_url);
+    feed_request.assert_async().await;
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
+    let mut urls = repo
+        .find_by_account(&account_id)
+        .unwrap()
+        .into_iter()
+        .map(|feed| feed.url)
+        .collect::<Vec<_>>();
+    urls.sort();
+    assert_eq!(urls, [encoded_url, raw_url.clone()]);
+    assert_eq!(repo.find_by_id(&existing_id).unwrap().unwrap().url, raw_url);
+}
+
+#[test]
 fn feed_url_identity_preserves_raw_path_and_query() {
     let urls = RAW_URL_PAIRS
         .into_iter()
