@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { isMap, isSeq, parseDocument } from "yaml";
 import {
   CHECKSUM_ASSETS_LIST,
   DEPENDENCY_PROVENANCE_ASSETS_LIST,
   RELEASE_PROVENANCE_ASSETS_LIST,
   RELEASE_PROVENANCE_DIR,
 } from "../scripts/release/lib/release-provenance.ts";
+import { expectedReleaseAssetNames } from "../scripts/release/release-artifact-contract.ts";
 import { runArtifactWorkflow } from "../scripts/release/workflows/artifacts.ts";
 import {
   addDirectory,
@@ -16,23 +19,165 @@ import {
 } from "./helpers/artifact-workflow-fixture.ts";
 
 const SOURCE_SHA = "a".repeat(40);
+const VERSION = "1.2.3";
 const RELEASE_ENV = {
   GITHUB_EVENT_NAME: "push",
-  GITHUB_REF: "refs/tags/v1.2.3",
-  GITHUB_REF_NAME: "v1.2.3",
+  GITHUB_REF: `refs/tags/v${VERSION}`,
+  GITHUB_REF_NAME: `v${VERSION}`,
   GITHUB_REPOSITORY: "fixture/ultra-rss-reader",
   GITHUB_RUN_ATTEMPT: "1",
   GITHUB_RUN_ID: "123456",
   GITHUB_SERVER_URL: "https://github.example.test",
   GITHUB_WORKFLOW: "Release",
-  RELEASE_TAG: "v1.2.3",
+  RELEASE_TAG: `v${VERSION}`,
   RUNNER_OS: "macOS",
 };
+
+const publishedCoreAssets = [
+  {
+    runnerOs: "macOS",
+    bundleUpdater: "Ultra RSS Reader.app.tar.gz",
+    tauriAssets: [
+      `Ultra.RSS.Reader_${VERSION}_aarch64.dmg`,
+      `Ultra.RSS.Reader_${VERSION}_aarch64.app.tar.gz`,
+      `Ultra.RSS.Reader_${VERSION}_aarch64.app.tar.gz.sig`,
+    ],
+    helperAssets: [
+      "Ultra.RSS.Reader.app.tar.gz.sha256",
+      "cargo-licenses-darwin-aarch64.json",
+      "pnpm-licenses-darwin-aarch64.json",
+      "release-provenance-darwin-aarch64.json",
+    ],
+  },
+  {
+    runnerOs: "Windows",
+    bundleUpdater: `Ultra RSS Reader_${VERSION}_x64-setup.exe`,
+    tauriAssets: [
+      `Ultra.RSS.Reader_${VERSION}_x64-setup.exe`,
+      `Ultra.RSS.Reader_${VERSION}_x64-setup.exe.sig`,
+      `Ultra.RSS.Reader_${VERSION}_x64_en-US.msi`,
+      `Ultra.RSS.Reader_${VERSION}_x64_en-US.msi.sig`,
+    ],
+    helperAssets: [
+      `Ultra.RSS.Reader_${VERSION}_x64-setup.exe.sha256`,
+      "cargo-licenses-windows-x86_64.json",
+      "pnpm-licenses-windows-x86_64.json",
+      "release-provenance-windows-x86_64.json",
+    ],
+  },
+];
 
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+describe("published release asset names", () => {
+  it("expects the 16 core assets observed in v0.67.56 with the requested version", () => {
+    const publishedNames = [
+      "latest.json",
+      ...publishedCoreAssets.flatMap(({ tauriAssets, helperAssets }) => [...tauriAssets, ...helperAssets]),
+    ];
+
+    expect(expectedReleaseAssetNames(RELEASE_ENV.RELEASE_TAG).toSorted()).toEqual(publishedNames.toSorted());
+  });
+
+  it("keeps the release bundle and upload inputs used for the published asset names", () => {
+    const base = parseDocument(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+    const overlay = parseDocument(readFileSync("src-tauri/tauri.release.conf.json", "utf8"));
+    const workflowSource = readFileSync(".github/workflows/release.yml", "utf8");
+    const workflow = parseDocument(workflowSource);
+    expect([...base.errors, ...overlay.errors, ...workflow.errors]).toEqual([]);
+
+    if (overlay.has("version")) {
+      const packageVersion = parseDocument(readFileSync("package.json", "utf8")).get("version");
+      expect(overlay.get("version"), "tauri.release.conf.json version must match package.json").toBe(packageVersion);
+    }
+    expect(overlay.get("productName") ?? base.get("productName")).toBe("Ultra RSS Reader");
+    expect(overlay.getIn(["bundle", "active"]) ?? base.getIn(["bundle", "active"])).toBe(true);
+    expect(overlay.getIn(["bundle", "targets"]) ?? base.getIn(["bundle", "targets"])).toBe("all");
+    expect(overlay.getIn(["bundle", "createUpdaterArtifacts"])).toBe(true);
+    const wixLanguagePath = ["bundle", "windows", "wix", "language"];
+    expect(overlay.getIn(wixLanguagePath) ?? base.getIn(wixLanguagePath) ?? "en-US").toBe("en-US");
+
+    const releaseSteps = workflow.getIn(["jobs", "release", "steps"]);
+    if (!isSeq(releaseSteps)) {
+      throw new Error("Release workflow is missing its release steps");
+    }
+    const steps = releaseSteps.items.filter(isMap);
+    const tauriBuild = steps.find((step) => step.get("id") === "tauri-build");
+    if (!tauriBuild) {
+      throw new Error("Release workflow is missing the tauri-build step");
+    }
+    expect(tauriBuild.get("uses")).toMatch(/^tauri-apps\/tauri-action@/);
+    expect(tauriBuild.getIn(["with", "args"])).toBe(
+      `--config src-tauri/tauri.release.conf.json \${{ matrix.args }} --ci`,
+    );
+    expect(tauriBuild.getIn(["with", "releaseAssetNamePattern"])).toBeUndefined();
+    expect(tauriBuild.getIn(["with", "uploadPlainBinary"]) ?? false).toBe(false);
+    const updaterEnabled = `\${{ matrix.updater_enabled }}`;
+    expect(tauriBuild.getIn(["with", "uploadUpdaterJson"])).toBe(updaterEnabled);
+    expect(tauriBuild.getIn(["with", "uploadUpdaterSignatures"])).toBe(updaterEnabled);
+    expect(
+      steps
+        .map((step) => step.get("run"))
+        .filter((run) => typeof run === "string")
+        .join("\n")
+        .split("\n"),
+    ).toEqual(
+      expect.arrayContaining([
+        "node ./scripts/release/artifacts.ts generate-updater-checksums",
+        "node ./scripts/release/artifacts.ts generate-dependency-provenance",
+        "node ./scripts/release/artifacts.ts generate-release-provenance",
+        "node ./scripts/release/artifacts.ts upload-updater-checksums",
+        "node ./scripts/release/artifacts.ts upload-release-provenance",
+      ]),
+    );
+
+    const coreMatrix = /^\s*matrix='([^']+)'$/m.exec(workflowSource)?.[1];
+    if (!coreMatrix) {
+      throw new Error("Release workflow is missing the core build matrix");
+    }
+    expect(JSON.parse(`${coreMatrix}]}`)).toEqual({
+      include: [
+        expect.objectContaining({
+          platform: "macos-latest",
+          args: "--target aarch64-apple-darwin",
+          updater_enabled: true,
+        }),
+        expect.objectContaining({ platform: "windows-latest", args: "", updater_enabled: true }),
+      ],
+    });
+  });
+
+  it.each(publishedCoreAssets)(
+    "generates and uploads the $runnerOs checksum and provenance names",
+    ({ runnerOs, bundleUpdater, helperAssets }) => {
+      const fake = createFakeArtifactWorkflowIO();
+      const env = { ...RELEASE_ENV, RUNNER_OS: runnerOs };
+      const bundleRoot = "src-tauri/target/release/bundle";
+      addDirectory(fake, bundleRoot, [{ isDirectory: false, name: bundleUpdater }]);
+      addFile(fake, path.join(bundleRoot, bundleUpdater), "updater asset");
+      addFile(fake, "package.json", JSON.stringify({ version: VERSION }));
+      addFile(fake, "tmp/dependency-licenses/pnpm-licenses.json", "{}");
+      addFile(fake, "tmp/dependency-licenses/cargo-licenses.json", "{}");
+      fake.gitOutputs.set("rev-parse HEAD", SOURCE_SHA);
+      fake.gitOutputs.set(`rev-parse refs/tags/${env.RELEASE_TAG}^{}`, SOURCE_SHA);
+      fake.gitOutputs.set(`log -1 --format=%s ${SOURCE_SHA}`, "release fixture (#123)");
+
+      runArtifactWorkflow("generate-updater-checksums", env, fake.io);
+      runArtifactWorkflow("generate-dependency-provenance", env, fake.io);
+      runArtifactWorkflow("generate-release-provenance", env, fake.io);
+      expect(expectProcessExit(() => runArtifactWorkflow("upload-updater-checksums", env, fake.io))).toBe(0);
+      expect(expectProcessExit(() => runArtifactWorkflow("upload-release-provenance", env, fake.io))).toBe(0);
+
+      const uploadNames = fake.uploads.flatMap(({ assets }) =>
+        assets.map((asset) => path.basename(asset).replaceAll(" ", ".")),
+      );
+      expect(uploadNames.toSorted()).toEqual(helperAssets.toSorted());
+    },
+  );
+});
 
 describe("release artifacts workflow", () => {
   it("writes the updater checksum sidecar and asset list from the bundle file", () => {
