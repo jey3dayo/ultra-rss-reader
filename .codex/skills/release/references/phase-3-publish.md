@@ -12,6 +12,24 @@ Stage only release changes and create:
 release: v{new_version}
 ```
 
+### Protect the Unpushed Tag
+
+Before creating the tag, record the current repository-local value with the release state:
+
+```bash
+git config --local --get --bool fetch.pruneTags
+```
+
+Exit status 1 with no output means the local value is unset. If it is unset or `true`, set it to `false`:
+
+```bash
+git config --local fetch.pruneTags false
+```
+
+Linked worktrees share this setting and local tags. The local value overrides a global `fetch.pruneTags=true` even when another worktree fetches with pruning enabled. During this window, use ordinary fetches without `--prune-tags`, an explicit tag refspec for pruning, or a remote or worktree override that enables tag pruning.
+
+### Create the Tag
+
 Capture the release commit hash from `HEAD`, then create an annotated tag from that exact commit:
 
 ```bash
@@ -71,6 +89,14 @@ python3 .codex/skills/release/scripts/release_checks.py verify-remote-tag v{new_
 If `refs/tags/v{new_version}` is missing after the fallback, push the tag explicitly with `git push origin v{new_version}` and verify again.
 
 For annotated tags, `refs/tags/v{new_version}` is the tag object and `refs/tags/v{new_version}^{}` is the peeled release commit. Verify both refs exist when possible, and compare the peeled `^{}` ref to the release commit hash.
+
+### Restore Tag Pruning
+
+Keep `fetch.pruneTags=false` while the tag is unpublished, including during a deferred or failed push. Once the remote tag verification succeeds, restore the repository-local setting recorded before tag creation:
+
+- Previously unset: run `git config --local --unset fetch.pruneTags`.
+- Previously `true`: run `git config --local fetch.pruneTags true`.
+- Previously `false`: leave it as is.
 
 ## Workflow Constraints
 
