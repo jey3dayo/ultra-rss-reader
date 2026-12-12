@@ -18,6 +18,7 @@ pub(super) use crate::domain::types::AccountId;
 pub(super) use crate::infra::db::connection::DbManager;
 pub(super) use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 pub(super) use crate::repository::feed::FeedRepository;
+pub(super) use crate::service::sync::failure_log::SyncTrigger;
 pub(super) use mockito::Server;
 pub(super) use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 pub(super) use std::sync::Mutex;

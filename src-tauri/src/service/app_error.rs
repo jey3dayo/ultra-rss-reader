@@ -1,6 +1,12 @@
+use std::sync::{Mutex, MutexGuard};
+
 use serde::Serialize;
 
 use crate::domain::error::{CredentialFailure, DatabaseErrorKind, DomainError};
+use crate::infra::db::connection::DbManager;
+
+pub(crate) const APP_STATE_POISONED_ERROR: &str =
+    "Application state needs recovery. Restart the application and check diagnostics if it happens again.";
 
 pub const APP_ERROR_MESSAGE_MAX_CHARS: usize = 2048;
 const APP_ERROR_FALLBACK_MESSAGE: &str = "An application error occurred";
@@ -142,6 +148,15 @@ impl std::fmt::Display for AppError {
             }
         }
     }
+}
+
+pub(crate) fn lock_db(db: &Mutex<DbManager>) -> Result<MutexGuard<'_, DbManager>, AppError> {
+    db.lock().map_err(|error| {
+        tracing::error!("Database mutex poisoned: {error}");
+        AppError::UserVisible {
+            message: APP_STATE_POISONED_ERROR.to_string(),
+        }
+    })
 }
 
 #[cfg(test)]

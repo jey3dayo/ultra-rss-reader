@@ -16,18 +16,15 @@ use crate::domain::feed::Feed;
 use crate::domain::provider::ProviderKind;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
-use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
+use crate::infra::provider::local::LocalProvider;
 use crate::repository::account::AccountRepository;
-use crate::repository::feed::FeedRepository;
+use crate::service::sync::local_feed::sync_local_account_feeds;
 
 use super::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
-use super::local_import_export::{
-    local_feed_sync_warning, local_provider, run_local_account_auto_export,
-    run_local_account_auto_import,
-};
+use super::local_import_export::{run_local_account_auto_export, run_local_account_auto_import};
 use super::progress::{SyncGuard, SyncProgressReporter};
 use super::scheduler::{clear_scheduler_sync_status, load_bulk_sync_accounts};
 use super::ProviderSyncOutcome;
@@ -96,26 +93,12 @@ pub(super) async fn sync_account_with_lease_policy(
 ) -> Result<ProviderSyncOutcome, SyncFailure> {
     match account.kind {
         ProviderKind::Local => {
-            let provider = local_provider();
+            let provider = LocalProvider::new();
             let mut warnings = Vec::new();
             if let Some(warning) = run_local_account_auto_import(db, &account.id) {
                 warnings.push(warning);
             }
-            let feeds = {
-                let db_guard = lock_db(db)?;
-                let feed_repo = SqliteFeedRepository::new(db_guard.reader());
-                feed_repo
-                    .find_by_account(&account.id)
-                    .map_err(AppError::from)?
-            };
-            for feed in &feeds {
-                if let Err(error) = sync_local_feed(db, &provider, &account.id, feed).await {
-                    if error.diagnostic_kind() == "persistence" {
-                        return Err(error.into());
-                    }
-                    warnings.push(local_feed_sync_warning(feed, &error));
-                }
-            }
+            sync_local_account_feeds(db, &provider, &account.id, &mut warnings).await?;
             if let Some(warning) = run_local_account_auto_export(db, &account.id) {
                 warnings.push(warning);
             }
@@ -253,7 +236,7 @@ pub(crate) async fn sync_feed_with_mode(
 ) -> Result<ProviderSyncOutcome, SyncFailure> {
     match account.kind {
         ProviderKind::Local => {
-            let provider = local_provider();
+            let provider = LocalProvider::new();
             sync_local_feed(db, &provider, &account.id, feed).await?;
             Ok(ProviderSyncOutcome::default())
         }

@@ -8,6 +8,7 @@ pub(super) use crate::domain::account::ConnectionVerificationStatus;
 pub(super) use crate::domain::provider::ProviderKind;
 
 pub(super) use crate::infra::db::sqlite_account::SqliteAccountRepository;
+pub(super) use crate::infra::db::sqlite_article::upsert_articles_with_conn as upsert_articles_in_current_transaction;
 
 pub(super) use crate::repository::account::AccountRepository;
 

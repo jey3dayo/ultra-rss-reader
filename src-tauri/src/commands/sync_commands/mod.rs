@@ -21,7 +21,6 @@ pub(crate) use account_sync::sync_account;
 #[cfg(test)]
 pub(crate) use account_sync::sync_feed;
 use diagnostics as failure_log;
-pub(crate) use diagnostics::*;
 
 #[cfg(not(test))]
 pub(crate) use local_feed_health::{

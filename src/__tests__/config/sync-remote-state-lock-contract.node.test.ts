@@ -55,16 +55,17 @@ const HELPER_FN_PATTERN =
   /fn apply_remote_state_with_protection\([\s\S]*?\) -> Result<\(\), AppError> \{([\s\S]*?)\n\}/;
 
 // Structural regression guard for `.claude/rules/remote-state-reconciliation.md`'s
-// enforcement list: every `lock_db(` acquisition in `commands/sync_providers/**` production
-// code must live inside a named, single-purpose function (never an unnamed inline scope in an
+// enforcement list: every `lock_db(` acquisition in the sync provider and local feed service
+// production code must live inside a named, single-purpose function (never an unnamed inline scope in an
 // async orchestrator), and each such function acquires the lock exactly once. New lock scopes
 // must be added as a new named function and registered here; that update is also the prompt to
 // re-check whether the new scope needs to re-read pending-mutation protection lists before an
 // `apply_remote_state` call, per `.claude/rules/remote-state-reconciliation.md`.
 const SYNC_PROVIDERS_REL_DIR = "commands/sync_providers";
+const LOCAL_FEED_SERVICE_REL_PATH = "service/sync/local_feed.rs";
 
 // [relative file path, function name] pairs allowed to call `lock_db(` in
-// commands/sync_providers/** production code. Keep sorted by file, then by name.
+// production code. Keep sorted by file, then by name.
 const SYNC_PROVIDERS_LOCK_DB_ALLOWLIST: ReadonlyArray<readonly [string, string]> = [
   ["commands/sync_providers/account/db.rs", "delete_pending_mutations"],
   ["commands/sync_providers/account/db.rs", "load_account_feeds"],
@@ -83,9 +84,6 @@ const SYNC_PROVIDERS_LOCK_DB_ALLOWLIST: ReadonlyArray<readonly [string, string]>
   ["commands/sync_providers/account/db.rs", "save_greader_folders_snapshot"],
   ["commands/sync_providers/account/fever.rs", "save_fever_feed_sync_states"],
   ["commands/sync_providers/account/remote_state.rs", "apply_remote_state_with_protection"],
-  ["commands/sync_providers/local.rs", "commit_local_feed_sync_result"],
-  ["commands/sync_providers/local.rs", "load_local_feed_sync_state"],
-  ["commands/sync_providers/local.rs", "persist_local_feed_fetch_failure"],
   ["commands/sync_providers/state.rs", "article_count_for_feed"],
   ["commands/sync_providers/state.rs", "load_sync_state"],
   ["commands/sync_providers/state.rs", "save_sync_state"],
@@ -98,6 +96,10 @@ const SYNC_PROVIDERS_LOCK_DB_ALLOWLIST: ReadonlyArray<readonly [string, string]>
   ["commands/sync_providers/unread/mod.rs", "fetch_local_unread_counts"],
   ["commands/sync_providers/unread/mod.rs", "reconcile_greader_unread_counts"],
   ["commands/sync_providers/unread/mod.rs", "reconcile_greader_unread_state_for_feed"],
+  [LOCAL_FEED_SERVICE_REL_PATH, "commit_local_feed_sync_result"],
+  [LOCAL_FEED_SERVICE_REL_PATH, "load_local_account_feeds"],
+  [LOCAL_FEED_SERVICE_REL_PATH, "load_local_feed_sync_state"],
+  [LOCAL_FEED_SERVICE_REL_PATH, "persist_local_feed_fetch_failure"],
 ];
 
 function sortLockDbPairs(pairs: ReadonlyArray<readonly [string, string]>): Array<readonly [string, string]> {
@@ -291,12 +293,14 @@ describe("remote-state apply lock contract", () => {
     );
   });
 
-  it("limits sync_providers lock_db( acquisitions to named, single-lock functions on the pinned allowlist", () => {
+  it("limits sync provider and local feed lock_db( acquisitions to named, single-lock functions on the pinned allowlist", () => {
     const syncProvidersDir = join(srcTauriSrcRoot, SYNC_PROVIDERS_REL_DIR);
-    const files = collectRustFiles(syncProvidersDir).filter((file) => {
-      const relPath = relative(srcTauriSrcRoot, file).split("\\").join("/");
-      return !relPath.includes("/tests/") && !relPath.endsWith("/tests.rs");
-    });
+    const files = [...collectRustFiles(syncProvidersDir), join(srcTauriSrcRoot, LOCAL_FEED_SERVICE_REL_PATH)].filter(
+      (file) => {
+        const relPath = relative(srcTauriSrcRoot, file).split("\\").join("/");
+        return !relPath.includes("/tests/") && !relPath.endsWith("/tests.rs");
+      },
+    );
 
     const found: Array<[string, string]> = [];
     for (const file of files) {
