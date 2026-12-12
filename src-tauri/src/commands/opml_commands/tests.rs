@@ -8,6 +8,8 @@ use std::time::Instant;
 use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
 use crate::infra::db::connection::DbManager;
 
+mod url_identity;
+
 fn test_db() -> DbManager {
     DbManager::new_in_memory().unwrap()
 }

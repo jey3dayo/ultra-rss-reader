@@ -9,6 +9,63 @@ const LEGACY_URLS: [&str; 4] = [
     "https://example.com/feed.xml#old",
 ];
 
+const RAW_URL_PAIRS: [(&str, &str); 3] = [
+    ("https://example.com/feed/%2e", "https://example.com/feed/"),
+    ("https://example.com", "https://example.com/"),
+    (
+        "https://example.com/feed?q='",
+        "https://example.com/feed?q=%27",
+    ),
+];
+
+#[test]
+fn feed_url_identity_preserves_raw_path_and_query() {
+    let urls = RAW_URL_PAIRS
+        .into_iter()
+        .flat_map(|(left, right)| [left, right]);
+    assert_eq!(
+        urls.clone().map(feed_url_identity).collect::<Vec<_>>(),
+        urls.map(|url| Some(url.to_string())).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn updating_feed_url_preserves_raw_path_and_query_without_conflicts() {
+    let updates = RAW_URL_PAIRS
+        .into_iter()
+        .flat_map(|(left, right)| [(left, right), (right, left)]);
+    let outcomes = updates
+        .clone()
+        .map(|(existing, replacement)| {
+            let db = test_db();
+            let account_id = insert_test_account(&db, "Primary");
+            let existing_id = insert_test_feed_with_url(&db, &account_id, existing);
+            let edited_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old");
+            let db = Mutex::new(db);
+
+            let result = update_feed_url_with_boundary(
+                &db,
+                &AtomicBool::new(false),
+                edited_id.0.clone(),
+                replacement.to_string(),
+            );
+            let db = db.lock().unwrap();
+            let repo = SqliteFeedRepository::new(db.reader());
+            let existing_url = repo.find_by_id(&existing_id).unwrap().unwrap().url;
+            let edited_url = repo.find_by_id(&edited_id).unwrap().unwrap().url;
+            (
+                result.map_err(|error| error.to_string()),
+                existing_url,
+                edited_url,
+            )
+        })
+        .collect::<Vec<_>>();
+    let expected = updates
+        .map(|(existing, replacement)| (Ok(()), existing.to_string(), replacement.to_string()))
+        .collect::<Vec<_>>();
+    assert_eq!(outcomes, expected);
+}
+
 #[test]
 fn subscription_add_checks_urls_within_one_account() {
     let db = test_db();
@@ -124,6 +181,10 @@ fn feed_url_identity_normalizes_http_url_spellings() {
         (
             "https://user:dummy@EXAMPLE.COM:443/feed#x",
             "https://user:dummy@example.com/feed",
+        ),
+        (
+            "https://user:dummy:pass@EXAMPLE.COM:08443/feed#x",
+            "https://user:dummy:pass@example.com:08443/feed",
         ),
     ] {
         assert_eq!(feed_url_identity(url).as_deref(), Some(expected), "{url}");

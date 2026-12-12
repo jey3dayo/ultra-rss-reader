@@ -3,12 +3,26 @@ use serde::{Deserialize, Serialize};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
 pub(crate) fn feed_url_identity(raw_url: &str) -> Option<String> {
-    let mut url = reqwest::Url::parse(raw_url).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
+    let url = reqwest::Url::parse(raw_url).ok()?;
+    let scheme = url.scheme();
+    if !matches!(scheme, "http" | "https") {
         return None;
     }
-    url.set_fragment(None);
-    Some(url.into())
+
+    let (_, after_scheme) = raw_url.split_once(':')?;
+    let after_scheme = after_scheme.trim_start_matches(['/', '\\', '\t', '\n', '\r']);
+    let authority_end = after_scheme
+        .find(['/', '\\', '?', '#'])
+        .unwrap_or(after_scheme.len());
+    let (authority, suffix) = after_scheme.split_at(authority_end);
+    let userinfo = authority.rfind('@').map_or("", |end| &authority[..=end]);
+    let host = url.host_str()?;
+    let port = url
+        .port()
+        .and_then(|_| authority.rfind(':'))
+        .map_or("", |start| &authority[start..]);
+    let path_and_query = suffix.split('#').next()?;
+    Some(format!("{scheme}://{userinfo}{host}{port}{path_and_query}"))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

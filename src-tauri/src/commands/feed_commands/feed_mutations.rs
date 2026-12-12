@@ -259,17 +259,18 @@ pub(crate) fn update_feed_url_with_boundary(
             message: "Feed URL can only be changed for local feeds".into(),
         });
     }
-    let url = normalize_feed_url_input(&url)?;
+    let url = validate_feed_url_input(&url)?;
     let db = lock_db(db)?;
-    update_feed_url_in_db(&db, &feed, &url)
+    update_feed_url_in_db(&db, &feed, url)
 }
 
-fn normalize_feed_url_input(url: &str) -> Result<String, AppError> {
-    let parsed = reqwest::Url::parse(url.trim()).map_err(|_| AppError::UserVisible {
+fn validate_feed_url_input(url: &str) -> Result<&str, AppError> {
+    let url = url.trim();
+    let parsed = reqwest::Url::parse(url).map_err(|_| AppError::UserVisible {
         message: "Feed URL must be a valid URL".into(),
     })?;
     validate_user_provided_feed_url(&parsed)?;
-    Ok(parsed.to_string())
+    Ok(url)
 }
 
 pub(crate) fn update_feed_url_in_db(
