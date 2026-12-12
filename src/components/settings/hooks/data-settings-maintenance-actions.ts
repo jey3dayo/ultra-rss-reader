@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import type { RefObject } from "react";
 import { backupDatabase, openLogDir, vacuumDatabase } from "@/api/tauri-commands";
+import i18n from "@/lib/i18n";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import type { DataSettingsActionContext } from "./data-settings-action-context";
 import { getErrorMessage, getUserFacingAppErrorMessage } from "./data-settings-messages";
@@ -137,7 +138,11 @@ export function createBackupDatabaseHandler({
             recoverySurface,
           });
           console.error("Database backup failed:", error);
-          reportActionFailure("backup", t("data.backup_failed", { message: getUserFacingAppErrorMessage(error) }));
+          const message =
+            recoverySurface?.mode === "retry_when_idle"
+              ? i18n.t("errors.database_locked")
+              : getUserFacingAppErrorMessage(error);
+          reportActionFailure("backup", t("data.backup_failed", { message }));
         }),
       );
     } catch (error) {

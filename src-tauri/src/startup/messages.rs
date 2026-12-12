@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::redaction::{redact_sensitive_panic_text, redacted_path_label};
-use crate::domain::error::DomainError;
+use crate::domain::error::{DatabaseErrorKind, DomainError};
 
 #[cfg(any(test, debug_assertions))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +43,16 @@ pub(crate) fn database_init_error_message(
         .map(|p| p.join("backups"))
         .unwrap_or_default();
     match error {
+        DomainError::DatabaseMigration {
+            kind: DatabaseErrorKind::Locked,
+            ..
+        } => format!(
+            "Failed to initialize database: {redacted_error}\n\
+             Database file: {}\n\
+             Wait for other apps or processes to finish using the database, then restart the application.\n\
+             If the error persists, contact support with this startup error text.",
+            redacted_path_label(db_path)
+        ),
         DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => format!(
             "Failed to initialize database: {redacted_error}\n\
              Database file: {}\n\

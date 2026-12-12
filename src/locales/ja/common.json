@@ -19,6 +19,7 @@
   "preference_save_retry": "再試行",
   "connection_testing": "接続を確認中…",
   "errors": {
+    "database_locked": "データベースが使えるようになるまで待ってから、もう一度お試しください。",
     "database_maintenance_busy": "同期中はデータベースのメンテナンスを実行できません。同期が完了してから再試行してください。",
     "api_html_auth": "認証エラー: サーバーから想定外の応答が返されました。サーバーURLとアクセス認証の設定を確認してください。",
     "unsupported_http_url": "http:// または https:// の URL のみ使用できます",
