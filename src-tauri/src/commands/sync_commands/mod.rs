@@ -8,13 +8,13 @@ mod progress;
 mod remote_feed_health;
 mod scheduler;
 
-pub(crate) use finish_plan::{plan_finish, FinishInput, SyncEntry};
 pub(crate) use progress::{
     emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
     SYNC_WARNING_EVENT,
 };
 
 pub(crate) use super::sync_providers::ProviderSyncOutcome;
+pub use crate::service::sync::purge_old_articles;
 pub use account_sync::run_full_sync;
 pub(crate) use account_sync::sync_account;
 #[cfg(test)]
@@ -89,8 +89,7 @@ use scheduler::{
     startup_remote_state_repair_succeeded,
 };
 pub use scheduler::{
-    purge_old_articles, run_automatic_sync, trigger_automatic_sync, trigger_startup_sync,
-    trigger_wake_sync,
+    run_automatic_sync, trigger_automatic_sync, trigger_startup_sync, trigger_wake_sync,
 };
 #[cfg(test)]
 mod tests;
