@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::error::DatabaseErrorKind;
 
 #[test]
 fn migration_error_message_does_not_suggest_deleting_restored_database() {
@@ -28,6 +29,43 @@ fn migration_error_message_includes_restore_steps() {
         message.contains("restore the newest backup"),
         "migration recovery message should explain how to restore manually: {message}"
     );
+}
+
+#[test]
+fn startup_database_migration_lock_guides_restart_without_restore() {
+    let message = database_init_startup_error_message(
+        &DomainError::DatabaseMigration {
+            kind: DatabaseErrorKind::Locked,
+            message: "Failed to checkpoint WAL: database is busy".to_string(),
+        },
+        Path::new("/Users/example/app/ultra-rss-reader.db"),
+    );
+
+    assert!(!message.contains("restore"), "{message}");
+    assert!(!message.contains("Backup directory"), "{message}");
+    assert!(message.contains("other apps or processes"), "{message}");
+    assert!(message.contains("restart the application"), "{message}");
+    assert!(message.contains("[redacted parent]/ultra-rss-reader.db"));
+    assert!(!message.contains("/Users/example"));
+}
+
+#[test]
+fn startup_database_migration_errors_keep_restore_guidance_for_other_kinds() {
+    for kind in [
+        DatabaseErrorKind::Corrupt,
+        DatabaseErrorKind::PermissionDenied,
+        DatabaseErrorKind::DiskFull,
+    ] {
+        let message = database_init_startup_error_message(
+            &DomainError::DatabaseMigration {
+                kind,
+                message: "migration failed".to_string(),
+            },
+            Path::new("/tmp/ultra-rss-reader.db"),
+        );
+
+        assert!(message.contains("restore the newest backup"), "{message}");
+    }
 }
 
 #[test]

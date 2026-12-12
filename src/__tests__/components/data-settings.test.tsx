@@ -160,6 +160,24 @@ describe("DataSettings failures", () => {
     });
   });
 
+  it("asks the user to retry a locked backup after the database is available", async () => {
+    const user = userEvent.setup();
+    commands.backupDatabase.mockResolvedValueOnce(
+      Result.fail({
+        type: "UserVisible",
+        kind: "database_locked",
+        message: "Failed to checkpoint WAL: database is busy",
+      }),
+    );
+    await renderDataSettings();
+
+    await user.click(screen.getByRole("button", { name: "Back up now" }));
+
+    const alert = await within(getSection("Backup and restore")).findByRole("alert");
+    expect(alert).toHaveTextContent("Wait for the database to become available, then try again.");
+    expect(alert).not.toHaveTextContent("Failed to checkpoint WAL");
+  });
+
   it("keeps an open-log-folder failure in the logs section, not only in the toast", async () => {
     const user = userEvent.setup();
     commands.openLogDir.mockResolvedValueOnce(userVisibleFailure("Check OS permissions and try again."));
