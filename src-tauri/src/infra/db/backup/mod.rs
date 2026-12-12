@@ -116,16 +116,17 @@ fn backup_checksum(path: &Path) -> DomainResult<String> {
 
 fn checkpoint_wal(db_path: &Path) -> DomainResult<()> {
     let conn = Connection::open(db_path)?;
-    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
-        .map_err(|e| {
-            DomainError::database_migration_sqlite(
-                format!(
-                    "Failed to checkpoint WAL for {}",
-                    redacted_path_label(db_path)
-                ),
-                e,
-            )
-        })?;
+    let path = redacted_path_label(db_path);
+    let context = format!("Failed to checkpoint WAL for {path}");
+    let busy: bool = conn
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))
+        .map_err(|error| DomainError::database_migration_sqlite(&context, error))?;
+    if busy {
+        return Err(DomainError::DatabaseMigration {
+            kind: DatabaseErrorKind::Locked,
+            message: format!("{context}: database is busy"),
+        });
+    }
     Ok(())
 }
 
