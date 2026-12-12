@@ -24,6 +24,7 @@ use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateSco
 
 use crate::service::sync::finish_plan::{plan_finish, FinishInput, SyncEntry};
 use crate::service::sync::purge_old_articles;
+use crate::service::sync_scheduler::WakeSyncError;
 
 use super::account_sync::{
     run_full_sync_with_progress, run_local_account_startup_import_supplement,
@@ -38,10 +39,6 @@ use super::progress::{
 
 pub(crate) const STARTUP_REMOTE_STATE_REPAIR_KEY: &str = "startup_remote_state_repair_v1";
 pub(crate) const STARTUP_REMOTE_STATE_REPAIR_VALUE: &str = "done";
-
-pub(crate) fn is_automatic_sync_enabled(automatic_sync_enabled: &AtomicBool) -> bool {
-    automatic_sync_enabled.load(Ordering::SeqCst)
-}
 
 pub(crate) fn load_bulk_sync_accounts(db: &Mutex<DbManager>) -> Result<Vec<Account>, AppError> {
     let db_guard = lock_db(db)?;
@@ -353,7 +350,7 @@ pub(crate) async fn run_automatic_sync_with_progress(
     automatic_sync_enabled: &AtomicBool,
     reporter: Option<SyncProgressReporter>,
 ) -> Result<SyncResult, AppError> {
-    if !is_automatic_sync_enabled(automatic_sync_enabled) {
+    if !automatic_sync_enabled.load(Ordering::SeqCst) {
         tracing::info!("Automatic sync is disabled until the first manual sync completes");
         return Ok(SyncResult {
             synced: false,
@@ -370,12 +367,12 @@ pub(crate) async fn run_automatic_sync_with_progress(
 pub(crate) async fn run_automatic_sync_for_accounts_with_progress(
     db: &Mutex<DbManager>,
     syncing: &AtomicBool,
-    automatic_sync_enabled: &AtomicBool,
+    automatic_sync_enabled: bool,
     accounts: Vec<Account>,
     reporter: Option<SyncProgressReporter>,
     finish: impl FnOnce(&SyncResult),
 ) -> Result<SyncResult, AppError> {
-    if !is_automatic_sync_enabled(automatic_sync_enabled) {
+    if !automatic_sync_enabled {
         tracing::info!("Automatic sync is disabled until the first manual sync completes");
         return Ok(SyncResult {
             synced: false,
@@ -412,7 +409,7 @@ pub async fn trigger_automatic_sync(
     run_automatic_sync_for_accounts_with_progress(
         &state.db,
         &state.syncing,
-        &state.scheduler.automatic_sync_enabled,
+        state.scheduler.is_automatic_sync_enabled(),
         accounts,
         Some(reporter),
         |result| {
@@ -439,5 +436,21 @@ pub async fn trigger_wake_sync(
     app_handle: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<WakeSyncAccountResult>, AppError> {
-    crate::service::sync_scheduler::run_wake_sync(&app_handle, &state.scheduler).await
+    crate::service::sync_scheduler::run_wake_sync(&app_handle, &state.scheduler)
+        .await
+        .map_err(AppError::from)
+}
+
+impl From<WakeSyncError> for AppError {
+    fn from(error: WakeSyncError) -> Self {
+        match error {
+            WakeSyncError::SlotTimedOut => Self::Retryable {
+                message: "Wake sync timed out waiting for the current sync to finish".to_string(),
+            },
+            WakeSyncError::Shutdown => Self::UserVisible {
+                message: "Wake sync interrupted by app shutdown".to_string(),
+            },
+            WakeSyncError::Domain(error) => Self::from(error),
+        }
+    }
 }

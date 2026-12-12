@@ -12,7 +12,7 @@ const WAKE_SYNC_SLOT_TIMEOUT: Duration = Duration::from_secs(120);
 pub(crate) async fn run_wake_sync(
     app_handle: &AppHandle,
     state: &SchedulerState,
-) -> Result<Vec<WakeSyncAccountResult>, AppError> {
+) -> Result<Vec<WakeSyncAccountResult>, WakeSyncError> {
     let db = &state.db;
     run_wake_sync_with(state, Some(app_handle), |account| async move {
         sync_account(db, &account).await
@@ -24,7 +24,7 @@ pub(super) async fn run_wake_sync_with<F>(
     state: &SchedulerState,
     app_handle: Option<&AppHandle>,
     sync: impl FnMut(Account) -> F + Send,
-) -> Result<Vec<WakeSyncAccountResult>, AppError>
+) -> Result<Vec<WakeSyncAccountResult>, WakeSyncError>
 where
     F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
 {
@@ -125,7 +125,7 @@ async fn run_wake_accounts<F>(
     account_ids: Vec<AccountId>,
     reporter: Option<&SyncProgressReporter>,
     mut sync: impl FnMut(Account) -> F + Send,
-) -> Result<WakeSyncBatch, AppError>
+) -> Result<WakeSyncBatch, WakeSyncError>
 where
     F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
 {

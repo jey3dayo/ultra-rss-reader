@@ -44,38 +44,6 @@ pub(crate) enum ShutdownDrainAttempt {
     Poisoned(String),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MainWindowCloseDecision {
-    StartShutdownDrain,
-    BlockNativeOperationInFlight,
-    IgnoreAlreadyDraining,
-}
-
-pub(crate) fn begin_main_window_shutdown(
-    shutdown_draining: &AtomicBool,
-    syncing: &AtomicBool,
-    update_download_in_flight: bool,
-) -> MainWindowCloseDecision {
-    if shutdown_draining.load(Ordering::SeqCst) {
-        return MainWindowCloseDecision::IgnoreAlreadyDraining;
-    }
-    if update_download_in_flight
-        || syncing
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-    {
-        return MainWindowCloseDecision::BlockNativeOperationInFlight;
-    }
-
-    let was_draining = shutdown_draining.swap(true, Ordering::SeqCst);
-    syncing.store(false, Ordering::SeqCst);
-    if was_draining {
-        MainWindowCloseDecision::IgnoreAlreadyDraining
-    } else {
-        MainWindowCloseDecision::StartShutdownDrain
-    }
-}
-
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SecondLaunchDecision {

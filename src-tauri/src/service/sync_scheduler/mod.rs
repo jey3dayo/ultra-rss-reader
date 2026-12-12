@@ -37,6 +37,7 @@ mod outcomes;
 mod scheduling;
 mod wake;
 
+pub(crate) use scheduling::WakeSyncError;
 pub(crate) use wake::run_wake_sync;
 
 pub(crate) use backoff::waiting_for_credential_access;
@@ -108,7 +109,7 @@ pub(crate) fn start_sync_scheduler(app_handle: AppHandle, state: Arc<SchedulerSt
                 () = wait_for_automatic_sync_enabled(
                     &state.automatic_sync_enabled,
                     &state.automatic_sync_notify,
-                ), if !state.automatic_sync_enabled.load(Ordering::SeqCst) => continue,
+                ), if !state.is_automatic_sync_enabled() => continue,
                 () = shutdown.wait() => {
                     tracing::info!("Background sync scheduler stopped");
                     return;
@@ -130,10 +131,17 @@ pub(crate) fn start_sync_scheduler(app_handle: AppHandle, state: Arc<SchedulerSt
 pub(crate) struct SchedulerState {
     db: Arc<Mutex<DbManager>>,
     syncing: Arc<AtomicBool>,
-    pub(crate) shutdown_draining: AtomicBool,
-    pub(crate) automatic_sync_enabled: AtomicBool,
+    shutdown_draining: AtomicBool,
+    automatic_sync_enabled: AtomicBool,
     automatic_sync_notify: Notify,
     sync_schedules: tokio::sync::Mutex<ScheduleBook>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MainWindowCloseDecision {
+    StartShutdownDrain,
+    BlockNativeOperationInFlight,
+    IgnoreAlreadyDraining,
 }
 
 impl SchedulerState {
@@ -150,6 +158,33 @@ impl SchedulerState {
 
     pub(crate) fn enable_automatic_sync(&self) {
         enable_automatic_sync(&self.automatic_sync_enabled, &self.automatic_sync_notify);
+    }
+
+    pub(crate) fn is_automatic_sync_enabled(&self) -> bool {
+        self.automatic_sync_enabled.load(Ordering::SeqCst)
+    }
+
+    pub(crate) fn begin_shutdown_drain(
+        &self,
+        update_download_in_flight: bool,
+    ) -> MainWindowCloseDecision {
+        if self.shutdown_draining.load(Ordering::SeqCst) {
+            return MainWindowCloseDecision::IgnoreAlreadyDraining;
+        }
+        if update_download_in_flight {
+            return MainWindowCloseDecision::BlockNativeOperationInFlight;
+        }
+        let Some(guard) = acquire_scheduler_sync_guard(&self.syncing) else {
+            return MainWindowCloseDecision::BlockNativeOperationInFlight;
+        };
+
+        let was_draining = self.shutdown_draining.swap(true, Ordering::SeqCst);
+        drop(guard);
+        if was_draining {
+            MainWindowCloseDecision::IgnoreAlreadyDraining
+        } else {
+            MainWindowCloseDecision::StartShutdownDrain
+        }
     }
 }
 
@@ -188,7 +223,7 @@ async fn run_scheduler_tick_with<F>(
         return;
     };
 
-    let automatic = state.automatic_sync_enabled.load(Ordering::SeqCst);
+    let automatic = state.is_automatic_sync_enabled();
     let accounts = match scheduler_tick_accounts(&state.db, &mut schedules, automatic, now) {
         Ok(accounts) => accounts,
         Err(error) => {

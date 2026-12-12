@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::commands::dto::AppError;
 use crate::domain::account::Account;
+use crate::domain::error::DomainError;
 use crate::domain::types::AccountId;
 
 use super::DEFAULT_SYNC_INTERVAL_SECS;
@@ -21,6 +21,19 @@ pub(super) struct ScheduleBook {
 }
 
 pub(super) struct SchedulerSyncGuard<'a>(&'a AtomicBool);
+
+#[derive(Debug)]
+pub(crate) enum WakeSyncError {
+    SlotTimedOut,
+    Shutdown,
+    Domain(DomainError),
+}
+
+impl From<DomainError> for WakeSyncError {
+    fn from(error: DomainError) -> Self {
+        Self::Domain(error)
+    }
+}
 
 impl Drop for SchedulerSyncGuard<'_> {
     fn drop(&mut self) {
@@ -48,7 +61,7 @@ pub(super) async fn wait_for_scheduler_sync_guard<'a>(
     syncing: &'a AtomicBool,
     shutdown_draining: &AtomicBool,
     timeout: Duration,
-) -> Result<SchedulerSyncGuard<'a>, AppError> {
+) -> Result<SchedulerSyncGuard<'a>, WakeSyncError> {
     let deadline = tokio::time::Instant::now() + timeout;
     wait_for_scheduler_sync_guard_until(
         syncing,
@@ -64,7 +77,7 @@ pub(super) async fn wait_for_scheduler_sync_guard_until<'a>(
     shutdown_draining: &AtomicBool,
     deadline: tokio::time::Instant,
     clock: impl Fn() -> tokio::time::Instant,
-) -> Result<SchedulerSyncGuard<'a>, AppError> {
+) -> Result<SchedulerSyncGuard<'a>, WakeSyncError> {
     loop {
         check_wake_sync_shutdown(shutdown_draining)?;
         let now = clock();
@@ -80,16 +93,14 @@ pub(super) async fn wait_for_scheduler_sync_guard_until<'a>(
         }
         tokio::time::sleep_until((now + Duration::from_millis(100)).min(deadline)).await;
     }
-    Err(AppError::Retryable {
-        message: "Wake sync timed out waiting for the current sync to finish".to_string(),
-    })
+    Err(WakeSyncError::SlotTimedOut)
 }
 
-pub(super) fn check_wake_sync_shutdown(shutdown_draining: &AtomicBool) -> Result<(), AppError> {
+pub(super) fn check_wake_sync_shutdown(
+    shutdown_draining: &AtomicBool,
+) -> Result<(), WakeSyncError> {
     if shutdown_draining.load(Ordering::SeqCst) {
-        Err(AppError::UserVisible {
-            message: "Wake sync interrupted by app shutdown".to_string(),
-        })
+        Err(WakeSyncError::Shutdown)
     } else {
         Ok(())
     }
