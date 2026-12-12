@@ -721,7 +721,7 @@ describe("SettingsModal", () => {
     if (kind === "FreshRss") {
       await user.type(await screen.findByLabelText("Server URL"), "https://freshrss.example.com");
       await user.type(screen.getByLabelText("Username"), "alice");
-      await user.type(screen.getByLabelText("Password"), "secret");
+      await user.type(screen.getByLabelText("API password"), "secret");
     } else {
       await user.type(await screen.findByLabelText("Name"), account.name);
     }
