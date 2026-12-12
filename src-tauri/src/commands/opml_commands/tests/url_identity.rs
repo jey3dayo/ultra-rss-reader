@@ -1,31 +1,33 @@
 use super::*;
 
 #[test]
-fn import_preserves_raw_path_and_query_in_one_opml() {
+fn import_serializes_feed_urls_and_keeps_distinct_subscriptions() {
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
-    let urls = [
-        "https://example.com/feed/%2e",
-        "https://example.com/feed/",
-        "https://example.com",
-        "https://example.com/",
-        "https://example.com/feed?q='",
-        "https://example.com/feed?q=%27",
-    ];
-    let parsed = urls.map(|url| OpmlFeed {
-        title: "Feed".to_string(),
-        xml_url: url.to_string(),
-        html_url: None,
-        folder: None,
-    });
+    let opml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <body>
+    <outline text="First" type="rss" xmlUrl="HTTPS://8.8.8.8:443/%7Efeed/%2e?b=2&amp;a=1&amp;q='#first"/>
+    <outline text="Duplicate" type="rss" xmlUrl="https://8.8.8.8/%7Efeed/?b=2&amp;a=1&amp;q=%27#second"/>
+    <outline text="No slash" type="rss" xmlUrl="https://8.8.8.8/%7Efeed?b=2&amp;a=1&amp;q=%27"/>
+    <outline text="Reordered query" type="rss" xmlUrl="https://8.8.8.8/%7Efeed/?a=1&amp;b=2&amp;q=%27"/>
+    <outline text="Unescaped path" type="rss" xmlUrl="https://8.8.8.8/~feed/?b=2&amp;a=1&amp;q=%27"/>
+  </body>
+</opml>"#;
 
-    let imported = import_opml_in_db(&db, &parsed, account_id.0).unwrap();
+    let db = Mutex::new(db);
+    let imported = import_opml_inner(&db, &AtomicBool::new(false), opml, account_id.0).unwrap();
 
     assert_eq!(
         imported
             .iter()
-            .map(|feed| feed.url.as_str())
+            .map(|feed| (feed.title.as_str(), feed.url.as_str()))
             .collect::<Vec<_>>(),
-        urls
+        [
+            ("First", "https://8.8.8.8/%7Efeed/?b=2&a=1&q=%27#first"),
+            ("No slash", "https://8.8.8.8/%7Efeed?b=2&a=1&q=%27"),
+            ("Reordered query", "https://8.8.8.8/%7Efeed/?a=1&b=2&q=%27"),
+            ("Unescaped path", "https://8.8.8.8/~feed/?b=2&a=1&q=%27"),
+        ]
     );
 }

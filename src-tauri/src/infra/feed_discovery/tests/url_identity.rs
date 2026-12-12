@@ -1,58 +1,28 @@
 use super::*;
 
 #[test]
-fn test_extract_feed_links_preserves_raw_url_identity_after_resolution() {
+fn test_extract_feed_links_resolves_and_dedupes_with_the_url_parser() {
     let html = r#"
-        <base href="../root/">
-        <link rel="alternate" type="application/rss+xml" href="/feed/%2e#one">
-        <link rel="alternate" type="application/rss+xml" href="/feed/#two">
-        <link rel="alternate" type="application/rss+xml" href="https://example.com">
-        <link rel="alternate" type="application/rss+xml" href="//example.com/">
-        <link rel="alternate" type="application/rss+xml" href="./feed?q='">
+        <base href="../root/%2e%2e/nested/page.html">
+        <link rel="alternate" type="application/rss+xml" title="First" href="./feed/%2e?q='#one">
+        <link rel="alternate" type="application/rss+xml" title="Duplicate" href="./feed/?q=%27#two">
         <link rel="alternate" type="application/rss+xml" href="./feed?q=%27">
-        <link rel="alternate" type="application/rss+xml" href="https://EXAMPLE.COM:443/root/feed?q='#one">
     "#;
-    let feeds = extract_feed_links(html, "https://example.com/page/index.html");
+    let feeds = extract_feed_links(html, "https://example.com/site/path/index.html");
     assert_eq!(
         feeds
             .iter()
-            .map(|feed| feed.url.as_str())
+            .map(|feed| (feed.url.as_str(), feed.title.as_str()))
             .collect::<Vec<_>>(),
         [
-            "https://example.com/feed/%2e#one",
-            "https://example.com/feed/#two",
-            "https://example.com",
-            "https://example.com/",
-            "https://example.com/root/feed?q='",
-            "https://example.com/root/feed?q=%27",
-        ]
-    );
-}
-
-#[test]
-fn test_extract_feed_links_keeps_the_base_path_for_query_and_fragment_references() {
-    let html = r##"
-        <base href="/root/%2e?old='">
-        <link rel="alternate" type="application/rss+xml" href="#first">
-        <link rel="alternate" type="application/rss+xml" href="?new=%27">
-        <link rel="alternate" type="application/rss+xml" href="./feed.xml">
-    "##;
-    let feeds = extract_feed_links(html, "https://example.com/page/index.html");
-    assert_eq!(
-        feeds
-            .iter()
-            .map(|feed| feed.url.as_str())
-            .collect::<Vec<_>>(),
-        [
-            "https://example.com/root/%2e?old='#first",
-            "https://example.com/root/%2e?new=%27",
-            "https://example.com/root/feed.xml",
+            ("https://example.com/site/nested/feed/?q=%27#one", "First"),
+            ("https://example.com/site/nested/feed?q=%27", ""),
         ]
     );
 }
 
 #[tokio::test]
-async fn discover_feeds_returns_the_entered_url_for_a_direct_feed() {
+async fn discover_feeds_returns_the_serialized_url_for_a_direct_feed() {
     let mut server = mockito::Server::new_async().await;
     let request = server
         .mock("GET", "/feed.xml?q=%27")
@@ -72,6 +42,6 @@ async fn discover_feeds_returns_the_entered_url_for_a_direct_feed() {
             .iter()
             .map(|feed| feed.url.as_str())
             .collect::<Vec<_>>(),
-        [url]
+        [format!("{}/feed.xml?q=%27", server.url())]
     );
 }

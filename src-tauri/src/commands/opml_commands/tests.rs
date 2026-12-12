@@ -236,15 +236,20 @@ fn import_parser_normalizes_feed_title_and_folder_like_regular_validation() {
 #[test]
 fn validate_opml_feed_url_trims_surrounding_whitespace() {
     assert_eq!(
-        super::import::validate_opml_feed_url("  https://example.com/feed.xml  ").unwrap(),
+        super::import::validate_opml_feed_url("  https://example.com/feed.xml  ")
+            .unwrap()
+            .as_str(),
         "https://example.com/feed.xml"
     );
 }
 
 #[test]
-fn validate_opml_feed_url_keeps_non_ascii_whitespace() {
+fn validate_opml_feed_url_encodes_non_ascii_whitespace() {
     let url = "https://example.com/feed\u{a0}";
-    assert_eq!(super::import::validate_opml_feed_url(url).unwrap(), url);
+    assert_eq!(
+        super::import::validate_opml_feed_url(url).unwrap().as_str(),
+        "https://example.com/feed%C2%A0"
+    );
 }
 
 #[test]
@@ -447,7 +452,7 @@ fn import_parser_allows_public_idna_and_punycode_feed_urls() {
     let feeds = parse_import_opml(idna_opml).expect("public IDNA OPML should parse");
 
     assert_eq!(feeds.len(), 1);
-    assert_eq!(feeds[0].xml_url, "https://例え.テスト/feed.xml");
+    assert_eq!(feeds[0].xml_url, "https://xn--r8jz45g.xn--zckzah/feed.xml");
     assert_eq!(
         feeds[0].html_url.as_deref(),
         Some("https://xn--r8jz45g.xn--zckzah/")

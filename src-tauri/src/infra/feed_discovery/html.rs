@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::DiscoveredFeed;
-use crate::domain::feed::{feed_url_identity, feed_url_prefix_and_suffix, preprocess_feed_url};
+use crate::domain::feed::feed_url_identity;
 use crate::domain::url_policy::{is_private_host, validate_user_provided_feed_url};
 
 /// Extract feed URLs from HTML `<link>` tags using simple string parsing.
@@ -82,7 +82,7 @@ pub(crate) fn resolve_html_base_url(html: &str, html_lower: &str, base_url: &str
     };
 
     if page_url.origin() == base_href_url.origin() {
-        resolved
+        base_href_url.to_string()
     } else {
         base_url.to_string()
     }
@@ -193,89 +193,17 @@ pub(crate) fn decode_html_attribute_value(value: &str) -> String {
 }
 
 pub(crate) fn resolve_url(base: &str, href: &str) -> String {
-    let base = preprocess_feed_url(base);
-    let href = preprocess_feed_url(href);
-    resolve_feed_reference(&base, &href).unwrap_or_else(|| href.into_owned())
-}
-
-fn resolve_feed_reference(base: &str, href: &str) -> Option<String> {
-    let parsed_base = reqwest::Url::parse(base).ok()?;
-    let resolved = parsed_base.join(href).ok()?;
-    let scheme = resolved.scheme();
-    if !matches!(scheme, "http" | "https") {
-        return Some(resolved.into());
-    }
-
-    let explicit_scheme = href
-        .split_once(':')
-        .filter(|(prefix, _)| prefix.eq_ignore_ascii_case(scheme));
-    let reference = explicit_scheme.map_or(href, |(_, rest)| rest);
-    let has_authority = reference
-        .strip_prefix(['/', '\\'])
-        .is_some_and(|rest| rest.starts_with(['/', '\\']));
-    if has_authority || (explicit_scheme.is_some() && parsed_base.scheme() != scheme) {
-        let absolute = format!("{scheme}:{reference}");
-        let (prefix, suffix) = feed_url_prefix_and_suffix(&absolute, &resolved)?;
-        return Some(prefix + suffix);
-    }
-
-    let (prefix, base_suffix) = feed_url_prefix_and_suffix(base, &parsed_base)?;
-    let (base_path, base_query_and_fragment) = split_path_and_suffix(base_suffix);
-    let (path, query_and_fragment) = split_path_and_suffix(reference);
-    if path.is_empty() {
-        let base_query = base_query_and_fragment
-            .split_once('#')
-            .map_or(base_query_and_fragment, |(query, _)| query);
-        let query = if query_and_fragment.starts_with('?') {
-            ""
-        } else {
-            base_query
-        };
-        return Some(format!("{prefix}{base_path}{query}{query_and_fragment}"));
-    }
-
-    let path = resolve_reference_path(base_path, path);
-    Some(format!("{prefix}{path}{query_and_fragment}"))
-}
-
-fn split_path_and_suffix(input: &str) -> (&str, &str) {
-    input.split_at(input.find(['?', '#']).unwrap_or(input.len()))
-}
-
-fn resolve_reference_path(base: &str, path: &str) -> String {
-    let (directory, path) = match path.strip_prefix(['/', '\\']) {
-        Some(path) => ("", path),
-        None => (
-            base.rsplit_once(['/', '\\']).map_or("", |(dir, _)| dir),
-            path,
-        ),
-    };
-    let joined = format!("{directory}/{path}");
-    let mut segments = joined.split(['/', '\\']).skip(1).peekable();
-    let mut resolved = Vec::new();
-    while let Some(segment) = segments.next() {
-        match segment {
-            "." => {}
-            ".." => {
-                resolved.pop();
-            }
-            _ => {
-                resolved.push(segment);
-                continue;
-            }
-        }
-        if segments.peek().is_none() {
-            resolved.push("");
-        }
-    }
-    format!("/{}", resolved.join("/"))
+    reqwest::Url::parse(base)
+        .and_then(|base_url| base_url.join(href))
+        .map(|url| url.to_string())
+        .unwrap_or_else(|_| href.to_string())
 }
 
 pub(crate) fn resolve_feed_candidate_url(base: &str, href: &str) -> Option<String> {
     let resolved_url = resolve_url(base, href);
     let parsed_url = reqwest::Url::parse(&resolved_url).ok()?;
     if super::validate_discovery_url(&parsed_url).is_ok() {
-        return Some(resolved_url);
+        return Some(parsed_url.to_string());
     }
     // A page the user opened on a private host may advertise its feed on that
     // same host; candidates pointing anywhere else stay rejected.
@@ -287,7 +215,7 @@ pub(crate) fn resolve_feed_candidate_url(base: &str, href: &str) -> Option<Strin
                 .is_some_and(|base_host| same_host_name(base_host, host))
         });
     if same_private_host && validate_user_provided_feed_url(&parsed_url).is_ok() {
-        return Some(resolved_url);
+        return Some(parsed_url.to_string());
     }
     None
 }

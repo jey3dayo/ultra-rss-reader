@@ -7,7 +7,7 @@ use crate::commands::sync_providers::{GReaderSession, SessionError};
 use crate::commands::AppState;
 use crate::domain::account::Account;
 use crate::domain::error::DomainError;
-use crate::domain::feed::{preprocess_feed_url, Feed};
+use crate::domain::feed::Feed;
 use crate::domain::provider::{FeedIdentifier, ProviderKind, RemoteEntry};
 use crate::domain::types::{AccountId, FeedId};
 use crate::domain::url_policy::validate_user_provided_feed_url;
@@ -259,18 +259,17 @@ pub(crate) fn update_feed_url_with_boundary(
             message: "Feed URL can only be changed for local feeds".into(),
         });
     }
-    let url = preprocess_feed_url(&url);
-    validate_feed_url_input(&url)?;
+    let url = normalize_feed_url_input(&url)?;
     let db = lock_db(db)?;
     update_feed_url_in_db(&db, &feed, &url)
 }
 
-fn validate_feed_url_input(url: &str) -> Result<(), AppError> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| AppError::UserVisible {
+fn normalize_feed_url_input(url: &str) -> Result<String, AppError> {
+    let parsed = reqwest::Url::parse(url.trim()).map_err(|_| AppError::UserVisible {
         message: "Feed URL must be a valid URL".into(),
     })?;
     validate_user_provided_feed_url(&parsed)?;
-    Ok(())
+    Ok(parsed.to_string())
 }
 
 pub(crate) fn update_feed_url_in_db(

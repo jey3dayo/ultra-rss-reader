@@ -10,7 +10,7 @@ use crate::commands::start_database_maintenance;
 use crate::commands::try_lock_db;
 use crate::commands::AppState;
 use crate::domain::error::DomainError;
-use crate::domain::feed::{feed_url_identity, preprocess_feed_url, Feed};
+use crate::domain::feed::{feed_url_identity, Feed};
 use crate::domain::folder::Folder;
 use crate::domain::types::{AccountId, FeedId, FolderId};
 use crate::infra::db::connection::DbManager;
@@ -199,11 +199,11 @@ pub(crate) fn normalize_import_opml_feeds(feeds: Vec<OpmlFeed>) -> Result<Vec<Op
         .into_iter()
         .map(|feed| {
             let title = validate_feed_title(&feed.title)?;
-            let xml_url = validate_opml_feed_url(&feed.xml_url)?;
+            let xml_url = validate_opml_feed_url(&feed.xml_url)?.into();
             let html_url = feed
                 .html_url
                 .as_deref()
-                .map(validate_opml_feed_url)
+                .map(|url| validate_opml_feed_url(url).map(|_| url.trim_ascii().to_string()))
                 .transpose()?;
             let folder = feed
                 .folder
@@ -220,9 +220,8 @@ pub(crate) fn normalize_import_opml_feeds(feeds: Vec<OpmlFeed>) -> Result<Vec<Op
         .collect()
 }
 
-pub(crate) fn validate_opml_feed_url(url: &str) -> Result<String, AppError> {
-    let url = preprocess_feed_url(url);
-    let parsed = reqwest::Url::parse(&url).map_err(|_| AppError::UserVisible {
+pub(crate) fn validate_opml_feed_url(url: &str) -> Result<reqwest::Url, AppError> {
+    let parsed = reqwest::Url::parse(url).map_err(|_| AppError::UserVisible {
         message: UNSUPPORTED_URL_VALIDATION_MESSAGE.to_string(),
     })?;
 
@@ -237,7 +236,7 @@ pub(crate) fn validate_opml_feed_url(url: &str) -> Result<String, AppError> {
         other => AppError::from(other),
     })?;
 
-    Ok(url.into_owned())
+    Ok(parsed)
 }
 
 #[cfg(test)]

@@ -1,23 +1,12 @@
 use super::fixtures::*;
 use super::*;
-use crate::commands::opml_commands::import_opml_in_db;
 use crate::domain::feed::feed_url_identity;
-use crate::infra::opml::OpmlFeed;
 
 const LEGACY_URLS: [&str; 4] = [
     "https://example.com/feed.xml",
     "https://EXAMPLE.COM/feed.xml",
     "https://example.com:443/feed.xml",
     "https://example.com/feed.xml#old",
-];
-
-const RAW_URL_PAIRS: [(&str, &str); 3] = [
-    ("https://example.com/feed/%2e", "https://example.com/feed/"),
-    ("https://example.com", "https://example.com/"),
-    (
-        "https://example.com/feed?q='",
-        "https://example.com/feed?q=%27",
-    ),
 ];
 
 #[test]
@@ -35,54 +24,7 @@ fn feed_url_identity_ignores_url_parser_whitespace() {
 }
 
 #[tokio::test]
-async fn adding_feed_preserves_raw_url_and_rejects_an_existing_raw_duplicate() {
-    let mut server = mockito::Server::new_async().await;
-    let feed_request = server
-        .mock("GET", "/feed.xml")
-        .match_query(Matcher::UrlEncoded("q".to_string(), "'".to_string()))
-        .with_status(200)
-        .with_header("content-type", "application/rss+xml")
-        .with_body(SAMPLE_RSS)
-        .expect_at_least(1)
-        .create_async()
-        .await;
-    let raw_url = format!("{}/feed.xml?q='", server.url());
-    let encoded_url = format!("{}/feed.xml?q=%27", server.url());
-    let db = test_db();
-    let account_id = insert_test_account(&db, "Primary");
-    let existing_id = insert_test_feed_with_url(&db, &account_id, &raw_url);
-    let db = Mutex::new(db);
-    let provider = LocalProvider::new();
-
-    let duplicate =
-        add_local_feed_with_provider(&db, account_id.0.clone(), raw_url.clone(), &provider)
-            .await
-            .expect_err("adding the stored raw URL should be rejected as a duplicate");
-    assert!(
-        matches!(duplicate, AppError::UserVisible { message } if message == "Feed URL is already subscribed")
-    );
-
-    let added =
-        add_local_feed_with_provider(&db, account_id.0.clone(), encoded_url.clone(), &provider)
-            .await
-            .expect("an explicitly encoded query is a distinct feed URL");
-    assert_eq!(added.url, encoded_url);
-    feed_request.assert_async().await;
-    let db = db.lock().unwrap();
-    let repo = SqliteFeedRepository::new(db.reader());
-    let mut urls = repo
-        .find_by_account(&account_id)
-        .unwrap()
-        .into_iter()
-        .map(|feed| feed.url)
-        .collect::<Vec<_>>();
-    urls.sort();
-    assert_eq!(urls, [encoded_url, raw_url.clone()]);
-    assert_eq!(repo.find_by_id(&existing_id).unwrap().unwrap().url, raw_url);
-}
-
-#[tokio::test]
-async fn subscription_add_update_and_opml_agree_on_raw_queries() {
+async fn adding_feed_serializes_urls_and_checks_equivalent_existing_feeds() {
     let mut server = mockito::Server::new_async().await;
     let request = server
         .mock("GET", "/feed.xml")
@@ -93,107 +35,87 @@ async fn subscription_add_update_and_opml_agree_on_raw_queries() {
         .expect_at_least(1)
         .create_async()
         .await;
-    let raw_url = format!("{}/feed.xml?q='", server.url());
-    let encoded_url = format!("{}/feed.xml?q=%27", server.url());
+    let entered_url = format!("{}/feed.xml?q='", server.url());
+    let serialized_url = format!("{}/feed.xml?q=%27", server.url());
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
-    let feeds = [&encoded_url, &raw_url].map(|url| OpmlFeed {
-        title: "Feed".to_string(),
-        xml_url: url.clone(),
-        html_url: None,
-        folder: None,
-    });
-    let encoded = import_opml_in_db(&db, &feeds[..1], account_id.0.clone()).unwrap();
-    assert_eq!(encoded[0].url, encoded_url);
-
+    let other_account_id = insert_test_account(&db, "Other");
+    let existing_id = insert_test_feed_with_url(&db, &account_id, &entered_url);
     let db = Mutex::new(db);
     let provider = LocalProvider::new();
-    let added = add_local_feed_with_provider(&db, account_id.0.clone(), raw_url.clone(), &provider)
-        .await
-        .expect("the raw query should coexist with the encoded query imported from OPML");
-    assert_eq!(added.url, raw_url);
 
-    let amended_url = format!("{raw_url}#edited");
-    update_feed_url_with_boundary(
-        &db,
-        &AtomicBool::new(false),
-        added.id.clone(),
-        amended_url.clone(),
-    )
-    .expect("editing the raw URL's fragment should succeed");
-    let error = update_feed_url_with_boundary(
-        &db,
-        &AtomicBool::new(false),
-        encoded[0].id.clone(),
-        raw_url.clone(),
-    )
-    .expect_err("the edited URL should still block moving another subscription to the raw URL");
+    let duplicate =
+        add_local_feed_with_provider(&db, account_id.0, serialized_url.clone(), &provider)
+            .await
+            .expect_err("the serialized URL should match the legacy spelling in the same account");
     assert!(matches!(
-        error,
+        duplicate,
         AppError::UserVisible { message } if message == "Feed URL is already subscribed"
     ));
 
+    let added =
+        add_local_feed_with_provider(&db, other_account_id.0, entered_url.clone(), &provider)
+            .await
+            .expect("the URL should be available in the other account");
+    assert_eq!(added.url, serialized_url);
+    assert_eq!(added.remote_id.as_deref(), Some(serialized_url.as_str()));
     request.assert_async().await;
-    let db = db.lock().unwrap();
-    let imported = import_opml_in_db(&db, &feeds, account_id.0.clone()).unwrap();
-    assert!(imported.is_empty());
-    let repo = SqliteFeedRepository::new(db.reader());
-    let mut urls = repo
-        .find_by_account(&account_id)
-        .unwrap()
-        .into_iter()
-        .map(|feed| feed.url)
-        .collect::<Vec<_>>();
-    urls.sort();
-    assert_eq!(urls, [encoded_url, amended_url]);
-}
 
-#[test]
-fn feed_url_identity_preserves_raw_path_and_query() {
-    let urls = RAW_URL_PAIRS
-        .into_iter()
-        .flat_map(|(left, right)| [left, right]);
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
     assert_eq!(
-        urls.clone().map(feed_url_identity).collect::<Vec<_>>(),
-        urls.map(|url| Some(url.to_string())).collect::<Vec<_>>()
+        repo.find_by_id(&existing_id).unwrap().unwrap().url,
+        entered_url
     );
 }
 
 #[test]
-fn updating_feed_url_preserves_raw_path_and_query_without_conflicts() {
-    let updates = RAW_URL_PAIRS
-        .into_iter()
-        .flat_map(|(left, right)| [(left, right), (right, left)]);
-    let outcomes = updates
-        .clone()
-        .map(|(existing, replacement)| {
-            let db = test_db();
-            let account_id = insert_test_account(&db, "Primary");
-            let existing_id = insert_test_feed_with_url(&db, &account_id, existing);
-            let edited_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old");
-            let db = Mutex::new(db);
+fn feed_url_identity_uses_the_url_parsers_canonical_spelling() {
+    for (first, second) in [
+        ("https://example.com/feed/%2e", "https://example.com/feed/"),
+        ("https://example.com", "https://example.com/"),
+        (
+            "https://example.com/feed?q='",
+            "https://example.com/feed?q=%27",
+        ),
+    ] {
+        let key = feed_url_identity(first);
+        assert!(key.is_some());
+        assert_eq!(key, feed_url_identity(second));
+    }
+}
 
-            let result = update_feed_url_with_boundary(
-                &db,
-                &AtomicBool::new(false),
-                edited_id.0.clone(),
-                replacement.to_string(),
-            );
-            let db = db.lock().unwrap();
-            let repo = SqliteFeedRepository::new(db.reader());
-            let existing_url = repo.find_by_id(&existing_id).unwrap().unwrap().url;
-            let edited_url = repo.find_by_id(&edited_id).unwrap().unwrap().url;
-            (
-                result.map_err(|error| error.to_string()),
-                existing_url,
-                edited_url,
-            )
-        })
-        .collect::<Vec<_>>();
-    let expected = updates
-        .map(|(existing, replacement)| (Ok(()), existing.to_string(), replacement.to_string()))
-        .collect::<Vec<_>>();
-    assert_eq!(outcomes, expected);
+#[test]
+fn updating_feed_url_checks_and_persists_the_serialized_url() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let entered_url = "https://example.com/feed?q='";
+    let serialized_url = "https://example.com/feed?q=%27";
+    let existing_id = insert_test_feed_with_url(&db, &account_id, entered_url);
+    let edited_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old");
+    let db = Mutex::new(db);
+    let syncing = AtomicBool::new(false);
+
+    let duplicate =
+        update_feed_url_with_boundary(&db, &syncing, edited_id.0, serialized_url.to_string())
+            .expect_err("editing another feed to the serialized URL should report a duplicate");
+    assert!(matches!(
+        duplicate,
+        AppError::UserVisible { message } if message == "Feed URL is already subscribed"
+    ));
+
+    update_feed_url_with_boundary(
+        &db,
+        &syncing,
+        existing_id.0.clone(),
+        entered_url.to_string(),
+    )
+    .expect("editing the feed itself should serialize its URL");
+    let db = db.lock().unwrap();
+    let repo = SqliteFeedRepository::new(db.reader());
+    let stored = repo.find_by_id(&existing_id).unwrap().unwrap();
+    assert_eq!(stored.url, serialized_url);
+    assert_eq!(stored.remote_id.as_deref(), Some(serialized_url));
 }
 
 #[test]
@@ -314,7 +236,7 @@ fn feed_url_identity_normalizes_http_url_spellings() {
         ),
         (
             "https://user:dummy:pass@EXAMPLE.COM:08443/feed#x",
-            "https://user:dummy:pass@example.com:08443/feed",
+            "https://user:dummy%3Apass@example.com:8443/feed",
         ),
     ] {
         assert_eq!(feed_url_identity(url).as_deref(), Some(expected), "{url}");
