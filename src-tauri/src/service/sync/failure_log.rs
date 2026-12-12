@@ -1,8 +1,12 @@
 use std::time::Duration;
 
-use crate::domain::provider::ProviderKind;
+use reqwest::Url;
+
+use crate::domain::provider::{ProviderKind, GREADER_FEED_ID_PREFIX};
+use crate::domain::url_policy::is_private_host;
 use crate::service::app_error::AppError;
 
+use super::provider_outcome::LocalFeedSyncErrorKind;
 use super::warnings::{AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,10 +182,31 @@ pub(crate) fn log_sync_panic(trigger: SyncTrigger, provider: &ProviderKind) {
     log::warn!(target: "sync", "{}", sync_failure_diagnostic(trigger, provider, "panic"));
 }
 
+/// Keep provider feed diagnostics to the host class allowed by the privacy policy.
+///
+/// The input may be a persisted feed URL or a GReader remote feed identifier
+/// (`feed/<url>`). Neither form is safe to include in a release log.
+pub(crate) fn redacted_feed_host_class(value: &str) -> &'static str {
+    let candidate = value.strip_prefix(GREADER_FEED_ID_PREFIX).unwrap_or(value);
+    let Ok(url) = Url::parse(candidate) else {
+        return "invalid";
+    };
+
+    if !matches!(url.scheme(), "http" | "https") {
+        return "invalid";
+    }
+
+    match url.host_str() {
+        Some(host) if is_private_host(host) => "private",
+        Some(_) => "public",
+        None => "invalid",
+    }
+}
+
 pub(crate) fn log_local_feed_fetch_failure(
     host_class: &str,
     error: &AppError,
-    reason: &'static str,
+    reason: LocalFeedSyncErrorKind,
     diagnostic_id: &str,
     response_header_timeout: Option<Duration>,
 ) {
@@ -197,7 +222,7 @@ pub(crate) fn log_local_feed_fetch_failure(
         ProviderKind::Local.diagnostic_label(),
         host_class,
         error.diagnostic_kind(),
-        reason,
+        reason.diagnostic_label(),
         diagnostic_id,
         timeout_detail
     );

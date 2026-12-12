@@ -1,42 +1,9 @@
 use tauri::State;
 
 use crate::commands::dto::{AppError, LocalFeedSyncStatus};
-use crate::commands::lock_db;
-use crate::commands::sync_providers::{local_feed_scope_key, local_feed_sync_status};
-use crate::commands::AppState;
-use crate::domain::provider::ProviderKind;
+use crate::commands::{lock_db, AppState};
 use crate::domain::types::AccountId;
-use crate::infra::db::sqlite_account::SqliteAccountRepository;
-use crate::infra::db::sqlite_feed::SqliteFeedRepository;
-use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
-use crate::repository::account::AccountRepository;
-use crate::repository::feed::FeedRepository;
-use crate::repository::sync_state::SyncStateRepository;
-
-fn load_local_feed_sync_statuses(
-    conn: &rusqlite::Connection,
-    account_id: &AccountId,
-) -> Result<Vec<LocalFeedSyncStatus>, AppError> {
-    let account = SqliteAccountRepository::new(conn)
-        .find_by_id(account_id)?
-        .ok_or_else(|| AppError::UserVisible {
-            message: "Account not found".to_string(),
-        })?;
-    if account.kind != ProviderKind::Local {
-        return Ok(Vec::new());
-    }
-
-    let feed_repo = SqliteFeedRepository::new(conn);
-    let sync_state_repo = SqliteSyncStateRepository::new(conn);
-    feed_repo
-        .find_by_account(account_id)?
-        .into_iter()
-        .map(|feed| {
-            let saved_state = sync_state_repo.get(account_id, local_feed_scope_key(&feed.url))?;
-            Ok(local_feed_sync_status(&feed.id, saved_state))
-        })
-        .collect()
-}
+use crate::service::sync::local_feed::load_local_feed_sync_statuses;
 
 #[tauri::command]
 pub fn get_local_feed_sync_statuses(

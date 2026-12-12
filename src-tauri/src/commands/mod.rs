@@ -26,13 +26,12 @@ use tauri::Url;
 
 use crate::browser_webview::BrowserWebviewTracker;
 use crate::infra::db::connection::DbManager;
+pub(crate) use crate::service::app_error::{lock_db, APP_STATE_POISONED_ERROR};
 use crate::service::sync_scheduler::SchedulerState;
 
 const BROWSER_URL_SCHEME_ERROR: &str = "Only http:// and https:// URLs are supported";
 const DATABASE_BUSY_ERROR: &str =
     "Database is busy. Wait for the current operation to finish and try again.";
-pub(crate) const APP_STATE_POISONED_ERROR: &str =
-    "Application state needs recovery. Restart the application and check diagnostics if it happens again.";
 pub(crate) const DATABASE_MAINTENANCE_BUSY_ERROR: &str =
     "Database maintenance is unavailable while syncing. Try again after sync completes.";
 
@@ -263,15 +262,6 @@ pub(crate) fn try_lock_db(db: &Mutex<DbManager>) -> Result<MutexGuard<'_, DbMana
             })
         }
     }
-}
-
-pub(crate) fn lock_db(db: &Mutex<DbManager>) -> Result<MutexGuard<'_, DbManager>, AppError> {
-    db.lock().map_err(|error| {
-        tracing::error!("Database mutex poisoned: {error}");
-        AppError::UserVisible {
-            message: APP_STATE_POISONED_ERROR.to_string(),
-        }
-    })
 }
 
 pub(crate) fn lock_browser_webview(

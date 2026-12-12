@@ -4,33 +4,14 @@ use std::sync::Mutex;
 use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
 use crate::commands::lock_db;
 use crate::commands::sync_providers::ProviderSyncWarning;
-use crate::domain::feed::Feed;
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
-use crate::infra::provider::local::LocalProvider;
 use crate::repository::local_account_sync_settings::LocalAccountSyncSettingsRepository;
 use crate::service::local_account_sync::{
     export_local_account_sync_folder_if_changed, import_local_account_sync_folder,
     LocalAccountSyncImportReport,
 };
-
-pub(crate) fn local_provider() -> LocalProvider {
-    LocalProvider::new()
-}
-
-pub(crate) fn local_feed_sync_warning(feed: &Feed, error: &AppError) -> ProviderSyncWarning {
-    ProviderSyncWarning {
-        kind: AccountSyncWarningKind::Generic,
-        message: format!("Local feed '{}' failed during sync: {error}", feed.title),
-        retry_at: None,
-        retry_in_seconds: None,
-        detail: AccountSyncWarningDetail::LocalFeedSyncFailed {
-            feed_title: feed.title.clone(),
-            message: error.to_string(),
-        },
-    }
-}
 
 pub(crate) fn local_account_sync_error_warning(
     operation: &str,

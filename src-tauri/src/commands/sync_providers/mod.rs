@@ -5,8 +5,6 @@ use std::sync::Mutex;
 #[cfg(any(test, not(target_os = "macos")))]
 use std::time::Duration;
 
-use reqwest::Url;
-
 use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 #[cfg(test)]
@@ -22,14 +20,12 @@ use crate::domain::feed::Feed;
 use crate::domain::folder::Folder;
 #[cfg(test)]
 use crate::domain::provider::RemoteFolder;
-use crate::domain::provider::GREADER_FEED_ID_PREFIX;
 #[cfg(test)]
 use crate::domain::provider::{RemoteSubscription, SyncCursor};
 #[cfg(test)]
 use crate::domain::types::ArticleId;
 #[cfg(test)]
 use crate::domain::types::{AccountId, FeedId, FolderId};
-use crate::domain::url_policy::is_private_host;
 #[cfg(test)]
 use crate::infra::db::connection::DbManager;
 #[cfg(test)]
@@ -76,10 +72,10 @@ pub(super) use account::{repair_greader_remote_state, sync_greader_account, sync
 mod local;
 mod session;
 
-pub(super) use local::sync_local_feed;
+pub(super) use crate::service::sync::failure_log::redacted_feed_host_class;
 #[cfg(test)]
-use local::upsert_articles_in_current_transaction;
-pub(crate) use local::{local_feed_scope_key, local_feed_sync_status};
+pub(crate) use crate::service::sync::local_feed::{local_feed_scope_key, local_feed_sync_status};
+pub(super) use local::sync_local_feed;
 pub(crate) use session::{GReaderSession, SessionError};
 
 mod state;
@@ -101,27 +97,6 @@ use subscriptions::{
 };
 #[cfg(test)]
 use unread::reconcile_greader_unread_counts;
-
-/// Keep provider feed diagnostics to the host class allowed by the privacy policy.
-///
-/// The input may be a persisted feed URL or a GReader remote feed identifier
-/// (`feed/<url>`). Neither form is safe to include in a release log.
-pub(super) fn redacted_feed_host_class(value: &str) -> &'static str {
-    let candidate = value.strip_prefix(GREADER_FEED_ID_PREFIX).unwrap_or(value);
-    let Ok(url) = Url::parse(candidate) else {
-        return "invalid";
-    };
-
-    if !matches!(url.scheme(), "http" | "https") {
-        return "invalid";
-    }
-
-    match url.host_str() {
-        Some(host) if is_private_host(host) => "private",
-        Some(_) => "public",
-        None => "invalid",
-    }
-}
 
 pub(super) async fn get_greader_password(account: &Account) -> Result<String, AppError> {
     get_greader_password_with_reader(

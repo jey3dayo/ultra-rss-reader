@@ -1,5 +1,9 @@
+use std::time::Duration;
+
 use super::*;
 use crate::infra::log_capture_test_support::{child_scenario, run_in_isolated_process};
+use crate::service::app_error::AppError;
+use crate::service::sync::provider_outcome::LocalFeedSyncErrorKind;
 use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
 
 const SENTINEL: &str = "https://secret-sentinel.invalid/acct-42";
@@ -14,7 +18,7 @@ fn sync_and_feed_failure_lines_carry_only_fixed_fields() {
         log_local_feed_fetch_failure(
             "public",
             &error,
-            crate::commands::dto::LocalFeedSyncErrorKind::Other,
+            LocalFeedSyncErrorKind::Other,
             "8cb8465f-9d0c-429e-83f8-a7d511597be6",
             None,
         );
