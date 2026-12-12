@@ -33,6 +33,11 @@ pub struct DbManager {
 }
 
 impl DbManager {
+    #[cfg(test)]
+    pub(crate) fn from_test_connections(writer: Connection, reader: Connection) -> Self {
+        Self { writer, reader }
+    }
+
     pub fn new(db_path: &Path) -> DomainResult<Self> {
         let is_fresh = !db_path.exists();
 
