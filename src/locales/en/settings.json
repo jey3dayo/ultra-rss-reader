@@ -398,7 +398,7 @@
     "deleted_resource_noop": "This account was already removed.",
     "category_local": "Local",
     "category_self_hosted": "Self-hosted",
-    "local_desc": "On this device",
+    "local_desc": "Use this device only. No sign-up required.",
     "freshrss_desc": "freshrss.org",
     "coming_soon": "Coming soon",
     "back_to_services": "Back to service selection",

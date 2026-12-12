@@ -307,6 +307,7 @@ export function useSidebarController(): SidebarControllerResult {
     });
 
   return {
+    showStartChoices: layoutMode === "mobile" && accounts?.length === 0,
     sidebarClassName: cn(
       "flex h-full flex-col border-r border-border bg-sidebar text-sidebar-foreground",
       opaqueSidebars && "bg-opacity-100",

@@ -5,12 +5,11 @@ import { useArticleViewSelection } from "@/components/reader/hooks/article/use-a
 import { useArticleViewUiState } from "@/components/reader/hooks/article/use-article-view-ui-state";
 import type { ArticleViewSummaryState } from "@/lib/articles/article-view";
 import i18n from "@/lib/i18n";
-import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
-import { ArticleEmptyStateView } from "./article-empty-state-view";
+import { ArticleEmptyStateView, FirstRunChoices } from "./article-empty-state-view";
 import { ArticlePane, ArticleToolbar } from "./article-pane-view";
 import { SelectionSummaryEmptyState } from "./article-selection-summary";
 import { ArticleEmptyStateShell, ArticleNotFoundStateView, BrowserOnlyStateView } from "./article-view-state";
@@ -56,72 +55,41 @@ function EmptyState({
   summary?: ArticleViewSummaryState;
 }) {
   const { t } = useTranslation("reader");
-  const { t: settingsT } = useTranslation("settings");
-  const settingsNamespaceReady = useI18nResourceNamespace(emptyReason === "no-accounts" ? "settings" : null);
-  const openSettingsAddAccount = useUiStore((state) => state.openSettingsAddAccount);
   const openAddFeedDialog = useUiStore((state) => state.openAddFeedDialog);
-
-  const openAddAccountSettings = () => {
-    openSettingsAddAccount();
-  };
 
   if (emptyReason === "default" && summary) {
     return <SelectionSummaryEmptyState summary={summary} />;
   }
 
-  if (emptyReason === "no-accounts" && !settingsNamespaceReady) {
-    return null;
+  const toolbar = (
+    <ArticleToolbar article={null} isBrowserOpen={false} onCloseView={() => {}} onToggleBrowserOverlay={() => {}} />
+  );
+
+  if (emptyReason === "no-accounts") {
+    return <ArticleEmptyStateShell toolbar={toolbar} body={<FirstRunChoices />} />;
   }
 
   const content: ArticleEmptyStateViewProps =
-    emptyReason === "no-accounts"
+    emptyReason === "no-feeds"
       ? {
-          eyebrow: t("empty_state_no_accounts_eyebrow"),
-          message: t("empty_state_no_accounts_title"),
-          description: t("empty_state_no_accounts_description"),
-          hints: [],
-          containerClassName: undefined,
-          cardClassName: undefined,
-          actions: [{ label: settingsT("add_account_ellipsis"), onClick: openAddAccountSettings, variant: "default" }],
+          eyebrow: t("empty_state_no_feeds_eyebrow"),
+          message: t("empty_state_no_feeds_title"),
+          description: t("empty_state_no_feeds_description"),
+          hints: [t("empty_state_no_feeds_add_hint"), t("empty_state_no_feeds_discovery_hint")],
+          actions: [{ label: t("add_feed"), onClick: openAddFeedDialog, variant: "default" }],
         }
-      : emptyReason === "no-feeds"
-        ? {
-            eyebrow: t("empty_state_no_feeds_eyebrow"),
-            message: t("empty_state_no_feeds_title"),
-            description: t("empty_state_no_feeds_description"),
-            hints: [t("empty_state_no_feeds_add_hint"), t("empty_state_no_feeds_discovery_hint")],
-            containerClassName: undefined,
-            cardClassName: undefined,
-            actions: [{ label: t("add_feed"), onClick: openAddFeedDialog, variant: "default" }],
-          }
-        : {
-            eyebrow: undefined,
-            message: t("select_article_to_read"),
-            description: t("empty_state_default_description"),
-            hints: [t("empty_state_search_hint"), t("empty_state_web_preview_hint")],
-            // Align passive cards with the adjacent search-empty surface while avoiding header overlap.
-            containerClassName: readerPassiveCardOffsetClassName,
-            cardClassName: cn(readerPassiveCardClassName, readerPassiveCardPaddingClassName),
-            actions: [],
-          };
+      : {
+          message: t("select_article_to_read"),
+          description: t("empty_state_default_description"),
+          hints: [t("empty_state_search_hint"), t("empty_state_web_preview_hint")],
+          containerClassName: readerPassiveCardOffsetClassName,
+          cardClassName: cn(readerPassiveCardClassName, readerPassiveCardPaddingClassName),
+        };
 
   return (
     <ArticleEmptyStateShell
-      toolbar={
-        <ArticleToolbar article={null} isBrowserOpen={false} onCloseView={() => {}} onToggleBrowserOverlay={() => {}} />
-      }
-      body={
-        <ArticleEmptyStateView
-          eyebrow={content.eyebrow}
-          message={content.message}
-          description={content.description}
-          hints={content.hints}
-          containerClassName={content.containerClassName}
-          cardClassName={content.cardClassName}
-          animateCardEntrance={emptyReason !== "default"}
-          actions={content.actions}
-        />
-      }
+      toolbar={toolbar}
+      body={<ArticleEmptyStateView {...content} animateCardEntrance={emptyReason === "no-feeds"} />}
     />
   );
 }

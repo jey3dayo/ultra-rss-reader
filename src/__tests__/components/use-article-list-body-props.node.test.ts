@@ -28,24 +28,22 @@ describe("buildArticleListBodyEmptyState", () => {
     },
   );
 
-  it("offers account setup before accounts exist", () => {
-    const onAddAccount = vi.fn();
+  it.each([
+    [true, "first-run"],
+    [false, "setup"],
+  ] as const)("only offers start choices when the detail pane is hidden (%s)", (showStartChoices, variant) => {
     const props = buildArticleListBodyEmptyState({
       t,
       isSearchEmptyState: false,
       setupEmptyState: "no-accounts",
       trimmedDebouncedQuery: "",
       handleCloseSearch: vi.fn(),
-      onAddAccount,
-      addAccountLabel: "Add account…",
+      showStartChoices,
     });
 
     expect(props).toEqual({
-      emptyStateVariant: "setup",
+      emptyStateVariant: variant,
       emptyMessage: t("article_list_setup_no_accounts_title"),
-      emptyDescription: t("article_list_setup_no_accounts_description"),
-      emptyActionLabel: "Add account…",
-      onEmptyAction: onAddAccount,
     });
   });
 

@@ -179,8 +179,7 @@ export const SetupEmpty: Story = {
   args: {
     groups: [],
     emptyStateVariant: "setup",
-    emptyMessage: "Add an account and your articles will appear here.",
-    emptyDescription: "The list stays empty until the initial setup is complete.",
+    emptyMessage: "New articles from sites you follow will appear here.",
   },
 };
 

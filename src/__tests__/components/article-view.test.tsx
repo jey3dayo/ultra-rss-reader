@@ -2544,22 +2544,11 @@ describe("ArticleView", () => {
   });
 
   it("renders account setup guidance when no accounts are available", async () => {
-    setupTauriMocks((cmd) => {
-      switch (cmd) {
-        case "list_accounts":
-          return [];
-        case "list_tags":
-          return [];
-        case "get_article_tags":
-          return [];
-        default:
-          return undefined;
-      }
-    });
+    setupTauriMocks((cmd) => (["list_accounts", "list_tags", "get_article_tags"].includes(cmd) ? [] : undefined));
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    const accountSetupCard = (await screen.findByText("Add your first account")).parentElement;
+    const accountSetupCard = (await screen.findByText("Choose how to get started")).parentElement;
     expect(accountSetupCard).toBeInTheDocument();
     expect(accountSetupCard).toHaveClass("motion-content-swap");
     expect(accountSetupCard).toHaveAttribute("data-motion-phase", "entering");
@@ -2567,8 +2556,12 @@ describe("ArticleView", () => {
       "--motion-content-swap-offset": "10px",
       "--motion-duration-content-swap": "260ms",
     });
-    expect(screen.getByText("Add an account first to get subscriptions and sync ready.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add account…" })).toBeInTheDocument();
+    expect(screen.getByText("Read on this device without signing up, or sync with FreshRSS.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add account…" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start on this device" }));
+    expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("Local");
+    fireEvent.click(screen.getByRole("button", { name: "Connect to FreshRSS" }));
+    expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("FreshRss");
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
   });
 
@@ -2602,7 +2595,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    const feedSetupCard = (await screen.findByText("Add your first feed")).parentElement;
+    const feedSetupCard = (await screen.findByText("Add a site to follow")).parentElement;
     expect(feedSetupCard).toBeInTheDocument();
     expect(feedSetupCard).toHaveClass("motion-content-swap");
     expect(feedSetupCard).toHaveAttribute("data-motion-phase", "entering");
@@ -2610,9 +2603,7 @@ describe("ArticleView", () => {
       "--motion-content-swap-offset": "10px",
       "--motion-duration-content-swap": "260ms",
     });
-    expect(
-      screen.getByText("Your account is ready. Add the first feed and new articles will appear in the list."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("New articles from sites you follow will appear in the list.")).toBeInTheDocument();
     expect(screen.getByText("Use the + button in the top-left to add a feed.")).toBeInTheDocument();
     expect(screen.getByText("Paste a site URL or feed URL to discover feeds automatically.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add feed" })).toBeInTheDocument();

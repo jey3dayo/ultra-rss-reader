@@ -195,6 +195,20 @@ describe("useSidebarController", () => {
     toggleAccountListMock.mockReset();
   });
 
+  it.each([
+    ["mobile", [], true],
+    ["mobile", undefined, false],
+    ["compact", [], false],
+    ["wide", [], false],
+  ] as const)(
+    "only offers first-run choices in the mobile sidebar after accounts load (%s, %j)",
+    (layoutMode, accounts, expected) => {
+      runtimeState.value = createRuntime({ layoutMode, accounts: accounts?.slice(), selectedAccountId: null });
+      const { result } = renderHook(() => useSidebarController());
+      expect(result.current.showStartChoices).toBe(expected);
+    },
+  );
+
   it.each([false, true])("applies the opaque sidebar preference when it is %s", (opaqueSidebars) => {
     runtimeState.value = createRuntime({ opaqueSidebars });
 

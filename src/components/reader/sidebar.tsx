@@ -2,9 +2,11 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSidebarController } from "@/components/reader/hooks/sidebar/use-sidebar-controller";
 import { useUiStore } from "@/stores/ui-store";
+import { FirstRunChoices } from "./article-empty-state-view";
 import { focusArticleListPane } from "./focus-article-list-pane";
 import { SidebarAccountSection } from "./sidebar-account-section";
 import { SidebarContentSections } from "./sidebar-content-sections";
+import { SidebarFooterActions } from "./sidebar-footer-actions";
 import { SidebarHeaderView } from "./sidebar-header-view";
 import { SmartViewsView } from "./smart-views-view";
 
@@ -74,6 +76,7 @@ export function Sidebar() {
   const { t } = useTranslation("reader");
   const {
     sidebarClassName,
+    showStartChoices,
     headerProps,
     accountSectionProps,
     smartViewsProps,
@@ -92,14 +95,23 @@ export function Sidebar() {
         {folderReorderKeyboard.liveRegionMessage}
       </div>
       <SidebarHeaderView {...headerProps} />
-      <SidebarAccountSection {...accountSectionProps} />
-      <SmartViewsView {...smartViewsProps} />
+      {showStartChoices ? (
+        <>
+          <FirstRunChoices />
+          <SidebarFooterActions {...contentSectionsProps.navigation} />
+        </>
+      ) : (
+        <>
+          <SidebarAccountSection {...accountSectionProps} />
+          <SmartViewsView {...smartViewsProps} />
 
-      <div className="px-4 py-2">
-        <div className="h-px bg-[var(--sidebar-divider-strong)]" />
-      </div>
+          <div className="px-4 py-2">
+            <div className="h-px bg-[var(--sidebar-divider-strong)]" />
+          </div>
 
-      <SidebarContentSections {...contentSectionsProps} />
+          <SidebarContentSections {...contentSectionsProps} />
+        </>
+      )}
     </nav>
   );
 }

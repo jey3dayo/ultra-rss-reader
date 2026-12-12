@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
-import { useTranslation } from "react-i18next";
-import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
+import { isPaneVisible } from "@/hooks/use-layout";
 import { useUiStore } from "@/stores/ui-store";
 import type { ArticleListBodyProps } from "../../article-list-body";
 
@@ -47,8 +46,7 @@ type BuildArticleListBodyEmptyStateParams = Pick<
   | "onManageSelectedFeed"
 > & {
   onAddFeed?: () => void;
-  onAddAccount?: () => void;
-  addAccountLabel?: string;
+  showStartChoices?: boolean;
 };
 
 export function buildArticleListBodyEmptyState({
@@ -59,8 +57,7 @@ export function buildArticleListBodyEmptyState({
   handleCloseSearch,
   onManageSelectedFeed = null,
   onAddFeed,
-  onAddAccount,
-  addAccountLabel,
+  showStartChoices = false,
 }: BuildArticleListBodyEmptyStateParams): ArticleListBodyEmptyStateProps {
   const kind = isSearchEmptyState ? "search" : setupEmptyState;
 
@@ -75,11 +72,8 @@ export function buildArticleListBodyEmptyState({
       };
     case "no-accounts":
       return {
-        emptyStateVariant: "setup",
+        emptyStateVariant: showStartChoices ? "first-run" : "setup",
         emptyMessage: t("article_list_setup_no_accounts_title"),
-        emptyDescription: t("article_list_setup_no_accounts_description"),
-        emptyActionLabel: addAccountLabel,
-        onEmptyAction: onAddAccount,
       };
     case "no-feeds":
       return {
@@ -136,9 +130,9 @@ export function useArticleListBodyProps({
   handleCloseSearch,
   handleMarkAllRead,
 }: UseArticleListBodyPropsParams): ArticleListBodyProps {
-  const { t: settingsT } = useTranslation("settings");
-  const settingsNamespaceReady = useI18nResourceNamespace(setupEmptyState === "no-accounts" ? "settings" : null);
-  const openSettingsAddAccount = useUiStore((state) => state.openSettingsAddAccount);
+  const showStartChoices = useUiStore(
+    ({ layoutMode, focusedPane }) => layoutMode === "compact" && !isPaneVisible(layoutMode, focusedPane, "content"),
+  );
   const openAddFeedDialog = useUiStore((state) => state.openAddFeedDialog);
   const emptyStateProps = buildArticleListBodyEmptyState({
     t,
@@ -148,8 +142,7 @@ export function useArticleListBodyProps({
     handleCloseSearch,
     onManageSelectedFeed,
     onAddFeed: openAddFeedDialog,
-    onAddAccount: () => openSettingsAddAccount(),
-    addAccountLabel: settingsNamespaceReady ? settingsT("add_account_ellipsis") : undefined,
+    showStartChoices,
   });
 
   return {

@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import type { CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
 import {
   MOTION_CONTENT_SWAP_CLASS_NAME,
   MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
@@ -7,6 +8,7 @@ import {
   MOTION_DATA_PHASE_ATTRIBUTE,
   MOTION_PHASE_ENTERING,
 } from "@/constants";
+import { useUiStore } from "@/stores/ui-store";
 import { ReaderPassiveActionButton } from "./reader-passive-action-button";
 
 type ArticleEmptyStateViewProps = {
@@ -32,6 +34,29 @@ const EMPTY_STATE_MOTION_STYLE: EmptyStateMotionStyle = {
   "--motion-content-swap-offset": MOTION_CONTENT_SWAP_SLOW_OFFSET_PX,
   "--motion-duration-content-swap": MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
 };
+
+export function FirstRunChoices({ animateCardEntrance = true }: { animateCardEntrance?: boolean }) {
+  const { t } = useTranslation("reader");
+  const openSettingsAddAccount = useUiStore((state) => state.openSettingsAddAccount);
+
+  return (
+    <ArticleEmptyStateView
+      eyebrow={t("empty_state_no_accounts_eyebrow")}
+      message={t("empty_state_no_accounts_title")}
+      description={t("empty_state_no_accounts_description")}
+      animateCardEntrance={animateCardEntrance}
+      containerClassName="min-h-0 overflow-y-auto items-center-safe"
+      actions={[
+        { label: t("empty_state_no_accounts_local"), onClick: () => openSettingsAddAccount("Local") },
+        {
+          label: t("empty_state_no_accounts_freshrss"),
+          onClick: () => openSettingsAddAccount("FreshRss"),
+          variant: "outline",
+        },
+      ]}
+    />
+  );
+}
 
 export function ArticleEmptyStateView({
   eyebrow,
