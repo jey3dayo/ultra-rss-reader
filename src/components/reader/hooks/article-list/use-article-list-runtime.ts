@@ -5,10 +5,13 @@ import {
 } from "@/components/reader/hooks/article-list/use-article-list-search";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
 import { useArticleListUiState } from "@/components/reader/hooks/article-list/use-article-list-ui-state";
+import { useAccounts } from "@/hooks/use-accounts";
 import { useCancelReaderQueriesOnAccountSwitch } from "@/hooks/use-cancel-reader-queries-on-account-switch";
+import { resolveReaderAccounts } from "@/lib/account/account-selection";
 
 export function useArticleListRuntime() {
   const uiState = useArticleListUiState();
+  const { isFirstRun } = resolveReaderAccounts(useAccounts());
   useCancelReaderQueriesOnAccountSwitch(uiState.selectedAccountId);
   const sources = useArticleListSources({
     selection: uiState.selection,
@@ -43,6 +46,7 @@ export function useArticleListRuntime() {
 
   return {
     ...uiState,
+    isFirstRun,
     source: sources,
     ...search,
   };

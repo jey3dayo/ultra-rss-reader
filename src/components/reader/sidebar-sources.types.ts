@@ -9,6 +9,8 @@ type SidebarAccountStatusLabels = Record<string, string>;
 export type SidebarAccountStatusLabelsParams = readonly SidebarAccountStatusLabelSource[] | undefined;
 
 type SidebarAccountSourceModel = {
+  isFirstRun: boolean;
+  confirmedAccounts: AccountDto[] | undefined;
   accounts: AccountDto[] | undefined;
   accountStatusLabels: SidebarAccountStatusLabels;
   selectedAccount: AccountDto | undefined;

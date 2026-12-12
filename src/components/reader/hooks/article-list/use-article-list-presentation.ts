@@ -27,25 +27,7 @@ function getArticleListSelectionMotionKey(selection: ArticleListSelection): stri
 
 export function useArticleListPresentation({
   translators: { t, tc, ts },
-  source: {
-    selection,
-    selectedAccountId,
-    accountCount,
-    feeds,
-    isLoadingArticles,
-    isArticlesError,
-    articlesError,
-    feedId,
-    filteredArticles,
-    groupedArticles,
-    groupBy,
-    feedNameMap,
-    selectedFeed,
-    effectiveViewMode,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  },
+  source,
   search: {
     showSearch,
     searchQuery,
@@ -80,17 +62,31 @@ export function useArticleListPresentation({
     selectionStyle,
   },
 }: UseArticleListPresentationParams): UseArticleListViewPropsResult {
-  const viewState = useArticleListViewState({
+  const {
     selection,
     selectedAccountId,
-    accountCount,
+    isFirstRun,
+    feeds,
+    feedId,
+    groupBy,
+    feedNameMap,
+    selectedFeed,
+    effectiveViewMode,
+  } = source;
+  const {
+    content: { filteredArticles, groupedArticles, isLoadingArticles, fetchNextPage, hasNextPage, isFetchingNextPage },
+    ...viewState
+  } = useArticleListViewState({
+    selection,
+    selectedAccountId,
+    isFirstRun,
     feedCount: feeds?.length,
     showSearch,
     trimmedDebouncedQuery,
     isSearching,
-    filteredArticleCount: filteredArticles.length,
-    isArticlesError,
-    articlesError,
+    content: source,
+    isArticlesError: source.isArticlesError,
+    articlesError: source.articlesError,
     isSearchError,
     searchError,
   });

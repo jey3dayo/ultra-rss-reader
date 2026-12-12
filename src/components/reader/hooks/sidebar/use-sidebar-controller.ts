@@ -67,6 +67,8 @@ export function useSidebarController(): SidebarControllerResult {
     preferencesLoaded,
     setPref,
     accounts,
+    isFirstRun,
+    confirmedAccounts,
     accountStatusLabels,
     selectedAccount,
     feeds,
@@ -228,7 +230,7 @@ export function useSidebarController(): SidebarControllerResult {
   });
 
   useSidebarAccountSelection({
-    accounts,
+    accounts: confirmedAccounts,
     preferencesLoaded,
     selectedAccountId,
     savedAccountId,
@@ -307,6 +309,7 @@ export function useSidebarController(): SidebarControllerResult {
     });
 
   return {
+    showStartChoices: layoutMode === "mobile" && isFirstRun,
     sidebarClassName: cn(
       "flex h-full flex-col border-r border-border bg-sidebar text-sidebar-foreground",
       opaqueSidebars && "bg-opacity-100",

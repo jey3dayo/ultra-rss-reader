@@ -1,53 +1,75 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildArticleListBodyEmptyState } from "@/components/reader/hooks/article-list/use-article-list-body-props";
+import {
+  buildArticleListBodyEmptyState,
+  selectShowListStartChoices,
+} from "@/components/reader/hooks/article-list/use-article-list-body-props";
 import i18n from "@/lib/i18n";
 
 const t = i18n.getFixedT("en", "reader");
 
 describe("buildArticleListBodyEmptyState", () => {
-  it.each(["no-accounts", "no-feeds"] as const)(
-    "uses search empty state copy and action before setup state when setup is %s",
-    (setupEmptyState) => {
-      const handleCloseSearch = vi.fn();
-
-      const props = buildArticleListBodyEmptyState({
-        t,
-        isSearchEmptyState: true,
-        setupEmptyState,
-        trimmedDebouncedQuery: "rss",
-        handleCloseSearch,
-      });
-
-      expect(props).toEqual({
-        emptyStateVariant: "default",
-        emptyMessage: t("search_no_results_title", { query: "rss" }),
-        emptyDescription: t("search_no_results_description"),
-        emptyActionLabel: t("clear_search_action"),
-        onEmptyAction: handleCloseSearch,
-      });
-    },
-  );
-
-  it("offers account setup before accounts exist", () => {
-    const onAddAccount = vi.fn();
+  it("keeps both start choices in the compact list even with a search term", () => {
     const props = buildArticleListBodyEmptyState({
       t,
-      isSearchEmptyState: false,
+      isSearchEmptyState: true,
       setupEmptyState: "no-accounts",
-      trimmedDebouncedQuery: "",
+      trimmedDebouncedQuery: "rss",
       handleCloseSearch: vi.fn(),
-      onAddAccount,
-      addAccountLabel: "Add account…",
+      showStartChoices: selectShowListStartChoices({
+        layoutMode: "compact",
+        focusedPane: "list",
+        selectedAccountId: null,
+      }),
+    });
+
+    expect(props.emptyStateVariant).toBe("first-run");
+    expect(props.emptyActionLabel).toBeUndefined();
+  });
+
+  it("offers to clear a search when an account exists without feeds", () => {
+    const handleCloseSearch = vi.fn();
+    const props = buildArticleListBodyEmptyState({
+      t,
+      isSearchEmptyState: true,
+      setupEmptyState: "no-feeds",
+      trimmedDebouncedQuery: "rss",
+      handleCloseSearch,
     });
 
     expect(props).toEqual({
-      emptyStateVariant: "setup",
-      emptyMessage: t("article_list_setup_no_accounts_title"),
-      emptyDescription: t("article_list_setup_no_accounts_description"),
-      emptyActionLabel: "Add account…",
-      onEmptyAction: onAddAccount,
+      emptyStateVariant: "default",
+      emptyMessage: t("search_no_results_title", { query: "rss" }),
+      emptyDescription: t("search_no_results_description"),
+      emptyActionLabel: t("clear_search_action"),
+      onEmptyAction: handleCloseSearch,
     });
   });
+
+  it.each([
+    ["wide", "list", null, "setup"],
+    ["compact", "list", null, "first-run"],
+    ["compact", "content", null, "setup"],
+    ["mobile", "list", null, "setup"],
+    ["mobile", "list", "removed-account", "first-run"],
+    ["mobile", "content", "removed-account", "setup"],
+  ] as const)(
+    "offers start choices in a visible standalone list (%s, %s, %s)",
+    (layoutMode, focusedPane, selectedAccountId, variant) => {
+      const props = buildArticleListBodyEmptyState({
+        t,
+        isSearchEmptyState: false,
+        setupEmptyState: "no-accounts",
+        trimmedDebouncedQuery: "",
+        handleCloseSearch: vi.fn(),
+        showStartChoices: selectShowListStartChoices({ layoutMode, focusedPane, selectedAccountId }),
+      });
+
+      expect(props).toEqual({
+        emptyStateVariant: variant,
+        emptyMessage: t("article_list_setup_no_accounts_title"),
+      });
+    },
+  );
 
   it("uses setup copy when feeds are missing", () => {
     const onAddFeed = vi.fn();

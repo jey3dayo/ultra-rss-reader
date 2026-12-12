@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { Inbox } from "lucide-react";
+import { FirstRunChoices } from "./article-empty-state-view";
 import type { useReaderPassiveLayoutCard } from "./hooks/use-reader-passive-layout-context";
 import { ReaderPassiveActionButton } from "./reader-passive-action-button";
 import {
@@ -10,7 +11,7 @@ import {
   readerPassiveCardPaddingClassName,
 } from "./reader-passive-card";
 
-export type ArticleListEmptyStateVariant = "default" | "setup";
+export type ArticleListEmptyStateVariant = "default" | "setup" | "first-run";
 
 type PassiveCard = ReturnType<typeof useReaderPassiveLayoutCard>;
 
@@ -99,6 +100,14 @@ const emptyStateContainerVariants = cva("", {
 });
 
 export function ArticleListEmptyState({ variant, passiveCard, ...content }: ArticleListEmptyStateProps) {
+  if (variant === "first-run") {
+    return (
+      <div className="flex min-h-full flex-col">
+        <FirstRunChoices animateCardEntrance={false} />
+      </div>
+    );
+  }
+
   return (
     <div className={emptyStateContainerVariants({ variant, passiveCard: passiveCard.enabled })}>
       {variant === "setup" ? (

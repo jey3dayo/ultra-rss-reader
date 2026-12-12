@@ -51,6 +51,7 @@ export type SidebarSectionPropsResult = {
 
 export type SidebarControllerResult = SidebarSectionPropsResult & {
   sidebarClassName: string;
+  showStartChoices: boolean;
 };
 
 export type SidebarControllerSectionsParams = {

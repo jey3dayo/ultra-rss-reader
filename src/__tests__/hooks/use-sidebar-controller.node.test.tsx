@@ -134,6 +134,8 @@ function createRuntime(overrides: Partial<SidebarRuntimeResult> = {}): SidebarRu
     savedAccountId: "",
     preferencesLoaded: true,
     setPref: vi.fn(),
+    isFirstRun: false,
+    confirmedAccounts: undefined,
     accounts: [
       {
         id: "account-1",
@@ -194,6 +196,26 @@ describe("useSidebarController", () => {
     closeAccountListMock.mockReset();
     toggleAccountListMock.mockReset();
   });
+
+  it.each([
+    ["mobile", true, true],
+    ["mobile", false, false],
+    ["compact", true, false],
+    ["wide", true, false],
+  ] as const)(
+    "only offers first-run choices in the mobile sidebar (%s, first run %s)",
+    (layoutMode, isFirstRun, expected) => {
+      runtimeState.value = createRuntime({
+        layoutMode,
+        isFirstRun,
+        accounts: [],
+        selectedAccountId: null,
+        confirmedAccounts: [],
+      });
+      const { result } = renderHook(() => useSidebarController());
+      expect(result.current.showStartChoices).toBe(expected);
+    },
+  );
 
   it.each([false, true])("applies the opaque sidebar preference when it is %s", (opaqueSidebars) => {
     runtimeState.value = createRuntime({ opaqueSidebars });

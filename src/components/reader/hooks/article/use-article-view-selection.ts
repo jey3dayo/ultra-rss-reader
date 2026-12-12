@@ -7,6 +7,7 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useArticle, useArticles, useFolderArticles, useRecentArticles } from "@/hooks/use-articles";
 import { useFolders } from "@/hooks/use-folders";
 import { useArticlesByTag, useTags } from "@/hooks/use-tags";
+import { resolveReaderAccounts } from "@/lib/account/account-selection";
 import type { WebPreviewSessionMode } from "@/lib/articles/article-display";
 import { type ArticleViewSummaryState, buildArticleViewSummaryResult } from "@/lib/articles/article-view";
 import { resolveFeedLandingDisplay } from "@/lib/feed/feed-landing";
@@ -39,17 +40,12 @@ type ArticleViewLandingCandidate = {
 };
 
 function resolveEmptyArticleViewState(params: {
-  accountsCount: number | undefined;
   selectedAccountId: string | null;
   feeds: FeedDto[] | undefined;
   summary: ArticleViewSummaryState | undefined;
   landingCandidate: ArticleViewLandingCandidate | undefined;
 }): ArticleViewEmptyState {
-  const { accountsCount, selectedAccountId, feeds, summary, landingCandidate } = params;
-
-  if (accountsCount === 0) {
-    return { kind: "empty", emptyReason: "no-accounts" };
-  }
+  const { selectedAccountId, feeds, summary, landingCandidate } = params;
 
   if (selectedAccountId !== null && feeds !== undefined && feeds.length === 0) {
     return { kind: "empty", emptyReason: "no-feeds" };
@@ -67,7 +63,6 @@ type ArticleViewEmptyStateParams = {
   selection: ReaderQuerySelection;
   selectedFeedId: string | null;
   selectedAccountId: string | null;
-  accountsCount: number | undefined;
   feeds: FeedDto[] | undefined;
   folders: FolderDto[] | undefined;
   tags: TagDto[] | undefined;
@@ -114,7 +109,6 @@ function resolveArticleViewEmptyState(params: ArticleViewEmptyStateParams): Arti
     selection,
     selectedFeedId,
     selectedAccountId,
-    accountsCount,
     feeds,
     folders,
     tags,
@@ -146,7 +140,6 @@ function resolveArticleViewEmptyState(params: ArticleViewEmptyStateParams): Arti
   const summary = Result.isSuccess(summaryResult) ? Result.unwrap(summaryResult) : undefined;
 
   return resolveEmptyArticleViewState({
-    accountsCount,
     selectedAccountId,
     feeds,
     summary,
@@ -203,6 +196,7 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
   const contentMode = useUiStore((s) => s.contentMode);
   const browserUrl = useUiStore((s) => s.browserUrl);
   const subscriptionsWorkspace = useUiStore((s) => s.subscriptionsWorkspace);
+  const { isFirstRun } = resolveReaderAccounts(useAccounts());
   const selectedAccountId = useUiStore((s) => s.selectedAccountId);
   const selectedArticleId = useUiStore((s) => s.selectedArticleId);
   const selection = useUiStore((s) => s.selection);
@@ -215,7 +209,6 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
   const selectedFolderId = selection.type === "folder" ? selection.folderId : null;
   const selectedTagId = selection.type === "tag" ? selection.tagId : null;
   const isRecentSmartView = selection.type === "smart" && selection.kind === "recent";
-  const { data: accounts } = useAccounts();
   const { data: folders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();
   const { data: allFeedArticles } = useArticles(selectedFeedId, {
@@ -257,12 +250,15 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
     return { kind: "browser-only", browserUrl };
   }
 
+  if (isFirstRun) {
+    return { kind: "empty", emptyReason: "no-accounts" };
+  }
+
   if (contentMode === "empty" || !selectedArticleId) {
     return resolveArticleViewEmptyState({
       selection,
       selectedFeedId,
       selectedAccountId,
-      accountsCount: accounts?.length,
       feeds: sources.feeds,
       folders,
       tags,

@@ -8,16 +8,15 @@ function resolveSetupEmptyState({
   isSearchEmptyState,
   filteredArticleCount,
   failureState,
-  accountCount,
   selectedAccountId,
   feedCount,
-}: Pick<UseArticleListViewStateParams, "filteredArticleCount" | "accountCount" | "selectedAccountId" | "feedCount"> & {
+}: Pick<UseArticleListViewStateParams, "selectedAccountId" | "feedCount"> & {
+  filteredArticleCount: number;
   isSearchEmptyState: boolean;
   failureState: ArticleListSetupState | null;
 }): ArticleListSetupState {
   if (isSearchEmptyState || filteredArticleCount > 0) return "none";
   if (failureState) return failureState;
-  if (accountCount === 0) return "no-accounts";
   if (selectedAccountId !== null && feedCount === 0) return "no-feeds";
   return "none";
 }
@@ -25,12 +24,12 @@ function resolveSetupEmptyState({
 export function useArticleListViewState({
   selection,
   selectedAccountId,
-  accountCount,
+  isFirstRun,
   feedCount,
   showSearch,
   trimmedDebouncedQuery,
   isSearching,
-  filteredArticleCount,
+  content,
   isArticlesError,
   articlesError,
   isSearchError,
@@ -52,6 +51,18 @@ export function useArticleListViewState({
     return [];
   }, [selection]);
 
+  if (isFirstRun) {
+    return {
+      footerModes,
+      footerDisabledModes,
+      content: { filteredArticles: [], groupedArticles: {}, isLoadingArticles: false },
+      isSearchLoading: false,
+      isSearchEmptyState: false,
+      setupEmptyState: "no-accounts",
+    };
+  }
+
+  const filteredArticleCount = content.filteredArticles.length;
   const isActiveSearch = showSearch && trimmedDebouncedQuery.length > 0;
   const isActiveQueryError = isActiveSearch ? isSearchError : isArticlesError;
   const activeQueryError = isActiveSearch ? searchError : articlesError;
@@ -63,12 +74,12 @@ export function useArticleListViewState({
     isSearchEmptyState,
     filteredArticleCount,
     failureState: isActiveQueryError ? failureState : null,
-    accountCount,
     selectedAccountId,
     feedCount,
   });
 
   return {
+    content,
     footerModes,
     footerDisabledModes,
     isSearchLoading,

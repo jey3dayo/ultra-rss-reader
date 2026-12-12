@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { cn } from "cn";
-import { ArticleEmptyStateView } from "./article-empty-state-view";
+import { ArticleEmptyStateView, FirstRunChoices } from "./article-empty-state-view";
 import {
   readerPassiveCardClassName,
   readerPassiveCardOffsetClassName,
@@ -13,23 +13,11 @@ type ArticleEmptyStateStoryProps = {
 };
 
 function getScenarioContent(scenario: EmptyStateScenario) {
-  if (scenario === "no-accounts") {
-    return {
-      eyebrow: "Getting started",
-      message: "Add your first account",
-      description: "Add an account first to get subscriptions and sync ready.",
-      hints: [],
-      containerClassName: undefined,
-      cardClassName: undefined,
-      actions: [{ label: "Add account…", onClick: () => {} }],
-    };
-  }
-
   if (scenario === "no-feeds") {
     return {
       eyebrow: "Feed setup",
-      message: "Add your first feed",
-      description: "Your account is ready. Add the first feed and new articles will appear in the list.",
+      message: "Add a site to follow",
+      description: "New articles from sites you follow will appear in the list.",
       hints: [
         "Use the + button in the top-left to add a feed.",
         "Paste a site URL or feed URL to discover feeds automatically.",
@@ -52,6 +40,7 @@ function getScenarioContent(scenario: EmptyStateScenario) {
 }
 
 function ArticleEmptyStateStory({ scenario }: ArticleEmptyStateStoryProps) {
+  if (scenario === "no-accounts") return <FirstRunChoices />;
   const content = getScenarioContent(scenario);
   return (
     <ArticleEmptyStateView

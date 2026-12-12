@@ -7,14 +7,17 @@ import { readerPassiveCardPaddingClassName } from "@/components/reader/reader-pa
 import { MOTION_CONTENT_SWAP_SLOW_DURATION_MS, MOTION_CONTENT_SWAP_SLOW_OFFSET_PX } from "@/constants";
 
 describe("ArticleListScreenView", () => {
-  it("renders the loading state inside the article list body", () => {
-    render(
+  function renderEmpty(emptyStateVariant: "default" | "setup" | "first-run" = "default", isLoading = false) {
+    return render(
       <ArticleListScreenView
         listAriaLabel="Article list"
         listRef={{ current: null }}
         isActivePane
-        isLoading
-        emptyMessage="No articles"
+        isLoading={isLoading}
+        emptyStateVariant={emptyStateVariant}
+        emptyMessage={
+          emptyStateVariant === "setup" ? "New articles from sites you follow will appear here." : "No articles"
+        }
         loadingMessage="Loading articles"
         groups={[]}
         dimArchived="true"
@@ -25,6 +28,16 @@ describe("ArticleListScreenView", () => {
         renderRow={({ content }) => content}
       />,
     );
+  }
+
+  it("offers both start choices in a standalone list", () => {
+    renderEmpty("first-run");
+    expect(screen.getByRole("button", { name: "Start on this device" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect to FreshRSS" })).toBeInTheDocument();
+  });
+
+  it("renders the loading state inside the article list body", () => {
+    renderEmpty("default", true);
 
     const loadingStatus = screen.getByRole("status");
 
@@ -99,23 +112,7 @@ describe("ArticleListScreenView", () => {
   });
 
   it("renders empty and populated article bodies", () => {
-    const { rerender } = render(
-      <ArticleListScreenView
-        listAriaLabel="Article list"
-        listRef={{ current: null }}
-        isActivePane
-        isLoading={false}
-        emptyMessage="No articles"
-        loadingMessage="Loading articles"
-        groups={[]}
-        dimArchived="true"
-        textPreview="true"
-        imagePreviews="off"
-        selectionStyle="modern"
-        onSelectArticle={vi.fn()}
-        renderRow={({ content }) => content}
-      />,
-    );
+    const { rerender } = renderEmpty();
 
     expect(screen.getByText("No articles")).toBeInTheDocument();
     expect(screen.getByText("No articles").closest('[data-testid="article-list-empty-state"]')).toHaveClass(
@@ -239,29 +236,11 @@ describe("ArticleListScreenView", () => {
   });
 
   it("renders a quieter setup placeholder when the list is waiting for initial setup", () => {
-    render(
-      <ArticleListScreenView
-        listAriaLabel="Article list"
-        listRef={{ current: null }}
-        isActivePane
-        isLoading={false}
-        emptyStateVariant="setup"
-        emptyMessage="Add an account and your articles will appear here."
-        emptyDescription="The list stays empty until the initial setup is complete."
-        loadingMessage="Loading articles"
-        groups={[]}
-        dimArchived="true"
-        textPreview="true"
-        imagePreviews="off"
-        selectionStyle="modern"
-        onSelectArticle={vi.fn()}
-        renderRow={({ content }) => content}
-      />,
-    );
+    renderEmpty("setup");
 
-    expect(screen.getByText("Add an account and your articles will appear here.")).toBeInTheDocument();
+    expect(screen.getByText("New articles from sites you follow will appear here.")).toBeInTheDocument();
     expect(screen.queryByText("Queue")).not.toBeInTheDocument();
-    expect(screen.getByText("Add an account and your articles will appear here.").closest(".rounded-md")).toHaveClass(
+    expect(screen.getByText("New articles from sites you follow will appear here.").closest(".rounded-md")).toHaveClass(
       "border-border/65",
       "bg-surface-1/48",
       "dark:border-border/75",
@@ -270,28 +249,10 @@ describe("ArticleListScreenView", () => {
   });
 
   it("gives the direct-mounted setup empty state the shared content-swap entrance", () => {
-    render(
-      <ArticleListScreenView
-        listAriaLabel="Article list"
-        listRef={{ current: null }}
-        isActivePane
-        isLoading={false}
-        emptyStateVariant="setup"
-        emptyMessage="Add an account and your articles will appear here."
-        emptyDescription="The list stays empty until the initial setup is complete."
-        loadingMessage="Loading articles"
-        groups={[]}
-        dimArchived="true"
-        textPreview="true"
-        imagePreviews="off"
-        selectionStyle="modern"
-        onSelectArticle={vi.fn()}
-        renderRow={({ content }) => content}
-      />,
-    );
+    renderEmpty("setup");
 
     const motionWrapper = screen
-      .getByText("Add an account and your articles will appear here.")
+      .getByText("New articles from sites you follow will appear here.")
       .closest<HTMLElement>(".motion-content-swap");
 
     expect(motionWrapper).not.toBeNull();

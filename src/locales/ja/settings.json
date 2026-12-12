@@ -398,7 +398,7 @@
     "deleted_resource_noop": "このアカウントはすでに削除されています。",
     "category_local": "ローカル",
     "category_self_hosted": "セルフホスト",
-    "local_desc": "この端末",
+    "local_desc": "この端末だけで利用できます。登録は不要です。",
     "freshrss_desc": "FreshRSS サーバー",
     "coming_soon": "準備中",
     "back_to_services": "サービス選択に戻る",
