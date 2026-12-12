@@ -4,7 +4,7 @@ import type { FeedDialogControllerFolderSelectProps, FeedDialogFolderSelectionPa
 
 export type AddFeedDialogState = {
   url: string;
-  error: string | null;
+  error: string | { messageKey: "no_feeds_found" } | null;
   successMessage: "feed_detected" | null;
   loading: boolean;
   discovering: boolean;
@@ -17,6 +17,7 @@ export type AddFeedDialogAction =
   | { type: "reset" }
   | { type: "set-url"; url: string }
   | { type: "start-discover"; requestId?: number }
+  | { type: "discover-empty"; requestId?: number }
   | { type: "discover-single"; feeds: DiscoveredFeedDto[]; requestId?: number }
   | {
       type: "discover-multiple";

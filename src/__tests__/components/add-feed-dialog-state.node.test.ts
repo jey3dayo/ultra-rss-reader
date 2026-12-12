@@ -7,11 +7,12 @@ import {
 } from "@/components/reader/add-feed-dialog-state";
 
 describe("addFeedDialogReducer", () => {
-  it("resets discovered feeds when url changes", () => {
+  it("resets discovered feeds and keeps other errors when the URL changes", () => {
     const next = addFeedDialogReducer(
       {
         ...createInitialAddFeedDialogState(),
         url: "https://before.example.com/feed.xml",
+        error: "Could not add the feed",
         discovering: true,
         discoveryRequestId: 1,
         discoveredFeeds: [{ url: "https://before.example.com/feed.xml", title: "Before" }],
@@ -21,6 +22,7 @@ describe("addFeedDialogReducer", () => {
     );
 
     expect(next.url).toBe("https://after.example.com/feed.xml");
+    expect(next.error).toBe("Could not add the feed");
     expect(next.discovering).toBe(false);
     expect(next.discoveryRequestId).toBeNull();
     expect(next.discoveredFeeds).toEqual([]);

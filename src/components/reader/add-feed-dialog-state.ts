@@ -29,7 +29,7 @@ type AddFeedDialogActionReducer<T extends AddFeedDialogActionType> = (
   state: AddFeedDialogState,
   action: AddFeedDialogActionOf<T>,
 ) => AddFeedDialogState;
-type DiscoveryResultActionType = "discover-single" | "discover-multiple" | "discover-error";
+type DiscoveryResultActionType = "discover-empty" | "discover-single" | "discover-multiple" | "discover-error";
 
 function ignoreStaleDiscovery<T extends DiscoveryResultActionType>(
   reduce: AddFeedDialogActionReducer<T>,
@@ -45,6 +45,7 @@ const addFeedDialogActionReducers: { [T in AddFeedDialogActionType]: AddFeedDial
   "set-url": (state, action) => ({
     ...state,
     url: action.url,
+    error: typeof state.error === "string" ? state.error : null,
     discovering: false,
     discoveryRequestId: null,
     discoveredFeeds: [],
@@ -59,6 +60,12 @@ const addFeedDialogActionReducers: { [T in AddFeedDialogActionType]: AddFeedDial
     discoveredFeeds: [],
     selectedFeedUrl: null,
   }),
+  "discover-empty": ignoreStaleDiscovery((state) => ({
+    ...state,
+    discovering: false,
+    discoveryRequestId: null,
+    error: { messageKey: "no_feeds_found" },
+  })),
   "discover-single": ignoreStaleDiscovery((state, action) => ({
     ...state,
     discovering: false,

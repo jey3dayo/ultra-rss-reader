@@ -55,11 +55,10 @@ export function getAddFeedDialogRestartBlockerSnapshot(): AddFeedDialogRestartBl
   return latestAddFeedRestartBlockerSnapshot;
 }
 
-type AddFeedDiscoveryOutcome =
-  | { type: "discover-empty"; requestId: number }
-  | Extract<AddFeedDialogAction, { type: "discover-single" | "discover-multiple" }>;
-
-export function resolveAddFeedDiscoveryAction(feeds: DiscoveredFeedDto[], requestId: number): AddFeedDiscoveryOutcome {
+export function resolveAddFeedDiscoveryAction(
+  feeds: DiscoveredFeedDto[],
+  requestId: number,
+): Extract<AddFeedDialogAction, { type: "discover-empty" | "discover-single" | "discover-multiple" }> {
   if (feeds.length === 0) {
     return { type: "discover-empty", requestId };
   }
@@ -175,12 +174,7 @@ export function useAddFeedDialogActions({
           return;
         }
 
-        const outcome = resolveAddFeedDiscoveryAction(feeds, requestId);
-        dispatch(
-          outcome.type === "discover-empty"
-            ? { type: "discover-error", error: t("no_feeds_found"), requestId }
-            : outcome,
-        );
+        dispatch(resolveAddFeedDiscoveryAction(feeds, requestId));
       }),
       Result.inspectError((error) => {
         handleDiscoveryError(error.message);
