@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
-import { isPaneVisible } from "@/hooks/use-layout";
-import { useUiStore } from "@/stores/ui-store";
+import { isPaneVisible, resolveVisiblePane } from "@/hooks/use-layout";
+import { type UiStoreState, useUiStore } from "@/stores/ui-store";
 import type { ArticleListBodyProps } from "../../article-list-body";
 
 type ArticleListFailureState = "permission" | "auth" | "network" | "schema" | "unknown";
@@ -106,6 +106,16 @@ export function buildArticleListBodyEmptyState({
   }
 }
 
+export function selectShowListStartChoices({
+  layoutMode,
+  focusedPane,
+  selectedAccountId,
+}: Pick<UiStoreState, "layoutMode" | "focusedPane" | "selectedAccountId">) {
+  if (layoutMode === "wide") return false;
+  const activePane = resolveVisiblePane(layoutMode, focusedPane, selectedAccountId);
+  return isPaneVisible(layoutMode, activePane, "list") && !isPaneVisible(layoutMode, activePane, "content");
+}
+
 export function useArticleListBodyProps({
   t,
   tc,
@@ -130,9 +140,7 @@ export function useArticleListBodyProps({
   handleCloseSearch,
   handleMarkAllRead,
 }: UseArticleListBodyPropsParams): ArticleListBodyProps {
-  const showStartChoices = useUiStore(
-    ({ layoutMode, focusedPane }) => layoutMode === "compact" && !isPaneVisible(layoutMode, focusedPane, "content"),
-  );
+  const showStartChoices = useUiStore(selectShowListStartChoices);
   const openAddFeedDialog = useUiStore((state) => state.openAddFeedDialog);
   const emptyStateProps = buildArticleListBodyEmptyState({
     t,

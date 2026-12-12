@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildArticleListBodyEmptyState } from "@/components/reader/hooks/article-list/use-article-list-body-props";
+import {
+  buildArticleListBodyEmptyState,
+  selectShowListStartChoices,
+} from "@/components/reader/hooks/article-list/use-article-list-body-props";
 import i18n from "@/lib/i18n";
 
 const t = i18n.getFixedT("en", "reader");
@@ -29,23 +32,30 @@ describe("buildArticleListBodyEmptyState", () => {
   );
 
   it.each([
-    [true, "first-run"],
-    [false, "setup"],
-  ] as const)("only offers start choices when the detail pane is hidden (%s)", (showStartChoices, variant) => {
-    const props = buildArticleListBodyEmptyState({
-      t,
-      isSearchEmptyState: false,
-      setupEmptyState: "no-accounts",
-      trimmedDebouncedQuery: "",
-      handleCloseSearch: vi.fn(),
-      showStartChoices,
-    });
+    ["wide", "list", null, "setup"],
+    ["compact", "list", null, "first-run"],
+    ["compact", "content", null, "setup"],
+    ["mobile", "list", null, "setup"],
+    ["mobile", "list", "removed-account", "first-run"],
+    ["mobile", "content", "removed-account", "setup"],
+  ] as const)(
+    "offers start choices in a visible standalone list (%s, %s, %s)",
+    (layoutMode, focusedPane, selectedAccountId, variant) => {
+      const props = buildArticleListBodyEmptyState({
+        t,
+        isSearchEmptyState: false,
+        setupEmptyState: "no-accounts",
+        trimmedDebouncedQuery: "",
+        handleCloseSearch: vi.fn(),
+        showStartChoices: selectShowListStartChoices({ layoutMode, focusedPane, selectedAccountId }),
+      });
 
-    expect(props).toEqual({
-      emptyStateVariant: variant,
-      emptyMessage: t("article_list_setup_no_accounts_title"),
-    });
-  });
+      expect(props).toEqual({
+        emptyStateVariant: variant,
+        emptyMessage: t("article_list_setup_no_accounts_title"),
+      });
+    },
+  );
 
   it("uses setup copy when feeds are missing", () => {
     const onAddFeed = vi.fn();
