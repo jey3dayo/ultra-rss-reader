@@ -42,9 +42,9 @@ describe("add-account-services", () => {
       {
         kind: "Local",
         config: {
-          sectionHeading: "Account",
+          sectionHeadingKey: "account.account",
           showServerUrl: false,
-          credentialLabel: null,
+          credentialLabelKey: null,
           credentialName: null,
           requiresCredentials: false,
         },
@@ -56,9 +56,9 @@ describe("add-account-services", () => {
       {
         kind: "FreshRss",
         config: {
-          sectionHeading: "Server",
+          sectionHeadingKey: "account.server",
           showServerUrl: true,
-          credentialLabel: "Username",
+          credentialLabelKey: "account.username",
           credentialName: "username",
           requiresCredentials: true,
         },

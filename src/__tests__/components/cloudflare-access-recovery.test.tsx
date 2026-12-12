@@ -11,8 +11,8 @@ import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/a
 import { useUiStore } from "@/stores/ui-store";
 
 const recoveryCopy = {
-  en: "Credentials could not be restored after a failed save. Re-enter your FreshRSS password and Cloudflare Access credentials, or remove Access, before reconnecting.",
-  ja: "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS のパスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
+  en: "Credentials could not be restored after a failed save. Re-enter your FreshRSS API password and Cloudflare Access credentials, or remove Access, before reconnecting.",
+  ja: "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS の API パスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
 };
 
 function throwRollbackFailure() {

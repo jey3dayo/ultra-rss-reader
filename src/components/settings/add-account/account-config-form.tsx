@@ -388,7 +388,7 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
       credentialsSection={
         formConfig.requiresCredentials
           ? {
-              heading: formConfig.sectionHeading,
+              heading: t(formConfig.sectionHeadingKey),
               serverUrl: formConfig.showServerUrl
                 ? {
                     label: t("account.server_url"),
@@ -402,7 +402,7 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
                   }
                 : undefined,
               credential: {
-                label: formConfig.credentialLabel ?? "",
+                label: formConfig.credentialLabelKey ? t(formConfig.credentialLabelKey) : "",
                 name: formConfig.credentialName ?? "",
                 autoComplete: "username",
                 value: form.username,
@@ -411,7 +411,7 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
                 errorText: validationErrorFor("username"),
               },
               password: {
-                label: t("account.password"),
+                label: t("account.api_password"),
                 name: "password",
                 type: "password",
                 autoComplete: "current-password",
