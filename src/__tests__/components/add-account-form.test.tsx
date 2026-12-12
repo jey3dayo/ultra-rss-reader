@@ -21,7 +21,11 @@ import { useUiStore } from "@/stores/ui-store";
 
 const localeMockState = vi.hoisted(() => ({ language: "en" as "en" | "ja" }));
 
-vi.mock("react-i18next", () => {
+vi.mock("react-i18next", async () => {
+  const [{ default: en }, { default: ja }] = await Promise.all([
+    import("@/locales/en/settings.json"),
+    import("@/locales/ja/settings.json"),
+  ]);
   const settingsAccountTranslations: Record<"en" | "ja", Record<string, string>> = {
     en: {
       "account.heading": "Add account",
@@ -37,8 +41,9 @@ vi.mock("react-i18next", () => {
       "account.name": "Name",
       "account.server_url": "Server URL",
       "account.server_url_placeholder": "https://example.com",
-      "account.username": "Username",
-      "account.password": "Password",
+      "account.server": en.account.server,
+      "account.username": en.account.username,
+      "account.api_password": en.account.api_password,
       "account.cloudflare_access": "Cloudflare Access",
       "account.cloudflare_access_description": "Add Access authentication",
       "account.cloudflare_access_info": "About Cloudflare Access",
@@ -56,7 +61,7 @@ vi.mock("react-i18next", () => {
       "account.error_server_url_required": "Server URL is required",
       "account.error_server_url_invalid": "Enter a valid server URL",
       "account.error_username_required": "Username is required",
-      "account.error_password_required": "Password is required",
+      "account.error_password_required": en.account.error_password_required,
       "account.error_network": "Cannot connect to server. Check the URL.",
       "account.error_auth":
         "Authentication was rejected. Check FreshRSS credentials and, if configured, Cloudflare Access credentials.",
@@ -76,8 +81,9 @@ vi.mock("react-i18next", () => {
       "account.name": "名前",
       "account.server_url": "サーバーURL",
       "account.server_url_placeholder": "https://example.com",
-      "account.username": "ユーザー名",
-      "account.password": "パスワード",
+      "account.server": ja.account.server,
+      "account.username": ja.account.username,
+      "account.api_password": ja.account.api_password,
       "account.cloudflare_access": "Cloudflare Access",
       "account.cloudflare_access_description": "Access 認証を追加",
       "account.cloudflare_access_info": "Cloudflare Access の説明",
@@ -94,7 +100,7 @@ vi.mock("react-i18next", () => {
       "account.error_server_url_required": "サーバーURLを入力してください",
       "account.error_server_url_invalid": "有効なサーバーURLを入力してください",
       "account.error_username_required": "ユーザー名を入力してください",
-      "account.error_password_required": "パスワードを入力してください",
+      "account.error_password_required": ja.account.error_password_required,
       "account.error_network": "サーバーに接続できません。URLを確認してください",
       "account.error_auth":
         "認証に失敗しました。FreshRSS と Cloudflare Access（設定している場合）の認証情報を確認してください",
@@ -328,7 +334,7 @@ describe("AddAccountForm", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Work RSS");
     expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
-    expect(screen.getByLabelText("Password")).toHaveValue("secret");
+    expect(screen.getByLabelText("API password")).toHaveValue("secret");
     expect(screen.getByRole("button", { name: "Testing connection…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
@@ -448,11 +454,11 @@ describe("AddAccountForm", () => {
     expect(screen.getByLabelText("Server URL")).toHaveClass("w-full");
     expect(screen.getByLabelText("Server URL")).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByLabelText("Username")).toHaveClass("h-8", "touch:h-11");
-    expect(screen.getByLabelText("Password")).toHaveClass("h-8", "touch:h-11");
+    expect(screen.getByLabelText("API password")).toHaveClass("h-8", "touch:h-11");
     expect(screen.getByLabelText("Server URL")).toHaveAttribute("autocomplete", "url");
     expect(screen.getByLabelText("Username")).toHaveAttribute("autocomplete", "username");
-    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password");
-    for (const label of ["Server URL", "Username", "Password"]) {
+    expect(screen.getByLabelText("API password")).toHaveAttribute("autocomplete", "current-password");
+    for (const label of ["Server URL", "Username", "API password"]) {
       const input = screen.getByLabelText(label);
       expect(input).not.toHaveAttribute("data-1p-ignore");
       expect(input).not.toHaveAttribute("data-lpignore");
@@ -487,7 +493,7 @@ describe("AddAccountForm", () => {
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
     expect(screen.getByLabelText("Server URL")).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toBeInTheDocument();
-    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByLabelText("API password")).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
     const serverUrlInput = screen.getByLabelText("Server URL");
@@ -505,10 +511,10 @@ describe("AddAccountForm", () => {
     await user.type(usernameInput, "alice");
     expect(usernameInput).not.toHaveAttribute("aria-invalid");
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
-    const passwordInput = screen.getByLabelText("Password");
+    const passwordInput = screen.getByLabelText("API password");
     expect(passwordInput).toHaveAttribute("aria-invalid", "true");
     expect(document.getElementById(passwordInput.getAttribute("aria-errormessage") ?? "")).toHaveTextContent(
-      "Password is required",
+      "API password is required",
     );
 
     await user.type(passwordInput, "secret");
@@ -550,7 +556,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://bad-server.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -579,7 +585,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "wrong-password");
+    await user.type(screen.getByLabelText("API password"), "wrong-password");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -612,7 +618,7 @@ describe("AddAccountForm", () => {
     await user.type(screen.getByLabelText("Name"), "Work RSS");
     await user.type(screen.getByLabelText("Server URL"), "http://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "fresh-password");
+    await user.type(screen.getByLabelText("API password"), "fresh-password");
     await user.click(accessSwitch);
 
     expect(screen.getByLabelText("Client ID")).toBeInTheDocument();
@@ -672,7 +678,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -794,7 +800,7 @@ describe("AddAccountForm", () => {
     await user.type(screen.getByLabelText("Name"), "Work RSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: /Back/ }));
     await selectService(user, "Local Feeds");
     await user.click(screen.getByRole("button", { name: "Add" }));
@@ -819,7 +825,7 @@ describe("AddAccountForm", () => {
     await user.type(screen.getByLabelText("Name"), "Work RSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -894,7 +900,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -958,7 +964,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.dblClick(screen.getByRole("button", { name: "Add" }));
     await user.keyboard("{Enter}");
 
@@ -1030,8 +1036,9 @@ describe("AddAccountForm", () => {
 
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("サーバーURL"), "https://freshrss.example.com");
-    await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("パスワード"), "secret");
+    expect(screen.getByRole("heading", { name: "サーバー" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("ユーザー名"), "alice");
+    await user.type(screen.getByLabelText("API パスワード"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     const localizedBusyMessage = i18n.t("errors.database_maintenance_busy", { ns: "common" });
@@ -1080,7 +1087,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -1127,7 +1134,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
@@ -1176,7 +1183,7 @@ describe("AddAccountForm", () => {
     await selectService(user, "FreshRSS");
     await user.type(screen.getByLabelText("Server URL"), "https://freshrss.example.com");
     await user.type(screen.getByLabelText("Username"), "alice");
-    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.type(screen.getByLabelText("API password"), "secret");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {

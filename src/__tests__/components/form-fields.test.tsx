@@ -45,7 +45,7 @@ describe("Form fields", () => {
     expect(screen.getByLabelText("Name")).toHaveAttribute("name");
     expect(screen.getByLabelText("Server URL")).toHaveAttribute("name");
     expect(screen.getByLabelText("Username")).toHaveAttribute("name");
-    expect(screen.getByLabelText("Password")).toHaveAttribute("name");
+    expect(screen.getByLabelText("API password")).toHaveAttribute("name");
   });
 
   it("add account service picker shows available services", () => {

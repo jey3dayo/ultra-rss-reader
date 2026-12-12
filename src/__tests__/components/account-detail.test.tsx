@@ -80,7 +80,7 @@ const accountDetailCopyFailureLocaleCases = i18nResourceLocales.map(
 );
 
 async function findPasswordInput() {
-  const input = await screen.findByPlaceholderText("Enter new password");
+  const input = await screen.findByLabelText("API password");
 
   if (!(input instanceof HTMLInputElement)) {
     throw new Error("Expected password field to be an input element");

@@ -95,9 +95,9 @@ type AddAccountValidationMessageKey =
   | "account.error_cloudflare_access_https_required";
 
 type AddAccountFormConfig = {
-  sectionHeading: "Account" | "Server" | "Credentials";
+  sectionHeadingKey: "account.account" | "account.server";
   showServerUrl: boolean;
-  credentialLabel: "Username" | null;
+  credentialLabelKey: "account.username" | null;
   credentialName: "username" | null;
   requiresCredentials: boolean;
 };
@@ -106,17 +106,17 @@ export function getAddAccountFormConfig(kind: AddAccountProviderKind): AddAccoun
   switch (kind) {
     case "FreshRss":
       return {
-        sectionHeading: "Server",
+        sectionHeadingKey: "account.server",
         showServerUrl: true,
-        credentialLabel: "Username",
+        credentialLabelKey: "account.username",
         credentialName: "username",
         requiresCredentials: true,
       };
     case "Local":
       return {
-        sectionHeading: "Account",
+        sectionHeadingKey: "account.account",
         showServerUrl: false,
-        credentialLabel: null,
+        credentialLabelKey: null,
         credentialName: null,
         requiresCredentials: false,
       };
