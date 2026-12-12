@@ -48,7 +48,7 @@ pub(crate) fn reorder_folders_in_db(
     let tx = db
         .writer()
         .unchecked_transaction()
-        .map_err(|error| DomainError::Persistence(error.to_string()))?;
+        .map_err(DomainError::from)?;
     let account_repo = SqliteAccountRepository::new(&tx);
     if account_repo.find_by_id(&account_id)?.is_none() {
         return Err(AppError::UserVisible {
@@ -59,8 +59,7 @@ pub(crate) fn reorder_folders_in_db(
     apply_folder_sort_order_ids(&tx, &account_id, &ordered_folder_ids)?;
     account_repo.set_folder_order_mode(&account_id, FolderOrderMode::Manual)?;
 
-    tx.commit()
-        .map_err(|error| DomainError::Persistence(error.to_string()))?;
+    tx.commit().map_err(DomainError::from)?;
 
     let folder_repo = SqliteFolderRepository::new(db.reader());
     let folders = folder_repo.find_by_account(&account_id)?;
@@ -76,7 +75,7 @@ pub(crate) fn reset_folder_order_in_db(
     let tx = db
         .writer()
         .unchecked_transaction()
-        .map_err(|error| DomainError::Persistence(error.to_string()))?;
+        .map_err(DomainError::from)?;
     let account_repo = SqliteAccountRepository::new(&tx);
     if account_repo.find_by_id(&account_id)?.is_none() {
         return Err(AppError::UserVisible {
@@ -87,8 +86,7 @@ pub(crate) fn reset_folder_order_in_db(
     apply_folder_sort_order_ids(&tx, &account_id, &ordered_folder_ids)?;
     account_repo.set_folder_order_mode(&account_id, FolderOrderMode::Name)?;
 
-    tx.commit()
-        .map_err(|error| DomainError::Persistence(error.to_string()))?;
+    tx.commit().map_err(DomainError::from)?;
 
     let folder_repo = SqliteFolderRepository::new(db.reader());
     let folders = folder_repo.find_by_account(&account_id)?;

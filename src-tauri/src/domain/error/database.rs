@@ -1,7 +1,7 @@
 use std::fmt::Display;
 use std::io::{self, ErrorKind};
 
-use rusqlite::ErrorCode;
+use rusqlite::{ffi, ErrorCode};
 
 use super::DomainError;
 
@@ -9,12 +9,17 @@ use super::DomainError;
 pub enum DatabaseErrorKind {
     Locked,
     PermissionDenied,
+    FileMoved,
     DiskFull,
     Corrupt,
 }
 
 impl DatabaseErrorKind {
     fn from_sqlite(error: &rusqlite::Error) -> Option<Self> {
+        if error.sqlite_extended_error_code() == Some(ffi::SQLITE_READONLY_DBMOVED) {
+            return Some(Self::FileMoved);
+        }
+
         match error.sqlite_error_code()? {
             ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked => Some(Self::Locked),
             ErrorCode::PermissionDenied | ErrorCode::ReadOnly => Some(Self::PermissionDenied),

@@ -37,6 +37,7 @@ pub enum AppErrorKind {
     DatabaseMaintenanceBusy,
     DatabaseLocked,
     DatabasePermissionDenied,
+    DatabaseFileMoved,
     DatabaseDiskFull,
     DatabaseCorrupt,
     DatabaseMigrationFailed,
@@ -47,6 +48,7 @@ impl From<DatabaseErrorKind> for AppErrorKind {
         match kind {
             DatabaseErrorKind::Locked => Self::DatabaseLocked,
             DatabaseErrorKind::PermissionDenied => Self::DatabasePermissionDenied,
+            DatabaseErrorKind::FileMoved => Self::DatabaseFileMoved,
             DatabaseErrorKind::DiskFull => Self::DatabaseDiskFull,
             DatabaseErrorKind::Corrupt => Self::DatabaseCorrupt,
         }
@@ -204,6 +206,7 @@ mod tests {
             (ffi::SQLITE_LOCKED, "database_locked"),
             (ffi::SQLITE_PERM, "database_permission_denied"),
             (ffi::SQLITE_READONLY, "database_permission_denied"),
+            (ffi::SQLITE_READONLY_DBMOVED, "database_file_moved"),
             (ffi::SQLITE_FULL, "database_disk_full"),
             (ffi::SQLITE_CORRUPT, "database_corrupt"),
             (ffi::SQLITE_NOTADB, "database_corrupt"),
