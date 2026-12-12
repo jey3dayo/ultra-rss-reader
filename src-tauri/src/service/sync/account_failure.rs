@@ -1,9 +1,51 @@
-use crate::commands::dto::{
-    sync_issue_owner_for_app_error, AccountSyncError, AccountSyncFailureReason, AppError,
-    SyncIssueOwner,
-};
-use crate::commands::sync_providers::SessionError;
+use serde::Serialize;
+
 use crate::domain::account::Account;
+use crate::service::app_error::AppError;
+
+use super::freshrss::SessionError;
+
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncIssueOwner {
+    Account,
+    Feed,
+    Credential,
+    Scheduler,
+}
+
+pub fn sync_issue_owner_for_app_error(error: &AppError) -> SyncIssueOwner {
+    let message = error.to_string();
+    if message.starts_with("Auth error:") {
+        SyncIssueOwner::Credential
+    } else if message.starts_with("Rate limit error:")
+        || matches!(
+            error,
+            AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. }
+        )
+    {
+        SyncIssueOwner::Scheduler
+    } else {
+        SyncIssueOwner::Account
+    }
+}
+
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountSyncFailureReason {
+    CredentialsRejected,
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct AccountSyncError {
+    pub account_id: String,
+    pub account_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action_owner: Option<SyncIssueOwner>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<AccountSyncFailureReason>,
+    pub message: String,
+}
 
 #[derive(Debug)]
 pub(crate) struct SyncFailure {

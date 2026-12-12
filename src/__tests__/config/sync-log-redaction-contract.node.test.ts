@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Structural regression guard for docs/feed-content-privacy.md: release logs
-// emitted from commands/sync_providers/ must not carry account names, raw
+// emitted during sync must not carry account names, raw
 // feed URLs, feed/folder titles, or remote entry ids. Diagnostics are limited
 // to account_id / feed_id and the redacted host class.
 //
@@ -14,7 +14,8 @@ import { describe, expect, it } from "vitest";
 
 const SYNC_PROVIDERS_ROOT = join(process.cwd(), "src-tauri/src/commands/sync_providers");
 const SYNC_COMMANDS_ROOT = join(process.cwd(), "src-tauri/src/commands/sync_commands");
-const SYNC_LOG_ROOTS = [SYNC_PROVIDERS_ROOT, SYNC_COMMANDS_ROOT] as const;
+const FRESHRSS_SYNC_ROOT = join(process.cwd(), "src-tauri/src/service/sync/freshrss");
+const SYNC_LOG_ROOTS = [SYNC_PROVIDERS_ROOT, SYNC_COMMANDS_ROOT, FRESHRSS_SYNC_ROOT] as const;
 
 // Name-based tracing scans cannot follow arbitrary data flow. Keep the known
 // account-name-to-warning pattern pinned so this specific regression fails.
@@ -169,7 +170,7 @@ describe("sync log redaction contract", () => {
   it("still finds tracing macros to scan (guards against silent scope loss)", () => {
     // These modules log sync phases and reconcile warnings; if a root ever
     // drops to zero the corresponding scan is vacuous.
-    expect(countProductionTracingMacros(SYNC_PROVIDERS_ROOT)).toBeGreaterThan(5);
+    expect(countProductionTracingMacros(FRESHRSS_SYNC_ROOT)).toBeGreaterThan(5);
     expect(countProductionTracingMacros(SYNC_COMMANDS_ROOT)).toBeGreaterThan(5);
     expect(extractMacroBodies(readSchedulerModuleSource()).length).toBeGreaterThan(5);
   });

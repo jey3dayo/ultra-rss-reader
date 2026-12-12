@@ -2,7 +2,7 @@ use serde::Serialize;
 
 pub use crate::service::sync::provider_outcome::{LocalFeedSyncErrorKind, LocalFeedSyncStatus};
 
-use super::AccountSyncWarning;
+use super::{AccountSyncError, AccountSyncWarning};
 
 pub const COUNT_RESPONSE_MAX_VALUE: i64 = 9_007_199_254_740_991;
 
@@ -48,21 +48,4 @@ pub struct AccountSyncStatus {
 pub struct RemoteFeedSyncStatus {
     pub feed_id: String,
     pub last_success_at: Option<String>,
-}
-
-#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum AccountSyncFailureReason {
-    CredentialsRejected,
-}
-
-#[derive(Debug, Serialize, Clone)]
-pub struct AccountSyncError {
-    pub account_id: String,
-    pub account_name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub action_owner: Option<super::error::SyncIssueOwner>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<AccountSyncFailureReason>,
-    pub message: String,
 }

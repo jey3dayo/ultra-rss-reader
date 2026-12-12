@@ -1,6 +1,6 @@
 //! Sync warning constructors shared by the account/feed sync orchestrators.
-use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind};
 use crate::repository::pending_mutation::PendingMutationType;
+use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
 
 use super::super::ProviderSyncWarning;
 

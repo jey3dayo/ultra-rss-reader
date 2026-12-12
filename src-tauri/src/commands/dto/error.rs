@@ -1,5 +1,3 @@
-use serde::Serialize;
-
 use crate::service::app_error::AppError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,38 +17,11 @@ pub fn user_facing_error_support_policy(error: &AppError) -> UserFacingErrorSupp
     }
 }
 
-#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum SyncIssueOwner {
-    Account,
-    Feed,
-    Credential,
-    Scheduler,
-}
-
-pub fn sync_issue_owner_for_app_error(error: &AppError) -> SyncIssueOwner {
-    let message = error.to_string();
-    if message.starts_with("Auth error:") {
-        SyncIssueOwner::Credential
-    } else if message.starts_with("Rate limit error:")
-        || matches!(
-            error,
-            AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. }
-        )
-    {
-        SyncIssueOwner::Scheduler
-    } else {
-        SyncIssueOwner::Account
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        sync_issue_owner_for_app_error, user_facing_error_support_policy, AppError, SyncIssueOwner,
-        UserFacingErrorSupportPolicy,
-    };
+    use super::{user_facing_error_support_policy, AppError, UserFacingErrorSupportPolicy};
     use crate::domain::error::DomainError;
+    use crate::service::sync::account_failure::{sync_issue_owner_for_app_error, SyncIssueOwner};
 
     #[test]
     fn sqlite_recovery_codes_serialize_with_the_original_user_visible_error() {

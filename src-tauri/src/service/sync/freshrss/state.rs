@@ -1,16 +1,16 @@
 use std::sync::Mutex;
 
-use crate::commands::dto::AppError;
-use crate::commands::lock_db;
 use crate::domain::provider::{RemoteEntry, SyncCursor};
 use crate::domain::types::{AccountId, FeedId};
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::app_error::lock_db;
+use crate::service::app_error::AppError;
 
 const GREADER_REMOTE_STATE_PULL_COOLDOWN_MINUTES: i64 = 10;
 
-pub(super) fn update_latest_timestamp_usec(
+pub(crate) fn update_latest_timestamp_usec(
     latest_timestamp_usec: &mut Option<i64>,
     next_cursor: Option<&SyncCursor>,
 ) {
@@ -38,7 +38,7 @@ fn valid_sync_cursor_timestamp_usec(timestamp_usec: i64) -> Option<i64> {
     Some(timestamp_usec)
 }
 
-pub(super) fn sync_state_timestamp_usec(state: Option<&SyncState>) -> Option<i64> {
+pub(crate) fn sync_state_timestamp_usec(state: Option<&SyncState>) -> Option<i64> {
     state
         .and_then(|state| state.timestamp_usec)
         .and_then(valid_sync_cursor_timestamp_usec)
@@ -108,7 +108,7 @@ pub(super) fn save_greader_sync_failure_state(
     )
 }
 
-pub(super) fn should_pull_remote_state(
+pub(crate) fn should_pull_remote_state(
     db: &Mutex<DbManager>,
     account_id: &AccountId,
     now: chrono::DateTime<chrono::Utc>,
@@ -154,7 +154,7 @@ pub(super) fn mark_remote_state_sync_completed(
     )
 }
 
-pub(super) fn feed_scope_key(remote_id: &str) -> SyncStateScopeKey {
+pub(crate) fn feed_scope_key(remote_id: &str) -> SyncStateScopeKey {
     SyncStateScopeKey::feed(remote_id)
 }
 
@@ -175,7 +175,7 @@ pub(super) fn article_count_for_feed(
     Ok(count as usize)
 }
 
-pub(super) fn cursor_from_state(state: Option<&SyncState>) -> Option<SyncCursor> {
+pub(crate) fn cursor_from_state(state: Option<&SyncState>) -> Option<SyncCursor> {
     state.map(|state| SyncCursor {
         // Cross-sync resumes are timestamp-based. Continuation tokens are only
         // valid within a single pagination run and must not be revived later.

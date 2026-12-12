@@ -3,11 +3,9 @@ use std::sync::Mutex;
 
 use tracing::warn;
 
-use crate::commands::dto::AppError;
-use crate::commands::sync_providers::subscriptions::{
+use super::super::super::subscriptions::{
     pending_mutation_ids_targeting_provider_managed_greader_feeds, pending_mutation_log_contexts,
 };
-use crate::commands::sync_providers::ProviderSyncWarning;
 use crate::domain::account::Account;
 use crate::domain::provider::{greader_entry_key, Mutation};
 use crate::infra::db::connection::DbManager;
@@ -16,6 +14,8 @@ use crate::infra::provider::traits::FeedProvider;
 use crate::repository::pending_mutation::{
     PendingMutation, PendingMutationAxis, PendingMutationType,
 };
+use crate::service::app_error::AppError;
+use crate::service::sync::provider_outcome::ProviderSyncWarning;
 
 use super::super::db::{delete_pending_mutations, load_pending_mutations_for_account};
 use super::super::warnings::{dropped_pending_mutation_warning, pending_mutation_retry_warning};

@@ -1,10 +1,10 @@
 use tracing::warn;
 
-use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 use crate::infra::keyring_store::{self, cloudflare_access, CredentialKind, CredentialLookupMode};
 use crate::infra::provider::greader::{ClientLoginError, GReaderProvider};
 use crate::infra::provider::traits::Credentials;
+use crate::service::app_error::AppError;
 
 #[cfg(any(target_os = "macos", test))]
 mod lease;
@@ -250,13 +250,31 @@ impl GReaderSession {
     }
 }
 
+/// A failed test drops only the lease it attempted to grant; a newer test's lease must survive.
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn release_lease_after_connection_test(
+    id: &crate::domain::types::AccountId,
+    verification_failed: bool,
+    lease_generation: Option<u64>,
+) {
+    let (true, Some(generation)) = (verification_failed, lease_generation) else {
+        return;
+    };
+    if let Err(error) = crate::infra::keyring_store::session_cache::invalidate_if_generation(
+        id.as_ref(),
+        generation,
+    ) {
+        tracing::warn!(%error, "Session credential lease could not be cleared after a failed connection test");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{GReaderSession, SessionError};
-    use crate::commands::dto::AppError;
     use crate::domain::account::{Account, ConnectionVerificationStatus};
     use crate::domain::provider::ProviderKind;
     use crate::domain::types::AccountId;
+    use crate::service::app_error::AppError;
 
     fn test_account(server_url: Option<&str>, username: Option<&str>) -> Account {
         Account {

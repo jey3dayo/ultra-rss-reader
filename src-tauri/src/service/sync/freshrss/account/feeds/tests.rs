@@ -1,13 +1,13 @@
 use super::*;
-use crate::commands::sync_providers::tests::{
-    authenticated_provider, insert_account_and_feed, test_db,
-};
 use crate::domain::article::Article;
 use crate::domain::types::ArticleId;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::pending_mutation::{PendingMutation, PendingMutationRepository};
+use crate::service::sync::freshrss::test_fixtures::{
+    authenticated_provider, insert_account_and_feed, test_db,
+};
 
 const PROBE_PATH: &str =
     "/api/greader.php/reader/api/0/stream/contents/feed%2Fhttps%3A%2F%2Fexample.com%2Frss";

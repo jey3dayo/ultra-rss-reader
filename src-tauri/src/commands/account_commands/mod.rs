@@ -285,23 +285,8 @@ pub async fn test_account_connection(
     account_dto_from_repo(&repo, updated)
 }
 
-/// A failed test drops only the lease it attempted to grant; a newer test's lease must survive.
 #[cfg(any(target_os = "macos", test))]
-pub(crate) fn release_lease_after_connection_test(
-    id: &AccountId,
-    verification_failed: bool,
-    lease_generation: Option<u64>,
-) {
-    let (true, Some(generation)) = (verification_failed, lease_generation) else {
-        return;
-    };
-    if let Err(error) = crate::infra::keyring_store::session_cache::invalidate_if_generation(
-        id.as_ref(),
-        generation,
-    ) {
-        tracing::warn!(%error, "Session credential lease could not be cleared after a failed connection test");
-    }
-}
+pub(crate) use crate::service::sync::freshrss::release_lease_after_connection_test;
 
 async fn verify_authenticated_freshrss_session(
     session: Result<GReaderSession, SessionError>,

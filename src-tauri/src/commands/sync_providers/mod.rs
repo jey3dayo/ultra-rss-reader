@@ -2,18 +2,19 @@
 use std::collections::{HashMap, HashSet};
 #[cfg(test)]
 use std::sync::Mutex;
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(test)]
 use std::time::Duration;
 
+#[cfg(test)]
 use crate::commands::dto::AppError;
+#[cfg(test)]
 use crate::domain::account::Account;
 #[cfg(test)]
 use crate::domain::article::generate_entry_id;
 #[cfg(test)]
 use crate::domain::article::Article;
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(test)]
 use crate::domain::error::DomainError;
-use crate::domain::error::DomainResult;
 #[cfg(test)]
 use crate::domain::feed::Feed;
 #[cfg(test)]
@@ -38,13 +39,10 @@ use crate::infra::db::sqlite_folder::SqliteFolderRepository;
 use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 #[cfg(test)]
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
+#[cfg(test)]
 use crate::infra::keyring_store::{self, CredentialLookupMode};
 #[cfg(test)]
-use crate::infra::provider::greader::GReaderProvider;
-#[cfg(test)]
 use crate::infra::provider::local::LocalProvider;
-#[cfg(test)]
-use crate::infra::provider::traits::{Credentials, FeedProvider};
 #[cfg(test)]
 use crate::infra::sanitizer;
 #[cfg(test)]
@@ -57,118 +55,33 @@ use crate::repository::pending_mutation::{PendingMutationRepository, PendingMuta
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
 pub(crate) use crate::service::sync::provider_outcome::{ProviderSyncOutcome, ProviderSyncWarning};
 
-mod account;
-use account::pending_remote_ids_by_axis;
-#[cfg(test)]
-use account::{
-    apply_remote_state_with_protection, deleted_greader_folders_warning,
-    dropped_pending_mutation_warning, pending_mutation_retry_warning,
-    save_greader_folders_snapshot, sync_greader_account_entries,
-    sync_greader_account_entries_with_max_pages, sync_greader_feed_entries,
-    sync_greader_feed_entries_with_max_pages,
-};
-pub(super) use account::{repair_greader_remote_state, sync_greader_account, sync_greader_feed};
-
 mod local;
-mod session;
 
-pub(super) use crate::service::sync::failure_log::redacted_feed_host_class;
-#[cfg(test)]
-pub(crate) use crate::service::sync::local_feed::{local_feed_scope_key, local_feed_sync_status};
 pub(super) use local::sync_local_feed;
-pub(crate) use session::{GReaderSession, SessionError};
 
-mod state;
-mod subscriptions;
-mod unread;
+pub(super) use crate::service::sync::freshrss::{repair_greader_remote_state, sync_greader_feed};
+pub(crate) use crate::service::sync::freshrss::{GReaderSession, SessionError};
 
 #[cfg(test)]
-use state::{
-    cursor_from_state, feed_scope_key, should_pull_remote_state, sync_state_timestamp_usec,
+use crate::service::sync::failure_log::redacted_feed_host_class;
+#[cfg(all(test, not(target_os = "macos")))]
+use crate::service::sync::freshrss::get_greader_password_with_timeout;
+#[cfg(test)]
+use crate::service::sync::freshrss::{
+    apply_remote_state_with_protection, cursor_from_state, delete_missing_greader_folders,
+    delete_missing_greader_subscriptions, deleted_greader_folders_warning,
+    dropped_pending_mutation_warning, feed_scope_key, get_greader_password_with_reader,
+    is_provider_managed_greader_feed,
+    pending_mutation_ids_targeting_provider_managed_greader_feeds, pending_mutation_retry_warning,
+    reconcile_greader_unread_counts, resolve_greader_folder_sort_order,
+    resolve_greader_subscription_folder_id, save_greader_folders_snapshot,
+    save_greader_subscriptions, should_pull_remote_state, sync_greader_account,
+    sync_greader_account_entries, sync_greader_account_entries_with_max_pages,
+    sync_greader_feed_entries, sync_greader_feed_entries_with_max_pages, sync_state_timestamp_usec,
     update_latest_timestamp_usec,
 };
 #[cfg(test)]
-use subscriptions::{
-    delete_missing_greader_folders, delete_missing_greader_subscriptions,
-    is_provider_managed_greader_feed,
-    pending_mutation_ids_targeting_provider_managed_greader_feeds,
-    resolve_greader_folder_sort_order, resolve_greader_subscription_folder_id,
-    save_greader_subscriptions,
-};
-#[cfg(test)]
-use unread::reconcile_greader_unread_counts;
-
-pub(super) async fn get_greader_password(account: &Account) -> Result<String, AppError> {
-    get_greader_password_with_reader(
-        account.id.as_ref(),
-        CredentialLookupMode::Background,
-        |account_id| keyring_store::get_password_for_sync(&account_id),
-    )
-    .await
-}
-
-pub(super) async fn get_greader_password_interactive(
-    account: &Account,
-) -> Result<String, AppError> {
-    get_greader_password_with_reader(
-        account.id.as_ref(),
-        CredentialLookupMode::Interactive,
-        |account_id| {
-            keyring_store::get_password_for_sync_with_mode(
-                &account_id,
-                CredentialLookupMode::Interactive,
-            )
-        },
-    )
-    .await
-}
-
-async fn get_greader_password_with_reader<F>(
-    account_id: &str,
-    mode: CredentialLookupMode,
-    read_password: F,
-) -> Result<String, AppError>
-where
-    F: FnOnce(String) -> DomainResult<String> + Send + 'static,
-{
-    let account_id = account_id.to_string();
-    #[cfg(target_os = "macos")]
-    {
-        keyring_store::read_for_sync(
-            keyring_store::CredentialKind::FreshRssPassword,
-            mode,
-            move || read_password(account_id),
-        )
-        .await
-        .map_err(AppError::from)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = mode;
-        get_greader_password_with_timeout(account_id, Duration::from_secs(10), read_password).await
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-async fn get_greader_password_with_timeout<F>(
-    account_id: String,
-    timeout: Duration,
-    read_password: F,
-) -> Result<String, AppError>
-where
-    F: FnOnce(String) -> DomainResult<String> + Send + 'static,
-{
-    // Native calls retain their legacy caller cutoff; it does not cancel blocking work.
-    tokio::time::timeout(timeout, tokio::task::spawn_blocking(move || read_password(account_id)))
-        .await
-        .map_err(|_| AppError::from(DomainError::Keychain(
-            "Timed out reading password from the OS credential store. Unlock it or re-enter the account password, then try again.".into(),
-        )))?
-        .map_err(|error| AppError::from(DomainError::Keychain(format!(
-            "Failed to read password from the OS credential store: {error}"
-        ))))?
-        .map_err(AppError::from)
-}
+pub(crate) use crate::service::sync::local_feed::{local_feed_scope_key, local_feed_sync_status};
 
 #[cfg(test)]
 mod tests;

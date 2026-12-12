@@ -9,13 +9,13 @@ use std::sync::Mutex;
 
 use tracing::warn;
 
-use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::feed::Feed;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::infra::provider::greader::{FeverFeedLastSuccess, GReaderProvider};
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::app_error::lock_db;
 
 use super::db::load_account_feeds;
 
@@ -114,7 +114,7 @@ pub(super) async fn refresh_fever_feed_last_successes(
 fn save_fever_feed_sync_states(
     db: &Mutex<DbManager>,
     states: &[SyncState],
-) -> Result<(), crate::commands::dto::AppError> {
+) -> Result<(), crate::service::app_error::AppError> {
     let db_guard = lock_db(db)?;
     let repo = SqliteSyncStateRepository::new(db_guard.writer());
     for state in states {
