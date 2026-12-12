@@ -13,6 +13,21 @@ This file is the short repository-local workflow guide for agents.
 - If a configured external notification tool is unavailable in the current agent runtime, skip the
   notification and continue; do not report the skipped notification as a result.
 
+## Worker Brief
+
+Include these requirements by reference when delegating work.
+
+- Add no code comments or inline lint disables. Handle lint exceptions in configuration.
+- Keep each file at 500 lines or fewer. Use `cva` to select `className` variants.
+- Do not introduce `any` or type assertions. See [Type Surface Policy](#type-surface-policy) for alternatives.
+- When moving gated Rust code, follow the [matching `cfg` rule for `use` declarations](.claude/rules/rust-cfg-split-policy.md).
+- Revert only incidental changes Clippy makes to `src-tauri/Cargo.lock`.
+- If `ci-install-tauri-deps` times out after 15 seconds under heavy load, rerun [the test](tests/ci-install-tauri-deps.node.test.ts) alone and record both results.
+- Run Git commands separately, without `&&`. Add follow-up commits. Never amend or force-push.
+- Before pushing, verify that `git status --short` prints nothing. Use `LEFTHOOK=0 git push`. Never use `--no-verify`.
+- Write PR descriptions in Japanese using the [PR template](.github/PULL_REQUEST_TEMPLATE.md). See [Quality Gates](#quality-gates) for reporting checks.
+- Address non-blocking feedback without adding files, dependencies, or distribution artifacts.
+
 ## Source Of Truth
 
 Use this table as the Source of Truth Table (SoTT) when deciding where to read or update durable project knowledge.
@@ -116,8 +131,9 @@ and compatibility regex next to the parser or schema that owns the fallback.
 - Native desktop checks start from `mise run app:dev`; avoid duplicate app instances and operate the development app. Runbook: [docs/native-dev-verification.md](docs/native-dev-verification.md).
 - For native Tauri inspection, prefer `tauri-mcp-server` for DOM/computed-style/webview interaction and Computer Use for visible window state.
 - Use `tauri-webview-geometry` for child webview sizing or pixel-ratio issues. Save native-window screenshots under `tmp/screenshots/`.
-- Every deployed skill copy is APM-managed: the sources of truth are `apm.yml` (external dependencies) and `.apm/skills/` (local skills), so never edit deployed copies directly.
-- Use the `tauri` skill for framework-level guidance when changing Tauri-facing code. Its repository-specific commands, paths, binding workflow, and domain examples are non-authoritative here; resolve those from [CONTRIBUTING.md](CONTRIBUTING.md) and current local code. The skill is APM-managed, so do not edit deployed copies.
+- APM manages the skills listed in [apm.yml](apm.yml). Update external dependencies such as `tauri` there and edit local skills such as `tauri-webview-geometry` in [.apm/skills/](.apm/skills/). Never edit APM-deployed copies.
+- APM does not manage `release`. Edit its Git-tracked source in [.codex/skills/release/](.codex/skills/release/) directly. The [Claude release command](.claude/commands/release.md) uses the skill's prechecks and verification script. Keep both entry points in sync when shared steps change.
+- Use the `tauri` skill for framework-level guidance when changing Tauri-facing code. Its repository-specific commands, paths, binding workflow, and domain examples are non-authoritative here; resolve those from [CONTRIBUTING.md](CONTRIBUTING.md) and current local code.
 - The same non-authoritative caveat applies to the other external skills: `rust-best-practices`' clippy command (`--all-features`) conflicts with this repo's `mise run lint:clippy` (`--all-features` would enable the optional `tauri-plugin-mcp-bridge`), and `agentation-self-driving` assumes `agent-browser` and `/agentation`, which are not installed here.
 
 ## Feature Work Reminder
