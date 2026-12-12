@@ -32,9 +32,9 @@ use super::account_sync::{
 };
 use super::failure_log::SyncTrigger;
 use super::finish_plan::finish_input_from_result;
-use super::progress::{
-    emit_sync_event_log_only, emit_sync_warnings, SyncProgressReporter, SYNC_COMPLETED_EVENT,
-    SYNC_SUCCEEDED_EVENT,
+use super::progress::emit_sync_warnings;
+use super::{
+    emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
 
 pub(crate) const STARTUP_REMOTE_STATE_REPAIR_KEY: &str = "startup_remote_state_repair_v1";

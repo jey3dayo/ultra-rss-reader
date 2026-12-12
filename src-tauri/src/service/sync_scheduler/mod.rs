@@ -8,11 +8,9 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Notify;
 
-use crate::commands::dto::SyncProgressKind;
 use crate::commands::sync_commands::{
     log_background_sync_outcome, log_sync_failure, log_sync_panic, sync_account,
-    ProviderSyncOutcome, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
-    SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    ProviderSyncOutcome, SyncTrigger,
 };
 use crate::domain::account::Account;
 #[cfg(test)]
@@ -27,6 +25,10 @@ use crate::repository::account::AccountRepository;
 #[cfg(test)]
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
 use crate::service::app_error::AppError;
+use crate::service::sync::progress::{
+    SyncProgressKind, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
+    SYNC_WARNING_EVENT,
+};
 use crate::service::sync::warnings::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
 };

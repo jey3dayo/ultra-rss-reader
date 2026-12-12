@@ -2,7 +2,8 @@ use std::future::Future;
 
 use serde::Serialize;
 
-use crate::commands::sync_commands::{emit_sync_event_log_only, ProviderSyncOutcome};
+use crate::commands::sync_commands::ProviderSyncOutcome;
+use crate::service::sync::progress::emit_sync_event_log_only;
 
 use super::backoff::active_retry_at;
 use super::scheduling::{check_wake_sync_shutdown, wait_for_scheduler_sync_guard};
