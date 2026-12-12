@@ -2,13 +2,23 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use quick_xml::encoding::{detect_encoding, DetectedEncoding};
-use quick_xml::events::{BytesDecl, Event};
+use quick_xml::events::{BytesDecl, BytesStart, Event};
 use quick_xml::name::ResolveResult;
 use quick_xml::{NsReader, Reader};
 
 use crate::domain::error::{DomainError, DomainResult};
 
+const ATOM_NAMESPACE: &str = "http://www.w3.org/2005/Atom";
+
 pub(super) fn prepare_feed_body(body: &[u8]) -> DomainResult<Cow<'_, [u8]>> {
+    let prepared = decode_feed_body(body)?;
+    Ok(match remove_empty_atom_text_constructs(&prepared) {
+        Some(stripped) => Cow::Owned(stripped),
+        None => prepared,
+    })
+}
+
+fn decode_feed_body(body: &[u8]) -> DomainResult<Cow<'_, [u8]>> {
     let detected = detect_encoding(body).unwrap_or(DetectedEncoding::AsciiCompatible);
     let utf8 = DetectedEncoding::AsciiCompatible.encoding();
     if detected.encoding() != utf8 {
@@ -126,6 +136,84 @@ fn rss_channel_title(body: &[u8]) -> Option<(Range<usize>, Range<usize>)> {
             Event::End(_) => depth -= 1,
             Event::Eof => return None,
             _ => {}
+        }
+    }
+}
+
+fn remove_empty_atom_text_constructs(body: &[u8]) -> Option<Vec<u8>> {
+    if body.iter().find(|&&byte| matches!(byte, b'<' | b'{')) != Some(&b'<') {
+        return None;
+    }
+    let mut reader = NsReader::from_reader(body);
+    let mut depth = 0usize;
+    let mut removals: Vec<Range<usize>> = Vec::new();
+
+    loop {
+        let start = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        let is_atom = match namespace {
+            ResolveResult::Unbound => true,
+            ResolveResult::Bound(ns) => ns.as_ref() == ATOM_NAMESPACE,
+            ResolveResult::Unknown(_) => false,
+        };
+        match event {
+            Event::Start(element) if depth == 0 => {
+                if !matches!(element.local_name().as_ref(), "feed" | "entry") {
+                    return None;
+                }
+                depth += 1;
+            }
+            Event::Start(element) if is_atom && is_removable_when_empty(&element) => {
+                let content = reader.read_to_end(element.name()).ok()?;
+                let end = reader.buffer_position() as usize;
+                if is_blank_xml(&body[content.start as usize..content.end as usize]) {
+                    removals.push(start..end);
+                }
+            }
+            Event::Empty(element) if depth > 0 && is_atom && is_removable_when_empty(&element) => {
+                removals.push(start..reader.buffer_position() as usize);
+            }
+            Event::Start(_) => depth += 1,
+            Event::End(_) => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+
+    if removals.is_empty() {
+        return None;
+    }
+    let mut stripped = Vec::with_capacity(body.len());
+    let mut cursor = 0;
+    for removal in removals {
+        stripped.extend_from_slice(&body[cursor..removal.start]);
+        cursor = removal.end;
+    }
+    stripped.extend_from_slice(&body[cursor..]);
+    Some(stripped)
+}
+
+fn is_removable_when_empty(element: &BytesStart<'_>) -> bool {
+    match element.local_name().as_ref() {
+        "title" | "subtitle" | "summary" | "rights" => true,
+        "content" => matches!(element.try_get_attribute("src"), Ok(None)),
+        _ => false,
+    }
+}
+
+fn is_blank_xml(content: &[u8]) -> bool {
+    let mut reader = Reader::from_reader(content);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Text(text)) if text.bytes().all(|byte| byte.is_ascii_whitespace()) => {}
+            Ok(Event::CData(text)) if text.is_empty() => {}
+            Ok(Event::Eof) => return true,
+            _ => return false,
         }
     }
 }
