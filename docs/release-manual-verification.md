@@ -205,6 +205,8 @@ Confirm:
 
 ### 2. Published Release Install Verification
 
+For user-facing installation and first-launch instructions, see the [English guide](../README.md#install) or [Japanese guide](../README.ja.md#インストール).
+
 Install the published release artifact downloaded from GitHub Releases. Do not use `mise run app:install` for this step.
 
 Confirm and record:
