@@ -8,6 +8,8 @@ use std::time::Instant;
 use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
 use crate::infra::db::connection::DbManager;
 
+mod url_identity;
+
 fn test_db() -> DbManager {
     DbManager::new_in_memory().unwrap()
 }
@@ -234,15 +236,20 @@ fn import_parser_normalizes_feed_title_and_folder_like_regular_validation() {
 #[test]
 fn validate_opml_feed_url_trims_surrounding_whitespace() {
     assert_eq!(
-        super::import::validate_opml_feed_url("  https://example.com/feed.xml  ").unwrap(),
+        super::import::validate_opml_feed_url("  https://example.com/feed.xml  ")
+            .unwrap()
+            .as_str(),
         "https://example.com/feed.xml"
     );
 }
 
 #[test]
-fn validate_opml_feed_url_keeps_non_ascii_whitespace() {
+fn validate_opml_feed_url_encodes_non_ascii_whitespace() {
     let url = "https://example.com/feed\u{a0}";
-    assert_eq!(super::import::validate_opml_feed_url(url).unwrap(), url);
+    assert_eq!(
+        super::import::validate_opml_feed_url(url).unwrap().as_str(),
+        "https://example.com/feed%C2%A0"
+    );
 }
 
 #[test]
@@ -445,7 +452,7 @@ fn import_parser_allows_public_idna_and_punycode_feed_urls() {
     let feeds = parse_import_opml(idna_opml).expect("public IDNA OPML should parse");
 
     assert_eq!(feeds.len(), 1);
-    assert_eq!(feeds[0].xml_url, "https://例え.テスト/feed.xml");
+    assert_eq!(feeds[0].xml_url, "https://xn--r8jz45g.xn--zckzah/feed.xml");
     assert_eq!(
         feeds[0].html_url.as_deref(),
         Some("https://xn--r8jz45g.xn--zckzah/")
@@ -800,7 +807,7 @@ fn import_skips_duplicate_urls_within_same_file_and_keeps_first_feed() {
 }
 
 #[test]
-fn import_skips_duplicate_urls_within_same_file_by_normalized_url_key() {
+fn import_uses_feed_url_identity_within_same_file() {
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
     let parsed_feeds = vec![
@@ -812,17 +819,38 @@ fn import_skips_duplicate_urls_within_same_file_by_normalized_url_key() {
         },
         OpmlFeed {
             title: "Second Title".to_string(),
-            xml_url: "https://example.com/~feed?a=1&b=2".to_string(),
+            xml_url: "https://example.com/%7Efeed/?b=2&a=1#duplicate".to_string(),
             html_url: Some("https://example.com/second".to_string()),
             folder: Some("Second Folder".to_string()),
         },
     ];
+    let distinct_urls = [
+        "https://example.com/%7Efeed?b=2&a=1",
+        "https://example.com/%7Efeed/?a=1&b=2",
+        "https://example.com/~feed/?b=2&a=1",
+    ];
+    let parsed_feeds = parsed_feeds
+        .into_iter()
+        .chain(distinct_urls.map(|url| OpmlFeed {
+            title: "Distinct Feed".to_string(),
+            xml_url: url.to_string(),
+            html_url: None,
+            folder: None,
+        }))
+        .collect::<Vec<_>>();
 
     let feeds = import_opml_in_db(&db, &parsed_feeds, account_id.0.clone()).unwrap();
 
-    assert_eq!(feeds.len(), 1);
+    assert_eq!(feeds.len(), 4);
     assert_eq!(feeds[0].title, "First Title");
     assert_eq!(feeds[0].url, "HTTPS://EXAMPLE.COM:443/%7Efeed/?b=2&a=1");
+    assert_eq!(
+        feeds[1..]
+            .iter()
+            .map(|feed| feed.url.as_str())
+            .collect::<Vec<_>>(),
+        distinct_urls
+    );
     let folder_names = db
         .reader()
         .prepare("SELECT name FROM folders ORDER BY name")
@@ -891,7 +919,7 @@ fn import_skips_existing_url_without_overwriting_or_moving_folder() {
 }
 
 #[test]
-fn import_skips_existing_url_by_normalized_url_key_without_overwriting_or_moving_folder() {
+fn import_skips_existing_feed_identity_without_overwriting_or_moving_folder() {
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
     let existing_folder_id = insert_test_folder(&db, &account_id, "Existing Folder");
@@ -904,7 +932,7 @@ fn import_skips_existing_url_by_normalized_url_key_without_overwriting_or_moving
     );
     let parsed_feeds = vec![OpmlFeed {
         title: "Imported Title".to_string(),
-        xml_url: "HTTPS://EXAMPLE.COM:443/%7Efeed/?b=2&a=1".to_string(),
+        xml_url: "HTTPS://EXAMPLE.COM:443/~feed?a=1&b=2#duplicate".to_string(),
         html_url: Some("https://example.com/imported".to_string()),
         folder: Some("Imported Folder".to_string()),
     }];

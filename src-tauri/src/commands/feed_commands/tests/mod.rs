@@ -4,6 +4,7 @@ mod fixtures;
 mod folder_rename;
 mod folder_reorder;
 mod folders;
+mod url_identity;
 
 pub(super) use async_trait::async_trait;
 pub(super) use rusqlite::params;

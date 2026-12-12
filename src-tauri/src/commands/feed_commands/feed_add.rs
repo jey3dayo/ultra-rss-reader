@@ -80,7 +80,7 @@ pub(crate) fn validate_add_freshrss_subscription_unique_in_db(
     url: &str,
     remote_id: &str,
 ) -> Result<(), AppError> {
-    validate_add_local_feed_duplicate_url_in_db(db, account_id, url)?;
+    validate_add_freshrss_feed_preflight_in_db(db, account_id, url)?;
     let feed_repo = SqliteFeedRepository::new(db.reader());
     if feed_repo
         .find_by_remote_id(account_id, remote_id)?
@@ -128,7 +128,7 @@ pub(crate) async fn add_local_feed_with_provider(
         return add_freshrss_feed_with_account(db, account, url).await;
     }
 
-    let sub = provider.create_subscription(&url, None).await?;
+    let sub = provider.create_subscription(url.trim(), None).await?;
 
     let feed = Feed {
         id: FeedId::new(),
@@ -215,46 +215,44 @@ where
     F: FnOnce(crate::domain::account::Account, CredentialLookupMode) -> Fut,
     Fut: std::future::Future<Output = Result<GReaderSession, SessionError>>,
 {
+    let url = url.trim();
     {
         let db = lock_db(db)?;
-        validate_add_freshrss_feed_preflight_in_db(&db, &account.id, &url)?;
+        validate_add_freshrss_feed_preflight_in_db(&db, &account.id, url)?;
     }
 
     let session = establish_session(account.clone(), CredentialLookupMode::Interactive)
         .await
         .map_err(SessionError::into_user_visible)?;
 
-    let sub = session.provider().create_subscription(&url, None).await?;
-    let feed = Feed {
-        id: FeedId::new(),
-        account_id: account.id.clone(),
-        folder_id: None,
-        remote_id: Some(sub.remote_id),
-        title: sub.title,
-        url: sub.url,
-        site_url: sub.site_url,
-        icon: None,
-        icon_url: sub.icon_url,
-        unread_count: 0,
-        reader_mode: "inherit".to_string(),
-        web_preview_mode: "inherit".to_string(),
-        created_at: None,
-    };
-
-    {
+    let sub = session.provider().create_subscription(url, None).await?;
+    let feed = {
         let db = lock_db(db)?;
-        validate_add_freshrss_feed_preflight_in_db(&db, &account.id, &feed.url)?;
-        if let Some(remote_id) = feed.remote_id.as_deref() {
-            validate_add_freshrss_subscription_unique_in_db(
-                &db,
-                &account.id,
-                &feed.url,
-                remote_id,
-            )?;
-        }
+        validate_add_freshrss_subscription_unique_in_db(
+            &db,
+            &account.id,
+            &sub.url,
+            &sub.remote_id,
+        )?;
+        let feed = Feed {
+            id: FeedId::new(),
+            account_id: account.id.clone(),
+            folder_id: None,
+            remote_id: Some(sub.remote_id),
+            title: sub.title,
+            url: sub.url,
+            site_url: sub.site_url,
+            icon: None,
+            icon_url: sub.icon_url,
+            unread_count: 0,
+            reader_mode: "inherit".to_string(),
+            web_preview_mode: "inherit".to_string(),
+            created_at: None,
+        };
         let feed_repo = SqliteFeedRepository::new(db.writer());
         feed_repo.save(&feed)?;
-    }
+        feed
+    };
 
     let persisted_feed = {
         let db = lock_db(db)?;
@@ -294,7 +292,7 @@ pub(crate) fn validate_add_local_feed_duplicate_url_in_db(
     url: &str,
 ) -> Result<(), AppError> {
     let feed_repo = SqliteFeedRepository::new(db.reader());
-    if feed_repo.find_by_url(account_id, url)?.is_some() {
+    if feed_repo.has_feed_with_url_identity(account_id, url, None)? {
         return Err(AppError::UserVisible {
             message: "Feed URL is already subscribed".into(),
         });
