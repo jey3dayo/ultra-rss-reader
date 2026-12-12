@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
 pub(crate) fn feed_url_identity(raw_url: &str) -> Option<String> {
-    let mut url = reqwest::Url::parse(raw_url).ok()?;
+    let mut url = reqwest::Url::parse(raw_url.trim()).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
         return None;
     }

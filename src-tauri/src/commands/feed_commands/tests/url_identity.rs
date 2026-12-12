@@ -10,7 +10,7 @@ const LEGACY_URLS: [&str; 4] = [
 ];
 
 #[test]
-fn feed_url_identity_ignores_url_parser_whitespace() {
+fn feed_url_identity_trims_unicode_whitespace_and_uses_parser_preprocessing() {
     let url = "https://example.com/%7EFeed?q='";
     let expected = feed_url_identity(url);
     assert!(expected.is_some());
@@ -18,9 +18,35 @@ fn feed_url_identity_ignores_url_parser_whitespace() {
         "\u{1f} https://example.com/%7EFeed?q=' \u{1f}",
         "htt\tps://exa\nmple.com/%7EFe\red?q=\n'",
         "https://example.com/%7EFeed?q='\t\r\n",
+        "\u{a0}https://example.com/%7EFeed?q='\u{a0}",
     ] {
         assert_eq!(feed_url_identity(variant), expected, "{variant:?}");
     }
+}
+
+#[tokio::test]
+async fn adding_feed_trims_unicode_whitespace_before_request_and_save() {
+    let mut server = mockito::Server::new_async().await;
+    let request = server
+        .mock("GET", "/feed.xml")
+        .with_status(200)
+        .with_header("content-type", "application/rss+xml")
+        .with_body(SAMPLE_RSS)
+        .expect_at_least(1)
+        .create_async()
+        .await;
+    let url = format!("{}/feed.xml", server.url());
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let db = Mutex::new(db);
+
+    let added = add_local_feed_with_db(&db, account_id.0, format!("{url}\u{a0}"))
+        .await
+        .expect("the request should use the trimmed feed URL");
+
+    assert_eq!(added.url, url);
+    assert_eq!(added.remote_id.as_deref(), Some(url.as_str()));
+    request.assert_async().await;
 }
 
 #[tokio::test]
@@ -89,7 +115,7 @@ fn feed_url_identity_uses_the_url_parsers_canonical_spelling() {
 fn updating_feed_url_checks_and_persists_the_serialized_url() {
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
-    let entered_url = "https://example.com/feed?q='";
+    let entered_url = "https://example.com/feed?q='\u{a0}";
     let serialized_url = "https://example.com/feed?q=%27";
     let existing_id = insert_test_feed_with_url(&db, &account_id, entered_url);
     let edited_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old");

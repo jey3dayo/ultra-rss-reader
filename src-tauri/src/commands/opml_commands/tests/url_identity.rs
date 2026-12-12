@@ -1,4 +1,60 @@
 use super::*;
+use crate::domain::local_account_sync::normalize_feed_url;
+use crate::infra::db::sqlite_feed::SqliteFeedRepository;
+use crate::repository::feed::FeedRepository;
+
+const FEED_WITH_TRAILING_WHITESPACE: &str = r#"<opml version="2.0">
+<body><outline text="Feed" type="rss" xmlUrl="https://8.8.8.8/feed&#xA0;"/></body>
+</opml>"#;
+
+#[test]
+fn import_trims_unicode_whitespace_before_persisting_the_sync_url() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let db = Mutex::new(db);
+    let imported = import_opml_inner(
+        &db,
+        &AtomicBool::new(false),
+        FEED_WITH_TRAILING_WHITESPACE,
+        account_id.0.clone(),
+    )
+    .unwrap();
+    assert_eq!(imported.len(), 1);
+
+    let db = db.lock().unwrap();
+    let feeds = SqliteFeedRepository::new(db.reader())
+        .find_by_account(&account_id)
+        .unwrap();
+    assert_eq!(feeds.len(), 1);
+    assert_eq!(feeds[0].url, "https://8.8.8.8/feed");
+    assert_eq!(
+        normalize_feed_url(&feeds[0].url).unwrap(),
+        normalize_feed_url("https://8.8.8.8/feed\u{a0}").unwrap()
+    );
+}
+
+#[test]
+fn import_skips_a_padded_url_when_the_trimmed_feed_already_exists() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let existing_id = insert_test_feed(&db, &account_id, None, "Existing", "https://8.8.8.8/feed");
+    let db = Mutex::new(db);
+    let imported = import_opml_inner(
+        &db,
+        &AtomicBool::new(false),
+        FEED_WITH_TRAILING_WHITESPACE,
+        account_id.0.clone(),
+    )
+    .unwrap();
+
+    assert!(imported.is_empty());
+    let db = db.lock().unwrap();
+    let feeds = SqliteFeedRepository::new(db.reader())
+        .find_by_account(&account_id)
+        .unwrap();
+    assert_eq!(feeds.len(), 1);
+    assert_eq!(feeds[0].id, existing_id);
+}
 
 #[test]
 fn import_serializes_feed_urls_and_keeps_distinct_subscriptions() {

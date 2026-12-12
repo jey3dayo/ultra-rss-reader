@@ -128,7 +128,7 @@ pub(crate) async fn add_local_feed_with_provider(
         return add_freshrss_feed_with_account(db, account, url).await;
     }
 
-    let sub = provider.create_subscription(&url, None).await?;
+    let sub = provider.create_subscription(url.trim(), None).await?;
 
     let feed = Feed {
         id: FeedId::new(),
@@ -215,16 +215,17 @@ where
     F: FnOnce(crate::domain::account::Account, CredentialLookupMode) -> Fut,
     Fut: std::future::Future<Output = Result<GReaderSession, SessionError>>,
 {
+    let url = url.trim();
     {
         let db = lock_db(db)?;
-        validate_add_freshrss_feed_preflight_in_db(&db, &account.id, &url)?;
+        validate_add_freshrss_feed_preflight_in_db(&db, &account.id, url)?;
     }
 
     let session = establish_session(account.clone(), CredentialLookupMode::Interactive)
         .await
         .map_err(SessionError::into_user_visible)?;
 
-    let sub = session.provider().create_subscription(&url, None).await?;
+    let sub = session.provider().create_subscription(url, None).await?;
     let feed = {
         let db = lock_db(db)?;
         validate_add_freshrss_subscription_unique_in_db(

@@ -199,7 +199,7 @@ pub(crate) fn normalize_import_opml_feeds(feeds: Vec<OpmlFeed>) -> Result<Vec<Op
         .into_iter()
         .map(|feed| {
             let title = validate_feed_title(&feed.title)?;
-            let xml_url = validate_opml_feed_url(&feed.xml_url)?.into();
+            let xml_url = validate_opml_feed_url(feed.xml_url.trim())?.into();
             let html_url = feed
                 .html_url
                 .as_deref()
