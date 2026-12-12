@@ -58,7 +58,7 @@ export function useSidebarFeedSectionController({
   renderFeedContextMenu,
   feedTreeScrollContainerRef,
 }: SidebarFeedSectionParams): SidebarFeedSectionResult {
-  const openFeedLanding = useFeedLanding(selectedAccountId);
+  const openFeedLanding = useFeedLanding();
   const showToast = useUiStore((state) => state.showToast);
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const { mutate: markFeedRead } = useMarkFeedRead();

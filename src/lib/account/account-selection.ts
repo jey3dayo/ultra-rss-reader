@@ -6,20 +6,13 @@ type SelectableAccountLike = {
   enabled?: boolean;
 };
 
-export function resolveReaderAccountScope(
-  query: {
-    isSuccess: boolean;
-    fetchStatus: FetchStatus;
-    data: readonly SelectableAccountLike[] | undefined;
-  },
-  selectedAccountId: string | null,
-) {
-  const hasEmptyAccountList = query.data?.length === 0;
-  return {
-    hasEmptyAccountList,
-    isFirstRun: hasEmptyAccountList && query.isSuccess && query.fetchStatus === "idle",
-    queryAccountId: hasEmptyAccountList ? null : selectedAccountId,
-  };
+export function resolveReaderAccounts<T extends SelectableAccountLike>(query: {
+  isSuccess: boolean;
+  fetchStatus: FetchStatus;
+  data: T[] | undefined;
+}) {
+  const accounts = query.isSuccess && query.fetchStatus === "idle" ? query.data : undefined;
+  return { accounts, isFirstRun: accounts?.length === 0 };
 }
 
 function isSelectableAccount(account: SelectableAccountLike): boolean {

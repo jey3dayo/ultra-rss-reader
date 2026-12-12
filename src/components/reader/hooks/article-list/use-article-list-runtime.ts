@@ -7,15 +7,15 @@ import { useArticleListSources } from "@/components/reader/hooks/article-list/us
 import { useArticleListUiState } from "@/components/reader/hooks/article-list/use-article-list-ui-state";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCancelReaderQueriesOnAccountSwitch } from "@/hooks/use-cancel-reader-queries-on-account-switch";
-import { resolveReaderAccountScope } from "@/lib/account/account-selection";
+import { resolveReaderAccounts } from "@/lib/account/account-selection";
 
 export function useArticleListRuntime() {
   const uiState = useArticleListUiState();
-  const { isFirstRun, queryAccountId } = resolveReaderAccountScope(useAccounts(), uiState.selectedAccountId);
-  useCancelReaderQueriesOnAccountSwitch(queryAccountId);
+  const { isFirstRun } = resolveReaderAccounts(useAccounts());
+  useCancelReaderQueriesOnAccountSwitch(uiState.selectedAccountId);
   const sources = useArticleListSources({
     selection: uiState.selection,
-    selectedAccountId: queryAccountId,
+    selectedAccountId: uiState.selectedAccountId,
     retainedArticleIds: uiState.retainedArticleIds,
     viewMode: uiState.viewMode,
   });
@@ -42,11 +42,10 @@ export function useArticleListRuntime() {
       uiState.selectedArticleId,
     ],
   );
-  const search = useArticleListSearch({ selectedAccountId: queryAccountId, scope: searchScope });
+  const search = useArticleListSearch({ selectedAccountId: uiState.selectedAccountId, scope: searchScope });
 
   return {
     ...uiState,
-    selectedAccountId: queryAccountId,
     isFirstRun,
     source: sources,
     ...search,

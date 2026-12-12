@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { FeedDto } from "@/api/schemas/feed";
 import { useAccountUnreadCount } from "@/hooks/use-account-unread-count";
-import { useCachedReaderAccountId } from "@/hooks/use-accounts";
 import { useFeeds } from "@/hooks/use-feeds";
 import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import { getWindowBadgeCountTarget, type WindowBadgeCountTarget } from "@/lib/window/tauri-window";
@@ -86,8 +85,7 @@ export function useBadge() {
   const badgeRequestSeqRef = useRef(0);
   const latestBadgeCountRef = useRef<number | undefined>(undefined);
   const mountedRef = useRef(false);
-  const storedAccountId = useUiStore((s) => s.selectedAccountId);
-  const selectedAccountId = useCachedReaderAccountId(storedAccountId);
+  const selectedAccountId = useUiStore((s) => s.selectedAccountId);
   const badgePref = usePreferencesStore((s) => resolveUnreadBadgePreference(s.prefs.unread_badge));
   const feedAccountId = badgePref === "all_unread" ? selectedAccountId : null;
   const { data: feeds, isFetching: feedsFetching } = useFeeds(feedAccountId);

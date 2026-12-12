@@ -1,5 +1,15 @@
 import { cn } from "cn";
-import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Activity,
+  Component,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   preloadSettingsModalModuleForDev,
@@ -22,6 +32,7 @@ import {
 } from "@/lib/window/window-chrome";
 import { bindWindowEvents, createPointerEventListener } from "@/lib/window/window-events";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { useReconcileReaderAccountSelection } from "../hooks/use-accounts";
 import { useAppIconTheme } from "../hooks/use-app-icon-theme";
 import { useBadge } from "../hooks/use-badge";
 import { useBreakpoint } from "../hooks/use-breakpoint";
@@ -236,6 +247,15 @@ function reportLazyChunkBoundaryError(error: Error) {
 }
 
 export function AppShell() {
+  const ready = useReconcileReaderAccountSelection();
+  return (
+    <Activity mode={ready ? "visible" : "hidden"}>
+      <AppShellContent />
+    </Activity>
+  );
+}
+
+function AppShellContent() {
   useAppIconTheme();
   useBadge();
   useBreakpoint();

@@ -68,7 +68,7 @@ export function useSidebarController(): SidebarControllerResult {
     setPref,
     accounts,
     isFirstRun,
-    queryAccountId,
+    confirmedAccounts,
     accountStatusLabels,
     selectedAccount,
     feeds,
@@ -216,7 +216,7 @@ export function useSidebarController(): SidebarControllerResult {
     handleAddFeed,
     handleAddFeedDialogOpenChange,
   } = useSidebarControllerActions({
-    selectedAccountId: queryAccountId,
+    selectedAccountId,
     selectAccount,
     openSettings,
     openSubscriptionsIndex,
@@ -230,7 +230,7 @@ export function useSidebarController(): SidebarControllerResult {
   });
 
   useSidebarAccountSelection({
-    accounts,
+    accounts: confirmedAccounts,
     preferencesLoaded,
     selectedAccountId,
     savedAccountId,
@@ -244,7 +244,7 @@ export function useSidebarController(): SidebarControllerResult {
   const { headerProps, accountSectionProps, smartViewsProps, contentSectionsProps, folderReorderKeyboard } =
     useSidebarControllerSections({
       t,
-      selectedAccountId: queryAccountId,
+      selectedAccountId,
       feeds,
       folders,
       starredCountByFeedId,

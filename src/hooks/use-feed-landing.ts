@@ -81,9 +81,9 @@ function getLandingFailureMessage(error: unknown) {
   return message && message !== "[object Object]" ? message : i18n.t("errors.unknown");
 }
 
-export function useFeedLanding(accountId?: string | null) {
+export function useFeedLanding() {
   const queryClient = useQueryClient();
-  const selectedAccountId = useUiStore((state) => (accountId === undefined ? state.selectedAccountId : accountId));
+  const selectedAccountId = useUiStore((state) => state.selectedAccountId);
   const { data: feeds = [] } = useFeeds(selectedAccountId);
   const prefs = usePreferencesStore((state) => state.prefs);
   const sortUnread = usePreferencesStore((state) => resolvePreferenceValue(state.prefs, "reading_sort"));

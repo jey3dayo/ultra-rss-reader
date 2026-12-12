@@ -5,6 +5,7 @@ import { sampleAccounts, sampleArticles } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppLayout } from "@/components/app-layout";
+import { AppShell } from "@/components/app-shell";
 import { ArticleEmptyStateView } from "@/components/reader/article-empty-state-view";
 import { ArticleList } from "@/components/reader/article-list";
 import { ArticleView } from "@/components/reader/article-view";
@@ -12,9 +13,9 @@ import { useArticleViewSelection } from "@/components/reader/hooks/article/use-a
 import { useArticleListController } from "@/components/reader/hooks/article-list/use-article-list-controller";
 import * as search from "@/components/reader/hooks/article-list/use-article-list-search";
 import * as sources from "@/components/reader/hooks/article-list/use-article-list-sources";
-import { useCommandPaletteController } from "@/components/reader/hooks/command-palette/use-command-palette-controller";
 import { readerPassiveCardClassName, readerPassiveCardPaddingClassName } from "@/components/reader/reader-passive-card";
 import { Sidebar } from "@/components/reader/sidebar";
+import { useReconcileReaderAccountSelection } from "@/hooks/use-accounts";
 import { useBadge } from "@/hooks/use-badge";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
@@ -150,6 +151,7 @@ describe("first-run choices", () => {
         selection: { type: "feed", feedId: "removed-feed" },
       });
       const { wrapper, queryClient } = setupEmptyAccounts();
+      renderHook(useReconcileReaderAccountSelection, { wrapper });
       const { rerender } = render(<Pane />, { wrapper });
       expect(staleRequests).toEqual([]);
       await act(async () => {
@@ -172,6 +174,7 @@ describe("first-run choices", () => {
       selectedAccountId: "removed",
       selectedArticleId: "removed-article",
     });
+    renderHook(useReconcileReaderAccountSelection, { wrapper });
     const { result } = renderHook(useArticleViewSelection, { wrapper });
     expect(result.current).toEqual({ kind: "empty", emptyReason: "no-accounts" });
   });
@@ -251,14 +254,18 @@ describe("first-run choices", () => {
     expect(await screen.findByRole("button", { name: "Start on this device" })).toBeVisible();
   });
 
-  it("does not clear the sidebar selection from an unconfirmed empty cache", async () => {
+  it.each([
+    ["empty", []],
+    ["nonempty", sampleAccounts],
+  ] as const)("retains the selection while the %s cache is being refreshed or failed", async (_, cached) => {
     const accounts = createDeferred<typeof sampleAccounts>();
     setupTauriMocks((cmd) => (cmd === "list_accounts" ? accounts.promise : undefined));
     usePreferencesStore.setState({ loaded: true });
     useUiStore.setState({ selectedAccountId: "removed" });
     const { wrapper, queryClient } = createQueryWrapper();
     const key = queryKeys.accounts.root;
-    queryClient.setQueryData(key, []);
+    queryClient.setQueryData(key, cached);
+    renderHook(useReconcileReaderAccountSelection, { wrapper });
     const { rerender } = render(<Sidebar />, { wrapper });
     expect(queryClient.getQueryState(key)).toMatchObject({ status: "success", fetchStatus: "fetching" });
     expect(useUiStore.getState().selectedAccountId).toBe("removed");
@@ -270,15 +277,50 @@ describe("first-run choices", () => {
     await waitFor(() => expect(useUiStore.getState().selectedAccountId).toBeNull());
   });
 
-  it("does not query a removed account when opening the command palette", () => {
+  it.each([
+    ["no remaining accounts", []],
+    ["another account", sampleAccounts],
+  ] as const)("clears a missing reader selection with %s before the palette can query it", async (_, accounts) => {
     const staleRequests: string[] = [];
     setupTauriMocks((cmd, args) => {
       if (args.accountId === "removed") staleRequests.push(cmd);
       return undefined;
     });
-    useUiStore.setState({ selectedAccountId: "removed", commandPaletteOpen: true });
-    renderHook(useCommandPaletteController, setupEmptyAccounts());
-    expect(staleRequests).toEqual([]);
+    useUiStore.setState({ selectedAccountId: "removed", selectedArticleId: "removed-article", sidebarOpen: false });
+    const { wrapper, queryClient } = setupEmptyAccounts();
+    queryClient.setQueryData(queryKeys.accounts.root, accounts);
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(tauriWindow, "getWindowBadgeCountTarget").mockResolvedValue({ setBadgeCount: vi.fn() });
+    render(<AppShell />, { wrapper });
+    expect(useUiStore.getState().selectedAccountId).toBeNull();
+    expect(useUiStore.getState().selectedArticleId).toBeNull();
+    act(() => useUiStore.getState().openCommandPalette());
+    try {
+      await screen.findByPlaceholderText("Search commands");
+      expect(staleRequests).toEqual([]);
+    } finally {
+      Element.prototype.scrollIntoView = scrollIntoView;
+    }
+  });
+
+  it("clears only the invalid runtime selection when a refresh removes an account", async () => {
+    const [selected, remaining] = sampleAccounts;
+    const response = createDeferred<typeof sampleAccounts>();
+    setupTauriMocks((cmd) => (cmd === "list_accounts" ? response.promise : undefined));
+    useUiStore.setState({ selectedAccountId: selected.id, selectedArticleId: "current" });
+    usePreferencesStore.setState({ prefs: { selected_account_id: selected.id } });
+    const { wrapper, queryClient } = setupEmptyAccounts();
+    queryClient.setQueryData(queryKeys.accounts.root, sampleAccounts);
+    renderHook(useReconcileReaderAccountSelection, { wrapper });
+    expect(useUiStore.getState().selectedAccountId).toBe(selected.id);
+    const request = queryClient.refetchQueries({ queryKey: queryKeys.accounts.root, exact: true });
+    expect(useUiStore.getState().selectedAccountId).toBe(selected.id);
+    response.resolve([remaining]);
+    await request;
+    await waitFor(() => expect(useUiStore.getState().selectedAccountId).toBeNull());
+    expect(useUiStore.getState().selectedArticleId).toBeNull();
+    expect(usePreferencesStore.getState().prefs.selected_account_id).toBe(selected.id);
   });
 
   it.each(["all_unread", "only_inbox"])("ignores a removed account for the %s badge", (unread_badge) => {
@@ -290,7 +332,9 @@ describe("first-run choices", () => {
     useUiStore.setState({ selectedAccountId: "removed" });
     usePreferencesStore.setState({ prefs: { unread_badge } });
     vi.spyOn(tauriWindow, "getWindowBadgeCountTarget").mockResolvedValue({ setBadgeCount: vi.fn() });
-    renderHook(useBadge, setupEmptyAccounts());
+    const { wrapper } = setupEmptyAccounts();
+    renderHook(useReconcileReaderAccountSelection, { wrapper });
+    renderHook(useBadge, { wrapper });
     expect(staleRequests).toEqual([]);
   });
 });
