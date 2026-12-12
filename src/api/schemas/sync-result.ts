@@ -18,16 +18,6 @@ const AccountSyncErrorSchema = s.strictObject({
   message: nonBlankTrimmedStringSchema,
 });
 
-/**
- * Structured detail for a sync warning, resolved into a localized message by
- * `sync-result-feedback.ts` (`sidebar:sync_warning_detail.<type>` /
- * `settings:sync_warning_detail.<type>` locale keys). Additive alongside
- * `kind`/`message`/retry fields on `AccountSyncWarningSchema` below; mirrors
- * `AccountSyncWarningDetail` in `src-tauri/src/commands/dto/sync.rs`.
- *
- * `i18next-locale-contract.node.test.ts` pins the 13 variants against the
- * Rust enum and asserts en/ja locale keys exist for each.
- */
 export const AccountSyncWarningDetailSchema = v.variant("type", [
   unwrapStrictObjectSchema(
     s.strictObject({ type: v.literal("pending_mutation_retry"), mutation: mutationLabelSchema }),

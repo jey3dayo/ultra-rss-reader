@@ -1,6 +1,7 @@
 use std::future::Future;
 
-use crate::commands::dto::WakeSyncAccountResult;
+use serde::Serialize;
+
 use crate::commands::sync_commands::{emit_sync_event_log_only, ProviderSyncOutcome};
 
 use super::backoff::active_retry_at;
@@ -8,6 +9,25 @@ use super::scheduling::{check_wake_sync_shutdown, wait_for_scheduler_sync_guard}
 use super::*;
 
 const WAKE_SYNC_SLOT_TIMEOUT: Duration = Duration::from_secs(120);
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum WakeSyncAccountResult {
+    Succeeded {
+        account_id: String,
+    },
+    Failed {
+        account_id: String,
+        message: String,
+    },
+    Backoff {
+        account_id: String,
+        retry_at: String,
+    },
+    WaitingForCredentialAccess {
+        account_id: String,
+    },
+}
 
 pub(crate) async fn run_wake_sync(
     app_handle: &AppHandle,

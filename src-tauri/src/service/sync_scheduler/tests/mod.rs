@@ -1,5 +1,4 @@
 use super::*;
-use crate::commands::dto::AppError;
 use crate::domain::account::ConnectionVerificationStatus;
 use crate::infra::db::connection::DbManager;
 use rusqlite::params;

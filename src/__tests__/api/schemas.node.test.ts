@@ -112,7 +112,7 @@ import { objectEntries } from "@/api/schemas/validation";
 import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { APP_ACTIONS, isAppAction } from "@/lib/app-actions";
 
-const RUST_COMMAND_DTO_MODULE_FILES = ["mod.rs", "error.rs", "feed.rs", "platform.rs", "sync.rs"];
+const RUST_COMMAND_DTO_MODULE_FILES = ["mod.rs", "../../service/app_error.rs", "feed.rs", "platform.rs", "sync.rs"];
 const RUST_ARTICLE_COMMAND_MODULE_FILES = [
   "mod.rs",
   "browser.rs",
