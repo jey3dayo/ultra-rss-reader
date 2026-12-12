@@ -46,7 +46,7 @@ import { AppLayout } from "./app-layout";
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
 const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
   variants: {
-    aboveAccountActions: { true: "top-4", false: "bottom-4" },
+    aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
   },
 });
 
