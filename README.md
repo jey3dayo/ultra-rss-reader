@@ -51,7 +51,10 @@ Open the `.dmg`, drag Ultra RSS Reader to **Applications**, then open it from th
 
 The app currently uses an ad-hoc signature without an Apple Developer ID or Apple notarization. Gatekeeper may warn that it can't verify the developer on first launch.
 
-If you see this warning, confirm you downloaded the app from the official GitHub release before choosing **System Settings** → **Privacy & Security** → **Open Anyway**.
+If you see this warning, confirm you downloaded the app from the official GitHub release, then follow the steps for your macOS version.
+
+- **macOS 13 or later** — System Settings → Privacy & Security → Open Anyway
+- **macOS 11 and 12** — System Preferences → Security & Privacy → General → Open Anyway
 
 ### Windows
 
