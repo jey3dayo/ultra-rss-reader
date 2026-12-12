@@ -1,7 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect } from "react";
-import { resolveReaderAccounts } from "@/lib/account/account-selection";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 import { listAccounts } from "../api/tauri-commands";
@@ -14,9 +13,10 @@ export function useAccounts() {
 }
 
 export function useReconcileReaderAccountSelection() {
-  const { accounts } = resolveReaderAccounts(useAccounts());
+  const { data: accounts, isFetching } = useAccounts();
   const selectedAccountId = useUiStore((state) => state.selectedAccountId);
   const missing =
+    !isFetching &&
     selectedAccountId !== null &&
     accounts !== undefined &&
     !accounts.some((account) => account.id === selectedAccountId.trim());

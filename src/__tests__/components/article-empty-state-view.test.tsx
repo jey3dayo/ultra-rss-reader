@@ -13,6 +13,7 @@ import { useArticleViewSelection } from "@/components/reader/hooks/article/use-a
 import { useArticleListController } from "@/components/reader/hooks/article-list/use-article-list-controller";
 import * as search from "@/components/reader/hooks/article-list/use-article-list-search";
 import * as sources from "@/components/reader/hooks/article-list/use-article-list-sources";
+import { useCommandPaletteController } from "@/components/reader/hooks/command-palette/use-command-palette-controller";
 import { readerPassiveCardClassName, readerPassiveCardPaddingClassName } from "@/components/reader/reader-passive-card";
 import { Sidebar } from "@/components/reader/sidebar";
 import { useReconcileReaderAccountSelection } from "@/hooks/use-accounts";
@@ -255,26 +256,63 @@ describe("first-run choices", () => {
   });
 
   it.each([
-    ["empty", []],
-    ["nonempty", sampleAccounts],
-  ] as const)("retains the selection while the %s cache is being refreshed or failed", async (_, cached) => {
-    const accounts = createDeferred<typeof sampleAccounts>();
-    setupTauriMocks((cmd) => (cmd === "list_accounts" ? accounts.promise : undefined));
-    usePreferencesStore.setState({ loaded: true });
-    useUiStore.setState({ selectedAccountId: "removed" });
-    const { wrapper, queryClient } = createQueryWrapper();
+    ["no cache", undefined, "removed", "removed"],
+    ["valid selection", sampleAccounts, sampleAccounts[0].id, sampleAccounts[0].id],
+    ["empty", [], "removed", null],
+    ["other accounts", sampleAccounts, "removed", null],
+  ] as const)(
+    "retains the selection during fetch and uses the last result on failure (%s)",
+    async (_, cached, selectedAccountId, expected) => {
+      const accounts = createDeferred<typeof sampleAccounts>();
+      setupTauriMocks((cmd) => (cmd === "list_accounts" ? accounts.promise : undefined));
+      usePreferencesStore.setState({ loaded: true });
+      useUiStore.setState({ selectedAccountId });
+      const { wrapper, queryClient } = createQueryWrapper();
+      const key = queryKeys.accounts.root;
+      if (cached) queryClient.setQueryData(key, cached);
+      const root = renderHook(useReconcileReaderAccountSelection, { wrapper });
+      const { rerender } = render(<Sidebar />, { wrapper });
+      expect(queryClient.getQueryState(key)).toMatchObject({ fetchStatus: "fetching", data: cached });
+      expect(useUiStore.getState().selectedAccountId).toBe(selectedAccountId);
+      accounts.reject(new Error("Account list unavailable"));
+      await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe("error"));
+      root.rerender();
+      rerender(<Sidebar />);
+      expect(useUiStore.getState().selectedAccountId).toBe(expected);
+      queryClient.setQueryData(key, []);
+      await waitFor(() => expect(useUiStore.getState().selectedAccountId).toBeNull());
+    },
+  );
+
+  it("keeps a removed account out of the palette when the next fetch fails before the empty result renders", async () => {
+    const selectedAccountId = sampleAccounts[0].id;
+    const staleRequests: string[] = [];
+    const retry = createDeferred<typeof sampleAccounts>();
+    let reads = 0;
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_accounts") return ++reads === 1 ? [] : retry.promise;
+      if (args.accountId === selectedAccountId) staleRequests.push(cmd);
+      return undefined;
+    });
+    useUiStore.setState({ selectedAccountId });
+    const { wrapper, queryClient } = setupEmptyAccounts();
     const key = queryKeys.accounts.root;
-    queryClient.setQueryData(key, cached);
+    queryClient.setQueryData(key, sampleAccounts);
     renderHook(useReconcileReaderAccountSelection, { wrapper });
-    const { rerender } = render(<Sidebar />, { wrapper });
-    expect(queryClient.getQueryState(key)).toMatchObject({ status: "success", fetchStatus: "fetching" });
-    expect(useUiStore.getState().selectedAccountId).toBe("removed");
-    accounts.reject(new Error("Account list unavailable"));
-    await waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe("error"));
-    rerender(<Sidebar />);
-    expect(useUiStore.getState().selectedAccountId).toBe("removed");
-    queryClient.setQueryData(key, []);
+    const refresh = () => queryClient.refetchQueries({ queryKey: key, exact: true });
+    await act(async () => {
+      await refresh();
+      const pending = refresh();
+      expect(queryClient.getQueryState(key)).toMatchObject({ data: [], fetchStatus: "fetching" });
+      expect(useUiStore.getState().selectedAccountId).toBe(selectedAccountId);
+      retry.reject(new Error("Account list unavailable"));
+      await pending;
+    });
+    expect(queryClient.getQueryState(key)).toMatchObject({ status: "error", data: [] });
     await waitFor(() => expect(useUiStore.getState().selectedAccountId).toBeNull());
+    act(() => useUiStore.getState().openCommandPalette());
+    renderHook(useCommandPaletteController, { wrapper });
+    expect(staleRequests).toEqual([]);
   });
 
   it.each([
