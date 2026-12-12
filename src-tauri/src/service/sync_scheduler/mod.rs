@@ -41,6 +41,8 @@ mod scheduling;
 mod wake;
 
 pub(crate) use scheduling::WakeSyncError;
+#[cfg(test)]
+pub(crate) use tests::exercise_first_wake_failure_retry;
 pub(crate) use wake::run_wake_sync;
 pub use wake::WakeSyncAccountResult;
 

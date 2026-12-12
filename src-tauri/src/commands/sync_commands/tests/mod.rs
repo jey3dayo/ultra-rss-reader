@@ -4,6 +4,7 @@ mod interactive_lease;
 mod local_sync;
 mod progress;
 mod scheduler_purge;
+mod scheduler_wake;
 mod session_credential_failure;
 mod startup_repair;
 
