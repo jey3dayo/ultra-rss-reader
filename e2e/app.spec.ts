@@ -223,6 +223,32 @@ test.describe("Ultra RSS Reader - basic rendering", () => {
     await expect(page.getByRole("heading", { name: /Unread|未読/i })).toBeVisible();
   });
 
+  test("shows reader shortcuts without changing button names", async ({ page }) => {
+    const search = page.getByRole("button", { name: /^(Search articles|記事を検索)$/i });
+    await expect(search).toHaveAttribute("aria-description", "/");
+    const markAll = page.getByRole("button", {
+      name: /Available for feeds and folders|フィードまたはフォルダで使用できます/i,
+    });
+    await expect(markAll).toBeDisabled();
+    await expect(markAll).toHaveAttribute("aria-description", "a");
+    await search.hover();
+    await expect(page.getByText(/^(Search articles|記事を検索) \(\/\)$/i)).toBeVisible();
+
+    await page
+      .getByRole("listbox", { name: /Article list|記事一覧/i })
+      .getByRole("option")
+      .first()
+      .click();
+    await expect(page.getByRole("button", { name: /Toggle read|既読\/未読を切り替え/i })).toHaveAttribute(
+      "aria-description",
+      "m",
+    );
+    const star = page.getByRole("button", { name: /Toggle star|スターを切り替え/i });
+    await expect(star).toHaveAttribute("aria-description", "s");
+    await star.hover();
+    await expect(page.getByText(/^(Toggle star|スターを切り替え) \(s\)$/i)).toBeVisible();
+  });
+
   test("uses the light theme baseline by default", async ({ page }) => {
     const bgColor = await page.evaluate(() => {
       return window.getComputedStyle(document.body).backgroundColor;

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
+import { useShortcutHints } from "@/hooks/use-keyboard";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -24,6 +25,7 @@ export function useArticleToolbarControls({
   const { t } = useTranslation("reader");
   const showToast = useUiStore((s) => s.showToast);
   const commands = useArticleCommands(article);
+  const shortcuts = useShortcutHints();
   const actionCopyLink = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "action_copy_link"));
   const supportsReadingList = usePlatformStore((s) => s.platform.capabilities.supports_reading_list);
   const layoutMode = useUiStore((s) => s.layoutMode);
@@ -67,8 +69,10 @@ export function useArticleToolbarControls({
     labels: {
       closeView: t("close_view"),
       toggleRead: t("toggle_read"),
+      toggleReadShortcut: shortcuts.get("toggle_read"),
       toggleReadShort: t("toggle_read_short"),
       toggleStar: t("toggle_star"),
+      toggleStarShortcut: shortcuts.get("toggle_star"),
       toggleStarShort: t("toggle_star_short"),
       previewToggleOff: t("open_in_browser"),
       previewToggleOffShort: t("preview_toggle_off_short"),

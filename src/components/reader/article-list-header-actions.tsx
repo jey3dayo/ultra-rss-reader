@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { CheckCheck, PanelLeft, Search, X } from "lucide-react";
 import type { RefObject } from "react";
 import { AppTooltip, Button, IconToolbarButton, TooltipProvider } from "@/design-system";
+import { useShortcutHints } from "@/hooks/use-keyboard";
 
 type ArticleListHeaderActionsProps = {
   showSearch: boolean;
@@ -40,6 +41,7 @@ export function ArticleListHeaderActions({
   searchArticlesButtonText: _searchArticlesButtonText,
   closeSearchLabel,
 }: ArticleListHeaderActionsProps) {
+  const shortcuts = useShortcutHints();
   const iconToolbarActiveClassName = "bg-transparent text-foreground shadow-none";
 
   return (
@@ -76,12 +78,18 @@ export function ArticleListHeaderActions({
       </div>
       <div data-tauri-drag-region aria-hidden="true" className="h-full min-w-0 flex-1" />
       <div className="flex items-center gap-2">
-        <IconToolbarButton label={markAllReadLabel} onClick={onMarkAllRead} disabled={markAllReadDisabled}>
+        <IconToolbarButton
+          label={markAllReadLabel}
+          shortcutHint={shortcuts.get("mark_all_read")}
+          onClick={onMarkAllRead}
+          disabled={markAllReadDisabled}
+        >
           <CheckCheck className="size-4" />
         </IconToolbarButton>
         <span ref={searchToggleContainerRef} className="inline-flex">
           <IconToolbarButton
             label={searchArticlesLabel}
+            shortcutHint={shortcuts.get("search")}
             onClick={onToggleSearch}
             ariaPressed={showSearch}
             className={cn(showSearch && iconToolbarActiveClassName)}
