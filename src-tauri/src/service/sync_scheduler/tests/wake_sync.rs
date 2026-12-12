@@ -71,7 +71,14 @@ async fn wake_sync_stops_waiting_when_shutdown_starts() {
         .unwrap()
         .expect_err("shutdown should interrupt waiting for the shared slot");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert!(matches!(error, WakeSyncError::Shutdown));
+    assert_eq!(
+        serde_json::to_value(AppError::from(error)).unwrap(),
+        serde_json::json!({
+            "type": "UserVisible",
+            "message": "Wake sync interrupted by app shutdown"
+        }),
+    );
     assert!(acquire_scheduler_sync_guard(&state.syncing).is_none());
     drop(active_sync);
 }
@@ -81,9 +88,20 @@ async fn wake_sync_returns_a_retryable_error_when_the_shared_slot_wait_expires()
     let syncing = AtomicBool::new(true);
     let shutdown = AtomicBool::new(false);
 
-    let result = wait_for_scheduler_sync_guard(&syncing, &shutdown, Duration::ZERO).await;
+    let result = wait_for_scheduler_sync_guard(&syncing, &shutdown, Duration::ZERO)
+        .await
+        .map_err(AppError::from);
 
-    assert!(matches!(result, Err(AppError::Retryable { .. })));
+    let Err(error) = result else {
+        panic!("wake sync should time out waiting for the shared slot");
+    };
+    assert_eq!(
+        serde_json::to_value(error).unwrap(),
+        serde_json::json!({
+            "type": "Retryable",
+            "message": "Wake sync timed out waiting for the current sync to finish"
+        }),
+    );
     assert!(syncing.load(Ordering::SeqCst));
 }
 
@@ -426,14 +444,14 @@ async fn wake_sync_rechecks_shutdown_after_waiting_for_the_schedule_book() {
 
     assert!(futures::poll!(&mut wake).is_pending());
     assert_eq!(
-        crate::begin_main_window_shutdown(&state.shutdown_draining, &state.syncing, false),
-        crate::MainWindowCloseDecision::BlockNativeOperationInFlight,
+        state.begin_shutdown_drain(false),
+        MainWindowCloseDecision::BlockNativeOperationInFlight,
     );
     assert!(!state.shutdown_draining.load(Ordering::SeqCst));
 
     state.shutdown_draining.store(true, Ordering::SeqCst);
     drop(schedules);
-    assert!(matches!(wake.await, Err(AppError::UserVisible { .. })));
+    assert!(matches!(wake.await, Err(WakeSyncError::Shutdown)));
     assert!(!provider_started.load(Ordering::SeqCst));
 }
 
@@ -448,7 +466,7 @@ async fn wake_sync_does_not_take_a_slot_released_after_its_deadline() {
     tokio::time::sleep(Duration::from_millis(20)).await;
     syncing.store(false, Ordering::SeqCst);
 
-    assert!(matches!(wake.await, Err(AppError::Retryable { .. })));
+    assert!(matches!(wake.await, Err(WakeSyncError::SlotTimedOut)));
     assert!(!syncing.load(Ordering::SeqCst));
 }
 
@@ -471,6 +489,6 @@ async fn wake_sync_releases_a_slot_acquired_after_its_deadline() {
     })
     .await;
 
-    assert!(matches!(result, Err(AppError::Retryable { .. })));
+    assert!(matches!(result, Err(WakeSyncError::SlotTimedOut)));
     assert!(!syncing.load(Ordering::SeqCst));
 }

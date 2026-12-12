@@ -1,4 +1,6 @@
 use super::*;
+use crate::infra::db::connection::DbManager;
+use crate::service::sync_scheduler::{MainWindowCloseDecision, SchedulerState};
 
 #[tokio::test]
 async fn startup_shutdown_contract_db_drain_waits_for_in_flight_lock_to_release() {
@@ -48,24 +50,24 @@ async fn startup_shutdown_contract_db_drain_times_out_when_lock_stays_busy() {
 
 #[test]
 fn main_window_close_blocks_native_sync_or_update_before_shutdown_drain() {
-    let shutdown = AtomicBool::new(false);
-    let syncing = AtomicBool::new(true);
+    let syncing = Arc::new(AtomicBool::new(true));
+    let db = DbManager::new_in_memory().expect("scheduler test DB should initialize");
+    let scheduler = SchedulerState::new(Arc::new(Mutex::new(db)), Arc::clone(&syncing));
     assert_eq!(
-        begin_main_window_shutdown(&shutdown, &syncing, false),
+        scheduler.begin_shutdown_drain(false),
         MainWindowCloseDecision::BlockNativeOperationInFlight
     );
-    assert!(!shutdown.load(std::sync::atomic::Ordering::SeqCst));
     syncing.store(false, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(
-        begin_main_window_shutdown(&shutdown, &syncing, true),
+        scheduler.begin_shutdown_drain(true),
         MainWindowCloseDecision::BlockNativeOperationInFlight
     );
     assert_eq!(
-        begin_main_window_shutdown(&shutdown, &syncing, false),
+        scheduler.begin_shutdown_drain(false),
         MainWindowCloseDecision::StartShutdownDrain
     );
     assert_eq!(
-        begin_main_window_shutdown(&shutdown, &syncing, true),
+        scheduler.begin_shutdown_drain(true),
         MainWindowCloseDecision::IgnoreAlreadyDraining
     );
 }

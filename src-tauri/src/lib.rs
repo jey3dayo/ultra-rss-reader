@@ -27,6 +27,8 @@ use infra::db::sqlite_preference::SqlitePreferenceRepository;
 #[cfg(not(test))]
 use repository::preference::PreferenceRepository;
 #[cfg(not(test))]
+use service::sync_scheduler::MainWindowCloseDecision;
+#[cfg(not(test))]
 use tauri::Manager;
 
 #[cfg(not(test))]
@@ -204,11 +206,10 @@ pub fn run() {
                         };
                         let update_download_in_flight =
                             commands::updater_commands::is_update_download_in_flight();
-                        match begin_main_window_shutdown(
-                            &state.scheduler.shutdown_draining,
-                            &state.syncing,
-                            update_download_in_flight,
-                        ) {
+                        match state
+                            .scheduler
+                            .begin_shutdown_drain(update_download_in_flight)
+                        {
                             MainWindowCloseDecision::StartShutdownDrain => {}
                             MainWindowCloseDecision::BlockNativeOperationInFlight => {
                                 api.prevent_close();
