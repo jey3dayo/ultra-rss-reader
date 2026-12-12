@@ -43,15 +43,33 @@ Apple 環境で完成度の高いネイティブリーダーを求めるなら [
 
 ## インストール
 
-最新のインストーラーは [**GitHub Releases**](https://github.com/jey3dayo/ultra-rss-reader/releases/latest) からダウンロードできます。
+[GitHub Releases](https://github.com/jey3dayo/ultra-rss-reader/releases/latest) からお使いの OS に合うファイルをダウンロードします。
 
-| プラットフォーム | ファイル形式 |
-| --- | --- |
-| macOS (Apple Silicon) | `.dmg` |
-| Windows | `.exe` |
+### macOS（Apple Silicon）
 
-> **macOS でのご注意**: 現在のリリースは ad-hoc 署名（Apple Developer ID なし）のため、初回起動時に Gatekeeper の警告が表示されます。アプリを右クリックして「開く」を選ぶか、`xattr -dr com.apple.quarantine "/Applications/Ultra RSS Reader.app"` を実行してください。
-> **Windows でのご注意**: 新規インストールには `.exe`（NSIS）インストーラー、または [Microsoft Store](https://apps.microsoft.com/detail/9N85DQ7XKQ20) をご利用ください。`.msi` は、既存の MSI 版ユーザーがアプリ内アップデーターから更新を継続できるよう、Releases に残しています。
+`.dmg` を開き、Ultra RSS Reader を「アプリケーション」にドラッグして、そこから起動します。
+
+現在の配布版は ad-hoc 署名（Apple Developer ID なし）で、Apple の公証を受けていません。初回起動時に Gatekeeper が開発元を確認できないと警告することがあります。
+
+この警告が出たら、公式の GitHub Releases から入手したことを確かめてから、次の手順で開きます。
+
+- **macOS 13 以降** 「システム設定」→「プライバシーとセキュリティ」→「このまま開く」
+- **macOS 11・12** 「システム環境設定」→「セキュリティとプライバシー」→「一般」→「このまま開く」
+
+### Windows
+
+`-setup.exe` で終わるファイルを実行します。SmartScreen に「Windows によって PC が保護されました」と表示されたら「詳細情報」でファイル名と発行元を確認します。発行元が「不明」と表示されることもあります。公式の GitHub Releases から入手したことを確認できた場合だけ「実行」を選びます。
+
+[Microsoft Store 版](https://apps.microsoft.com/detail/9N85DQ7XKQ20)（有料）もあります。`.msi` は既存の MSI 版の更新用です。
+
+### 初回起動
+
+記事一覧が空で「アカウントを追加…」と表示されたら、クリックして使い方を選びます。
+
+- この端末だけで読むには「ローカルフィード」→「追加」を選びます。サービスへの登録は不要です。左上の「+」から読みたいサイトやフィードの URL を入力します。
+- 同期するには「FreshRSS」を選び、サーバー URL、ユーザー名、API パスワードを入力して「追加」を選びます。
+
+再インストール時は以前のデータが残っていることがあります。
 
 ソースからのビルド手順は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
 
