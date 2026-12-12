@@ -171,3 +171,54 @@ async fn failed_freshrss_sync_leaves_an_errored_connection_unchanged() {
     );
     assert_eq!(stored.connection_verified_at, None);
 }
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn account_sync_with_saved_credentials_verifies_an_errored_connection() {
+    use crate::commands::sync_commands::account_sync::run_sync_for_accounts_with_progress;
+    use crate::infra::keyring_store::session_cache::{self, SessionCredentials};
+
+    let mut server = Server::new_async().await;
+    let login = server
+        .mock("POST", format!("{API}/accounts/ClientLogin").as_str())
+        .with_body("Auth=dummy-auth\n")
+        .create_async()
+        .await;
+    mock_empty_account(&mut server).await;
+    let db = Mutex::new(DbManager::new_in_memory().expect("in-memory db should open"));
+    let account = Account {
+        id: AccountId("sync-verifies-leased-connection-dummy".into()),
+        ..errored_account(&server.url())
+    };
+    store_account(&db, &account);
+    let generation = session_cache::invalidate(account.id.as_ref()).expect("lease should reset");
+    session_cache::grant(
+        &account,
+        generation,
+        SessionCredentials {
+            password: zeroize::Zeroizing::new("leased-dummy-password".into()),
+            access: None,
+        },
+    )
+    .expect("fixture should grant a lease");
+
+    let result = run_sync_for_accounts_with_progress(
+        &db,
+        &AtomicBool::new(false),
+        vec![account.clone()],
+        None,
+    )
+    .await
+    .expect("account sync should run");
+
+    assert_eq!(result.succeeded, 1);
+    assert!(result.failed.is_empty());
+    let stored = stored_account(&db, &account);
+    assert_eq!(
+        stored.connection_verification_status,
+        ConnectionVerificationStatus::Verified
+    );
+    assert_eq!(stored.connection_verification_error, None);
+    assert!(stored.connection_verified_at.is_some());
+    login.assert_async().await;
+}

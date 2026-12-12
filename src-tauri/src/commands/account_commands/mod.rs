@@ -333,7 +333,7 @@ fn persist_connection_verification_result(
             )?;
             Ok(())
         }
-        Err(SessionError::Auth(error)) => {
+        Err(SessionError::Auth(error) | SessionError::CredentialsRejected(error)) => {
             let error_message = error.to_string();
             repo.update_connection_verification(
                 id,

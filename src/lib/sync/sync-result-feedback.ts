@@ -302,10 +302,6 @@ function getAccountSettingsSummary(
   };
 }
 
-export function hasCredentialSyncFailure(result: SyncResultDto): boolean {
-  return result.failed.some((failure) => failure.action_owner === "credential");
-}
-
 export function summarizeSyncResult(
   result: SyncResultDto,
   copy: SyncFeedbackPublicCopy = DEFAULT_SYNC_FEEDBACK_PUBLIC_COPY,

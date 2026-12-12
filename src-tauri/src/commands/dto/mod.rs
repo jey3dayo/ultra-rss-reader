@@ -24,8 +24,9 @@ pub use read_diagnostics::{
     READ_DIAGNOSTIC_REQUEST_ID_MAX_CHARS,
 };
 pub use sync::{
-    AccountSyncError, AccountSyncStatus, AccountSyncWarning, AccountSyncWarningDetail,
-    AccountSyncWarningKind, FeedArticleSummaryDto, FeedStarredCountDto, LocalFeedSyncErrorKind,
-    LocalFeedSyncStatus, RemoteFeedSyncStatus, SyncProgressEvent, SyncProgressKind,
-    SyncProgressStage, SyncResult, WakeSyncAccountResult, COUNT_RESPONSE_MAX_VALUE,
+    AccountSyncError, AccountSyncFailureReason, AccountSyncStatus, AccountSyncWarning,
+    AccountSyncWarningDetail, AccountSyncWarningKind, FeedArticleSummaryDto, FeedStarredCountDto,
+    LocalFeedSyncErrorKind, LocalFeedSyncStatus, RemoteFeedSyncStatus, SyncProgressEvent,
+    SyncProgressKind, SyncProgressStage, SyncResult, WakeSyncAccountResult,
+    COUNT_RESPONSE_MAX_VALUE,
 };

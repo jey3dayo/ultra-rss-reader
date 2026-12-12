@@ -193,6 +193,19 @@ describe("SyncResultSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it.each([
+    [{}, true],
+    [{ reason: "credentials_rejected" }, true],
+    [{ reason: "keychain_denied" }, false],
+  ] as const)("validates optional credentials rejection metadata %o", (reason, accepted) => {
+    expect(
+      safeParse(SyncResultSchema, {
+        ...syncResult,
+        failed: [{ ...syncResult.failed[0], ...reason }],
+      }).success,
+    ).toBe(accepted);
+  });
+
   it("rejects unknown issue owners before feedback aggregation", () => {
     expect(
       safeParse(SyncResultSchema, {

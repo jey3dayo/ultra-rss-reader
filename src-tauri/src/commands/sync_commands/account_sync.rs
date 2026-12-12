@@ -5,10 +5,7 @@ use std::time::Instant;
 use tauri::AppHandle;
 use tracing::{info, warn};
 
-use crate::commands::dto::{
-    sync_issue_owner_for_app_error, AccountSyncError, AccountSyncWarning, AppError, SyncIssueOwner,
-    SyncProgressKind, SyncResult,
-};
+use crate::commands::dto::{AccountSyncWarning, AppError, SyncProgressKind, SyncResult};
 use crate::commands::lock_db;
 use crate::commands::sync_providers::{
     repair_greader_remote_state, sync_greader_account, sync_greader_feed, sync_local_feed,
@@ -34,7 +31,10 @@ use super::local_import_export::{
 use super::progress::{SyncGuard, SyncProgressReporter};
 use super::scheduler::{clear_scheduler_sync_status, load_bulk_sync_accounts};
 
+mod failure;
 mod startup;
+
+pub(crate) use failure::SyncFailure;
 #[cfg(test)]
 pub(super) use startup::startup_credential_policy;
 pub(crate) use startup::{
@@ -233,50 +233,6 @@ pub(super) fn release_lease_after_failed_interactive_sync<T>(
             && outcome.is_err(),
         session.lease_generation(),
     );
-}
-
-#[derive(Debug)]
-pub(crate) struct SyncFailure {
-    pub(crate) error: AppError,
-    credential: bool,
-}
-
-impl SyncFailure {
-    pub(crate) fn owner(&self) -> SyncIssueOwner {
-        if self.credential {
-            SyncIssueOwner::Credential
-        } else {
-            sync_issue_owner_for_app_error(&self.error)
-        }
-    }
-
-    pub(crate) fn to_account_sync_error(&self, account: &Account) -> AccountSyncError {
-        AccountSyncError {
-            account_id: account.id.as_ref().to_string(),
-            account_name: account.name.clone(),
-            action_owner: Some(self.owner()),
-            message: self.error.to_string(),
-        }
-    }
-}
-
-impl From<SessionError> for SyncFailure {
-    fn from(error: SessionError) -> Self {
-        let credential = matches!(error, SessionError::Credential(_));
-        Self {
-            error: error.into_user_visible(),
-            credential,
-        }
-    }
-}
-
-impl From<AppError> for SyncFailure {
-    fn from(error: AppError) -> Self {
-        Self {
-            error,
-            credential: false,
-        }
-    }
 }
 
 #[cfg(test)]

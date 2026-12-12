@@ -133,12 +133,7 @@ pub(crate) async fn run_startup_sync_and_repair(
                 Ok(()) => repaired_account_ids.push(account.id.as_ref().to_string()),
                 Err(error) => {
                     log_sync_failure(SyncTrigger::StartupRepair, &account.kind, &error);
-                    repair_failures.push(AccountSyncError {
-                        account_id: account.id.as_ref().to_string(),
-                        account_name: account.name.clone(),
-                        action_owner: Some(sync_issue_owner_for_app_error(&error)),
-                        message: error.to_string(),
-                    });
+                    repair_failures.push(SyncFailure::from(error).to_account_sync_error(account));
                 }
             },
             Err(error @ SessionError::MissingUsername) => {

@@ -14,6 +14,7 @@ const AccountSyncErrorSchema = s.strictObject({
   account_id: v.string(),
   account_name: accountNameSchema,
   action_owner: v.optional(SyncIssueOwnerSchema),
+  reason: v.optional(v.literal("credentials_rejected")),
   message: nonBlankTrimmedStringSchema,
 });
 

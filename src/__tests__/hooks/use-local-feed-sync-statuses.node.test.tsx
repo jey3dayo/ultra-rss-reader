@@ -163,7 +163,7 @@ describe("useLocalFeedSyncStatuses", () => {
   it.each([
     [alreadySyncing, "busy"],
     [failedSync, "incomplete"],
-    [credentialFailedSync, "credential"],
+    [credentialFailedSync, "incomplete"],
   ] as const)("keeps a distinct retry outcome for the sync result", async (syncResult, expectedOutcome) => {
     vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockResolvedValue(Result.succeed([failedStatus]));
     vi.spyOn(tauriCommands, "syncFeed").mockResolvedValue(Result.succeed(syncResult));

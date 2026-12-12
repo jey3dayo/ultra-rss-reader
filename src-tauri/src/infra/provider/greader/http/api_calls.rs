@@ -1,5 +1,6 @@
 //! ClientLogin authentication, API access verification, and mutation/subscription edits.
 
+use super::super::ClientLoginError;
 use super::*;
 
 fn edit_tag(mutation: &Mutation) -> ((&'static str, &'static str), &str) {
@@ -53,10 +54,10 @@ impl GReaderProvider {
         Ok(())
     }
 
-    pub(in crate::infra::provider::greader) async fn authenticate_with_client_login(
+    pub(crate) async fn authenticate_with_client_login(
         &mut self,
         credentials: &ProviderCredentials,
-    ) -> DomainResult<()> {
+    ) -> Result<(), ClientLoginError> {
         let password = credentials
             .password
             .as_deref()
@@ -83,7 +84,18 @@ impl GReaderProvider {
             .await
             .map_err(|error| self.map_request_error(error))?;
 
-        let response = Self::ensure_success_response(response)?;
+        let credentials_rejected = response.status() == reqwest::StatusCode::UNAUTHORIZED
+            && response
+                .headers()
+                .get("Google-Bad-Token")
+                .is_some_and(|value| value == "true");
+        let response = Self::ensure_success_response(response).map_err(|error| {
+            if credentials_rejected {
+                ClientLoginError::CredentialsRejected(error)
+            } else {
+                ClientLoginError::Other(error)
+            }
+        })?;
         let text = Self::read_text_response(response).await?;
         let auth_token = text
             .lines()

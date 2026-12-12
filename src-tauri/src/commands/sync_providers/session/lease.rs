@@ -26,8 +26,8 @@ impl GReaderSession {
         }
         .await;
         if let Err(error) = &result {
-            let rejected =
-                matches!(error, SessionError::Auth(error) if error.diagnostic_kind() == "auth");
+            let rejected = matches!(error, SessionError::CredentialsRejected(_))
+                || matches!(error, SessionError::Auth(error) if error.diagnostic_kind() == "auth");
             if rejected || mode == CredentialLookupMode::Interactive {
                 if let Err(error) = keyring_store::session_cache::invalidate_if_generation(
                     account.id.as_ref(),

@@ -477,6 +477,16 @@ fn prioritize_startup_sync_accounts_keeps_original_order_when_preferred_account_
         vec!["acc-1", "acc-2"]
     );
 }
+fn account_sync_error(id: &str, message: &str) -> AccountSyncError {
+    AccountSyncError {
+        account_id: id.to_string(),
+        account_name: id.to_string(),
+        action_owner: None,
+        reason: None,
+        message: message.to_string(),
+    }
+}
+
 fn sync_result_with_failed_ids(failed_ids: &[&str]) -> SyncResult {
     SyncResult {
         synced: true,
@@ -484,12 +494,7 @@ fn sync_result_with_failed_ids(failed_ids: &[&str]) -> SyncResult {
         succeeded: 0,
         failed: failed_ids
             .iter()
-            .map(|id| AccountSyncError {
-                account_id: id.to_string(),
-                account_name: id.to_string(),
-                action_owner: None,
-                message: "failed".to_string(),
-            })
+            .map(|id| account_sync_error(id, "failed"))
             .collect(),
         warnings: Vec::new(),
     }
@@ -630,12 +635,7 @@ fn startup_sync_enables_automatic_sync_after_any_startup_run_even_with_repair_on
         synced: true,
         total: 2,
         succeeded: 1,
-        failed: vec![AccountSyncError {
-            account_id: "repair-only-fresh".to_string(),
-            account_name: "repair-only-fresh".to_string(),
-            action_owner: None,
-            message: "repair failed".to_string(),
-        }],
+        failed: vec![account_sync_error("repair-only-fresh", "repair failed")],
         warnings: Vec::new(),
     };
 

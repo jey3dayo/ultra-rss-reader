@@ -1,10 +1,10 @@
 use super::*;
-use crate::commands::dto::{AppError, SyncIssueOwner};
+use crate::commands::dto::{AccountSyncFailureReason, AppError, SyncIssueOwner};
 use crate::commands::sync_commands::account_sync::{
     sync_feed_with_session_result, sync_freshrss_account_with_session_result, LeaseOnFailure,
     SyncFailure,
 };
-use crate::commands::sync_providers::SessionError;
+use crate::commands::sync_providers::{GReaderSession, SessionError};
 use crate::domain::error::{
     CredentialFailure, CredentialFailureCause, CredentialTarget, DomainError,
 };
@@ -68,7 +68,7 @@ fn credential_errors() -> [AppError; 2] {
         AppError::from(DomainError::CredentialStore {
             failure: CredentialFailure::new(
                 CredentialTarget::Password,
-                CredentialFailureCause::ReadFailed,
+                CredentialFailureCause::NotAllowed,
             ),
             message: "dummy credential store failure".to_string(),
         }),
@@ -96,11 +96,9 @@ async fn freshrss_feed_sync_classifies_credential_session_failures_as_credential
         .await
         .expect_err("a credential failure should fail the feed sync");
 
-        assert_eq!(failure.owner(), SyncIssueOwner::Credential);
-        assert_eq!(
-            failure.to_account_sync_error(&account).action_owner,
-            Some(SyncIssueOwner::Credential)
-        );
+        let failure = failure.to_account_sync_error(&account);
+        assert_eq!(failure.action_owner, Some(SyncIssueOwner::Credential));
+        assert_eq!(failure.reason, None);
     }
 }
 
@@ -189,5 +187,71 @@ fn session_failure_owner_keeps_auth_and_configuration_failures_unchanged() {
         (SessionError::MissingServerUrl, SyncIssueOwner::Account),
     ] {
         assert_eq!(SyncFailure::from(error).owner(), owner);
+    }
+}
+
+#[tokio::test]
+async fn freshrss_feed_sync_only_reports_rejected_credentials_for_a_marked_client_login_401() {
+    for (status, content_type, bad_token_header, body, expected_reason) in [
+        (
+            401,
+            "text/plain; charset=UTF-8",
+            Some("true"),
+            "Unauthorized!",
+            Some(AccountSyncFailureReason::CredentialsRejected),
+        ),
+        (
+            401,
+            "text/plain",
+            None,
+            "Gateway authorization required",
+            None,
+        ),
+        (
+            200,
+            "text/html",
+            None,
+            "<html><title>Maintenance</title></html>",
+            None,
+        ),
+    ] {
+        let mut server = Server::new_async().await;
+        let request = server
+            .mock("POST", "/api/greader.php/accounts/ClientLogin")
+            .with_status(status)
+            .with_header("Content-Type", content_type)
+            .with_body(body);
+        let request = match bad_token_header {
+            Some(value) => request.with_header("Google-Bad-Token", value),
+            None => request,
+        };
+        let login = request.create_async().await;
+        let account = Account {
+            server_url: Some(server.url()),
+            ..test_sync_command_account("feed-client-login-dummy", ProviderKind::FreshRss, false)
+        };
+        let feed = freshrss_feed(&account);
+        let db = Mutex::new(DbManager::new_in_memory().expect("in-memory db should open"));
+
+        let session = GReaderSession::establish_with_password(&account, "dummy-password").await;
+        let failure = sync_feed_with_session_result(&db, &account, &feed, session)
+            .await
+            .expect_err("ClientLogin response should fail the feed sync")
+            .to_account_sync_error(&account);
+
+        assert_eq!(failure.action_owner, Some(SyncIssueOwner::Credential));
+        assert_eq!(
+            failure.reason, expected_reason,
+            "ClientLogin returned HTTP {status}"
+        );
+        assert_eq!(
+            serde_json::to_value(failure)
+                .expect("sync failure should serialize")
+                .get("reason"),
+            expected_reason
+                .map(|_| serde_json::json!("credentials_rejected"))
+                .as_ref()
+        );
+        login.assert_async().await;
     }
 }

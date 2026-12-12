@@ -8,7 +8,7 @@ import { useAccountSyncStatus } from "@/hooks/use-account-sync-status";
 import { useAccounts } from "@/hooks/use-accounts";
 import { getCurrentTimeMs, getDateInputTimeMs } from "@/lib/datetime";
 import { invalidateFeedRetryQueries, queryKeys } from "@/lib/query/query-invalidation";
-import { hasCredentialSyncFailure, summarizeSyncResult } from "@/lib/sync/sync-result-feedback";
+import { summarizeSyncResult } from "@/lib/sync/sync-result-feedback";
 import { useUiStore } from "@/stores/ui-store";
 
 export const localFeedSyncStatusesQueryKey = (accountId: string | null) =>
@@ -28,7 +28,7 @@ export function localFeedSyncStatusesQueryOptions(accountId: string | null, isLo
 }
 
 type PendingFeedRetry = { accountId: string; feedId: string };
-type FeedRetryVariables = PendingFeedRetry & { attempt: number };
+type FeedRetryVariables = PendingFeedRetry & { attempt: number; isFreshRssAccount: boolean };
 
 export type FeedRetryOutcomeKind = "succeeded" | "busy" | "incomplete" | "credential" | "failed" | "refresh-failed";
 
@@ -74,11 +74,14 @@ function notifyPendingFeedRetryChange(): void {
   }
 }
 
-function resolveRetryOutcomeKind(result: SyncResultDto): FeedRetryOutcomeKind {
+function resolveRetryOutcomeKind(result: SyncResultDto, isFreshRssAccount: boolean): FeedRetryOutcomeKind {
   const feedback = summarizeSyncResult(result);
   if (feedback.kind === "already-in-progress") return "busy";
   if (feedback.kind === "success") return "succeeded";
-  return hasCredentialSyncFailure(result) ? "credential" : "incomplete";
+  if (isFreshRssAccount && result.failed.some((failure) => failure.reason === "credentials_rejected")) {
+    return "credential";
+  }
+  return "incomplete";
 }
 
 function recordFeedRetryOutcome(variables: FeedRetryVariables, kind: FeedRetryOutcomeKind): void {
@@ -172,13 +175,15 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
   const retryMutation = useMutation({
     mutationFn: async ({ feedId }: FeedRetryVariables) => Result.unwrap(await syncFeed(feedId)),
     onSuccess: (result, variables) => {
-      const kind = resolveRetryOutcomeKind(result);
+      const kind = resolveRetryOutcomeKind(result, variables.isFreshRssAccount);
       recordFeedRetryOutcome(variables, kind);
       if (useUiStore.getState().subscriptionsWorkspace?.accountId !== variables.accountId) return;
 
       // A successful retry clears the error card that would hold its result, so the success needs its own surface.
       if (kind === "succeeded") {
-        showToast(t(isFreshRssAccount ? "fetch_error_retry_succeeded_freshrss" : "fetch_error_retry_succeeded"));
+        showToast(
+          t(variables.isFreshRssAccount ? "fetch_error_retry_succeeded_freshrss" : "fetch_error_retry_succeeded"),
+        );
       }
       if (kind === "busy") {
         const statuses = queryClient.getQueryData<LocalFeedSyncStatusDto[]>(
@@ -227,7 +232,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
       const retryKey = getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId });
       if (pendingFeedRetryKeys.has(retryKey)) return;
       lastFeedRetryAttempt += 1;
-      const variables = { accountId: normalizedAccountId, feedId, attempt: lastFeedRetryAttempt };
+      const variables = { accountId: normalizedAccountId, feedId, attempt: lastFeedRetryAttempt, isFreshRssAccount };
       pendingFeedRetryKeys.add(retryKey);
       feedRetryOutcomes.delete(retryKey);
       notifyPendingFeedRetryChange();
