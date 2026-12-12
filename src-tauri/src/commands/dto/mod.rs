@@ -5,6 +5,7 @@ mod read_diagnostics;
 mod sync;
 
 pub use crate::service::app_error::{AppError, AppErrorKind, APP_ERROR_MESSAGE_MAX_CHARS};
+pub use crate::service::sync::progress::{SyncProgressEvent, SyncProgressKind, SyncProgressStage};
 pub use crate::service::sync::warnings::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
 };
@@ -31,5 +32,5 @@ pub use read_diagnostics::{
 pub use sync::{
     AccountSyncError, AccountSyncFailureReason, AccountSyncStatus, FeedArticleSummaryDto,
     FeedStarredCountDto, LocalFeedSyncErrorKind, LocalFeedSyncStatus, RemoteFeedSyncStatus,
-    SyncProgressEvent, SyncProgressKind, SyncProgressStage, SyncResult, COUNT_RESPONSE_MAX_VALUE,
+    SyncResult, COUNT_RESPONSE_MAX_VALUE,
 };

@@ -98,32 +98,3 @@ pub struct AccountSyncError {
     pub reason: Option<AccountSyncFailureReason>,
     pub message: String,
 }
-
-#[derive(Debug, Serialize, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-pub enum SyncProgressStage {
-    Started,
-    AccountStarted,
-    AccountFinished,
-    Finished,
-}
-
-#[derive(Debug, Serialize, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-pub enum SyncProgressKind {
-    ManualAll,
-    ManualAccount,
-    Automatic,
-}
-
-#[derive(Debug, Serialize, Clone)]
-pub struct SyncProgressEvent {
-    pub stage: SyncProgressStage,
-    pub session_id: u64,
-    pub kind: SyncProgressKind,
-    pub total: usize,
-    pub completed: usize,
-    pub account_id: Option<String>,
-    pub account_name: Option<String>,
-    pub success: Option<bool>,
-}

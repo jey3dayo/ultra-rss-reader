@@ -30,12 +30,12 @@ use super::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
 use super::finish_plan::finish_input_from_result;
-use super::progress::{
-    emit_sync_event_log_only, emit_sync_warnings, SyncGuard, SyncProgressReporter,
-    SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
-};
+use super::progress::{emit_sync_warnings, SyncGuard};
 use super::scheduler::{
     clear_scheduler_sync_status, load_bulk_sync_accounts, map_account_sync_status,
+};
+use super::{
+    emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
 
 /// Explicit credential access for a single-account sync. `Interactive` is reserved for
