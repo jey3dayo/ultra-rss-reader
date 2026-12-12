@@ -1,4 +1,5 @@
 import type { Result } from "@praha/byethrow";
+import { create } from "zustand";
 import type { UpdateInfoDto } from "@/api/schemas/update-info";
 import type { AppError } from "@/api/tauri-commands";
 
@@ -28,6 +29,8 @@ export const updaterState: UpdaterRuntimeState = {
   nextDownloadRequestId: 0,
   updateCheckGeneration: 0,
 };
+
+export const useManualUpdateCheckStore = create<{ checking: boolean }>(() => ({ checking: false }));
 
 export const staleDownloadSessionIds = new Set<number>();
 

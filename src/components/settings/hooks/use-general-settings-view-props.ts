@@ -13,6 +13,7 @@ const languageSelfLabels: Partial<Record<(typeof supportedLanguages)[number], st
 type GeneralSettingsViewPropsParams = SettingsPreferenceViewPropsParams & {
   commonT: TFunction<"common">;
   manualUpdateCheckAvailable: boolean | undefined;
+  manualUpdateCheckInFlight?: boolean;
   onCheckForUpdates: () => void;
   onOpenReleaseNotes: () => void;
 };
@@ -23,6 +24,7 @@ export function useGeneralSettingsViewProps({
   prefs,
   setPref,
   manualUpdateCheckAvailable,
+  manualUpdateCheckInFlight = false,
   onCheckForUpdates,
   onOpenReleaseNotes,
 }: GeneralSettingsViewPropsParams): GeneralSettingsViewProps {
@@ -44,6 +46,7 @@ export function useGeneralSettingsViewProps({
               label: commonT("updater.updates"),
               actionLabel: commonT("updater.check_for_updates"),
               onAction: onCheckForUpdates,
+              actionLoading: manualUpdateCheckInFlight,
             },
           ]
         : []),

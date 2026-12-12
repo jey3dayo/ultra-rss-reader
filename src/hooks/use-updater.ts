@@ -13,6 +13,7 @@ import {
   rememberStaleDownloadSession,
   staleDownloadSessionIds,
   updaterState,
+  useManualUpdateCheckStore,
 } from "@/hooks/updater/updater-state";
 import {
   getDownloadProgressToastMessage,
@@ -252,28 +253,33 @@ export async function runManualUpdateCheck(): Promise<void> {
     return;
   }
 
-  if (updaterState.downloadInFlight || isUpdatePending()) {
+  if (useManualUpdateCheckStore.getState().checking || updaterState.downloadInFlight || isUpdatePending()) {
     return;
   }
+
+  useManualUpdateCheckStore.setState({ checking: true });
   // A new check replaces a failed pending request; its pending update handle on
   // the native side is reset by the check anyway.
-  cancelPendingUpdate();
+  try {
+    cancelPendingUpdate();
 
-  const store = useUiStore.getState();
+    const store = useUiStore.getState();
+    const result = await performUpdateCheckResult();
+    if (Result.isFailure(result)) {
+      console.error("Manual update check failed:", Result.unwrapError(result));
+      store.showToast({ message: i18n.t("updater.check_failed"), severity: "error" });
+      return;
+    }
 
-  const result = await performUpdateCheckResult();
-  if (Result.isFailure(result)) {
-    console.error("Manual update check failed:", Result.unwrapError(result));
-    store.showToast({ message: i18n.t("updater.check_failed"), severity: "error" });
-    return;
+    const info = Result.unwrap(result);
+    if (info) {
+      void startDownload(info.version, { silent: false });
+      return;
+    }
+    store.showToast(i18n.t("updater.up_to_date"));
+  } finally {
+    useManualUpdateCheckStore.setState({ checking: false });
   }
-
-  const info = Result.unwrap(result);
-  if (info) {
-    void startDownload(info.version, { silent: false });
-    return;
-  }
-  store.showToast(i18n.t("updater.up_to_date"));
 }
 
 export function useUpdater(): void {
