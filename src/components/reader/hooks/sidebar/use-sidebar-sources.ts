@@ -7,13 +7,14 @@ import { useFeeds } from "@/hooks/use-feeds";
 import { useFolders } from "@/hooks/use-folders";
 import { adoptSnapshotByKey, useScreenSnapshot } from "@/hooks/use-screen-snapshot";
 import { useTagArticleCounts, useTags } from "@/hooks/use-tags";
-import { hasNoAccounts } from "@/lib/account/account-selection";
+import { resolveReaderAccountScope } from "@/lib/account/account-selection";
 import { buildStarredCountByFeedId, sumUnreadCounts } from "@/lib/sidebar/sidebar";
 import type { SidebarSourcesParams, SidebarSourcesResult } from "../../sidebar-sources.types";
 
-export function useSidebarSources({ selectedAccountId }: SidebarSourcesParams): SidebarSourcesResult {
+export function useSidebarSources({ selectedAccountId: storedAccountId }: SidebarSourcesParams): SidebarSourcesResult {
   const accountQuery = useAccounts();
   const accounts = accountQuery.data;
+  const { isFirstRun, queryAccountId: selectedAccountId } = resolveReaderAccountScope(accountQuery, storedAccountId);
   const { data: feeds } = useFeeds(selectedAccountId);
   const { data: folders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();
@@ -70,7 +71,8 @@ export function useSidebarSources({ selectedAccountId }: SidebarSourcesParams): 
 
   return {
     accounts,
-    isFirstRun: hasNoAccounts(accountQuery),
+    isFirstRun,
+    queryAccountId: selectedAccountId,
     accountStatusLabels,
     selectedAccount: adoptedSnapshot?.selectedAccount ?? selectedAccount,
     feeds: adoptedSnapshot?.feeds ?? feeds,

@@ -8,16 +8,15 @@ function resolveSetupEmptyState({
   isSearchEmptyState,
   filteredArticleCount,
   failureState,
-  isFirstRun,
   selectedAccountId,
   feedCount,
-}: Pick<UseArticleListViewStateParams, "filteredArticleCount" | "isFirstRun" | "selectedAccountId" | "feedCount"> & {
+}: Pick<UseArticleListViewStateParams, "selectedAccountId" | "feedCount"> & {
+  filteredArticleCount: number;
   isSearchEmptyState: boolean;
   failureState: ArticleListSetupState | null;
 }): ArticleListSetupState {
   if (isSearchEmptyState || filteredArticleCount > 0) return "none";
   if (failureState) return failureState;
-  if (isFirstRun) return "no-accounts";
   if (selectedAccountId !== null && feedCount === 0) return "no-feeds";
   return "none";
 }
@@ -30,7 +29,7 @@ export function useArticleListViewState({
   showSearch,
   trimmedDebouncedQuery,
   isSearching,
-  filteredArticleCount,
+  content,
   isArticlesError,
   articlesError,
   isSearchError,
@@ -52,7 +51,19 @@ export function useArticleListViewState({
     return [];
   }, [selection]);
 
-  const isActiveSearch = !isFirstRun && showSearch && trimmedDebouncedQuery.length > 0;
+  if (isFirstRun) {
+    return {
+      footerModes,
+      footerDisabledModes,
+      content: { filteredArticles: [], groupedArticles: {}, isLoadingArticles: false },
+      isSearchLoading: false,
+      isSearchEmptyState: false,
+      setupEmptyState: "no-accounts",
+    };
+  }
+
+  const filteredArticleCount = content.filteredArticles.length;
+  const isActiveSearch = showSearch && trimmedDebouncedQuery.length > 0;
   const isActiveQueryError = isActiveSearch ? isSearchError : isArticlesError;
   const activeQueryError = isActiveSearch ? searchError : articlesError;
   const recoveryCategory = activeQueryError ? classifyAppRecoveryCategory(activeQueryError) : "unknown";
@@ -63,12 +74,12 @@ export function useArticleListViewState({
     isSearchEmptyState,
     filteredArticleCount,
     failureState: isActiveQueryError ? failureState : null,
-    isFirstRun,
     selectedAccountId,
     feedCount,
   });
 
   return {
+    content,
     footerModes,
     footerDisabledModes,
     isSearchLoading,

@@ -54,6 +54,11 @@ export type UseArticleListInteractionsResult = {
   handleListKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;
 };
 
+type ArticleListContent = Pick<
+  ArticleListPresentationSource,
+  "filteredArticles" | "groupedArticles" | "isLoadingArticles" | "fetchNextPage" | "hasNextPage" | "isFetchingNextPage"
+>;
+
 export type UseArticleListViewStateParams = {
   selection: ArticleListSelection;
   selectedAccountId: string | null;
@@ -62,7 +67,7 @@ export type UseArticleListViewStateParams = {
   showSearch: boolean;
   trimmedDebouncedQuery: string;
   isSearching: boolean;
-  filteredArticleCount: number;
+  content: ArticleListContent;
   isArticlesError: boolean;
   articlesError: AppError | null;
   isSearchError: boolean;
@@ -70,6 +75,7 @@ export type UseArticleListViewStateParams = {
 };
 
 export type UseArticleListViewStateResult = {
+  content: ArticleListContent;
   footerModes: ReadonlyArray<ViewMode>;
   footerDisabledModes: ReadonlyArray<ViewMode>;
   isSearchLoading: boolean;

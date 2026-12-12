@@ -4,18 +4,16 @@ import type { FeedDto } from "@/api/tauri-commands";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
 import { useArticleListRuntime } from "@/components/reader/hooks/article-list/use-article-list-runtime";
-import { useAccounts } from "@/hooks/use-accounts";
-import { hasNoAccounts } from "@/lib/account/account-selection";
 import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
 
 export function useArticleListController(): UseArticleListViewPropsResult {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const { t: ts } = useTranslation("sidebar");
-  const accountQuery = useAccounts();
   const [feedEditState, setFeedEditState] = useState<{ feedSnapshot: FeedDto; open: boolean } | null>(null);
   const {
     selection,
+    isFirstRun,
     selectedAccountId,
     focusedPane,
     selectedArticleId,
@@ -86,7 +84,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     source: {
       selection,
       selectedAccountId,
-      isFirstRun: hasNoAccounts(accountQuery),
+      isFirstRun,
       feeds,
       isLoadingArticles,
       isArticlesError,

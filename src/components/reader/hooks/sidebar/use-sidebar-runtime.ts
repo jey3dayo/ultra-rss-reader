@@ -20,12 +20,12 @@ export function useSidebarRuntime(): SidebarRuntimeResult {
   } = useSidebarAccountSwitcher();
   const uiState = useSidebarUiState();
   const { selectedAccountId, syncProgress, applySyncProgress, clearSyncProgress, showToast } = uiState;
-  useCancelReaderQueriesOnAccountSwitch(selectedAccountId);
   const sources = useSidebarSources({ selectedAccountId });
+  useCancelReaderQueriesOnAccountSwitch(sources.queryAccountId);
   const feedViewportRef = useRef<HTMLDivElement>(null);
   const { intent: activeDevIntent } = useResolvedDevIntent();
   const { handleSync, lastSyncedLabel, syncTooltipLabel, isSyncCoolingDown }: SidebarSyncResult = useSidebarSync({
-    selectedAccountId,
+    selectedAccountId: sources.queryAccountId,
     syncProgress,
     applySyncProgress,
     clearSyncProgress,

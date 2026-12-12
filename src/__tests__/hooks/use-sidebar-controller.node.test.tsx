@@ -135,6 +135,7 @@ function createRuntime(overrides: Partial<SidebarRuntimeResult> = {}): SidebarRu
     preferencesLoaded: true,
     setPref: vi.fn(),
     isFirstRun: false,
+    queryAccountId: "account-1",
     accounts: [
       {
         id: "account-1",
@@ -204,7 +205,13 @@ describe("useSidebarController", () => {
   ] as const)(
     "only offers first-run choices in the mobile sidebar (%s, first run %s)",
     (layoutMode, isFirstRun, expected) => {
-      runtimeState.value = createRuntime({ layoutMode, isFirstRun, accounts: [], selectedAccountId: null });
+      runtimeState.value = createRuntime({
+        layoutMode,
+        isFirstRun,
+        accounts: [],
+        selectedAccountId: null,
+        queryAccountId: null,
+      });
       const { result } = renderHook(() => useSidebarController());
       expect(result.current.showStartChoices).toBe(expected);
     },

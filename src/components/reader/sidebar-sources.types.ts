@@ -10,6 +10,7 @@ export type SidebarAccountStatusLabelsParams = readonly SidebarAccountStatusLabe
 
 type SidebarAccountSourceModel = {
   isFirstRun: boolean;
+  queryAccountId: string | null;
   accounts: AccountDto[] | undefined;
   accountStatusLabels: SidebarAccountStatusLabels;
   selectedAccount: AccountDto | undefined;

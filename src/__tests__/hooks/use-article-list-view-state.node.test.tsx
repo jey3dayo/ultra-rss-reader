@@ -1,5 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { sampleArticles } from "@tests/helpers/fixtures";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UseArticleListViewStateParams } from "@/components/reader/hooks/article-list/article-list-controller.types";
 import { useArticleListViewState } from "@/components/reader/hooks/article-list/use-article-list-view-state";
@@ -44,7 +45,6 @@ describe("useArticleListViewState", () => {
           showSearch: true,
           trimmedDebouncedQuery: "rss",
           isSearching,
-          filteredArticleCount: 0,
           isFirstRun: true,
         }),
       ),
@@ -62,7 +62,6 @@ describe("useArticleListViewState", () => {
           selectedAccountId: "acc-1",
           showSearch: true,
           trimmedDebouncedQuery: "rss",
-          filteredArticleCount: 0,
           feedCount: 0,
         }),
       ),
@@ -79,7 +78,7 @@ describe("useArticleListViewState", () => {
           showSearch: true,
           trimmedDebouncedQuery: "query b",
           isSearching: true,
-          filteredArticleCount: 1,
+          content: { filteredArticles: sampleArticles, groupedArticles: {}, isLoadingArticles: false },
         }),
       ),
     );
@@ -103,7 +102,7 @@ function createParams(overrides: Partial<UseArticleListViewStateParams> = {}): U
     articlesError: null,
     isSearchError: false,
     searchError: null,
-    filteredArticleCount: 1,
+    content: { filteredArticles: [], groupedArticles: {}, isLoadingArticles: false },
     ...overrides,
   };
 }

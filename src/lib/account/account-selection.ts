@@ -4,11 +4,12 @@ type SelectableAccountLike = {
   enabled?: boolean;
 };
 
-export function hasNoAccounts(query: {
-  isSuccess: boolean;
-  data: readonly SelectableAccountLike[] | undefined;
-}): boolean {
-  return query.isSuccess && query.data?.length === 0;
+export function resolveReaderAccountScope(
+  query: { isSuccess: boolean; data: readonly SelectableAccountLike[] | undefined },
+  selectedAccountId: string | null,
+) {
+  const isFirstRun = query.isSuccess && query.data?.length === 0;
+  return { isFirstRun, queryAccountId: isFirstRun ? null : selectedAccountId };
 }
 
 function isSelectableAccount(account: SelectableAccountLike): boolean {
