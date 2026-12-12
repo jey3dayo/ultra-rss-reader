@@ -59,7 +59,7 @@ export function buildArticleListBodyEmptyState({
   onAddFeed,
   showStartChoices = false,
 }: BuildArticleListBodyEmptyStateParams): ArticleListBodyEmptyStateProps {
-  const kind = isSearchEmptyState ? "search" : setupEmptyState;
+  const kind = isSearchEmptyState && setupEmptyState !== "no-accounts" ? "search" : setupEmptyState;
 
   switch (kind) {
     case "search":

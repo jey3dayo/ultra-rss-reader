@@ -4,6 +4,13 @@ type SelectableAccountLike = {
   enabled?: boolean;
 };
 
+export function hasNoAccounts(query: {
+  isSuccess: boolean;
+  data: readonly SelectableAccountLike[] | undefined;
+}): boolean {
+  return query.isSuccess && query.data?.length === 0;
+}
+
 function isSelectableAccount(account: SelectableAccountLike): boolean {
   return account.disabled !== true && account.enabled !== false;
 }

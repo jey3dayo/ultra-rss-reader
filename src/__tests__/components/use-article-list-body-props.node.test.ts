@@ -8,28 +8,42 @@ import i18n from "@/lib/i18n";
 const t = i18n.getFixedT("en", "reader");
 
 describe("buildArticleListBodyEmptyState", () => {
-  it.each(["no-accounts", "no-feeds"] as const)(
-    "uses search empty state copy and action before setup state when setup is %s",
-    (setupEmptyState) => {
-      const handleCloseSearch = vi.fn();
+  it("keeps both start choices in the compact list even with a search term", () => {
+    const props = buildArticleListBodyEmptyState({
+      t,
+      isSearchEmptyState: true,
+      setupEmptyState: "no-accounts",
+      trimmedDebouncedQuery: "rss",
+      handleCloseSearch: vi.fn(),
+      showStartChoices: selectShowListStartChoices({
+        layoutMode: "compact",
+        focusedPane: "list",
+        selectedAccountId: null,
+      }),
+    });
 
-      const props = buildArticleListBodyEmptyState({
-        t,
-        isSearchEmptyState: true,
-        setupEmptyState,
-        trimmedDebouncedQuery: "rss",
-        handleCloseSearch,
-      });
+    expect(props.emptyStateVariant).toBe("first-run");
+    expect(props.emptyActionLabel).toBeUndefined();
+  });
 
-      expect(props).toEqual({
-        emptyStateVariant: "default",
-        emptyMessage: t("search_no_results_title", { query: "rss" }),
-        emptyDescription: t("search_no_results_description"),
-        emptyActionLabel: t("clear_search_action"),
-        onEmptyAction: handleCloseSearch,
-      });
-    },
-  );
+  it("offers to clear a search when an account exists without feeds", () => {
+    const handleCloseSearch = vi.fn();
+    const props = buildArticleListBodyEmptyState({
+      t,
+      isSearchEmptyState: true,
+      setupEmptyState: "no-feeds",
+      trimmedDebouncedQuery: "rss",
+      handleCloseSearch,
+    });
+
+    expect(props).toEqual({
+      emptyStateVariant: "default",
+      emptyMessage: t("search_no_results_title", { query: "rss" }),
+      emptyDescription: t("search_no_results_description"),
+      emptyActionLabel: t("clear_search_action"),
+      onEmptyAction: handleCloseSearch,
+    });
+  });
 
   it.each([
     ["wide", "list", null, "setup"],

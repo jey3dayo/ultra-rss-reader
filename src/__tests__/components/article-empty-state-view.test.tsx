@@ -1,7 +1,50 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArticleEmptyStateView } from "@/components/reader/article-empty-state-view";
+import { ArticleList } from "@/components/reader/article-list";
+import { ArticleView } from "@/components/reader/article-view";
 import { readerPassiveCardClassName, readerPassiveCardPaddingClassName } from "@/components/reader/reader-passive-card";
+import { Sidebar } from "@/components/reader/sidebar";
+import { queryKeys } from "@/lib/query/query-invalidation";
+import { useUiStore } from "@/stores/ui-store";
+
+describe("first-run choices", () => {
+  afterEach(() => {
+    useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  it.each([
+    ["wide", ArticleView],
+    ["compact", ArticleList],
+    ["mobile", Sidebar],
+  ] as const)("hides both choices after an account refetch fails in %s layout", async (layoutMode, Pane) => {
+    let fail = false;
+    setupTauriMocks((cmd) => {
+      if (cmd !== "list_accounts") return undefined;
+      if (fail) throw new Error("Account list unavailable");
+      return [];
+    });
+    useUiStore.setState({ ...useUiStore.getInitialState(), layoutMode, focusedPane: "list" });
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<Pane />, { wrapper });
+    const local = { name: "Start on this device" };
+    const fresh = { name: "Connect to FreshRSS" };
+    expect(await screen.findByRole("button", local)).toBeInTheDocument();
+    expect(screen.getByRole("button", fresh)).toBeInTheDocument();
+
+    fail = true;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.accounts.root, exact: true });
+    });
+    expect(queryClient.getQueryState(queryKeys.accounts.root)).toMatchObject({ status: "error", data: [] });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", local)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", fresh)).not.toBeInTheDocument();
+    });
+  });
+});
 
 describe("ArticleEmptyStateView", () => {
   it("renders the placeholder message with follow-up guidance", () => {

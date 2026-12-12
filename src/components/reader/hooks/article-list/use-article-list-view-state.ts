@@ -8,16 +8,16 @@ function resolveSetupEmptyState({
   isSearchEmptyState,
   filteredArticleCount,
   failureState,
-  accountCount,
+  isFirstRun,
   selectedAccountId,
   feedCount,
-}: Pick<UseArticleListViewStateParams, "filteredArticleCount" | "accountCount" | "selectedAccountId" | "feedCount"> & {
+}: Pick<UseArticleListViewStateParams, "filteredArticleCount" | "isFirstRun" | "selectedAccountId" | "feedCount"> & {
   isSearchEmptyState: boolean;
   failureState: ArticleListSetupState | null;
 }): ArticleListSetupState {
   if (isSearchEmptyState || filteredArticleCount > 0) return "none";
   if (failureState) return failureState;
-  if (accountCount === 0) return "no-accounts";
+  if (isFirstRun) return "no-accounts";
   if (selectedAccountId !== null && feedCount === 0) return "no-feeds";
   return "none";
 }
@@ -25,7 +25,7 @@ function resolveSetupEmptyState({
 export function useArticleListViewState({
   selection,
   selectedAccountId,
-  accountCount,
+  isFirstRun,
   feedCount,
   showSearch,
   trimmedDebouncedQuery,
@@ -52,7 +52,7 @@ export function useArticleListViewState({
     return [];
   }, [selection]);
 
-  const isActiveSearch = showSearch && trimmedDebouncedQuery.length > 0;
+  const isActiveSearch = !isFirstRun && showSearch && trimmedDebouncedQuery.length > 0;
   const isActiveQueryError = isActiveSearch ? isSearchError : isArticlesError;
   const activeQueryError = isActiveSearch ? searchError : articlesError;
   const recoveryCategory = activeQueryError ? classifyAppRecoveryCategory(activeQueryError) : "unknown";
@@ -63,7 +63,7 @@ export function useArticleListViewState({
     isSearchEmptyState,
     filteredArticleCount,
     failureState: isActiveQueryError ? failureState : null,
-    accountCount,
+    isFirstRun,
     selectedAccountId,
     feedCount,
   });

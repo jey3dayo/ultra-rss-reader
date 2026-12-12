@@ -37,36 +37,39 @@ describe("useArticleListViewState", () => {
     expect(result.current.footerDisabledModes).toEqual(["unread", "all", "starred"]);
   });
 
-  it("keeps search loading and empty states independent from setup empty states", () => {
-    const loading = renderHook(() =>
+  it.each([true, false])("keeps first-run choices while a search term is present (fetching %s)", (isSearching) => {
+    const { result } = renderHook(() =>
       useArticleListViewState(
         createParams({
           showSearch: true,
           trimmedDebouncedQuery: "rss",
-          isSearching: true,
+          isSearching,
           filteredArticleCount: 0,
-          accountCount: 0,
-        }),
-      ),
-    );
-    const empty = renderHook(() =>
-      useArticleListViewState(
-        createParams({
-          showSearch: true,
-          trimmedDebouncedQuery: "rss",
-          isSearching: false,
-          filteredArticleCount: 0,
-          accountCount: 0,
+          isFirstRun: true,
         }),
       ),
     );
 
-    expect(loading.result.current.isSearchLoading).toBe(true);
-    expect(loading.result.current.isSearchEmptyState).toBe(false);
-    expect(loading.result.current.setupEmptyState).toBe("no-accounts");
-    expect(empty.result.current.isSearchLoading).toBe(false);
-    expect(empty.result.current.isSearchEmptyState).toBe(true);
-    expect(empty.result.current.setupEmptyState).toBe("none");
+    expect(result.current.isSearchLoading).toBe(false);
+    expect(result.current.isSearchEmptyState).toBe(false);
+    expect(result.current.setupEmptyState).toBe("no-accounts");
+  });
+
+  it("shows an empty search when an account exists without feeds", () => {
+    const { result } = renderHook(() =>
+      useArticleListViewState(
+        createParams({
+          selectedAccountId: "acc-1",
+          showSearch: true,
+          trimmedDebouncedQuery: "rss",
+          filteredArticleCount: 0,
+          feedCount: 0,
+        }),
+      ),
+    );
+
+    expect(result.current.isSearchEmptyState).toBe(true);
+    expect(result.current.setupEmptyState).toBe("none");
   });
 
   it("treats current search fetching as loading even when stale results are still present", () => {
@@ -91,7 +94,7 @@ function createParams(overrides: Partial<UseArticleListViewStateParams> = {}): U
   return {
     selection: { type: "smart", kind: "recent" },
     selectedAccountId: null,
-    accountCount: 1,
+    isFirstRun: false,
     feedCount: 1,
     showSearch: false,
     trimmedDebouncedQuery: "",

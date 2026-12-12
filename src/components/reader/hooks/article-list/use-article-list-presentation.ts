@@ -30,7 +30,7 @@ export function useArticleListPresentation({
   source: {
     selection,
     selectedAccountId,
-    accountCount,
+    isFirstRun,
     feeds,
     isLoadingArticles,
     isArticlesError,
@@ -83,7 +83,7 @@ export function useArticleListPresentation({
   const viewState = useArticleListViewState({
     selection,
     selectedAccountId,
-    accountCount,
+    isFirstRun,
     feedCount: feeds?.length,
     showSearch,
     trimmedDebouncedQuery,

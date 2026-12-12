@@ -57,7 +57,7 @@ export type UseArticleListInteractionsResult = {
 export type UseArticleListViewStateParams = {
   selection: ArticleListSelection;
   selectedAccountId: string | null;
-  accountCount?: number;
+  isFirstRun: boolean;
   feedCount?: number;
   showSearch: boolean;
   trimmedDebouncedQuery: string;
@@ -125,7 +125,7 @@ type ArticleListPresentationTranslators = {
 type ArticleListPresentationSource = {
   selection: ArticleListSelection;
   selectedAccountId: string | null;
-  accountCount?: number;
+  isFirstRun: boolean;
   feeds: FeedDto[] | undefined;
   isLoadingArticles: boolean;
   isArticlesError: boolean;
