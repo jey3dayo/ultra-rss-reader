@@ -6,6 +6,8 @@ use std::panic::AssertUnwindSafe;
 use futures::FutureExt;
 
 use crate::commands::sync_commands::ProviderSyncOutcome;
+use crate::service::sync::finish_plan::{plan_finish, FinishInput, SyncEntry};
+use crate::service::sync::purge_old_articles;
 
 use super::*;
 

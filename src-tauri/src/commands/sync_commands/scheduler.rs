@@ -15,21 +15,22 @@ use crate::domain::provider::ProviderKind;
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
-use crate::infra::db::sqlite_article::SqliteArticleRepository;
 use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
 use crate::repository::account::AccountRepository;
-use crate::repository::article::ArticleMaintenanceRepository;
 use crate::repository::preference::PreferenceRepository;
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+
+use crate::service::sync::finish_plan::{plan_finish, FinishInput, SyncEntry};
+use crate::service::sync::purge_old_articles;
 
 use super::account_sync::{
     run_full_sync_with_progress, run_local_account_startup_import_supplement,
     run_startup_sync_and_repair, run_sync_for_accounts_with_mode, StartupSyncFlags,
 };
 use super::failure_log::SyncTrigger;
-use super::finish_plan::{plan_finish, FinishInput, SyncEntry};
+use super::finish_plan::finish_input_from_result;
 use super::progress::{
     emit_sync_event_log_only, emit_sync_warnings, SyncProgressReporter, SYNC_COMPLETED_EVENT,
     SYNC_SUCCEEDED_EVENT,
@@ -187,7 +188,7 @@ pub(crate) fn should_enable_automatic_sync_after_startup(
 ) -> bool {
     let input = FinishInput {
         has_startup_targets: !startup_sync_accounts.is_empty(),
-        ..FinishInput::from_result(sync_result)
+        ..finish_input_from_result(sync_result)
     };
     plan_finish(&input, SyncEntry::Startup).enable_automatic
 }
@@ -281,7 +282,7 @@ pub async fn trigger_startup_sync(
                 );
             }
             let plan = plan_finish(
-                &FinishInput::from_result(&outcome.sync_result),
+                &finish_input_from_result(&outcome.sync_result),
                 SyncEntry::Startup,
             );
             if plan.purge {
@@ -409,52 +410,6 @@ pub(crate) async fn run_automatic_sync_for_accounts_with_progress(
     .await
 }
 
-/// Purge old read articles based on each account's `keep_read_items_days` setting.
-/// Called after background sync to prevent data bloat.
-pub fn purge_old_articles(db: &Mutex<DbManager>) {
-    let accounts = match lock_db(db).and_then(|g| {
-        let repo = SqliteAccountRepository::new(g.reader());
-        Ok(repo.find_all()?)
-    }) {
-        Ok(a) => a,
-        Err(e) => {
-            warn!("Failed to load accounts for purge: {e}");
-            return;
-        }
-    };
-
-    for account in &accounts {
-        if account.keep_read_items_days <= 0 {
-            continue;
-        }
-        let cutoff = chrono::Utc::now() - chrono::Duration::days(account.keep_read_items_days);
-        match lock_db(db) {
-            Ok(g) => {
-                let repo = SqliteArticleRepository::new(g.writer());
-                match repo.purge_old_read(&account.id, cutoff) {
-                    Ok(n) if n > 0 => {
-                        tracing::info!(
-                            account_id = %account.id.as_ref(),
-                            count = n,
-                            "Purged old read articles for account"
-                        );
-                    }
-                    Ok(_) => {}
-                    Err(e) => {
-                        warn!(
-                            account_id = %account.id.as_ref(),
-                            "Failed to purge articles for account: {e}"
-                        );
-                    }
-                }
-            }
-            Err(e) => {
-                warn!("Lock error during purge: {e}");
-            }
-        }
-    }
-}
-
 #[tauri::command]
 pub async fn trigger_automatic_sync(
     app_handle: tauri::AppHandle,
@@ -473,7 +428,7 @@ pub async fn trigger_automatic_sync(
         accounts,
         Some(reporter),
         |result| {
-            let plan = plan_finish(&FinishInput::from_result(result), SyncEntry::Automatic);
+            let plan = plan_finish(&finish_input_from_result(result), SyncEntry::Automatic);
             if plan.purge {
                 purge_old_articles(&state.db);
             }

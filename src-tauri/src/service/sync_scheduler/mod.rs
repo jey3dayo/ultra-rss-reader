@@ -12,9 +12,9 @@ use crate::commands::dto::{
     SyncProgressKind,
 };
 use crate::commands::sync_commands::{
-    log_background_sync_outcome, log_sync_failure, log_sync_panic, plan_finish, purge_old_articles,
-    sync_account, FinishInput, ProviderSyncOutcome, SyncEntry, SyncProgressReporter, SyncTrigger,
-    SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
+    log_background_sync_outcome, log_sync_failure, log_sync_panic, sync_account,
+    ProviderSyncOutcome, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
+    SYNC_SUCCEEDED_EVENT, SYNC_WARNING_EVENT,
 };
 use crate::domain::account::Account;
 #[cfg(test)]

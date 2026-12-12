@@ -20,20 +20,23 @@ use crate::repository::account::AccountRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::sync_state::{SyncStateRepository, SyncStateScopeKey};
 
+use crate::service::sync::finish_plan::{plan_finish, SyncEntry};
+use crate::service::sync::purge_old_articles;
+
 use super::account_sync::{
     run_sync_for_accounts_with_mode, sync_account_with_mode, sync_feed_with_mode,
 };
 use super::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
-use super::finish_plan::{plan_finish, FinishInput, SyncEntry};
+use super::finish_plan::finish_input_from_result;
 use super::progress::{
     emit_sync_event_log_only, emit_sync_warnings, SyncGuard, SyncProgressReporter,
     SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
 use super::scheduler::{
     clear_scheduler_sync_status, enable_automatic_sync, load_bulk_sync_accounts,
-    map_account_sync_status, purge_old_articles,
+    map_account_sync_status,
 };
 
 /// Explicit credential access for a single-account sync. `Interactive` is reserved for
@@ -75,7 +78,7 @@ pub async fn trigger_sync(
         |account| CredentialLookupMode::for_user_sync(account.id.as_ref()),
         SyncTrigger::ManualAll,
         |result| {
-            let plan = plan_finish(&FinishInput::from_result(result), SyncEntry::ManualAll);
+            let plan = plan_finish(&finish_input_from_result(result), SyncEntry::ManualAll);
             if plan.enable_automatic {
                 enable_automatic_sync(
                     state.automatic_sync_enabled.as_ref(),
@@ -230,7 +233,7 @@ pub async fn trigger_sync_account(
     }
     log_sync_completion(SyncTrigger::ManualAccount, Some(&account.kind), &result);
     reporter.emit_finished(result.failed.is_empty());
-    let plan = plan_finish(&FinishInput::from_result(&result), SyncEntry::ManualAccount);
+    let plan = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualAccount);
     if plan.enable_automatic {
         enable_automatic_sync(
             state.automatic_sync_enabled.as_ref(),
@@ -350,7 +353,7 @@ pub async fn trigger_sync_feed(
 
     log_sync_completion(SyncTrigger::ManualFeed, Some(&account.kind), &result);
     reporter.emit_finished(result.failed.is_empty());
-    let plan = plan_finish(&FinishInput::from_result(&result), SyncEntry::ManualFeed);
+    let plan = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualFeed);
     if plan.emit_warning {
         emit_sync_warnings(&app_handle, &result);
     }

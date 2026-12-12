@@ -1,6 +1,6 @@
 use super::*;
-use crate::commands::sync_commands::finish_plan::FinishPlan;
-use crate::commands::sync_commands::{plan_finish, FinishInput, SyncEntry};
+use crate::commands::sync_commands::finish_plan::finish_input_from_result;
+use crate::service::sync::finish_plan::{plan_finish, FinishInput, FinishPlan, SyncEntry};
 
 fn input(synced: bool, succeeded: usize, failed: bool, warned: bool) -> FinishInput {
     FinishInput {
@@ -240,7 +240,7 @@ fn from_result_maps_sync_result_fields() {
         warnings: Vec::new(),
     };
 
-    let mapped = FinishInput::from_result(&result);
+    let mapped = finish_input_from_result(&result);
 
     assert!(mapped.synced);
     assert_eq!(mapped.succeeded, 1);
@@ -268,7 +268,7 @@ fn manual_all_sync_result_with_warnings_emits_warning_instead_of_succeeded() {
         }],
     };
 
-    let planned = plan_finish(&FinishInput::from_result(&result), SyncEntry::ManualAll);
+    let planned = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualAll);
 
     assert!(planned.emit_warning);
     assert!(!planned.emit_succeeded);
