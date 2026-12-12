@@ -133,6 +133,8 @@ export function buildSubscriptionsIndexDetailViewProps({
             return t("fetch_error_retry_busy");
           case "incomplete":
             return t("fetch_error_retry_incomplete");
+          case "credential":
+            return t("fetch_error_retry_credential");
           case "failed":
             return t("detail_fetch_error_retry_failed");
           case "refresh-failed":

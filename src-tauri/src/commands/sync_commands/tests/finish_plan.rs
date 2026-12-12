@@ -234,6 +234,7 @@ fn from_result_maps_sync_result_fields() {
             account_id: "acc-1".to_string(),
             account_name: "FreshRSS".to_string(),
             action_owner: None,
+            reason: None,
             message: "boom".to_string(),
         }],
         warnings: Vec::new(),

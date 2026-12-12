@@ -134,6 +134,7 @@ fn partial_completion_and_warning_lines_exclude_user_strings() {
                     account_id: SENTINEL.to_string(),
                     account_name: SENTINEL.to_string(),
                     action_owner: None,
+                    reason: None,
                     message: SENTINEL.to_string(),
                 }],
                 warnings,

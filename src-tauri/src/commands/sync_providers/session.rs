@@ -3,8 +3,8 @@ use tracing::warn;
 use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 use crate::infra::keyring_store::{self, cloudflare_access, CredentialKind, CredentialLookupMode};
-use crate::infra::provider::greader::GReaderProvider;
-use crate::infra::provider::traits::{Credentials, FeedProvider};
+use crate::infra::provider::greader::{ClientLoginError, GReaderProvider};
+use crate::infra::provider::traits::Credentials;
 
 #[cfg(any(target_os = "macos", test))]
 mod lease;
@@ -21,8 +21,8 @@ pub(crate) struct GReaderSession {
 pub(crate) enum SessionError {
     MissingUsername,
     MissingServerUrl,
-    /// Server rejected the login or the request.
     Auth(AppError),
+    CredentialsRejected(AppError),
     /// Local credential store (Keychain / session cache) failed before any server was contacted.
     Credential(AppError),
 }
@@ -159,7 +159,7 @@ impl SessionError {
             Self::MissingServerUrl => AppError::UserVisible {
                 message: "FreshRSS server URL is required".to_string(),
             },
-            Self::Auth(error) | Self::Credential(error) => error,
+            Self::Auth(error) | Self::CredentialsRejected(error) | Self::Credential(error) => error,
         }
     }
 
@@ -173,7 +173,7 @@ impl SessionError {
                 "GReader account {} has no server URL, skipping",
                 account.id.as_ref()
             ),
-            Self::Auth(_) | Self::Credential(_) => {}
+            Self::Auth(_) | Self::CredentialsRejected(_) | Self::Credential(_) => {}
         }
     }
 
@@ -187,7 +187,7 @@ impl SessionError {
                 "GReader account {} has no server URL, skipping {context}",
                 account.id.as_ref()
             ),
-            Self::Auth(_) | Self::Credential(_) => {}
+            Self::Auth(_) | Self::CredentialsRejected(_) | Self::Credential(_) => {}
         }
     }
 }
@@ -208,12 +208,17 @@ impl GReaderSession {
         password: String,
     ) -> Result<Self, SessionError> {
         provider
-            .authenticate(&Credentials {
+            .authenticate_with_client_login(&Credentials {
                 token: Some(username),
                 password: Some(password),
             })
             .await
-            .map_err(|error| SessionError::Auth(error.into()))?;
+            .map_err(|error| match error {
+                ClientLoginError::CredentialsRejected(error) => {
+                    SessionError::CredentialsRejected(error.into())
+                }
+                ClientLoginError::Other(error) => SessionError::Auth(error.into()),
+            })?;
         Ok(Self {
             provider,
             #[cfg(any(target_os = "macos", test))]
@@ -222,7 +227,7 @@ impl GReaderSession {
     }
 
     #[cfg(test)]
-    async fn establish_with_password(
+    pub(crate) async fn establish_with_password(
         account: &Account,
         password: &str,
     ) -> Result<Self, SessionError> {

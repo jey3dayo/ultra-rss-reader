@@ -78,6 +78,17 @@ impl fmt::Debug for GReaderProvider {
     }
 }
 
+pub(crate) enum ClientLoginError {
+    CredentialsRejected(DomainError),
+    Other(DomainError),
+}
+
+impl From<DomainError> for ClientLoginError {
+    fn from(error: DomainError) -> Self {
+        Self::Other(error)
+    }
+}
+
 impl GReaderProvider {
     pub(crate) async fn pull_unread_entries_for_feed(
         &self,
@@ -111,7 +122,13 @@ impl FeedProvider for GReaderProvider {
     }
 
     async fn authenticate(&mut self, credentials: &Credentials) -> DomainResult<()> {
-        self.authenticate_with_client_login(credentials).await
+        self.authenticate_with_client_login(credentials)
+            .await
+            .map_err(|error| match error {
+                ClientLoginError::CredentialsRejected(error) | ClientLoginError::Other(error) => {
+                    error
+                }
+            })
     }
 
     async fn get_subscriptions(&self) -> DomainResult<Vec<RemoteSubscription>> {

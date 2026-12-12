@@ -34,6 +34,7 @@ const RETRY_OUTCOME_PRESENTATION = {
   succeeded: { tone: "neutral", role: "status" },
   busy: { tone: "neutral", role: "status" },
   incomplete: { tone: "warning", role: "alert" },
+  credential: { tone: "danger", role: "alert" },
   failed: { tone: "danger", role: "alert" },
   "refresh-failed": { tone: "danger", role: "alert" },
 } as const satisfies Record<FeedRetryOutcomeKind, { tone: "neutral" | "warning" | "danger"; role: "status" | "alert" }>;

@@ -84,6 +84,11 @@ const failedSync: SyncResultDto = {
   warnings: [],
 };
 
+const credentialFailedSync: SyncResultDto = {
+  ...failedSync,
+  failed: [{ ...failedSync.failed[0], action_owner: "credential" }],
+};
+
 const alreadySyncing: SyncResultDto = {
   synced: false,
   total: 0,
@@ -158,6 +163,7 @@ describe("useLocalFeedSyncStatuses", () => {
   it.each([
     [alreadySyncing, "busy"],
     [failedSync, "incomplete"],
+    [credentialFailedSync, "incomplete"],
   ] as const)("keeps a distinct retry outcome for the sync result", async (syncResult, expectedOutcome) => {
     vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockResolvedValue(Result.succeed([failedStatus]));
     vi.spyOn(tauriCommands, "syncFeed").mockResolvedValue(Result.succeed(syncResult));
