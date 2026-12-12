@@ -38,7 +38,6 @@ fn failed_account_sync_persists_backoff_and_emits_retry_warning() {
 
 #[test]
 fn finalized_background_log_includes_retry_warning_from_backoff() {
-    use crate::commands::dto::AccountSyncWarningDetail;
     use crate::infra::log_capture_test_support::{child_scenario, run_in_isolated_process};
 
     if child_scenario().is_some() {
@@ -91,7 +90,6 @@ fn finalized_background_log_includes_retry_warning_from_backoff() {
 
 #[test]
 fn finalized_background_log_keeps_provider_warnings_when_ui_list_is_full() {
-    use crate::commands::dto::AccountSyncWarningDetail;
     use crate::infra::log_capture_test_support::{child_scenario, run_in_isolated_process};
 
     if child_scenario().is_some() {
