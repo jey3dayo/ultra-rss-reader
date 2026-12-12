@@ -1,8 +1,10 @@
-import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import { ArticleReaderBody } from "@/components/reader/article-reader-body";
 import { useKeyboard } from "@/hooks/use-keyboard";
+import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -190,10 +192,53 @@ describe("ArticleReaderBody", () => {
     expect(openArticleInExternalBrowserMock).not.toHaveBeenCalled();
   });
 
-  it("shows the floating next-article button when a next article exists", () => {
+  it("keeps the next-article tooltip and accessible description in sync with the active binding", async () => {
+    const user = userEvent.setup();
+    const { platform } = usePlatformStore.getState();
     render(<ArticleReaderBody article={baseArticle} hasNextArticle={true} />);
 
-    expect(screen.getByRole("button", { name: "Next article" })).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Next article" });
+    expect(button).toHaveAttribute("aria-description", "j");
+    await user.hover(button);
+    expect(await screen.findByText("Next article (j)")).toBeVisible();
+
+    try {
+      act(() => {
+        usePlatformStore.setState({ platform: { ...platform, kind: "macos" } });
+        usePreferencesStore.setState({ prefs: { shortcut_next_article: "⌘+n" } });
+      });
+      expect(screen.getByText("Next article (⌘ n)")).toBeVisible();
+      act(() => usePlatformStore.setState({ platform: { ...platform, kind: "windows" } }));
+      expect(screen.getByText("Next article (Ctrl n)")).toBeVisible();
+      expect(button).toHaveAttribute("aria-description", "Ctrl n");
+
+      for (const shortcut of ["", "k", "⌘+r"]) {
+        act(() => usePreferencesStore.setState({ prefs: { shortcut_next_article: shortcut } }));
+        expect(screen.getByText("Next article")).toBeVisible();
+        expect(button).not.toHaveAttribute("aria-description");
+      }
+    } finally {
+      act(() => usePlatformStore.setState({ platform }));
+    }
+  });
+
+  it.each([
+    { shortcut: "?", modifiers: {} },
+    { shortcut: "Shift+?", modifiers: { shiftKey: true } },
+    { shortcut: "⌘+Shift+?", modifiers: { ctrlKey: true, shiftKey: true } },
+  ])("opens help without advertising $shortcut for next article", async ({ shortcut, modifiers }) => {
+    const user = userEvent.setup();
+    usePreferencesStore.setState({ prefs: { shortcut_next_article: shortcut } });
+    renderHook(() => useKeyboard());
+    render(<ArticleReaderBody article={baseArticle} hasNextArticle={true} />);
+
+    fireEvent.keyDown(window, { key: "?", ...modifiers });
+    expect(useUiStore.getState().shortcutsHelpOpen).toBe(true);
+
+    const button = screen.getByRole("button", { name: "Next article" });
+    await user.hover(button);
+    expect(await screen.findByText(/^Next article/)).toHaveTextContent(/^Next article$/);
+    expect(button).not.toHaveAttribute("aria-description");
   });
 
   it("hides the floating next-article button on the last article", () => {

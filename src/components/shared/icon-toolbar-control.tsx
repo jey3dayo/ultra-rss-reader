@@ -26,11 +26,19 @@ type IconToolbarControlBaseProps = {
   children: ReactNode;
 };
 
-type IconToolbarButtonProps = IconToolbarControlBaseProps & {
+type IconToolbarActionProps = IconToolbarControlBaseProps & {
+  shortcutHint?: string;
+};
+
+function withShortcut(label: string, shortcutHint?: string) {
+  return shortcutHint ? `${label} (${shortcutHint})` : label;
+}
+
+type IconToolbarButtonProps = IconToolbarActionProps & {
   onClick: () => void;
 };
 
-type IconToolbarToggleProps = IconToolbarControlBaseProps & {
+type IconToolbarToggleProps = IconToolbarActionProps & {
   pressed: boolean;
   onPressedChange: (nextPressed: boolean) => void;
   pressedTone?: IconToolbarPressedTone;
@@ -70,7 +78,8 @@ type IconToolbarSurfaceButtonProps = IconToolbarButtonProps & {
 export const IconToolbarButton = forwardRef<HTMLButtonElement, IconToolbarButtonProps>(function IconToolbarButton(
   {
     label,
-    tooltipLabel,
+    shortcutHint,
+    tooltipLabel = label,
     tooltipSide,
     tooltipAlign,
     tooltipSideOffset,
@@ -102,7 +111,12 @@ export const IconToolbarButton = forwardRef<HTMLButtonElement, IconToolbarButton
   };
 
   return (
-    <AppTooltip label={tooltipLabel ?? label} side={tooltipSide} align={tooltipAlign} sideOffset={tooltipSideOffset}>
+    <AppTooltip
+      label={withShortcut(tooltipLabel, shortcutHint)}
+      side={tooltipSide}
+      align={tooltipAlign}
+      sideOffset={tooltipSideOffset}
+    >
       <ButtonPrimitive
         ref={ref}
         onClick={handleToolbarButtonClick}
@@ -113,6 +127,7 @@ export const IconToolbarButton = forwardRef<HTMLButtonElement, IconToolbarButton
         aria-pressed={ariaPressed}
         aria-busy={ariaBusy || undefined}
         aria-label={label}
+        aria-description={shortcutHint}
       >
         {children}
       </ButtonPrimitive>
@@ -122,7 +137,8 @@ export const IconToolbarButton = forwardRef<HTMLButtonElement, IconToolbarButton
 
 export function IconToolbarSurfaceButton({
   label,
-  tooltipLabel,
+  shortcutHint,
+  tooltipLabel = label,
   tooltipSide,
   tooltipAlign,
   tooltipSideOffset,
@@ -136,12 +152,18 @@ export function IconToolbarSurfaceButton({
 }: IconToolbarSurfaceButtonProps) {
   return (
     <OverlayActionSurface compact={compact} tone={tone} variant={variant}>
-      <AppTooltip label={tooltipLabel ?? label} side={tooltipSide} align={tooltipAlign} sideOffset={tooltipSideOffset}>
+      <AppTooltip
+        label={withShortcut(tooltipLabel, shortcutHint)}
+        side={tooltipSide}
+        align={tooltipAlign}
+        sideOffset={tooltipSideOffset}
+      >
         <ButtonPrimitive
           onClick={onClick}
           className={cn(iconToolbarSurfaceButtonClassName, className)}
           disabled={disabled}
           aria-label={label}
+          aria-description={shortcutHint}
         >
           {children}
         </ButtonPrimitive>
@@ -152,7 +174,8 @@ export function IconToolbarSurfaceButton({
 
 export function IconToolbarToggle({
   label,
-  tooltipLabel,
+  shortcutHint,
+  tooltipLabel = label,
   tooltipSide,
   tooltipAlign,
   tooltipSideOffset,
@@ -165,12 +188,18 @@ export function IconToolbarToggle({
   children,
 }: IconToolbarToggleProps) {
   return (
-    <AppTooltip label={tooltipLabel ?? label} side={tooltipSide} align={tooltipAlign} sideOffset={tooltipSideOffset}>
+    <AppTooltip
+      label={withShortcut(tooltipLabel, shortcutHint)}
+      side={tooltipSide}
+      align={tooltipAlign}
+      sideOffset={tooltipSideOffset}
+    >
       <Toggle
         pressed={pressed}
         onPressedChange={onPressedChange}
         disabled={disabled}
         aria-label={label}
+        aria-description={shortcutHint}
         data-browser-overlay-return-focus={focusTargetKey}
         className={cn(iconToolbarControlVariants({ pressedTone }), className)}
       >

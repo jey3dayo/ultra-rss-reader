@@ -24,8 +24,10 @@ import { contextMenuStyles } from "./context-menu-styles";
 type ArticleToolbarViewLabels = {
   closeView: string;
   toggleRead: string;
+  toggleReadShortcut?: string;
   toggleReadShort?: string;
   toggleStar: string;
+  toggleStarShortcut?: string;
   toggleStarShort?: string;
   previewToggleOff: string;
   previewToggleOffShort?: string;
@@ -121,6 +123,7 @@ function ArticleToolbarMoreMenu({
 
 function ArticleToolbarMobilePrimaryButton({
   label,
+  shortcutHint,
   shortLabel,
   pressed,
   onPressedChange,
@@ -131,6 +134,7 @@ function ArticleToolbarMobilePrimaryButton({
   children,
 }: {
   label: string;
+  shortcutHint?: string;
   shortLabel?: string;
   pressed: boolean;
   onPressedChange: (nextPressed: boolean) => void;
@@ -141,12 +145,12 @@ function ArticleToolbarMobilePrimaryButton({
   children: ReactNode;
 }) {
   const visibleLabel = shortLabel ?? label;
-
   return (
     <Toggle
       pressed={pressed}
       onPressedChange={onPressedChange}
       aria-label={visibleLabel === label ? label : `${visibleLabel}: ${label}`}
+      aria-description={shortcutHint}
       disabled={disabled}
       className={cn(
         "inline-flex h-11 min-w-6 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-foreground-soft select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-focus-ring disabled:text-foreground-soft sm:min-w-11 sm:px-2 [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -225,6 +229,7 @@ function ArticleToolbarMobileActionGroup({
     <>
       <ArticleToolbarMobilePrimaryButton
         label={labels.toggleRead}
+        shortcutHint={labels.toggleReadShortcut}
         shortLabel={labels.toggleReadShort}
         pressed={isRead}
         disabled={!canToggleRead}
@@ -237,6 +242,7 @@ function ArticleToolbarMobileActionGroup({
       </ArticleToolbarMobilePrimaryButton>
       <ArticleToolbarMobilePrimaryButton
         label={labels.toggleStar}
+        shortcutHint={labels.toggleStarShortcut}
         shortLabel={labels.toggleStarShort}
         pressed={isStarred}
         disabled={!canToggleStar}
@@ -291,6 +297,7 @@ function ArticleToolbarDesktopActionGroup({
     <>
       <IconToolbarToggle
         label={labels.toggleRead}
+        shortcutHint={labels.toggleReadShortcut}
         pressed={isRead}
         onPressedChange={(nextRead) => onToggleRead(nextRead)}
         disabled={!canToggleRead}
@@ -305,6 +312,7 @@ function ArticleToolbarDesktopActionGroup({
       </IconToolbarToggle>
       <IconToolbarToggle
         label={labels.toggleStar}
+        shortcutHint={labels.toggleStarShortcut}
         pressed={isStarred}
         onPressedChange={(nextStarred) => onToggleStar(nextStarred)}
         disabled={!canToggleStar}

@@ -15,9 +15,12 @@ import {
 } from "@/lib/keyboard/global-shortcut-targets";
 import {
   buildKeyToActionMap,
+  formatKeyForDisplay,
+  isShortcutsHelpBinding,
   type KeyboardAction,
   type keyboardEvents,
   resolveKeyboardAction,
+  type ShortcutActionId,
 } from "@/lib/keyboard/keyboard-shortcuts";
 import { scrollArticleContentByViewport } from "@/lib/reader/reader-content-scroll";
 import {
@@ -243,6 +246,26 @@ function executeResolvedKeyboardAction(
   }
 }
 
+function useKeyToActionMap() {
+  const prefs = usePreferencesStore((state) => state.prefs);
+  return useMemo(() => buildKeyToActionMap(prefs), [prefs]);
+}
+
+export function useShortcutHints() {
+  const keyToAction = useKeyToActionMap();
+  const platformKind = usePlatformStore((state) => state.platform.kind);
+  return useMemo(() => {
+    const hints = new Map<ShortcutActionId, string>();
+    for (const [key, action] of keyToAction) {
+      if (isShortcutsHelpBinding(key)) {
+        continue;
+      }
+      hints.set(action, formatKeyForDisplay(key, platformKind));
+    }
+    return hints;
+  }, [keyToAction, platformKind]);
+}
+
 export function useKeyboard() {
   const selectedArticleId = useUiStore((state) => state.selectedArticleId);
   const contentMode = useUiStore((state) => state.contentMode);
@@ -251,12 +274,11 @@ export function useKeyboard() {
   const clearArticle = useUiStore((state) => state.clearArticle);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const openSidebar = useUiStore((state) => state.openSidebar);
-  const prefs = usePreferencesStore((s) => s.prefs);
+  const keyToAction = useKeyToActionMap();
   const platformKind = usePlatformStore((state) => state.platform.kind);
   const pendingRepeatNavigationRef = useRef<RepeatNavigationAction | null>(null);
   const repeatNavigationCleanupRef = useRef<(() => void) | null>(null);
 
-  const keyToAction = useMemo(() => buildKeyToActionMap(prefs), [prefs]);
   const cancelRepeatNavigation = useCallback(() => {
     repeatNavigationCleanupRef.current?.();
     repeatNavigationCleanupRef.current = null;
