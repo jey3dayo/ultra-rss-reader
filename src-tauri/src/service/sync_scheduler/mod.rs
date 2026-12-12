@@ -8,10 +8,6 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Notify;
 
-use crate::commands::sync_commands::{
-    log_background_sync_outcome, log_sync_failure, log_sync_panic, sync_account,
-    ProviderSyncOutcome, SyncTrigger,
-};
 use crate::domain::account::Account;
 #[cfg(test)]
 use crate::domain::error::PROVIDER_RETRY_AFTER_MAX_SECONDS;
@@ -25,10 +21,14 @@ use crate::repository::account::AccountRepository;
 #[cfg(test)]
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
 use crate::service::app_error::AppError;
+use crate::service::sync::failure_log::{
+    log_background_sync_outcome, log_sync_failure, log_sync_panic, SyncTrigger,
+};
 use crate::service::sync::progress::{
     SyncProgressKind, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
     SYNC_WARNING_EVENT,
 };
+use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 use crate::service::sync::warnings::{
     AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
 };
@@ -88,7 +88,13 @@ const RETRY_AFTER_MESSAGE_PREFIX: &str = "Rate limit error: HTTP 429 ";
 /// is applied using `sync_state.error_count`. On success, `error_count` is
 /// reset and the next sync is scheduled at `now + sync_interval_secs`.
 #[cfg(not(test))]
-pub(crate) fn start_sync_scheduler(app_handle: AppHandle, state: Arc<SchedulerState>) {
+pub(crate) fn start_sync_scheduler<F>(
+    app_handle: AppHandle,
+    state: Arc<SchedulerState>,
+    mut sync: impl FnMut(Account) -> F + Send + 'static,
+) where
+    F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send + 'static,
+{
     tracing::info!("Starting background sync scheduler");
 
     let scheduler_start = {
@@ -120,7 +126,7 @@ pub(crate) fn start_sync_scheduler(app_handle: AppHandle, state: Arc<SchedulerSt
                 }
             }
 
-            run_scheduler_tick(&app_handle, &state).await;
+            run_scheduler_tick_with(Some(&app_handle), &state, Instant::now(), &mut sync).await;
         }
     });
 
@@ -199,17 +205,6 @@ pub(crate) fn enable_automatic_sync(
     if !automatic_sync_enabled.swap(true, Ordering::SeqCst) {
         automatic_sync_notify.notify_waiters();
     }
-}
-
-#[cfg(not(test))]
-async fn run_scheduler_tick(app_handle: &AppHandle, state: &SchedulerState) {
-    run_scheduler_tick_with(
-        Some(app_handle),
-        state,
-        Instant::now(),
-        |account| async move { sync_account(&state.db, &account).await },
-    )
-    .await;
 }
 
 async fn run_scheduler_tick_with<F>(

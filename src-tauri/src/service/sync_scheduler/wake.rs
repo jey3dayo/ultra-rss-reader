@@ -2,8 +2,8 @@ use std::future::Future;
 
 use serde::Serialize;
 
-use crate::commands::sync_commands::ProviderSyncOutcome;
 use crate::service::sync::progress::emit_sync_event_log_only;
+use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 
 use super::backoff::active_retry_at;
 use super::scheduling::{check_wake_sync_shutdown, wait_for_scheduler_sync_guard};
@@ -30,15 +30,15 @@ pub enum WakeSyncAccountResult {
     },
 }
 
-pub(crate) async fn run_wake_sync(
+pub(crate) async fn run_wake_sync<F>(
     app_handle: &AppHandle,
     state: &SchedulerState,
-) -> Result<Vec<WakeSyncAccountResult>, WakeSyncError> {
-    let db = &state.db;
-    run_wake_sync_with(state, Some(app_handle), |account| async move {
-        sync_account(db, &account).await
-    })
-    .await
+    sync: impl FnMut(Account) -> F + Send,
+) -> Result<Vec<WakeSyncAccountResult>, WakeSyncError>
+where
+    F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
+{
+    run_wake_sync_with(state, Some(app_handle), sync).await
 }
 
 pub(super) async fn run_wake_sync_with<F>(

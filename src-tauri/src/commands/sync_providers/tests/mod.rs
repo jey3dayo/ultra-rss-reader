@@ -17,6 +17,8 @@ pub(super) use crate::repository::article::{
 
 pub(super) use crate::repository::pending_mutation::PendingMutation;
 
+pub(super) use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
+
 pub(super) use mockito::Matcher;
 
 pub(super) use std::borrow::Cow;

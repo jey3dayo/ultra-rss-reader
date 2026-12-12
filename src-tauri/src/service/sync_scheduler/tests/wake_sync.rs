@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
-use crate::commands::sync_commands::ProviderSyncOutcome;
 use crate::repository::account::AccountSyncSettingsUpdate;
+use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 
 use super::super::scheduling::{
     wait_for_scheduler_sync_guard, wait_for_scheduler_sync_guard_until,
@@ -277,15 +277,7 @@ async fn first_wake_failure_retries_only_the_requested_account_when_automatic_sy
             message: "Provider unavailable".to_string(),
         }]
     );
-    assert!(!state.automatic_sync_enabled.load(Ordering::SeqCst));
-    let automatic = crate::commands::sync_commands::run_automatic_sync(
-        &state.db,
-        &state.syncing,
-        &state.automatic_sync_enabled,
-    )
-    .await
-    .unwrap();
-    assert!(!automatic.synced);
+    assert!(!state.is_automatic_sync_enabled());
 
     let mut schedules = state.sync_schedules.lock().await;
     let now = Instant::now();
