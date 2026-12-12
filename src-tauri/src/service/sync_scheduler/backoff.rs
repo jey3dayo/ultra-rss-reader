@@ -2,9 +2,7 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use crate::commands::dto::{
-    AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind, AppError,
-};
+use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 use crate::domain::error::{DomainError, DomainResult, PROVIDER_RETRY_AFTER_MAX_SECONDS};
 use crate::domain::types::AccountId;
@@ -12,6 +10,9 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::infra::keyring_store::NEEDS_AUTH;
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::sync::warnings::{
+    AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
+};
 
 use super::scheduling::account_interval;
 use super::{

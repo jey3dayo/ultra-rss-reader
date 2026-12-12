@@ -8,10 +8,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Notify;
 
-use crate::commands::dto::{
-    AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind, AppError,
-    SyncProgressKind,
-};
+use crate::commands::dto::{AppError, SyncProgressKind};
 use crate::commands::sync_commands::{
     log_background_sync_outcome, log_sync_failure, log_sync_panic, sync_account,
     ProviderSyncOutcome, SyncProgressReporter, SyncTrigger, SYNC_COMPLETED_EVENT,
@@ -29,6 +26,9 @@ use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::repository::account::AccountRepository;
 #[cfg(test)]
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::sync::warnings::{
+    AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind,
+};
 
 mod accounts;
 mod backoff;
