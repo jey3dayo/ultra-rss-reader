@@ -1,6 +1,8 @@
 use super::fixtures::*;
 use super::*;
+use crate::commands::opml_commands::import_opml_in_db;
 use crate::domain::feed::feed_url_identity;
+use crate::infra::opml::OpmlFeed;
 
 const LEGACY_URLS: [&str; 4] = [
     "https://example.com/feed.xml",
@@ -77,6 +79,73 @@ async fn adding_feed_preserves_raw_url_and_rejects_an_existing_raw_duplicate() {
     urls.sort();
     assert_eq!(urls, [encoded_url, raw_url.clone()]);
     assert_eq!(repo.find_by_id(&existing_id).unwrap().unwrap().url, raw_url);
+}
+
+#[tokio::test]
+async fn subscription_add_update_and_opml_agree_on_raw_queries() {
+    let mut server = mockito::Server::new_async().await;
+    let request = server
+        .mock("GET", "/feed.xml")
+        .match_query(Matcher::UrlEncoded("q".to_string(), "'".to_string()))
+        .with_status(200)
+        .with_header("content-type", "application/rss+xml")
+        .with_body(SAMPLE_RSS)
+        .expect_at_least(1)
+        .create_async()
+        .await;
+    let raw_url = format!("{}/feed.xml?q='", server.url());
+    let encoded_url = format!("{}/feed.xml?q=%27", server.url());
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let feeds = [&encoded_url, &raw_url].map(|url| OpmlFeed {
+        title: "Feed".to_string(),
+        xml_url: url.clone(),
+        html_url: None,
+        folder: None,
+    });
+    let encoded = import_opml_in_db(&db, &feeds[..1], account_id.0.clone()).unwrap();
+    assert_eq!(encoded[0].url, encoded_url);
+
+    let db = Mutex::new(db);
+    let provider = LocalProvider::new();
+    let added = add_local_feed_with_provider(&db, account_id.0.clone(), raw_url.clone(), &provider)
+        .await
+        .expect("the raw query should coexist with the encoded query imported from OPML");
+    assert_eq!(added.url, raw_url);
+
+    let amended_url = format!("{raw_url}#edited");
+    update_feed_url_with_boundary(
+        &db,
+        &AtomicBool::new(false),
+        added.id.clone(),
+        amended_url.clone(),
+    )
+    .expect("editing the raw URL's fragment should succeed");
+    let error = update_feed_url_with_boundary(
+        &db,
+        &AtomicBool::new(false),
+        encoded[0].id.clone(),
+        raw_url.clone(),
+    )
+    .expect_err("the edited URL should still block moving another subscription to the raw URL");
+    assert!(matches!(
+        error,
+        AppError::UserVisible { message } if message == "Feed URL is already subscribed"
+    ));
+
+    request.assert_async().await;
+    let db = db.lock().unwrap();
+    let imported = import_opml_in_db(&db, &feeds, account_id.0.clone()).unwrap();
+    assert!(imported.is_empty());
+    let repo = SqliteFeedRepository::new(db.reader());
+    let mut urls = repo
+        .find_by_account(&account_id)
+        .unwrap()
+        .into_iter()
+        .map(|feed| feed.url)
+        .collect::<Vec<_>>();
+    urls.sort();
+    assert_eq!(urls, [encoded_url, amended_url]);
 }
 
 #[test]

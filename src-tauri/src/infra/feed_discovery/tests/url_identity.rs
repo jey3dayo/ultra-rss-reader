@@ -4,8 +4,8 @@ use super::*;
 fn test_extract_feed_links_preserves_raw_url_identity_after_resolution() {
     let html = r#"
         <base href="../root/">
-        <link rel="alternate" type="application/rss+xml" href="/feed/%2e">
-        <link rel="alternate" type="application/rss+xml" href="/feed/">
+        <link rel="alternate" type="application/rss+xml" href="/feed/%2e#one">
+        <link rel="alternate" type="application/rss+xml" href="/feed/#two">
         <link rel="alternate" type="application/rss+xml" href="https://example.com">
         <link rel="alternate" type="application/rss+xml" href="//example.com/">
         <link rel="alternate" type="application/rss+xml" href="./feed?q='">
@@ -19,8 +19,8 @@ fn test_extract_feed_links_preserves_raw_url_identity_after_resolution() {
             .map(|feed| feed.url.as_str())
             .collect::<Vec<_>>(),
         [
-            "https://example.com/feed/%2e",
-            "https://example.com/feed/",
+            "https://example.com/feed/%2e#one",
+            "https://example.com/feed/#two",
             "https://example.com",
             "https://example.com/",
             "https://example.com/root/feed?q='",
