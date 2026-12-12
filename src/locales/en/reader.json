@@ -256,6 +256,8 @@
     "actions": "Actions",
     "dev_scenarios": "Dev scenarios",
     "restart_app": "Restart app",
+    "open_support": "Open support page",
+    "open_support_failed": "Couldn't open the support page. Open {{url}} in your browser.",
     "check_for_updates": "Check for updates",
     "theme_action": "Theme: {{theme}}",
     "filter_action": "Filter: {{filter}}",

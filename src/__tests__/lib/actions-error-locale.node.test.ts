@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAction } from "@/lib/actions";
 import i18n from "@/lib/i18n";
@@ -26,7 +27,40 @@ describe("global action boundary error locale", () => {
   });
 
   afterEach(() => {
+    teardownTauriMocks();
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["ja-JP", "https://ultra-rss.jey3dayo.net/ja/support/"],
+    ["en", "https://ultra-rss.jey3dayo.net/support/"],
+  ])("opens the support page in the current UI language (%s)", async (language, url) => {
+    await i18n.changeLanguage(language);
+    const { calls, handler } = createTauriMockCallRecorder(() => null);
+    setupTauriMocks(handler);
+
+    executeAction("open-support");
+
+    await vi.waitFor(() => {
+      expect(calls).toEqual([{ cmd: "plugin:opener|open_url", args: { url } }]);
+    });
+  });
+
+  it("keeps the localized support URL visible when the opener fails", async () => {
+    setupTauriMocks(() => {
+      throw new Error("Opener unavailable");
+    });
+
+    executeAction("open-support");
+
+    await vi.waitFor(() => {
+      expect(useUiStore.getState().toastMessage).toEqual({
+        message:
+          "サポートページを開けませんでした。ブラウザで https://ultra-rss.jey3dayo.net/ja/support/ を開いてください。",
+        severity: "error",
+        persistent: true,
+      });
+    });
   });
 
   it("shows the Japanese message when a global action fails with invalid clipboard text", async () => {
