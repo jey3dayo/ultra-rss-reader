@@ -174,7 +174,6 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const setSettingsAddAccount = useUiStore((s) => s.setSettingsAddAccount);
-  const setSettingsAccountId = useUiStore((s) => s.setSettingsAccountId);
   const qc = useQueryClient();
   const [form, dispatch] = useReducer(addAccountFormReducer, {
     ...addAccountFormInitialState,
@@ -311,26 +310,11 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
           invalidateQueryKeysLogOnly(qc, [queryKeys.accounts.root, queryKeys.feeds.root]);
           const { selectAccount } = useUiStore.getState();
           selectAccount(account.id);
-          setSettingsAccountId(account.id);
           void runAccountSetupSync({
             accountId: account.id,
             queryClient: qc,
             t,
             owner: "add-account",
-            shouldApplyFinalUiAction: () => {
-              if (!isCurrentSubmitSnapshot(requestSnapshot)) {
-                return false;
-              }
-
-              const state = useUiStore.getState();
-              return (
-                state.accountSetupSession?.owner === "add-account" &&
-                state.accountSetupSession.state !== "verifying" &&
-                state.accountSetupSession.accountId === account.id &&
-                state.settingsAccountId === account.id &&
-                !state.settingsAddAccount
-              );
-            },
           });
         },
       });

@@ -2,12 +2,10 @@ import type { RefObject } from "react";
 import type { DiscoveredFeedDto, FolderDto } from "@/api/tauri-commands";
 import type { FeedDialogControllerFolderSelectProps, FeedDialogFolderSelectionParams } from "./feed-dialog-form.types";
 
-type AddFeedDialogSuccessMessage = "feed_url_ready" | "feed_detected";
-
 export type AddFeedDialogState = {
   url: string;
-  error: string | null;
-  successMessage: AddFeedDialogSuccessMessage | null;
+  error: string | { messageKey: "no_feeds_found" } | null;
+  successMessage: "feed_detected" | null;
   loading: boolean;
   discovering: boolean;
   discoveryRequestId: number | null;

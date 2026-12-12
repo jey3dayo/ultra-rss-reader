@@ -45,6 +45,7 @@ const addFeedDialogActionReducers: { [T in AddFeedDialogActionType]: AddFeedDial
   "set-url": (state, action) => ({
     ...state,
     url: action.url,
+    error: typeof state.error === "string" ? state.error : null,
     discovering: false,
     discoveryRequestId: null,
     discoveredFeeds: [],
@@ -63,9 +64,7 @@ const addFeedDialogActionReducers: { [T in AddFeedDialogActionType]: AddFeedDial
     ...state,
     discovering: false,
     discoveryRequestId: null,
-    discoveredFeeds: [],
-    selectedFeedUrl: null,
-    successMessage: "feed_url_ready",
+    error: { messageKey: "no_feeds_found" },
   })),
   "discover-single": ignoreStaleDiscovery((state, action) => ({
     ...state,

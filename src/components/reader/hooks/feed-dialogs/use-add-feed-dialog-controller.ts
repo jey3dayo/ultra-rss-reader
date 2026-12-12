@@ -78,13 +78,8 @@ export function useAddFeedDialogController({
   return {
     inputRef,
     url: state.url,
-    error: state.error,
-    successMessage:
-      state.successMessage === "feed_url_ready"
-        ? t("feed_url_ready")
-        : state.successMessage === "feed_detected"
-          ? t("feed_detected")
-          : null,
+    error: state.error === null || typeof state.error === "string" ? state.error : t(state.error.messageKey),
+    successMessage: state.successMessage ? t(state.successMessage) : null,
     loading: state.loading,
     discovering: state.discovering,
     discoveredFeeds: state.discoveredFeeds,

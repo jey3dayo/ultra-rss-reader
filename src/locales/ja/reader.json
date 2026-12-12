@@ -182,7 +182,7 @@
   "folder_name": "フォルダ名",
   "enter_folder_name": "フォルダ名を入力",
   "adding": "追加中…",
-  "feed_url_ready": "フィードURLとして追加できます",
+  "no_feeds_found": "フィードが見つかりませんでした。フィードURLを直接入力するか、別のページで検出してください。",
   "feed_detected": "フィードを検出しました",
   "invalid_feed_url": "http(s) のフィードURLまたはサイトURLを入力してください。",
   "discovery_failed": "検出に失敗しました: {{message}}",

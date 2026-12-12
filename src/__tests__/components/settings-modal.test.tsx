@@ -692,6 +692,58 @@ describe("SettingsModal", () => {
     expect(screen.queryByRole("heading", { level: 2, name: /Add account/i })).not.toBeInTheDocument();
   });
 
+  it.each<["Local" | "FreshRss", (typeof sampleAccounts)[number]]>([
+    ["Local", sampleAccounts[0]],
+    ["FreshRss", sampleAccounts[1]],
+  ])("opens unread for the new %s account after its first sync", async (kind, fixture) => {
+    const user = userEvent.setup();
+    const account = { ...fixture, id: "acc-new", kind, name: "New account", display_name: "New account" };
+    const syncResult = { synced: true, total: 1, succeeded: 1, failed: [], warnings: [] };
+    const pendingSync = createDeferred<typeof syncResult>();
+    const syncAccount = vi.fn();
+    let accounts = [...sampleAccounts];
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_accounts") return accounts;
+      if (cmd === "add_account") {
+        accounts = [...accounts, account];
+        return account;
+      }
+      if (cmd === "trigger_sync_account") {
+        syncAccount(args);
+        return kind === "Local" ? syncResult : pendingSync.promise;
+      }
+      return undefined;
+    });
+    useUiStore.getState().openSettingsAddAccount(kind);
+
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    if (kind === "FreshRss") {
+      await user.type(await screen.findByLabelText("Server URL"), "https://freshrss.example.com");
+      await user.type(screen.getByLabelText("Username"), "alice");
+      await user.type(screen.getByLabelText("Password"), "secret");
+    } else {
+      await user.type(await screen.findByLabelText("Name"), account.name);
+    }
+    const addButton = screen.getByRole("button", { name: "Add" });
+    await user.click(addButton);
+
+    if (kind === "FreshRss") {
+      expect(await screen.findByRole("heading", { level: 2, name: account.name })).toBeInTheDocument();
+      expect(addButton).not.toBeInTheDocument();
+      await act(async () => pendingSync.resolve(syncResult));
+    }
+
+    expect(syncAccount).toHaveBeenCalledExactlyOnceWith({ accountId: account.id, credentialAccess: "interactive" });
+    await waitFor(() => expect(useUiStore.getState().accountSetupSession).toBeNull());
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: false,
+      selectedAccountId: account.id,
+      selection: { type: "smart", kind: "unread" },
+    });
+    expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
+  });
+
   it("locks settings navigation while add-account credential verification is pending", async () => {
     const user = userEvent.setup();
     let resolveAddAccount: ((value: unknown) => void) | undefined;
