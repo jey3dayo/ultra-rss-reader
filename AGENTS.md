@@ -15,18 +15,17 @@ This file is the short repository-local workflow guide for agents.
 
 ## Worker Brief
 
-Include these requirements by reference when delegating work.
+When delegating work, link the applicable rules below and put task-specific instructions in the brief.
 
-- Add no code comments or inline lint disables. Handle lint exceptions in configuration.
-- Keep each file at 500 lines or fewer. Use `cva` to select `className` variants.
-- Do not introduce `any` or type assertions. See [Type Surface Policy](#type-surface-policy) for alternatives.
+- Follow [First Actions](#first-actions) to preserve existing changes and keep the work in scope.
+- Limit code comments to contracts and constraints the code cannot express, as described in [High-Signal Rules](#high-signal-rules).
+- For lint suppressions, follow the [quality policy](.claude/rules/quality-policy.md) and the [React Doctor rules for accepted risks](.claude/rules/react-doctor-triage.md#recording-an-accepted-risk-so-the-gate-can-see-it).
+- Do not introduce `any`. Follow [Type Surface Policy](#type-surface-policy) to limit type assertions to boundary code.
+- For UI changes, follow [DESIGN.md](DESIGN.md) and [DESIGN_REVIEW.md](DESIGN_REVIEW.md).
 - When moving gated Rust code, follow the [matching `cfg` rule for `use` declarations](.claude/rules/rust-cfg-split-policy.md).
-- Revert only incidental changes Clippy makes to `src-tauri/Cargo.lock`.
-- If `ci-install-tauri-deps` times out after 15 seconds under heavy load, rerun [the test](tests/ci-install-tauri-deps.node.test.ts) alone and record both results.
-- Run Git commands separately, without `&&`. Add follow-up commits. Never amend or force-push.
-- Before pushing, verify that `git status --short` prints nothing. Use `LEFTHOOK=0 git push`. Never use `--no-verify`.
-- Write PR descriptions in Japanese using the [PR template](.github/PULL_REQUEST_TEMPLATE.md). See [Quality Gates](#quality-gates) for reporting checks.
-- Address non-blocking feedback without adding files, dependencies, or distribution artifacts.
+- Select checks using [Quality Gates](#quality-gates) and the [verification matrix](CONTRIBUTING.md#verification-matrix).
+- Do not bypass the [pre-push hook](lefthook.yml). For releases, [stop and report any hook failure](.claude/commands/release.md).
+- Record the checks you ran in the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
 
 ## Source Of Truth
 
