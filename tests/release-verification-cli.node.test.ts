@@ -35,6 +35,7 @@ describe("release verification CLI transport", () => {
           {
             browser_download_url: "https://github.com/example/release/download/file",
             digest: `sha256:${"a".repeat(64)}`,
+            id: 123,
             name: "file",
             size: 4,
           },

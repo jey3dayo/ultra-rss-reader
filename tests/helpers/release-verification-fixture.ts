@@ -14,6 +14,7 @@ import type {
 
 export const TAG = "v0.66.0";
 export const VERSION = "0.66.0";
+export const MAC_UPDATER_ASSET_NAME = `Ultra.RSS.Reader_${VERSION}_aarch64.app.tar.gz`;
 export const SOURCE_SHA = "4a11ce85afec51ea8eda4f7f47b1c7b45ce25230";
 export const RUN_ID = "38123539831";
 export const ATTEMPT = 1;
@@ -78,9 +79,10 @@ export const writeLatest = (fixture: Fixture): void => {
 export const refreshRelease = (fixture: Fixture): void => {
   fixture.release = {
     ...fixture.release,
-    assets: [...fixture.files].map(([name, bytes]) => ({
+    assets: [...fixture.files].map(([name, bytes], index) => ({
       browserDownloadUrl: releaseAssetUrl(name),
       digest: `sha256:${sha256(bytes)}`,
+      id: 1000 + index,
       name,
       size: bytes.byteLength,
     })),
@@ -187,12 +189,13 @@ export const createFixture = (): Fixture => {
     run,
     updaterPublicKey: UPDATER_PUBLIC_KEY,
   };
-  for (const name of expectedReleaseAssetNames(TAG)) {
+  const otherAssets = expectedReleaseAssetNames(TAG).filter((name) => !/\.app\.tar\.gz(?:\.sig)?$/.test(name));
+  for (const name of [...otherAssets, MAC_UPDATER_ASSET_NAME]) {
     files.set(name, Buffer.from(`fixture asset ${name}\n`));
   }
 
   const signedTargets = [
-    { asset: "Ultra.RSS.Reader_aarch64.app.tar.gz", signature: "Ultra.RSS.Reader_aarch64.app.tar.gz.sig" },
+    { asset: MAC_UPDATER_ASSET_NAME, signature: `${MAC_UPDATER_ASSET_NAME}.sig` },
     { asset: `Ultra.RSS.Reader_${VERSION}_x64-setup.exe`, signature: `Ultra.RSS.Reader_${VERSION}_x64-setup.exe.sig` },
     { asset: `Ultra.RSS.Reader_${VERSION}_x64_en-US.msi`, signature: `Ultra.RSS.Reader_${VERSION}_x64_en-US.msi.sig` },
   ];
@@ -223,7 +226,7 @@ export const createFixture = (): Fixture => {
   const provenanceTargets = [
     {
       artifactName: "Ultra RSS Reader.app.tar.gz",
-      assetName: "Ultra.RSS.Reader_aarch64.app.tar.gz",
+      assetName: MAC_UPDATER_ASSET_NAME,
       platform: "darwin-aarch64",
     },
     {

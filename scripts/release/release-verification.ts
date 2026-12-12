@@ -5,6 +5,7 @@ import {
   LINUX_PROVENANCE_ASSET_NAME,
   LINUX_PROVENANCE_GENERATION_STEP,
   linuxReleaseBinaryNames,
+  macUpdaterAssetName,
   optionalLinuxReleaseAssetNames,
   releaseVersion,
   validateReleaseAssetInventory,
@@ -16,7 +17,7 @@ import type {
   ReleaseVerificationRelease,
   ReleaseVerificationRun,
 } from "./release-verification-shared.ts";
-import { fail, parseJsonRecord, publicAssetUrl, recordOf, stringAt } from "./release-verification-shared.ts";
+import { fail, parseJsonRecord, recordOf, releaseAssetUrls, stringAt } from "./release-verification-shared.ts";
 import { parseUpdaterChecksum } from "./updater-checksum.ts";
 
 export type {
@@ -43,7 +44,7 @@ const validateReleaseAssets = (
     if (!/^sha256:[a-f0-9]{64}$/i.test(asset.digest) || !Number.isSafeInteger(asset.size) || asset.size < 0) {
       fail(`release asset ${asset.name} has invalid digest or size metadata`);
     }
-    publicAssetUrl(release, tag, asset);
+    releaseAssetUrls(release, tag, asset);
     assets.set(asset.name, asset);
   }
   for (const name of expectedNames) {
@@ -312,12 +313,12 @@ const verifySignatureSidecar = (
 const verifyManifestTarget = (
   platforms: Record<string, unknown>,
   key: string,
-  assetUrl: string,
+  assetUrls: readonly string[],
   verifiedSignature: string,
 ): void => {
   const entry = recordOf(platforms[key], `latest.json.platforms.${key}`);
   const signature = stringAt(entry, "signature", `latest.json.platforms.${key}`);
-  if (stringAt(entry, "url", `latest.json.platforms.${key}`) !== assetUrl) {
+  if (!assetUrls.includes(stringAt(entry, "url", `latest.json.platforms.${key}`))) {
     fail(`latest.json platform ${key} points to the wrong release asset`);
   }
   if (normalizeSignatureText(signature) !== normalizeSignatureText(verifiedSignature)) {
@@ -361,6 +362,7 @@ const verifyReleaseArtifacts = (
     verifyLinuxProvenance(files, identity, release, input.runUrl, input.runEvent);
   }
 
+  const macReleaseName = macUpdaterAssetName(version);
   const macArtifactName = "Ultra RSS Reader.app.tar.gz";
   const windowsArtifactName = `Ultra RSS Reader_${version}_x64-setup.exe`;
   const macProvenance = verifyProvenance(
@@ -368,7 +370,7 @@ const verifyReleaseArtifacts = (
     identity,
     version,
     "darwin-aarch64",
-    "Ultra.RSS.Reader_aarch64.app.tar.gz",
+    macReleaseName,
     macArtifactName,
     `${macArtifactName}.sha256`,
     release.url,
@@ -401,26 +403,26 @@ const verifyReleaseArtifacts = (
   if (![expectedKeys.sort().join(","), aliasKeys.sort().join(",")].includes(actualKeys.join(","))) {
     fail("latest.json must use a supported canonical or compatibility-alias platform set");
   }
-  const macAsset = requiredAsset(assets, "Ultra.RSS.Reader_aarch64.app.tar.gz");
+  const macAsset = requiredAsset(assets, macReleaseName);
   const msiAsset = requiredAsset(assets, `Ultra.RSS.Reader_${version}_x64_en-US.msi`);
   const nsisAsset = requiredAsset(assets, `Ultra.RSS.Reader_${version}_x64-setup.exe`);
-  const macSignature = "Ultra.RSS.Reader_aarch64.app.tar.gz.sig";
+  const macSignature = `${macReleaseName}.sig`;
   const msiSignature = `Ultra.RSS.Reader_${version}_x64_en-US.msi.sig`;
   const nsisSignature = `Ultra.RSS.Reader_${version}_x64-setup.exe.sig`;
   const publicKey = updaterPublicKey;
   const macSignatureText = verifySignatureSidecar(files, macAsset.name, macSignature, publicKey);
   const msiSignatureText = verifySignatureSidecar(files, msiAsset.name, msiSignature, publicKey);
   const nsisSignatureText = verifySignatureSidecar(files, nsisAsset.name, nsisSignature, publicKey);
-  const macDownloadUrl = publicAssetUrl(release, identity.tag, macAsset);
-  const msiDownloadUrl = publicAssetUrl(release, identity.tag, msiAsset);
-  const nsisDownloadUrl = publicAssetUrl(release, identity.tag, nsisAsset);
-  verifyManifestTarget(platforms, "darwin-aarch64", macDownloadUrl, macSignatureText);
-  verifyManifestTarget(platforms, "windows-x86_64", msiDownloadUrl, msiSignatureText);
+  const macDownloadUrls = releaseAssetUrls(release, identity.tag, macAsset);
+  const msiDownloadUrls = releaseAssetUrls(release, identity.tag, msiAsset);
+  const nsisDownloadUrls = releaseAssetUrls(release, identity.tag, nsisAsset);
+  verifyManifestTarget(platforms, "darwin-aarch64", macDownloadUrls, macSignatureText);
+  verifyManifestTarget(platforms, "windows-x86_64", msiDownloadUrls, msiSignatureText);
   const aliasSet = actualKeys.length === 5;
   if (aliasSet) {
-    verifyManifestTarget(platforms, "darwin-aarch64-app", macDownloadUrl, macSignatureText);
-    verifyManifestTarget(platforms, "windows-x86_64-msi", msiDownloadUrl, msiSignatureText);
-    verifyManifestTarget(platforms, "windows-x86_64-nsis", nsisDownloadUrl, nsisSignatureText);
+    verifyManifestTarget(platforms, "darwin-aarch64-app", macDownloadUrls, macSignatureText);
+    verifyManifestTarget(platforms, "windows-x86_64-msi", msiDownloadUrls, msiSignatureText);
+    verifyManifestTarget(platforms, "windows-x86_64-nsis", nsisDownloadUrls, nsisSignatureText);
   }
   return { assetCount: expectedNames.length, signatureCount: 3, version };
 };

@@ -9,12 +9,15 @@ export const releaseVersion = (tag: string): string => {
   return match?.[1] ?? fail(`invalid release tag ${tag}`);
 };
 
+export const macUpdaterAssetName = (version: string): string => `Ultra.RSS.Reader_${version}_aarch64.app.tar.gz`;
+
 export const expectedReleaseAssetNames = (tag: string): string[] => {
   const version = releaseVersion(tag);
+  const macArchive = macUpdaterAssetName(version);
   return [
     `Ultra.RSS.Reader_${version}_aarch64.dmg`,
-    "Ultra.RSS.Reader_aarch64.app.tar.gz",
-    "Ultra.RSS.Reader_aarch64.app.tar.gz.sig",
+    macArchive,
+    `${macArchive}.sig`,
     "Ultra.RSS.Reader.app.tar.gz.sha256",
     "cargo-licenses-darwin-aarch64.json",
     "pnpm-licenses-darwin-aarch64.json",

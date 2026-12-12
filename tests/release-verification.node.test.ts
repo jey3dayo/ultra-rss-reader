@@ -15,6 +15,7 @@ import {
   DRAFT_ALIAS,
   type Fixture,
   isRecord,
+  MAC_UPDATER_ASSET_NAME,
   minisign,
   parseRecord,
   RUN_ID,
@@ -39,7 +40,7 @@ const verify = (fixture: Fixture) =>
   });
 
 describe("release artifact verification", () => {
-  it("accepts the 16 core assets when the optional Linux family is absent", () => {
+  it("accepts the 16 core assets including the versioned macOS updater archive and signature", () => {
     const fixture = createFixture();
     expect(Buffer.from(bytesOf(fixture.files, "Ultra.RSS.Reader.app.tar.gz.sha256")).toString()).toContain(
       "  Ultra RSS Reader.app.tar.gz",
@@ -263,7 +264,7 @@ describe("release artifact verification", () => {
     for (const makeUrl of wrongUrls) {
       const fixture = createFixture();
       applyDraftDownloadAlias(fixture);
-      const name = "Ultra.RSS.Reader_aarch64.app.tar.gz";
+      const name = MAC_UPDATER_ASSET_NAME;
       fixture.release = {
         ...fixture.release,
         assets: fixture.release.assets.map((asset) =>
@@ -276,12 +277,13 @@ describe("release artifact verification", () => {
     }
   });
 
-  it("rejects latest manifest URLs outside the canonical tagged release path", () => {
+  it("rejects latest manifest URLs for a different repository, tag, or asset", () => {
     const wrongUrls = [
-      `https://example.test/jey3dayo/ultra-rss-reader/releases/download/${TAG}/Ultra.RSS.Reader_aarch64.app.tar.gz`,
-      `https://github.com/other/repository/releases/download/${TAG}/Ultra.RSS.Reader_aarch64.app.tar.gz`,
-      "https://github.com/jey3dayo/ultra-rss-reader/releases/download/v0.66.1/Ultra.RSS.Reader_aarch64.app.tar.gz",
+      `https://example.test/jey3dayo/ultra-rss-reader/releases/download/${TAG}/${MAC_UPDATER_ASSET_NAME}`,
+      `https://github.com/other/repository/releases/download/${TAG}/${MAC_UPDATER_ASSET_NAME}`,
+      `https://github.com/jey3dayo/ultra-rss-reader/releases/download/v0.66.1/${MAC_UPDATER_ASSET_NAME}`,
       `https://github.com/jey3dayo/ultra-rss-reader/releases/download/${TAG}/other-asset.tar.gz`,
+      "https://api.github.com/repos/jey3dayo/ultra-rss-reader/releases/assets/999",
     ];
     for (const url of wrongUrls) {
       const fixture = createFixture();
@@ -312,7 +314,7 @@ describe("release artifact verification", () => {
 
   it("rejects an artifact signature tamper even when sidecar and GitHub digest metadata agree", () => {
     const fixture = createFixture();
-    const signatureName = "Ultra.RSS.Reader_aarch64.app.tar.gz.sig";
+    const signatureName = `${MAC_UPDATER_ASSET_NAME}.sig`;
     const encoded = Buffer.from(bytesOf(fixture.files, signatureName)).toString("utf8");
     const lines = Buffer.from(encoded, "base64").toString("utf8").trimEnd().split("\n");
     const signed = Buffer.from(lines[1] ?? "", "base64");

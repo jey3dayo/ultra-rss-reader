@@ -39,7 +39,7 @@ describe("release artifacts workflow", () => {
     const fake = createFakeArtifactWorkflowIO();
     const bundleRoot = "src-tauri/target/release/bundle";
     const bundleDirectory = path.join(bundleRoot, "macos");
-    const assetName = "Ultra.RSS.Reader_aarch64.app.tar.gz";
+    const assetName = "Ultra RSS Reader.app.tar.gz";
     const assetPath = path.join(bundleDirectory, assetName);
     const assetBytes = Buffer.from("isolated updater asset\n");
     addDirectory(fake, bundleRoot, [{ isDirectory: true, name: "macos" }]);
@@ -170,7 +170,7 @@ describe("release artifacts workflow", () => {
 
     const missingSignature = createFakeArtifactWorkflowIO();
     const updaterDirectory = path.join(bundleRoot, "macos");
-    const updaterPath = path.join(updaterDirectory, "Ultra.RSS.Reader_aarch64.app.tar.gz");
+    const updaterPath = path.join(updaterDirectory, "Ultra RSS Reader.app.tar.gz");
     addDirectory(missingSignature, bundleRoot, [{ isDirectory: true, name: "macos" }]);
     addDirectory(missingSignature, updaterDirectory, [{ isDirectory: false, name: path.basename(updaterPath) }]);
     addFile(missingSignature, updaterPath, "asset");
