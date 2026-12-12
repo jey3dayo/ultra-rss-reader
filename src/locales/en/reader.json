@@ -182,7 +182,7 @@
   "folder_name": "Folder name",
   "enter_folder_name": "Enter folder name",
   "adding": "Adding…",
-  "feed_url_ready": "Ready to add as feed URL",
+  "no_feeds_found": "No feeds found. Enter a feed URL directly or try another page.",
   "feed_detected": "Feed detected",
   "invalid_feed_url": "Enter a valid http(s) feed or site URL.",
   "discovery_failed": "Discovery failed: {{message}}",
