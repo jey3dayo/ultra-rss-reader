@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use reqwest::Url;
 
-use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
+use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 #[cfg(test)]
 use crate::domain::article::generate_entry_id;
@@ -59,6 +59,7 @@ use crate::repository::folder::FolderRepository;
 use crate::repository::pending_mutation::{PendingMutationRepository, PendingMutationType};
 #[cfg(test)]
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+pub(crate) use crate::service::sync::provider_outcome::{ProviderSyncOutcome, ProviderSyncWarning};
 
 mod account;
 use account::pending_remote_ids_by_axis;
@@ -192,20 +193,6 @@ where
             "Failed to read password from the OS credential store: {error}"
         ))))?
         .map_err(AppError::from)
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct ProviderSyncOutcome {
-    pub warnings: Vec<ProviderSyncWarning>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct ProviderSyncWarning {
-    pub kind: AccountSyncWarningKind,
-    pub message: String,
-    pub retry_at: Option<String>,
-    pub retry_in_seconds: Option<u64>,
-    pub detail: AccountSyncWarningDetail,
 }
 
 #[cfg(test)]

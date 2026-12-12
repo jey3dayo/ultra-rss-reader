@@ -107,6 +107,29 @@ impl From<DomainError> for AppError {
     }
 }
 
+impl AppError {
+    pub fn diagnostic_kind(&self) -> &'static str {
+        match self {
+            AppError::UserVisible { message }
+            | AppError::UserVisibleWithKind { message, .. }
+            | AppError::CredentialStore { message, .. } => {
+                const PREFIXED_KINDS: [(&str, &str); 5] = [
+                    ("Keychain error:", "keychain"),
+                    ("Auth error:", "auth"),
+                    ("Validation error:", "validation"),
+                    ("Persistence error:", "persistence"),
+                    ("Parse error:", "parse"),
+                ];
+                PREFIXED_KINDS
+                    .iter()
+                    .find(|(prefix, _)| message.starts_with(prefix))
+                    .map_or("user-visible", |(_, kind)| kind)
+            }
+            AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => "retryable",
+        }
+    }
+}
+
 impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

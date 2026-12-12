@@ -1,10 +1,9 @@
 use std::time::Duration;
 
-use crate::commands::dto::{
-    AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind, AppError,
-    LocalFeedSyncErrorKind, SyncResult,
-};
 use crate::domain::provider::ProviderKind;
+use crate::service::app_error::AppError;
+
+use super::warnings::{AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SyncTrigger {
@@ -82,21 +81,6 @@ pub(crate) fn log_sync_failure(trigger: SyncTrigger, provider: &ProviderKind, er
     log::warn!(target: "sync", "{}", sync_failure_diagnostic(trigger, provider, error.diagnostic_kind()));
 }
 
-pub(crate) fn log_sync_completion(
-    trigger: SyncTrigger,
-    provider: Option<&ProviderKind>,
-    result: &SyncResult,
-) {
-    log_sync_counts(
-        trigger,
-        provider,
-        result.total,
-        result.succeeded,
-        result.failed.len(),
-        result.warnings.len(),
-    );
-}
-
 pub(crate) fn log_background_sync_outcome(
     provider: &ProviderKind,
     result: Result<(), &AppError>,
@@ -121,7 +105,7 @@ pub(crate) fn log_background_sync_outcome(
     );
 }
 
-fn log_sync_counts(
+pub(crate) fn log_sync_counts(
     trigger: SyncTrigger,
     provider: Option<&ProviderKind>,
     total: usize,
@@ -197,7 +181,7 @@ pub(crate) fn log_sync_panic(trigger: SyncTrigger, provider: &ProviderKind) {
 pub(crate) fn log_local_feed_fetch_failure(
     host_class: &str,
     error: &AppError,
-    reason: LocalFeedSyncErrorKind,
+    reason: &'static str,
     diagnostic_id: &str,
     response_header_timeout: Option<Duration>,
 ) {
@@ -213,11 +197,29 @@ pub(crate) fn log_local_feed_fetch_failure(
         ProviderKind::Local.diagnostic_label(),
         host_class,
         error.diagnostic_kind(),
-        reason.diagnostic_label(),
+        reason,
         diagnostic_id,
         timeout_detail
     );
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_request_diagnostics_use_fixed_fields_for_started_and_rejected_requests() {
+        assert_eq!(
+            sync_request_diagnostic(SyncTrigger::ManualAll, None, true),
+            "event=sync-started trigger=manual-all provider=all"
+        );
+        assert_eq!(
+            sync_request_diagnostic(SyncTrigger::ManualAccount, None, false),
+            "event=sync-rejected trigger=manual-account provider=unknown reason=already_running"
+        );
+        assert_eq!(
+            sync_request_diagnostic(SyncTrigger::ManualFeed, Some(&ProviderKind::FreshRss), true),
+            "event=sync-started trigger=manual-feed provider=freshrss"
+        );
+    }
+}

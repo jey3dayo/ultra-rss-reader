@@ -28,7 +28,7 @@ use crate::service::sync_scheduler::WakeSyncError;
 
 use super::account_sync::{
     run_full_sync_with_progress, run_local_account_startup_import_supplement,
-    run_startup_sync_and_repair, run_sync_for_accounts_with_mode, StartupSyncFlags,
+    run_startup_sync_and_repair, run_sync_for_accounts_with_mode, sync_account, StartupSyncFlags,
 };
 use super::failure_log::SyncTrigger;
 use super::finish_plan::finish_input_from_result;
@@ -436,9 +436,14 @@ pub async fn trigger_wake_sync(
     app_handle: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<WakeSyncAccountResult>, AppError> {
-    crate::service::sync_scheduler::run_wake_sync(&app_handle, &state.scheduler)
-        .await
-        .map_err(AppError::from)
+    let db = &state.db;
+    crate::service::sync_scheduler::run_wake_sync(
+        &app_handle,
+        &state.scheduler,
+        |account| async move { sync_account(db, &account).await },
+    )
+    .await
+    .map_err(AppError::from)
 }
 
 impl From<WakeSyncError> for AppError {

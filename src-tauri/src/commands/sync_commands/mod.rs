@@ -1,5 +1,5 @@
 mod account_sync;
-mod failure_log;
+mod diagnostics;
 mod finish_plan;
 mod local_feed_health;
 mod local_import_export;
@@ -20,10 +20,8 @@ pub use account_sync::run_full_sync;
 pub(crate) use account_sync::sync_account;
 #[cfg(test)]
 pub(crate) use account_sync::sync_feed;
-pub(crate) use failure_log::{
-    log_background_sync_outcome, log_local_feed_fetch_failure, log_sync_failure, log_sync_panic,
-    SyncTrigger,
-};
+use diagnostics as failure_log;
+pub(crate) use diagnostics::*;
 
 #[cfg(not(test))]
 pub(crate) use local_feed_health::{

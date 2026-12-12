@@ -9,7 +9,7 @@ use crate::commands::dto::{AccountSyncWarning, AppError, SyncProgressKind, SyncR
 use crate::commands::lock_db;
 use crate::commands::sync_providers::{
     repair_greader_remote_state, sync_greader_account, sync_greader_feed, sync_local_feed,
-    GReaderSession, ProviderSyncOutcome, SessionError,
+    GReaderSession, SessionError,
 };
 use crate::domain::account::{Account, ConnectionVerificationStatus};
 use crate::domain::feed::Feed;
@@ -30,6 +30,7 @@ use super::local_import_export::{
 };
 use super::progress::{SyncGuard, SyncProgressReporter};
 use super::scheduler::{clear_scheduler_sync_status, load_bulk_sync_accounts};
+use super::ProviderSyncOutcome;
 
 mod failure;
 mod startup;

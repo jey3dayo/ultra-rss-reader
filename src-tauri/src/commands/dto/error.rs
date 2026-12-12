@@ -19,32 +19,6 @@ pub fn user_facing_error_support_policy(error: &AppError) -> UserFacingErrorSupp
     }
 }
 
-impl AppError {
-    /// Static label safe for release logs; chosen from the error variant and,
-    /// for user-visible errors, a known message prefix. The label itself never
-    /// contains message text.
-    pub fn diagnostic_kind(&self) -> &'static str {
-        match self {
-            AppError::UserVisible { message }
-            | AppError::UserVisibleWithKind { message, .. }
-            | AppError::CredentialStore { message, .. } => {
-                const PREFIXED_KINDS: [(&str, &str); 5] = [
-                    ("Keychain error:", "keychain"),
-                    ("Auth error:", "auth"),
-                    ("Validation error:", "validation"),
-                    ("Persistence error:", "persistence"),
-                    ("Parse error:", "parse"),
-                ];
-                PREFIXED_KINDS
-                    .iter()
-                    .find(|(prefix, _)| message.starts_with(prefix))
-                    .map_or("user-visible", |(_, kind)| kind)
-            }
-            AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => "retryable",
-        }
-    }
-}
-
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncIssueOwner {

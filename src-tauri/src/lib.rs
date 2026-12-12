@@ -279,11 +279,19 @@ pub fn run() {
 
             let state = AppState::new(db);
             let scheduler = Arc::clone(&state.scheduler);
+            let sync_db = Arc::clone(&state.db);
             app.manage(state);
             app.manage(PendingUpdate::default());
 
             // Start background periodic sync
-            service::sync_scheduler::start_sync_scheduler(app.handle().clone(), scheduler);
+            service::sync_scheduler::start_sync_scheduler(
+                app.handle().clone(),
+                scheduler,
+                move |account| {
+                    let db = Arc::clone(&sync_db);
+                    async move { commands::sync_commands::sync_account(&db, &account).await }
+                },
+            );
 
             if let Ok(log_dir) = app.path().app_log_dir() {
                 cleanup_startup_logs(&log_dir);

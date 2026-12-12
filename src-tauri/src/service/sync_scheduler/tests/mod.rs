@@ -109,3 +109,5 @@ mod loading_and_backoff;
 mod schedule_updates;
 mod wake_sync;
 mod warning_caps_and_circuit;
+
+pub(crate) use wake_sync::exercise_first_wake_failure_retry;

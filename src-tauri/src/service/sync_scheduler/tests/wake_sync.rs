@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
-use crate::commands::sync_commands::ProviderSyncOutcome;
 use crate::repository::account::AccountSyncSettingsUpdate;
+use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 
 use super::super::scheduling::{
     wait_for_scheduler_sync_guard, wait_for_scheduler_sync_guard_until,
@@ -255,8 +255,9 @@ async fn wake_sync_skips_an_account_disabled_during_an_earlier_sync() {
     );
 }
 
-#[tokio::test]
-async fn first_wake_failure_retries_only_the_requested_account_when_automatic_sync_is_off() {
+pub(crate) async fn exercise_first_wake_failure_retry(
+    check_automatic_sync: impl AsyncFnOnce(&Mutex<DbManager>, &AtomicBool, &AtomicBool),
+) {
     let db = test_db();
     let account = save_account(&db, "wake", true, true);
     let other = save_account(&db, "other", true, false);
@@ -277,15 +278,8 @@ async fn first_wake_failure_retries_only_the_requested_account_when_automatic_sy
             message: "Provider unavailable".to_string(),
         }]
     );
-    assert!(!state.automatic_sync_enabled.load(Ordering::SeqCst));
-    let automatic = crate::commands::sync_commands::run_automatic_sync(
-        &state.db,
-        &state.syncing,
-        &state.automatic_sync_enabled,
-    )
-    .await
-    .unwrap();
-    assert!(!automatic.synced);
+    assert!(!state.is_automatic_sync_enabled());
+    check_automatic_sync(&state.db, &state.syncing, &state.automatic_sync_enabled).await;
 
     let mut schedules = state.sync_schedules.lock().await;
     let now = Instant::now();
