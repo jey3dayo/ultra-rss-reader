@@ -430,6 +430,11 @@ export function setupDevMocks(
         return null;
       case "check_for_update":
         return null;
+      case "get_release_notes":
+        parseBrowserMockArgs("get_release_notes", rawIpcPayload);
+        return {
+          body: "## 🚀 Features\n- Read release notes in the app.\n\n## 🐛 Bug Fixes\n- Keep update feedback visible while downloading.",
+        };
       case "download_update":
         return null;
       case "restart_app":

@@ -5,7 +5,7 @@ import {
   openExternalUrl,
   reloadBrowserWebview,
 } from "@/api/tauri-commands";
-import { RELEASE_NOTES_URL, SUPPORT_PAGE_URLS } from "@/constants/browser";
+import { SUPPORT_PAGE_URLS } from "@/constants/browser";
 import { APP_EVENTS } from "@/constants/events";
 import { runManualUpdateCheck } from "@/hooks/use-updater";
 import type { AppAction } from "@/lib/app-actions";
@@ -36,6 +36,7 @@ import { actionDiagnosticPolicyByCategory } from "./fetch-errors-navigation";
 
 export type { AppAction } from "@/lib/app-actions";
 export { isAppAction } from "@/lib/app-actions";
+export { openReleaseNotes } from "@/stores/release-notes-store";
 export { buildManualSyncFailureToast, createSyncFeedbackToastActions } from "./actions-sync-feedback";
 export { flushPendingBrowserCloseAction } from "./browser-close-action-buffer";
 export { createFetchErrorsToastAction } from "./fetch-errors-navigation";
@@ -45,8 +46,6 @@ type GlobalActionRuntimeError = {
   message: string;
   category: RuntimeActionErrorCategory;
 };
-
-type GlobalAction = AppAction | "open-release-notes";
 
 /** Emit a keyboard-style DOM event that existing components already listen for. */
 function emitEvent(name: string): void {
@@ -64,7 +63,7 @@ function emitArticleShareEvent(
 
 type UiStoreState = ReturnType<typeof useUiStore.getState>;
 
-function logGlobalActionFailure(action: GlobalAction, category: GlobalActionDiagnosticCategory, error: unknown): void {
+function logGlobalActionFailure(action: AppAction, category: GlobalActionDiagnosticCategory, error: unknown): void {
   logRuntimeDiagnostic(actionDiagnosticPolicyByCategory[category], `[actions:${category}] ${action} failed.`, error);
 }
 
@@ -79,7 +78,7 @@ function toGlobalActionRuntimeError(error: unknown): GlobalActionRuntimeError {
 }
 
 function runGlobalActionBoundary(
-  action: GlobalAction,
+  action: AppAction,
   category: GlobalActionDiagnosticCategory,
   operation: () => Promise<void>,
 ): void {
@@ -214,15 +213,6 @@ export function executeAction(action: AppAction): void {
   }
 
   console.warn(`[actions] Unknown action: ${action}`);
-}
-
-export function openReleaseNotes(): void {
-  runGlobalActionBoundary("open-release-notes", "browser", async () => {
-    const result = await openExternalUrl(RELEASE_NOTES_URL);
-    if (Result.isFailure(result)) {
-      throw new Error(i18n.t("common:updater.release_notes_open_failed", { url: RELEASE_NOTES_URL }));
-    }
-  });
 }
 
 function runViewPreferenceAction(action: AppAction, store: UiStoreState): boolean {

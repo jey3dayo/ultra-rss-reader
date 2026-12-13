@@ -1,13 +1,16 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GeneralSettings } from "@/components/settings/general-settings";
+import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/design-system";
 import { executeAction } from "@/lib/actions";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
+import { useReleaseNotesStore } from "@/stores/release-notes-store";
 import { useUiStore } from "@/stores/ui-store";
 import { version as appVersion } from "../../../package.json";
 
@@ -17,6 +20,7 @@ describe("GeneralSettings", () => {
     usePreferencesStore.setState({ prefs: {}, loaded: true });
     usePlatformStore.setState(usePlatformStore.getInitialState());
     useUiStore.setState(useUiStore.getInitialState());
+    useReleaseNotesStore.setState(useReleaseNotesStore.getInitialState());
   });
 
   it.each([false, undefined])("hides update check when platform capability is unavailable (%s)", (available) => {
@@ -95,31 +99,54 @@ describe("GeneralSettings", () => {
     },
   );
 
-  it("always opens the release notes URL and reports opener failures", async () => {
+  it("opens current release notes inside settings and offers GitHub as a secondary action", async () => {
     const user = userEvent.setup();
-    const { calls, handler } = createTauriMockCallRecorder(() => null);
+    const { calls, handler } = createTauriMockCallRecorder((cmd) =>
+      cmd === "get_release_notes" ? { body: "## 🚀 Features\n- An app setting" } : null,
+    );
     setupTauriMocks(handler);
+    const onSettingsOpenChange = vi.fn();
 
-    render(<GeneralSettings />, { wrapper: createWrapper() });
-    await user.click(screen.getByRole("button", { name: "Open release notes" }));
+    render(
+      <Dialog open onOpenChange={onSettingsOpenChange}>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <GeneralSettings />
+          <ReleaseNotesDialog />
+        </DialogContent>
+      </Dialog>,
+      { wrapper: createWrapper() },
+    );
+    const trigger = screen.getByRole("button", { name: "View release notes" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: `Release notes for v${appVersion}` });
+    expect(await within(dialog).findByText("An app setting")).toBeVisible();
+    expect(calls).toContainEqual({ cmd: "get_release_notes", args: { version: appVersion } });
+    expect(calls).not.toContainEqual(expect.objectContaining({ cmd: "plugin:opener|open_url" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus());
 
+    const openOnGitHub = within(dialog).getByRole("button", { name: "Open on GitHub" });
+    await user.tab({ shift: true });
+    expect(openOnGitHub).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const url = `https://github.com/jey3dayo/ultra-rss-reader/releases/tag/v${appVersion}`;
     await waitFor(() => {
       expect(calls).toContainEqual({
         cmd: "plugin:opener|open_url",
-        args: { url: "https://github.com/jey3dayo/ultra-rss-reader/releases" },
+        args: { url },
       });
     });
 
     setupTauriMocks(() => {
       throw new Error("opener unavailable");
     });
-    await user.click(screen.getByRole("button", { name: "Open release notes" }));
+    await user.click(openOnGitHub);
 
-    await waitFor(() => {
-      expect(useUiStore.getState().toastMessage?.message).toBe(
-        "Couldn't open the release notes. Open https://github.com/jey3dayo/ultra-rss-reader/releases in your browser.",
-      );
-    });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(`Couldn't open the browser. Enter ${url}`);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: `Release notes for v${appVersion}` })).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onSettingsOpenChange).not.toHaveBeenCalled();
   });
 
   it("renders sidebar section switches and updates preferences", async () => {

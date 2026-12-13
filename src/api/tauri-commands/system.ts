@@ -5,9 +5,11 @@ import {
   CredentialStorageSchema,
   DatabaseInfoDtoSchema,
   DevRuntimeOptionsSchema,
+  getReleaseNotesArgs,
   NullResponseSchema,
   PlatformInfoSchema,
   type ReadDiagnosticEventArgs,
+  ReleaseNotesDtoSchema,
   recordReadDiagnosticsBatchArgs,
   setCredentialStorageArgs,
   UpdateInfoDtoSchema,
@@ -29,6 +31,9 @@ export const resetOversizedDevCredentialsStore = () =>
   });
 
 export const checkForUpdate = () => safeInvoke("check_for_update", { response: nullable(UpdateInfoDtoSchema) });
+
+export const getReleaseNotes = (version: string) =>
+  safeInvoke("get_release_notes", { response: ReleaseNotesDtoSchema, args: getReleaseNotesArgs }, { version });
 
 export const downloadUpdate = () => safeInvoke("download_update", { response: NullResponseSchema });
 

@@ -400,6 +400,7 @@ pub fn run() {
             commands::credential_storage_commands::get_credential_storage,
             commands::credential_storage_commands::set_credential_storage,
             commands::updater_commands::check_for_update,
+            commands::updater_commands::get_release_notes,
             commands::updater_commands::download_update,
             commands::updater_commands::restart_app,
             commands::database_commands::get_database_info,

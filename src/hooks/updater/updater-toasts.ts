@@ -9,7 +9,8 @@ import {
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
-import type { ToastData } from "@/lib/ui/toast.types";
+import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
+import { openReleaseNotes } from "@/stores/release-notes-store";
 import { useUiStore } from "@/stores/ui-store";
 
 function isCurrentToast(toast: ToastData): boolean {
@@ -38,7 +39,11 @@ export function getDownloadProgressToastMessage(percent: number | null): string 
   return percent != null ? i18n.t("updater.downloading_percent", { percent }) : i18n.t("updater.downloading");
 }
 
-export function showUpdateFailureToast(message: string, onCheckAgain: () => void): void {
+export function releaseNotesToastAction(version?: string): ToastAction {
+  return { label: i18n.t("updater.view_changes"), onClick: () => openReleaseNotes(version) };
+}
+
+export function showUpdateFailureToast(message: string, onCheckAgain: () => void, version: string): void {
   const store = useUiStore.getState();
   console.error("Update download failed:", message);
   const toast: ToastData = {
@@ -63,17 +68,18 @@ export function showUpdateFailureToast(message: string, onCheckAgain: () => void
           clearToastIfCurrent(toast);
         },
       },
+      releaseNotesToastAction(version),
     ],
   };
   store.showToast(toast);
 }
 
-function restartPreparedUpdate(version: string): void {
+function restartPreparedUpdate(version: string, showReleaseNotes: boolean): void {
   startPendingUpdate({
     kind: "restart",
     version,
-    onCancel: () => showRestartToast(version),
-    onBlocked: () => showBlockedRestartToast(version),
+    onCancel: () => showRestartToast(version, showReleaseNotes),
+    onBlocked: () => showBlockedRestartToast(version, showReleaseNotes),
     run: async () => {
       if (isPreparedUpdateRestartBlocked()) return { type: "blocked" };
       const result = await restartApp();
@@ -100,16 +106,17 @@ function isPreparedUpdateRestartBlocked(): boolean {
   );
 }
 
-function showBlockedRestartToast(version: string): void {
+function showBlockedRestartToast(version: string, showReleaseNotes: boolean): void {
   const blockedToast: ToastData = {
     message: i18n.t("updater.restart_blocked_dirty_or_pending"),
     persistent: true,
     variant: "update",
+    linkAction: showReleaseNotes ? releaseNotesToastAction(version) : undefined,
     actions: [
       {
         label: i18n.t("updater.restart"),
         onClick: () => {
-          requestPreparedUpdateRestart(version);
+          requestPreparedUpdateRestart(version, showReleaseNotes);
         },
       },
       {
@@ -123,17 +130,17 @@ function showBlockedRestartToast(version: string): void {
   useUiStore.getState().showToast(blockedToast);
 }
 
-function requestPreparedUpdateRestart(version: string): void {
+function requestPreparedUpdateRestart(version: string, showReleaseNotes: boolean): void {
   if (isUpdatePending()) return;
   if (isPreparedUpdateRestartBlocked()) {
-    showBlockedRestartToast(version);
+    showBlockedRestartToast(version, showReleaseNotes);
     return;
   }
   useUiStore.getState().clearToast();
-  restartPreparedUpdate(version);
+  restartPreparedUpdate(version, showReleaseNotes);
 }
 
-export function showRestartToast(version: string): void {
+export function showRestartToast(version: string, showReleaseNotes = false): void {
   const store = useUiStore.getState();
   const toast: ToastData = {
     message: i18n.t("updater.ready_next_launch", { version }),
@@ -147,7 +154,7 @@ export function showRestartToast(version: string): void {
             return;
           }
 
-          requestPreparedUpdateRestart(version);
+          requestPreparedUpdateRestart(version, showReleaseNotes);
         },
       },
       {
@@ -156,6 +163,7 @@ export function showRestartToast(version: string): void {
           clearToastIfCurrent(toast);
         },
       },
+      ...(showReleaseNotes ? [releaseNotesToastAction(version)] : []),
     ],
   };
   store.showToast(toast);

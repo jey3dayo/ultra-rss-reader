@@ -18,6 +18,7 @@ import {
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
 import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
@@ -285,6 +286,8 @@ function AppShellContent() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);
+  const appContentRef = useRef<HTMLDivElement>(null);
+  const notificationStackRef = useRef<HTMLDivElement>(null);
   const overlayTitlebar = shouldUseDesktopOverlayTitlebar({
     platformKind,
     hasTauriRuntime: hasTauriRuntime(),
@@ -365,10 +368,20 @@ function AppShellContent() {
   }, [overlayTitlebar]);
 
   const notifications = (
-    <div className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}>
-      <UpdaterPendingView />
-      <Toast />
-    </div>
+    <>
+      <div
+        ref={notificationStackRef}
+        className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}
+      >
+        <UpdaterPendingView />
+        <Toast />
+      </div>
+      <ReleaseNotesDialog
+        getFallbackFocus={() =>
+          notificationStackRef.current?.closest<HTMLElement>('[data-slot="dialog-content"]') ?? appContentRef.current
+        }
+      />
+    </>
   );
 
   return (
@@ -396,7 +409,7 @@ function AppShellContent() {
           overlayTitlebar && "desktop-overlay-titlebar",
         )}
       />
-      <div className="min-h-0 flex-1">
+      <div ref={appContentRef} className="min-h-0 flex-1" tabIndex={-1}>
         <AppLayout />
       </div>
       {settingsOpen ? (

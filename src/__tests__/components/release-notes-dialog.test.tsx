@@ -1,0 +1,325 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
+import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { createSettingsDirtyStateRegistry } from "@/components/settings/hooks/settings-dirty-state-registry";
+import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
+import { AppToastView } from "@/design-system";
+import { resetPendingUpdateForTests } from "@/hooks/updater/updater-pending-coordinator";
+import { releaseNotesToastAction, showRestartToast } from "@/hooks/updater/updater-toasts";
+import { runManualUpdateCheck } from "@/hooks/use-updater";
+import { openReleaseNotes, useReleaseNotesStore } from "@/stores/release-notes-store";
+import { useUiStore } from "@/stores/ui-store";
+import { version as appVersion } from "../../../package.json";
+
+function renderReleaseNotes() {
+  return render(
+    <>
+      <button type="button" onClick={() => openReleaseNotes("1.2.3")}>
+        Release notes
+      </button>
+      <ReleaseNotesDialog />
+    </>,
+    { wrapper: createWrapper() },
+  );
+}
+
+function UpdateResult() {
+  const toastMessage = useUiStore((state) => state.toastMessage);
+  const clearToast = useUiStore((state) => state.clearToast);
+  return toastMessage ? <AppToastView testId="update-result" toastMessage={toastMessage} onClose={clearToast} /> : null;
+}
+
+function renderUpdaterNotifications() {
+  return render(
+    <>
+      <UpdateResult />
+      <UpdaterPendingView />
+      <ReleaseNotesDialog />
+    </>,
+    { wrapper: createWrapper() },
+  );
+}
+
+const updateVersion = "123.45.6";
+const maintenanceBusy = { type: "UserVisible", kind: "database_maintenance_busy", message: "Maintenance busy" };
+
+describe("ReleaseNotesDialog", () => {
+  beforeEach(() => {
+    useReleaseNotesStore.setState(useReleaseNotesStore.getInitialState());
+    useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  afterEach(resetPendingUpdateForTests);
+
+  it("shows loading immediately and renders the version's release body as text", async () => {
+    const response = createDeferred<unknown>();
+    setupTauriMocks((cmd) => (cmd === "get_release_notes" ? response.promise : null));
+    const user = userEvent.setup();
+    renderReleaseNotes();
+
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    const dialog = screen.getByRole("dialog", { name: "Release notes for v1.2.3" });
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Loading release notes");
+    expect(within(dialog).getByRole("button", { name: "Open on GitHub" })).toBeEnabled();
+
+    await act(async () => response.resolve({ body: "## 🐛 Bug Fixes\n- <strong>Literal text</strong>" }));
+    expect(within(dialog).getByRole("heading", { name: "Fixes" })).toBeVisible();
+    expect(within(dialog).getByRole("listitem")).toHaveTextContent("<strong>Literal text</strong>");
+    expect(dialog.querySelector("strong")).toBeNull();
+    expect(within(dialog).queryByRole("status")).toBeNull();
+  });
+
+  it.each([
+    { response: { body: null }, feedback: "No release notes have been published for this version." },
+    {
+      error: { type: "Retryable", message: "Network error: connection failed" },
+      feedback: "Couldn't connect to GitHub. Check your internet connection.",
+    },
+    {
+      error: { type: "UserVisible", message: "GitHub release request returned 503" },
+      feedback: "Couldn't load release notes from GitHub.",
+    },
+  ])("keeps the GitHub action accessible when the dialog says $feedback", async ({ response, error, feedback }) => {
+    setupTauriMocks((cmd) => {
+      if (cmd !== "get_release_notes") return null;
+      if (error) throw error;
+      return response;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    const dialog = screen.getByRole("dialog", { name: "Release notes for v1.2.3" });
+    expect(await within(dialog).findByText(feedback)).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "Open on GitHub" })).toBeEnabled();
+  });
+
+  it("ignores an earlier request that completes after another version is opened", async () => {
+    const slow = createDeferred<unknown>();
+    setupTauriMocks((cmd, args) => {
+      if (cmd !== "get_release_notes") return null;
+      return args?.version === "1.2.3" ? slow.promise : { body: "- Newer result" };
+    });
+    render(<ReleaseNotesDialog />, { wrapper: createWrapper() });
+
+    act(() => openReleaseNotes("1.2.3"));
+    act(() => openReleaseNotes("1.2.4"));
+    expect(await screen.findByText("Newer result")).toBeVisible();
+    await act(async () => slow.resolve({ body: "- Earlier result" }));
+    expect(screen.getByRole("dialog", { name: "Release notes for v1.2.4" })).toHaveTextContent("Newer result");
+    expect(screen.queryByText("Earlier result")).toBeNull();
+  });
+
+  it("ignores a GitHub opener failure that arrives after a newer click succeeds", async () => {
+    const firstOpen = createDeferred<unknown>();
+    const secondOpen = createDeferred<unknown>();
+    const opens = [firstOpen, secondOpen];
+    setupTauriMocks((cmd) => {
+      if (cmd === "plugin:opener|open_url") return opens.shift()?.promise;
+      if (cmd === "get_release_notes") return { body: "- An update" };
+      return null;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    const dialog = screen.getByRole("dialog", { name: "Release notes for v1.2.3" });
+    const openOnGitHub = within(dialog).getByRole("button", { name: "Open on GitHub" });
+    await user.click(openOnGitHub);
+    await user.click(openOnGitHub);
+    expect(opens).toHaveLength(0);
+
+    await act(async () => secondOpen.resolve(null));
+    await act(async () => firstOpen.reject(new Error("First opener failed after the second succeeded")));
+
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+  });
+
+  it("restores focus to the reader when the up-to-date toast has been removed", async () => {
+    setupTauriMocks((cmd) => (cmd === "get_release_notes" ? { body: "- An update" } : null));
+    const user = userEvent.setup();
+    let reader: HTMLButtonElement | null = null;
+    render(
+      <>
+        <button
+          type="button"
+          ref={(element) => {
+            reader = element;
+          }}
+        >
+          Reader
+        </button>
+        <UpdateResult />
+        <ReleaseNotesDialog getFallbackFocus={() => reader} />
+      </>,
+      { wrapper: createWrapper() },
+    );
+
+    await act(runManualUpdateCheck);
+    const trigger = within(screen.getByTestId("update-result")).getByRole("button", { name: "View changes" });
+    await user.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: `Release notes for v${appVersion}` });
+    const closeButton = within(dialog).getByRole("button", { name: "Close" });
+    await waitFor(() => expect(closeButton).toHaveFocus());
+    act(useUiStore.getState().clearToast);
+    expect(trigger).not.toBeInTheDocument();
+    expect(closeButton).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: `Release notes for v${appVersion}` })).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reader" })).toHaveFocus());
+  });
+
+  it.each([true, false])("restores focus when the toast is still mounted (exiting: %s)", async (ending) => {
+    setupTauriMocks((cmd) => (cmd === "get_release_notes" ? { body: "- An update" } : null));
+    const user = userEvent.setup();
+    const toastMessage = { message: "You're up to date", actions: [releaseNotesToastAction(appVersion)] };
+    let reader: HTMLButtonElement | null = null;
+    const view = (toastEnding: boolean) => (
+      <>
+        <button
+          type="button"
+          ref={(element) => {
+            reader = element;
+          }}
+        >
+          Reader
+        </button>
+        <AppToastView toastMessage={toastMessage} onClose={() => undefined} ending={toastEnding} />
+        <ReleaseNotesDialog getFallbackFocus={() => reader} />
+      </>
+    );
+    const { rerender } = render(view(false), { wrapper: createWrapper() });
+    const toast = screen.getByTestId("app-toast");
+    const trigger = within(toast).getByRole("button", { name: "View changes" });
+    await user.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: `Release notes for v${appVersion}` });
+    const close = within(dialog).getByRole("button", { name: "Close" });
+    await waitFor(() => expect(close).toHaveFocus());
+
+    rerender(view(ending));
+    expect(trigger).toBeInTheDocument();
+    if (ending) {
+      expect(toast).toHaveAttribute("inert");
+      expect(toast).toHaveAttribute("aria-hidden", "true");
+    }
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(ending ? screen.getByRole("button", { name: "Reader" }) : trigger).toHaveFocus());
+  });
+
+  it("keeps both pending download actions quiet and retains the close button", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "check_for_update") {
+        return { version: updateVersion, body: "", channel: "stable", prerelease: false, source: "github-latest-json" };
+      }
+      if (cmd === "download_update") throw maintenanceBusy;
+      return cmd === "get_release_notes" ? { body: "- An update" } : null;
+    });
+    const user = userEvent.setup();
+    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+    renderUpdaterNotifications();
+
+    await act(runManualUpdateCheck);
+    const pending = within(await screen.findByTestId("updater-pending"));
+    expect(pending.getByRole("button", { name: "Cancel" })).not.toHaveAttribute("data-action-role");
+    expect(pending.getByRole("button", { name: "Close" })).toBeVisible();
+    const viewChanges = pending.getByRole("button", { name: "View changes" });
+    expect(viewChanges).not.toHaveAttribute("data-action-role");
+
+    await user.click(viewChanges);
+    expect(screen.getByRole("dialog", { name: `Release notes for v${updateVersion}` })).toBeVisible();
+  });
+
+  it("restores the version's release notes action after canceling a deferred restart", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "restart_app") throw maintenanceBusy;
+      return cmd === "get_release_notes" ? { body: "- An update" } : null;
+    });
+    const user = userEvent.setup();
+    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: true } });
+    showRestartToast(updateVersion, true);
+    renderUpdaterNotifications();
+
+    await user.click(within(screen.getByTestId("update-result")).getByRole("button", { name: "Restart now" }));
+    const pending = within(await screen.findByTestId("updater-pending"));
+    await user.click(await pending.findByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("updater-pending")).toBeNull();
+
+    await user.click(within(screen.getByTestId("update-result")).getByRole("button", { name: "View changes" }));
+    expect(screen.getByRole("dialog", { name: `Release notes for v${updateVersion}` })).toBeVisible();
+  });
+
+  it("keeps the restart decision pair and a quiet release notes link while settings are dirty", async () => {
+    setupTauriMocks((cmd) => (cmd === "get_release_notes" ? { body: "- An update" } : null));
+    const user = userEvent.setup();
+    const registry = createSettingsDirtyStateRegistry();
+    registry.setEntry({ owner: "account", dirty: true, pending: false, blockingReason: null });
+    try {
+      useUiStore.setState({ settingsOpen: true });
+      showRestartToast(updateVersion, true);
+      renderUpdaterNotifications();
+
+      await user.click(within(screen.getByTestId("update-result")).getByRole("button", { name: "Restart now" }));
+      const toast = within(screen.getByTestId("update-result"));
+      expect(toast.getByText("Finish or save the current change before restarting.")).toBeVisible();
+      const pair = within(toast.getByTestId("update-result-action-pair"));
+      expect(pair.getByRole("button", { name: "Restart" })).toHaveAttribute("data-action-role", "primary");
+      expect(pair.getByRole("button", { name: "Later" })).toHaveAttribute("data-action-role", "secondary");
+      expect(pair.getAllByRole("button")).toHaveLength(2);
+
+      const viewChanges = toast.getByRole("button", { name: "View changes" });
+      expect(viewChanges).not.toHaveAttribute("data-action-role");
+      await user.click(viewChanges);
+      expect(screen.getByRole("dialog", { name: `Release notes for v${updateVersion}` })).toBeVisible();
+    } finally {
+      registry.deleteEntry("account");
+    }
+  });
+
+  it.each([{ updateVersion: null }, { updateVersion: "123.45.6" }])(
+    "opens the matching version from the manual update result ($updateVersion)",
+    async ({ updateVersion }) => {
+      const download = createDeferred<unknown>();
+      setupTauriMocks((cmd, args) => {
+        switch (cmd) {
+          case "check_for_update":
+            return updateVersion
+              ? { version: updateVersion, body: "", channel: "stable", prerelease: false, source: "github-latest-json" }
+              : null;
+          case "download_update":
+            return download.promise;
+          case "get_release_notes":
+            return { body: `- Notes loaded for ${args?.version}` };
+          default:
+            return null;
+        }
+      });
+      const user = userEvent.setup();
+      render(
+        <>
+          <UpdateResult />
+          <ReleaseNotesDialog />
+        </>,
+        { wrapper: createWrapper() },
+      );
+
+      await act(runManualUpdateCheck);
+      await user.click(within(screen.getByTestId("update-result")).getByRole("button", { name: "View changes" }));
+      const version = updateVersion ?? appVersion;
+      const dialog = screen.getByRole("dialog", { name: `Release notes for v${version}` });
+      expect(await within(dialog).findByText(`Notes loaded for ${version}`)).toBeVisible();
+      if (updateVersion) {
+        await act(async () => download.resolve(null));
+        expect(dialog).toHaveTextContent(`Notes loaded for ${version}`);
+        await user.keyboard("{Escape}");
+        expect(within(screen.getByTestId("update-result")).getByRole("button", { name: "View changes" })).toBeVisible();
+      }
+    },
+  );
+});
