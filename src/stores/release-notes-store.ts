@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { create } from "zustand";
 import { getReleaseNotes, openExternalUrl } from "@/api/tauri-commands";
 import { RELEASE_NOTES_URL } from "@/constants/browser";
+import { getRestorableActiveElement } from "@/lib/dom/focus-restore";
 import { parseReleaseNotes } from "@/lib/release-notes";
 import { version as appVersion } from "../../package.json";
 
@@ -9,7 +10,9 @@ type ReleaseNotesContent =
   | { status: "loading" | "empty" | "network_error" | "load_error" | "unavailable" }
   | { status: "ready"; sections: ReturnType<typeof parseReleaseNotes> };
 
-type ReleaseNotesRequest = { version: string };
+type ReleaseNotesRequest = { version: string; trigger: HTMLElement | null };
+
+let latestGitHubOpenRequestId = 0;
 
 export const useReleaseNotesStore = create<{
   open: boolean;
@@ -37,7 +40,9 @@ async function loadReleaseNotes(request: ReleaseNotesRequest): Promise<void> {
 }
 
 export function openReleaseNotes(version = appVersion): void {
-  const request = { version };
+  const activeElement = getRestorableActiveElement();
+  const trigger = activeElement?.tagName === "BODY" ? null : activeElement;
+  const request = { version, trigger };
   const available = typeof window !== "undefined" && window.__TAURI_INTERNALS__ != null;
   useReleaseNotesStore.setState({
     open: true,
@@ -58,12 +63,15 @@ export function getReleaseNotesUrl(version: string, status: ReleaseNotesContent[
 
 export async function openReleaseNotesOnGitHub(url: string): Promise<void> {
   const { request } = useReleaseNotesStore.getState();
+  const openRequestId = ++latestGitHubOpenRequestId;
   useReleaseNotesStore.setState({ githubOpenFailed: false });
   Result.pipe(
     await openExternalUrl(url),
     Result.inspectError(() => {
       const current = useReleaseNotesStore.getState();
-      if (current.open && current.request === request) useReleaseNotesStore.setState({ githubOpenFailed: true });
+      if (current.open && current.request === request && openRequestId === latestGitHubOpenRequestId) {
+        useReleaseNotesStore.setState({ githubOpenFailed: true });
+      }
     }),
   );
 }

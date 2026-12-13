@@ -408,10 +408,10 @@ pub async fn response_bytes_with_decoded_cap(
 
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(&read_error)? {
-        body.extend_from_slice(&chunk);
-        if body.len() as u64 > cap_bytes {
+        if chunk.len() as u64 > cap_bytes - body.len() as u64 {
             return Err(too_large_error());
         }
+        body.extend_from_slice(&chunk);
     }
 
     Ok(body)

@@ -18,7 +18,7 @@ import {
   useReleaseNotesStore,
 } from "@/stores/release-notes-store";
 
-export function ReleaseNotesDialog() {
+export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: () => HTMLElement | null }) {
   const { t } = useTranslation("common");
   const open = useReleaseNotesStore((state) => state.open);
   const request = useReleaseNotesStore((state) => state.request);
@@ -33,10 +33,13 @@ export function ReleaseNotesDialog() {
       <DialogContent
         className="max-h-[min(38rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
         initialFocus={closeButton}
+        finalFocus={() => (request.trigger?.isConnected ? request.trigger : (getFallbackFocus?.() ?? true))}
         showCloseButton={false}
       >
         <DialogHeader>
-          <DialogTitle className="break-words">{t("updater.release_notes_dialog.title", request)}</DialogTitle>
+          <DialogTitle className="break-words">
+            {t("updater.release_notes_dialog.title", { version: request.version })}
+          </DialogTitle>
         </DialogHeader>
         <ScrollArea keyboardScrollable contentClassName="space-y-4 pr-2">
           {content.status === "ready" ? (
