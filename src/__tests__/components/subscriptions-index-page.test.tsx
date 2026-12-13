@@ -1906,7 +1906,7 @@ describe("SubscriptionsIndexPage", () => {
     await user.click(within(banner).getByRole("button", { name: "すべて取り消す" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Local の見直し対象外（2件）をすべて取り消します/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/検索で表示されていないフィードの判断も含まれます/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
     await waitFor(() => {
