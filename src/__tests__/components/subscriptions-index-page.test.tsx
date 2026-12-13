@@ -1886,9 +1886,9 @@ describe("SubscriptionsIndexPage", () => {
   });
 
   it("reaches kept feeds hidden by the stale filter and resets every kept decision of the account after confirming", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = userEvent.setup();
     useSubscriptionReviewStore.setState({ kept: new Map([["acc-1", new Set(["feed-1", "feed-3"])]]) });
     const keptFeedIds = () => [...(useSubscriptionReviewStore.getState().kept.get("acc-1") ?? [])].sort();
 
@@ -1905,8 +1905,8 @@ describe("SubscriptionsIndexPage", () => {
 
     await user.click(within(banner).getByRole("button", { name: "すべて取り消す" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Local の見直し対象外2件をすべて取り消します/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/検索で表示されていないフィードの判断も含まれます/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Local の見直し対象外（2件）をすべて取り消します/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
     await waitFor(() => {

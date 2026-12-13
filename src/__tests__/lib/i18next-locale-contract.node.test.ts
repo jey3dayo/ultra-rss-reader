@@ -311,7 +311,7 @@ describe("i18next locale contract", () => {
     // library token and the sign-in token, not just the "cannot restore" verb.
     expect(enDescription).toContain("server URL and username");
     expect(enDescription).toMatch(/restores neither your library nor your sign-ins/);
-    expect(jaDescription).toContain("サーバー URL とユーザー名");
+    expect(jaDescription).toContain("サーバーURLとユーザー名");
     expect(jaDescription).toMatch(/記事ライブラリ.*ログイン.*復元できません/);
   });
 

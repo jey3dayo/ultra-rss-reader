@@ -421,7 +421,7 @@ describe("SubscriptionsListPane bulk selection", () => {
         waitingForSync: true,
         stopRequested: false,
         labels: {
-          status: (done, total) => `購読を解除しています：${done} / ${total}件`,
+          status: (done, total) => `購読を解除しています: ${done} / ${total}件`,
           waiting: "同期などの処理が終わるのを待っています。終わり次第、自動で続けます。",
           showDetails: "詳細を表示",
           stop: "中止",
@@ -432,7 +432,7 @@ describe("SubscriptionsListPane bulk selection", () => {
       },
     });
 
-    expect(screen.getByRole("status")).toHaveTextContent("購読を解除しています：1 / 3件");
+    expect(screen.getByRole("status")).toHaveTextContent("購読を解除しています: 1 / 3件");
     expect(
       screen.getByText("同期などの処理が終わるのを待っています。終わり次第、自動で続けます。"),
     ).toBeInTheDocument();

@@ -118,7 +118,7 @@ export const SaveLocked: Story = {
     isCloseDisabled: true,
     navigation: <DefaultNavigation disabled />,
     accountsNavigation: <DefaultAccountsNavigation disabled />,
-    lockMessage: "変更を保存しています。設定を閉じる前にお待ちください。",
+    lockMessage: "変更を保存しています。完了するまでこのままお待ちください。",
   },
 };
 
