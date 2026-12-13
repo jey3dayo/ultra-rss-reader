@@ -20,20 +20,16 @@ use crate::repository::account::AccountRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::sync_state::{SyncStateRepository, SyncStateScopeKey};
 
+use crate::service::sync::all_accounts::run_manual_full_sync;
 use crate::service::sync::finish_plan::{plan_finish, SyncEntry};
-use crate::service::sync::purge_old_articles;
 
-use super::account_sync::{
-    run_sync_for_accounts_with_mode, sync_account_with_mode, sync_feed_with_mode,
-};
+use super::account_sync::{sync_account_with_mode, sync_feed_with_mode};
 use super::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
 use super::finish_plan::finish_input_from_result;
 use super::progress::{emit_sync_warnings, SyncGuard};
-use super::scheduler::{
-    clear_scheduler_sync_status, load_bulk_sync_accounts, map_account_sync_status,
-};
+use super::scheduler::{clear_scheduler_sync_status, map_account_sync_status};
 use super::{
     emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
@@ -63,40 +59,7 @@ pub async fn trigger_sync(
     app_handle: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SyncResult, AppError> {
-    let accounts = load_bulk_sync_accounts(&state.db)?;
-    let reporter = SyncProgressReporter::new(
-        app_handle.clone(),
-        SyncProgressKind::ManualAll,
-        accounts.len(),
-    );
-    let result = run_sync_for_accounts_with_mode(
-        &state.db,
-        &state.syncing,
-        accounts,
-        Some(reporter),
-        |account| CredentialLookupMode::for_user_sync(account.id.as_ref()),
-        SyncTrigger::ManualAll,
-        |result| {
-            let plan = plan_finish(&finish_input_from_result(result), SyncEntry::ManualAll);
-            if plan.enable_automatic {
-                state.scheduler.enable_automatic_sync();
-            }
-            if plan.purge {
-                purge_old_articles(&state.db);
-            }
-            if plan.emit_warning {
-                emit_sync_warnings(&app_handle, result);
-            }
-            if plan.emit_completed {
-                emit_sync_event_log_only(&app_handle, SYNC_COMPLETED_EVENT, ());
-            }
-            if plan.emit_succeeded {
-                emit_sync_event_log_only(&app_handle, SYNC_SUCCEEDED_EVENT, ());
-            }
-        },
-    )
-    .await?;
-    Ok(result)
+    run_manual_full_sync(&app_handle, &state.db, &state.syncing, &state.scheduler).await
 }
 
 #[tauri::command]

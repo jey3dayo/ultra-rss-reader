@@ -11,8 +11,6 @@ pub(crate) use progress::{
     emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
 
-pub(crate) use crate::service::sync::progress::SYNC_WARNING_EVENT;
-
 pub(crate) use super::sync_providers::ProviderSyncOutcome;
 pub use crate::service::sync::purge_old_articles;
 pub use account_sync::run_full_sync;

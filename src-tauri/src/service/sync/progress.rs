@@ -7,11 +7,17 @@ use tracing::warn;
 
 use crate::domain::account::Account;
 
+use super::all_accounts::SyncResult;
+
 pub(crate) const SYNC_COMPLETED_EVENT: &str = "sync-completed";
 pub(crate) const SYNC_SUCCEEDED_EVENT: &str = "sync-succeeded";
 pub(crate) const SYNC_WARNING_EVENT: &str = "sync-warning";
 pub(crate) const SYNC_PROGRESS_EVENT: &str = "sync-progress";
 pub(crate) static SYNC_PROGRESS_SESSION_ID: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn emit_sync_warnings(app_handle: &AppHandle, result: &SyncResult) {
+    emit_sync_event_log_only(app_handle, SYNC_WARNING_EVENT, result.warnings.clone());
+}
 
 #[derive(Debug, Serialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]

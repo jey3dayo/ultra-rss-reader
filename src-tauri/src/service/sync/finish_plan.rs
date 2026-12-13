@@ -1,3 +1,5 @@
+use super::all_accounts::SyncResult;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SyncEntry {
     ManualAll,
@@ -31,6 +33,17 @@ pub(crate) struct FinishPlan {
     pub(crate) emit_succeeded: bool,
     pub(crate) purge: bool,
     pub(crate) enable_automatic: bool,
+}
+
+pub(crate) fn finish_input_from_result(result: &SyncResult) -> FinishInput {
+    FinishInput {
+        synced: result.synced,
+        succeeded: result.succeeded,
+        has_failures: !result.failed.is_empty(),
+        has_warnings: !result.warnings.is_empty(),
+        all_succeeded: result.failed.is_empty(),
+        has_startup_targets: false,
+    }
 }
 
 pub(crate) fn plan_finish(input: &FinishInput, entry: SyncEntry) -> FinishPlan {
