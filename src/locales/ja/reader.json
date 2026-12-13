@@ -79,7 +79,7 @@
   "confirm_unstar_all_one": "1件のスターを外しますか？",
   "confirm_unstar_all_other": "{{count, count}}件のスターを外しますか？",
   "clear_recent_history": "履歴を削除",
-  "confirm_clear_recent_history": "最近表示した履歴を削除しますか？元に戻せません。",
+  "confirm_clear_recent_history": "閲覧履歴を削除しますか？元に戻せません。",
   "confirm_restart_app": "アプリを今すぐ再起動しますか？",
   "clear_recent_history_failed": "閲覧履歴の削除に失敗しました: {{message}}",
   "mark_all_read_short": "既読",
@@ -143,7 +143,7 @@
   "browser_embed_browser_mode": "ブラウザモードでは埋め込みWebプレビューを表示できません。",
   "browser_embed_browser_mode_hint": "埋め込み表示はデスクトップアプリで利用できます。この画面では外部ブラウザで開いてください。",
   "retry_web_preview": "Webプレビューを再試行",
-  "debug_hud_title": "デバッグ HUD",
+  "debug_hud_title": "デバッグHUD",
   "show_debug_hud": "デバッグHUDを表示",
   "hide_debug_hud": "デバッグHUDを隠す",
   "remove_tag": "タグ {{name}} を外す",
@@ -267,11 +267,11 @@
     "prefix_hint_actions": "アクション",
     "prefix_hint_feeds": "フィードとフォルダ",
     "prefix_hint_tags": "タグ",
-    "feed_landing_failed": "フィード \"{{feedId}}\" を開けませんでした: {{message}}",
+    "feed_landing_failed": "フィード「{{feedId}}」を開けませんでした: {{message}}",
     "feed_landing_missing_account": "アカウントが選択されていません。",
     "feed_landing_feed_not_found": "フィードが見つかりません。",
     "feed_landing_deleted_feed_noop": "このフィードはすでに削除されています。",
-    "dev_scenario_failed": "開発シナリオ \"{{scenarioId}}\" の実行に失敗しました: {{message}}"
+    "dev_scenario_failed": "開発シナリオ「{{scenarioId}}」の実行に失敗しました: {{message}}"
   },
   "deleted_resource_noop": {
     "article": "この記事はすでに削除されています。",

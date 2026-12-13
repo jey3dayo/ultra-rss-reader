@@ -23,11 +23,11 @@
   "account_settings": "アカウント設定",
   "open_subscriptions_index": "購読一覧を開く",
   "account_connection_attention": "{{account}}: 選択して同期を再開",
-  "account_connection_check_prompt": "安全のための確認で同期を一時停止中です。キーチェーンの確認画面が出たら許可してください",
+  "account_connection_check_prompt": "安全のための確認で同期を一時停止中です。キーチェーンの確認画面が出たら許可してください。",
   "account_connection_checking": "接続を確認しています…",
   "account_connection_check_failed": "「{{account}}」の接続確認に失敗しました: {{message}}",
   "account_connection_check_failed_reason": "「{{account}}」の接続確認に失敗しました。{{reason}}",
-  "account_connection_check_succeeded": "「{{account}}」の接続を確認しました。自動同期を再開します",
+  "account_connection_check_succeeded": "「{{account}}」の接続を確認しました。自動同期を再開します。",
   "account_credential_failure": {
     "canceled": "アクセス許可がキャンセルされました。もう一度実行して許可してください。",
     "not_allowed": "アクセスが許可されませんでした。もう一度実行して許可してください。",

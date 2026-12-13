@@ -11,7 +11,7 @@
     "confirm_message": "保存せずに移動すると、編集中の内容は失われます。",
     "save": "保存",
     "cancel": "キャンセル",
-    "pending_lock_message": "変更を保存しています。設定を閉じる前にお待ちください。",
+    "pending_lock_message": "変更を保存しています。完了するまでこのままお待ちください。",
     "field_changed": "変更あり",
     "unsaved_changes": "未保存の変更があります",
     "discard": "破棄"
@@ -216,7 +216,7 @@
     "cloudflare_access": "Cloudflare Access",
     "cloudflare_access_description": "Access 認証を追加",
     "cloudflare_access_info": "Cloudflare Access の説明",
-    "cloudflare_access_add_details": "Access の Service Token の Client ID と Client Secret を入力します。",
+    "cloudflare_access_add_details": "Access Service Token の Client ID と Client Secret を入力します。",
     "cloudflare_access_details": "保存済みの Secret は表示されません。空欄のままにすると保存済みの値を維持します。Client ID またはサーバーの接続先を変更する場合は、新しい Secret を入力してください。",
     "cloudflare_access_reconfigure": "Access を再設定",
     "cloudflare_access_remove": "Access を削除",
@@ -297,7 +297,7 @@
     "local_sync_info_aria_label": "ローカル同期フォルダの詳細を表示",
     "local_sync_enabled_label": "自動同期",
     "local_sync_enabled_summary": "アカウント同期時に自動で実行します。",
-    "local_sync_enabled_description": "このアカウントの同期のたびに、操作ファイルの書き出しと取り込みを自動で行います。",
+    "local_sync_enabled_description": "アカウントを同期するたびに、操作ファイルの書き出しと取り込みを自動で行います。",
     "local_sync_enabled_info_aria_label": "自動同期の詳細を表示",
     "local_sync_folder": "フォルダパス",
     "local_sync_folder_placeholder": "/Users/alice/Sync/UltraRSSReader/local-accounts/main",
@@ -404,9 +404,9 @@
     "back_to_services": "サービス選択に戻る",
     "credential_store_help": {
       "keychain": "認証情報はキーチェーンに保存されます。接続確認や保存時にアクセス許可を求めることがあり、許可後はアプリを起動している間（最大8時間）利用できます。自動同期では許可画面を開きません。",
-      "credential_manager": "認証情報は Windows の資格情報マネージャーに保存します。",
-      "local_file": "認証情報はこの端末のローカルファイルに保存します。OS の保管庫は使わないため、アクセス許可は求めません。",
-      "os_store": "認証情報は OS の資格情報ストアに保存します。"
+      "credential_manager": "認証情報は Windows の資格情報マネージャーに保存されます。",
+      "local_file": "認証情報はこの端末のローカルファイルに保存されます。OS の保管庫は使わないため、アクセス許可は求めません。",
+      "os_store": "認証情報は OS の資格情報ストアに保存されます。"
     },
     "credential_store_name": {
       "keychain": "キーチェーン",
@@ -465,7 +465,7 @@
     "backup_success": "データベースをバックアップしました",
     "backup_failed": "バックアップに失敗しました: {{message}}",
     "settings_profile": "設定プロファイル",
-    "settings_profile_description": "設定、アカウント情報、タグ、ミュートキーワードを書き出します。アカウントに設定したサーバー URL とユーザー名も含まれるため、ファイルは非公開の場所で管理してください。パスワードや記事データは含まれないため、このファイルから記事ライブラリやログイン状態は復元できません。",
+    "settings_profile_description": "設定、アカウント情報、タグ、ミュートキーワードを書き出します。アカウントに設定したサーバーURL とユーザー名も含まれるため、ファイルは非公開の場所で管理してください。パスワードや記事データは含まれないため、このファイルから記事ライブラリやログイン状態は復元できません。",
     "settings_profile_privacy_warning": "サーバー URL とユーザー名を含みます。ファイルは非公開で保管してください。",
     "settings_profile_info_aria_label": "設定プロファイルの詳細を表示",
     "settings_profile_export": "書き出す",
@@ -477,7 +477,7 @@
     "settings_profile_export_canceled": "書き出しをキャンセルしました",
     "settings_profile_export_success": "設定プロファイルを書き出しました",
     "settings_profile_export_failed": "設定プロファイルの書き出しに失敗しました: {{message}}",
-    "settings_profile_import_success": "設定プロファイルを読み込みました。アカウントは{{accountsCreated}}件追加、{{accountsUpdated}}件更新。設定は{{preferencesImported}}件、タグは{{tagsCreated}}件追加、{{tagsUpdated}}件更新。ミュートキーワードは{{muteKeywordsCreated}}件追加しました。",
+    "settings_profile_import_success": "設定プロファイルを読み込みました。アカウントを{{accountsCreated}}件追加・{{accountsUpdated}}件更新、設定を{{preferencesImported}}件適用、タグを{{tagsCreated}}件追加・{{tagsUpdated}}件更新、ミュートキーワードを{{muteKeywordsCreated}}件追加しました。",
     "settings_profile_import_failed": "設定プロファイルの読み込みに失敗しました: {{message}}",
     "settings_profile_import_too_large": "ファイルが大きすぎます。{{max}} 以下の設定ファイルを選んでください。",
     "optimization": "最適化",
@@ -500,7 +500,7 @@
     "credential_storage_description": "FreshRSS の API パスワードと Cloudflare Access トークンの保存先です。切り替えると保存済みの認証情報を自動で移行します。",
     "credential_storage_local_file_warning": "ローカルファイル保存は OS のキーチェーンより安全性が低くなります。現在のユーザーのみ読み取り可能なファイルとして、アプリのデータフォルダに保存します。",
     "credential_storage_saved": "認証情報の保存先を変更しました",
-    "credential_storage_cleanup_incomplete": "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください",
+    "credential_storage_cleanup_incomplete": "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
     "credential_storage_failed": "認証情報の保存先を変更できませんでした: {{message}}",
     "credential_storage_load_failed": "認証情報の保存先を読み込めませんでした。保存済みの認証情報と保存先は変わっていません。データ設定を開き直すと、もう一度読み込みます。"
   },
