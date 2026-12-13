@@ -1,8 +1,10 @@
 use std::time::Duration;
 
 use super::*;
+use crate::domain::provider::ProviderKind;
 use crate::infra::log_capture_test_support::{child_scenario, run_in_isolated_process};
 use crate::service::app_error::AppError;
+use crate::service::sync::all_accounts::SyncResult;
 use crate::service::sync::provider_outcome::LocalFeedSyncErrorKind;
 use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
 

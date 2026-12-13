@@ -53,7 +53,7 @@ use crate::repository::folder::FolderRepository;
 use crate::repository::pending_mutation::{PendingMutationRepository, PendingMutationType};
 #[cfg(test)]
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
-pub(crate) use crate::service::sync::provider_outcome::{ProviderSyncOutcome, ProviderSyncWarning};
+pub(crate) use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 
 mod local;
 
