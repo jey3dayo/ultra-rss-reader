@@ -100,7 +100,7 @@ describe("useCommandPaletteHandlers", () => {
         feedId: "feed-1",
         message: "boom",
       }),
-    ).toBe('フィード "feed-1" を開けませんでした: boom');
+    ).toBe('フィード「feed-1」を開けませんでした: boom');
     expect(
       translateCommandPaletteFallbackMessage("feed_landing_failed", "fr", {
         feedId: "feed-1",
