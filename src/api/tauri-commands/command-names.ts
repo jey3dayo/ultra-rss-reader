@@ -43,6 +43,7 @@ export const TAURI_COMMAND_NAMES = [
   "get_remote_feed_sync_statuses",
   "get_platform_info",
   "get_preferences",
+  "get_release_notes",
   "get_tag_article_counts",
   "go_back_browser_webview",
   "go_forward_browser_webview",

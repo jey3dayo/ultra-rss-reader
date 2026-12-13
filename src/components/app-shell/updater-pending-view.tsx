@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AppToastView } from "@/design-system";
 import { cancelPendingUpdate, retryPendingUpdate } from "@/hooks/updater/updater-pending-coordinator";
 import { type PendingState, useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
+import { releaseNotesToastAction } from "@/hooks/updater/updater-toasts";
 import {
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
@@ -79,6 +80,7 @@ export function UpdaterPendingView() {
     : pending.status === "waiting"
       ? [{ label: t("updater.cancel_restart_pending"), onClick: cancelPendingUpdate }]
       : [];
+  if (pending.kind === "download") actions.push(releaseNotesToastAction(pending.version));
   return (
     <div className="pointer-events-auto">
       <AppToastView

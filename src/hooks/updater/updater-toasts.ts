@@ -9,7 +9,8 @@ import {
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
-import type { ToastData } from "@/lib/ui/toast.types";
+import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
+import { openReleaseNotes } from "@/stores/release-notes-store";
 import { useUiStore } from "@/stores/ui-store";
 
 function isCurrentToast(toast: ToastData): boolean {
@@ -38,7 +39,11 @@ export function getDownloadProgressToastMessage(percent: number | null): string 
   return percent != null ? i18n.t("updater.downloading_percent", { percent }) : i18n.t("updater.downloading");
 }
 
-export function showUpdateFailureToast(message: string, onCheckAgain: () => void): void {
+export function releaseNotesToastAction(version?: string): ToastAction {
+  return { label: i18n.t("updater.view_changes"), onClick: () => openReleaseNotes(version) };
+}
+
+export function showUpdateFailureToast(message: string, onCheckAgain: () => void, version: string): void {
   const store = useUiStore.getState();
   console.error("Update download failed:", message);
   const toast: ToastData = {
@@ -63,6 +68,7 @@ export function showUpdateFailureToast(message: string, onCheckAgain: () => void
           clearToastIfCurrent(toast);
         },
       },
+      releaseNotesToastAction(version),
     ],
   };
   store.showToast(toast);
@@ -133,7 +139,7 @@ function requestPreparedUpdateRestart(version: string): void {
   restartPreparedUpdate(version);
 }
 
-export function showRestartToast(version: string): void {
+export function showRestartToast(version: string, showReleaseNotes = false): void {
   const store = useUiStore.getState();
   const toast: ToastData = {
     message: i18n.t("updater.ready_next_launch", { version }),
@@ -156,6 +162,7 @@ export function showRestartToast(version: string): void {
           clearToastIfCurrent(toast);
         },
       },
+      ...(showReleaseNotes ? [releaseNotesToastAction(version)] : []),
     ],
   };
   store.showToast(toast);

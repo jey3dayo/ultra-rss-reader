@@ -3,6 +3,7 @@ identifier = "updater-commands"
 description = "Allows application updater commands."
 commands.allow = [
   "check_for_update",
+  "get_release_notes",
   "download_update",
   "restart_app",
 ]

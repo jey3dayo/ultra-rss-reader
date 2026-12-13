@@ -33,3 +33,8 @@ pub use sync::{
     AccountSyncStatus, FeedArticleSummaryDto, FeedStarredCountDto, LocalFeedSyncErrorKind,
     LocalFeedSyncStatus, RemoteFeedSyncStatus, SyncResult, COUNT_RESPONSE_MAX_VALUE,
 };
+
+#[derive(Debug, serde::Serialize)]
+pub struct ReleaseNotesDto {
+    pub body: Option<String>,
+}

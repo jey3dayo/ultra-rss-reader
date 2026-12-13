@@ -71,6 +71,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_credential_storage"
         | "discover_feeds"
         | "check_for_update"
+        | "get_release_notes"
         | "download_update"
         | "restart_app"
         | "open_log_dir"

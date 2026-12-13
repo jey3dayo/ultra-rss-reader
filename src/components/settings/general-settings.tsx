@@ -21,7 +21,7 @@ export function GeneralSettings() {
     manualUpdateCheckAvailable,
     manualUpdateCheckInFlight,
     onCheckForUpdates: () => executeAction("check-for-updates"),
-    onOpenReleaseNotes: openReleaseNotes,
+    onOpenReleaseNotes: () => openReleaseNotes(),
   });
 
   return <GeneralSettingsView {...viewProps} />;

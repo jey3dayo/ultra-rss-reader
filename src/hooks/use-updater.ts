@@ -17,6 +17,7 @@ import {
 } from "@/hooks/updater/updater-state";
 import {
   getDownloadProgressToastMessage,
+  releaseNotesToastAction,
   showRestartToast,
   showUpdateFailureToast,
 } from "@/hooks/updater/updater-toasts";
@@ -36,9 +37,10 @@ function completeActiveDownloadAsReady(downloadRequestId: number): void {
   }
 
   const version = updaterState.activeDownloadVersion ?? "";
+  const showReleaseNotes = !updaterState.activeDownloadSilent;
   rememberStaleDownloadSession();
   clearActiveDownload();
-  showRestartToast(version);
+  showRestartToast(version, showReleaseNotes);
 }
 
 function onUpdateFailureCheckAgain(): void {
@@ -89,6 +91,7 @@ async function startDownload(
       persistent: true,
       progress: 0,
       variant: "update",
+      actions: [releaseNotesToastAction(version)],
     });
   }
 
@@ -133,7 +136,7 @@ async function startDownload(
     console.error("Update download failed:", failure.message);
     throw new Error(failure.message);
   } else {
-    showUpdateFailureToast(failure.message, onUpdateFailureCheckAgain);
+    showUpdateFailureToast(failure.message, onUpdateFailureCheckAgain, version);
   }
   return false;
 }
@@ -276,7 +279,11 @@ export async function runManualUpdateCheck(): Promise<void> {
       void startDownload(info.version, { silent: false });
       return;
     }
-    store.showToast(i18n.t("updater.up_to_date"));
+    store.showToast({
+      message: i18n.t("updater.up_to_date"),
+      variant: "update",
+      actions: [releaseNotesToastAction()],
+    });
   } finally {
     useManualUpdateCheckStore.setState({ checking: false });
   }
@@ -348,6 +355,7 @@ export function useUpdater(): void {
               persistent: true,
               progress: percent === 100 ? null : percent,
               variant: "update",
+              actions: [releaseNotesToastAction(updaterState.activeDownloadVersion ?? undefined)],
             });
           }),
         },

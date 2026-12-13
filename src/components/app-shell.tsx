@@ -18,6 +18,7 @@ import {
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
 import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
@@ -365,10 +366,13 @@ function AppShellContent() {
   }, [overlayTitlebar]);
 
   const notifications = (
-    <div className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}>
-      <UpdaterPendingView />
-      <Toast />
-    </div>
+    <>
+      <div className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}>
+        <UpdaterPendingView />
+        <Toast />
+      </div>
+      <ReleaseNotesDialog />
+    </>
   );
 
   return (

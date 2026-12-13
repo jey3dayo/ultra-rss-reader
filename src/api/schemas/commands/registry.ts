@@ -1,5 +1,6 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
+import { getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
   deleteAccountArgs,
@@ -158,6 +159,7 @@ export const commandArgsSchemas = {
   import_settings_profile: importSettingsProfileArgs,
   preview_settings_profile_import: importSettingsProfileArgs,
   set_credential_storage: setCredentialStorageArgs,
+  get_release_notes: getReleaseNotesArgs,
   set_preference: setPreferenceArgs,
   copy_to_clipboard: copyToClipboardArgs,
   add_to_reading_list: addToReadingListArgs,

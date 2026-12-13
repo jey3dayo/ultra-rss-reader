@@ -1,0 +1,69 @@
+import { Result } from "@praha/byethrow";
+import { create } from "zustand";
+import { getReleaseNotes, openExternalUrl } from "@/api/tauri-commands";
+import { RELEASE_NOTES_URL } from "@/constants/browser";
+import { parseReleaseNotes } from "@/lib/release-notes";
+import { version as appVersion } from "../../package.json";
+
+type ReleaseNotesContent =
+  | { status: "loading" | "empty" | "network_error" | "load_error" | "unavailable" }
+  | { status: "ready"; sections: ReturnType<typeof parseReleaseNotes> };
+
+type ReleaseNotesRequest = { version: string };
+
+export const useReleaseNotesStore = create<{
+  open: boolean;
+  request: ReleaseNotesRequest | null;
+  content: ReleaseNotesContent;
+  githubOpenFailed: boolean;
+}>(() => ({ open: false, request: null, content: { status: "loading" }, githubOpenFailed: false }));
+
+function setContent(request: ReleaseNotesRequest, content: ReleaseNotesContent): void {
+  const current = useReleaseNotesStore.getState();
+  if (current.open && current.request === request) useReleaseNotesStore.setState({ content });
+}
+
+async function loadReleaseNotes(request: ReleaseNotesRequest): Promise<void> {
+  Result.pipe(
+    await getReleaseNotes(request.version),
+    Result.inspect(({ body }) => {
+      const sections = parseReleaseNotes(body ?? "");
+      setContent(request, sections.length > 0 ? { status: "ready", sections } : { status: "empty" });
+    }),
+    Result.inspectError((error) => {
+      setContent(request, { status: error.type === "Retryable" ? "network_error" : "load_error" });
+    }),
+  );
+}
+
+export function openReleaseNotes(version = appVersion): void {
+  const request = { version };
+  const available = typeof window !== "undefined" && window.__TAURI_INTERNALS__ != null;
+  useReleaseNotesStore.setState({
+    open: true,
+    request,
+    content: { status: available ? "loading" : "unavailable" },
+    githubOpenFailed: false,
+  });
+  if (available) void loadReleaseNotes(request);
+}
+
+export function closeReleaseNotes(): void {
+  useReleaseNotesStore.setState({ open: false });
+}
+
+export function getReleaseNotesUrl(version: string, status: ReleaseNotesContent["status"]): string {
+  return status === "empty" ? RELEASE_NOTES_URL : `${RELEASE_NOTES_URL}/tag/v${encodeURIComponent(version)}`;
+}
+
+export async function openReleaseNotesOnGitHub(url: string): Promise<void> {
+  const { request } = useReleaseNotesStore.getState();
+  useReleaseNotesStore.setState({ githubOpenFailed: false });
+  Result.pipe(
+    await openExternalUrl(url),
+    Result.inspectError(() => {
+      const current = useReleaseNotesStore.getState();
+      if (current.open && current.request === request) useReleaseNotesStore.setState({ githubOpenFailed: true });
+    }),
+  );
+}

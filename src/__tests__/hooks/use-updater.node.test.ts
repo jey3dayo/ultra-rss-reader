@@ -590,10 +590,8 @@ describe("use-updater background download flow", () => {
         message: "Update v1.2.3 is ready and will apply after restart",
         variant: "update",
       });
-      expect(useUiStore.getState().toastMessage?.actions?.map((action) => action.label)).toEqual([
-        "Restart now",
-        "Later",
-      ]);
+      const actionLabels = useUiStore.getState().toastMessage?.actions?.map((action) => action.label);
+      expect(actionLabels).toEqual(["Restart now", "Later", "View changes"]);
 
       mockCheckForUpdate.mockResolvedValueOnce(Result.succeed(null));
       await updaterModule.runManualUpdateCheck();

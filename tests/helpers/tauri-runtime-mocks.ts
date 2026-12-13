@@ -106,6 +106,9 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
     case "trigger_wake_sync":
       return [];
     case "check_for_update":
+      return null;
+    case "get_release_notes":
+      return { body: null };
     case "plugin:window|set_always_on_top":
     case "plugin:window|set_badge_count":
     case "plugin:window|set_icon":
