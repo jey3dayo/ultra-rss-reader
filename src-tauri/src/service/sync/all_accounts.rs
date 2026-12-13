@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
+use tauri::AppHandle;
 use tracing::warn;
 
 use crate::domain::account::Account;
@@ -16,15 +17,21 @@ use crate::service::sync::account_failure::SyncFailure;
 use crate::service::sync::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
+use crate::service::sync::finish_plan::{finish_input_from_result, plan_finish, SyncEntry};
 use crate::service::sync::freshrss::{sync_freshrss_account, LeaseOnFailure};
 use crate::service::sync::local_feed::sync_local_account_feeds;
 use crate::service::sync::local_import_export::{
     run_local_account_auto_export, run_local_account_auto_import,
 };
-use crate::service::sync::progress::{SyncGuard, SyncProgressReporter};
+use crate::service::sync::progress::{
+    emit_sync_event_log_only, emit_sync_warnings, SyncGuard, SyncProgressKind,
+    SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
+};
 use crate::service::sync::provider_outcome::ProviderSyncOutcome;
+use crate::service::sync::purge_old_articles;
 use crate::service::sync::scheduler_state::clear_scheduler_sync_status;
 use crate::service::sync::warnings::AccountSyncWarning;
+use crate::service::sync_scheduler::SchedulerState;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct SyncResult {
@@ -117,6 +124,47 @@ pub async fn run_full_sync(
     syncing: &AtomicBool,
 ) -> Result<SyncResult, AppError> {
     run_full_sync_with_progress(db, syncing, None).await
+}
+
+pub(crate) async fn run_manual_full_sync(
+    app_handle: &AppHandle,
+    db: &Mutex<DbManager>,
+    syncing: &AtomicBool,
+    scheduler: &SchedulerState,
+) -> Result<SyncResult, AppError> {
+    let accounts = load_bulk_sync_accounts(db)?;
+    let reporter = SyncProgressReporter::new(
+        app_handle.clone(),
+        SyncProgressKind::ManualAll,
+        accounts.len(),
+    );
+    run_sync_for_accounts_with_mode(
+        db,
+        syncing,
+        accounts,
+        Some(reporter),
+        |account| CredentialLookupMode::for_user_sync(account.id.as_ref()),
+        SyncTrigger::ManualAll,
+        |result| {
+            let plan = plan_finish(&finish_input_from_result(result), SyncEntry::ManualAll);
+            if plan.enable_automatic {
+                scheduler.enable_automatic_sync();
+            }
+            if plan.purge {
+                purge_old_articles(db);
+            }
+            if plan.emit_warning {
+                emit_sync_warnings(app_handle, result);
+            }
+            if plan.emit_completed {
+                emit_sync_event_log_only(app_handle, SYNC_COMPLETED_EVENT, ());
+            }
+            if plan.emit_succeeded {
+                emit_sync_event_log_only(app_handle, SYNC_SUCCEEDED_EVENT, ());
+            }
+        },
+    )
+    .await
 }
 
 pub(crate) async fn run_full_sync_with_progress(
