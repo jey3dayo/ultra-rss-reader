@@ -24,7 +24,9 @@ pub(super) use mockito::Matcher;
 
 pub(super) use std::borrow::Cow;
 
-pub(super) const FEED_REMOTE_ID: &str = "feed/https://example.com/rss";
+pub(super) use crate::service::sync::freshrss::test_fixtures::{
+    authenticated_provider, insert_account_and_feed, test_account, test_db, FEED_REMOTE_ID,
+};
 
 pub(super) const LOCAL_ETAG_OLD: &str = "\"etag-old\"";
 
@@ -134,59 +136,6 @@ pub(super) const LOCAL_RSS_UPDATED: &str = r#"<?xml version="1.0" encoding="UTF-
     </channel>
     </rss>"#;
 
-pub(super) fn test_db() -> Mutex<DbManager> {
-    Mutex::new(DbManager::new_in_memory().unwrap())
-}
-
-pub(super) fn test_account(server_url: &str) -> Account {
-    Account {
-        id: AccountId::new(),
-        kind: ProviderKind::FreshRss,
-        name: "FreshRSS".to_string(),
-        server_url: Some(server_url.to_string()),
-        username: Some("u".to_string()),
-        sync_interval_secs: 3600,
-        sync_on_startup: true,
-        sync_on_wake: false,
-        sync_enabled: true,
-        keep_read_items_days: 30,
-        connection_verification_status: ConnectionVerificationStatus::Unverified,
-        connection_verified_at: None,
-        connection_verification_error: None,
-    }
-}
-
-pub(super) fn test_feed(account_id: &AccountId) -> Feed {
-    Feed {
-        id: FeedId::new(),
-        account_id: account_id.clone(),
-        folder_id: None,
-        remote_id: Some(FEED_REMOTE_ID.to_string()),
-        title: "Example Feed".to_string(),
-        url: "https://example.com/rss".to_string(),
-        site_url: "https://example.com".to_string(),
-        icon: None,
-        icon_url: None,
-        unread_count: 0,
-        reader_mode: "inherit".to_string(),
-        web_preview_mode: "inherit".to_string(),
-        created_at: None,
-    }
-}
-
-pub(super) fn insert_account_and_feed(db: &Mutex<DbManager>, server_url: &str) -> (Account, Feed) {
-    let account = test_account(server_url);
-    let feed = test_feed(&account.id);
-
-    let db_guard = db.lock().unwrap();
-    let account_repo = SqliteAccountRepository::new(db_guard.writer());
-    let feed_repo = SqliteFeedRepository::new(db_guard.writer());
-    account_repo.save(&account).unwrap();
-    feed_repo.save(&feed).unwrap();
-
-    (account, feed)
-}
-
 pub(super) fn make_test_feed(
     account_id: &AccountId,
     remote_id: &str,
@@ -285,18 +234,6 @@ pub(super) fn insert_local_account_and_feed(
     feed_repo.save(&feed).unwrap();
 
     (account, feed)
-}
-
-pub(super) async fn authenticated_provider(server_url: &str) -> GReaderProvider {
-    let mut provider = GReaderProvider::for_freshrss(server_url);
-    provider
-        .authenticate(&Credentials {
-            token: Some("u".to_string()),
-            password: Some("p".to_string()),
-        })
-        .await
-        .unwrap();
-    provider
 }
 
 pub(super) async fn authenticated_session(server_url: &str) -> GReaderSession {

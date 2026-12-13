@@ -3,8 +3,6 @@ use std::sync::Mutex;
 
 use tracing::info;
 
-use crate::commands::dto::AppError;
-use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::feed::Feed;
 use crate::domain::folder::Folder;
@@ -17,17 +15,16 @@ use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_folder::SqliteFolderRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::folder::FolderRepository;
+use crate::service::app_error::lock_db;
+use crate::service::app_error::AppError;
 
 use super::redacted_feed_host_class;
 
-/// Compatibility wrapper kept in this module because callers throughout
-/// `commands/sync_providers/` already reference this name; the identity
-/// check itself is owned by [`is_greader_managed_feed_remote_id`].
-pub(super) fn is_provider_managed_greader_feed(remote_id: Option<&str>) -> bool {
+pub(crate) fn is_provider_managed_greader_feed(remote_id: Option<&str>) -> bool {
     is_greader_managed_feed_remote_id(remote_id)
 }
 
-pub(super) fn resolve_greader_subscription_folder_id(
+pub(crate) fn resolve_greader_subscription_folder_id(
     remote_folder_id: Option<&str>,
     folder_remote_id_map: &HashMap<String, FolderId>,
     existing_feed: Option<&Feed>,
@@ -38,7 +35,7 @@ pub(super) fn resolve_greader_subscription_folder_id(
         .or_else(|| existing_feed.and_then(|feed| feed.folder_id.clone()))
 }
 
-pub(super) fn save_greader_subscriptions(
+pub(crate) fn save_greader_subscriptions(
     db: &Mutex<DbManager>,
     account: &Account,
     folder_remote_id_map: &HashMap<String, FolderId>,
@@ -134,7 +131,7 @@ pub(super) fn save_greader_subscriptions(
     Ok(())
 }
 
-pub(super) fn delete_missing_greader_subscriptions(
+pub(crate) fn delete_missing_greader_subscriptions(
     db: &Mutex<DbManager>,
     account: &Account,
     remote_subscription_ids: &HashSet<String>,
@@ -167,7 +164,7 @@ pub(super) fn delete_missing_greader_subscriptions(
     Ok(deleted_count)
 }
 
-pub(super) fn delete_missing_greader_folders(
+pub(crate) fn delete_missing_greader_folders(
     db: &Mutex<DbManager>,
     account: &Account,
     remote_folder_ids: &HashSet<String>,
@@ -213,7 +210,7 @@ pub(super) fn folder_name_case_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
-pub(super) fn resolve_greader_folder_sort_order(
+pub(crate) fn resolve_greader_folder_sort_order(
     remote_sort_order: Option<i32>,
     existing_folder: Option<&Folder>,
     next_sort_order: &mut i32,
@@ -227,7 +224,7 @@ pub(super) fn resolve_greader_folder_sort_order(
         })
 }
 
-pub(super) fn pending_mutation_ids_targeting_provider_managed_greader_feeds(
+pub(crate) fn pending_mutation_ids_targeting_provider_managed_greader_feeds(
     db: &Mutex<DbManager>,
     account_id: &AccountId,
 ) -> Result<std::collections::HashSet<i64>, AppError> {

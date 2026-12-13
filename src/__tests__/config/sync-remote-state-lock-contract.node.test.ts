@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
 import { describe, expect, it } from "vitest";
-import accountRsSource from "../../../src-tauri/src/commands/sync_providers/account/remote_state.rs?raw";
-import unreadReconcileSource from "../../../src-tauri/src/commands/sync_providers/unread/mod.rs?raw";
+import accountRsSource from "../../../src-tauri/src/service/sync/freshrss/account/remote_state.rs?raw";
+import unreadReconcileSource from "../../../src-tauri/src/service/sync/freshrss/unread/mod.rs?raw";
 
 // Structural regression guard for .claude/rules/remote-state-reconciliation.md:
 // the pending-mutation protection list must be re-read inside the
@@ -20,8 +20,8 @@ const srcTauriSrcRoot = join(process.cwd(), "src-tauri/src");
 // in account/remote_state.rs, paired per
 // .claude/rules/remote-state-reconciliation.md. The other account.rs
 // functions are in account/{mod,warnings,feeds,entries,db}.rs.
-const ACCOUNT_RS_REL_PATH = "commands/sync_providers/account/remote_state.rs";
-const UNREAD_RS_REL_PATH = "commands/sync_providers/unread/mod.rs";
+const ACCOUNT_RS_REL_PATH = "service/sync/freshrss/account/remote_state.rs";
+const UNREAD_RS_REL_PATH = "service/sync/freshrss/unread/mod.rs";
 
 // Files allowed to call `.apply_remote_state(` outside test code, other than
 // account.rs's `apply_remote_state_with_protection` (checked at the block level
@@ -61,41 +61,42 @@ const HELPER_FN_PATTERN =
 // must be added as a new named function and registered here; that update is also the prompt to
 // re-check whether the new scope needs to re-read pending-mutation protection lists before an
 // `apply_remote_state` call, per `.claude/rules/remote-state-reconciliation.md`.
-const SYNC_PROVIDERS_REL_DIR = "commands/sync_providers";
+const SYNC_PROVIDERS_REL_DIR = "service/sync/freshrss";
 const LOCAL_FEED_SERVICE_REL_PATH = "service/sync/local_feed.rs";
 
 // [relative file path, function name] pairs allowed to call `lock_db(` in
 // production code. Keep sorted by file, then by name.
 const SYNC_PROVIDERS_LOCK_DB_ALLOWLIST: ReadonlyArray<readonly [string, string]> = [
-  ["commands/sync_providers/account/db.rs", "delete_pending_mutations"],
-  ["commands/sync_providers/account/db.rs", "load_account_feeds"],
-  ["commands/sync_providers/account/db.rs", "load_feed_ids_missing_last_seen"],
-  ["commands/sync_providers/account/db.rs", "load_feed_sync_state"],
-  ["commands/sync_providers/account/db.rs", "load_folder_remote_id_map"],
-  ["commands/sync_providers/account/db.rs", "load_pending_mutations_for_account"],
-  ["commands/sync_providers/account/db.rs", "persist_pulled_account_articles"],
-  ["commands/sync_providers/account/db.rs", "persist_pulled_feed_articles"],
-  ["commands/sync_providers/account/db.rs", "provider_managed_feed_snapshots"],
-  ["commands/sync_providers/account/db.rs", "recalculate_feed_unread_counts"],
-  ["commands/sync_providers/account/db.rs", "recalculate_provider_managed_feed_unread_counts"],
-  ["commands/sync_providers/account/db.rs", "recalculate_single_feed_unread_count"],
-  ["commands/sync_providers/account/db.rs", "record_feed_last_seen_article_probe"],
-  ["commands/sync_providers/account/db.rs", "save_feed_sync_state"],
-  ["commands/sync_providers/account/db.rs", "save_greader_folders_snapshot"],
-  ["commands/sync_providers/account/fever.rs", "save_fever_feed_sync_states"],
-  ["commands/sync_providers/account/remote_state.rs", "apply_remote_state_with_protection"],
-  ["commands/sync_providers/state.rs", "article_count_for_feed"],
-  ["commands/sync_providers/state.rs", "load_sync_state"],
-  ["commands/sync_providers/state.rs", "save_sync_state"],
-  ["commands/sync_providers/subscriptions.rs", "delete_missing_greader_folders"],
-  ["commands/sync_providers/subscriptions.rs", "delete_missing_greader_subscriptions"],
-  ["commands/sync_providers/subscriptions.rs", "pending_mutation_ids_targeting_provider_managed_greader_feeds"],
-  ["commands/sync_providers/subscriptions.rs", "pending_mutation_log_contexts"],
-  ["commands/sync_providers/subscriptions.rs", "provider_managed_remote_feed_ids"],
-  ["commands/sync_providers/subscriptions.rs", "save_greader_subscriptions"],
-  ["commands/sync_providers/unread/mod.rs", "fetch_local_unread_counts"],
-  ["commands/sync_providers/unread/mod.rs", "reconcile_greader_unread_counts"],
-  ["commands/sync_providers/unread/mod.rs", "reconcile_greader_unread_state_for_feed"],
+  ["service/sync/freshrss/account/db.rs", "delete_pending_mutations"],
+  ["service/sync/freshrss/account/db.rs", "load_account_feeds"],
+  ["service/sync/freshrss/account/db.rs", "load_feed_ids_missing_last_seen"],
+  ["service/sync/freshrss/account/db.rs", "load_feed_sync_state"],
+  ["service/sync/freshrss/account/db.rs", "load_folder_remote_id_map"],
+  ["service/sync/freshrss/account/db.rs", "load_pending_mutations_for_account"],
+  ["service/sync/freshrss/account/db.rs", "persist_pulled_account_articles"],
+  ["service/sync/freshrss/account/db.rs", "persist_pulled_feed_articles"],
+  ["service/sync/freshrss/account/db.rs", "provider_managed_feed_snapshots"],
+  ["service/sync/freshrss/account/db.rs", "recalculate_feed_unread_counts"],
+  ["service/sync/freshrss/account/db.rs", "recalculate_provider_managed_feed_unread_counts"],
+  ["service/sync/freshrss/account/db.rs", "recalculate_single_feed_unread_count"],
+  ["service/sync/freshrss/account/db.rs", "record_feed_last_seen_article_probe"],
+  ["service/sync/freshrss/account/db.rs", "save_feed_sync_state"],
+  ["service/sync/freshrss/account/db.rs", "save_greader_folders_snapshot"],
+  ["service/sync/freshrss/account/fever.rs", "save_fever_feed_sync_states"],
+  ["service/sync/freshrss/account/remote_state.rs", "apply_remote_state_with_protection"],
+  ["service/sync/freshrss/mod.rs", "confirm_connection_verified"],
+  ["service/sync/freshrss/state.rs", "article_count_for_feed"],
+  ["service/sync/freshrss/state.rs", "load_sync_state"],
+  ["service/sync/freshrss/state.rs", "save_sync_state"],
+  ["service/sync/freshrss/subscriptions.rs", "delete_missing_greader_folders"],
+  ["service/sync/freshrss/subscriptions.rs", "delete_missing_greader_subscriptions"],
+  ["service/sync/freshrss/subscriptions.rs", "pending_mutation_ids_targeting_provider_managed_greader_feeds"],
+  ["service/sync/freshrss/subscriptions.rs", "pending_mutation_log_contexts"],
+  ["service/sync/freshrss/subscriptions.rs", "provider_managed_remote_feed_ids"],
+  ["service/sync/freshrss/subscriptions.rs", "save_greader_subscriptions"],
+  ["service/sync/freshrss/unread/mod.rs", "fetch_local_unread_counts"],
+  ["service/sync/freshrss/unread/mod.rs", "reconcile_greader_unread_counts"],
+  ["service/sync/freshrss/unread/mod.rs", "reconcile_greader_unread_state_for_feed"],
   [LOCAL_FEED_SERVICE_REL_PATH, "commit_local_feed_sync_result"],
   [LOCAL_FEED_SERVICE_REL_PATH, "load_local_account_feeds"],
   [LOCAL_FEED_SERVICE_REL_PATH, "load_local_feed_sync_state"],
@@ -157,7 +158,7 @@ function skipGenericParams(source: string, start: number): number {
 /**
  * Extracts top-level `fn`/`async fn` definitions from Rust source by
  * brace-matching from the first `{` after the parameter list. Sufficient for
- * commands/sync_providers/** production code, which has no nested `fn`
+ * service/sync/freshrss/** production code, which has no nested `fn`
  * definitions or trait method signatures without a body.
  */
 function extractFunctionBodies(source: string): Array<{ name: string; body: string }> {
@@ -294,13 +295,14 @@ describe("remote-state apply lock contract", () => {
   });
 
   it("limits sync provider and local feed lock_db( acquisitions to named, single-lock functions on the pinned allowlist", () => {
-    const syncProvidersDir = join(srcTauriSrcRoot, SYNC_PROVIDERS_REL_DIR);
-    const files = [...collectRustFiles(syncProvidersDir), join(srcTauriSrcRoot, LOCAL_FEED_SERVICE_REL_PATH)].filter(
-      (file) => {
-        const relPath = relative(srcTauriSrcRoot, file).split("\\").join("/");
-        return !relPath.includes("/tests/") && !relPath.endsWith("/tests.rs");
-      },
-    );
+    const files = [
+      ...collectRustFiles(join(srcTauriSrcRoot, "commands/sync_providers")),
+      ...collectRustFiles(join(srcTauriSrcRoot, SYNC_PROVIDERS_REL_DIR)),
+      join(srcTauriSrcRoot, LOCAL_FEED_SERVICE_REL_PATH),
+    ].filter((file) => {
+      const relPath = relative(srcTauriSrcRoot, file).split("\\").join("/");
+      return !relPath.includes("/tests/") && !relPath.endsWith("/tests.rs");
+    });
 
     const found: Array<[string, string]> = [];
     for (const file of files) {

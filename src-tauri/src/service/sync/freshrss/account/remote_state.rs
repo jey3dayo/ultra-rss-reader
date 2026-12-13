@@ -6,8 +6,6 @@
 //! `.claude/rules/remote-state-reconciliation.md`.
 use std::sync::Mutex;
 
-use crate::commands::dto::AppError;
-use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
@@ -16,6 +14,8 @@ use crate::infra::db::sqlite_pending_mutation::SqlitePendingMutationRepository;
 use crate::infra::provider::traits::FeedProvider;
 use crate::repository::article::ArticleRemoteStateRepository;
 use crate::repository::pending_mutation::{PendingMutationAxis, PendingMutationRepository};
+use crate::service::app_error::lock_db;
+use crate::service::app_error::AppError;
 
 use super::super::state::mark_remote_state_sync_completed;
 use super::super::unread::reconcile_greader_unread_counts;

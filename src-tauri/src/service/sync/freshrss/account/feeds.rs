@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use tracing::{info, warn};
 
-use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
 use crate::domain::account::Account;
 use crate::domain::feed::Feed;
 use crate::infra::db::connection::DbManager;
@@ -16,8 +15,9 @@ use crate::infra::provider::local::LocalProvider;
 use crate::infra::provider::traits::FeedProvider;
 #[cfg(test)]
 use crate::repository::pending_mutation::PendingMutationType;
+use crate::service::app_error::AppError;
+use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
 
-use super::super::local::sync_local_feed;
 use super::super::state::{
     article_count_for_feed, mark_remote_state_sync_completed, should_pull_remote_state,
 };
@@ -39,6 +39,7 @@ use super::db::{
 use super::entries::{sync_greader_account_entries, sync_greader_feed_entries};
 use super::remote_state::apply_remote_state_with_protection;
 use super::GReaderAccountEntriesSyncOutcome;
+use crate::service::sync::local_feed::sync_local_feed;
 
 mod pending_mutations;
 #[cfg(test)]

@@ -10,8 +10,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-use crate::commands::dto::AppError;
-use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::article::Article;
 use crate::domain::feed::Feed;
@@ -31,6 +29,8 @@ use crate::repository::feed::FeedRepository;
 use crate::repository::folder::FolderRepository;
 use crate::repository::pending_mutation::{PendingMutation, PendingMutationRepository};
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::service::app_error::lock_db;
+use crate::service::app_error::AppError;
 
 use super::super::subscriptions::is_provider_managed_greader_feed;
 use super::super::subscriptions::{folder_name_case_key, resolve_greader_folder_sort_order};

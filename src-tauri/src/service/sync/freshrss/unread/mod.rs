@@ -1,8 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
-use crate::commands::dto::AppError;
-use crate::commands::lock_db;
 use crate::domain::account::Account;
 use crate::domain::article::Article;
 use crate::domain::feed::Feed;
@@ -16,6 +14,8 @@ use crate::infra::provider::greader::{GReaderProvider, UnreadPullTermination};
 use crate::repository::article::ArticleMutationRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::sync_state::{SyncState, SyncStateScopeKey};
+use crate::service::app_error::lock_db;
+use crate::service::app_error::AppError;
 
 use super::redacted_feed_host_class;
 use super::subscriptions::is_provider_managed_greader_feed;
@@ -56,7 +56,7 @@ struct ReconcileTarget<'a> {
     drift_check: bool,
 }
 
-pub(super) async fn reconcile_greader_unread_counts(
+pub(crate) async fn reconcile_greader_unread_counts(
     db: &Mutex<DbManager>,
     provider: &GReaderProvider,
     account: &Account,

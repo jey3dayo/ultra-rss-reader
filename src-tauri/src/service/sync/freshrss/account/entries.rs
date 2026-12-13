@@ -5,7 +5,6 @@ use std::sync::Mutex;
 
 use tracing::warn;
 
-use crate::commands::dto::AppError;
 use crate::domain::account::Account;
 use crate::domain::article::Article;
 use crate::domain::feed::Feed;
@@ -15,6 +14,7 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::provider::greader::{GReaderProvider, G_READER_MAX_ENTRY_PAGES};
 use crate::infra::provider::traits::FeedProvider;
 use crate::repository::sync_state::{SyncState, SyncStateScopeKey};
+use crate::service::app_error::AppError;
 use crate::service::article_materializer::article_from_remote_entry;
 
 use super::super::redacted_feed_host_class;

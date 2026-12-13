@@ -1,24 +1,19 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
 
 use tauri::AppHandle;
-use tracing::{info, warn};
+use tracing::warn;
 
 use crate::commands::dto::{AccountSyncWarning, AppError, SyncProgressKind, SyncResult};
-use crate::commands::lock_db;
 use crate::commands::sync_providers::{
-    repair_greader_remote_state, sync_greader_account, sync_greader_feed, sync_local_feed,
-    GReaderSession, SessionError,
+    repair_greader_remote_state, sync_local_feed, GReaderSession, SessionError,
 };
-use crate::domain::account::{Account, ConnectionVerificationStatus};
+use crate::domain::account::Account;
 use crate::domain::feed::Feed;
 use crate::domain::provider::ProviderKind;
 use crate::infra::db::connection::DbManager;
-use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
 use crate::infra::provider::local::LocalProvider;
-use crate::repository::account::AccountRepository;
 use crate::service::sync::local_feed::sync_local_account_feeds;
 
 use super::failure_log::{
@@ -29,10 +24,16 @@ use super::progress::{SyncGuard, SyncProgressReporter};
 use super::scheduler::{clear_scheduler_sync_status, load_bulk_sync_accounts};
 use super::ProviderSyncOutcome;
 
-mod failure;
 mod startup;
 
-pub(crate) use failure::SyncFailure;
+pub(crate) use crate::service::sync::account_failure::SyncFailure;
+pub(super) use crate::service::sync::freshrss::LeaseOnFailure;
+#[cfg(test)]
+pub(super) use crate::service::sync::freshrss::{
+    release_lease_after_failed_interactive_sync, sync_feed_with_session_result,
+    sync_freshrss_account_with_session_result, sync_greader_account_and_confirm_connection,
+};
+use crate::service::sync::freshrss::{sync_freshrss_account, sync_freshrss_feed};
 #[cfg(test)]
 pub(super) use startup::startup_credential_policy;
 pub(crate) use startup::{
@@ -47,12 +48,6 @@ pub(crate) async fn sync_account(
     sync_account_with_mode(db, account, CredentialLookupMode::Background)
         .await
         .map_err(|failure| failure.error)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum LeaseOnFailure {
-    Release,
-    Keep,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,119 +99,12 @@ pub(super) async fn sync_account_with_lease_policy(
             }
             Ok(ProviderSyncOutcome { warnings })
         }
-        ProviderKind::FreshRss => {
-            let auth_started_at = Instant::now();
-            let session_result = match mode {
-                CredentialLookupMode::Background => GReaderSession::establish(account).await,
-                CredentialLookupMode::Interactive => {
-                    GReaderSession::establish_interactive(account).await
-                }
-            };
-            sync_freshrss_account_with_session_result(
-                db,
-                account,
-                mode,
-                lease_on_failure,
-                auth_started_at,
-                session_result,
-            )
-            .await
-        }
+        ProviderKind::FreshRss => sync_freshrss_account(db, account, mode, lease_on_failure).await,
         ProviderKind::Quarantined => Err(AppError::UserVisible {
             message: "Account configuration is quarantined".into(),
         }
         .into()),
     }
-}
-
-pub(super) async fn sync_freshrss_account_with_session_result(
-    db: &Mutex<DbManager>,
-    account: &Account,
-    mode: CredentialLookupMode,
-    lease_on_failure: LeaseOnFailure,
-    auth_started_at: Instant,
-    session_result: Result<GReaderSession, SessionError>,
-) -> Result<ProviderSyncOutcome, SyncFailure> {
-    let session = match session_result {
-        Ok(session) => session,
-        Err(error @ SessionError::MissingUsername) => {
-            error.log_skip(account);
-            return Ok(ProviderSyncOutcome::default());
-        }
-        Err(error) => return Err(error.into()),
-    };
-    info!(
-        account_id = %account.id.as_ref(),
-        phase = "auth",
-        elapsed_ms = auth_started_at.elapsed().as_millis() as u64,
-        "FreshRSS sync phase completed"
-    );
-    let outcome = sync_greader_account_and_confirm_connection(db, account, &session).await;
-    #[cfg(target_os = "macos")]
-    release_lease_after_failed_interactive_sync(
-        mode,
-        lease_on_failure,
-        account,
-        &session,
-        &outcome,
-    );
-    #[cfg(not(target_os = "macos"))]
-    let _ = (mode, lease_on_failure);
-    outcome.map_err(SyncFailure::from)
-}
-
-pub(super) async fn sync_greader_account_and_confirm_connection(
-    db: &Mutex<DbManager>,
-    account: &Account,
-    session: &GReaderSession,
-) -> Result<ProviderSyncOutcome, AppError> {
-    let outcome = sync_greader_account(db, account, session).await;
-    if outcome.is_ok() {
-        confirm_connection_verified(db, account);
-    }
-    outcome
-}
-
-/// Sync success proves the credentials work; failure proves nothing.
-fn confirm_connection_verified(db: &Mutex<DbManager>, account: &Account) {
-    if account.connection_verification_status == ConnectionVerificationStatus::Verified {
-        return;
-    }
-    let verified_at = chrono::Utc::now().to_rfc3339();
-    let persisted = lock_db(db).and_then(|db_guard| {
-        SqliteAccountRepository::new(db_guard.writer())
-            .update_connection_verification(
-                &account.id,
-                ConnectionVerificationStatus::Verified,
-                Some(&verified_at),
-                None,
-            )
-            .map_err(AppError::from)
-    });
-    if let Err(error) = persisted {
-        warn!(
-            account_id = %account.id.as_ref(),
-            "Failed to record verified connection after sync: {error}"
-        );
-    }
-}
-
-/// An explicit setup sync that fails must not leave behind the lease it granted, matching a failed connection test.
-#[cfg(any(target_os = "macos", test))]
-pub(super) fn release_lease_after_failed_interactive_sync<T>(
-    mode: CredentialLookupMode,
-    lease_on_failure: LeaseOnFailure,
-    account: &Account,
-    session: &GReaderSession,
-    outcome: &Result<T, AppError>,
-) {
-    crate::commands::account_commands::release_lease_after_connection_test(
-        &account.id,
-        mode == CredentialLookupMode::Interactive
-            && lease_on_failure == LeaseOnFailure::Release
-            && outcome.is_err(),
-        session.lease_generation(),
-    );
 }
 
 #[cfg(test)]
@@ -240,37 +128,12 @@ pub(crate) async fn sync_feed_with_mode(
             sync_local_feed(db, &provider, &account.id, feed).await?;
             Ok(ProviderSyncOutcome::default())
         }
-        ProviderKind::FreshRss => {
-            let session_result = match mode {
-                CredentialLookupMode::Background => GReaderSession::establish(account).await,
-                CredentialLookupMode::Interactive => {
-                    GReaderSession::establish_interactive(account).await
-                }
-            };
-            sync_feed_with_session_result(db, account, feed, session_result).await
-        }
+        ProviderKind::FreshRss => sync_freshrss_feed(db, account, feed, mode).await,
         ProviderKind::Quarantined => Err(AppError::UserVisible {
             message: "Account configuration is quarantined".into(),
         }
         .into()),
     }
-}
-
-pub(crate) async fn sync_feed_with_session_result(
-    db: &Mutex<DbManager>,
-    account: &Account,
-    feed: &Feed,
-    session_result: Result<GReaderSession, SessionError>,
-) -> Result<ProviderSyncOutcome, SyncFailure> {
-    let session = match session_result {
-        Ok(session) => session,
-        Err(error @ SessionError::MissingUsername) => {
-            error.log_skip_with_context(account, "single-feed sync");
-            return Ok(ProviderSyncOutcome::default());
-        }
-        Err(error) => return Err(error.into()),
-    };
-    Ok(sync_greader_feed(db, account, feed, &session).await?)
 }
 
 /// Run a full sync for all accounts. Shared by `trigger_sync` command and the background scheduler.
