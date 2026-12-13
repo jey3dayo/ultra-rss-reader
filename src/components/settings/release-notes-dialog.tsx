@@ -33,7 +33,13 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
       <DialogContent
         className="max-h-[min(38rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
         initialFocus={closeButton}
-        finalFocus={() => (request.trigger?.isConnected ? request.trigger : (getFallbackFocus?.() ?? true))}
+        finalFocus={() => {
+          const { trigger } = request;
+          if (trigger?.isConnected && !trigger.closest('[inert], [aria-hidden="true"], [hidden], :disabled')) {
+            return trigger;
+          }
+          return getFallbackFocus?.() ?? true;
+        }}
         showCloseButton={false}
       >
         <DialogHeader>

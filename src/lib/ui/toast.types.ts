@@ -21,6 +21,7 @@ export type ToastData = {
   persistent?: boolean;
   progress?: number | null;
   actions?: ToastAction[];
+  linkAction?: ToastAction;
   variant?: "update" | "sync-recovery";
   severity?: ToastSeverity;
   coalesce?: ToastCoalesce;

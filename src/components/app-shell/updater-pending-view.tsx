@@ -80,7 +80,7 @@ export function UpdaterPendingView() {
     : pending.status === "waiting"
       ? [{ label: t("updater.cancel_restart_pending"), onClick: cancelPendingUpdate }]
       : [];
-  if (pending.kind === "download") actions.push(releaseNotesToastAction(pending.version));
+  const linkAction = pending.kind === "download" ? releaseNotesToastAction(pending.version) : undefined;
   return (
     <div className="pointer-events-auto">
       <AppToastView
@@ -88,7 +88,7 @@ export function UpdaterPendingView() {
         testId="updater-pending"
         hideClose={pending.status === "attempting"}
         onClose={cancelPendingUpdate}
-        toastMessage={{ message, actions, variant: "update", severity: failed ? "error" : undefined }}
+        toastMessage={{ message, actions, linkAction, variant: "update", severity: failed ? "error" : undefined }}
       />
     </div>
   );

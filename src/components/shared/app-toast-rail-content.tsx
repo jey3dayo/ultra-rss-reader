@@ -41,6 +41,7 @@ type AppToastRailContentProps = {
   SeverityIcon?: LucideIcon;
   progress?: number | null;
   actions: ToastAction[];
+  linkAction?: ToastAction;
   isDecision: boolean;
   showClose: boolean;
   closeLabel: string;
@@ -56,6 +57,7 @@ export function AppToastRailContent({
   SeverityIcon,
   progress,
   actions,
+  linkAction,
   isDecision,
   showClose,
   closeLabel,
@@ -74,28 +76,19 @@ export function AppToastRailContent({
       <span className="min-w-0 flex-1 truncate leading-snug" title={message}>
         {message}
       </span>
+      {linkAction && <RailActionButton action={linkAction} role="link" />}
       {actions.length > 0 && (
         <div
           className="flex shrink-0 flex-nowrap items-center gap-1.5"
           data-testid={isDecision ? `${testId}-action-pair` : undefined}
         >
-          {actions.map((action, index) => {
-            const role = resolveRailActionRole(isDecision, index === actions.length - 1);
-            return (
-              <Button
-                key={action.label}
-                type="button"
-                onClick={action.onClick}
-                disabled={resolveActionDisabled(action.disabled)}
-                variant={RAIL_ACTION_BUTTON_VARIANTS[role]}
-                size="sm"
-                {...(isDecision ? { "data-action-role": role } : {})}
-                className={railActionVariants({ role })}
-              >
-                {action.label}
-              </Button>
-            );
-          })}
+          {actions.map((action, index) => (
+            <RailActionButton
+              key={action.label}
+              action={action}
+              role={resolveRailActionRole(isDecision, index === actions.length - 1)}
+            />
+          ))}
         </div>
       )}
       {showClose && (
@@ -126,5 +119,21 @@ export function AppToastRailContent({
         </div>
       )}
     </>
+  );
+}
+
+function RailActionButton({ action, role }: { action: ToastAction; role: RailActionRole }) {
+  return (
+    <Button
+      type="button"
+      onClick={action.onClick}
+      disabled={resolveActionDisabled(action.disabled)}
+      variant={RAIL_ACTION_BUTTON_VARIANTS[role]}
+      size="sm"
+      data-action-role={role === "link" ? undefined : role}
+      className={railActionVariants({ role })}
+    >
+      {action.label}
+    </Button>
   );
 }

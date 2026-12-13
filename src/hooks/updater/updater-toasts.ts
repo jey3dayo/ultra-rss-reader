@@ -74,12 +74,12 @@ export function showUpdateFailureToast(message: string, onCheckAgain: () => void
   store.showToast(toast);
 }
 
-function restartPreparedUpdate(version: string): void {
+function restartPreparedUpdate(version: string, showReleaseNotes: boolean): void {
   startPendingUpdate({
     kind: "restart",
     version,
-    onCancel: () => showRestartToast(version),
-    onBlocked: () => showBlockedRestartToast(version),
+    onCancel: () => showRestartToast(version, showReleaseNotes),
+    onBlocked: () => showBlockedRestartToast(version, showReleaseNotes),
     run: async () => {
       if (isPreparedUpdateRestartBlocked()) return { type: "blocked" };
       const result = await restartApp();
@@ -106,16 +106,17 @@ function isPreparedUpdateRestartBlocked(): boolean {
   );
 }
 
-function showBlockedRestartToast(version: string): void {
+function showBlockedRestartToast(version: string, showReleaseNotes: boolean): void {
   const blockedToast: ToastData = {
     message: i18n.t("updater.restart_blocked_dirty_or_pending"),
     persistent: true,
     variant: "update",
+    linkAction: showReleaseNotes ? releaseNotesToastAction(version) : undefined,
     actions: [
       {
         label: i18n.t("updater.restart"),
         onClick: () => {
-          requestPreparedUpdateRestart(version);
+          requestPreparedUpdateRestart(version, showReleaseNotes);
         },
       },
       {
@@ -129,14 +130,14 @@ function showBlockedRestartToast(version: string): void {
   useUiStore.getState().showToast(blockedToast);
 }
 
-function requestPreparedUpdateRestart(version: string): void {
+function requestPreparedUpdateRestart(version: string, showReleaseNotes: boolean): void {
   if (isUpdatePending()) return;
   if (isPreparedUpdateRestartBlocked()) {
-    showBlockedRestartToast(version);
+    showBlockedRestartToast(version, showReleaseNotes);
     return;
   }
   useUiStore.getState().clearToast();
-  restartPreparedUpdate(version);
+  restartPreparedUpdate(version, showReleaseNotes);
 }
 
 export function showRestartToast(version: string, showReleaseNotes = false): void {
@@ -153,7 +154,7 @@ export function showRestartToast(version: string, showReleaseNotes = false): voi
             return;
           }
 
-          requestPreparedUpdateRestart(version);
+          requestPreparedUpdateRestart(version, showReleaseNotes);
         },
       },
       {

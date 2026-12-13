@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
 import type { BrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
-import type { ToastData } from "@/lib/ui/toast.types";
+import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
 import { segmentToastMessage, type ToastMessageSentence } from "@/lib/ui/toast-message";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 import { Button } from "../ui/button";
@@ -60,6 +60,17 @@ const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground
   },
 });
 
+const toastActionsVariants = cva("flex flex-wrap items-center gap-2", {
+  variants: {
+    align: { start: "", end: "justify-end" },
+    indent: { true: "pl-6" },
+  },
+});
+
+const toastDecisionActionVariants = cva("min-h-8 min-w-16 rounded-md px-3 text-xs font-medium", {
+  variants: { primary: { true: TOAST_PRIMARY_ACTION_CLASS_NAME } },
+});
+
 function renderSegmentsWithBreaks(segments: string[]): ReactNode[] {
   let offset = 0;
   return segments.map((segment, index) => {
@@ -106,7 +117,7 @@ export function AppToastView({
   railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
-  const { message, progress, actions, variant, severity, coalesce } = toastMessage;
+  const { message, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
   const showInBrowserRail = position === "fixed" && placement === APP_TOAST_PLACEMENTS.browserRail;
   // A decision toast (primary + trailing dismiss action) uses the form action-pair pattern:
@@ -120,6 +131,7 @@ export function AppToastView({
     SeverityIcon,
     progress,
     actions: orderedActions,
+    linkAction,
     isDecision,
     showClose,
     closeLabel: t("close"),
@@ -172,6 +184,7 @@ function AppToastStackedContent({
   SeverityIcon,
   progress,
   actions,
+  linkAction,
   isDecision,
   showClose,
   closeLabel,
@@ -180,6 +193,7 @@ function AppToastStackedContent({
   coalesced,
   sentences,
 }: Parameters<typeof AppToastRailContent>[0] & { coalesced: boolean; sentences: ToastMessageSentence[] | null }) {
+  const quietActions = isDecision ? [] : actions;
   return (
     <>
       <div className={cn("flex items-center", showClose && "min-h-8")}>
@@ -235,47 +249,55 @@ function AppToastStackedContent({
           )}
         </div>
       )}
-      {actions.length > 0 &&
-        (isDecision ? (
-          <div className="flex flex-wrap items-center justify-end gap-2" data-testid={`${testId}-action-pair`}>
-            {actions.map((action, index) => {
-              const isPrimary = index === actions.length - 1;
-              return (
-                <Button
-                  key={action.label}
-                  type="button"
-                  onClick={action.onClick}
-                  disabled={resolveActionDisabled(action.disabled)}
-                  variant={isPrimary ? "default" : "outline"}
-                  size="sm"
-                  data-action-role={isPrimary ? "primary" : "secondary"}
-                  className={cn(
-                    "min-h-8 min-w-16 rounded-md px-3 text-xs font-medium",
-                    isPrimary && TOAST_PRIMARY_ACTION_CLASS_NAME,
-                  )}
-                >
-                  {action.label}
-                </Button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className={cn("flex flex-wrap items-center gap-2", SeverityIcon && "pl-6")}>
-            {actions.map((action) => (
-              <Button
-                key={action.label}
-                type="button"
-                onClick={action.onClick}
-                disabled={resolveActionDisabled(action.disabled)}
-                variant="ghost"
-                size="sm"
-                className={cn("min-h-8 px-0 py-1", TOAST_LINK_ACTION_CLASS_NAME)}
-              >
-                {action.label}
-              </Button>
-            ))}
-          </div>
-        ))}
+      {(actions.length > 0 || linkAction) && (
+        <div
+          className={toastActionsVariants({
+            align: isDecision ? "end" : "start",
+            indent: !isDecision && !!SeverityIcon,
+          })}
+        >
+          {quietActions.map((action) => (
+            <ToastLinkAction key={action.label} action={action} />
+          ))}
+          {linkAction && <ToastLinkAction action={linkAction} />}
+          {isDecision && (
+            <div className={toastActionsVariants({ align: "end" })} data-testid={`${testId}-action-pair`}>
+              {actions.map((action, index) => {
+                const isPrimary = index === actions.length - 1;
+                return (
+                  <Button
+                    key={action.label}
+                    type="button"
+                    onClick={action.onClick}
+                    disabled={resolveActionDisabled(action.disabled)}
+                    variant={isPrimary ? "default" : "outline"}
+                    size="sm"
+                    data-action-role={isPrimary ? "primary" : "secondary"}
+                    className={toastDecisionActionVariants({ primary: isPrimary })}
+                  >
+                    {action.label}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </>
+  );
+}
+
+function ToastLinkAction({ action }: { action: ToastAction }) {
+  return (
+    <Button
+      type="button"
+      onClick={action.onClick}
+      disabled={resolveActionDisabled(action.disabled)}
+      variant="ghost"
+      size="sm"
+      className={cn("min-h-8 px-0 py-1", TOAST_LINK_ACTION_CLASS_NAME)}
+    >
+      {action.label}
+    </Button>
   );
 }
