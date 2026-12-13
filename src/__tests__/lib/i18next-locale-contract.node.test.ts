@@ -7,9 +7,9 @@ import enSidebar from "@/locales/en/sidebar.json";
 import jaReader from "@/locales/ja/reader.json";
 import jaSettings from "@/locales/ja/settings.json";
 import jaSidebar from "@/locales/ja/sidebar.json";
-import syncLocalImportExportSource from "../../../src-tauri/src/commands/sync_commands/local_import_export.rs?raw";
 import menuI18nSource from "../../../src-tauri/src/menu_i18n.rs?raw";
 import pendingMutationSource from "../../../src-tauri/src/repository/pending_mutation.rs?raw";
+import syncLocalImportExportSource from "../../../src-tauri/src/service/sync/local_import_export.rs?raw";
 import syncWarningsSource from "../../../src-tauri/src/service/sync/warnings.rs?raw";
 
 type LocaleLeaf = string | readonly string[];

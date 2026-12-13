@@ -12,18 +12,21 @@ use crate::commands::lock_db;
 use crate::commands::AppState;
 use crate::domain::account::Account;
 use crate::domain::provider::ProviderKind;
-use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
-use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
 use crate::repository::account::AccountRepository;
 use crate::repository::preference::PreferenceRepository;
-use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
+use crate::repository::sync_state::SyncState;
 
+pub(crate) use crate::service::sync::all_accounts::load_bulk_sync_accounts;
 use crate::service::sync::finish_plan::{plan_finish, FinishInput, SyncEntry};
 use crate::service::sync::purge_old_articles;
+/// Clears the retry backoff without recording a sync; `last_success_at` is shown as "Last synced".
+#[cfg(any(target_os = "macos", test))]
+pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_backoff;
+pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_sync_status;
 use crate::service::sync_scheduler::WakeSyncError;
 
 use super::account_sync::{
@@ -39,16 +42,6 @@ use super::{
 
 pub(crate) const STARTUP_REMOTE_STATE_REPAIR_KEY: &str = "startup_remote_state_repair_v1";
 pub(crate) const STARTUP_REMOTE_STATE_REPAIR_VALUE: &str = "done";
-
-pub(crate) fn load_bulk_sync_accounts(db: &Mutex<DbManager>) -> Result<Vec<Account>, AppError> {
-    let db_guard = lock_db(db)?;
-    let account_repo = SqliteAccountRepository::new(db_guard.reader());
-    Ok(account_repo
-        .find_all()?
-        .into_iter()
-        .filter(|account| account.included_in_bulk_sync())
-        .collect())
-}
 
 pub(crate) fn map_account_sync_status(sync_state: Option<SyncState>) -> AccountSyncStatus {
     match sync_state {
@@ -286,54 +279,6 @@ pub async fn trigger_startup_sync(
     )
     .await?;
     Ok(outcome.sync_result)
-}
-
-pub(crate) fn clear_scheduler_sync_status(
-    db: &Mutex<DbManager>,
-    account_id: &AccountId,
-) -> Result<(), AppError> {
-    reset_scheduler_backoff(db, account_id, true)
-}
-
-/// Clears the retry backoff without recording a sync; `last_success_at` is shown as "Last synced".
-#[cfg(any(target_os = "macos", test))]
-pub(crate) fn clear_scheduler_backoff(
-    db: &Mutex<DbManager>,
-    account_id: &AccountId,
-) -> Result<(), AppError> {
-    reset_scheduler_backoff(db, account_id, false)
-}
-
-fn reset_scheduler_backoff(
-    db: &Mutex<DbManager>,
-    account_id: &AccountId,
-    record_success: bool,
-) -> Result<(), AppError> {
-    let db_guard = lock_db(db)?;
-    let repo = SqliteSyncStateRepository::new(db_guard.writer());
-    let scope_key = SyncStateScopeKey::scheduler().as_string();
-    let mut state = repo
-        .get(account_id, &scope_key)?
-        .unwrap_or_else(|| SyncState {
-            account_id: account_id.clone(),
-            scope_key,
-            timestamp_usec: None,
-            continuation: None,
-            etag: None,
-            last_modified: None,
-            last_success_at: None,
-            last_error: None,
-            error_count: 0,
-            next_retry_at: None,
-        });
-    state.error_count = 0;
-    state.last_error = None;
-    state.next_retry_at = None;
-    if record_success {
-        state.last_success_at = Some(chrono::Utc::now().to_rfc3339());
-    }
-    repo.save(&state)?;
-    Ok(())
 }
 
 pub async fn run_automatic_sync(

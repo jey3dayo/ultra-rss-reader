@@ -1,17 +1,17 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use crate::commands::dto::{AccountSyncWarningDetail, AccountSyncWarningKind, AppError};
-use crate::commands::lock_db;
-use crate::commands::sync_providers::ProviderSyncWarning;
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
 use crate::repository::local_account_sync_settings::LocalAccountSyncSettingsRepository;
+use crate::service::app_error::{lock_db, AppError};
 use crate::service::local_account_sync::{
     export_local_account_sync_folder_if_changed, import_local_account_sync_folder,
     LocalAccountSyncImportReport,
 };
+use crate::service::sync::provider_outcome::ProviderSyncWarning;
+use crate::service::sync::warnings::{AccountSyncWarningDetail, AccountSyncWarningKind};
 
 pub(crate) fn local_account_sync_error_warning(
     operation: &str,
@@ -55,11 +55,6 @@ pub(crate) fn local_account_import_result_warning(
     })
 }
 
-/// Imports any pending operations from the account's local sync folder before
-/// the feed pull, so changes made on other devices apply before this device
-/// syncs. Silently skips accounts with no settings, disabled sync, or a blank
-/// folder path. Runs entirely inside one DB lock, so it is safe to call
-/// synchronously from async sync flows.
 pub(crate) fn run_local_account_auto_import(
     db: &Mutex<DbManager>,
     account_id: &AccountId,
@@ -98,11 +93,6 @@ pub(crate) fn run_local_account_auto_import(
     }
 }
 
-/// Digest-gated export of the account's current state to its local sync
-/// folder after the feed pull. Silently skips accounts with no settings,
-/// disabled sync, or a blank folder path, and is a no-op when the projected
-/// state is unchanged since the last export. Runs entirely inside one DB
-/// lock, so it is safe to call synchronously from async sync flows.
 pub(crate) fn run_local_account_auto_export(
     db: &Mutex<DbManager>,
     account_id: &AccountId,

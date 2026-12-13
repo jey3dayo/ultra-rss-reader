@@ -179,7 +179,7 @@ function readRustCommandSources() {
     "share_commands.rs",
     "sync_commands/mod.rs",
     "sync_commands/progress.rs",
-    "sync_commands/local_import_export.rs",
+    "../service/sync/local_import_export.rs",
     "sync_commands/account_sync.rs",
     "sync_commands/account_sync/startup.rs",
     "sync_commands/manual.rs",

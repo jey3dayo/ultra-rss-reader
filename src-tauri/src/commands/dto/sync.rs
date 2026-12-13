@@ -2,7 +2,7 @@ use serde::Serialize;
 
 pub use crate::service::sync::provider_outcome::{LocalFeedSyncErrorKind, LocalFeedSyncStatus};
 
-use super::{AccountSyncError, AccountSyncWarning};
+pub use crate::service::sync::all_accounts::SyncResult;
 
 pub const COUNT_RESPONSE_MAX_VALUE: i64 = 9_007_199_254_740_991;
 
@@ -20,16 +20,6 @@ pub struct FeedArticleSummaryDto {
 pub struct FeedStarredCountDto {
     pub feed_id: String,
     pub starred_count: i32,
-}
-
-#[derive(Debug, Serialize, Clone)]
-pub struct SyncResult {
-    /// Whether any sync actually ran (false = skipped because already in progress)
-    pub synced: bool,
-    pub total: usize,
-    pub succeeded: usize,
-    pub failed: Vec<AccountSyncError>,
-    pub warnings: Vec<AccountSyncWarning>,
 }
 
 #[derive(Debug, Serialize, Clone)]

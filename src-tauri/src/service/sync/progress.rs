@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
@@ -151,6 +151,14 @@ pub(crate) fn next_sync_progress_completed(completed: &AtomicUsize, total: usize
 
 pub(crate) fn sync_event_emit_warning(event: &str, error: &impl std::fmt::Display) -> String {
     format!("Failed to emit {event} event after sync: {error}")
+}
+
+pub(crate) struct SyncGuard<'a>(pub(crate) &'a AtomicBool);
+
+impl Drop for SyncGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 pub(crate) fn emit_sync_event_log_only<S>(app_handle: &AppHandle, event: &str, payload: S)

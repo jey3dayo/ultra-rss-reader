@@ -6,6 +6,7 @@ use crate::domain::provider::{ProviderKind, GREADER_FEED_ID_PREFIX};
 use crate::domain::url_policy::is_private_host;
 use crate::service::app_error::AppError;
 
+use super::all_accounts::SyncResult;
 use super::provider_outcome::LocalFeedSyncErrorKind;
 use super::warnings::{AccountSyncWarning, AccountSyncWarningDetail, AccountSyncWarningKind};
 
@@ -106,6 +107,21 @@ pub(crate) fn log_background_sync_outcome(
         succeeded,
         failed,
         warnings.len(),
+    );
+}
+
+pub(crate) fn log_sync_completion(
+    trigger: SyncTrigger,
+    provider: Option<&ProviderKind>,
+    result: &SyncResult,
+) {
+    log_sync_counts(
+        trigger,
+        provider,
+        result.total,
+        result.succeeded,
+        result.failed.len(),
+        result.warnings.len(),
     );
 }
 
