@@ -145,11 +145,8 @@ describe("GitHub templates contract", () => {
     });
 
     it("defines every label the pinned pr-insights-labeler can apply", () => {
-      // The complete emittable set of jey3dayo/pr-insights-labeler@v1.15.1
-      // (the version repo-contracts pins for pr-insights-labeler.yml), taken
-      // from its bundled category, size, risk, and violation configs. These
-      // labels are applied at runtime, so no static file references them by
-      // full name; if the action is bumped, re-derive this list.
+      // Re-derive the emittable set from jey3dayo/pr-insights-labeler@v2.0.0
+      // category, size, risk, and violation defaults whenever the pin changes.
       const applicable = [
         "auto/excessive-changes",
         "auto/large-files",

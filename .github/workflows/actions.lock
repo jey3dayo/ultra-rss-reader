@@ -31,7 +31,7 @@ workflows:
         - 'tauri-apps/tauri-action@v1.0.0'
     '.github/workflows/pr-insights-labeler.yml':
         - 'actions/checkout@v7.0.1'
-        - 'jey3dayo/pr-insights-labeler@v1.15.4'
+        - 'jey3dayo/pr-insights-labeler@v2.0.0'
     '.github/workflows/release-start.yml':
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.5.0'
@@ -86,9 +86,9 @@ dependencies:
         commit: 'sha1-7e2b3c3d1450331892809a84e22e30e3f52c1e92'
         owner_id: 216188
         repo_id: 738284564
-    'jey3dayo/pr-insights-labeler@v1.15.4':
-        ref: 'v1.15.4'
-        commit: 'sha1-2f0c18bd6feea5cc51d9c2b889200e1e50cf73aa'
+    'jey3dayo/pr-insights-labeler@v2.0.0':
+        ref: 'v2.0.0'
+        commit: 'sha1-4f17e98ded4f9fbfa04cffb2c871cc2ad4c6504d'
         owner_id: 16203828
         repo_id: 1076550331
     'microsoft/setup-winappcli@v0.3':
