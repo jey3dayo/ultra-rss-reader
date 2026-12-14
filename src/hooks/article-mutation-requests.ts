@@ -84,7 +84,7 @@ export function settleArticleMutationRequest<TVariables>(
   articleId: string,
   requestToken: ArticleMutationRequestToken,
   status: "success" | "failure",
-): TVariables | null {
+): { variables: TVariables; isConcurrent: boolean } | null {
   const state = statesByArticleId.get(articleId);
   const settledRequest = state?.requests.find((request) => request.token === requestToken);
   if (!state || !settledRequest || settledRequest.status !== "pending") {
@@ -117,7 +117,7 @@ export function settleArticleMutationRequest<TVariables>(
     statesByArticleId.delete(articleId);
   }
 
-  return variablesToApply;
+  return variablesToApply === null ? null : { variables: variablesToApply, isConcurrent: state.requests.length > 1 };
 }
 
 export function normalizeManualArticleQueryId(value: string | null): string | null {

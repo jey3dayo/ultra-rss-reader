@@ -11,6 +11,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { ArticleDto } from "@/api/schemas/article";
 import { shouldKeepArticleInListQuery } from "@/lib/articles/article-read-projection";
 import { ARTICLE_CACHE_QUERY_ROOTS, getReaderArticleQueryMode, queryKeys } from "@/lib/query/query-invalidation";
+import { getArticleDetailQueryId } from "@/lib/query/query-keys";
 
 type CachedArticleInsertOptions = {
   insertIfMissing: boolean;
@@ -28,29 +29,41 @@ function patchCachedArticleState(
   articleId: string,
   resolveNextArticle: (article: ArticleDto) => ArticleDto,
 ) {
+  const detailKey = queryKeys.articles.byId(articleId);
+  const detail = qc.getQueryState<unknown>(detailKey);
+  const currentDetail = detail?.data;
+  const hasDetail = isArticleDto(currentDetail) && currentDetail.id === articleId;
+  const hasCurrentDetail =
+    hasDetail && detail?.status === "success" && detail.fetchStatus === "idle" && !detail.isInvalidated;
+  if (hasDetail) {
+    qc.setQueryData(detailKey, resolveNextArticle(currentDetail));
+  } else if (detail && detail.fetchStatus !== "idle") {
+    void qc.cancelQueries({ queryKey: detailKey, exact: true });
+  }
+
   const cachedArticle = findCachedArticle(qc, articleId);
   if (cachedArticle === null) {
-    return;
+    return hasCurrentDetail;
   }
 
   const nextArticle = resolveNextArticle(cachedArticle);
   const accountIds = resolveAccountIdsForArticle(qc, cachedArticle);
 
-  qc.setQueryData(queryKeys.articles.byId(articleId), nextArticle);
   patchArticleListQueries(qc, nextArticle, { insertIfMissing: false });
 
   if (accountIds.length > 0) {
     for (const accountId of accountIds) {
       patchKnownAccountArticleCaches(qc, accountId, nextArticle);
     }
-    return;
+  } else {
+    patchUnknownAccountArticleCaches(qc, nextArticle);
   }
 
-  patchUnknownAccountArticleCaches(qc, nextArticle);
+  return hasCurrentDetail;
 }
 
 export function patchCachedArticleReadState(qc: QueryClient, articleId: string, read: boolean) {
-  patchCachedArticleState(qc, articleId, (cachedArticle) => ({ ...cachedArticle, is_read: read }));
+  return patchCachedArticleState(qc, articleId, (cachedArticle) => ({ ...cachedArticle, is_read: read }));
 }
 
 function isArticleDto(candidate: unknown): candidate is ArticleDto {
@@ -412,7 +425,10 @@ function patchArticleListQueries(qc: QueryClient, nextArticle: ArticleDto, optio
     queryKeys.search.root,
     queryKeys.recentArticles.root,
   ] as const) {
-    for (const [queryKey] of qc.getQueriesData<unknown>({ queryKey: queryRoot })) {
+    for (const [queryKey] of qc.getQueriesData<unknown>({
+      queryKey: queryRoot,
+      predicate: ({ queryKey }) => getArticleDetailQueryId(queryKey) === undefined,
+    })) {
       qc.setQueryData(queryKey, (current: unknown) =>
         updateCachedArticleArray(current, nextArticle, {
           insertIfMissing: options.insertIfMissing,
@@ -424,7 +440,7 @@ function patchArticleListQueries(qc: QueryClient, nextArticle: ArticleDto, optio
 }
 
 export function patchCachedArticleStarState(qc: QueryClient, articleId: string, starred: boolean) {
-  patchCachedArticleState(qc, articleId, (cachedArticle) => ({ ...cachedArticle, is_starred: starred }));
+  return patchCachedArticleState(qc, articleId, (cachedArticle) => ({ ...cachedArticle, is_starred: starred }));
 }
 
 // Single-pass bulk variant of patchCachedArticleReadState: bulk mark-read never
