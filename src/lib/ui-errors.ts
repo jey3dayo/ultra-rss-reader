@@ -77,6 +77,9 @@ export function classifyQueryTransientFailureUx(error: AppError): QueryTransient
   if (error.type === "Diagnostics") {
     return "diagnostics";
   }
+  if (error.kind !== undefined) {
+    return error.kind === "database_locked" ? "manual-retry" : "none";
+  }
   if (TRANSIENT_USER_VISIBLE_PATTERNS.some((pattern) => pattern.test(error.message))) {
     return "manual-retry";
   }
@@ -89,6 +92,15 @@ export function classifyAppRecoveryCategory(error: AppError): AppRecoveryCategor
   }
   if (error.type === "Retryable") {
     return "network";
+  }
+  if (error.kind === "database_permission_denied") {
+    return "permission";
+  }
+  if (error.kind === "database_corrupt") {
+    return "storage";
+  }
+  if (error.kind !== undefined) {
+    return "unknown";
   }
 
   const normalized = error.message.toLowerCase();
