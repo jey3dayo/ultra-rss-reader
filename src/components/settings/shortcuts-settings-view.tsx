@@ -4,7 +4,11 @@ import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, use
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_LIST_ROW_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { Kbd } from "@/design-system";
 import { bindWindowEvents, createKeyboardEventListener } from "@/lib/window/window-events";
 
@@ -95,7 +99,7 @@ export function ShortcutKeyButton({
         "min-h-8 min-w-10 rounded-md border px-2.5 py-1 text-center font-mono text-(length:--font-size-xs) leading-none font-medium tracking-[0.02em] transition-colors duration-150 ease-standard motion-reduce:transition-none",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
         recording
-          ? "animate-pulse motion-reduce:animate-none border-ring bg-ring/14 text-foreground"
+          ? "border-ring bg-ring/14 text-foreground"
           : conflict
             ? "border-state-danger-border bg-state-danger-surface text-state-danger-foreground"
             : cn(
@@ -183,7 +187,7 @@ export function ShortcutsSettingsView({
       key={category.id}
       heading={category.heading}
       surface="flat"
-      className="px-3 py-2.5 sm:px-4 sm:py-3"
+      className={SETTINGS_SECTION_PADDING_CLASS}
       headingClassName="mb-2"
       contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
     >

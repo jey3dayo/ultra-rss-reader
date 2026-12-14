@@ -4,7 +4,10 @@ import type { SettingsPageControl, SettingsPageViewProps } from "@/components/se
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
   LabeledActionInputRow,
@@ -172,7 +175,7 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
       className={cn(
         section.motionPhase && MOTION_CONTENT_SWAP_CLASS_NAME,
         sectionSurface === "flat" &&
-          (section.density === "compact" ? "px-3 py-2 sm:px-3 sm:py-2" : "px-3 py-2.5 sm:px-4 sm:py-3"),
+          (section.density === "compact" ? "px-3 py-2 sm:px-3 sm:py-2" : SETTINGS_SECTION_PADDING_CLASS),
         !usesSectionGrid && index !== sections.length - 1 && "mb-4 sm:mb-5",
       )}
       headingClassName={cn(
