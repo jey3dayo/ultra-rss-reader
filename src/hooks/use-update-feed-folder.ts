@@ -74,7 +74,7 @@ export function useUpdateFeedFolder({ notifyOnError = true }: UseUpdateFeedFolde
       }
       if (notifyOnError) {
         showToast({
-          message: t("failed_to_update_folder", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+          message: t("failed_to_update_folder", { message: localizeUserVisibleAppErrorMessage(error) }),
           severity: "error",
         });
       }

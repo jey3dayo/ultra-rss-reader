@@ -169,10 +169,9 @@ export function useFeedEditDialogController({
           reportError: reportSaveError,
           createFolderErrorMessage: (error) =>
             t("failed_to_create_folder", { message: localizeUserVisibleAppErrorMessage(error.message) }),
-          renameErrorMessage: (error) =>
-            t("failed_to_rename", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+          renameErrorMessage: (error) => t("failed_to_rename", { message: localizeUserVisibleAppErrorMessage(error) }),
           updateUrlErrorMessage: (error) =>
-            t("failed_to_update_feed_url", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+            t("failed_to_update_feed_url", { message: localizeUserVisibleAppErrorMessage(error) }),
           updateFeedFolder: ({ feedId, folderId }) =>
             updateFeedFolderMutation
               .mutateAsync(
@@ -180,7 +179,7 @@ export function useFeedEditDialogController({
                 {
                   onError: (error) =>
                     reportSaveError(
-                      t("failed_to_update_folder", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+                      t("failed_to_update_folder", { message: localizeUserVisibleAppErrorMessage(error) }),
                     ),
                 },
               )

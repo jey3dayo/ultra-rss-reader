@@ -273,11 +273,14 @@ describe("useDeleteFeed", () => {
     expect(showToastMock).toHaveBeenCalledWith("Unsubscribed from Tech Blog");
   });
 
-  it("localizes a backend database-maintenance-busy failure in the unsubscribe toast", async () => {
+  it.each([
+    { message: "Database maintenance is unavailable while syncing. Try again after sync completes." },
+    { kind: "database_maintenance_busy" as const, message: "Sync in progress" },
+  ])("localizes a backend database-maintenance-busy failure in the unsubscribe toast: $message", async (error) => {
     vi.spyOn(tauriCommands, "deleteFeed").mockResolvedValue(
       Result.fail({
         type: "UserVisible",
-        message: "Database maintenance is unavailable while syncing. Try again after sync completes.",
+        ...error,
       }),
     );
 

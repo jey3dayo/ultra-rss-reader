@@ -262,7 +262,7 @@ export function useAddFeedDialogActions({
               if (isLatestSubmit()) {
                 showToast({
                   message: t("feed_added_folder_failed", {
-                    message: localizeUserVisibleAppErrorMessage(error.message),
+                    message: localizeUserVisibleAppErrorMessage(error),
                   }),
                   severity: "warning",
                 });

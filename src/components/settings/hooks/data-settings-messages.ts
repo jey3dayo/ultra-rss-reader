@@ -26,5 +26,5 @@ export function getErrorMessage(error: unknown): string {
 }
 
 export function getUserFacingAppErrorMessage(error: AppError): string {
-  return localizeUserVisibleAppErrorMessage(error.message);
+  return localizeUserVisibleAppErrorMessage(error);
 }

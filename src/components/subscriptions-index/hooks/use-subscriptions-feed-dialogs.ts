@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
 import { getErrorMessage } from "@/lib/ui/errors";
@@ -70,7 +71,9 @@ export function useSubscriptionsFeedDialogs({
       });
     } catch (error) {
       setUnsubscribeFailureMessage(
-        t("failed_to_unsubscribe", { message: localizeUserVisibleAppErrorMessage(getErrorMessage(error)) }),
+        t("failed_to_unsubscribe", {
+          message: localizeUserVisibleAppErrorMessage(parseAppErrorOrNull(error) ?? getErrorMessage(error)),
+        }),
       );
     } finally {
       deletePendingRef.current = false;
