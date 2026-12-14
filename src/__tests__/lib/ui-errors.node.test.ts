@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import i18n from "@/lib/i18n";
 import { getErrorMessage, projectUiErrorToast } from "@/lib/ui/errors";
 import {
@@ -63,6 +64,30 @@ describe("ui error projection", () => {
         message: "Feed not found",
       }),
     ).toBe("none");
+  });
+
+  it.each([
+    ["database_locked", "manual-retry", "unknown"],
+    ["database_permission_denied", "none", "permission"],
+    ["database_corrupt", "none", "storage"],
+    ["database_disk_full", "none", "unknown"],
+  ] as const)("prioritizes %s over localized or conflicting messages", (kind, retry, recovery) => {
+    for (const message of ["処理に失敗しました", "Database is locked: network timeout"]) {
+      const error = { type: "UserVisible", kind, message } as const;
+      expect(classifyQueryTransientFailureUx(error)).toBe(retry);
+      expect(classifyAppRecoveryCategory(error)).toBe(recovery);
+    }
+  });
+
+  it("uses legacy message rules when the IPC schema receives an unknown kind", () => {
+    const error = parseAppErrorOrNull({
+      type: "UserVisible",
+      kind: "database_future",
+      message: "Database is busy: permission denied",
+    });
+    expect.assert(error);
+    expect(classifyQueryTransientFailureUx(error)).toBe("manual-retry");
+    expect(classifyAppRecoveryCategory(error)).toBe("permission");
   });
 
   it("classifies runtime action errors shared by clipboard and article actions", () => {
