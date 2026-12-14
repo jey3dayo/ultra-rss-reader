@@ -8,8 +8,8 @@ pub use import::{__cmd__import_opml, __tauri_command_name_import_opml, import_op
 
 #[cfg(test)]
 pub(crate) use export::{
-    build_export_opml_feeds, ensure_opml_extension, export_opml_to_file_in_db,
-    opml_export_temp_path, opml_generate_log_error_for_test, validate_opml_export_path,
+    ensure_opml_extension, export_opml_to_file_in_db, opml_export_temp_path,
+    validate_opml_export_path,
 };
 
 #[cfg(test)]
@@ -28,6 +28,10 @@ pub(crate) use crate::domain::types::{AccountId, FeedId, FolderId};
 #[cfg(test)]
 pub(crate) use crate::infra::opml::{self, OpmlFeed};
 
+#[cfg(test)]
+pub(crate) use crate::service::opml::export::{
+    build_export_opml_feeds, opml_generate_log_error_for_test,
+};
 #[cfg(test)]
 pub(crate) use crate::service::opml::{
     parse_import_opml, OPML_IMPORT_CONTENT_MAX_BYTES, OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE,
