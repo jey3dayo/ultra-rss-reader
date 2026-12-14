@@ -7,5 +7,6 @@ export type SettingsCategory =
   | "actions"
   | "data"
   | "debug"
+  | "info"
   | "tags"
   | "accounts";
