@@ -300,6 +300,17 @@ impl DbManager {
     }
 
     fn reconcile_articles_fts_contract(&self) -> DomainResult<bool> {
+        const UPDATE_TRIGGER: &str = "CREATE TRIGGER articles_au
+            AFTER UPDATE OF title, content_text, rowid, _rowid_, oid ON articles
+            WHEN NEW.rowid IS NOT OLD.rowid OR NEW.title IS NOT OLD.title
+                OR NEW.content_text IS NOT OLD.content_text
+            BEGIN
+                INSERT INTO articles_fts(articles_fts, rowid, title, content_sanitized)
+                    VALUES ('delete', OLD.rowid, OLD.title, OLD.content_text);
+                INSERT INTO articles_fts(rowid, title, content_sanitized)
+                    VALUES (NEW.rowid, NEW.title, NEW.content_text);
+            END";
+
         let has_articles_fts: bool = self.writer.query_row(
             "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'articles_fts')",
             [],
@@ -318,46 +329,113 @@ impl DbManager {
             return Ok(false);
         }
 
-        let trigger_contract_ok: bool = self.writer.query_row(
-            "SELECT COUNT(*) = ?1
+        let (index_current, update_current): (bool, bool) = self.writer.query_row(
+            "SELECT COUNT(*) = ?1, COUNT(*) FILTER (WHERE name = 'articles_au' AND sql = ?3) = 1
              FROM sqlite_master
              WHERE type = 'trigger'
                AND name IN ('articles_ai', 'articles_ad', 'articles_au')
                AND sql LIKE '%' || ?2 || '%'",
-            rusqlite::params![ARTICLES_FTS_TRIGGER_COUNT, ARTICLES_FTS_TRIGGER_SQL_MARKER],
-            |row| row.get(0),
+            rusqlite::params![
+                ARTICLES_FTS_TRIGGER_COUNT,
+                ARTICLES_FTS_TRIGGER_SQL_MARKER,
+                UPDATE_TRIGGER
+            ],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
 
-        if trigger_contract_ok {
+        if index_current && update_current {
             return Ok(false);
         }
 
-        self.writer.execute_batch(
-            "DROP TRIGGER IF EXISTS articles_ai;
-             DROP TRIGGER IF EXISTS articles_ad;
-             DROP TRIGGER IF EXISTS articles_au;
+        let tx = self.writer.unchecked_transaction()?;
+        tx.execute_batch("DROP TRIGGER IF EXISTS articles_au")?;
+        tx.execute_batch(UPDATE_TRIGGER)?;
+        if !index_current {
+            tx.execute_batch(
+                "DROP TRIGGER IF EXISTS articles_ai;
+                 DROP TRIGGER IF EXISTS articles_ad;
 
-             CREATE TRIGGER articles_ai AFTER INSERT ON articles BEGIN
-               INSERT INTO articles_fts(rowid, title, content_sanitized)
-                 VALUES (new.rowid, new.title, new.content_text);
-             END;
+                 CREATE TRIGGER articles_ai AFTER INSERT ON articles BEGIN
+                   INSERT INTO articles_fts(rowid, title, content_sanitized)
+                     VALUES (new.rowid, new.title, new.content_text);
+                 END;
 
-             CREATE TRIGGER articles_ad AFTER DELETE ON articles BEGIN
-               INSERT INTO articles_fts(articles_fts, rowid, title, content_sanitized)
-                 VALUES ('delete', old.rowid, old.title, old.content_text);
-             END;
+                 CREATE TRIGGER articles_ad AFTER DELETE ON articles BEGIN
+                   INSERT INTO articles_fts(articles_fts, rowid, title, content_sanitized)
+                     VALUES ('delete', old.rowid, old.title, old.content_text);
+                 END;
 
+                 INSERT INTO articles_fts(articles_fts) VALUES ('delete-all');
+                 INSERT INTO articles_fts(rowid, title, content_sanitized)
+                   SELECT rowid, title, content_text FROM articles;",
+            )?;
+        }
+        tx.commit()?;
+        Ok(!index_current)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrades_legacy_fts_update_trigger_once_without_rebuilding_index() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = DbManager::new(&temp.path().join("fts.db")).unwrap();
+        let conn = db.writer();
+        conn.execute_batch(
+            "DROP TRIGGER articles_au;
              CREATE TRIGGER articles_au AFTER UPDATE OF title, content_text ON articles BEGIN
                INSERT INTO articles_fts(articles_fts, rowid, title, content_sanitized)
                  VALUES ('delete', old.rowid, old.title, old.content_text);
                INSERT INTO articles_fts(rowid, title, content_sanitized)
                  VALUES (new.rowid, new.title, new.content_text);
              END;
+             INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Account');
+             INSERT INTO feeds (id, account_id, title, url)
+               VALUES ('f', 'a', 'Feed', 'https://example.com/feed');
+             INSERT INTO articles (id, feed_id, title, content_text, published_at, fetched_at)
+               VALUES ('article', 'f', 'Title', 'Quantum', '2026-01-01', '2026-01-01');",
+        )
+        .unwrap();
 
-             INSERT INTO articles_fts(articles_fts) VALUES ('delete-all');
-             INSERT INTO articles_fts(rowid, title, content_sanitized)
-               SELECT rowid, title, content_text FROM articles;",
-        )?;
-        Ok(true)
+        let stored_trigger = || {
+            conn.query_row(
+                "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'articles_au'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .unwrap()
+        };
+        let hit_count = || {
+            conn.query_row(
+                "SELECT COUNT(*) FROM articles_fts WHERE articles_fts MATCH 'quantum'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap()
+        };
+        let schema_version = || {
+            conn.query_row("PRAGMA schema_version", [], |row| row.get::<_, i64>(0))
+                .unwrap()
+        };
+        let old_trigger = stored_trigger();
+        let changes_before = conn.total_changes();
+        assert_eq!(hit_count(), 1);
+
+        assert!(!db.reconcile_articles_fts_contract().unwrap());
+        let new_trigger = stored_trigger();
+        assert_ne!(new_trigger, old_trigger);
+        assert!(new_trigger.contains("WHEN NEW.rowid IS NOT OLD.rowid"));
+        assert_eq!(conn.total_changes(), changes_before);
+        assert_eq!(hit_count(), 1);
+
+        let version_after_upgrade = schema_version();
+        assert!(!db.reconcile_articles_fts_contract().unwrap());
+        assert_eq!(schema_version(), version_after_upgrade);
+        assert_eq!(stored_trigger(), new_trigger);
+        assert_eq!(conn.total_changes(), changes_before);
+        assert_eq!(hit_count(), 1);
     }
 }
