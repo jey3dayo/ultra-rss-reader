@@ -22,6 +22,7 @@ export const settingsCategoryByNavId: Record<SettingsNavItemId, SettingsCategory
   actions: "actions",
   data: "data",
   debug: "debug",
+  info: "info",
 };
 
 const settingsNavItemIds: readonly SettingsNavItemId[] = [
@@ -33,6 +34,8 @@ const settingsNavItemIds: readonly SettingsNavItemId[] = [
   "shortcuts",
   "actions",
   "data",
+  "debug",
+  "info",
 ];
 
 export function buildSettingsContentResetKey({
@@ -66,9 +69,7 @@ export function buildSettingsNavItemModels({
   settingsAccountId: string | null;
   settingsAddAccount: boolean;
 }): SettingsNavItemModel[] {
-  const itemIds = [...settingsNavItemIds, "debug" as const];
-
-  return itemIds.map((id) => ({
+  return settingsNavItemIds.map((id) => ({
     id,
     label: t(`nav.${id}`),
     isActive: settingsCategory === settingsCategoryByNavId[id] && !settingsAccountId && !settingsAddAccount,

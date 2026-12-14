@@ -15,7 +15,6 @@ import { type KnownPreferenceKey, preferenceSchemas } from "@/schemas/preference
 setupBrowserTestDom();
 
 const t = i18n.getFixedT("en", "settings");
-const commonT = i18n.getFixedT("en", "common");
 
 function expectPreferenceWriteMatchesSchema(key: string, value: string) {
   const schema = preferenceSchemas[key as keyof typeof preferenceSchemas];
@@ -71,12 +70,8 @@ describe("settings preference option schema parity", () => {
     const setPref = vi.fn();
     const props = useGeneralSettingsViewProps({
       t,
-      commonT,
       prefs: {},
       setPref,
-      manualUpdateCheckAvailable: undefined,
-      onCheckForUpdates: vi.fn(),
-      onOpenReleaseNotes: vi.fn(),
     });
 
     assertSettingsPreferenceSchemaParity(props, setPref);

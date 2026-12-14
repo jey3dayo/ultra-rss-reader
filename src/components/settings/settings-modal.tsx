@@ -24,6 +24,7 @@ import {
   useSettingsDirtyStateRegistrySnapshot,
 } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { useSettingsModalViewProps } from "@/components/settings/hooks/use-settings-modal-view-props";
+import { InfoSettings } from "@/components/settings/info-settings";
 import { MuteSettings } from "@/components/settings/mute-settings";
 import { PreferenceSaveFailureBanner } from "@/components/settings/preference-save-failure-banner";
 import { ReadingSettings } from "@/components/settings/reading-settings";
@@ -163,6 +164,8 @@ function SettingsContent({
       );
     case "debug":
       return <DebugSettings />;
+    case "info":
+      return <InfoSettings />;
     default:
       return <GeneralSettings />;
   }

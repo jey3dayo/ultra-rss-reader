@@ -25,7 +25,8 @@
     "shortcuts": "ショートカット",
     "actions": "アクションと共有",
     "data": "データ",
-    "debug": "開発"
+    "debug": "開発",
+    "info": "情報"
   },
   "general": {
     "heading": "一般",

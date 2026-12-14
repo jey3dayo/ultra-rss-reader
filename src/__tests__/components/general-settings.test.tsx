@@ -5,6 +5,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GeneralSettings } from "@/components/settings/general-settings";
+import { InfoSettings } from "@/components/settings/info-settings";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/design-system";
 import { executeAction } from "@/lib/actions";
@@ -14,7 +15,7 @@ import { useReleaseNotesStore } from "@/stores/release-notes-store";
 import { useUiStore } from "@/stores/ui-store";
 import { version as appVersion } from "../../../package.json";
 
-describe("GeneralSettings", () => {
+describe("GeneralSettings and InfoSettings", () => {
   beforeEach(() => {
     setupTauriMocks();
     usePreferencesStore.setState({ prefs: {}, loaded: true });
@@ -29,7 +30,7 @@ describe("GeneralSettings", () => {
       platform: { ...state.platform, manual_update_check_available: available },
     }));
 
-    render(<GeneralSettings />, { wrapper: createWrapper() });
+    render(<InfoSettings />, { wrapper: createWrapper() });
 
     expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
   });
@@ -43,7 +44,7 @@ describe("GeneralSettings", () => {
       platform: { ...state.platform, manual_update_check_available: true },
     }));
 
-    render(<GeneralSettings />, { wrapper: createWrapper() });
+    render(<InfoSettings />, { wrapper: createWrapper() });
     expect(screen.getByText(appVersion)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check for updates" }));
 
@@ -66,7 +67,7 @@ describe("GeneralSettings", () => {
       }));
 
       const user = userEvent.setup();
-      render(<GeneralSettings />, { wrapper: createWrapper() });
+      render(<InfoSettings />, { wrapper: createWrapper() });
       const checkButton = screen.getByRole("button", { name: "Check for updates" });
       const toastSpy = vi.spyOn(useUiStore.getState(), "showToast");
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -111,7 +112,7 @@ describe("GeneralSettings", () => {
       <Dialog open onOpenChange={onSettingsOpenChange}>
         <DialogContent>
           <DialogTitle>Settings</DialogTitle>
-          <GeneralSettings />
+          <InfoSettings />
           <ReleaseNotesDialog />
         </DialogContent>
       </Dialog>,

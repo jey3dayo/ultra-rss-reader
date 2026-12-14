@@ -1218,6 +1218,15 @@ describe("SettingsModal", () => {
     });
   });
 
+  it("shows release notes in Information instead of General", async () => {
+    const user = userEvent.setup();
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    expect(screen.queryByRole("button", { name: "View release notes" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Information" }));
+    expect(await screen.findByRole("button", { name: "View release notes" })).toBeInTheDocument();
+  });
+
   it("shows the debug category in navigation outside development builds", async () => {
     const user = userEvent.setup();
     vi.stubEnv("DEV", false);
