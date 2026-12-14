@@ -4,7 +4,11 @@ import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, use
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_LIST_ROW_CLASS } from "@/components/settings/shared/settings-surface";
+import {
+  SETTINGS_CONTROL_SURFACE_CLASS,
+  SETTINGS_LIST_ROW_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
+} from "@/components/settings/shared/settings-surface";
 import { Kbd } from "@/design-system";
 import { bindWindowEvents, createKeyboardEventListener } from "@/lib/window/window-events";
 
@@ -183,7 +187,7 @@ export function ShortcutsSettingsView({
       key={category.id}
       heading={category.heading}
       surface="flat"
-      className="px-3 py-2.5 sm:px-4 sm:py-3"
+      className={SETTINGS_SECTION_PADDING_CLASS}
       headingClassName="mb-2"
       contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
     >

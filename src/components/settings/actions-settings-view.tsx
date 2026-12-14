@@ -4,6 +4,7 @@ import type {
 } from "@/components/settings/lib/actions-settings-view-model";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import { GradientSwitch, LabeledControlRow } from "@/design-system";
 
@@ -26,7 +27,7 @@ export function ActionsSettingsView({ title, heading, toggleLabel, services }: A
         heading={heading}
         headingAccessory={<span className="text-xs text-foreground-soft">{toggleLabel}</span>}
         surface="flat"
-        className="px-3 py-2.5 sm:px-4 sm:py-3"
+        className={SETTINGS_SECTION_PADDING_CLASS}
       >
         {services.map((service) => (
           <LabeledControlRow

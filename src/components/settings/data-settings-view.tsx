@@ -2,6 +2,7 @@ import { type ChangeEvent, type ReactNode, useRef } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { LabeledControlRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 import type { DatabaseSizeStatus, DataSettingsActionFailures } from "./hooks/use-data-settings-controller";
 
@@ -155,7 +156,7 @@ export function DataSettingsView({
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="data-settings-root">
       <div className="grid max-w-[760px] gap-3.5">
-        <SettingsSection heading={databaseHeading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+        <SettingsSection heading={databaseHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
           <LabeledControlRow label={databaseSizeLabel} className="py-2.5">
             <span
               className="text-sm text-foreground-soft"
@@ -210,7 +211,7 @@ export function DataSettingsView({
             />
           }
           surface="flat"
-          className="px-3 py-2.5 sm:px-4 sm:py-3"
+          className={SETTINGS_SECTION_PADDING_CLASS}
           contentClassName="[&>*:last-child:not([role=alert])]:pb-0"
         >
           <p className="mb-2 border-b border-[var(--settings-shell-divider-border)] pb-2 text-(length:--font-size-sm) leading-5 text-foreground">
@@ -240,7 +241,7 @@ export function DataSettingsView({
           <DataSettingsErrorAlert message={actionFailures?.backup} />
         </SettingsSection>
 
-        <SettingsSection heading={settingsProfileHeading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+        <SettingsSection heading={settingsProfileHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
           <LabeledControlRow
             label={settingsProfileExportLabel}
             description={settingsProfilePrivacyWarning}
@@ -291,7 +292,7 @@ export function DataSettingsView({
           <DataSettingsErrorAlert message={actionFailures?.importProfile} />
         </SettingsSection>
 
-        <SettingsSection heading={logsHeading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+        <SettingsSection heading={logsHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
           <LabeledControlRow
             label={openLogDirLabel}
             description={openLogDirDescription}

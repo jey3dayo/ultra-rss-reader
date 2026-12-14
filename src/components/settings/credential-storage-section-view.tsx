@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
 import { LabeledSelectRow, SurfaceCard } from "@/design-system";
 import type { OptionWithLabel } from "@/lib/ui/options";
@@ -39,7 +40,7 @@ export function CredentialStorageSectionView({
 }: CredentialStorageSectionViewProps) {
   if (loadErrorMessage) {
     return (
-      <SettingsSection heading={heading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+      <SettingsSection heading={heading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
         <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
           <p className="text-sm leading-[1.5]">{loadErrorMessage}</p>
         </SurfaceCard>
@@ -57,7 +58,7 @@ export function CredentialStorageSectionView({
   ];
 
   return (
-    <SettingsSection heading={heading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+    <SettingsSection heading={heading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
       <LabeledSelectRow
         label={label}
         name="credential_storage"

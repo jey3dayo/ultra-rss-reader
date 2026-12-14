@@ -7,7 +7,9 @@ import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
   SETTINGS_DIVIDER_CLASS,
+  SETTINGS_EDITOR_GRID_CLASS,
   SETTINGS_LIST_ROW_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { Input, SurfaceCard, TagColorPicker } from "@/design-system";
 import type { TagViewItem } from "@/lib/tags.types";
@@ -82,12 +84,12 @@ export function TagsSettingsView({
 
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="tags-settings-root">
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-start">
+      <div className={SETTINGS_EDITOR_GRID_CLASS}>
         <form onSubmit={handleCreateSubmit}>
           <SettingsSection
             heading={addHeading}
             surface="flat"
-            className="px-3 py-2.5 sm:px-4 sm:py-3"
+            className={SETTINGS_SECTION_PADDING_CLASS}
             headingClassName="mb-2"
             contentClassName="space-y-3"
           >
@@ -139,7 +141,7 @@ export function TagsSettingsView({
         <SettingsSection
           heading={savedHeading}
           surface="flat"
-          className="px-3 py-2.5 sm:px-4 sm:py-3"
+          className={SETTINGS_SECTION_PADDING_CLASS}
           headingClassName="mb-2"
           contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
         >

@@ -9,7 +9,9 @@ import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
   SETTINGS_DIVIDER_CLASS,
+  SETTINGS_EDITOR_GRID_CLASS,
   SETTINGS_LIST_ROW_CLASS,
+  SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import {
@@ -151,9 +153,14 @@ export function MuteSettingsView({
   return (
     <>
       <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="mute-settings-root">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-start">
+        <div className={SETTINGS_EDITOR_GRID_CLASS}>
           <div className="grid gap-4">
-            <SettingsSection heading={addHeading} note={intro} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+            <SettingsSection
+              heading={addHeading}
+              note={intro}
+              surface="flat"
+              className={SETTINGS_SECTION_PADDING_CLASS}
+            >
               <form data-testid="mute-settings-add-row" onSubmit={handleAddSubmit} className="space-y-2.5">
                 <LabeledControlRow
                   label={keywordLabel}
@@ -204,7 +211,7 @@ export function MuteSettingsView({
               </form>
             </SettingsSection>
 
-            <SettingsSection heading={autoMarkReadHeading} surface="flat" className="px-3 py-2.5 sm:px-4 sm:py-3">
+            <SettingsSection heading={autoMarkReadHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
               <LabeledControlRow
                 label={autoMarkReadLabel}
                 description={autoMarkReadSummary}
@@ -230,7 +237,7 @@ export function MuteSettingsView({
           <SettingsSection
             heading={savedHeading}
             surface="flat"
-            className="px-3 py-2.5 sm:px-4 sm:py-3"
+            className={SETTINGS_SECTION_PADDING_CLASS}
             headingClassName="mb-2"
             contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
           >
