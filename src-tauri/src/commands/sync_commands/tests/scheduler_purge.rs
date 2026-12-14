@@ -493,7 +493,7 @@ async fn startup_finish_step_runs_while_the_syncing_guard_is_held() {
             syncing: &syncing,
             store_read_used: &AtomicBool::new(false),
         },
-        None,
+        |_| None,
         Vec::new(),
         Vec::new(),
         Vec::new(),

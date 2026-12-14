@@ -180,13 +180,13 @@ describe("sync log redaction contract", () => {
     // These modules log sync phases and reconcile warnings; if a root ever
     // drops to zero the corresponding scan is vacuous.
     expect(countProductionTracingMacros(FRESHRSS_SYNC_ROOT)).toBeGreaterThan(5);
-    let manualSyncMacros = 0;
-    for (const file of MANUAL_SYNC_SOURCES) {
+    let serviceSyncMacros = 0;
+    for (const file of [...MANUAL_SYNC_SOURCES, STARTUP_SYNC_SOURCE]) {
       const count = extractMacroBodies(readFileSync(file, "utf8")).length;
       expect(count).toBeGreaterThan(0);
-      manualSyncMacros += count;
+      serviceSyncMacros += count;
     }
-    expect(countProductionTracingMacros(SYNC_COMMANDS_ROOT) + manualSyncMacros).toBeGreaterThan(5);
+    expect(countProductionTracingMacros(SYNC_COMMANDS_ROOT) + serviceSyncMacros).toBeGreaterThan(5);
     expect(extractMacroBodies(readSchedulerModuleSource()).length).toBeGreaterThan(5);
   });
 });
