@@ -3,7 +3,7 @@ import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAction } from "@/lib/actions";
 import i18n from "@/lib/i18n";
-import { RESPONSE_VALIDATION_MESSAGE } from "@/lib/ui-errors";
+import { createSchemaParseAppError, RESPONSE_VALIDATION_MESSAGE } from "@/lib/ui-errors";
 import { useUiStore } from "@/stores/ui-store";
 
 const { isWindowFullscreenMock, setWindowFullscreenMock } = vi.hoisted(() => ({
@@ -60,6 +60,16 @@ describe("global action boundary error locale", () => {
         severity: "error",
         persistent: true,
       });
+    });
+  });
+
+  it("localizes a global action from the validation identifier", async () => {
+    isWindowFullscreenMock.mockRejectedValueOnce(createSchemaParseAppError("args", "denied", "unsupported_http_url"));
+
+    executeAction("toggle-fullscreen");
+
+    await vi.waitFor(() => {
+      expect(useUiStore.getState().toastMessage?.message).toBe("http:// または https:// の URL のみ使用できます");
     });
   });
 

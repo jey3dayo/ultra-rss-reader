@@ -23,7 +23,7 @@ import {
 } from "@/lib/sync/sync-result-feedback";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { resolveUiLanguage } from "@/lib/ui/ui-language";
-import { classifyRuntimeActionErrorCategory, type RuntimeActionErrorCategory } from "@/lib/ui-errors";
+import { toRuntimeActionError } from "@/lib/ui-errors";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -40,12 +40,6 @@ export { openReleaseNotes } from "@/stores/release-notes-store";
 export { buildManualSyncFailureToast, createSyncFeedbackToastActions } from "./actions-sync-feedback";
 export { flushPendingBrowserCloseAction } from "./browser-close-action-buffer";
 export { createFetchErrorsToastAction } from "./fetch-errors-navigation";
-
-type GlobalActionRuntimeError = {
-  type: "UserVisible";
-  message: string;
-  category: RuntimeActionErrorCategory;
-};
 
 /** Emit a keyboard-style DOM event that existing components already listen for. */
 function emitEvent(name: string): void {
@@ -67,29 +61,19 @@ function logGlobalActionFailure(action: AppAction, category: GlobalActionDiagnos
   logRuntimeDiagnostic(actionDiagnosticPolicyByCategory[category], `[actions:${category}] ${action} failed.`, error);
 }
 
-function toGlobalActionRuntimeError(error: unknown): GlobalActionRuntimeError {
-  const message = error instanceof Error ? error.message : String(error);
-  const category = classifyRuntimeActionErrorCategory(message);
-  return {
-    type: "UserVisible",
-    message,
-    category,
-  };
-}
-
 function runGlobalActionBoundary(
   action: AppAction,
   category: GlobalActionDiagnosticCategory,
   operation: () => Promise<void>,
 ): void {
   void Promise.resolve(operation()).catch((error: unknown) => {
-    const actionError = toGlobalActionRuntimeError(error);
+    const actionError = toRuntimeActionError(error);
     logGlobalActionFailure(action, category, actionError);
     useUiStore.getState().showToast(
       category === "sync"
-        ? buildManualSyncFailureToast(actionError.message)
+        ? buildManualSyncFailureToast(actionError)
         : {
-            message: localizeUserVisibleAppErrorMessage(actionError.message),
+            message: localizeUserVisibleAppErrorMessage(actionError),
             severity: "error",
             persistent: true,
           },
@@ -292,7 +276,7 @@ function runSyncAllAction(action: AppAction, store: UiStoreState): void {
       },
       onError: (e) => {
         logGlobalActionFailure(action, "sync", e);
-        store.showToast(buildManualSyncFailureToast(e.message));
+        store.showToast(buildManualSyncFailureToast(e));
       },
     }),
   );

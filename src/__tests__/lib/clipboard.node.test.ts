@@ -315,6 +315,20 @@ describe("clipboard", () => {
     expect(copyToClipboardMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    new DOMException("操作できません", "NotAllowedError"),
+    new DOMException("Clipboard unavailable", "SecurityError"),
+    { name: "NotAllowedError", message: "Invalid text" },
+    { category: "permission_denied", name: "NotSupportedError", message: "Invalid URL" },
+  ])("uses the browser failure identity before the clipboard message (%j)", async (error) => {
+    setTauriRuntimeMissing();
+    setFrontendClipboard(vi.fn().mockRejectedValue(error));
+
+    const result = await copyTextToClipboard("copy me");
+
+    expect(Result.unwrapError(result)).toMatchObject({ message: error.message, category: "permission_denied" });
+  });
+
   it("classifies frontend clipboard permission failures", async () => {
     setTauriRuntimeMissing();
     const writeText = vi.fn().mockRejectedValue(new DOMException("Write permission denied", "NotAllowedError"));

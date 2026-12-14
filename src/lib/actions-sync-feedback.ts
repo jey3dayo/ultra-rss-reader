@@ -35,10 +35,13 @@ export function createSyncFeedbackToastActions(
   return actions;
 }
 
-export function buildManualSyncFailureToast(message: string, accountId?: string | null): ToastData {
+export function buildManualSyncFailureToast(
+  error: Parameters<typeof localizeUserVisibleAppErrorMessage>[0],
+  accountId?: string | null,
+): ToastData {
   return {
     message: i18n.t("sidebar:sync_failed_with_message", {
-      message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(message)),
+      message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(error)),
     }),
     severity: "error",
     persistent: true,

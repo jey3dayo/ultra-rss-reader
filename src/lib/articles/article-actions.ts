@@ -5,6 +5,7 @@ import {
   ARTICLE_URL_CREDENTIALS_MESSAGE,
   classifyRuntimeActionErrorCategory,
   type RuntimeActionErrorCategory,
+  toRuntimeActionError,
   UNSUPPORTED_HTTP_URL_MESSAGE,
 } from "@/lib/ui-errors";
 
@@ -14,36 +15,11 @@ export type ArticleActionError = AppError & {
   category: ArticleActionErrorCategory;
 };
 
-function isArticleActionErrorCategory(value: unknown): value is ArticleActionErrorCategory {
-  return (
-    value === "runtime_unavailable" ||
-    value === "permission_denied" ||
-    value === "invalid_text" ||
-    value === "invalid_url" ||
-    value === "unknown"
-  );
-}
-
-function isCategorizedActionError(error: AppError): error is ArticleActionError {
-  return "category" in error && isArticleActionErrorCategory(error.category);
-}
-
-function isAppError(error: unknown): error is AppError {
-  if (!error || typeof error !== "object" || !("type" in error) || !("message" in error)) {
-    return false;
-  }
-
-  return (
-    typeof error.message === "string" &&
-    (error.type === "UserVisible" || error.type === "Retryable" || error.type === "Diagnostics")
-  );
-}
-
 function toInvalidArticleUrlError(message = UNSUPPORTED_HTTP_URL_MESSAGE): ArticleActionError {
   return {
     type: "UserVisible",
     message,
-    ...resolveArticleActionErrorMetadata(message, "invalid_url"),
+    category: "invalid_url",
   };
 }
 
@@ -65,39 +41,14 @@ export function normalizeArticleExternalBrowserUrl(url: string): Result.Result<s
   }
 }
 
-export function resolveArticleActionErrorCategory(message: string): ArticleActionErrorCategory {
-  return classifyRuntimeActionErrorCategory(message, { validationCategory: "invalid_text" });
-}
-
-function resolveArticleActionErrorMetadata(
-  message: string,
-  category = resolveArticleActionErrorCategory(message),
-): Pick<ArticleActionError, "category"> {
-  return { category };
+export function resolveArticleActionErrorCategory(error: unknown): ArticleActionErrorCategory {
+  return classifyRuntimeActionErrorCategory(error);
 }
 
 export function categorizeArticleActionError(error: AppError): ArticleActionError {
-  if (isCategorizedActionError(error)) {
-    return error;
-  }
-
-  const metadata = resolveArticleActionErrorMetadata(error.message);
-
-  return {
-    ...error,
-    ...metadata,
-  };
+  return toRuntimeActionError(error);
 }
 
 export function toArticleActionError(error: unknown): ArticleActionError {
-  if (isAppError(error)) {
-    return categorizeArticleActionError(error);
-  }
-
-  const message = error instanceof Error ? error.message : String(error);
-  return {
-    type: "UserVisible",
-    message,
-    ...resolveArticleActionErrorMetadata(message),
-  };
+  return toRuntimeActionError(error);
 }

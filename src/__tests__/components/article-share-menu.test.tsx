@@ -9,6 +9,7 @@ import { ArticleShareMenu } from "@/components/reader/article-share-menu";
 import { APP_EVENTS } from "@/constants/events";
 import { TooltipProvider } from "@/design-system";
 import i18n from "@/lib/i18n";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 
 const { addArticleToReadingListMock, copyArticleLinkMock, openExternalUrlMock, openInBrowserMock } = vi.hoisted(() => ({
   addArticleToReadingListMock: vi.fn(),
@@ -309,6 +310,25 @@ describe("ArticleShareMenu", () => {
         category: "runtime_unavailable",
       }),
     );
+  });
+
+  it("keeps URL validation metadata for both copy diagnostics and the toast", async () => {
+    await i18n.changeLanguage("ja");
+    const user = userEvent.setup();
+    const showToast = vi.fn();
+    copyArticleLinkMock.mockRejectedValueOnce(createSchemaParseAppError("args", "denied", "unsupported_http_url"));
+    renderShareMenu({ showToast });
+
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Copy link" }));
+
+    await waitFor(() => {
+      expect(showToast).toHaveBeenCalledWith({
+        message: "http:// または https:// の URL のみ使用できます",
+        severity: "error",
+      });
+    });
+    expect(console.error).toHaveBeenCalledWith("Copy failed", expect.objectContaining({ category: "invalid_url" }));
   });
 
   it("handles rejected async copy menu actions with the shared menu policy", async () => {
