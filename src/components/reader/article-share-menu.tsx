@@ -45,7 +45,7 @@ function runArticleShareMenuAction(
       getToastMessage: (error: unknown) => {
         const actionError = toArticleActionError(error);
         console.error(errorLabel, actionError);
-        return localizeUserVisibleAppErrorMessage(actionError.message);
+        return localizeUserVisibleAppErrorMessage(actionError);
       },
     },
   );

@@ -13,6 +13,37 @@ import {
   validationKind,
 } from "@/lib/ui-errors";
 
+describe("runtime action error identity", () => {
+  it.each(["unsupported_http_url", "private_or_loopback_url", "embedded_credentials_url"] as const)(
+    "classifies %s before permission wording",
+    (kind) => {
+      const error = createSchemaParseAppError("args", "not allowed", kind);
+      expect(classifyRuntimeActionErrorCategory(error)).toBe("invalid_url");
+    },
+  );
+
+  it("preserves an explicit category even when other signals disagree", () => {
+    const error = { category: "unknown", name: "NotAllowedError", message: "invalid text" };
+    expect(classifyRuntimeActionErrorCategory(error)).toBe("unknown");
+  });
+
+  it("recognizes unavailable browser capabilities", () => {
+    expect(classifyRuntimeActionErrorCategory(new DOMException("denied", "NotSupportedError"))).toBe(
+      "runtime_unavailable",
+    );
+  });
+
+  it("falls back to the message for unrecognized metadata", () => {
+    const error = {
+      category: "future",
+      name: "FutureError",
+      [validationKind]: "future",
+      message: "plugin unavailable",
+    };
+    expect(classifyRuntimeActionErrorCategory(error)).toBe("runtime_unavailable");
+  });
+});
+
 describe("ui error projection", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");

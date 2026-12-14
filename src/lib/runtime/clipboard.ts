@@ -6,6 +6,7 @@ import {
   classifyRuntimeActionErrorCategory,
   INVALID_CLIPBOARD_TEXT_MESSAGE,
   type RuntimeActionErrorCategory,
+  toRuntimeActionError,
   UNSUPPORTED_HTTP_URL_MESSAGE,
 } from "@/lib/ui-errors";
 import { hasTauriRuntime } from "@/lib/window/window-chrome";
@@ -32,41 +33,8 @@ type CopyValueToClipboardCallbacks = {
   onError: (message: string, error: ClipboardCopyError) => void;
 };
 
-export function resolveClipboardErrorCategory(message: string): ClipboardErrorCategory {
-  return classifyRuntimeActionErrorCategory(message, { validationCategory: "invalid_text" });
-}
-
-function categorizeClipboardError(error: AppError): ClipboardCopyError {
-  return {
-    ...error,
-    category: resolveClipboardErrorCategory(error.message),
-  };
-}
-
-function toClipboardCopyError(error: unknown): ClipboardCopyError {
-  if (error instanceof Error) {
-    return {
-      type: "UserVisible",
-      message: error.message,
-      category: resolveClipboardErrorCategory(error.message),
-    };
-  }
-
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = String(error.message);
-    return {
-      type: "UserVisible",
-      message,
-      category: resolveClipboardErrorCategory(`${"name" in error ? String(error.name) : ""} ${message}`),
-    };
-  }
-
-  const message = String(error);
-  return {
-    type: "UserVisible",
-    message,
-    category: resolveClipboardErrorCategory(message),
-  };
+export function resolveClipboardErrorCategory(error: unknown): ClipboardErrorCategory {
+  return classifyRuntimeActionErrorCategory(error);
 }
 
 function invalidClipboardTextError(
@@ -109,7 +77,7 @@ async function copyTextWithFrontendClipboard(value: string): Result.ResultAsync<
     await navigator.clipboard.writeText(value);
     return Result.succeed(undefined);
   } catch (error) {
-    return Result.fail(toClipboardCopyError(error));
+    return Result.fail(toRuntimeActionError(error));
   }
 }
 
@@ -129,7 +97,7 @@ export async function copyTextToClipboard(
   const result = await copyToClipboard(value);
   return Result.isSuccess(result)
     ? Result.succeed(undefined)
-    : Result.fail(categorizeClipboardError(Result.unwrapError(result)));
+    : Result.fail(toRuntimeActionError(Result.unwrapError(result)));
 }
 
 export async function copyValueToClipboard(

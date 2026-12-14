@@ -163,15 +163,81 @@ export function getAppRecoveryActionsForCategory(category: AppRecoveryCategory):
   return APP_ERROR_RECOVERY_ACTIONS[category];
 }
 
+type RuntimeActionError = AppError & { category: RuntimeActionErrorCategory };
+
+function isRuntimeActionErrorCategory(value: unknown): value is RuntimeActionErrorCategory {
+  return (
+    value === "runtime_unavailable" ||
+    value === "permission_denied" ||
+    value === "invalid_text" ||
+    value === "invalid_url" ||
+    value === "unknown"
+  );
+}
+
+function isCategorizedActionError(error: AppError): error is RuntimeActionError {
+  return "category" in error && isRuntimeActionErrorCategory(error.category);
+}
+
+function isAppError(error: unknown): error is AppError {
+  if (!error || typeof error !== "object" || !("type" in error) || !("message" in error)) {
+    return false;
+  }
+
+  return (
+    typeof error.message === "string" &&
+    (error.type === "UserVisible" || error.type === "Retryable" || error.type === "Diagnostics")
+  );
+}
+
+function runtimeActionMessage(error: unknown): string {
+  return typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error);
+}
+
+export function toRuntimeActionError(error: unknown): RuntimeActionError {
+  if (isAppError(error)) {
+    if (isCategorizedActionError(error)) return error;
+    return { ...error, message: error.message, category: classifyRuntimeActionErrorCategory(error) };
+  }
+
+  return {
+    type: "UserVisible",
+    message: runtimeActionMessage(error),
+    category: classifyRuntimeActionErrorCategory(error),
+  };
+}
+
 function hasRuntimeActionErrorToken(message: string, token: string): boolean {
   return message.split(/[^a-z0-9]+/).includes(token);
 }
 
 export function classifyRuntimeActionErrorCategory(
-  message: string,
+  error: unknown,
   { validationCategory = "invalid_text" }: RuntimeActionErrorClassifierOptions = {},
 ): RuntimeActionErrorCategory {
-  const normalized = message.toLowerCase();
+  if (typeof error === "object" && error !== null) {
+    if ("category" in error && isRuntimeActionErrorCategory(error.category)) return error.category;
+    if (validationKind in error) {
+      switch (error[validationKind]) {
+        case "unsupported_http_url":
+        case "private_or_loopback_url":
+        case "embedded_credentials_url":
+          return "invalid_url";
+        case "response_validation":
+          return validationCategory;
+      }
+    }
+    if ("name" in error) {
+      switch (error.name) {
+        case "NotAllowedError":
+        case "SecurityError":
+          return "permission_denied";
+        case "NotSupportedError":
+          return "runtime_unavailable";
+      }
+    }
+  }
+  const normalized = runtimeActionMessage(error).toLowerCase();
 
   if (
     normalized.includes("permission") ||
