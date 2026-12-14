@@ -23,11 +23,13 @@ mod startup;
 pub(crate) use crate::service::sync::account_failure::SyncFailure;
 #[cfg(test)]
 pub(crate) use crate::service::sync::all_accounts::run_sync_for_accounts_with_progress;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 pub(super) use crate::service::sync::all_accounts::sync_account_with_lease_policy;
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use crate::service::sync::all_accounts::sync_account_with_mode;
 pub(crate) use crate::service::sync::all_accounts::{
     run_full_sync_with_progress, run_sync_for_accounts_guarded, run_sync_for_accounts_with_mode,
-    sync_account, sync_account_with_mode, StartupCredentialPolicy, SyncResult,
+    sync_account, StartupCredentialPolicy, SyncResult,
 };
 use crate::service::sync::freshrss::sync_freshrss_feed;
 #[cfg(test)]

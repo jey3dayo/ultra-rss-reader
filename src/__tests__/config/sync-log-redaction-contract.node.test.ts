@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Structural regression guard for docs/feed-content-privacy.md: release logs
@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 const SYNC_PROVIDERS_ROOT = join(process.cwd(), "src-tauri/src/commands/sync_providers");
 const SYNC_COMMANDS_ROOT = join(process.cwd(), "src-tauri/src/commands/sync_commands");
 const FRESHRSS_SYNC_ROOT = join(process.cwd(), "src-tauri/src/service/sync/freshrss");
+const MANUAL_SYNC_SOURCE = join(process.cwd(), "src-tauri/src/service/sync/manual.rs");
 const SYNC_LOG_ROOTS = [SYNC_PROVIDERS_ROOT, SYNC_COMMANDS_ROOT, FRESHRSS_SYNC_ROOT] as const;
 
 // Name-based tracing scans cannot follow arbitrary data flow. Keep the known
@@ -122,7 +123,10 @@ function countProductionTracingMacros(root: string): number {
 
 describe("sync log redaction contract", () => {
   it("keeps raw account names, feed URLs, titles, and remote ids out of tracing macros", () => {
-    const files = SYNC_LOG_ROOTS.flatMap((root) => collectRustFiles(root).map((file) => ({ file, root })));
+    const files = [
+      ...SYNC_LOG_ROOTS.flatMap((root) => collectRustFiles(root).map((file) => ({ file, root }))),
+      { file: MANUAL_SYNC_SOURCE, root: dirname(MANUAL_SYNC_SOURCE) },
+    ];
     expect(files.length).toBeGreaterThan(0);
 
     const offenders: string[] = [];
@@ -143,8 +147,10 @@ describe("sync log redaction contract", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps the known indirect account-name logging pattern out of sync commands", () => {
-    const source = readFileSync(join(SYNC_COMMANDS_ROOT, "manual.rs"), "utf8");
+  it("keeps the known indirect account-name logging pattern out of manual sync", () => {
+    const source = [join(SYNC_COMMANDS_ROOT, "manual.rs"), MANUAL_SYNC_SOURCE]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
     const offenders = SYNC_COMMANDS_KNOWN_INDIRECT_LOG_EXPRESSIONS.filter((expression) => source.includes(expression));
 
     expect(offenders).toEqual([]);
@@ -171,7 +177,9 @@ describe("sync log redaction contract", () => {
     // These modules log sync phases and reconcile warnings; if a root ever
     // drops to zero the corresponding scan is vacuous.
     expect(countProductionTracingMacros(FRESHRSS_SYNC_ROOT)).toBeGreaterThan(5);
-    expect(countProductionTracingMacros(SYNC_COMMANDS_ROOT)).toBeGreaterThan(5);
+    const manualSyncMacros = extractMacroBodies(readFileSync(MANUAL_SYNC_SOURCE, "utf8")).length;
+    expect(manualSyncMacros).toBeGreaterThan(0);
+    expect(countProductionTracingMacros(SYNC_COMMANDS_ROOT) + manualSyncMacros).toBeGreaterThan(5);
     expect(extractMacroBodies(readSchedulerModuleSource()).length).toBeGreaterThan(5);
   });
 });
