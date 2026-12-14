@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { BellOff, BookOpen, Bug, Command, Database, Palette, Settings, Share2, Tag } from "lucide-react";
+import { BellOff, BookOpen, Bug, Command, Database, Info, Palette, Settings, Share2, Tag } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AccountDto } from "@/api/tauri-commands";
 import { AccountsNavView } from "@/components/settings/accounts-nav-view";
@@ -51,6 +51,7 @@ const settingsNavIcons: Record<SettingsNavItemId, ReactNode> = {
   actions: <Share2 className="size-5" />,
   data: <Database className="size-5" />,
   debug: <Bug className="size-5" />,
+  info: <Info className="size-5" />,
 };
 
 function attachSettingsNavIcons(item: SettingsNavItemModel): SettingsNavItem {

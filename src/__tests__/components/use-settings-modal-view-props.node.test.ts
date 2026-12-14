@@ -16,6 +16,7 @@ describe("settings modal view model", () => {
     "nav.actions": "Actions & Sharing",
     "nav.data": "Data Management",
     "nav.debug": "Development",
+    "nav.info": "Information",
   };
   const t = (key: string) => labels[key] ?? key;
 
@@ -37,6 +38,7 @@ describe("settings modal view model", () => {
       "Actions & Sharing",
       "Data Management",
       "Development",
+      "Information",
     ]);
   });
 

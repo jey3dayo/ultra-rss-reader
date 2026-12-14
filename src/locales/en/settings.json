@@ -25,7 +25,8 @@
     "shortcuts": "Shortcuts",
     "actions": "Actions and sharing",
     "data": "Data",
-    "debug": "Development"
+    "debug": "Development",
+    "info": "Information"
   },
   "general": {
     "heading": "General",
