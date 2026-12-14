@@ -15,6 +15,55 @@ impl<'a> SqliteAccountRepository<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
     }
+
+    pub(crate) fn upsert_profile_account(&self, account: &Account) -> DomainResult<()> {
+        self.conn
+            .execute(
+                "INSERT INTO accounts (
+            id,
+            kind,
+            name,
+            server_url,
+            username,
+            sync_interval_secs,
+            sync_on_startup,
+            sync_on_wake,
+            keep_read_items_days,
+            sync_enabled,
+            connection_verification_status,
+            connection_verified_at,
+            connection_verification_error
+         )
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'unverified', NULL, NULL)
+         ON CONFLICT(id) DO UPDATE SET
+            kind = excluded.kind,
+            name = excluded.name,
+            server_url = excluded.server_url,
+            username = excluded.username,
+            sync_interval_secs = excluded.sync_interval_secs,
+            sync_on_startup = excluded.sync_on_startup,
+            sync_on_wake = excluded.sync_on_wake,
+            keep_read_items_days = excluded.keep_read_items_days,
+            sync_enabled = excluded.sync_enabled,
+            connection_verification_status = 'unverified',
+            connection_verified_at = NULL,
+            connection_verification_error = NULL",
+                params![
+                    account.id.0,
+                    provider_kind_to_str(&account.kind),
+                    account.name,
+                    account.server_url,
+                    account.username,
+                    account.sync_interval_secs,
+                    account.sync_on_startup,
+                    account.sync_on_wake,
+                    account.keep_read_items_days,
+                    account.sync_enabled,
+                ],
+            )
+            .map_err(DomainError::from)?;
+        Ok(())
+    }
 }
 
 fn provider_kind_to_str(kind: &ProviderKind) -> &'static str {

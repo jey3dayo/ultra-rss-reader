@@ -49,7 +49,7 @@ pub(super) fn import_profile_accounts(
                 connection_verified_at: None,
                 connection_verification_error: None,
             };
-            upsert_imported_account(conn, &account, mode)?;
+            upsert_imported_account(&account_repo, &account, mode)?;
             result.accounts_updated += 1;
             account
         } else {
@@ -69,7 +69,7 @@ pub(super) fn import_profile_accounts(
                 connection_verified_at: None,
                 connection_verification_error: None,
             };
-            upsert_imported_account(conn, &account, mode)?;
+            upsert_imported_account(&account_repo, &account, mode)?;
             result.accounts_created += 1;
             account
         };
@@ -150,7 +150,7 @@ fn validate_profile_account_sync_settings(
 }
 
 fn upsert_imported_account(
-    conn: &rusqlite::Connection,
+    account_repo: &SqliteAccountRepository<'_>,
     account: &Account,
     mode: SettingsProfileImportMode,
 ) -> Result<(), AppError> {
@@ -158,59 +158,8 @@ fn upsert_imported_account(
         #[cfg(target_os = "macos")]
         crate::infra::keyring_store::session_cache::invalidate(account.id.as_ref())?;
     }
-    conn.execute(
-        "INSERT INTO accounts (
-            id,
-            kind,
-            name,
-            server_url,
-            username,
-            sync_interval_secs,
-            sync_on_startup,
-            sync_on_wake,
-            keep_read_items_days,
-            sync_enabled,
-            connection_verification_status,
-            connection_verified_at,
-            connection_verification_error
-         )
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'unverified', NULL, NULL)
-         ON CONFLICT(id) DO UPDATE SET
-            kind = excluded.kind,
-            name = excluded.name,
-            server_url = excluded.server_url,
-            username = excluded.username,
-            sync_interval_secs = excluded.sync_interval_secs,
-            sync_on_startup = excluded.sync_on_startup,
-            sync_on_wake = excluded.sync_on_wake,
-            keep_read_items_days = excluded.keep_read_items_days,
-            sync_enabled = excluded.sync_enabled,
-            connection_verification_status = 'unverified',
-            connection_verified_at = NULL,
-            connection_verification_error = NULL",
-        params![
-            account.id.0,
-            provider_kind_to_db_str(&account.kind),
-            account.name,
-            account.server_url,
-            account.username,
-            account.sync_interval_secs,
-            account.sync_on_startup,
-            account.sync_on_wake,
-            account.keep_read_items_days,
-            account.sync_enabled,
-        ],
-    )
-    .map_err(DomainError::from)?;
+    account_repo.upsert_profile_account(account)?;
     Ok(())
-}
-
-fn provider_kind_to_db_str(kind: &ProviderKind) -> &'static str {
-    match kind {
-        ProviderKind::Local => "Local",
-        ProviderKind::FreshRss => "FreshRss",
-        ProviderKind::Quarantined => "Quarantined",
-    }
 }
 
 fn normalize_account_name(name: &str) -> Result<String, AppError> {

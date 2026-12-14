@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use chrono::Utc;
-use rusqlite::{params, TransactionBehavior};
+#[cfg(test)]
+use rusqlite::params;
+use rusqlite::TransactionBehavior;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
