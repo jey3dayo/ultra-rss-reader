@@ -358,7 +358,7 @@ impl FeedDiagnoseCommand {
                     )
                 } else {
                     let local_feed_scope = sync_state_repo
-                        .get_local_feed(&account.id, &feed.url)?
+                        .get_local_feed(&feed)?
                         .map(SyncStateView::from);
                     (None, None, None, None, None, local_feed_scope)
                 };

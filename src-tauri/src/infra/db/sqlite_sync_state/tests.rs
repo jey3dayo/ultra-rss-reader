@@ -1,5 +1,10 @@
 use super::*;
+use crate::domain::types::FeedId;
 use crate::infra::db::connection::DbManager;
+
+fn local_scope_key(url: &str) -> SyncStateScopeKey {
+    SyncStateScopeKey::local_feed(&FeedId("f".into()), url)
+}
 
 fn test_db() -> DbManager {
     DbManager::new_in_memory().unwrap()
@@ -61,7 +66,7 @@ fn save_and_get_round_trip_local_feed_validators_on_migration_applied_db() {
     let db = test_db();
     let account_id = insert_test_account(&db);
     let repo = SqliteSyncStateRepository::new(db.writer());
-    let scope_key = SyncStateScopeKey::local_feed("https://example.com/rss.xml");
+    let scope_key = local_scope_key("https://example.com/rss.xml");
 
     let state = SyncState {
         account_id: account_id.clone(),
@@ -298,7 +303,7 @@ fn local_feed_validator_time_fields_keep_remote_http_date_separate_from_app_utc_
 
     repo.save(&SyncState {
         account_id: account_id.clone(),
-        scope_key: SyncStateScopeKey::local_feed("https://example.com/rss").as_string(),
+        scope_key: local_scope_key("https://example.com/rss").as_string(),
         timestamp_usec: Some(1_767_225_599_000_000),
         continuation: None,
         etag: Some("\"etag-local\"".to_string()),
@@ -311,10 +316,7 @@ fn local_feed_validator_time_fields_keep_remote_http_date_separate_from_app_utc_
     .unwrap();
 
     let found = repo
-        .get(
-            &account_id,
-            SyncStateScopeKey::local_feed("https://example.com/rss"),
-        )
+        .get(&account_id, local_scope_key("https://example.com/rss"))
         .unwrap()
         .unwrap();
 
@@ -387,7 +389,7 @@ fn scope_key_helper_builds_known_disjoint_keys() {
         SyncStateScopeKey::greader_account_all().as_string(),
         SyncStateScopeKey::greader_remote_state_full().as_string(),
         SyncStateScopeKey::feed("feed/1").as_string(),
-        SyncStateScopeKey::local_feed("https://example.com/rss").as_string(),
+        local_scope_key("https://e.test/f").as_string(),
         SyncStateScopeKey::raw("legacy").as_string(),
         SyncStateScopeKey::from("legacy").as_string(),
     ];
@@ -396,7 +398,7 @@ fn scope_key_helper_builds_known_disjoint_keys() {
     assert_eq!(keys[1], "account:greader:all");
     assert_eq!(keys[2], "account:greader:remote-state-full");
     assert_eq!(keys[3], "feed:feed/1");
-    assert_eq!(keys[4], "local_feed_url:https://example.com/rss");
+    assert_eq!(keys[4], "local_feed_subscription:66:https://e.test/f");
     assert_eq!(keys[5], "raw:legacy");
     assert_eq!(keys[6], "legacy");
 
@@ -411,7 +413,7 @@ fn scope_key_round_trips_prefix_like_values_without_collision() {
     let repo = SqliteSyncStateRepository::new(db.writer());
     let feed_scope_key = SyncStateScopeKey::feed("feed:provider-id").as_string();
     let local_feed_scope_key =
-        SyncStateScopeKey::local_feed("https://example.com/local_feed:feed.xml").as_string();
+        local_scope_key("https://example.com/local_feed:feed.xml").as_string();
     let raw_scope_key = SyncStateScopeKey::raw("feed:provider-id").as_string();
 
     for (scope_key, timestamp_usec) in [
@@ -441,7 +443,7 @@ fn scope_key_round_trips_prefix_like_values_without_collision() {
     let local_feed_state = repo
         .get(
             &account_id,
-            SyncStateScopeKey::local_feed("https://example.com/local_feed:feed.xml"),
+            local_scope_key("https://example.com/local_feed:feed.xml"),
         )
         .unwrap()
         .unwrap();
@@ -464,7 +466,7 @@ fn retry_and_validator_metadata_stay_isolated_by_scope_owner() {
     let account_id = insert_test_account(&db);
     let repo = SqliteSyncStateRepository::new(db.writer());
     let scheduler_scope_key = SyncStateScopeKey::scheduler().as_string();
-    let local_feed_scope_key = SyncStateScopeKey::local_feed("https://example.com/rss").as_string();
+    let local_feed_scope_key = local_scope_key("https://example.com/rss").as_string();
 
     repo.save(&SyncState {
         account_id: account_id.clone(),
@@ -500,10 +502,7 @@ fn retry_and_validator_metadata_stay_isolated_by_scope_owner() {
         .unwrap()
         .unwrap();
     let local_feed_state = repo
-        .get(
-            &account_id,
-            SyncStateScopeKey::local_feed("https://example.com/rss"),
-        )
+        .get(&account_id, local_scope_key("https://example.com/rss"))
         .unwrap()
         .unwrap();
 

@@ -86,13 +86,13 @@ async fn sync_local_feed_saves_validators_only_for_the_requested_subscription() 
     let sync_state_repo = SqliteSyncStateRepository::new(db_guard.reader());
     let saved_feed = feed_repo.find_by_id(&feed.id).unwrap().unwrap();
     let requested_state = sync_state_repo
-        .get(&account.id, local_feed_scope_key(&requested_feed_url))
+        .get(&account.id, local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
     let final_state = sync_state_repo
         .get(
             &account.id,
-            local_feed_scope_key(&format!("{}/feed.xml?b=2&a=1", server.url())),
+            SyncStateScopeKey::local_feed(&feed.id, &format!("{}/feed.xml?b=2&a=1", server.url())),
         )
         .unwrap();
 
@@ -106,13 +106,14 @@ async fn sync_local_feed_saves_validators_only_for_the_requested_subscription() 
 }
 
 #[tokio::test]
-async fn local_subscription_reuses_legacy_validators_and_fetches_body_after_legacy_304() {
+async fn local_subscription_refreshes_legacy_validators_before_conditional_fetches() {
     let mut server = mockito::Server::new_async().await;
     let legacy_response = server
         .mock("GET", "/feed.xml")
         .match_header("if-none-match", LOCAL_ETAG_OLD)
         .match_header("if-modified-since", LOCAL_LAST_MODIFIED_OLD)
         .with_status(304)
+        .expect(0)
         .create_async()
         .await;
     let full_response = server
@@ -155,7 +156,7 @@ async fn local_subscription_reuses_legacy_validators_and_fetches_body_after_lega
     let provider = LocalProvider::new();
     sync_local_feed(&db, &provider, &account.id, &feed)
         .await
-        .expect("the first sync should fetch a body after a legacy 304");
+        .expect("the first sync should fetch a body before trusting HTTP validators");
     sync_local_feed(&db, &provider, &account.id, &feed)
         .await
         .expect("the second sync should use validators from the first sync");
@@ -193,9 +194,180 @@ fn local_subscription_lookup_ignores_legacy_query_scopes() {
         .unwrap();
 
     let states = SqliteSyncStateRepository::new(db_guard.reader());
-    assert!(states
-        .get_local_feed(&account.id, &feed.url)
+    assert!(states.get_local_feed(&feed).unwrap().is_none());
+    assert!(states.get(&account.id, legacy_key).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn review_regression_resubscribing_to_edited_url_fetches_articles() {
+    let mut server = mockito::Server::new_async().await;
+    let original_path = "/feed.xml?a=1&b=2";
+    let initial_response = server
+        .mock("GET", original_path)
+        .match_header("if-none-match", Matcher::Missing)
+        .with_status(200)
+        .with_header("content-type", "application/rss+xml")
+        .with_header("etag", LOCAL_ETAG_OLD)
+        .with_body(LOCAL_RSS_INITIAL)
+        .create_async()
+        .await;
+
+    let db = test_db();
+    let original_url = format!("{}{original_path}", server.url());
+    let (account, feed) = insert_local_account_and_feed(&db, &original_url);
+    let provider = LocalProvider::new();
+    sync_local_feed(&db, &provider, &account.id, &feed)
+        .await
+        .expect("initial sync should establish a validator");
+    initial_response.assert_async().await;
+    initial_response.remove_async().await;
+
+    let stale_response = server
+        .mock("GET", original_path)
+        .match_header("if-none-match", LOCAL_ETAG_OLD)
+        .with_status(304)
+        .expect(0)
+        .create_async()
+        .await;
+    let resubscribe_response = server
+        .mock("GET", original_path)
+        .match_header("if-none-match", Matcher::Missing)
+        .with_status(200)
+        .with_header("content-type", "application/rss+xml")
+        .with_body(LOCAL_RSS_INITIAL)
+        .create_async()
+        .await;
+    let resubscribed = test_local_feed(&account.id, &original_url);
+    {
+        let db_guard = db.lock().unwrap();
+        let feeds = SqliteFeedRepository::new(db_guard.writer());
+        feeds
+            .update_url(&feed.id, &format!("{}/feed.xml?b=2&a=1", server.url()))
+            .unwrap();
+        feeds.delete(&feed.id).unwrap();
+        feeds.save(&resubscribed).unwrap();
+    }
+
+    sync_local_feed(&db, &provider, &account.id, &resubscribed)
+        .await
+        .expect("the new subscription should fetch the original URL");
+    stale_response.assert_async().await;
+    resubscribe_response.assert_async().await;
+
+    let db_guard = db.lock().unwrap();
+    let articles = SqliteArticleRepository::new(db_guard.reader())
+        .find_by_feed(&resubscribed.id, &Pagination::default())
+        .unwrap();
+    assert_eq!(articles.len(), 1);
+}
+
+#[test]
+fn review_regression_deleting_query_subscription_clears_rollback_validator() {
+    let db = test_db();
+    let (account, feed) =
+        insert_local_account_and_feed(&db, "https://example.com/feed.xml?b=2&a=1");
+    let db_guard = db.lock().unwrap();
+    let legacy_key = "local_feed:https://example.com/feed.xml?a=1&b=2";
+    db_guard
+        .writer()
+        .execute(
+            "INSERT INTO sync_state (account_id, scope_key, etag) VALUES (?1, ?2, ?3)",
+            rusqlite::params![account.id.as_ref(), legacy_key, LOCAL_ETAG_OLD],
+        )
+        .unwrap();
+
+    SqliteFeedRepository::new(db_guard.writer())
+        .delete(&feed.id)
+        .expect("unsubscribe should clear the old version's validator for this URL");
+    assert!(SqliteSyncStateRepository::new(db_guard.reader())
+        .get(&account.id, legacy_key)
         .unwrap()
         .is_none());
-    assert!(states.get(&account.id, legacy_key).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn review_regression_first_fetch_failure_preserves_legacy_health() {
+    let mut server = mockito::Server::new_async().await;
+    let failure = server
+        .mock("GET", "/feed.xml")
+        .with_status(503)
+        .create_async()
+        .await;
+
+    let db = test_db();
+    let (account, feed) = insert_local_account_and_feed(&db, &format!("{}/feed.xml", server.url()));
+    let legacy_key = format!("local_feed:{}", feed.url);
+    let last_success = "2026-12-01T10:00:00+00:00";
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "INSERT INTO sync_state
+             (account_id, scope_key, etag, last_modified, last_success_at, error_count)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                account.id.as_ref(),
+                legacy_key,
+                LOCAL_ETAG_OLD,
+                LOCAL_LAST_MODIFIED_OLD,
+                last_success,
+                2,
+            ],
+        )
+        .unwrap();
+
+    sync_local_feed(&db, &LocalProvider::new(), &account.id, &feed)
+        .await
+        .expect_err("the unavailable feed should record a fetch failure");
+    failure.assert_async().await;
+
+    let db_guard = db.lock().unwrap();
+    let state = SqliteSyncStateRepository::new(db_guard.reader())
+        .get_local_feed(&feed)
+        .unwrap()
+        .expect("the failure should be persisted");
+    assert_ne!(state.scope_key, legacy_key);
+    assert_eq!(state.last_success_at.as_deref(), Some(last_success));
+    assert_eq!(state.error_count, 3);
+    assert_eq!(state.etag, None);
+    assert_eq!(state.last_modified, None);
+
+    let statuses = crate::service::sync::local_feed::load_local_feed_sync_statuses(
+        db_guard.reader(),
+        &account.id,
+    )
+    .unwrap();
+    assert_eq!(statuses.len(), 1);
+    assert_eq!(statuses[0].last_success_at.as_deref(), Some(last_success));
+    assert_eq!(statuses[0].error_count, 3);
+}
+
+#[test]
+fn local_subscription_lookup_requires_both_feed_id_and_stored_url() {
+    let db = test_db();
+    let (account, feed) = insert_local_account_and_feed(&db, "https://example.com/feed?a=1&b=2");
+    let db_guard = db.lock().unwrap();
+    db_guard
+        .writer()
+        .execute(
+            "INSERT INTO sync_state (account_id, scope_key, etag) VALUES (?1, ?2, ?3)",
+            rusqlite::params![
+                account.id.as_ref(),
+                local_feed_scope_key(&feed).as_string(),
+                LOCAL_ETAG_OLD,
+            ],
+        )
+        .unwrap();
+
+    let states = SqliteSyncStateRepository::new(db_guard.reader());
+    let same_url_new_subscription = test_local_feed(&account.id, &feed.url);
+    assert!(states
+        .get_local_feed(&same_url_new_subscription)
+        .unwrap()
+        .is_none());
+    let mut edited_feed = feed.clone();
+    edited_feed.url = "https://example.com/feed?b=2&a=1".into();
+    assert!(states.get_local_feed(&edited_feed).unwrap().is_none());
+    let state = states.get_local_feed(&feed).unwrap().unwrap();
+    assert_eq!(state.etag.as_deref(), Some(LOCAL_ETAG_OLD));
 }

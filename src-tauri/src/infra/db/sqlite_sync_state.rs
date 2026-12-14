@@ -1,6 +1,7 @@
 use rusqlite::{params, Connection};
 
 use crate::domain::error::DomainResult;
+use crate::domain::feed::Feed;
 use crate::domain::types::AccountId;
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
 
@@ -13,20 +14,27 @@ impl<'a> SqliteSyncStateRepository<'a> {
         Self { conn }
     }
 
-    pub fn get_local_feed(
-        &self,
-        account_id: &AccountId,
-        feed_url: &str,
-    ) -> DomainResult<Option<SyncState>> {
-        let state = self.get(account_id, SyncStateScopeKey::local_feed(feed_url))?;
-        if state.is_some() {
-            return Ok(state);
+    pub fn get_local_feed(&self, feed: &Feed) -> DomainResult<Option<SyncState>> {
+        if let Some(state) = self.get(
+            &feed.account_id,
+            SyncStateScopeKey::local_feed(&feed.id, &feed.url),
+        )? {
+            return Ok(Some(state));
         }
 
-        match SyncStateScopeKey::legacy_local_feed(feed_url) {
-            Some(key) => self.get(account_id, key),
-            None => Ok(None),
-        }
+        let previous_scope = SyncStateScopeKey::previous_local_feed_url(&feed.url);
+        let previous_state = match self.get(&feed.account_id, previous_scope)? {
+            Some(state) => Some(state),
+            None => match SyncStateScopeKey::legacy_local_feed_for_lookup(&feed.url) {
+                Some(key) => self.get(&feed.account_id, key)?,
+                None => None,
+            },
+        };
+        Ok(previous_state.map(|mut state| {
+            state.etag = None;
+            state.last_modified = None;
+            state
+        }))
     }
 
     /// All `sync_state` rows for an account, across every scope. Not part of
