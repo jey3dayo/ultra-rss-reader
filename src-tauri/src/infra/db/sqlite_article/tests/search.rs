@@ -38,6 +38,52 @@ fn search_finds_by_content() {
 }
 
 #[test]
+fn fts_skips_unchanged_text_but_tracks_title_body_rowid_and_deletion() {
+    let db = test_db();
+    let account = insert_test_account(&db);
+    let feed = insert_test_feed(&db, &account);
+    let conn = db.writer();
+    let repo = SqliteArticleRepository::new(conn);
+    let mut article = make_article(&feed, "Before");
+    article.content_sanitized = "Quantum".to_string();
+    repo.upsert(&[article]).unwrap();
+
+    let hits = |term: &str| {
+        conn.prepare("SELECT rowid FROM articles_fts WHERE articles_fts MATCH ?1")
+            .unwrap()
+            .query_map([term], |row| row.get::<_, i64>(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    };
+    assert_eq!(hits("quantum"), [1]);
+    let before = conn.total_changes();
+    conn.execute(
+        "UPDATE articles SET title = title, content_text = content_text, author = 'editor'",
+        [],
+    )
+    .unwrap();
+    assert_eq!(conn.total_changes() - before, 1);
+    assert_eq!(hits("quantum"), [1]);
+
+    conn.execute("UPDATE articles SET title = 'After'", [])
+        .unwrap();
+    assert!(hits("before").is_empty());
+    assert_eq!(hits("after"), [1]);
+    conn.execute("UPDATE articles SET content_text = 'Photon'", [])
+        .unwrap();
+    assert!(hits("quantum").is_empty());
+    assert_eq!(hits("photon"), [1]);
+    for (alias, rowid) in [("rowid", 2), ("_rowid_", 3), ("oid", 4)] {
+        conn.execute(&format!("UPDATE articles SET {alias} = {rowid}"), [])
+            .unwrap();
+        assert_eq!(hits("photon"), [rowid]);
+    }
+    conn.execute("DELETE FROM articles", []).unwrap();
+    assert!(hits("photon").is_empty());
+}
+
+#[test]
 fn search_respects_account_scope() {
     let db = test_db();
     let account1 = insert_test_account(&db);
