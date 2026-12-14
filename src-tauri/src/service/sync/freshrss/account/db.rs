@@ -99,11 +99,9 @@ pub(crate) fn provider_managed_feed_snapshots(
     let mut stmt = db_guard
         .reader()
         .prepare(&format!(
-            "SELECT f.id, f.title, COUNT(a.id)
-         FROM feeds f
-         LEFT JOIN articles a ON a.feed_id = f.id
-         WHERE f.account_id = ?1 AND f.remote_id LIKE '{GREADER_FEED_ID_PREFIX}%'
-         GROUP BY f.id, f.title"
+            "SELECT f.id, (SELECT COUNT(a.id) FROM articles a WHERE a.feed_id = f.id)
+             FROM feeds f
+             WHERE f.account_id = ?1 AND f.remote_id LIKE '{GREADER_FEED_ID_PREFIX}%'"
         ))
         .map_err(crate::domain::error::DomainError::from)
         .map_err(AppError::from)?;
@@ -113,7 +111,7 @@ pub(crate) fn provider_managed_feed_snapshots(
             Ok((
                 row.get::<_, String>(0)?,
                 ProviderManagedFeedSnapshot {
-                    article_count: row.get::<_, i64>(2)? as usize,
+                    article_count: row.get::<_, i64>(1)? as usize,
                 },
             ))
         })
@@ -318,4 +316,44 @@ pub(super) fn save_feed_sync_state(
     let db_guard = lock_db(db)?;
     let sync_state_repo = SqliteSyncStateRepository::new(db_guard.writer());
     Ok(sync_state_repo.save(next_state)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::service::sync::freshrss::test_fixtures::{insert_account_and_feed, test_db};
+
+    #[test]
+    fn provider_snapshots_match_join_counts_including_empty_feeds() {
+        let db = test_db();
+        let (account, populated) = insert_account_and_feed(&db, "https://example.com");
+        let (_, other_account_feed) = insert_account_and_feed(&db, "https://other.example");
+
+        {
+            let guard = db.lock().unwrap();
+            let conn = guard.writer();
+            conn.execute(
+                "INSERT INTO feeds (id, account_id, remote_id, title, url) VALUES
+                   ('empty', ?1, 'feed/https://example.com/empty', ?2, 'https://example.com/empty'),
+                   ('local', ?1, NULL, ?2, 'https://example.com/local')",
+                rusqlite::params![account.id.as_ref(), populated.title],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO articles (id, feed_id, title, published_at, fetched_at) VALUES
+                   ('first', ?1, 'First', '2026-01-01', '2026-01-01'),
+                   ('second', ?1, 'Second', '2026-01-01', '2026-01-01'),
+                   ('other', ?2, 'Other', '2026-01-01', '2026-01-01'),
+                   ('local', 'local', 'Local', '2026-01-01', '2026-01-01')",
+                rusqlite::params![populated.id.as_ref(), other_account_feed.id.as_ref()],
+            )
+            .unwrap();
+        }
+
+        let snapshots = provider_managed_feed_snapshots(&db, &account.id).unwrap();
+
+        assert_eq!(snapshots.len(), 2);
+        assert_eq!(snapshots[populated.id.as_ref()].article_count, 2);
+        assert_eq!(snapshots["empty"].article_count, 0);
+    }
 }
