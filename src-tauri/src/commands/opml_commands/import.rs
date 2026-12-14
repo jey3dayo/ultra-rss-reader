@@ -203,8 +203,9 @@ pub(crate) fn normalize_import_opml_feeds(feeds: Vec<OpmlFeed>) -> Result<Vec<Op
             let html_url = feed
                 .html_url
                 .as_deref()
-                .map(|url| validate_opml_feed_url(url).map(|_| url.trim_ascii().to_string()))
-                .transpose()?;
+                .map(validate_opml_feed_url)
+                .transpose()?
+                .map(String::from);
             let folder = feed
                 .folder
                 .as_deref()

@@ -57,6 +57,25 @@ fn import_skips_a_padded_url_when_the_trimmed_feed_already_exists() {
 }
 
 #[test]
+fn import_persists_site_url_without_embedded_tabs_or_line_breaks() {
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let db = Mutex::new(db);
+    let opml = r#"<opml version="2.0"><body>
+  <outline text="Feed" type="rss" xmlUrl="https://8.8.8.8/feed" htmlUrl="https://8.8.8.8/s&#9;i&#10;t&#13;e"/>
+</body></opml>"#;
+
+    import_opml_inner(&db, &AtomicBool::new(false), opml, account_id.0.clone()).unwrap();
+
+    let db = db.lock().unwrap();
+    let feeds = SqliteFeedRepository::new(db.reader())
+        .find_by_account(&account_id)
+        .unwrap();
+    assert_eq!(feeds.len(), 1);
+    assert_eq!(feeds[0].site_url, "https://8.8.8.8/site");
+}
+
+#[test]
 fn import_serializes_feed_urls_and_keeps_distinct_subscriptions() {
     let db = test_db();
     let account_id = insert_test_account(&db, "Primary");
