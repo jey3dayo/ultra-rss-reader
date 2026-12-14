@@ -3,36 +3,21 @@
 use std::sync::atomic::Ordering;
 
 use tauri::State;
-use tracing::warn;
 
-use crate::commands::dto::{
-    AccountSyncStatus, AccountSyncWarning, AppError, SyncProgressKind, SyncResult,
-};
+use crate::commands::dto::{AccountSyncStatus, AppError, SyncResult};
 use crate::commands::lock_db;
 use crate::commands::AppState;
 use crate::domain::types::{AccountId, FeedId};
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
-use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
-use crate::infra::keyring_store::CredentialLookupMode;
 use crate::repository::account::AccountRepository;
-use crate::repository::feed::FeedRepository;
 use crate::repository::sync_state::{SyncStateRepository, SyncStateScopeKey};
 
 use crate::service::sync::all_accounts::run_manual_full_sync;
-use crate::service::sync::finish_plan::{plan_finish, SyncEntry};
 use crate::service::sync::manual::{run_manual_account_sync, SyncCredentialAccess};
+use crate::service::sync::single_feed::run_manual_feed_sync;
 
-use super::account_sync::sync_feed_with_mode;
-use super::failure_log::{
-    log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
-};
-use super::finish_plan::finish_input_from_result;
-use super::progress::{emit_sync_warnings, SyncGuard};
 use super::scheduler::map_account_sync_status;
-use super::{
-    emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
-};
 
 #[tauri::command]
 pub async fn trigger_sync(
@@ -98,112 +83,7 @@ pub async fn trigger_sync_feed(
     state: State<'_, AppState>,
     feed_id: String,
 ) -> Result<SyncResult, AppError> {
-    if state
-        .syncing
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        log_sync_request(SyncTrigger::ManualFeed, None, false);
-        return Ok(SyncResult {
-            synced: false,
-            total: 0,
-            succeeded: 0,
-            failed: Vec::new(),
-            warnings: Vec::new(),
-        });
-    }
-    let _guard = SyncGuard(&state.syncing);
-
-    let feed_id = FeedId(feed_id);
-    let (account, feed) = {
-        let db_guard = lock_db(&state.db)?;
-        let feed_repo = SqliteFeedRepository::new(db_guard.reader());
-        let account_repo = SqliteAccountRepository::new(db_guard.reader());
-        let feed = feed_repo
-            .find_by_id(&feed_id)?
-            .ok_or_else(|| AppError::UserVisible {
-                message: format!("Feed not found: {}", feed_id.as_ref()),
-            })?;
-        let account =
-            account_repo
-                .find_by_id(&feed.account_id)?
-                .ok_or_else(|| AppError::UserVisible {
-                    message: format!("Account not found: {}", feed.account_id.as_ref()),
-                })?;
-        (account, feed)
-    };
-
-    log_sync_request(SyncTrigger::ManualFeed, Some(&account.kind), true);
-    let reporter =
-        SyncProgressReporter::new(app_handle.clone(), SyncProgressKind::ManualAccount, 1);
-    reporter.emit_started(Some(&account));
-    reporter.emit_account_started(&account);
-
-    let mut result = SyncResult {
-        synced: true,
-        total: 1,
-        succeeded: 0,
-        failed: Vec::new(),
-        warnings: Vec::new(),
-    };
-
-    match sync_feed_with_mode(
-        &state.db,
-        &account,
-        &feed,
-        CredentialLookupMode::for_user_sync(account.id.as_ref()),
-    )
-    .await
-    {
-        Ok(outcome) => {
-            result.succeeded = 1;
-            result
-                .warnings
-                .extend(outcome.warnings.into_iter().map(|warning| {
-                    log_sync_warning(
-                        SyncTrigger::ManualFeed,
-                        &account.kind,
-                        warning.kind,
-                        &warning.detail,
-                    );
-                    AccountSyncWarning {
-                        account_id: account.id.as_ref().to_string(),
-                        account_name: account.name.clone(),
-                        kind: warning.kind,
-                        message: warning.message,
-                        retry_at: warning.retry_at,
-                        retry_in_seconds: warning.retry_in_seconds,
-                        detail: warning.detail,
-                    }
-                }));
-            reporter.emit_account_finished(&account, true);
-        }
-        Err(failure) => {
-            warn!(
-                account_id = %account.id.as_ref(),
-                feed_id = %feed.id.as_ref(),
-                "Sync failed for feed: {}",
-                failure.error
-            );
-            log_sync_failure(SyncTrigger::ManualFeed, &account.kind, &failure.error);
-            result.failed.push(failure.to_account_sync_error(&account));
-            reporter.emit_account_finished(&account, false);
-        }
-    }
-
-    log_sync_completion(SyncTrigger::ManualFeed, Some(&account.kind), &result);
-    reporter.emit_finished(result.failed.is_empty());
-    let plan = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualFeed);
-    if plan.emit_warning {
-        emit_sync_warnings(&app_handle, &result);
-    }
-    if plan.emit_completed {
-        emit_sync_event_log_only(&app_handle, SYNC_COMPLETED_EVENT, ());
-    }
-    if plan.emit_succeeded {
-        emit_sync_event_log_only(&app_handle, SYNC_SUCCEEDED_EVENT, ());
-    }
-    Ok(result)
+    run_manual_feed_sync(&app_handle, &state.db, &state.syncing, FeedId(feed_id)).await
 }
 
 #[cfg(test)]
