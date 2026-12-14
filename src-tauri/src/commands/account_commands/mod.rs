@@ -8,6 +8,9 @@ use crate::domain::provider::ProviderKind;
 use crate::domain::types::AccountId;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::repository::account::{AccountRepository, AccountSyncSettingsUpdate};
+use crate::service::sync::account_settings::update_sync_settings;
+#[cfg(test)]
+pub(crate) use crate::service::sync::account_settings::validate_account_sync_settings;
 
 mod access_credentials;
 mod credentials;
@@ -26,8 +29,7 @@ pub(crate) use credentials::{
 };
 pub(crate) use validation::{
     normalize_new_freshrss_server_url, normalize_updated_account_server_url, validate_account_name,
-    validate_account_name_with_excluded_id, validate_account_sync_settings,
-    validate_add_account_args, validate_sync_enabled_for_kind,
+    validate_account_name_with_excluded_id, validate_add_account_args,
 };
 
 #[cfg(test)]
@@ -144,16 +146,10 @@ pub fn update_account_sync(
     keep_read_items_days: i64,
     sync_enabled: bool,
 ) -> Result<AccountDto, AppError> {
-    validate_account_sync_settings(sync_interval_secs, keep_read_items_days)?;
-    let db = crate::commands::lock_db(&state.db)?;
-    let repo = SqliteAccountRepository::new(db.writer());
-    let id = AccountId(account_id);
-    let existing = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
-        message: "Account not found".into(),
-    })?;
-    validate_sync_enabled_for_kind(existing.kind, sync_enabled)?;
-    repo.update_sync_settings(
-        &id,
+    let (account, folder_order_mode) = update_sync_settings(
+        &state.db,
+        &state.scheduler,
+        &AccountId(account_id),
         AccountSyncSettingsUpdate {
             sync_enabled,
             sync_interval_secs,
@@ -162,13 +158,7 @@ pub fn update_account_sync(
             keep_read_items_days,
         },
     )?;
-    let account = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
-        message: "Account not found".into(),
-    })?;
-    if !existing.sync_enabled && account.sync_enabled {
-        state.scheduler.enable_automatic_sync();
-    }
-    account_dto_from_repo(&repo, account)
+    Ok(AccountDto::from_account(account, folder_order_mode))
 }
 
 #[tauri::command]

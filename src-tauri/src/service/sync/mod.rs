@@ -1,4 +1,5 @@
 pub(crate) mod account_failure;
+pub(crate) mod account_settings;
 pub(crate) mod all_accounts;
 mod article_retention;
 pub(crate) mod failure_log;

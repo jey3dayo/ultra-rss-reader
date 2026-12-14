@@ -9,6 +9,9 @@ use crate::domain::url_policy::{
     MISSING_HOST_URL_VALIDATION_MESSAGE, UNSUPPORTED_URL_VALIDATION_MESSAGE,
 };
 
+#[cfg(test)]
+pub(super) use crate::service::sync::account_settings::validate_sync_enabled_for_kind;
+
 pub(crate) fn normalize_new_freshrss_server_url(server_url: &str) -> Result<String, AppError> {
     let trimmed = server_url.trim();
     let url = reqwest::Url::parse(trimmed).map_err(|_| AppError::UserVisible {
@@ -77,35 +80,6 @@ pub(crate) fn validate_add_account_args(
             message: "Unknown provider kind".into(),
         }),
     }
-}
-
-pub(crate) fn validate_sync_enabled_for_kind(
-    kind: crate::domain::provider::ProviderKind,
-    sync_enabled: bool,
-) -> Result<(), AppError> {
-    if !sync_enabled && matches!(kind, crate::domain::provider::ProviderKind::Local) {
-        return Err(AppError::UserVisible {
-            message: "Sync cannot be disabled for a local account".into(),
-        });
-    }
-    Ok(())
-}
-
-pub(crate) fn validate_account_sync_settings(
-    sync_interval_secs: i64,
-    keep_read_items_days: i64,
-) -> Result<(), AppError> {
-    if !(60..=86_400).contains(&sync_interval_secs) {
-        return Err(AppError::UserVisible {
-            message: "Sync interval must be between 60 and 86400 seconds".into(),
-        });
-    }
-    if !(0..=3650).contains(&keep_read_items_days) {
-        return Err(AppError::UserVisible {
-            message: "Keep read items days must be between 0 and 3650".into(),
-        });
-    }
-    Ok(())
 }
 
 pub(crate) fn account_name_matches(left: &str, right: &str) -> bool {
