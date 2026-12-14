@@ -179,11 +179,15 @@ async fn local_subscription_refreshes_legacy_validators_before_conditional_fetch
 }
 
 #[test]
-fn local_subscription_lookup_ignores_legacy_query_scopes() {
+fn local_subscription_lookup_ignores_ambiguous_legacy_query_scopes() {
     let db = test_db();
     let (account, feed) =
         insert_local_account_and_feed(&db, "https://example.com/feed.xml?x=2&x=1");
     let db_guard = db.lock().unwrap();
+    let sibling = test_local_feed(&account.id, "https://example.com/feed.xml?x=1&x=2");
+    SqliteFeedRepository::new(db_guard.writer())
+        .save(&sibling)
+        .unwrap();
     let legacy_key = "local_feed:https://example.com/feed.xml?x=1&x=2";
     db_guard
         .writer()
@@ -195,6 +199,7 @@ fn local_subscription_lookup_ignores_legacy_query_scopes() {
 
     let states = SqliteSyncStateRepository::new(db_guard.reader());
     assert!(states.get_local_feed(&feed).unwrap().is_none());
+    assert!(states.get_local_feed(&sibling).unwrap().is_none());
     assert!(states.get(&account.id, legacy_key).unwrap().is_some());
 }
 
@@ -287,16 +292,28 @@ fn review_regression_deleting_query_subscription_clears_rollback_validator() {
 
 #[tokio::test]
 async fn review_regression_first_fetch_failure_preserves_legacy_health() {
+    assert_failed_fetch_preserves_legacy_health("/feed.xml", "/feed.xml").await;
+}
+
+#[tokio::test]
+async fn review_regression_first_query_fetch_failure_preserves_unique_legacy_health() {
+    assert_failed_fetch_preserves_legacy_health("/feed.xml?b=2&a=1", "/feed.xml?a=1&b=2").await;
+}
+
+async fn assert_failed_fetch_preserves_legacy_health(requested_path: &str, legacy_path: &str) {
     let mut server = mockito::Server::new_async().await;
     let failure = server
-        .mock("GET", "/feed.xml")
+        .mock("GET", requested_path)
+        .match_header("if-none-match", Matcher::Missing)
+        .match_header("if-modified-since", Matcher::Missing)
         .with_status(503)
         .create_async()
         .await;
 
     let db = test_db();
-    let (account, feed) = insert_local_account_and_feed(&db, &format!("{}/feed.xml", server.url()));
-    let legacy_key = format!("local_feed:{}", feed.url);
+    let (account, feed) =
+        insert_local_account_and_feed(&db, &format!("{}{requested_path}", server.url()));
+    let legacy_key = format!("local_feed:{}{legacy_path}", server.url());
     let last_success = "2026-12-01T10:00:00+00:00";
     db.lock()
         .unwrap()
@@ -370,4 +387,94 @@ fn local_subscription_lookup_requires_both_feed_id_and_stored_url() {
     assert!(states.get_local_feed(&edited_feed).unwrap().is_none());
     let state = states.get_local_feed(&feed).unwrap().unwrap();
     assert_eq!(state.etag.as_deref(), Some(LOCAL_ETAG_OLD));
+}
+
+#[test]
+fn review_regression_deleting_redirect_source_invalidates_orphaned_legacy_validators() {
+    let db = test_db();
+    let (account, source) = insert_local_account_and_feed(&db, "https://example.com/source");
+    let subscribed = test_local_feed(&account.id, "https://example.com/subscribed?b=2&a=1");
+    let db_guard = db.lock().unwrap();
+    let feeds = SqliteFeedRepository::new(db_guard.writer());
+    feeds.save(&subscribed).unwrap();
+
+    let orphaned_key = "local_feed:https://example.com/destination";
+    let subscribed_key = "local_feed:https://example.com/subscribed?a=1&b=2";
+    for key in [
+        "local_feed:https://example.com/source",
+        orphaned_key,
+        subscribed_key,
+    ] {
+        db_guard
+            .writer()
+            .execute(
+                "INSERT INTO sync_state (account_id, scope_key, etag, last_modified, last_success_at)
+                 VALUES (?1, ?2, ?3, ?4, '2026-12-01T10:00:00+00:00')",
+                rusqlite::params![account.id.as_ref(), key, LOCAL_ETAG_OLD, LOCAL_LAST_MODIFIED_OLD],
+            )
+            .unwrap();
+    }
+
+    feeds
+        .delete(&source.id)
+        .expect("unsubscribe should clear detached validators");
+
+    let states = SqliteSyncStateRepository::new(db_guard.reader());
+    let orphaned = states.get(&account.id, orphaned_key).unwrap().unwrap();
+    assert_eq!(orphaned.etag, None);
+    assert_eq!(orphaned.last_modified, None);
+    assert_eq!(
+        orphaned.last_success_at.as_deref(),
+        Some("2026-12-01T10:00:00+00:00")
+    );
+    let subscribed = states.get(&account.id, subscribed_key).unwrap().unwrap();
+    assert_eq!(subscribed.etag.as_deref(), Some(LOCAL_ETAG_OLD));
+    assert_eq!(
+        subscribed.last_modified.as_deref(),
+        Some(LOCAL_LAST_MODIFIED_OLD)
+    );
+}
+
+#[test]
+fn review_regression_feed_changes_keep_shared_legacy_health_for_sibling() {
+    for delete in [true, false] {
+        let db = test_db();
+        let (account, changed) =
+            insert_local_account_and_feed(&db, "https://EXAMPLE.com:443/feed.xml?b=2&a=1#source");
+        let sibling = test_local_feed(&account.id, "https://example.com/feed.xml?a=1&b=2");
+        let db_guard = db.lock().unwrap();
+        let feeds = SqliteFeedRepository::new(db_guard.writer());
+        feeds.save(&sibling).unwrap();
+
+        let legacy_key = "local_feed:https://example.com/feed.xml?a=1&b=2";
+        let last_success = "2026-12-01T10:00:00+00:00";
+        db_guard
+            .writer()
+            .execute(
+                "INSERT INTO sync_state (account_id, scope_key, etag, last_success_at, error_count)
+                 VALUES (?1, ?2, ?3, ?4, 2)",
+                rusqlite::params![
+                    account.id.as_ref(),
+                    legacy_key,
+                    LOCAL_ETAG_OLD,
+                    last_success
+                ],
+            )
+            .unwrap();
+
+        if delete {
+            feeds.delete(&changed.id).unwrap();
+        } else {
+            feeds
+                .update_url(&changed.id, "https://example.com/other.xml")
+                .unwrap();
+        }
+
+        let legacy = SqliteSyncStateRepository::new(db_guard.reader())
+            .get(&account.id, legacy_key)
+            .unwrap()
+            .expect("the sibling's legacy row should survive deleting or editing the other feed");
+        assert_eq!(legacy.last_success_at.as_deref(), Some(last_success));
+        assert_eq!(legacy.error_count, 2);
+    }
 }

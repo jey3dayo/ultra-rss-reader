@@ -46,15 +46,6 @@ impl SyncStateScopeKey {
         Self::LegacyRaw(format!("local_feed_url:{feed_url}"))
     }
 
-    pub fn legacy_local_feed_for_lookup(feed_url: &str) -> Option<Self> {
-        let url = reqwest::Url::parse(feed_url).ok()?;
-        (matches!(url.scheme(), "http" | "https")
-            && url.query().is_none()
-            && url.fragment().is_none()
-            && url.as_str() == feed_url)
-            .then(|| Self::LegacyRaw(format!("local_feed:{feed_url}")))
-    }
-
     pub fn legacy_local_feed(feed_url: &str) -> Self {
         let Ok(mut url) = reqwest::Url::parse(feed_url) else {
             return Self::LegacyRaw(format!("local_feed:{feed_url}"));
