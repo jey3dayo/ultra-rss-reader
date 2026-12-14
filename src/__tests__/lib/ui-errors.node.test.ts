@@ -10,6 +10,7 @@ import {
   createSchemaParseAppError,
   getAppRecoveryActionsForCategory,
   isDevCredentialStoreRecoveryError,
+  validationKind,
 } from "@/lib/ui-errors";
 
 describe("ui error projection", () => {
@@ -27,6 +28,7 @@ describe("ui error projection", () => {
     expect(createSchemaParseAppError("response", "name: Required")).toEqual({
       type: "Diagnostics",
       message: "Response validation failed. See diagnostics for details.",
+      [validationKind]: "response_validation",
     });
   });
 
