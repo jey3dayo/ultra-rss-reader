@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
@@ -100,11 +101,7 @@ export function AccountSyncSectionView(props: AccountSyncSectionViewProps) {
         </div>
       ) : null}
       <AccountSyncActions {...props} />
-      {errorMessage ? (
-        <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
-          <p className="text-sm leading-[1.5]">{errorMessage}</p>
-        </SurfaceCard>
-      ) : null}
+      {errorMessage ? <SettingsErrorCard message={errorMessage} /> : null}
     </SettingsSection>
   );
 }

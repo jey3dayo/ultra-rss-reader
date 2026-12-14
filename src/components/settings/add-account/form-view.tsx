@@ -1,14 +1,9 @@
 import { CloudflareAccessControl } from "@/components/settings/shared/cloudflare-access-control";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_CONTROL_SURFACE_CLASS } from "@/components/settings/shared/settings-surface";
-import {
-  FormActionButtons,
-  LabeledInputRow,
-  LabeledSelectRow,
-  type LabeledSelectRowProps,
-  SurfaceCard,
-} from "@/design-system";
+import { FormActionButtons, LabeledInputRow, LabeledSelectRow, type LabeledSelectRowProps } from "@/design-system";
 
 const LABEL_COLUMN_CLASS_NAME = "sm:w-40 sm:shrink-0";
 const INPUT_CLASS_NAME = SETTINGS_CONTROL_SURFACE_CLASS;
@@ -154,11 +149,7 @@ export function AddAccountFormView({
           </SettingsSection>
         )}
 
-        {errorMessage ? (
-          <SurfaceCard variant="info" tone="danger" padding="compact" role="alert" aria-live="assertive">
-            <p className="text-sm leading-[1.5]">{errorMessage}</p>
-          </SurfaceCard>
-        ) : null}
+        {errorMessage ? <SettingsErrorCard message={errorMessage} ariaLive="assertive" /> : null}
 
         <FormActionButtons
           cancelLabel={cancelLabel}
