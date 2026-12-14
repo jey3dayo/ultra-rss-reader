@@ -87,7 +87,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.0",
     "@sentry/vite-plugin": "^11.27.0",
     "@storybook/addon-a11y": "^10.6.10",

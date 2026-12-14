@@ -69,8 +69,7 @@ function isGlobalShortcutBlockedByTopLayer(): boolean {
 }
 
 type RepeatNavigationAction =
-  | { type: "navigate-article"; direction: 1 | -1 }
-  | { type: "navigate-feed"; direction: 1 | -1 };
+  { type: "navigate-article"; direction: 1 | -1 } | { type: "navigate-feed"; direction: 1 | -1 };
 
 function isRepeatNavigationAction(action: { type: string }): action is RepeatNavigationAction {
   return action.type === "navigate-article" || action.type === "navigate-feed";

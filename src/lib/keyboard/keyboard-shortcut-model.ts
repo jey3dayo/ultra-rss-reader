@@ -99,9 +99,7 @@ export type ShortcutLabelKey =
   | "shortcuts.open_settings";
 
 export type ShortcutCategoryKey =
-  | "shortcuts.category_navigation"
-  | "shortcuts.category_actions"
-  | "shortcuts.category_global";
+  "shortcuts.category_navigation" | "shortcuts.category_actions" | "shortcuts.category_global";
 
 export type ShortcutDefinition = {
   id: ShortcutActionId;

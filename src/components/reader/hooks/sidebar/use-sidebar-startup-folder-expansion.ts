@@ -28,12 +28,7 @@ type ResolveSidebarStartupExpandedFolderIdsParams = {
 };
 
 type SidebarExpandedFoldersStorageOperation =
-  | "read"
-  | "parse-invalid"
-  | "remove-oversized"
-  | "remove-invalid"
-  | "normalize-write"
-  | "write";
+  "read" | "parse-invalid" | "remove-oversized" | "remove-invalid" | "normalize-write" | "write";
 
 function removeSidebarExpandedFoldersStorage(): void {
   window.localStorage.removeItem(STORAGE_KEYS.sidebarExpandedFolders);

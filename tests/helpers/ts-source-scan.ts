@@ -5,13 +5,7 @@ import { parseAst } from "vite";
 export type ScriptLang = "ts" | "tsx";
 
 type ModuleReferenceKind =
-  | "import"
-  | "side-effect-import"
-  | "export-from"
-  | "export-all"
-  | "dynamic-import"
-  | "import-type"
-  | "require";
+  "import" | "side-effect-import" | "export-from" | "export-all" | "dynamic-import" | "import-type" | "require";
 
 export type ModuleReference = {
   specifier: string;

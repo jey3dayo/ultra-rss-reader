@@ -8,8 +8,7 @@ type ScrollOverflowState = {
 };
 
 type ScrollOverflowAction =
-  | { type: "set-viewport-element"; value: HTMLDivElement | null }
-  | { type: "set-has-overflow"; value: boolean };
+  { type: "set-viewport-element"; value: HTMLDivElement | null } | { type: "set-has-overflow"; value: boolean };
 
 const initialScrollOverflowState: ScrollOverflowState = {
   viewportElement: null,

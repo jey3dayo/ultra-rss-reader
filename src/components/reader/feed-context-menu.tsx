@@ -31,8 +31,7 @@ type FeedContextMenuState = {
 };
 
 type FeedContextMenuAction =
-  | { type: "set-rename-dialog"; value: boolean }
-  | { type: "set-unsubscribe-dialog"; value: boolean };
+  { type: "set-rename-dialog"; value: boolean } | { type: "set-unsubscribe-dialog"; value: boolean };
 
 const initialFeedContextMenuState: FeedContextMenuState = {
   showFeedEditDialog: false,

@@ -37,8 +37,7 @@ import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "../../feed-
 export type TimerKind = "folder" | "feed";
 
 export type TimerInstruction =
-  | { action: "schedule"; kind: TimerKind; id: string }
-  | { action: "cancel"; kind: TimerKind; id: string };
+  { action: "schedule"; kind: TimerKind; id: string } | { action: "cancel"; kind: TimerKind; id: string };
 
 /** A feed's last-known view model and parent, frozen at the moment it left the logical tree. `parentKey` is the owning folder id, or `null` for unfoldered. */
 type LeavingFeedEntry = {

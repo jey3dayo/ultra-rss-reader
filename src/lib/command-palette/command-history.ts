@@ -3,8 +3,7 @@ import { type AppAction, isAppAction } from "@/lib/app-actions";
 type CommandPaletteHistoryDocumentKind = "feed" | "folder" | "tag" | "article";
 
 export type CommandPaletteHistoryEntry =
-  | { kind: "action"; id: AppAction }
-  | { kind: CommandPaletteHistoryDocumentKind; id: string };
+  { kind: "action"; id: AppAction } | { kind: CommandPaletteHistoryDocumentKind; id: string };
 
 type CommandPaletteHistoryKind = CommandPaletteHistoryEntry["kind"];
 
