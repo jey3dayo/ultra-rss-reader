@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import i18n from "@/lib/i18n";
 import {
   isDatabaseMaintenanceBusyError,
@@ -19,6 +20,35 @@ it("uses the legacy maintenance message only when an error has no recognized kin
 });
 
 describe("localizeUserVisibleAppErrorMessage", () => {
+  it("translates maintenance by kind even when the backend wording changes", () => {
+    expect(localizeUserVisibleAppErrorMessage({ kind: "database_maintenance_busy", message: "Sync in progress" })).toBe(
+      i18n.t("errors.database_maintenance_busy"),
+    );
+  });
+
+  it.each([databaseMaintenanceBusyMessage, `Command failed: ${databaseMaintenanceBusyMessage}`])(
+    "does not infer maintenance from %s for a different known kind",
+    async (message) => {
+      const originalLanguage = i18n.language;
+      try {
+        await i18n.changeLanguage("ja");
+        expect(localizeUserVisibleAppErrorMessage({ kind: "database_disk_full", message })).toBe(message);
+      } finally {
+        await i18n.changeLanguage(originalLanguage);
+      }
+    },
+  );
+
+  it.each([undefined, "future_kind"])("uses legacy suffix matching after parsing kind %s", (kind) => {
+    const error = parseAppErrorOrNull({
+      type: "UserVisible",
+      kind,
+      message: `Command failed: ${databaseMaintenanceBusyMessage}`,
+    });
+    if (!error) throw new Error("Expected a valid AppError");
+    expect(localizeUserVisibleAppErrorMessage(error)).toBe(i18n.t("errors.database_maintenance_busy"));
+  });
+
   it("maps the known backend message to locale copy", async () => {
     await i18n.changeLanguage("ja");
     expect(isLocalizableUserVisibleAppErrorMessage(databaseMaintenanceBusyMessage)).toBe(true);

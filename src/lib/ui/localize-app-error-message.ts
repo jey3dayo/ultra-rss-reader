@@ -41,7 +41,11 @@ function resolveLocalizer(message: string): (() => string) | undefined {
   return undefined;
 }
 
-export function localizeUserVisibleAppErrorMessage(message: string): string {
+export function localizeUserVisibleAppErrorMessage(error: string | Pick<AppError, "kind" | "message">): string {
+  if (typeof error !== "string" && error.kind !== undefined) {
+    return isDatabaseMaintenanceBusyError(error) ? i18n.t("errors.database_maintenance_busy") : error.message;
+  }
+  const message = typeof error === "string" ? error : error.message;
   return resolveLocalizer(message)?.() ?? message;
 }
 

@@ -62,7 +62,7 @@ export function useDeleteFeed() {
     onError: (error, variables) => {
       if (!variables.suppressFailureToast) {
         showToast({
-          message: t("failed_to_unsubscribe", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+          message: t("failed_to_unsubscribe", { message: localizeUserVisibleAppErrorMessage(error) }),
           severity: "error",
           ...(variables.persistentFailureToast ? { persistent: true } : {}),
         });

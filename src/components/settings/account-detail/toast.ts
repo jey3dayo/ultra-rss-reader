@@ -31,7 +31,7 @@ export function formatAccountDetailErrorMessage(
   error: AccountDetailError,
 ): string {
   return t(key, {
-    message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(error.message)),
+    message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(error)),
   });
 }
 

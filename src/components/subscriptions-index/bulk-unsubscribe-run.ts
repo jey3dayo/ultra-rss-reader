@@ -88,7 +88,7 @@ export async function executeRun(request: BulkUnsubscribeRunRequest, { queryClie
 
       failureCount += 1;
       if (isCurrent()) {
-        store.rowFailed(index, localizeUserVisibleAppErrorMessage(failure.message));
+        store.rowFailed(index, localizeUserVisibleAppErrorMessage(failure));
       }
     }
   } catch (error) {
