@@ -283,7 +283,7 @@ impl FeedRepository for SqliteFeedRepository<'_> {
         if let Some(feed) = feed {
             self.delete_feed_sync_state(&feed)?;
             SqliteSyncStateRepository::new(self.conn)
-                .clear_orphaned_legacy_local_feed_validators(&feed.account_id)?;
+                .clear_orphaned_legacy_local_feed_validators(&feed.account_id, None)?;
         }
         if let Some(transaction) = transaction {
             transaction.commit()?;
@@ -335,15 +335,28 @@ impl FeedRepository for SqliteFeedRepository<'_> {
     }
 
     fn update_url(&self, feed_id: &FeedId, url: &str) -> DomainResult<()> {
+        let transaction = self
+            .conn
+            .is_autocommit()
+            .then(|| self.conn.unchecked_transaction())
+            .transpose()?;
         let feed = self
             .find_by_id(feed_id)?
             .ok_or_else(|| DomainError::Validation("feed not found".to_string()))?;
+        let url_changed = feed.url != url;
+        if url_changed {
+            SqliteSyncStateRepository::new(self.conn)
+                .clear_orphaned_legacy_local_feed_validators(&feed.account_id, Some(url))?;
+        }
         self.conn.execute(
             "UPDATE feeds SET url = ?1, remote_id = ?1 WHERE id = ?2",
             params![url, feed_id.0],
         )?;
-        if feed.url != url {
+        if url_changed {
             self.delete_feed_sync_state(&feed)?;
+        }
+        if let Some(transaction) = transaction {
+            transaction.commit()?;
         }
         Ok(())
     }

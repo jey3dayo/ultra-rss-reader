@@ -93,14 +93,20 @@ impl<'a> SqliteSyncStateRepository<'a> {
     pub(super) fn clear_orphaned_legacy_local_feed_validators(
         &self,
         account_id: &AccountId,
+        target_url: Option<&str>,
     ) -> DomainResult<()> {
+        let target_key =
+            target_url.map(|url| SyncStateScopeKey::legacy_local_feed(url).as_string());
         let mut stmt = self.conn.prepare(
             "SELECT scope_key FROM sync_state
              WHERE account_id = ?1 AND scope_key GLOB 'local_feed:*'
-               AND (etag IS NOT NULL OR last_modified IS NOT NULL)",
+               AND (etag IS NOT NULL OR last_modified IS NOT NULL)
+               AND (?2 IS NULL OR scope_key = ?2)",
         )?;
         let legacy_keys = stmt
-            .query_map([account_id.as_ref()], |row| row.get::<_, String>(0))?
+            .query_map(params![account_id.as_ref(), target_key], |row| {
+                row.get::<_, String>(0)
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         if legacy_keys.is_empty() {
             return Ok(());
