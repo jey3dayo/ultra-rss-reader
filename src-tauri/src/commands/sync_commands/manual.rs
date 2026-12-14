@@ -2,7 +2,6 @@
 // remain in scheduler.rs.
 use std::sync::atomic::Ordering;
 
-use serde::Deserialize;
 use tauri::State;
 use tracing::warn;
 
@@ -22,37 +21,18 @@ use crate::repository::sync_state::{SyncStateRepository, SyncStateScopeKey};
 
 use crate::service::sync::all_accounts::run_manual_full_sync;
 use crate::service::sync::finish_plan::{plan_finish, SyncEntry};
+use crate::service::sync::manual::{run_manual_account_sync, SyncCredentialAccess};
 
-use super::account_sync::{sync_account_with_mode, sync_feed_with_mode};
+use super::account_sync::sync_feed_with_mode;
 use super::failure_log::{
     log_sync_completion, log_sync_failure, log_sync_request, log_sync_warning, SyncTrigger,
 };
 use super::finish_plan::finish_input_from_result;
 use super::progress::{emit_sync_warnings, SyncGuard};
-use super::scheduler::{clear_scheduler_sync_status, map_account_sync_status};
+use super::scheduler::map_account_sync_status;
 use super::{
     emit_sync_event_log_only, SyncProgressReporter, SYNC_COMPLETED_EVENT, SYNC_SUCCEEDED_EVENT,
 };
-
-/// Explicit credential access for a single-account sync. `Interactive` is reserved for
-/// user-initiated account setup, where it may read the OS store once and grant a lease.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SyncCredentialAccess {
-    Background,
-    Interactive,
-}
-
-fn account_sync_mode(
-    access: Option<SyncCredentialAccess>,
-    account_id: &str,
-) -> CredentialLookupMode {
-    match access {
-        Some(SyncCredentialAccess::Background) => CredentialLookupMode::Background,
-        Some(SyncCredentialAccess::Interactive) => CredentialLookupMode::Interactive,
-        None => CredentialLookupMode::for_user_sync(account_id),
-    }
-}
 
 #[tauri::command]
 pub async fn trigger_sync(
@@ -101,111 +81,15 @@ pub async fn trigger_sync_account(
     account_id: String,
     credential_access: Option<SyncCredentialAccess>,
 ) -> Result<SyncResult, AppError> {
-    if state
-        .syncing
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        log_sync_request(SyncTrigger::ManualAccount, None, false);
-        return Ok(SyncResult {
-            synced: false,
-            total: 0,
-            succeeded: 0,
-            failed: Vec::new(),
-            warnings: Vec::new(),
-        });
-    }
-    let _guard = SyncGuard(&state.syncing);
-
-    let account_id = crate::domain::types::AccountId(account_id);
-    let account = {
-        let db_guard = lock_db(&state.db)?;
-        let repo = SqliteAccountRepository::new(db_guard.reader());
-        repo.find_by_id(&account_id)?
-            .ok_or_else(|| AppError::UserVisible {
-                message: format!("Account not found: {}", account_id.as_ref()),
-            })?
-    };
-    log_sync_request(SyncTrigger::ManualAccount, Some(&account.kind), true);
-    if matches!(credential_access, Some(SyncCredentialAccess::Background)) && !account.sync_enabled
-    {
-        return Ok(SyncResult {
-            synced: false,
-            total: 0,
-            succeeded: 0,
-            failed: Vec::new(),
-            warnings: Vec::new(),
-        });
-    }
-    let reporter =
-        SyncProgressReporter::new(app_handle.clone(), SyncProgressKind::ManualAccount, 1);
-    reporter.emit_started(Some(&account));
-    reporter.emit_account_started(&account);
-    let mut result = SyncResult {
-        synced: true,
-        total: 1,
-        succeeded: 0,
-        failed: Vec::new(),
-        warnings: Vec::new(),
-    };
-    let mode = account_sync_mode(credential_access, account_id.as_ref());
-    match sync_account_with_mode(&state.db, &account, mode).await {
-        Ok(outcome) => {
-            result.succeeded = 1;
-            if let Err(error) = clear_scheduler_sync_status(&state.db, &account.id) {
-                warn!(
-                    account_id = %account.id.as_ref(),
-                    "Failed to clear scheduler sync status after manual sync: {error}"
-                );
-            }
-            result
-                .warnings
-                .extend(outcome.warnings.into_iter().map(|warning| {
-                    log_sync_warning(
-                        SyncTrigger::ManualAccount,
-                        &account.kind,
-                        warning.kind,
-                        &warning.detail,
-                    );
-                    AccountSyncWarning {
-                        account_id: account.id.as_ref().to_string(),
-                        account_name: account.name.clone(),
-                        kind: warning.kind,
-                        message: warning.message,
-                        retry_at: warning.retry_at,
-                        retry_in_seconds: warning.retry_in_seconds,
-                        detail: warning.detail,
-                    }
-                }));
-            reporter.emit_account_finished(&account, true);
-        }
-        Err(failure) => {
-            warn!(
-                account_id = %account.id.as_ref(),
-                "Sync failed for account: {}",
-                failure.error
-            );
-            log_sync_failure(SyncTrigger::ManualAccount, &account.kind, &failure.error);
-            result.failed.push(failure.to_account_sync_error(&account));
-            reporter.emit_account_finished(&account, false);
-        }
-    }
-    log_sync_completion(SyncTrigger::ManualAccount, Some(&account.kind), &result);
-    reporter.emit_finished(result.failed.is_empty());
-    let plan = plan_finish(&finish_input_from_result(&result), SyncEntry::ManualAccount);
-    if plan.enable_automatic {
-        state.scheduler.enable_automatic_sync();
-    }
-    if plan.emit_warning {
-        emit_sync_warnings(&app_handle, &result);
-    }
-    if plan.emit_completed {
-        emit_sync_event_log_only(&app_handle, SYNC_COMPLETED_EVENT, ());
-    }
-    if plan.emit_succeeded {
-        emit_sync_event_log_only(&app_handle, SYNC_SUCCEEDED_EVENT, ());
-    }
-    Ok(result)
+    run_manual_account_sync(
+        &app_handle,
+        &state.db,
+        &state.syncing,
+        &state.scheduler,
+        AccountId(account_id),
+        credential_access,
+    )
+    .await
 }
 
 #[tauri::command]

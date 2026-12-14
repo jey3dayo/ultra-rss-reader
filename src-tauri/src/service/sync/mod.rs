@@ -6,6 +6,7 @@ pub(crate) mod finish_plan;
 pub(crate) mod freshrss;
 pub(crate) mod local_feed;
 pub(crate) mod local_import_export;
+pub(crate) mod manual;
 pub(crate) mod progress;
 pub(crate) mod provider_outcome;
 pub(crate) mod scheduler_state;

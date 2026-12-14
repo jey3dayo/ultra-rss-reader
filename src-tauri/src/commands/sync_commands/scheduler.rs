@@ -26,6 +26,7 @@ use crate::service::sync::purge_old_articles;
 /// Clears the retry backoff without recording a sync; `last_success_at` is shown as "Last synced".
 #[cfg(any(target_os = "macos", test))]
 pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_backoff;
+#[cfg(test)]
 pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_sync_status;
 use crate::service::sync_scheduler::WakeSyncError;
 
