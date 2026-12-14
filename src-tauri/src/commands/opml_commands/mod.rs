@@ -6,9 +6,6 @@ pub use export::{
 };
 pub use import::{__cmd__import_opml, __tauri_command_name_import_opml, import_opml};
 
-// Keep this contract in the facade because the command-args validation test scans this source path.
-pub(crate) const OPML_IMPORT_CONTENT_MAX_BYTES: usize = 4096 * 1024;
-
 #[cfg(test)]
 pub(crate) use export::{
     build_export_opml_feeds, ensure_opml_extension, export_opml_to_file_in_db,
@@ -17,8 +14,7 @@ pub(crate) use export::{
 
 #[cfg(test)]
 pub(crate) use import::{
-    import_opml_in_db, import_opml_inner, parse_import_opml,
-    FORCE_IMPORT_QUERY_STATISTICS_REFRESH_FAILURE, OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE,
+    import_opml_in_db, import_opml_inner, FORCE_IMPORT_QUERY_STATISTICS_REFRESH_FAILURE,
 };
 
 #[cfg(test)]
@@ -31,6 +27,11 @@ pub(crate) use crate::domain::folder::Folder;
 pub(crate) use crate::domain::types::{AccountId, FeedId, FolderId};
 #[cfg(test)]
 pub(crate) use crate::infra::opml::{self, OpmlFeed};
+
+#[cfg(test)]
+pub(crate) use crate::service::opml::{
+    parse_import_opml, OPML_IMPORT_CONTENT_MAX_BYTES, OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE,
+};
 
 #[cfg(test)]
 mod tests;

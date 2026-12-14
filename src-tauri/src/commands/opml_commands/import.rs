@@ -5,7 +5,6 @@ use std::sync::Mutex;
 use tauri::State;
 
 use crate::commands::dto::{AppError, FeedDto};
-use crate::commands::feed_commands::{normalize_folder_name, validate_feed_title};
 use crate::commands::start_database_maintenance;
 use crate::commands::try_lock_db;
 use crate::commands::AppState;
@@ -17,15 +16,14 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_folder::SqliteFolderRepository;
-use crate::infra::feed_discovery::validate_discovery_request_url;
-use crate::infra::opml;
 use crate::infra::opml::OpmlFeed;
 use crate::repository::account::AccountRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::folder::FolderRepository;
+use crate::service::opml::parse_import_opml;
 
-const UNSUPPORTED_URL_VALIDATION_MESSAGE: &str = "Only http:// and https:// URLs are supported";
-pub(crate) const OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE: &str = "OPML import file is too large";
+#[cfg(test)]
+pub(crate) use crate::service::opml::validate_opml_feed_url;
 
 #[tauri::command]
 pub fn import_opml(
@@ -180,64 +178,6 @@ fn refresh_import_query_statistics_inner(db: &DbManager) -> crate::domain::error
     }
 
     db.refresh_query_statistics()
-}
-
-pub(crate) fn parse_import_opml(opml_content: &str) -> Result<Vec<OpmlFeed>, AppError> {
-    if opml_content.len() > super::OPML_IMPORT_CONTENT_MAX_BYTES {
-        return Err(AppError::UserVisible {
-            message: OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE.to_string(),
-        });
-    }
-
-    let feeds =
-        opml::parse_opml(opml_content).map_err(|message| AppError::UserVisible { message })?;
-    normalize_import_opml_feeds(feeds)
-}
-
-pub(crate) fn normalize_import_opml_feeds(feeds: Vec<OpmlFeed>) -> Result<Vec<OpmlFeed>, AppError> {
-    feeds
-        .into_iter()
-        .map(|feed| {
-            let title = validate_feed_title(&feed.title)?;
-            let xml_url = validate_opml_feed_url(feed.xml_url.trim())?.into();
-            let html_url = feed
-                .html_url
-                .as_deref()
-                .map(validate_opml_feed_url)
-                .transpose()?
-                .map(String::from);
-            let folder = feed
-                .folder
-                .as_deref()
-                .map(normalize_folder_name)
-                .transpose()?;
-            Ok(OpmlFeed {
-                title,
-                xml_url,
-                html_url,
-                folder,
-            })
-        })
-        .collect()
-}
-
-pub(crate) fn validate_opml_feed_url(url: &str) -> Result<reqwest::Url, AppError> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| AppError::UserVisible {
-        message: UNSUPPORTED_URL_VALIDATION_MESSAGE.to_string(),
-    })?;
-
-    if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(AppError::UserVisible {
-            message: UNSUPPORTED_URL_VALIDATION_MESSAGE.to_string(),
-        });
-    }
-
-    validate_discovery_request_url(&parsed).map_err(|error| match error {
-        DomainError::Validation(message) => AppError::UserVisible { message },
-        other => AppError::from(other),
-    })?;
-
-    Ok(parsed)
 }
 
 #[cfg(test)]

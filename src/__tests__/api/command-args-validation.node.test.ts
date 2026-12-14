@@ -50,6 +50,10 @@ function readRustDomainSource(fileName: string) {
   return readFileSync(join(process.cwd(), "src-tauri/src/domain", fileName), "utf8");
 }
 
+function readRustServiceSource(fileName: string) {
+  return readFileSync(join(process.cwd(), "src-tauri/src/service", fileName), "utf8");
+}
+
 function extractRustUsizeConst(source: string, constName: string) {
   const match = source.match(
     new RegExp(`(?:pub(?:\\(crate\\))? )?const ${constName}: usize = (\\d+)(?: \\* (\\d+))?;`),
@@ -164,7 +168,7 @@ describe("command args validation parity", () => {
     expect(extractRustValidationLimit(readRustCommandSource("account_commands/mod.rs"), "Account name")).toBe(
       ACCOUNT_NAME_MAX_CHARS,
     );
-    expect(extractRustUsizeConst(readRustCommandSource("feed_commands/mod.rs"), "FEED_TITLE_MAX_CHARS")).toBe(
+    expect(extractRustUsizeConst(readRustServiceSource("feed_validation.rs"), "FEED_TITLE_MAX_CHARS")).toBe(
       FEED_TITLE_MAX_CHARS,
     );
     expect(extractRustUsizeConst(readRustDomainSource("folder.rs"), "FOLDER_NAME_MAX_CHARS")).toBe(
@@ -188,7 +192,7 @@ describe("command args validation parity", () => {
     ).toBe(SHARE_COMMAND_TEXT_MAX_BYTES);
     expect(extractRustUsizeConst(shareCommands, "READING_LIST_URL_MAX_BYTES")).toBe(READING_LIST_URL_MAX_BYTES);
     expect(extractRustUsizeConst(preferenceDomain, "PREFERENCE_VALUE_MAX_BYTES")).toBe(PREFERENCE_VALUE_MAX_BYTES);
-    expect(extractRustUsizeConst(readRustCommandSource("opml_commands/mod.rs"), "OPML_IMPORT_CONTENT_MAX_BYTES")).toBe(
+    expect(extractRustUsizeConst(readRustServiceSource("opml/mod.rs"), "OPML_IMPORT_CONTENT_MAX_BYTES")).toBe(
       OPML_IMPORT_CONTENT_MAX_BYTES,
     );
 
