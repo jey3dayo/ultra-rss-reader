@@ -1748,9 +1748,8 @@ describe("SettingsProfileSchema", () => {
 
 describe("importSettingsProfileArgs", () => {
   it("keeps the frontend profile payload cap aligned with Rust and counts UTF-8 bytes", () => {
-    expect(readRustCommandSources()).toContain(
-      "pub(crate) const SETTINGS_PROFILE_IMPORT_MAX_BYTES: usize = 1024 * 1024;",
-    );
+    const rustSource = readFileSync(join(process.cwd(), "src-tauri/src/service/settings_profile/types.rs"), "utf8");
+    expect(rustSource).toContain("pub(crate) const SETTINGS_PROFILE_IMPORT_MAX_BYTES: usize = 1024 * 1024;");
 
     expect(parse(importSettingsProfileArgs, { profileJson: '{"version":1}' })).toEqual({
       profileJson: '{"version":1}',

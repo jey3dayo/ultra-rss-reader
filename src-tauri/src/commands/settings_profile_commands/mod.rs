@@ -1,11 +1,9 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 
-use chrono::Utc;
 #[cfg(test)]
 use rusqlite::params;
 use rusqlite::TransactionBehavior;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::browser_webview::set_browser_webview_diagnostics_enabled;
@@ -16,69 +14,36 @@ pub(crate) use crate::domain::account::{Account, ConnectionVerificationStatus};
 use crate::domain::error::DomainError;
 use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::domain::preference::preference_row_quarantine_reason;
-use crate::domain::provider::ProviderKind;
+#[cfg(test)]
+pub(crate) use crate::domain::provider::ProviderKind;
 use crate::domain::tag::Tag;
 use crate::domain::types::{AccountId, TagId};
-use crate::infra::db::sqlite_account::SqliteAccountRepository;
+#[cfg(test)]
+pub(crate) use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
 use crate::infra::db::sqlite_tag::SqliteTagRepository;
-use crate::repository::account::AccountRepository;
+#[cfg(test)]
+pub(crate) use crate::repository::account::AccountRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 use crate::repository::preference::PreferenceRepository;
 use crate::repository::tag::TagRepository;
 use crate::service::settings_profile::accounts::{import_profile_accounts, ProfileAccountImport};
+use crate::service::settings_profile::export;
+#[cfg(test)]
+pub(crate) use crate::service::settings_profile::export::{
+    export_settings_profile_from_db, export_settings_profile_to_file_from_db,
+};
+use crate::service::settings_profile::types::{
+    parse_settings_profile_json, SettingsProfileMuteKeyword, SettingsProfileTag,
+};
+#[cfg(test)]
+pub(crate) use crate::service::settings_profile::types::{
+    SettingsProfile, SettingsProfileAccount, SETTINGS_PROFILE_CONTENT_TYPE,
+    SETTINGS_PROFILE_IMPORT_MAX_BYTES, SETTINGS_PROFILE_VERSION,
+};
 
-mod accounts;
-
-const SETTINGS_PROFILE_VERSION: u32 = 1;
-const SETTINGS_PROFILE_CONTENT_TYPE: &str =
-    "application/vnd.ultra-rss-reader.settings-profile+json";
 const SELECTED_ACCOUNT_ID_KEY: &str = "selected_account_id";
-// Must stay aligned with SETTINGS_PROFILE_IMPORT_MAX_BYTES in src/api/schemas/commands/settings-profile.ts.
-pub(crate) const SETTINGS_PROFILE_IMPORT_MAX_BYTES: usize = 1024 * 1024;
-
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
-struct SettingsProfile {
-    version: u32,
-    exported_at: String,
-    content_type: String,
-    preferences: HashMap<String, String>,
-    accounts: Vec<SettingsProfileAccount>,
-    tags: Vec<SettingsProfileTag>,
-    mute_keywords: Vec<SettingsProfileMuteKeyword>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
-struct SettingsProfileAccount {
-    source_id: String,
-    kind: ProviderKind,
-    name: String,
-    server_url: Option<String>,
-    username: Option<String>,
-    sync_interval_secs: i64,
-    sync_on_startup: bool,
-    sync_on_wake: bool,
-    #[serde(default = "default_true")]
-    sync_enabled: bool,
-    keep_read_items_days: i64,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
-struct SettingsProfileTag {
-    name: String,
-    color: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
-struct SettingsProfileMuteKeyword {
-    keyword: String,
-    scope: MuteKeywordScope,
-}
 
 #[derive(Debug, Serialize, Clone, PartialEq, Eq, Default)]
 pub struct SettingsProfileImportResult {
@@ -101,7 +66,7 @@ enum SettingsProfileImportMode {
 #[tauri::command]
 pub fn export_settings_profile(state: State<'_, AppState>) -> Result<String, AppError> {
     let db = crate::commands::lock_db(&state.db)?;
-    export_settings_profile_from_db(&db)
+    export::export_settings_profile_from_db(&db)
 }
 
 #[tauri::command]
@@ -109,9 +74,9 @@ pub fn export_settings_profile_to_file(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<(), AppError> {
-    let path = validate_settings_profile_export_path(path)?;
+    let path = export::validate_settings_profile_export_path(path)?;
     let db = crate::commands::lock_db(&state.db)?;
-    export_settings_profile_to_file_from_db(&db, path)
+    export::export_settings_profile_to_file_from_db(&db, path)
 }
 
 #[tauri::command]
@@ -136,68 +101,6 @@ pub fn import_settings_profile(
     Ok(result)
 }
 
-fn validate_settings_profile_export_path(path: String) -> Result<PathBuf, AppError> {
-    let trimmed = path.trim();
-    if trimmed.is_empty() {
-        return Err(AppError::UserVisible {
-            message: "Settings profile export path cannot be empty".to_string(),
-        });
-    }
-    Ok(PathBuf::from(trimmed))
-}
-
-fn export_settings_profile_to_file_from_db(
-    db: &crate::infra::db::connection::DbManager,
-    path: PathBuf,
-) -> Result<(), AppError> {
-    let profile_json = export_settings_profile_from_db(db)?;
-    std::fs::write(&path, profile_json).map_err(|error| AppError::UserVisible {
-        message: format!("Failed to write settings profile: {error}"),
-    })
-}
-
-fn export_settings_profile_from_db(
-    db: &crate::infra::db::connection::DbManager,
-) -> Result<String, AppError> {
-    let preferences = SqlitePreferenceRepository::new(db.reader()).get_all()?;
-    let accounts = SqliteAccountRepository::new(db.reader())
-        .find_all()?
-        .into_iter()
-        .filter(|account| !matches!(account.kind, ProviderKind::Quarantined))
-        .map(accounts::account_to_profile_account)
-        .collect();
-    let tags = SqliteTagRepository::new(db.reader())
-        .find_all()?
-        .into_iter()
-        .map(|tag| SettingsProfileTag {
-            name: tag.name,
-            color: tag.color,
-        })
-        .collect();
-    let mute_keywords = SqliteMuteKeywordRepository::new(db.reader())
-        .find_all()?
-        .into_iter()
-        .map(|rule| SettingsProfileMuteKeyword {
-            keyword: rule.keyword,
-            scope: rule.scope,
-        })
-        .collect();
-
-    let profile = SettingsProfile {
-        version: SETTINGS_PROFILE_VERSION,
-        exported_at: Utc::now().to_rfc3339(),
-        content_type: SETTINGS_PROFILE_CONTENT_TYPE.to_string(),
-        preferences,
-        accounts,
-        tags,
-        mute_keywords,
-    };
-
-    serde_json::to_string_pretty(&profile).map_err(|error| AppError::UserVisible {
-        message: format!("Failed to export settings profile: {error}"),
-    })
-}
-
 fn import_settings_profile_into_db(
     db: &crate::infra::db::connection::DbManager,
     profile_json: &str,
@@ -210,28 +113,7 @@ fn process_settings_profile(
     profile_json: &str,
     mode: SettingsProfileImportMode,
 ) -> Result<(SettingsProfileImportResult, ImportedPreferenceSideEffects), AppError> {
-    if profile_json.len() > SETTINGS_PROFILE_IMPORT_MAX_BYTES {
-        return Err(AppError::UserVisible {
-            message: format!(
-                "Settings profile import file must be {SETTINGS_PROFILE_IMPORT_MAX_BYTES} UTF-8 bytes or less"
-            ),
-        });
-    }
-
-    let profile: SettingsProfile =
-        serde_json::from_str(profile_json).map_err(|error| AppError::UserVisible {
-            message: format!("Failed to parse settings profile: {error}"),
-        })?;
-    if profile.version != SETTINGS_PROFILE_VERSION {
-        return Err(AppError::UserVisible {
-            message: format!("Unsupported settings profile version: {}", profile.version),
-        });
-    }
-    if profile.content_type != SETTINGS_PROFILE_CONTENT_TYPE {
-        return Err(AppError::UserVisible {
-            message: "Unsupported settings profile content type".to_string(),
-        });
-    }
+    let profile = parse_settings_profile_json(profile_json)?;
 
     let tx = rusqlite::Transaction::new_unchecked(db.writer(), TransactionBehavior::Immediate)
         .map_err(DomainError::from)?;
