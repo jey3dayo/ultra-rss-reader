@@ -1090,6 +1090,7 @@ describe("ArticleView", () => {
       expect(useUiStore.getState().contentMode).toBe("reader");
       expect(useUiStore.getState().browserUrl).toBeNull();
     } finally {
+      await vi.runOnlyPendingTimersAsync();
       vi.useRealTimers();
     }
   });
