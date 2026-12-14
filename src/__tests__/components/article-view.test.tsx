@@ -3259,7 +3259,6 @@ describe("ArticleView", () => {
   it(
     "hides reading list action when platform does not support it",
     async () => {
-      const user = userEvent.setup();
       render(
         <ArticleToolbar
           article={primaryArticle ?? null}
@@ -3270,7 +3269,7 @@ describe("ArticleView", () => {
         { wrapper: createWrapper() },
       );
 
-      await user.click(await screen.findByRole("button", { name: "Share" }, ciWaitOptions));
+      fireEvent.click(await screen.findByRole("button", { name: "Share" }, ciWaitOptions));
       await screen.findByRole("menuitem", { name: "Copy link" }, ciWaitOptions);
 
       expect(screen.queryByRole("menuitem", { name: "Add to Reading List" })).not.toBeInTheDocument();
@@ -3283,7 +3282,6 @@ describe("ArticleView", () => {
     async () => {
       setReadingListPlatformSupport(true);
 
-      const user = userEvent.setup();
       render(
         <ArticleToolbar
           article={primaryArticle ?? null}
@@ -3294,7 +3292,7 @@ describe("ArticleView", () => {
         { wrapper: createWrapper() },
       );
 
-      await user.click(await screen.findByRole("button", { name: "Share" }, ciWaitOptions));
+      fireEvent.click(await screen.findByRole("button", { name: "Share" }, ciWaitOptions));
       await screen.findByRole("menuitem", { name: "Copy link" }, ciWaitOptions);
 
       expect(await screen.findByRole("menuitem", { name: "Add to Reading List" }, ciWaitOptions)).toBeInTheDocument();
