@@ -271,6 +271,8 @@ mod greader_entries;
 #[cfg(test)]
 mod local_feed_http;
 #[cfg(test)]
+mod local_feed_scope;
+#[cfg(test)]
 mod pending_state;
 #[cfg(test)]
 mod remote_state;

@@ -4,6 +4,7 @@ use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed::{feed_url_identity, Feed};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
+use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
 use crate::repository::feed::FeedRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 use crate::repository::sync_state::SyncStateScopeKey;
@@ -59,6 +60,18 @@ impl<'a> SqliteFeedRepository<'a> {
             }
         }
         Ok(false)
+    }
+
+    fn delete_feed_sync_state(&self, feed: &Feed) -> DomainResult<()> {
+        self.conn.execute(
+            "DELETE FROM sync_state WHERE account_id = ?1 AND scope_key IN (?2, ?3)",
+            params![
+                feed.account_id.0,
+                SyncStateScopeKey::local_feed(&feed.id, &feed.url).as_string(),
+                SyncStateScopeKey::previous_local_feed_url(&feed.url).as_string(),
+            ],
+        )?;
+        SqliteSyncStateRepository::new(self.conn).delete_unshared_legacy_local_feed(feed)
     }
 
     fn validate_display_mode(name: &str, mode: &str) -> DomainResult<()> {
@@ -255,6 +268,11 @@ impl FeedRepository for SqliteFeedRepository<'_> {
     }
 
     fn delete(&self, feed_id: &FeedId) -> DomainResult<()> {
+        let transaction = self
+            .conn
+            .is_autocommit()
+            .then(|| self.conn.unchecked_transaction())
+            .transpose()?;
         let feed = self.find_by_id(feed_id)?;
         let affected_rows = self
             .conn
@@ -263,13 +281,12 @@ impl FeedRepository for SqliteFeedRepository<'_> {
             return Err(DomainError::Validation("feed not found".to_string()));
         }
         if let Some(feed) = feed {
-            self.conn.execute(
-                "DELETE FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-                params![
-                    feed.account_id.0,
-                    SyncStateScopeKey::local_feed(feed.url).as_string()
-                ],
-            )?;
+            self.delete_feed_sync_state(&feed)?;
+            SqliteSyncStateRepository::new(self.conn)
+                .clear_orphaned_legacy_local_feed_validators(&feed.account_id, None)?;
+        }
+        if let Some(transaction) = transaction {
+            transaction.commit()?;
         }
         Ok(())
     }
@@ -318,12 +335,28 @@ impl FeedRepository for SqliteFeedRepository<'_> {
     }
 
     fn update_url(&self, feed_id: &FeedId, url: &str) -> DomainResult<()> {
-        let affected_rows = self.conn.execute(
+        let transaction = self
+            .conn
+            .is_autocommit()
+            .then(|| self.conn.unchecked_transaction())
+            .transpose()?;
+        let feed = self
+            .find_by_id(feed_id)?
+            .ok_or_else(|| DomainError::Validation("feed not found".to_string()))?;
+        let url_changed = feed.url != url;
+        if url_changed {
+            SqliteSyncStateRepository::new(self.conn)
+                .clear_orphaned_legacy_local_feed_validators(&feed.account_id, Some(url))?;
+        }
+        self.conn.execute(
             "UPDATE feeds SET url = ?1, remote_id = ?1 WHERE id = ?2",
             params![url, feed_id.0],
         )?;
-        if affected_rows == 0 {
-            return Err(DomainError::Validation("feed not found".to_string()));
+        if url_changed {
+            self.delete_feed_sync_state(&feed)?;
+        }
+        if let Some(transaction) = transaction {
+            transaction.commit()?;
         }
         Ok(())
     }

@@ -733,7 +733,7 @@ fn delete_cascades_feed_retention_matrix_for_starred_read_tag_history() {
              VALUES (?1, ?2, '\"etag-1\"', 'Wed, 01 May 2026 00:00:00 GMT')",
             params![
                 account_id.0,
-                SyncStateScopeKey::local_feed(&feed.url).as_string()
+                SyncStateScopeKey::local_feed(&feed.id, &feed.url).as_string()
             ],
         )
         .unwrap();
@@ -801,7 +801,7 @@ fn delete_cascades_feed_retention_matrix_for_starred_read_tag_history() {
             "SELECT COUNT(*) FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
             params![
                 account_id.0,
-                SyncStateScopeKey::local_feed(&feed.url).as_string()
+                SyncStateScopeKey::local_feed(&feed.id, &feed.url).as_string()
             ],
             |row| row.get(0),
         )

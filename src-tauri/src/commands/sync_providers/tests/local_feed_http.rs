@@ -33,7 +33,7 @@ async fn sync_local_feed_initial_fetch_saves_articles_and_validators() {
         .find_by_feed(&feed.id, &Pagination::default())
         .unwrap();
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
 
@@ -48,74 +48,6 @@ async fn sync_local_feed_initial_fetch_saves_articles_and_validators() {
     assert_eq!(state.timestamp_usec, None);
     assert_eq!(state.error_count, 0);
     assert!(state.last_success_at.is_some());
-}
-
-#[tokio::test]
-async fn sync_local_feed_saves_validators_under_requested_and_redirect_final_scope_keys() {
-    let mut server = mockito::Server::new_async().await;
-    let requested_feed_url = format!("{}/old-feed.xml?z=last&a=first", server.url());
-    let redirect = server
-        .mock("GET", "/old-feed.xml")
-        .match_query(mockito::Matcher::AllOf(vec![
-            mockito::Matcher::UrlEncoded("z".into(), "last".into()),
-            mockito::Matcher::UrlEncoded("a".into(), "first".into()),
-        ]))
-        .with_status(308)
-        .with_header("location", "/feed.xml?b=2&a=1")
-        .create_async()
-        .await;
-    let final_feed = server
-        .mock("GET", "/feed.xml")
-        .match_query(mockito::Matcher::AllOf(vec![
-            mockito::Matcher::UrlEncoded("b".into(), "2".into()),
-            mockito::Matcher::UrlEncoded("a".into(), "1".into()),
-        ]))
-        .with_status(200)
-        .with_header("content-type", "application/rss+xml")
-        .with_header("etag", LOCAL_ETAG_NEW)
-        .with_header("last-modified", LOCAL_LAST_MODIFIED_NEW)
-        .with_body(LOCAL_RSS_INITIAL)
-        .create_async()
-        .await;
-
-    let db = test_db();
-    let (account, feed) = insert_local_account_and_feed(&db, &requested_feed_url);
-    let provider = LocalProvider::new();
-
-    sync_local_feed(&db, &provider, &account.id, &feed)
-        .await
-        .unwrap();
-
-    redirect.assert_async().await;
-    final_feed.assert_async().await;
-
-    let db_guard = db.lock().unwrap();
-    let feed_repo = SqliteFeedRepository::new(db_guard.reader());
-    let sync_state_repo = SqliteSyncStateRepository::new(db_guard.reader());
-    let saved_feed = feed_repo.find_by_id(&feed.id).unwrap().unwrap();
-    let requested_state = sync_state_repo
-        .get(&account.id, local_feed_scope_key(&requested_feed_url))
-        .unwrap()
-        .unwrap();
-    let final_state = sync_state_repo
-        .get(
-            &account.id,
-            local_feed_scope_key(&format!("{}/feed.xml?a=1&b=2", server.url())),
-        )
-        .unwrap()
-        .unwrap();
-
-    assert_eq!(requested_state.etag.as_deref(), Some(LOCAL_ETAG_NEW));
-    assert_eq!(final_state.etag.as_deref(), Some(LOCAL_ETAG_NEW));
-    assert_eq!(
-        requested_state.last_modified.as_deref(),
-        Some(LOCAL_LAST_MODIFIED_NEW)
-    );
-    assert_eq!(
-        final_state.last_modified.as_deref(),
-        Some(LOCAL_LAST_MODIFIED_NEW)
-    );
-    assert_eq!(saved_feed.url, requested_feed_url);
 }
 
 #[tokio::test]
@@ -145,7 +77,7 @@ async fn sync_local_feed_keeps_http_validators_in_sync_state_not_feed_http_cache
     let db_guard = db.lock().unwrap();
     let sync_state_repo = SqliteSyncStateRepository::new(db_guard.reader());
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
     let feed_http_cache_count: i64 = db_guard
@@ -206,17 +138,14 @@ async fn sync_local_feed_returns_post_write_integrity_error() {
         .reader()
         .query_row(
             "SELECT COUNT(*) FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-            rusqlite::params![
-                account.id.as_ref(),
-                local_feed_scope_key(&feed.url).as_string()
-            ],
+            rusqlite::params![account.id.as_ref(), local_feed_scope_key(&feed).as_string()],
             |row| row.get(0),
         )
         .unwrap();
     assert_eq!(article_count, 0);
     assert_eq!(sync_state_count, 1);
     let state = SqliteSyncStateRepository::new(db_guard.reader())
-        .get(&account.id, local_feed_scope_key(&feed.url))
+        .get(&account.id, local_feed_scope_key(&feed))
         .expect("commit failure state should load")
         .expect("commit failure state should persist");
     let record: serde_json::Value = serde_json::from_str(
@@ -268,7 +197,7 @@ async fn sync_local_feed_rolls_back_articles_when_sync_state_save_fails() {
             .execute_batch(
                 "CREATE TEMP TRIGGER fail_local_feed_sync_state_save
                      BEFORE INSERT ON sync_state
-                     WHEN NEW.scope_key LIKE 'local_feed:%'
+                     WHEN NEW.scope_key GLOB 'local_feed_subscription:*'
                      BEGIN
                        SELECT RAISE(ABORT, 'forced sync_state failure');
                      END;",
@@ -295,10 +224,7 @@ async fn sync_local_feed_rolls_back_articles_when_sync_state_save_fails() {
         .reader()
         .query_row(
             "SELECT COUNT(*) FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-            rusqlite::params![
-                account.id.as_ref(),
-                local_feed_scope_key(&feed.url).as_string()
-            ],
+            rusqlite::params![account.id.as_ref(), local_feed_scope_key(&feed).as_string()],
             |row| row.get(0),
         )
         .unwrap();
@@ -367,7 +293,7 @@ async fn sync_local_feed_updates_validators_and_article_on_200_response() {
         sync_state_repo
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: None,
                 continuation: None,
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -394,7 +320,7 @@ async fn sync_local_feed_updates_validators_and_article_on_200_response() {
         .find_by_feed(&feed.id, &Pagination::default())
         .unwrap();
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
 
@@ -442,7 +368,7 @@ async fn sync_local_feed_preserves_weak_etag_and_drops_invalid_last_modified() {
     let db_guard = db.lock().unwrap();
     let sync_state_repo = SqliteSyncStateRepository::new(db_guard.reader());
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
 
@@ -473,7 +399,7 @@ async fn sync_local_feed_drops_invalid_saved_validators_before_request() {
         sync_state_repo
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: None,
                 continuation: None,
                 etag: Some("unquoted-etag".to_string()),
@@ -515,7 +441,7 @@ async fn sync_local_feed_persists_safe_failure_status_and_preserves_last_success
         SqliteSyncStateRepository::new(db_guard.writer())
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: Some(123),
                 continuation: Some("cursor-secret".to_string()),
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -537,7 +463,7 @@ async fn sync_local_feed_persists_safe_failure_status_and_preserves_last_success
 
     let db_guard = db.lock().unwrap();
     let state = SqliteSyncStateRepository::new(db_guard.reader())
-        .get(&account.id, local_feed_scope_key(&feed.url))
+        .get(&account.id, local_feed_scope_key(&feed))
         .expect("saved status should reload after restart")
         .expect("failure status should remain persisted");
     let raw_error = state
@@ -607,7 +533,7 @@ async fn sync_local_feed_returns_persistence_error_when_failure_status_cannot_be
             .execute_batch(
                 "CREATE TEMP TRIGGER fail_local_feed_failure_status
                      BEFORE INSERT ON sync_state
-                     WHEN NEW.scope_key LIKE 'local_feed:%'
+                     WHEN NEW.scope_key GLOB 'local_feed_subscription:*'
                      BEGIN
                        SELECT RAISE(ABORT, 'forced failure status write error');
                      END;",
@@ -630,10 +556,7 @@ async fn sync_local_feed_returns_persistence_error_when_failure_status_cannot_be
         .reader()
         .query_row(
             "SELECT COUNT(*) FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-            rusqlite::params![
-                account.id.as_ref(),
-                local_feed_scope_key(&feed.url).as_string()
-            ],
+            rusqlite::params![account.id.as_ref(), local_feed_scope_key(&feed).as_string()],
             |row| row.get(0),
         )
         .expect("sync state count should be readable");
@@ -666,7 +589,7 @@ async fn sync_local_feed_records_article_commit_failure_without_replacing_saved_
         SqliteSyncStateRepository::new(db_guard.writer())
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: Some(456),
                 continuation: Some("saved-cursor-secret".to_string()),
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -699,7 +622,7 @@ async fn sync_local_feed_records_article_commit_failure_without_replacing_saved_
 
     let db_guard = db.lock().unwrap();
     let state = SqliteSyncStateRepository::new(db_guard.reader())
-        .get(&account.id, local_feed_scope_key(&feed.url))
+        .get(&account.id, local_feed_scope_key(&feed))
         .expect("failure state should reload")
         .expect("failure state should be saved");
     assert_eq!(state.timestamp_usec, Some(456));
@@ -784,7 +707,7 @@ async fn sync_local_feed_commit_failure_logs_safely_when_status_save_also_fails(
                          END;
                      CREATE TEMP TRIGGER fail_local_feed_failure_status
                          BEFORE INSERT ON sync_state
-                         WHEN NEW.scope_key LIKE 'local_feed:%'
+                         WHEN NEW.scope_key GLOB 'local_feed_subscription:*'
                          BEGIN
                            SELECT RAISE(ABORT, 'forced failure status write error');
                          END;",
@@ -803,10 +726,7 @@ async fn sync_local_feed_commit_failure_logs_safely_when_status_save_also_fails(
             .reader()
             .query_row(
                 "SELECT COUNT(*) FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-                rusqlite::params![
-                    account.id.as_ref(),
-                    local_feed_scope_key(&feed.url).as_string()
-                ],
+                rusqlite::params![account.id.as_ref(), local_feed_scope_key(&feed).as_string()],
                 |row| row.get(0),
             )
             .expect("status row count should be readable");
@@ -874,7 +794,7 @@ async fn sync_local_feed_failure_log_correlates_safe_reason_with_persisted_diagn
 
         let db_guard = db.lock().unwrap();
         let state = SqliteSyncStateRepository::new(db_guard.reader())
-            .get(&account.id, local_feed_scope_key(&feed.url))
+            .get(&account.id, local_feed_scope_key(&feed))
             .expect("failed fetch status should be readable")
             .expect("failed fetch status should be saved");
         let record: serde_json::Value = serde_json::from_str(
@@ -960,7 +880,7 @@ async fn sync_local_feed_skips_upsert_when_server_returns_not_modified() {
         sync_state_repo
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: None,
                 continuation: None,
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -987,7 +907,7 @@ async fn sync_local_feed_skips_upsert_when_server_returns_not_modified() {
         .find_by_feed(&feed.id, &Pagination::default())
         .unwrap();
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
 
@@ -1102,7 +1022,7 @@ async fn sync_local_feed_repairs_mute_and_unread_count_on_not_modified() {
         sync_state_repo
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: None,
                 continuation: None,
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -1184,7 +1104,7 @@ async fn sync_local_feed_clears_validators_when_server_does_not_support_them() {
         sync_state_repo
             .save(&SyncState {
                 account_id: account.id.clone(),
-                scope_key: local_feed_scope_key(&feed.url).as_string(),
+                scope_key: local_feed_scope_key(&feed).as_string(),
                 timestamp_usec: None,
                 continuation: None,
                 etag: Some(LOCAL_ETAG_OLD.to_string()),
@@ -1211,7 +1131,7 @@ async fn sync_local_feed_clears_validators_when_server_does_not_support_them() {
         .find_by_feed(&feed.id, &Pagination::default())
         .unwrap();
     let state = sync_state_repo
-        .get(&account.id, &local_feed_scope_key(&feed.url))
+        .get(&account.id, &local_feed_scope_key(&feed))
         .unwrap()
         .unwrap();
 

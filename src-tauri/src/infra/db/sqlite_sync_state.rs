@@ -1,7 +1,10 @@
+use std::collections::HashSet;
+
 use rusqlite::{params, Connection};
 
 use crate::domain::error::DomainResult;
-use crate::domain::types::AccountId;
+use crate::domain::feed::Feed;
+use crate::domain::types::{AccountId, FeedId};
 use crate::repository::sync_state::{SyncState, SyncStateRepository, SyncStateScopeKey};
 
 pub struct SqliteSyncStateRepository<'a> {
@@ -11,6 +14,117 @@ pub struct SqliteSyncStateRepository<'a> {
 impl<'a> SqliteSyncStateRepository<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
+    }
+
+    pub fn get_local_feed(&self, feed: &Feed) -> DomainResult<Option<SyncState>> {
+        if let Some(state) = self.get(
+            &feed.account_id,
+            SyncStateScopeKey::local_feed(&feed.id, &feed.url),
+        )? {
+            return Ok(Some(state));
+        }
+
+        let previous_scope = SyncStateScopeKey::previous_local_feed_url(&feed.url);
+        let previous_state = match self.get(&feed.account_id, previous_scope)? {
+            Some(state) => Some(state),
+            None => self.get_unique_legacy_local_feed(feed)?,
+        };
+        Ok(previous_state.map(|mut state| {
+            state.etag = None;
+            state.last_modified = None;
+            state
+        }))
+    }
+
+    fn get_unique_legacy_local_feed(&self, feed: &Feed) -> DomainResult<Option<SyncState>> {
+        let key = SyncStateScopeKey::legacy_local_feed(&feed.url);
+        let Some(state) = self.get(&feed.account_id, key)? else {
+            return Ok(None);
+        };
+
+        let scopes = self.legacy_local_feed_scopes(&feed.account_id)?;
+        let mut matches = scopes.iter().filter(|(_, key)| *key == state.scope_key);
+        let unique =
+            matches.next().is_some_and(|(id, _)| *id == feed.id) && matches.next().is_none();
+        Ok(unique.then_some(state))
+    }
+
+    fn legacy_local_feed_scopes(
+        &self,
+        account_id: &AccountId,
+    ) -> DomainResult<Vec<(FeedId, String)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, url FROM feeds WHERE account_id = ?1")?;
+        let scopes = stmt
+            .query_map([account_id.as_ref()], |row| {
+                let url: String = row.get(1)?;
+                Ok((
+                    FeedId(row.get(0)?),
+                    SyncStateScopeKey::legacy_local_feed(&url).as_string(),
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(scopes)
+    }
+
+    pub(super) fn delete_unshared_legacy_local_feed(&self, feed: &Feed) -> DomainResult<()> {
+        let key = SyncStateScopeKey::legacy_local_feed(&feed.url).as_string();
+        let parameters = params![feed.account_id.as_ref(), &key];
+        let exists: bool = self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_state WHERE account_id = ?1 AND scope_key = ?2)",
+            parameters,
+            |row| row.get(0),
+        )?;
+        if exists
+            && !self
+                .legacy_local_feed_scopes(&feed.account_id)?
+                .iter()
+                .any(|(id, scope_key)| *id != feed.id && *scope_key == key)
+        {
+            self.conn.execute(
+                "DELETE FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
+                parameters,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn clear_orphaned_legacy_local_feed_validators(
+        &self,
+        account_id: &AccountId,
+        target_url: Option<&str>,
+    ) -> DomainResult<()> {
+        let target_key =
+            target_url.map(|url| SyncStateScopeKey::legacy_local_feed(url).as_string());
+        let mut stmt = self.conn.prepare(
+            "SELECT scope_key FROM sync_state
+             WHERE account_id = ?1 AND scope_key GLOB 'local_feed:*'
+               AND (etag IS NOT NULL OR last_modified IS NOT NULL)
+               AND (?2 IS NULL OR scope_key = ?2)",
+        )?;
+        let legacy_keys = stmt
+            .query_map(params![account_id.as_ref(), target_key], |row| {
+                row.get::<_, String>(0)
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        if legacy_keys.is_empty() {
+            return Ok(());
+        }
+
+        let active_keys: HashSet<_> = self
+            .legacy_local_feed_scopes(account_id)?
+            .into_iter()
+            .map(|(_, key)| key)
+            .collect();
+        let mut clear_validators = self.conn.prepare(
+            "UPDATE sync_state SET etag = NULL, last_modified = NULL
+             WHERE account_id = ?1 AND scope_key = ?2",
+        )?;
+        for key in legacy_keys.iter().filter(|key| !active_keys.contains(*key)) {
+            clear_validators.execute(params![account_id.as_ref(), key])?;
+        }
+        Ok(())
     }
 
     /// All `sync_state` rows for an account, across every scope. Not part of

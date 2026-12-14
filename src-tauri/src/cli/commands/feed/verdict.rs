@@ -80,7 +80,7 @@ pub(crate) struct VerdictInput {
     /// after the app's newest item isn't "behind" yet.
     pub(crate) account_sync_interval: Duration,
     /// Whether the feed-level sync_state row (`feed:<remote_id>` for
-    /// FreshRSS, `local_feed:<url>` for Local) exists at all.
+    /// FreshRSS, `local_feed_subscription:<encoded_id>:<url>` for Local) exists at all.
     pub(crate) feed_scope_synced: bool,
 }
 

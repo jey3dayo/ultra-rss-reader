@@ -307,3 +307,43 @@ fn feed_url_identity_rejects_invalid_or_non_http_inputs() {
         assert_eq!(feed_url_identity(input), None, "{input}");
     }
 }
+
+#[test]
+fn updating_feed_url_clears_orphaned_legacy_validators_at_destination() {
+    use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
+    use crate::repository::sync_state::SyncStateRepository;
+
+    let db = test_db();
+    let account_id = insert_test_account(&db, "Primary");
+    let feed_id = insert_test_feed_with_url(&db, &account_id, "https://example.com/old.xml");
+    let destination = "https://example.com/destination.xml?b=2&a=1";
+    let destination_key = "local_feed:https://example.com/destination.xml?a=1&b=2";
+    let unrelated_key = "local_feed:https://example.com/unrelated.xml";
+    let last_success = "2026-12-01T10:00:00+00:00";
+    let etag = "\"legacy-etag\"";
+    let last_modified = "Thu, 02 Jan 2025 00:00:00 GMT";
+    for key in [destination_key, unrelated_key] {
+        db.writer()
+            .execute(
+                "INSERT INTO sync_state (account_id, scope_key, etag, last_modified, last_success_at, error_count)
+                 VALUES (?1, ?2, ?3, ?4, ?5, 2)",
+                params![account_id.as_ref(), key, etag, last_modified, last_success],
+            )
+            .unwrap();
+    }
+    let db = Mutex::new(db);
+
+    update_feed_url_with_boundary(&db, &AtomicBool::new(false), feed_id.0, destination.into())
+        .expect("the feed should be moved to the redirect destination");
+
+    let db = db.lock().unwrap();
+    let states = SqliteSyncStateRepository::new(db.reader());
+    let legacy = states.get(&account_id, destination_key).unwrap().unwrap();
+    assert_eq!(legacy.etag, None);
+    assert_eq!(legacy.last_modified, None);
+    assert_eq!(legacy.last_success_at.as_deref(), Some(last_success));
+    assert_eq!(legacy.error_count, 2);
+    let unrelated = states.get(&account_id, unrelated_key).unwrap().unwrap();
+    assert_eq!(unrelated.etag.as_deref(), Some(etag));
+    assert_eq!(unrelated.last_modified.as_deref(), Some(last_modified));
+}

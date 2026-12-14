@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::domain::article::Article;
 use crate::domain::error::DomainError;
 use crate::domain::feed::Feed;
-use crate::domain::provider::{FeedIdentifier, ProviderKind, PullResult, PullScope, SyncCursor};
+use crate::domain::provider::{FeedIdentifier, ProviderKind, PullScope, SyncCursor};
 use crate::domain::types::{AccountId, ArticleId, FeedId};
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
@@ -80,7 +80,7 @@ pub(crate) fn load_local_feed_sync_statuses(
         .find_by_account(account_id)?
         .into_iter()
         .map(|feed| {
-            let saved_state = sync_state_repo.get(account_id, local_feed_scope_key(&feed.url))?;
+            let saved_state = sync_state_repo.get_local_feed(&feed)?;
             Ok(local_feed_sync_status(&feed.id, saved_state))
         })
         .collect()
@@ -147,22 +147,22 @@ fn failed_local_feed_sync_state(
     let status = serde_json::to_string(record).map_err(|error| AppError::UserVisible {
         message: format!("Persistence error: Failed to encode local feed sync status: {error}"),
     })?;
+    state.scope_key = scope_key.as_string();
     state.last_error = Some(status);
     state.error_count = state.error_count.max(0).saturating_add(1);
     Ok(state)
 }
 
-pub(crate) fn local_feed_scope_key(feed_url: &str) -> SyncStateScopeKey {
-    SyncStateScopeKey::local_feed(feed_url)
+pub(crate) fn local_feed_scope_key(feed: &Feed) -> SyncStateScopeKey {
+    SyncStateScopeKey::local_feed(&feed.id, &feed.url)
 }
 
 fn load_local_feed_sync_state(
     db: &Mutex<DbManager>,
-    account_id: &AccountId,
-    scope_key: &SyncStateScopeKey,
+    feed: &Feed,
 ) -> Result<Option<SyncState>, AppError> {
     let db_guard = lock_db(db)?;
-    Ok(SqliteSyncStateRepository::new(db_guard.reader()).get(account_id, scope_key)?)
+    Ok(SqliteSyncStateRepository::new(db_guard.reader()).get_local_feed(feed)?)
 }
 
 /// Commit articles and sync-state updates in a single transaction.
@@ -171,7 +171,7 @@ fn commit_local_feed_sync_result(
     account_id: &AccountId,
     feed: &Feed,
     articles: &[Article],
-    next_states: &[SyncState],
+    next_state: &SyncState,
 ) -> Result<(), AppError> {
     let db_guard = lock_db(db)?;
     let tx = db_guard
@@ -191,10 +191,7 @@ fn commit_local_feed_sync_result(
     }
     feed_repo.recalculate_unread_count(&feed.id)?;
 
-    let sync_state_repo = SqliteSyncStateRepository::new(&tx);
-    for next_state in next_states {
-        sync_state_repo.save(next_state)?;
-    }
+    SqliteSyncStateRepository::new(&tx).save(next_state)?;
     tx.commit().map_err(DomainError::from)?;
     Ok(())
 }
@@ -253,37 +250,9 @@ fn record_local_feed_failure(
         &record.diagnostic_id,
         response_header_timeout,
     );
-    let scope_key = local_feed_scope_key(&feed.url);
+    let scope_key = local_feed_scope_key(feed);
     let state = failed_local_feed_sync_state(account_id, &scope_key, saved_state, &record)?;
     persist_local_feed_fetch_failure(db, &state, error_kind, &record.diagnostic_id)
-}
-
-fn local_feed_effective_scope_key(
-    requested_scope_key: &SyncStateScopeKey,
-    result: &PullResult,
-) -> SyncStateScopeKey {
-    result
-        .entries
-        .iter()
-        .find_map(|entry| match &entry.source_feed_id {
-            FeedIdentifier::Local { feed_url } => Some(local_feed_scope_key(feed_url)),
-            FeedIdentifier::Remote { .. } => None,
-        })
-        .unwrap_or_else(|| requested_scope_key.clone())
-}
-
-fn local_feed_validator_states_for_scope_keys(
-    next_state: SyncState,
-    requested_scope_key: &SyncStateScopeKey,
-) -> Vec<SyncState> {
-    let requested_scope_key = requested_scope_key.as_string();
-    if requested_scope_key == next_state.scope_key {
-        return vec![next_state];
-    }
-
-    let mut requested_state = next_state.clone();
-    requested_state.scope_key = requested_scope_key;
-    vec![next_state, requested_state]
 }
 
 pub(crate) async fn sync_local_feed(
@@ -292,8 +261,8 @@ pub(crate) async fn sync_local_feed(
     account_id: &AccountId,
     feed: &Feed,
 ) -> Result<(), AppError> {
-    let scope_key = local_feed_scope_key(&feed.url);
-    let saved_state = load_local_feed_sync_state(db, account_id, &scope_key)?;
+    let scope_key = local_feed_scope_key(feed).as_string();
+    let saved_state = load_local_feed_sync_state(db, feed)?;
     let scope = PullScope::Feed(FeedIdentifier::Local {
         feed_url: feed.url.clone(),
     });
@@ -341,10 +310,9 @@ pub(crate) async fn sync_local_feed(
             .collect()
     };
 
-    let effective_scope_key = local_feed_effective_scope_key(&scope_key, &result);
     let next_state = SyncState {
         account_id: account_id.clone(),
-        scope_key: effective_scope_key.as_string(),
+        scope_key,
         timestamp_usec: None,
         continuation: None,
         etag: normalize_http_etag_validator(
@@ -364,8 +332,7 @@ pub(crate) async fn sync_local_feed(
         error_count: 0,
         next_retry_at: None,
     };
-    let next_states = local_feed_validator_states_for_scope_keys(next_state, &scope_key);
-    if let Err(error) = commit_local_feed_sync_result(db, account_id, feed, &articles, &next_states)
+    if let Err(error) = commit_local_feed_sync_result(db, account_id, feed, &articles, &next_state)
     {
         record_local_feed_failure(
             db,
