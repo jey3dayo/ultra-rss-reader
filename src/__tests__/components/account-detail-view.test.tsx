@@ -36,6 +36,7 @@ describe("AccountDetailView", () => {
         }}
         syncSection={{
           heading: "Syncing",
+          errorMessage: "Account sync failed",
           syncInterval: {
             name: "sync-interval",
             label: "Sync",
@@ -86,6 +87,10 @@ describe("AccountDetailView", () => {
     );
     expect(screen.getByRole("heading", { level: 3, name: "General" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Syncing" })).toBeInTheDocument();
+    const syncAlert = screen.getByRole("alert");
+    expect(syncAlert).not.toHaveAttribute("aria-live");
+    expect(syncAlert).toHaveClass("border-state-danger-border", "bg-state-danger-surface");
+    expect(screen.getByText("Account sync failed")).toHaveClass("text-sm", "leading-[1.5]");
     expect(screen.getByText("Next automatic retry")).toBeInTheDocument();
     expect(screen.getByText("Apr 13, 12:15")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Data" })).toBeInTheDocument();

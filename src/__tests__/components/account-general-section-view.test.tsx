@@ -63,6 +63,7 @@ describe("AccountGeneralSectionView", () => {
         isEditingName={true}
         nameDraft="Personal FreshRSS"
         infoRows={[{ label: "Type", value: "FreshRSS" }]}
+        errorMessage="Could not rename the account"
         onStartEditingName={() => {}}
         onNameDraftChange={onNameDraftChange}
         onCommitName={onCommitName}
@@ -75,6 +76,11 @@ describe("AccountGeneralSectionView", () => {
         onNameKeyDown={onNameKeyDown}
       />,
     );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).not.toHaveAttribute("aria-live");
+    expect(alert).toHaveClass("border-state-danger-border", "bg-state-danger-surface");
+    expect(screen.getByText("Could not rename the account")).toHaveClass("text-sm", "leading-[1.5]");
 
     const input = screen.getByDisplayValue("Personal FreshRSS");
     expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();

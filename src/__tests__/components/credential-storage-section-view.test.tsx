@@ -62,7 +62,11 @@ describe("CredentialStorageSectionView", () => {
     if (!section) {
       throw new Error("expected the heading to be inside a section");
     }
-    expect(within(section).getByRole("alert")).toHaveTextContent("Failed to switch: keyring unavailable");
+    const alert = within(section).getByRole("alert");
+    expect(alert).toHaveTextContent("Failed to switch: keyring unavailable");
+    expect(alert).not.toHaveAttribute("aria-live");
+    expect(alert).toHaveClass("border-state-danger-border", "bg-state-danger-surface");
+    expect(within(alert).getByText("Failed to switch: keyring unavailable")).toHaveClass("text-sm", "leading-[1.5]");
     expect(within(section).queryByRole("status")).not.toBeInTheDocument();
   });
 

@@ -1,9 +1,10 @@
 import type { KeyboardEvent, RefObject } from "react";
 import { AccountDetailSettingsRow } from "@/components/settings/account-detail/settings-row";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_CONTROL_SURFACE_CLASS } from "@/components/settings/shared/settings-surface";
-import { LabeledInputRow, SurfaceCard } from "@/design-system";
+import { LabeledInputRow } from "@/design-system";
 
 type AccountGeneralInfoRow = {
   label: string;
@@ -95,11 +96,7 @@ export function AccountGeneralSectionView({
           {savedLabel}
         </p>
       ) : null}
-      {errorMessage ? (
-        <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
-          <p className="text-sm leading-[1.5]">{errorMessage}</p>
-        </SurfaceCard>
-      ) : null}
+      {errorMessage ? <SettingsErrorCard message={errorMessage} /> : null}
       {infoRows.map((row) => (
         <AccountDetailSettingsRow
           key={row.label}
