@@ -46,18 +46,9 @@ export class AppErrorClassificationError extends Error {
 export type QueryTransientFailureUx = "manual-retry" | "diagnostics" | "none";
 export type AppRecoveryCategory = "auth" | "network" | "permission" | "schema" | "storage" | "unknown";
 export type AppErrorRecoveryAction =
-  | "contact-support"
-  | "open-log-dir"
-  | "open-settings"
-  | "reset-local-state"
-  | "restore-backup"
-  | "retry";
+  "contact-support" | "open-log-dir" | "open-settings" | "reset-local-state" | "restore-backup" | "retry";
 export type RuntimeActionErrorCategory =
-  | "runtime_unavailable"
-  | "permission_denied"
-  | "invalid_text"
-  | "invalid_url"
-  | "unknown";
+  "runtime_unavailable" | "permission_denied" | "invalid_text" | "invalid_url" | "unknown";
 
 type RuntimeActionErrorClassifierOptions = {
   validationCategory?: Extract<RuntimeActionErrorCategory, "invalid_text" | "invalid_url">;

@@ -3,13 +3,7 @@ import type { SpawnSyncReturns } from "node:child_process";
 export const qualityToolTimeoutMs = 120_000;
 
 type QualityToolDiagnosticKind =
-  | "missing-command"
-  | "non-zero-exit"
-  | "empty-report"
-  | "malformed-report"
-  | "process-error"
-  | "timeout"
-  | "signal";
+  "missing-command" | "non-zero-exit" | "empty-report" | "malformed-report" | "process-error" | "timeout" | "signal";
 
 export type QualityToolDiagnostic = {
   kind: QualityToolDiagnosticKind;

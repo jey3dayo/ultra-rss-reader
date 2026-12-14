@@ -1,14 +1,5 @@
 type CommonMockStringArg =
-  | "accountId"
-  | "articleId"
-  | "feedId"
-  | "folderId"
-  | "muteKeywordId"
-  | "tagId"
-  | "url"
-  | "title"
-  | "name"
-  | "text";
+  "accountId" | "articleId" | "feedId" | "folderId" | "muteKeywordId" | "tagId" | "url" | "title" | "name" | "text";
 
 type CommonMockBooleanArg = "background" | "read" | "starred" | "unreadOnly" | "starredOnly" | "enabled";
 

@@ -7,11 +7,7 @@ type CommandPaletteItemKind = "action" | "feed" | "folder" | "tag" | "article" |
 
 /** Palette-only pseudo actions that do not go through the AppAction dispatcher. */
 type CommandPalettePseudoAction =
-  | "open-shortcuts-help"
-  | "show-smart-unread"
-  | "show-smart-starred"
-  | "show-smart-recent"
-  | "show-smart-all";
+  "open-shortcuts-help" | "show-smart-unread" | "show-smart-starred" | "show-smart-recent" | "show-smart-all";
 
 export type CommandPaletteActionItem = {
   id: AppAction | CommandPalettePseudoAction;

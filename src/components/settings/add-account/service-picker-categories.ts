@@ -3,10 +3,7 @@ import type { ServiceCategoryLabelKey, ServiceDescriptionKey, ServiceNameKey } f
 import { SERVICE_CATEGORIES } from "./services";
 
 type ServicePickerTranslationKey =
-  | ServiceCategoryLabelKey
-  | ServiceNameKey
-  | ServiceDescriptionKey
-  | "account.coming_soon";
+  ServiceCategoryLabelKey | ServiceNameKey | ServiceDescriptionKey | "account.coming_soon";
 
 type SettingsTranslator = (key: ServicePickerTranslationKey) => string;
 

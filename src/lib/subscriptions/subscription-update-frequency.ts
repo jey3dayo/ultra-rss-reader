@@ -26,9 +26,7 @@ export function isOverloaded({
 }
 
 export type SubscriptionUpdatePace =
-  | { unit: "day"; count: number }
-  | { unit: "week"; count: number }
-  | { unit: "none" };
+  { unit: "day"; count: number } | { unit: "week"; count: number } | { unit: "none" };
 
 export function resolveSubscriptionUpdatePace(recentArticleCount: number): SubscriptionUpdatePace {
   const count = Math.floor(normalizeSubscriptionCount(recentArticleCount));

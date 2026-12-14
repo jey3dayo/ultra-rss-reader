@@ -4,10 +4,7 @@ import { type AppError, closeBrowserWebview } from "@/api/tauri-commands";
 import { useUiStore } from "@/stores/ui-store";
 
 type BrowserWebviewCloseFailureCategory =
-  | "already-closed"
-  | "beforeunload-blocked"
-  | "page-script-failed"
-  | "native-close-failed";
+  "already-closed" | "beforeunload-blocked" | "page-script-failed" | "native-close-failed";
 
 function categorizeBrowserWebviewCloseFailure(error: AppError | unknown): BrowserWebviewCloseFailureCategory {
   const message =

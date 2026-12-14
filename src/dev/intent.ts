@@ -28,15 +28,9 @@ let runtimeDevOptionsPromise: Result.ResultAsync<DevRuntimeOptions, LoadDevRunti
 type ParsePositiveIntegerError = "missing_value" | "invalid_integer" | "non_positive_integer" | "integer_too_large";
 type ParseDevIntentError = "missing_value" | "unknown_dev_intent";
 export type LoadDevRuntimeOptionsError =
-  | "not_dev_build"
-  | "tauri_unavailable"
-  | "request_failed"
-  | "malformed_runtime_options"
-  | "unknown_dev_intent";
+  "not_dev_build" | "tauri_unavailable" | "request_failed" | "malformed_runtime_options" | "unknown_dev_intent";
 type ReadDevWindowSizeFieldState =
-  | { kind: "missing" }
-  | { kind: "invalid"; reason: ParsePositiveIntegerError }
-  | { kind: "value"; value: number };
+  { kind: "missing" } | { kind: "invalid"; reason: ParsePositiveIntegerError } | { kind: "value"; value: number };
 
 const RETRYABLE_DEV_RUNTIME_OPTIONS_ERRORS = new Set<LoadDevRuntimeOptionsError>(["request_failed"]);
 

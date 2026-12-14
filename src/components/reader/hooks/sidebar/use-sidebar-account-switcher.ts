@@ -10,8 +10,7 @@ type SidebarAccountSwitcherState = {
 };
 
 type SidebarAccountSwitcherAction =
-  | { type: "set-account-list-open"; value: boolean }
-  | { type: "toggle-account-list-open" };
+  { type: "set-account-list-open"; value: boolean } | { type: "toggle-account-list-open" };
 
 const initialSidebarAccountSwitcherState: SidebarAccountSwitcherState = {
   isAccountListOpen: false,
