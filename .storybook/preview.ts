@@ -44,34 +44,6 @@ const preview: Preview = {
     a11y: {
       test: STORYBOOK_A11Y_TEST_MODE,
     },
-    options: {
-      storySort: {
-        method: "alphabetical",
-        order: [
-          "UI Reference",
-          [
-            "Foundations Canvas",
-            "Input Controls Canvas",
-            "Button Controls Canvas",
-            "Shell & Overlay Canvas",
-            "Settings Workspace Canvas",
-            "Navigation & Collections Canvas",
-            "View Specimens Canvas",
-          ],
-          "Shared",
-          ["Layout", "Inputs", "Rows", "Controls", "Dialogs", "Navigation", "Feedback", "Data Display"],
-          "Primitives",
-          "Settings",
-          ["Shell", "Category", "Account", "Section", "Nav"],
-          "Reader",
-          ["Article List", "Article", "Sidebar", "Dialog", "Menu", "Browser"],
-          "Subscriptions",
-          ["Summary", "List", "Detail"],
-          "Internal",
-          ["Debug", "Review"],
-        ],
-      },
-    },
   },
 };
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import main from "../../../.storybook/main";
 import preview, { STORYBOOK_PREVIEW_BACKGROUND_TOKEN } from "../../../.storybook/preview";
 import * as storybookIndexPayload from "../../../e2e/storybook/storybook-index-payload";
 import {
@@ -150,9 +151,7 @@ describe("Storybook Explorer organization", () => {
   });
 
   it("defines an explicit Storybook Explorer order", () => {
-    expect(preview.parameters?.options?.storySort).toMatchObject({
-      order: STORYBOOK_EXPLORER_ORDER,
-    });
+    expect(main.storySorts).toEqual([{ method: "alphabetical", order: STORYBOOK_EXPLORER_ORDER }]);
   });
 
   it("keeps preview backgrounds aligned with app theme canvas tokens", () => {
