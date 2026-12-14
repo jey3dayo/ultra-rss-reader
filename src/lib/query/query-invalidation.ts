@@ -20,7 +20,7 @@ import {
   QUERY_INVALIDATION_INTENT_MATRIX,
 } from "./query-invalidation-matrix";
 import type { QueryInvalidationKey } from "./query-keys";
-import { accountSyncStatusQueryKey, queryKeys } from "./query-keys";
+import { accountSyncStatusQueryKey, getArticleDetailQueryId, queryKeys } from "./query-keys";
 
 export {
   ARTICLE_CACHE_QUERY_ROOTS,
@@ -127,14 +127,9 @@ export function invalidateSingleArticleMutationQueries(
   hasCurrentDetail: boolean,
 ) {
   const { actionOwner, queryKeys: keys } = ARTICLE_MUTATION_INVALIDATION_MATRIX[kind];
-  const [, articleRoot, detailScope] = queryKeys.articles.byId(null);
-
   invalidateQueryKeysLogOnly(queryClient, keys, { actionOwner }, ({ queryKey }) => {
-    const [, root, scope, id] = queryKey;
-    if (root !== articleRoot || scope !== detailScope || (typeof id !== "string" && id !== null)) {
-      return true;
-    }
-    return id === articleId && !hasCurrentDetail;
+    const detailId = getArticleDetailQueryId(queryKey);
+    return detailId === undefined || (detailId === articleId && !hasCurrentDetail);
   });
 }
 

@@ -11,6 +11,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { ArticleDto } from "@/api/schemas/article";
 import { shouldKeepArticleInListQuery } from "@/lib/articles/article-read-projection";
 import { ARTICLE_CACHE_QUERY_ROOTS, getReaderArticleQueryMode, queryKeys } from "@/lib/query/query-invalidation";
+import { getArticleDetailQueryId } from "@/lib/query/query-keys";
 
 type CachedArticleInsertOptions = {
   insertIfMissing: boolean;
@@ -424,7 +425,10 @@ function patchArticleListQueries(qc: QueryClient, nextArticle: ArticleDto, optio
     queryKeys.search.root,
     queryKeys.recentArticles.root,
   ] as const) {
-    for (const [queryKey] of qc.getQueriesData<unknown>({ queryKey: queryRoot })) {
+    for (const [queryKey] of qc.getQueriesData<unknown>({
+      queryKey: queryRoot,
+      predicate: ({ queryKey }) => getArticleDetailQueryId(queryKey) === undefined,
+    })) {
       qc.setQueryData(queryKey, (current: unknown) =>
         updateCachedArticleArray(current, nextArticle, {
           insertIfMissing: options.insertIfMissing,

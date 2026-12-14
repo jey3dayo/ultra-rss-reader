@@ -72,6 +72,7 @@ it.each(["unread", "starred"] as const)(
       );
       const allFeedKey = queryKeys.articles.byFeed(article.feed_id, "all");
       const otherDetailKey = queryKeys.articles.byId(replacement.id);
+      const otherDetail = { ...replacement, content_sanitized: "<p>Cached article body</p>" };
       const inactiveLists = [
         allFeedKey,
         queryKeys.accountArticles.byAccount("account", mode),
@@ -84,7 +85,12 @@ it.each(["unread", "starred"] as const)(
       for (const key of inactiveLists) {
         queryClient.setQueryData(key, [listItem]);
       }
-      queryClient.setQueryData(otherDetailKey, replacement);
+      queryClient.setQueryData(otherDetailKey, otherDetail);
+      const detailError = new Error("Detail refresh failed");
+      await queryClient.invalidateQueries({ queryKey: otherDetailKey, refetchType: "none" });
+      await expect(
+        queryClient.fetchQuery({ queryKey: otherDetailKey, queryFn: () => Promise.reject(detailError) }),
+      ).rejects.toBe(detailError);
       const summariesKey = queryKeys.feedArticleSummaries.byAccount("account");
       const feedsKey = queryKeys.feeds.byAccount("account");
       const tagCountsKey = queryKeys.tagArticleCounts.byAccount("account");
@@ -131,7 +137,12 @@ it.each(["unread", "starred"] as const)(
       }
       expect(queryClient.getQueryState(feedsKey)?.isInvalidated).toBe(mode === "unread");
       expect(queryClient.getQueryState(tagCountsKey)?.isInvalidated).toBe(mode === "unread");
-      expect(queryClient.getQueryState(otherDetailKey)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(otherDetailKey)).toMatchObject({
+        data: otherDetail,
+        status: "error",
+        error: detailError,
+        isInvalidated: true,
+      });
       expect(list).toHaveBeenCalledTimes(2);
       expect(count).toHaveBeenCalledTimes(2);
       expect(getArticle).toHaveBeenCalledTimes(1);

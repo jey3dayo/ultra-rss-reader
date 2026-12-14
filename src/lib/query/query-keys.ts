@@ -163,6 +163,16 @@ export const queryKeys = {
   },
 } as const;
 
+const [articleDetailVersion, articleDetailRoot, articleDetailScope] = queryKeys.articles.byId(null);
+
+export function getArticleDetailQueryId(queryKey: QueryKey): string | null | undefined {
+  const [version, root, scope, id] = queryKey;
+  if (version === articleDetailVersion && root === articleDetailRoot && scope === articleDetailScope) {
+    return typeof id === "string" || id === null ? id : undefined;
+  }
+  return undefined;
+}
+
 export function normalizeQueryAccountId(accountId: string | null | undefined): string | null {
   const normalizedAccountId = accountId?.trim();
 
