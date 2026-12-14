@@ -11,14 +11,14 @@ use tauri::{AppHandle, State};
 use crate::browser_webview::set_browser_webview_diagnostics_enabled;
 use crate::commands::dto::AppError;
 use crate::commands::AppState;
-use crate::domain::account::{Account, ConnectionVerificationStatus};
+#[cfg(test)]
+pub(crate) use crate::domain::account::{Account, ConnectionVerificationStatus};
 use crate::domain::error::DomainError;
 use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::domain::preference::preference_row_quarantine_reason;
 use crate::domain::provider::ProviderKind;
 use crate::domain::tag::Tag;
 use crate::domain::types::{AccountId, TagId};
-use crate::domain::url_policy::validate_user_provided_server_url;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
@@ -27,6 +27,7 @@ use crate::repository::account::AccountRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 use crate::repository::preference::PreferenceRepository;
 use crate::repository::tag::TagRepository;
+use crate::service::settings_profile::accounts::{import_profile_accounts, ProfileAccountImport};
 
 mod accounts;
 
@@ -236,10 +237,31 @@ fn process_settings_profile(
         .map_err(DomainError::from)?;
     let mut result = SettingsProfileImportResult::default();
 
-    let account_id_map =
-        accounts::import_profile_accounts(&tx, &profile.accounts, &mut result, mode)?;
-    let side_effects =
-        import_profile_preferences(&tx, &profile.preferences, &account_id_map, &mut result)?;
+    let accounts = profile
+        .accounts
+        .into_iter()
+        .map(|account| ProfileAccountImport {
+            source_id: account.source_id,
+            kind: account.kind,
+            name: account.name,
+            server_url: account.server_url,
+            username: account.username,
+            sync_interval_secs: account.sync_interval_secs,
+            sync_on_startup: account.sync_on_startup,
+            sync_on_wake: account.sync_on_wake,
+            sync_enabled: account.sync_enabled,
+            keep_read_items_days: account.keep_read_items_days,
+        });
+    let account_import =
+        import_profile_accounts(&tx, accounts, mode == SettingsProfileImportMode::Apply)?;
+    result.accounts_created = account_import.created;
+    result.accounts_updated = account_import.updated;
+    let side_effects = import_profile_preferences(
+        &tx,
+        &profile.preferences,
+        &account_import.id_map,
+        &mut result,
+    )?;
     import_profile_tags(&tx, &profile.tags, &mut result)?;
     import_profile_mute_keywords(&tx, &profile.mute_keywords, &mut result)?;
 
