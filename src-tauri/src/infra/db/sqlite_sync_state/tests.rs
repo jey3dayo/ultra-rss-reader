@@ -396,7 +396,7 @@ fn scope_key_helper_builds_known_disjoint_keys() {
     assert_eq!(keys[1], "account:greader:all");
     assert_eq!(keys[2], "account:greader:remote-state-full");
     assert_eq!(keys[3], "feed:feed/1");
-    assert_eq!(keys[4], "local_feed:https://example.com/rss");
+    assert_eq!(keys[4], "local_feed_url:https://example.com/rss");
     assert_eq!(keys[5], "raw:legacy");
     assert_eq!(keys[6], "legacy");
 

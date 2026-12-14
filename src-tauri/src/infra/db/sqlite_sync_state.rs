@@ -13,6 +13,22 @@ impl<'a> SqliteSyncStateRepository<'a> {
         Self { conn }
     }
 
+    pub fn get_local_feed(
+        &self,
+        account_id: &AccountId,
+        feed_url: &str,
+    ) -> DomainResult<Option<SyncState>> {
+        let state = self.get(account_id, SyncStateScopeKey::local_feed(feed_url))?;
+        if state.is_some() {
+            return Ok(state);
+        }
+
+        match SyncStateScopeKey::legacy_local_feed(feed_url) {
+            Some(key) => self.get(account_id, key),
+            None => Ok(None),
+        }
+    }
+
     /// All `sync_state` rows for an account, across every scope. Not part of
     /// `SyncStateRepository`: that trait's `get` is scope-keyed; `urr
     /// sync-state show` is the only caller that needs every scope at once.

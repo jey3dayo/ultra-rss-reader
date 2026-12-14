@@ -213,7 +213,7 @@ async fn local_account_sync_propagates_failure_status_persistence_error() {
             .execute_batch(
                 "CREATE TEMP TRIGGER fail_local_feed_failure_status
                      BEFORE INSERT ON sync_state
-                     WHEN NEW.scope_key LIKE 'local_feed:%'
+                     WHEN NEW.scope_key GLOB 'local_feed_url:*'
                      BEGIN
                        SELECT RAISE(ABORT, 'forced failure status write error');
                      END;",

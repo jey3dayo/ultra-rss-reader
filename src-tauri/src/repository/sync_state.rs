@@ -39,7 +39,16 @@ impl SyncStateScopeKey {
     }
 
     pub fn local_feed(feed_url: impl Into<String>) -> Self {
-        Self::LocalFeed(normalize_local_feed_scope_url(&feed_url.into()))
+        Self::LocalFeed(feed_url.into())
+    }
+
+    pub fn legacy_local_feed(feed_url: &str) -> Option<Self> {
+        let url = reqwest::Url::parse(feed_url).ok()?;
+        (matches!(url.scheme(), "http" | "https")
+            && url.query().is_none()
+            && url.fragment().is_none()
+            && url.as_str() == feed_url)
+            .then(|| Self::LegacyRaw(format!("local_feed:{feed_url}")))
     }
 
     pub fn fever_feed(feed_id: impl Into<String>) -> Self {
@@ -59,31 +68,12 @@ impl SyncStateScopeKey {
                 format!("account:greader:unread-drift:{remote_id}")
             }
             Self::Feed(remote_id) => format!("feed:{remote_id}"),
-            Self::LocalFeed(feed_url) => format!("local_feed:{feed_url}"),
+            Self::LocalFeed(feed_url) => format!("local_feed_url:{feed_url}"),
             Self::FeverFeed(feed_id) => format!("fever_feed:{feed_id}"),
             Self::Raw(scope_key) => format!("raw:{scope_key}"),
             Self::LegacyRaw(scope_key) => scope_key.clone(),
         }
     }
-}
-
-fn normalize_local_feed_scope_url(feed_url: &str) -> String {
-    let Ok(mut url) = reqwest::Url::parse(feed_url) else {
-        return feed_url.to_string();
-    };
-
-    url.set_fragment(None);
-
-    if url.query().is_some() {
-        let mut pairs = url
-            .query_pairs()
-            .map(|(key, value)| (key.into_owned(), value.into_owned()))
-            .collect::<Vec<_>>();
-        pairs.sort();
-        url.query_pairs_mut().clear().extend_pairs(pairs);
-    }
-
-    url.to_string()
 }
 
 pub fn normalize_http_etag_validator(value: Option<String>) -> Option<String> {
@@ -125,15 +115,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn local_feed_scope_key_normalizes_url_for_validator_lookup() {
-        let normalized = SyncStateScopeKey::local_feed(
-            "HTTPS://Example.COM:443/feed.xml?z=last&a=first&a=again#fragment",
-        );
+    fn local_feed_scope_key_round_trips_the_stored_url() {
+        let url = "HTTPS://Example.COM:443/feed.xml?z=last&a=first&a=again#fragment";
+        let scope = SyncStateScopeKey::local_feed(url);
 
-        assert_eq!(
-            normalized.as_string(),
-            "local_feed:https://example.com/feed.xml?a=again&a=first&z=last"
-        );
+        assert_eq!(scope.as_string(), format!("local_feed_url:{url}"));
+        assert_eq!(SyncStateScopeKey::from(scope.as_string()), scope);
     }
 
     #[test]
@@ -145,10 +132,10 @@ mod tests {
     }
 
     #[test]
-    fn local_feed_scope_key_keeps_unparseable_legacy_value() {
+    fn local_feed_scope_key_keeps_unparseable_stored_url() {
         assert_eq!(
             SyncStateScopeKey::local_feed("not a url").as_string(),
-            "local_feed:not a url"
+            "local_feed_url:not a url"
         );
     }
 
@@ -234,7 +221,7 @@ impl From<&str> for SyncStateScopeKey {
                         .strip_prefix("feed:")
                         .map(|remote_id| Self::Feed(remote_id.to_string()))
                 })
-                .or_else(|| value.strip_prefix("local_feed:").map(Self::local_feed))
+                .or_else(|| value.strip_prefix("local_feed_url:").map(Self::local_feed))
                 .or_else(|| {
                     value
                         .strip_prefix("fever_feed:")

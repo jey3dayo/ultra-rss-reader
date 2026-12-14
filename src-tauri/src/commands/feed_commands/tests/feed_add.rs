@@ -533,7 +533,7 @@ async fn add_local_feed_uses_create_fetch_for_metadata_and_pull_fetch_for_articl
             .reader()
             .query_row(
                 "SELECT etag FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
-                params![account_id.0, format!("local_feed:{feed_url}")],
+                params![account_id.0, format!("local_feed_url:{feed_url}")],
                 |row| row.get::<_, String>(0),
             )
             .unwrap();

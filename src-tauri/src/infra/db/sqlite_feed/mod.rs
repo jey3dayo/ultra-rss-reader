@@ -263,11 +263,14 @@ impl FeedRepository for SqliteFeedRepository<'_> {
             return Err(DomainError::Validation("feed not found".to_string()));
         }
         if let Some(feed) = feed {
+            let legacy_key =
+                SyncStateScopeKey::legacy_local_feed(&feed.url).map(|key| key.as_string());
             self.conn.execute(
-                "DELETE FROM sync_state WHERE account_id = ?1 AND scope_key = ?2",
+                "DELETE FROM sync_state WHERE account_id = ?1 AND scope_key IN (?2, ?3)",
                 params![
                     feed.account_id.0,
-                    SyncStateScopeKey::local_feed(feed.url).as_string()
+                    SyncStateScopeKey::local_feed(feed.url).as_string(),
+                    legacy_key,
                 ],
             )?;
         }

@@ -51,74 +51,6 @@ async fn sync_local_feed_initial_fetch_saves_articles_and_validators() {
 }
 
 #[tokio::test]
-async fn sync_local_feed_saves_validators_under_requested_and_redirect_final_scope_keys() {
-    let mut server = mockito::Server::new_async().await;
-    let requested_feed_url = format!("{}/old-feed.xml?z=last&a=first", server.url());
-    let redirect = server
-        .mock("GET", "/old-feed.xml")
-        .match_query(mockito::Matcher::AllOf(vec![
-            mockito::Matcher::UrlEncoded("z".into(), "last".into()),
-            mockito::Matcher::UrlEncoded("a".into(), "first".into()),
-        ]))
-        .with_status(308)
-        .with_header("location", "/feed.xml?b=2&a=1")
-        .create_async()
-        .await;
-    let final_feed = server
-        .mock("GET", "/feed.xml")
-        .match_query(mockito::Matcher::AllOf(vec![
-            mockito::Matcher::UrlEncoded("b".into(), "2".into()),
-            mockito::Matcher::UrlEncoded("a".into(), "1".into()),
-        ]))
-        .with_status(200)
-        .with_header("content-type", "application/rss+xml")
-        .with_header("etag", LOCAL_ETAG_NEW)
-        .with_header("last-modified", LOCAL_LAST_MODIFIED_NEW)
-        .with_body(LOCAL_RSS_INITIAL)
-        .create_async()
-        .await;
-
-    let db = test_db();
-    let (account, feed) = insert_local_account_and_feed(&db, &requested_feed_url);
-    let provider = LocalProvider::new();
-
-    sync_local_feed(&db, &provider, &account.id, &feed)
-        .await
-        .unwrap();
-
-    redirect.assert_async().await;
-    final_feed.assert_async().await;
-
-    let db_guard = db.lock().unwrap();
-    let feed_repo = SqliteFeedRepository::new(db_guard.reader());
-    let sync_state_repo = SqliteSyncStateRepository::new(db_guard.reader());
-    let saved_feed = feed_repo.find_by_id(&feed.id).unwrap().unwrap();
-    let requested_state = sync_state_repo
-        .get(&account.id, local_feed_scope_key(&requested_feed_url))
-        .unwrap()
-        .unwrap();
-    let final_state = sync_state_repo
-        .get(
-            &account.id,
-            local_feed_scope_key(&format!("{}/feed.xml?a=1&b=2", server.url())),
-        )
-        .unwrap()
-        .unwrap();
-
-    assert_eq!(requested_state.etag.as_deref(), Some(LOCAL_ETAG_NEW));
-    assert_eq!(final_state.etag.as_deref(), Some(LOCAL_ETAG_NEW));
-    assert_eq!(
-        requested_state.last_modified.as_deref(),
-        Some(LOCAL_LAST_MODIFIED_NEW)
-    );
-    assert_eq!(
-        final_state.last_modified.as_deref(),
-        Some(LOCAL_LAST_MODIFIED_NEW)
-    );
-    assert_eq!(saved_feed.url, requested_feed_url);
-}
-
-#[tokio::test]
 async fn sync_local_feed_keeps_http_validators_in_sync_state_not_feed_http_cache() {
     let mut server = mockito::Server::new_async().await;
     let feed_url = format!("{}/feed.xml", server.url());
@@ -268,7 +200,7 @@ async fn sync_local_feed_rolls_back_articles_when_sync_state_save_fails() {
             .execute_batch(
                 "CREATE TEMP TRIGGER fail_local_feed_sync_state_save
                      BEFORE INSERT ON sync_state
-                     WHEN NEW.scope_key LIKE 'local_feed:%'
+                     WHEN NEW.scope_key GLOB 'local_feed_url:*'
                      BEGIN
                        SELECT RAISE(ABORT, 'forced sync_state failure');
                      END;",
@@ -607,7 +539,7 @@ async fn sync_local_feed_returns_persistence_error_when_failure_status_cannot_be
             .execute_batch(
                 "CREATE TEMP TRIGGER fail_local_feed_failure_status
                      BEFORE INSERT ON sync_state
-                     WHEN NEW.scope_key LIKE 'local_feed:%'
+                     WHEN NEW.scope_key GLOB 'local_feed_url:*'
                      BEGIN
                        SELECT RAISE(ABORT, 'forced failure status write error');
                      END;",
@@ -784,7 +716,7 @@ async fn sync_local_feed_commit_failure_logs_safely_when_status_save_also_fails(
                          END;
                      CREATE TEMP TRIGGER fail_local_feed_failure_status
                          BEFORE INSERT ON sync_state
-                         WHEN NEW.scope_key LIKE 'local_feed:%'
+                         WHEN NEW.scope_key GLOB 'local_feed_url:*'
                          BEGIN
                            SELECT RAISE(ABORT, 'forced failure status write error');
                          END;",

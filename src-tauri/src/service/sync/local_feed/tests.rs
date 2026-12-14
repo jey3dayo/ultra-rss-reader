@@ -4,7 +4,7 @@ use super::*;
 fn local_feed_sync_status_sanitizes_invalid_legacy_errors() {
     let mut state = SyncState {
         account_id: AccountId("account".to_string()),
-        scope_key: "local_feed:https://example.test/feed".to_string(),
+        scope_key: SyncStateScopeKey::local_feed("https://example.test/feed").as_string(),
         timestamp_usec: None,
         continuation: Some("cursor-secret".to_string()),
         etag: Some("\"etag\"".to_string()),
