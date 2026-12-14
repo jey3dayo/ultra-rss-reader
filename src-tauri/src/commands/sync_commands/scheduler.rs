@@ -6,13 +6,10 @@ use tauri::State;
 use crate::commands::dto::{
     AccountSyncStatus, AppError, SyncProgressKind, SyncResult, WakeSyncAccountResult,
 };
-use crate::commands::lock_db;
 use crate::commands::AppState;
 use crate::domain::account::Account;
 use crate::infra::db::connection::DbManager;
-use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
-use crate::repository::account::AccountRepository;
 use crate::repository::sync_state::SyncState;
 
 pub(crate) use crate::service::sync::all_accounts::load_bulk_sync_accounts;
@@ -23,17 +20,11 @@ use crate::service::sync::purge_old_articles;
 pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_backoff;
 #[cfg(test)]
 pub(crate) use crate::service::sync::scheduler_state::clear_scheduler_sync_status;
-use crate::service::sync::startup::{
-    prioritize_startup_sync_accounts, record_startup_remote_state_repair_complete,
-    select_startup_repair_only_accounts, select_startup_sync_accounts,
-    should_enable_automatic_sync_after_startup, startup_remote_state_repair_pending,
-    startup_remote_state_repair_succeeded,
-};
+use crate::service::sync::startup::{run_startup_sync, StartupSyncFlags};
 use crate::service::sync_scheduler::WakeSyncError;
 
 use super::account_sync::{
-    run_full_sync_with_progress, run_local_account_startup_import_supplement,
-    run_startup_sync_and_repair, run_sync_for_accounts_with_mode, sync_account, StartupSyncFlags,
+    run_full_sync_with_progress, run_sync_for_accounts_with_mode, sync_account,
 };
 use super::failure_log::SyncTrigger;
 use super::finish_plan::finish_input_from_result;
@@ -67,74 +58,24 @@ pub async fn trigger_startup_sync(
     state: State<'_, AppState>,
     preferred_account_id: Option<String>,
 ) -> Result<SyncResult, AppError> {
-    let all_accounts = {
-        let db_guard = lock_db(&state.db)?;
-        let account_repo = SqliteAccountRepository::new(db_guard.reader());
-        account_repo.find_all()?
-    };
-    let startup_sync_accounts = select_startup_sync_accounts(&all_accounts);
-    let startup_sync_accounts =
-        prioritize_startup_sync_accounts(startup_sync_accounts, preferred_account_id.as_deref());
-    let local_startup_import_warnings = run_local_account_startup_import_supplement(
-        &state.db,
-        &all_accounts,
-        &startup_sync_accounts,
-    );
-    let repair_pending = startup_remote_state_repair_pending(&state.db)?;
-    let repair_only_accounts = if repair_pending {
-        select_startup_repair_only_accounts(&all_accounts)
-    } else {
-        Vec::new()
-    };
-
-    if startup_sync_accounts.is_empty() && repair_only_accounts.is_empty() {
-        return Ok(SyncResult {
-            synced: false,
-            total: 0,
-            succeeded: 0,
-            failed: Vec::new(),
-            warnings: local_startup_import_warnings,
-        });
-    }
-
-    let outcome = run_startup_sync_and_repair(
+    run_startup_sync(
         &state.db,
         StartupSyncFlags {
             syncing: &state.syncing,
             store_read_used: &state.startup_store_read_used,
         },
-        Some(app_handle.clone()),
-        startup_sync_accounts.clone(),
-        repair_only_accounts.clone(),
-        local_startup_import_warnings,
-        |outcome| {
-            if repair_pending
-                && startup_remote_state_repair_succeeded(
-                    &startup_sync_accounts,
-                    &repair_only_accounts,
-                    &outcome.repaired_account_ids,
-                    &outcome.sync_result,
-                )
-            {
-                record_startup_remote_state_repair_complete(&state.db, &mut outcome.sync_result);
-            }
-
-            if should_enable_automatic_sync_after_startup(
-                &outcome.sync_result,
-                &startup_sync_accounts,
-                &repair_only_accounts,
-            ) {
-                state.scheduler.enable_automatic_sync();
-            }
-            let plan = plan_finish(
-                &finish_input_from_result(&outcome.sync_result),
-                SyncEntry::Startup,
-            );
-            if plan.purge {
-                purge_old_articles(&state.db);
-            }
+        &state.scheduler,
+        preferred_account_id.as_deref(),
+        |total| {
+            Some(SyncProgressReporter::new(
+                app_handle.clone(),
+                SyncProgressKind::ManualAll,
+                total,
+            ))
+        },
+        |plan, result| {
             if plan.emit_warning {
-                emit_sync_warnings(&app_handle, &outcome.sync_result);
+                emit_sync_warnings(&app_handle, result);
             }
             if plan.emit_completed {
                 emit_sync_event_log_only(&app_handle, SYNC_COMPLETED_EVENT, ());
@@ -144,8 +85,7 @@ pub async fn trigger_startup_sync(
             }
         },
     )
-    .await?;
-    Ok(outcome.sync_result)
+    .await
 }
 
 pub async fn run_automatic_sync(

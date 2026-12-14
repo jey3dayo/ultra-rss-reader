@@ -58,7 +58,9 @@ mod local;
 
 pub(super) use local::sync_local_feed;
 
-pub(super) use crate::service::sync::freshrss::{repair_greader_remote_state, sync_greader_feed};
+#[cfg(test)]
+pub(super) use crate::service::sync::freshrss::repair_greader_remote_state;
+pub(super) use crate::service::sync::freshrss::sync_greader_feed;
 pub(crate) use crate::service::sync::freshrss::{GReaderSession, SessionError};
 
 #[cfg(test)]
