@@ -2,8 +2,6 @@ use tauri::State;
 
 use crate::commands::dto::{AppError, DiscoveredFeedDto, FeedDto, FolderDto};
 use crate::commands::{lock_db, AppState};
-use crate::domain::error::DomainError;
-use crate::domain::folder::normalize_folder_name as normalize_folder_domain_name;
 use crate::domain::types::{AccountId, FeedId};
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
@@ -11,6 +9,7 @@ use crate::infra::db::sqlite_folder::SqliteFolderRepository;
 use crate::infra::feed_discovery;
 use crate::repository::feed::FeedRepository;
 use crate::repository::folder::FolderRepository;
+use crate::service::feed_validation::{normalize_folder_name, validate_feed_title};
 
 mod feed_add;
 mod feed_mutations;
@@ -33,34 +32,11 @@ pub use folders::{
 #[cfg(test)]
 mod tests;
 
-const FEED_TITLE_MAX_CHARS: usize = 200;
 const UPDATE_FEED_FOLDER_TARGET_VALIDATION_MESSAGE: &str =
     "feed not found or folder does not belong to feed account";
 const FOLDER_NAME_UNIQUE_INDEX: &str = "idx_folders_account_name_nocase_unique";
 const FOLDER_LOCAL_NAME_UNIQUE_INDEX: &str = "idx_folders_account_local_name_nocase_unique";
 const FOLDER_SORT_ORDER_UNIQUE_INDEX: &str = "idx_folders_account_sort_order_unique";
-
-pub(super) fn validate_feed_title(title: &str) -> Result<String, AppError> {
-    let title = title.trim();
-    if title.is_empty() {
-        return Err(AppError::UserVisible {
-            message: "Feed title cannot be empty".into(),
-        });
-    }
-    if title.chars().count() > FEED_TITLE_MAX_CHARS {
-        return Err(AppError::UserVisible {
-            message: format!("Feed title must be {FEED_TITLE_MAX_CHARS} characters or less"),
-        });
-    }
-    Ok(title.to_string())
-}
-
-pub(super) fn normalize_folder_name(name: &str) -> Result<String, AppError> {
-    normalize_folder_domain_name(name).map_err(|error| match error {
-        DomainError::Validation(message) => AppError::UserVisible { message },
-        error => AppError::from(error),
-    })
-}
 
 #[tauri::command]
 pub fn list_folders(
