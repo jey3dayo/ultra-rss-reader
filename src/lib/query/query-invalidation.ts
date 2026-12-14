@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import type {
   ArticleMutationInvalidationKind,
@@ -120,18 +120,39 @@ export function invalidateArticleMutationQueries(queryClient: QueryClient, kind:
   });
 }
 
+export function invalidateSingleArticleMutationQueries(
+  queryClient: QueryClient,
+  kind: Extract<ArticleMutationInvalidationKind, "article-read" | "article-star">,
+  articleId: string,
+  hasCurrentDetail: boolean,
+) {
+  const { actionOwner, queryKeys: keys } = ARTICLE_MUTATION_INVALIDATION_MATRIX[kind];
+  const [, articleRoot, detailScope] = queryKeys.articles.byId(null);
+
+  invalidateQueryKeysLogOnly(queryClient, keys, { actionOwner }, ({ queryKey }) => {
+    const [, root, scope, id] = queryKey;
+    if (root !== articleRoot || scope !== detailScope || (typeof id !== "string" && id !== null)) {
+      return true;
+    }
+    return id === articleId && !hasCurrentDetail;
+  });
+}
+
 export function invalidateQueryKeysLogOnly(
   queryClient: QueryClient,
   queryKeys: ReadonlyArray<QueryKey>,
   options: InvalidateQueryKeysLogOnlyOptions = {},
+  predicate?: QueryFilters["predicate"],
 ): Promise<boolean> {
   const actionOwner = options.actionOwner ?? "unknown";
 
   return Promise.all(
-    queryKeys.map((queryKey) =>
-      (options.throwOnError
-        ? queryClient.invalidateQueries({ queryKey }, { throwOnError: true })
-        : queryClient.invalidateQueries({ queryKey })
+    queryKeys.map((queryKey) => {
+      const filters = predicate ? { queryKey, predicate } : { queryKey };
+      return (
+        options.throwOnError
+          ? queryClient.invalidateQueries(filters, { throwOnError: true })
+          : queryClient.invalidateQueries(filters)
       )
         .then(() => null)
         .catch(
@@ -140,8 +161,8 @@ export function invalidateQueryKeysLogOnly(
             queryKey,
             error,
           }),
-        ),
-    ),
+        );
+    }),
   ).then((results) => {
     const failures = results.filter((result): result is QueryInvalidationFailure => result !== null);
     if (failures.length > 0) {

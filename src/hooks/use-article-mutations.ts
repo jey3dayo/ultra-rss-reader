@@ -34,7 +34,11 @@ import {
 } from "@/hooks/article-cache-projection";
 import { createMutation } from "@/hooks/create-mutation";
 import { shouldRetainBulkMarkedRead } from "@/lib/articles/article-read-projection";
-import { invalidateArticleMutationQueries, invalidateQueryKeysLogOnly } from "@/lib/query/query-invalidation";
+import {
+  invalidateArticleMutationQueries,
+  invalidateQueryKeysLogOnly,
+  invalidateSingleArticleMutationQueries,
+} from "@/lib/query/query-invalidation";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 import type {
@@ -107,35 +111,39 @@ export function useSetRead() {
       return { requestToken };
     },
     onSuccess: (_data, variables, context) => {
-      const variablesToApply = settleArticleMutationRequest(
+      const settled = settleArticleMutationRequest(
         readRequestStatesByArticleId,
         variables.id,
         context.requestToken,
         "success",
       );
-      if (variablesToApply === null) {
+      if (settled === null) {
         return;
       }
 
-      patchCachedArticleReadState(qc, variables.id, variablesToApply.read);
-      invalidateArticleMutationQueries(qc, "article-read");
+      const hasCurrentDetail = patchCachedArticleReadState(qc, variables.id, settled.variables.read);
+      if (settled.isConcurrent) {
+        invalidateArticleMutationQueries(qc, "article-read");
+      } else {
+        invalidateSingleArticleMutationQueries(qc, "article-read", variables.id, hasCurrentDetail);
+      }
     },
     onError: (_error, variables, context) => {
       if (!context) {
         return;
       }
 
-      const variablesToApply = settleArticleMutationRequest(
+      const settled = settleArticleMutationRequest(
         readRequestStatesByArticleId,
         variables.id,
         context.requestToken,
         "failure",
       );
-      if (variablesToApply === null) {
+      if (settled === null) {
         return;
       }
 
-      patchCachedArticleReadState(qc, variables.id, variablesToApply.read);
+      patchCachedArticleReadState(qc, variables.id, settled.variables.read);
       invalidateArticleMutationQueries(qc, "article-read");
     },
   });
@@ -291,35 +299,39 @@ export function useToggleStar() {
       return { requestToken };
     },
     onSuccess: (_data, variables, context) => {
-      const variablesToApply = settleArticleMutationRequest(
+      const settled = settleArticleMutationRequest(
         starRequestStatesByArticleId,
         variables.id,
         context.requestToken,
         "success",
       );
-      if (variablesToApply === null) {
+      if (settled === null) {
         return;
       }
 
-      patchCachedArticleStarState(qc, variables.id, variablesToApply.starred);
-      invalidateArticleMutationQueries(qc, "article-star");
+      const hasCurrentDetail = patchCachedArticleStarState(qc, variables.id, settled.variables.starred);
+      if (settled.isConcurrent) {
+        invalidateArticleMutationQueries(qc, "article-star");
+      } else {
+        invalidateSingleArticleMutationQueries(qc, "article-star", variables.id, hasCurrentDetail);
+      }
     },
     onError: (_error, variables, context) => {
       if (!context) {
         return;
       }
 
-      const variablesToApply = settleArticleMutationRequest(
+      const settled = settleArticleMutationRequest(
         starRequestStatesByArticleId,
         variables.id,
         context.requestToken,
         "failure",
       );
-      if (variablesToApply === null) {
+      if (settled === null) {
         return;
       }
 
-      patchCachedArticleStarState(qc, variables.id, variablesToApply.starred);
+      patchCachedArticleStarState(qc, variables.id, settled.variables.starred);
       invalidateArticleMutationQueries(qc, "article-star");
     },
   });
