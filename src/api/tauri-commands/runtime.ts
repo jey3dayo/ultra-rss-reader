@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { IssuePathItem } from "valibot";
 import { safeParse } from "valibot";
 import { type AppError, AppErrorSchema } from "@/api/schemas";
+import { getUrlValidationKind } from "@/api/schemas/commands/url";
 import {
   CLOUDFLARE_ACCESS_RECOVERY_REQUIRED,
   isCloudflareAccessRollbackFailure,
@@ -110,7 +111,7 @@ function toAppError(cmd: InvokableCommandName, error: unknown): AppError {
   if (isSchemaParseError(error)) {
     const detail = formatSchemaIssues(error);
     console.error(`[tauri-commands] ${cmd} args validation failed:`, detail);
-    return createSchemaParseAppError("args", detail);
+    return createSchemaParseAppError("args", detail, getUrlValidationKind(error.issues[0]));
   }
   const result = safeParse(AppErrorSchema, error);
   if (result.success) {

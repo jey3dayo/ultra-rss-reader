@@ -4,6 +4,7 @@ import {
   EMBEDDED_CREDENTIALS_URL_MESSAGE,
   PRIVATE_OR_LOOPBACK_URL_MESSAGE,
   UNSUPPORTED_HTTP_URL_MESSAGE,
+  type UrlValidationKind,
 } from "@/lib/ui-errors";
 import { controlCharPattern, READING_LIST_URL_MAX_BYTES, textEncoder, whitespacePattern } from "./shared";
 
@@ -47,14 +48,26 @@ export function hasBlockedHttpHost(value: string, policy: HostPrivacyPolicy): bo
   return url != null && isHostBlockedByPolicy(url.hostname, policy);
 }
 
+const urlKindsByRequirement = new Map<unknown, UrlValidationKind>();
+
+function urlCheck(kind: UrlValidationKind, requirement: (url: string) => boolean, message: string) {
+  urlKindsByRequirement.set(requirement, kind);
+  return v.check(requirement, message);
+}
+
+export function getUrlValidationKind(issue: v.BaseIssue<unknown>): UrlValidationKind | undefined {
+  return urlKindsByRequirement.get(issue.requirement);
+}
+
 const httpUrlSchema = v.pipe(
   v.string(),
   v.trim(),
-  v.check(
+  urlCheck(
+    "unsupported_http_url",
     (url) => url.toLowerCase().startsWith("http://") || url.toLowerCase().startsWith("https://"),
     UNSUPPORTED_HTTP_URL_MESSAGE,
   ),
-  v.check(isValidHttpUrl, UNSUPPORTED_HTTP_URL_MESSAGE),
+  urlCheck("unsupported_http_url", isValidHttpUrl, UNSUPPORTED_HTTP_URL_MESSAGE),
   v.check((url) => !url.includes("\n") && !url.includes("\r"), "HTTP URLs must not contain newlines"),
 );
 
@@ -69,12 +82,20 @@ export function isValidWebPreviewUrl(value: string): boolean {
 
 export const userNavigationUrlSchema = v.pipe(
   httpUrlSchema,
-  v.check((url) => !hasBlockedHttpHost(url, "userNavigation"), PRIVATE_OR_LOOPBACK_URL_MESSAGE),
+  urlCheck(
+    "private_or_loopback_url",
+    (url) => !hasBlockedHttpHost(url, "userNavigation"),
+    PRIVATE_OR_LOOPBACK_URL_MESSAGE,
+  ),
 );
 
 export const automaticRequestUrlSchema = v.pipe(
   httpUrlSchema,
-  v.check((url) => !hasBlockedHttpHost(url, "automaticRequest"), PRIVATE_OR_LOOPBACK_URL_MESSAGE),
+  urlCheck(
+    "private_or_loopback_url",
+    (url) => !hasBlockedHttpHost(url, "automaticRequest"),
+    PRIVATE_OR_LOOPBACK_URL_MESSAGE,
+  ),
 );
 
 /**
@@ -85,7 +106,7 @@ export const automaticRequestUrlSchema = v.pipe(
  */
 export const userProvidedFeedUrlSchema = v.pipe(
   httpUrlSchema,
-  v.check((url) => !hasHttpUrlCredentials(url), EMBEDDED_CREDENTIALS_URL_MESSAGE),
+  urlCheck("embedded_credentials_url", (url) => !hasHttpUrlCredentials(url), EMBEDDED_CREDENTIALS_URL_MESSAGE),
 );
 
 export const safariReadingListUrlSchema = v.pipe(

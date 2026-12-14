@@ -10,6 +10,14 @@ export const MISSING_HOST_URL_MESSAGE = "URLs must include a host";
 export const ARTICLE_URL_CREDENTIALS_MESSAGE = "Article URLs must not include credentials";
 export const INVALID_CLIPBOARD_TEXT_MESSAGE = "Invalid clipboard text";
 
+export const validationKind = Symbol("validationKind");
+export type UrlValidationKind = "unsupported_http_url" | "private_or_loopback_url" | "embedded_credentials_url";
+export type ValidationKind = UrlValidationKind | "response_validation";
+
+type SchemaParseAppError = Extract<AppError, { type: "UserVisible" | "Diagnostics" }> & {
+  [validationKind]?: ValidationKind;
+};
+
 export function classifySchemaParseErrorSurface(boundary: "args" | "response"): SchemaParseErrorSurface {
   return boundary === "args" ? "user-facing" : "diagnostics";
 }
@@ -17,19 +25,22 @@ export function classifySchemaParseErrorSurface(boundary: "args" | "response"): 
 export function createSchemaParseAppError(
   boundary: "args" | "response",
   detail: string,
-): Extract<AppError, { type: "UserVisible" | "Diagnostics" }> {
+  urlKind?: UrlValidationKind,
+): SchemaParseAppError {
   const surface = classifySchemaParseErrorSurface(boundary);
 
   if (surface === "diagnostics") {
     return {
       type: "Diagnostics",
       message: RESPONSE_VALIDATION_MESSAGE,
+      [validationKind]: "response_validation",
     };
   }
 
   return {
     type: "UserVisible",
     message: `Command validation failed: ${detail}`,
+    ...(urlKind && { [validationKind]: urlKind }),
   };
 }
 

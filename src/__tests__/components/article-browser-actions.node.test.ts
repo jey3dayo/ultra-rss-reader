@@ -17,6 +17,7 @@ import {
 } from "@/lib/articles/article-actions";
 import i18n from "@/lib/i18n";
 import { resolveClipboardErrorCategory } from "@/lib/runtime/clipboard";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { usePreferencesStore } from "@/stores/preferences-store";
 
 describe("article-browser-actions", () => {
@@ -156,53 +157,43 @@ describe("article-browser-actions", () => {
     expect(showToast).toHaveBeenCalledWith({ message: expectedMessage, severity: "error" });
   });
 
-  it("shows a success toast after adding a link to the reading list", async () => {
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
-
-      switch (cmd) {
-        case "add_to_reading_list":
-          return null;
-        default:
-          return undefined;
+  it.each(["openInBrowser", "addToReadingList"] as const)("localizes reworded URL failures for %s", async (command) => {
+    const error = createSchemaParseAppError("args", "Changed", "private_or_loopback_url");
+    const spy = vi.spyOn(tauriCommands, command).mockResolvedValue(Result.fail(error));
+    try {
+      const url = "https://example.com/article";
+      if (command === "openInBrowser") {
+        await openArticleInExternalBrowser(url, showToast);
+      } else {
+        await addArticleToReadingList(url, { showToast, successMessage: "Added" });
       }
-    });
-
-    await addArticleToReadingList("https://example.com/article", {
-      showToast,
-      successMessage: "Added to reading list",
-    });
-
-    expect(calls).toContainEqual({
-      cmd: "add_to_reading_list",
-      args: { url: "https://example.com/article" },
-    });
-    expect(showToast).toHaveBeenCalledWith("Added to reading list");
+      expect(spy).toHaveBeenCalledOnce();
+      expect(showToast).toHaveBeenCalledWith({ message: i18n.t("errors.private_or_loopback_url"), severity: "error" });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
-  it("normalizes Reading List URLs before invoking Tauri", async () => {
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
+  it.each(["https://example.com/article", " https://example.com/article "])(
+    "normalizes %j and shows a Reading List success toast",
+    async (url) => {
+      setupTauriMocks((cmd, args) => {
+        calls.push({ cmd, args });
+        return cmd === "add_to_reading_list" ? null : undefined;
+      });
 
-      switch (cmd) {
-        case "add_to_reading_list":
-          return null;
-        default:
-          return undefined;
-      }
-    });
+      await addArticleToReadingList(url, {
+        showToast,
+        successMessage: "Added to reading list",
+      });
 
-    await addArticleToReadingList(" https://example.com/article ", {
-      showToast,
-      successMessage: "Added to reading list",
-    });
-
-    expect(calls).toContainEqual({
-      cmd: "add_to_reading_list",
-      args: { url: "https://example.com/article" },
-    });
-    expect(showToast).toHaveBeenCalledWith("Added to reading list");
-  });
+      expect(calls).toContainEqual({
+        cmd: "add_to_reading_list",
+        args: { url: "https://example.com/article" },
+      });
+      expect(showToast).toHaveBeenCalledWith("Added to reading list");
+    },
+  );
 
   it.each([
     ["mailto:hello@example.com", "Only http:// and https:// URLs are supported"],

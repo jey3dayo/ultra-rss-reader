@@ -92,10 +92,17 @@ import {
 } from "@/api/tauri-commands";
 import { isAppActionAvailable } from "@/lib/app-actions";
 import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
+import { validationKind } from "@/lib/ui-errors";
 
 type CommandSuccess<TCommand> = TCommand extends (...args: infer _Args) => Result.ResultAsync<infer Output, unknown>
   ? Output
   : never;
+
+const responseValidationError = {
+  type: "Diagnostics",
+  message: "Response validation failed. See diagnostics for details.",
+  [validationKind]: "response_validation",
+};
 
 const sampleAcc1Feeds = sampleFeeds.filter((feed) => feed.account_id === "acc-1");
 const sampleAcc1Articles = sampleArticles.filter((article) =>
@@ -767,10 +774,7 @@ describe("safeInvoke response validation", () => {
       ["get_preferences", preferencesResult],
     ] as const) {
       expect(Result.isFailure(result), command).toBe(true);
-      expect(Result.unwrapError(result)).toEqual({
-        type: "Diagnostics",
-        message: "Response validation failed. See diagnostics for details.",
-      });
+      expect(Result.unwrapError(result)).toEqual(responseValidationError);
       expectTauriCommandValidationError(consoleError, command, "response");
     }
 
@@ -799,10 +803,7 @@ describe("safeInvoke response validation", () => {
     const result = await listAccounts();
 
     expect(Result.isFailure(result)).toBe(true);
-    expect(Result.unwrapError(result)).toEqual({
-      type: "Diagnostics",
-      message: "Response validation failed. See diagnostics for details.",
-    });
+    expect(Result.unwrapError(result)).toEqual(responseValidationError);
     const diagnosticDetail = errorSpy.mock.calls[0]?.[1];
     expect(typeof diagnosticDetail).toBe("string");
     expect(diagnosticDetail).toContain("more issue(s) omitted");
@@ -836,10 +837,7 @@ describe("safeInvoke response validation", () => {
     const result = await listAccounts();
 
     expect(Result.isFailure(result)).toBe(true);
-    expect(Result.unwrapError(result)).toEqual({
-      type: "Diagnostics",
-      message: "Response validation failed. See diagnostics for details.",
-    });
+    expect(Result.unwrapError(result)).toEqual(responseValidationError);
     const diagnosticDetail = errorSpy.mock.calls[0]?.[1];
     expect(diagnosticDetail).toEqual(expect.stringContaining("0.capabilities.supports_search"));
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("user:pass");
@@ -1155,10 +1153,7 @@ describe("safeInvoke args validation", () => {
       type: "UserVisible",
       message: expect.stringContaining("Command validation failed:"),
     });
-    expect(Result.unwrapError(responseResult)).toEqual({
-      type: "Diagnostics",
-      message: "Response validation failed. See diagnostics for details.",
-    });
+    expect(Result.unwrapError(responseResult)).toEqual(responseValidationError);
     expectTauriCommandValidationError(consoleError, "list_feeds", "args");
     expectTauriCommandValidationError(consoleError, "list_accounts", "response");
   });

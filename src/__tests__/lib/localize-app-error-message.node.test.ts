@@ -1,11 +1,15 @@
+import { Result } from "@praha/byethrow";
+import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { describe, expect, it } from "vitest";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
+import { addToReadingList, checkBrowserEmbedSupport, discoverFeeds, openInBrowser } from "@/api/tauri-commands";
 import i18n from "@/lib/i18n";
 import {
   isDatabaseMaintenanceBusyError,
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
+import { createSchemaParseAppError, validationKind } from "@/lib/ui-errors";
 
 const databaseMaintenanceBusyMessage =
   "Database maintenance is unavailable while syncing. Try again after sync completes.";
@@ -20,6 +24,62 @@ it("uses the legacy maintenance message only when an error has no recognized kin
 });
 
 describe("localizeUserVisibleAppErrorMessage", () => {
+  it.each([
+    [() => discoverFeeds("ftp://example.com"), "errors.unsupported_http_url"],
+    [() => discoverFeeds("https://"), "errors.unsupported_http_url"],
+    [() => discoverFeeds("https://user@example.com"), "errors.embedded_credentials_url"],
+    [() => openInBrowser("https://localhost/"), "errors.private_or_loopback_url"],
+    [() => checkBrowserEmbedSupport("http://127.0.0.1/"), "errors.private_or_loopback_url"],
+  ] as const)("translates %s by its failed URL check even after rewording", async (run, key) => {
+    const spy = suppressConsoleError();
+    try {
+      const error = Result.unwrapError(await run());
+      expect(error.type).toBe("UserVisible");
+      expect(localizeUserVisibleAppErrorMessage({ ...error, message: "Reworded" })).toBe(i18n.t(key));
+      expect(localizeUserVisibleAppErrorMessage({ ...error, message: databaseMaintenanceBusyMessage })).toBe(
+        i18n.t(key),
+      );
+      expect(parseAppErrorOrNull(error)).toMatchObject({ type: error.type, message: error.message });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("leaves an unrelated Reading List constraint untranslated", async () => {
+    const spy = suppressConsoleError();
+    try {
+      const error = Result.unwrapError(await addToReadingList(`https://example.com/${"a".repeat(16384)}`));
+      expect(error.message).toContain("Reading List URL must be");
+      expect(localizeUserVisibleAppErrorMessage(error)).toBe(error.message);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps response validation distinct from a contradictory URL message", () => {
+    const error = createSchemaParseAppError("response", "private detail");
+    expect(localizeUserVisibleAppErrorMessage({ ...error, message: "Changed" })).toBe(
+      i18n.t("errors.response_validation"),
+    );
+    expect(
+      localizeUserVisibleAppErrorMessage({ ...error, message: "Only http:// and https:// URLs are supported" }),
+    ).toBe(i18n.t("errors.response_validation"));
+  });
+
+  it.each([undefined, "future_validation"])("falls back to legacy wording for validation kind %s", async (kind) => {
+    const originalLanguage = i18n.language;
+    try {
+      await i18n.changeLanguage("ja");
+      const message = "Only http:// and https:// URLs are supported";
+      for (const text of [message, `Command validation failed: url: ${message}`]) {
+        const error = { message: text, [validationKind]: kind };
+        expect(localizeUserVisibleAppErrorMessage(error)).toBe(i18n.t("errors.unsupported_http_url"));
+      }
+    } finally {
+      await i18n.changeLanguage(originalLanguage);
+    }
+  });
+
   it("translates maintenance by kind even when the backend wording changes", () => {
     expect(localizeUserVisibleAppErrorMessage({ kind: "database_maintenance_busy", message: "Sync in progress" })).toBe(
       i18n.t("errors.database_maintenance_busy"),

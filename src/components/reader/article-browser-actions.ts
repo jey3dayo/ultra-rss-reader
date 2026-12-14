@@ -37,7 +37,7 @@ function logArticleActionFailure(errorLabel: string, error: ArticleActionError):
 function resolveArticleBrowserFailure(errorLabel: string, showToast: ArticleStatusToast, error: unknown) {
   const actionError = toArticleActionError(error);
   logArticleActionFailure(errorLabel, actionError);
-  showToast({ message: localizeUserVisibleAppErrorMessage(actionError.message), severity: "error" });
+  showToast({ message: localizeUserVisibleAppErrorMessage(actionError), severity: "error" });
   return Result.fail(actionError);
 }
 
@@ -53,7 +53,7 @@ function runToastOperation<T>(
         Result.inspect(() => showToast(successMessage)),
         Result.inspectError((error) => {
           logArticleActionFailure(errorLabel, categorizeArticleActionError(error));
-          showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error" });
+          showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error" });
         }),
       ),
     )
@@ -70,7 +70,7 @@ function runExternalBrowserOperation(
         result,
         Result.inspectError((error) => {
           logArticleActionFailure(errorLabel, categorizeArticleActionError(error));
-          showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error" });
+          showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error" });
         }),
       ),
     )
@@ -98,7 +98,7 @@ export function openUrlInExternalBrowser(
   if (Result.isFailure(normalizedUrlResult)) {
     const actionError = Result.unwrapError(normalizedUrlResult);
     logArticleActionFailure(errorLabel, actionError);
-    showToast({ message: localizeUserVisibleAppErrorMessage(actionError.message), severity: "error" });
+    showToast({ message: localizeUserVisibleAppErrorMessage(actionError), severity: "error" });
     return Promise.resolve(Result.fail(actionError));
   }
 
@@ -132,7 +132,7 @@ export function copyArticleLink(url: string, { showToast, successMessage }: Arti
   if (Result.isFailure(normalizedUrlResult)) {
     const actionError = Result.unwrapError(normalizedUrlResult);
     logArticleActionFailure("Copy failed", actionError);
-    showToast({ message: localizeUserVisibleAppErrorMessage(actionError.message), severity: "error" });
+    showToast({ message: localizeUserVisibleAppErrorMessage(actionError), severity: "error" });
     return Promise.resolve(Result.fail(actionError));
   }
 
@@ -150,7 +150,7 @@ export function addArticleToReadingList(url: string, { showToast, successMessage
   if (Result.isFailure(normalizedUrlResult)) {
     const actionError = Result.unwrapError(normalizedUrlResult);
     logArticleActionFailure("Add to reading list failed", actionError);
-    showToast({ message: localizeUserVisibleAppErrorMessage(actionError.message), severity: "error" });
+    showToast({ message: localizeUserVisibleAppErrorMessage(actionError), severity: "error" });
     return Promise.resolve(Result.fail(actionError));
   }
 
