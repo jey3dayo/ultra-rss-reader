@@ -12,6 +12,7 @@ import {
 } from "@/components/reader/hooks/feed-dialogs/use-add-feed-dialog-actions";
 import i18n from "@/lib/i18n";
 import { resolveAddFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 
 vi.mock("@/api/tauri-commands", () => ({
   addLocalFeed: vi.fn(),
@@ -72,17 +73,13 @@ describe("useAddFeedDialogActions", () => {
     expect(resolveAddFeedDiscoveryAction(feeds, 7)).toEqual(expected);
   });
 
-  it("normalizes manual URLs before discovery", async () => {
-    vi.mocked(discoverFeeds).mockResolvedValue(
-      Result.succeed([{ url: "https://example.com/feed.xml", title: "Example Feed" }]),
-    );
-
+  function renderFeedActions(url: string, language: "ja" | "en") {
     const dispatch = vi.fn();
     const { result } = renderHook(() =>
       useAddFeedDialogActions({
         accountId: "account-1",
         state: {
-          url: " https://example.com ",
+          url,
           error: null,
           successMessage: null,
           loading: false,
@@ -101,7 +98,7 @@ describe("useAddFeedDialogActions", () => {
           isDiscoverDisabled: false,
           discoveredFeedOptions: [],
         },
-        trimmedUrl: "https://example.com",
+        trimmedUrl: url.trim(),
         folderSelection: {
           selectedFolderId: null,
           isCreatingFolder: false,
@@ -110,9 +107,37 @@ describe("useAddFeedDialogActions", () => {
         queryClient: new QueryClient(),
         onOpenChange: vi.fn(),
         showToast: vi.fn(),
-        t,
+        t: i18n.getFixedT(language, "reader"),
       }),
     );
+
+    return { result, dispatch };
+  }
+
+  it.each(["handleDiscover", "handleSubmit"] as const)("localizes reworded URL failures in %s", async (action) => {
+    await i18n.changeLanguage("ja");
+    const error = createSchemaParseAppError("args", "Changed", "embedded_credentials_url");
+    vi.mocked(discoverFeeds).mockResolvedValue(Result.fail(error));
+    vi.mocked(addLocalFeed).mockResolvedValue(Result.fail(error));
+    const { result, dispatch } = renderFeedActions("https://user@example.com/feed", "ja");
+    await act(() => result.current[action]());
+    const discovery = action === "handleDiscover";
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: discovery ? "discover-error" : "set-submit-error",
+        error: i18n.getFixedT("ja", "reader")(discovery ? "discovery_failed" : "failed_to_add_feed", {
+          message: i18n.t("errors.embedded_credentials_url"),
+        }),
+      }),
+    );
+  });
+
+  it("normalizes manual URLs before discovery", async () => {
+    vi.mocked(discoverFeeds).mockResolvedValue(
+      Result.succeed([{ url: "https://example.com/feed.xml", title: "Example Feed" }]),
+    );
+
+    const { result, dispatch } = renderFeedActions(" https://example.com ", "en");
 
     await act(async () => {
       await result.current.handleDiscover();
@@ -405,42 +430,7 @@ describe("useAddFeedDialogActions", () => {
     await i18n.changeLanguage("ja");
     vi.mocked(discoverFeeds).mockRejectedValue(new Error(apiHtmlAuthErrorMessage));
 
-    const dispatch = vi.fn();
-    const { result } = renderHook(() =>
-      useAddFeedDialogActions({
-        accountId: "account-1",
-        state: {
-          url: "https://example.com",
-          error: null,
-          successMessage: null,
-          loading: false,
-          discovering: false,
-          discoveryRequestId: null,
-          discoveredFeeds: [],
-          selectedFeedUrl: null,
-        },
-        dispatch,
-        derived: {
-          hasManualUrl: true,
-          isManualUrlValid: true,
-          urlHint: null,
-          urlHintTone: "muted",
-          isSubmitDisabled: false,
-          isDiscoverDisabled: false,
-          discoveredFeedOptions: [],
-        },
-        trimmedUrl: "https://example.com",
-        folderSelection: {
-          selectedFolderId: null,
-          isCreatingFolder: false,
-          newFolderName: "",
-        },
-        queryClient: new QueryClient(),
-        onOpenChange: vi.fn(),
-        showToast: vi.fn(),
-        t: i18n.getFixedT("ja", "reader"),
-      }),
-    );
+    const { result, dispatch } = renderFeedActions("https://example.com", "ja");
 
     await act(async () => {
       await result.current.handleDiscover();

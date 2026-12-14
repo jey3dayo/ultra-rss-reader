@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { Dispatch } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import type { DiscoveredFeedDto } from "@/api/tauri-commands";
+import type { AppError, DiscoveredFeedDto } from "@/api/tauri-commands";
 import { addLocalFeed, discoverFeeds, updateFeedFolder } from "@/api/tauri-commands";
 import { useAsyncCommandLifecycle } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import { invalidateAddFeedQueries } from "@/lib/query/query-invalidation";
@@ -146,14 +146,14 @@ export function useAddFeedDialogActions({
 
     const isLatestDiscovery = () => discoveryRun.isLatest() && requestUrl === latestDiscoveryUrlRef.current;
 
-    const handleDiscoveryError = (message: string) => {
+    const handleDiscoveryError = (error: string | AppError) => {
       if (!isLatestDiscovery()) {
         return;
       }
 
       dispatch({
         type: "discover-error",
-        error: t("discovery_failed", { message: localizeUserVisibleAppErrorMessage(message) }),
+        error: t("discovery_failed", { message: localizeUserVisibleAppErrorMessage(error) }),
         requestId,
       });
     };
@@ -177,7 +177,7 @@ export function useAddFeedDialogActions({
         dispatch(resolveAddFeedDiscoveryAction(feeds, requestId));
       }),
       Result.inspectError((error) => {
-        handleDiscoveryError(error.message);
+        handleDiscoveryError(error);
       }),
     );
     discoveryRun.finish();
@@ -244,7 +244,7 @@ export function useAddFeedDialogActions({
             if (isLatestSubmit()) {
               dispatch({
                 type: "set-submit-error",
-                error: t("failed_to_add_feed", { message: localizeUserVisibleAppErrorMessage(error.message) }),
+                error: t("failed_to_add_feed", { message: localizeUserVisibleAppErrorMessage(error) }),
               });
             }
           }),
