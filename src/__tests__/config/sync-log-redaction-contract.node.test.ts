@@ -18,6 +18,7 @@ const FRESHRSS_SYNC_ROOT = join(process.cwd(), "src-tauri/src/service/sync/fresh
 const MANUAL_SYNC_SOURCES = ["manual.rs", "single_feed.rs"].map((file) =>
   join(process.cwd(), "src-tauri/src/service/sync", file),
 );
+const STARTUP_SYNC_SOURCE = join(process.cwd(), "src-tauri/src/service/sync/startup.rs");
 const SYNC_LOG_ROOTS = [SYNC_PROVIDERS_ROOT, SYNC_COMMANDS_ROOT, FRESHRSS_SYNC_ROOT] as const;
 
 // Name-based tracing scans cannot follow arbitrary data flow. Keep the known
@@ -127,7 +128,7 @@ describe("sync log redaction contract", () => {
   it("keeps raw account names, feed URLs, titles, and remote ids out of tracing macros", () => {
     const files = [
       ...SYNC_LOG_ROOTS.flatMap((root) => collectRustFiles(root).map((file) => ({ file, root }))),
-      ...MANUAL_SYNC_SOURCES.map((file) => ({ file, root: dirname(file) })),
+      ...[...MANUAL_SYNC_SOURCES, STARTUP_SYNC_SOURCE].map((file) => ({ file, root: dirname(file) })),
     ];
     expect(files.length).toBeGreaterThan(0);
 

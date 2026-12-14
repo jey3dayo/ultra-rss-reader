@@ -30,6 +30,7 @@ use crate::service::sync::progress::{
 use crate::service::sync::provider_outcome::ProviderSyncOutcome;
 use crate::service::sync::purge_old_articles;
 use crate::service::sync::scheduler_state::clear_scheduler_sync_status;
+use crate::service::sync::startup::StartupCredentialPolicy;
 use crate::service::sync::warnings::AccountSyncWarning;
 use crate::service::sync_scheduler::SchedulerState;
 
@@ -41,28 +42,6 @@ pub struct SyncResult {
     pub succeeded: usize,
     pub failed: Vec<crate::service::sync::account_failure::AccountSyncError>,
     pub warnings: Vec<AccountSyncWarning>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StartupCredentialPolicy {
-    Background,
-    ReadStore,
-}
-
-impl StartupCredentialPolicy {
-    pub(crate) fn mode_for(self, account: &Account) -> CredentialLookupMode {
-        match self {
-            Self::Background => CredentialLookupMode::Background,
-            Self::ReadStore => CredentialLookupMode::for_startup_sync(account.id.as_ref()),
-        }
-    }
-
-    pub(crate) fn lease_on_failure(self) -> LeaseOnFailure {
-        match self {
-            Self::Background => LeaseOnFailure::Release,
-            Self::ReadStore => LeaseOnFailure::Keep,
-        }
-    }
 }
 
 pub(crate) fn load_bulk_sync_accounts(db: &Mutex<DbManager>) -> Result<Vec<Account>, AppError> {

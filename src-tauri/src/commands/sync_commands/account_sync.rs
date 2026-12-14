@@ -23,7 +23,7 @@ pub(super) use crate::service::sync::all_accounts::sync_account_with_lease_polic
 pub(crate) use crate::service::sync::all_accounts::sync_account_with_mode;
 pub(crate) use crate::service::sync::all_accounts::{
     run_full_sync_with_progress, run_sync_for_accounts_guarded, run_sync_for_accounts_with_mode,
-    sync_account, StartupCredentialPolicy, SyncResult,
+    sync_account, SyncResult,
 };
 #[cfg(test)]
 pub(super) use crate::service::sync::freshrss::LeaseOnFailure;
@@ -36,7 +36,9 @@ pub(crate) use crate::service::sync::local_import_export::run_local_account_auto
 #[cfg(test)]
 pub(crate) use crate::service::sync::single_feed::sync_feed;
 #[cfg(test)]
-pub(super) use startup::startup_credential_policy;
+pub(super) use crate::service::sync::startup::{
+    startup_credential_policy, StartupCredentialPolicy,
+};
 pub(crate) use startup::{
     run_local_account_startup_import_supplement, run_startup_sync_and_repair, StartupSyncFlags,
 };
