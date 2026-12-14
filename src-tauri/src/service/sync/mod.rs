@@ -11,6 +11,7 @@ pub(crate) mod progress;
 pub(crate) mod provider_outcome;
 pub(crate) mod scheduler_state;
 pub(crate) mod single_feed;
+pub(crate) mod startup;
 pub(crate) mod warnings;
 
 pub use article_retention::purge_old_articles;

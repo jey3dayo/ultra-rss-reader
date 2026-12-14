@@ -1,5 +1,9 @@
 //! Startup-only sync paths: Local-account import supplement and the guarded startup repair + sync pass.
 
+use crate::service::sync::startup::{
+    select_startup_import_supplement_accounts, startup_credential_policy,
+};
+
 use super::*;
 
 /// Runs [`run_local_account_auto_import`] for Local accounts that have
@@ -13,17 +17,7 @@ pub(crate) fn run_local_account_startup_import_supplement(
     all_accounts: &[Account],
     startup_sync_accounts: &[Account],
 ) -> Vec<AccountSyncWarning> {
-    let startup_ids = startup_sync_accounts
-        .iter()
-        .map(|account| account.id.as_ref())
-        .collect::<std::collections::HashSet<_>>();
-
-    all_accounts
-        .iter()
-        .filter(|account| {
-            matches!(account.kind, ProviderKind::Local)
-                && !startup_ids.contains(account.id.as_ref())
-        })
+    select_startup_import_supplement_accounts(all_accounts, startup_sync_accounts)
         .filter_map(|account| {
             run_local_account_auto_import(db, &account.id).map(|warning| AccountSyncWarning {
                 account_id: account.id.as_ref().to_string(),
@@ -36,17 +30,6 @@ pub(crate) fn run_local_account_startup_import_supplement(
             })
         })
         .collect()
-}
-
-pub(in crate::commands::sync_commands) fn startup_credential_policy(
-    store_read_used: &AtomicBool,
-    startup_sync_accounts: &[Account],
-) -> StartupCredentialPolicy {
-    if startup_sync_accounts.is_empty() || store_read_used.swap(true, Ordering::SeqCst) {
-        StartupCredentialPolicy::Background
-    } else {
-        StartupCredentialPolicy::ReadStore
-    }
 }
 
 pub(crate) struct StartupSyncFlags<'a> {

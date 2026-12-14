@@ -61,6 +61,12 @@ use crate::repository::sync_state::SyncStateRepository;
 #[cfg(test)]
 use crate::repository::sync_state::SyncStateScopeKey;
 #[cfg(test)]
+pub(super) use crate::service::sync::startup::{
+    prioritize_startup_sync_accounts, record_startup_remote_state_repair_complete,
+    select_startup_repair_only_accounts, select_startup_sync_accounts,
+    should_enable_automatic_sync_after_startup, startup_remote_state_repair_succeeded,
+};
+#[cfg(test)]
 use crate::service::sync_scheduler::enable_automatic_sync;
 #[cfg(test)]
 use account_sync::{
@@ -77,12 +83,7 @@ use progress::{
 };
 pub use remote_feed_health::get_remote_feed_sync_statuses;
 #[cfg(test)]
-use scheduler::{
-    clear_scheduler_sync_status, map_account_sync_status, prioritize_startup_sync_accounts,
-    record_startup_remote_state_repair_complete, select_startup_repair_only_accounts,
-    select_startup_sync_accounts, should_enable_automatic_sync_after_startup,
-    startup_remote_state_repair_succeeded,
-};
+use scheduler::{clear_scheduler_sync_status, map_account_sync_status};
 pub use scheduler::{
     run_automatic_sync, trigger_automatic_sync, trigger_startup_sync, trigger_wake_sync,
 };
