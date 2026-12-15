@@ -207,11 +207,11 @@ export function WorkspaceActionClusterSpecimen() {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DecisionButton intent="keep" className={denseDecisionButtonClassName} aria-label="Keep selected">
-            <Check className="size-4" />
+            <Check className="size-3.5" />
             Keep selected
           </DecisionButton>
           <DecisionButton intent="delete" className={denseDecisionButtonClassName} aria-label="Delete selected">
-            <Trash2 className="size-4" />
+            <Trash2 className="size-3.5" />
             Delete selected
           </DecisionButton>
         </div>
