@@ -1,11 +1,13 @@
 import { cn } from "cn";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
+import type { PlatformInfo } from "@/api/schemas";
 import { Button } from "@/components/ui/button";
 import { MOTION_PHASE_ENTERING, MOTION_PHASE_STEADY, type MotionPhase } from "@/constants";
+import { hasTauriRuntime, shouldUseDesktopOverlayTitlebar } from "@/lib/window/window-chrome";
 import { usePlatformStore } from "@/stores/platform-store";
 import {
-  deriveWorkspaceHeaderLayout,
   WorkspaceHeaderDragRegion,
+  type WorkspaceHeaderLayout,
   WorkspaceHeaderTitleGroup,
   WorkspaceHeaderTopRow,
 } from "./workspace-header-parts";
@@ -49,6 +51,43 @@ export function WorkspaceHeaderActionButton({
       {...props}
     />
   );
+}
+
+function deriveWorkspaceHeaderLayout({
+  platformKind,
+  eyebrow,
+  subtitle,
+  backLabel,
+  onBack,
+}: {
+  platformKind: PlatformInfo["kind"];
+  eyebrow?: string;
+  subtitle?: string;
+  backLabel?: string;
+  onBack?: () => void;
+}): WorkspaceHeaderLayout {
+  const hasRuntime = hasTauriRuntime();
+  const isBrowserPreview = !hasRuntime;
+  const useDesktopOverlay = shouldUseDesktopOverlayTitlebar({
+    platformKind,
+    hasTauriRuntime: hasRuntime,
+  });
+  const hasBackAction = Boolean(backLabel && onBack);
+  const hasEyebrow = Boolean(eyebrow);
+  const hasSubtitle = Boolean(subtitle);
+  const isDesktopApp = hasRuntime;
+  const useCompactDesktopHeader = isDesktopApp && !useDesktopOverlay;
+
+  return {
+    hasBackAction,
+    hasSubtitle,
+    isBrowserPreview,
+    isDesktopApp,
+    showEyebrowInTopRow: hasEyebrow && (isBrowserPreview || useCompactDesktopHeader),
+    showEyebrowInTitleGroup: hasEyebrow && isDesktopApp && !useCompactDesktopHeader,
+    useCompactDesktopHeader,
+    useDesktopOverlay,
+  };
 }
 
 export function WorkspaceHeader({

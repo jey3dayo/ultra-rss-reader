@@ -1,14 +1,8 @@
 import { cn } from "cn";
 import { ChevronLeft, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import type { PlatformInfo } from "@/api/schemas";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, type MotionPhase, PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
-import {
-  hasTauriRuntime,
-  LAYER_POINTER_EVENT_CLASS_NAMES,
-  shouldUseDesktopOverlayTitlebar,
-  WORKSPACE_HEADER_STACKING_CLASS_NAMES,
-} from "@/lib/window/window-chrome";
+import { LAYER_POINTER_EVENT_CLASS_NAMES, WORKSPACE_HEADER_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 import { WorkspaceHeaderActionButton } from "./workspace-header";
 
 type MotionTextVariant = "eyebrow" | "title" | "subtitle";
@@ -22,7 +16,7 @@ type MotionTextProps = {
   testId?: string;
 };
 
-type WorkspaceHeaderLayout = {
+export type WorkspaceHeaderLayout = {
   hasBackAction: boolean;
   hasSubtitle: boolean;
   isBrowserPreview: boolean;
@@ -77,43 +71,6 @@ function WorkspaceHeaderBackButton({ ariaLabel, className, onClick }: WorkspaceH
       <ChevronLeft className="size-4" />
     </WorkspaceHeaderActionButton>
   );
-}
-
-export function deriveWorkspaceHeaderLayout({
-  platformKind,
-  eyebrow,
-  subtitle,
-  backLabel,
-  onBack,
-}: {
-  platformKind: PlatformInfo["kind"];
-  eyebrow?: string;
-  subtitle?: string;
-  backLabel?: string;
-  onBack?: () => void;
-}): WorkspaceHeaderLayout {
-  const hasRuntime = hasTauriRuntime();
-  const isBrowserPreview = !hasRuntime;
-  const useDesktopOverlay = shouldUseDesktopOverlayTitlebar({
-    platformKind,
-    hasTauriRuntime: hasRuntime,
-  });
-  const hasBackAction = Boolean(backLabel && onBack);
-  const hasEyebrow = Boolean(eyebrow);
-  const hasSubtitle = Boolean(subtitle);
-  const isDesktopApp = hasRuntime;
-  const useCompactDesktopHeader = isDesktopApp && !useDesktopOverlay;
-
-  return {
-    hasBackAction,
-    hasSubtitle,
-    isBrowserPreview,
-    isDesktopApp,
-    showEyebrowInTopRow: hasEyebrow && (isBrowserPreview || useCompactDesktopHeader),
-    showEyebrowInTitleGroup: hasEyebrow && isDesktopApp && !useCompactDesktopHeader,
-    useCompactDesktopHeader,
-    useDesktopOverlay,
-  };
 }
 
 type WorkspaceHeaderTopRowProps = {

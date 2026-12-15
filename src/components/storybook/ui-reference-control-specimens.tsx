@@ -30,10 +30,6 @@ import { Menu } from "@/design-system/menu";
 import { useUiStore } from "@/stores/ui-store";
 import { SIDEBAR_SPECIMEN_FRAME_CLASS } from "./sidebar-specimen-frame";
 
-export {
-  UI_REFERENCE_DECORATIVE_TEST_IDS,
-  UI_REFERENCE_PRIMARY_SPECIMEN_ANCHOR_IDS,
-} from "./ui-reference-canvas-specimen-ids";
 export { AnnotatedNote, ReferencePage } from "./ui-reference-canvas-specimens";
 export { NavigationButtonPatternsSpecimen } from "./ui-reference-navigation-specimens";
 
