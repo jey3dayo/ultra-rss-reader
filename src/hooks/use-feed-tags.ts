@@ -1,0 +1,52 @@
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import {
+  addFeedTagLinks,
+  createFeedTag,
+  deleteFeedTag,
+  type FeedTagDto,
+  listFeedTags,
+  removeFeedTagLinks,
+  renameFeedTag,
+} from "@/api/tauri-commands";
+import { createMutation } from "@/hooks/create-mutation";
+import { createQuery } from "@/hooks/create-query";
+import { queryKeys } from "@/lib/query/query-invalidation";
+
+export const useFeedTags = createQuery(queryKeys.feedTags.root, (accountId) => listFeedTags(accountId));
+
+type FeedTagChange = { accountId: string } & (
+  | { kind: "create"; name: string }
+  | { kind: "rename"; tagId: string; name: string }
+  | { kind: "delete"; tagId: string }
+  | { kind: "add" | "remove"; tagIds: readonly string[]; feedIds: readonly string[] }
+);
+
+async function refresh(client: QueryClient, queryKey: QueryKey) {
+  await client.cancelQueries({ queryKey });
+  await client.invalidateQueries({ queryKey });
+}
+
+export const useChangeFeedTags = createMutation<FeedTagChange, FeedTagDto | null>(
+  (change) => {
+    const { accountId } = change;
+    switch (change.kind) {
+      case "create":
+        return createFeedTag(accountId, change.name);
+      case "rename":
+        return renameFeedTag(accountId, change.tagId, change.name);
+      case "delete":
+        return deleteFeedTag(accountId, change.tagId);
+      case "add":
+        return addFeedTagLinks(accountId, change.tagIds, change.feedIds);
+      case "remove":
+        return removeFeedTagLinks(accountId, change.tagIds, change.feedIds);
+    }
+  },
+  async (client, { accountId, kind }) => {
+    const updates = [refresh(client, queryKeys.feedTags.byAccount(accountId))];
+    if (kind !== "create" && kind !== "rename") {
+      updates.push(refresh(client, queryKeys.feedTagged.root));
+    }
+    await Promise.all(updates);
+  },
+);

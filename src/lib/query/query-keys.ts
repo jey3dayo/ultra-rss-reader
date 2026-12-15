@@ -30,6 +30,8 @@ export function isArticleSearchQueryKeyInScope(
 export const QUERY_KEY_ROOTS = {
   accounts: createSchemaVersionedQueryKey("accounts"),
   feeds: createSchemaVersionedQueryKey("feeds"),
+  feedTags: createSchemaVersionedQueryKey("feedTags"),
+  feedTagged: createSchemaVersionedQueryKey("feedTagged"),
   folders: createSchemaVersionedQueryKey("folders"),
   articles: createSchemaVersionedQueryKey("articles"),
   accountArticles: createSchemaVersionedQueryKey("accountArticles"),
@@ -59,6 +61,13 @@ export const queryKeys = {
   feeds: {
     root: QUERY_KEY_ROOTS.feeds,
     byAccount: (accountId: string | null) => [...QUERY_KEY_ROOTS.feeds, normalizeQueryAccountId(accountId)] as const,
+  },
+  feedTags: {
+    root: QUERY_KEY_ROOTS.feedTags,
+    byAccount: (accountId: string | null) => [...QUERY_KEY_ROOTS.feedTags, normalizeQueryAccountId(accountId)] as const,
+  },
+  feedTagged: {
+    root: QUERY_KEY_ROOTS.feedTagged,
   },
   folders: {
     root: QUERY_KEY_ROOTS.folders,

@@ -22,6 +22,8 @@ import {
 } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";
+import { resolveGroupExpansion } from "../lib/subscriptions-index-state-model";
+import { useSubscriptionTags } from "../subscription-tags";
 import type { SubscriptionsBulkRunStatus } from "../subscriptions-bulk-run-status";
 import type { SubscriptionsIndexPageView } from "../subscriptions-index-page-view";
 import { useSubscriptionsIndexState } from "../use-subscriptions-index-state";
@@ -159,7 +161,9 @@ export function useSubscriptionsIndexViewProps({
     ],
   );
 
-  const state = useSubscriptionsIndexState(rows, {
+  const tags = useSubscriptionTags(selectedAccountId, rows);
+  const state = useSubscriptionsIndexState(tags.scopedRows, {
+    accountRows: rows,
     accountId: selectedAccountId,
     initialSummaryFilter: scopedIndexReturnState?.activeSummaryFilter,
     initialSelectedFeedId: scopedIndexReturnState?.selectedFeedId,
@@ -225,8 +229,15 @@ export function useSubscriptionsIndexViewProps({
     [state.visibleRows, t],
   );
 
+  const visibleTagRows = useMemo(
+    () =>
+      groupedRows
+        .filter((group) => resolveGroupExpansion(state.expandedGroups, group.key))
+        .flatMap((group) => group.rows),
+    [groupedRows, state.expandedGroups],
+  );
   const { filterBar, inventoryHeading } = buildSubscriptionsIndexListFilterProps({
-    rows,
+    rows: tags.scopedRows,
     keptFeedIds: state.keptFeedIds,
     activeSummaryFilter: state.activeSummaryFilter,
     selectedAccountId,
@@ -372,8 +383,16 @@ export function useSubscriptionsIndexViewProps({
     viewProps,
     captureState,
     search,
-    navigateToSummaryFilter: state.navigateToSummaryFilter,
-    navigateToFeed: state.navigateToFeed,
+    tags,
+    visibleTagRows,
+    navigateToSummaryFilter: (filter: Parameters<typeof state.navigateToSummaryFilter>[0]) => {
+      tags.clear();
+      state.navigateToSummaryFilter(filter);
+    },
+    navigateToFeed: (id: string) => {
+      tags.clear();
+      state.navigateToFeed(id);
+    },
     purgeUnsubscribedFeed: state.purgeUnsubscribedFeed,
     collapseKept: state.collapseKept,
     bulk,

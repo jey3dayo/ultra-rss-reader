@@ -34,6 +34,7 @@ function clearCheckedFeedIds(current: Set<string>): Set<string> {
 
 type SubscriptionsIndexStateOptions = {
   accountId?: string | null;
+  accountRows?: SubscriptionListRow[];
   initialSummaryFilter?: SubscriptionSummaryFilterKey;
   initialSelectedFeedId?: string | null;
   initialExpandedGroups?: Record<string, boolean>;
@@ -75,7 +76,11 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     () => resolveHiddenKeptFeedIds({ rows, activeSummaryFilter, keptFeedIds, searchQuery }),
     [activeSummaryFilter, keptFeedIds, rows, searchQuery],
   );
-  const existingKeptFeedIds = useMemo(() => resolveExistingKeptFeedIds(rows, keptFeedIds), [keptFeedIds, rows]);
+  const accountRows = options?.accountRows ?? rows;
+  const existingKeptFeedIds = useMemo(
+    () => resolveExistingKeptFeedIds(accountRows, keptFeedIds),
+    [keptFeedIds, accountRows],
+  );
   const checkedFeedIds = useMemo(() => {
     const existingFeedIds = new Set(rows.map((row) => row.feed.id));
     const effective = new Set<string>();
@@ -319,6 +324,10 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     previousVisibleRowsRef.current = { feedIds: displayedFeedIds, viewKey };
   }, [displayedFeedIds, viewKey]);
 
+  const endBulkSelection = useCallback(() => {
+    setStoredCheckedFeedIds(clearCheckedFeedIds);
+    setBulkSelectionMode(false);
+  }, []);
   return {
     activeSummaryFilter,
     expandedGroups,
@@ -372,10 +381,7 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
       setStoredCheckedFeedIds((current) => removeFeedIdFromSet(current, feedId));
     },
     startBulkSelection: () => setBulkSelectionMode(true),
-    endBulkSelection: () => {
-      setStoredCheckedFeedIds(clearCheckedFeedIds);
-      setBulkSelectionMode(false);
-    },
+    endBulkSelection,
     toggleFeedChecked: (feedId: string) =>
       setStoredCheckedFeedIds((current) =>
         current.has(feedId) ? removeFeedIdFromSet(current, feedId) : addFeedIdToSet(current, feedId),

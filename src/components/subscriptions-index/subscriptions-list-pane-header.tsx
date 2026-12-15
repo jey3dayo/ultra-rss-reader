@@ -2,6 +2,7 @@ import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { Button, Input } from "@/design-system";
+import { SubscriptionTagControls } from "./subscription-tags";
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
@@ -127,6 +128,7 @@ export function SubscriptionsListPaneHeader({
           </div>
         ) : null}
       </div>
+      <SubscriptionTagControls disabled={bulkToggleDisabled} />
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
       {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}

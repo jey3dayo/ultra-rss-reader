@@ -9,6 +9,7 @@ import {
 import { AppTooltip, Checkbox, FeedFavicon, LabelChip, TooltipProvider } from "@/design-system";
 import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
+import { SubscriptionRowTags } from "./subscription-tags";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 
 export type SubscriptionsKeptMarker = {
@@ -177,7 +178,7 @@ export function SubscriptionsListRow({
       aria-pressed={selected}
       aria-current={selected ? "page" : undefined}
       onClick={() => onSelectFeed(row.feed.id)}
-      className={rowButtonVariants({ selected })}
+      className={cn(rowButtonVariants({ selected }), "min-w-0")}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[28rem]:grid-cols-[auto_minmax(0,1fr)_8.5rem_5.5rem]">
         <span
@@ -217,7 +218,7 @@ export function SubscriptionsListRow({
   const reasonTooltipLabel = resolveReasonTooltipLabel(row, reasonTooltipLabels, fetchErrorLabel);
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center">
       {bulkSelection && selecting ? (
         <label
           htmlFor={checkboxId}
@@ -238,6 +239,7 @@ export function SubscriptionsListRow({
         </label>
       ) : null}
       <RowTooltip label={reasonTooltipLabel}>{rowButton}</RowTooltip>
+      <SubscriptionRowTags row={row} />
     </div>
   );
 }
