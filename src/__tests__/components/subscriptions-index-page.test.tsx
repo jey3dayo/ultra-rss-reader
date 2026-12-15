@@ -921,8 +921,8 @@ describe("SubscriptionsIndexPage", () => {
     });
     expect(keepButton).toBeVisible();
     expect(deleteButton).toBeVisible();
-    expect(keepButton.querySelector("svg")).toHaveClass("size-4");
-    expect(deleteButton.querySelector("svg")).toHaveClass("size-4");
+    expect(keepButton.querySelector("svg")).toHaveClass("size-3.5");
+    expect(deleteButton.querySelector("svg")).toHaveClass("size-3.5");
 
     await user.click(keepButton);
     expect(useUiStore.getState().toastMessage?.message).toMatch(

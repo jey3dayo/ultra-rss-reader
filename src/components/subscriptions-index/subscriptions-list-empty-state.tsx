@@ -45,7 +45,7 @@ export function SubscriptionsListEmptyState({
               type="button"
               variant="outline"
               onClick={() => onSearchQueryChange("")}
-              className="min-h-11 hover:bg-[color:var(--subscriptions-list-row-hover)]"
+              className="hover:bg-[color:var(--subscriptions-list-row-hover)]"
             >
               {searchClearLabel}
             </Button>
@@ -55,7 +55,7 @@ export function SubscriptionsListEmptyState({
               type="button"
               variant="outline"
               onClick={() => showAllAction.onSelect("all")}
-              className="min-h-11 hover:bg-[color:var(--subscriptions-list-row-hover)]"
+              className="hover:bg-[color:var(--subscriptions-list-row-hover)]"
             >
               {emptyShowAllLabel}
             </Button>
@@ -65,7 +65,7 @@ export function SubscriptionsListEmptyState({
               type="button"
               variant="outline"
               onClick={onAddFeed}
-              className="min-h-11 hover:bg-[color:var(--subscriptions-list-row-hover)]"
+              className="hover:bg-[color:var(--subscriptions-list-row-hover)]"
             >
               {addFeedLabel}
             </Button>

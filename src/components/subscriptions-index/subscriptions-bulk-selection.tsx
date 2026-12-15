@@ -131,15 +131,10 @@ export function SubscriptionsBulkActionBar({ bulkSelection }: { bulkSelection: S
               : labels.selectedCount(checkedCount)}
           </p>
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" variant="outline" onClick={endSelection} className="min-h-11">
+            <Button type="button" variant="outline" onClick={endSelection}>
               {labels.end}
             </Button>
-            <DeleteButton
-              type="button"
-              disabled={checkedCount === 0}
-              onClick={bulkSelection.onRequestUnsubscribe}
-              className="min-h-11"
-            >
+            <DeleteButton type="button" disabled={checkedCount === 0} onClick={bulkSelection.onRequestUnsubscribe}>
               {labels.unsubscribeAction}
             </DeleteButton>
           </div>

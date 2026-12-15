@@ -365,7 +365,7 @@ describe("FeedTreeView", () => {
     );
 
     const actionButton = screen.getByRole("button", { name: "Add account" });
-    expect(actionButton).toHaveClass("min-h-11");
+    expect(actionButton).toHaveClass("min-h-8", "touch:min-h-11");
     await user.click(actionButton);
     expect(onAction).toHaveBeenCalledTimes(1);
   });

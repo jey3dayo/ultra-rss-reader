@@ -39,9 +39,10 @@ describe("ConfirmDialogView", () => {
     expect(dialog).toHaveClass("popup-dialog-centered", "motion-popup-dialog");
     expect(overlay).toHaveClass("motion-popup-overlay");
     expect(screen.getByTestId("confirm-dialog-icon")).toHaveClass("bg-surface-1/72");
-    expect(screen.getByRole("button", { name: "Mark all read" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "Mark all read" })).toHaveClass("min-h-8", "touch:min-h-11");
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass(
-      "min-h-11",
+      "min-h-8",
+      "touch:min-h-11",
       "border-border-strong",
       "bg-surface-1",
     );

@@ -14,8 +14,8 @@ describe("DestructiveDialogFooter", () => {
     );
 
     expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("data-delete-button");
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("min-h-8", "touch:min-h-11");
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-8", "touch:min-h-11");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));

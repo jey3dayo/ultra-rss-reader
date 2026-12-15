@@ -24,7 +24,7 @@ export function SubscriptionsSearchConditionView({
         {condition.label}
       </p>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" onClick={condition.onClear} className="min-h-11">
+        <Button type="button" variant="outline" onClick={condition.onClear}>
           {condition.clearLabel}
         </Button>
       </div>

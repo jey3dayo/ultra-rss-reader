@@ -27,9 +27,9 @@ export function FeedTreeEmptyState(props: FeedTreeEmptyStateProps) {
       ) : (
         <ReaderPassiveActionButton
           variant="ghost"
-          size="sm"
+          size="multiline"
           onClick={props.onAction}
-          className="min-h-11 px-3 text-foreground-soft underline decoration-foreground-soft/50 underline-offset-2 hover:bg-transparent hover:text-foreground hover:decoration-foreground/50"
+          className="text-foreground-soft underline decoration-foreground-soft/50 underline-offset-2 hover:bg-transparent hover:text-foreground hover:decoration-foreground/50"
         >
           {text}
         </ReaderPassiveActionButton>

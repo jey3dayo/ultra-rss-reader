@@ -571,7 +571,7 @@ describe("SubscriptionsListPane", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("一致する購読はありません。");
-    expect(screen.getByRole("button", { name: "検索をクリア" })).toHaveClass("min-h-11");
+    expect(screen.getByRole("button", { name: "検索をクリア" })).toHaveClass("h-8", "touch:h-11");
 
     await user.click(screen.getByRole("button", { name: "検索をクリア" }));
 

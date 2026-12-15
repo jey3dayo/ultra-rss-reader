@@ -1,7 +1,7 @@
 import { LoadingActionContent } from "@/components/shared/loading-action-content";
 import { Button } from "@/components/ui/button";
 
-const FORM_ACTION_BUTTON_CLASS_NAME = "min-w-18 px-3 touch:h-11";
+const FORM_ACTION_BUTTON_CLASS_NAME = "min-w-18";
 
 type FormActionButtonsProps = {
   cancelLabel: string;

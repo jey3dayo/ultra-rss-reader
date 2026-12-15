@@ -27,8 +27,6 @@ describe("DestructiveConfirmDialogView", () => {
     expect(screen.getByRole("button", { name: 'Delete "Work". This cannot be undone.' })).toHaveAttribute(
       "data-delete-button",
     );
-    expect(screen.getByRole("button", { name: 'Delete "Work". This cannot be undone.' })).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-11");
 
     await user.click(screen.getByRole("button", { name: 'Delete "Work". This cannot be undone.' }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
