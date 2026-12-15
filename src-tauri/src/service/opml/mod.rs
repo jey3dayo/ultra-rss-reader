@@ -1,4 +1,5 @@
 pub(crate) mod export;
+pub(crate) mod import;
 
 use crate::domain::error::DomainError;
 use crate::infra::feed_discovery::validate_discovery_request_url;
