@@ -1,3 +1,4 @@
+mod feed_tagged;
 mod history;
 mod list;
 mod maintenance;

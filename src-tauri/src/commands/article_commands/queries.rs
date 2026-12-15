@@ -24,7 +24,7 @@ pub(crate) const ARTICLE_SEARCH_QUERY_MAX_CHARS: usize = 128;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum ArticleSearchModeInput {
+pub enum ArticleSearchModeInput {
     All,
     Unread,
     Starred,
@@ -80,35 +80,43 @@ impl ArticleSearchScopeInput {
                 ArticleSearchLocation::Tag(TagId(required_search_scope_id(self.id)?))
             }
         };
-        let retained_ids = self.retained_article_ids.unwrap_or_default();
-        if retained_ids.len() > MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS {
-            return Err(AppError::UserVisible {
-                message: format!(
-                    "Article search may retain at most {MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS} article IDs"
-                ),
-            });
-        }
-        if retained_ids
-            .iter()
-            .any(|article_id| article_id.trim().is_empty())
-        {
-            return Err(AppError::UserVisible {
-                message: "Article search retained article IDs must not be empty".to_string(),
-            });
-        }
-        let retained_article_ids = retained_ids.into_iter().map(ArticleId).collect();
-        let mode = match self.mode {
-            None | Some(ArticleSearchModeInput::All) => ArticleSearchMode::All,
-            Some(ArticleSearchModeInput::Unread) => ArticleSearchMode::Unread,
-            Some(ArticleSearchModeInput::Starred) => ArticleSearchMode::Starred,
-            Some(ArticleSearchModeInput::UnreadStarred) => ArticleSearchMode::UnreadStarred,
-        };
+        let (mode, retained_article_ids) = search_status(self.mode, self.retained_article_ids)?;
         Ok(ArticleSearchScope {
             location,
             mode,
             retained_article_ids,
         })
     }
+}
+
+pub(super) fn search_status(
+    mode: Option<ArticleSearchModeInput>,
+    retained_ids: Option<Vec<String>>,
+) -> Result<(ArticleSearchMode, Vec<ArticleId>), AppError> {
+    let retained_ids = retained_ids.unwrap_or_default();
+    if retained_ids.len() > MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS {
+        return Err(AppError::UserVisible {
+            message: format!(
+                "Article search may retain at most {MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS} article IDs"
+            ),
+        });
+    }
+    if retained_ids
+        .iter()
+        .any(|article_id| article_id.trim().is_empty())
+    {
+        return Err(AppError::UserVisible {
+            message: "Article search retained article IDs must not be empty".to_string(),
+        });
+    }
+    let retained_article_ids = retained_ids.into_iter().map(ArticleId).collect();
+    let mode = match mode {
+        None | Some(ArticleSearchModeInput::All) => ArticleSearchMode::All,
+        Some(ArticleSearchModeInput::Unread) => ArticleSearchMode::Unread,
+        Some(ArticleSearchModeInput::Starred) => ArticleSearchMode::Starred,
+        Some(ArticleSearchModeInput::UnreadStarred) => ArticleSearchMode::UnreadStarred,
+    };
+    Ok((mode, retained_article_ids))
 }
 
 fn required_search_scope_id(id: Option<String>) -> Result<String, AppError> {

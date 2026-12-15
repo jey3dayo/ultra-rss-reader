@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { unwrapStrictObjectSchema } from "@/api/schemas/validation";
 import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import * as s from "@/schemas/validation";
+import { feedTagIdSchema } from "../feed-tag";
 import { readDiagnosticContextArgs } from "./read-diagnostics";
 import {
   articleListModeSchema,
@@ -112,6 +113,39 @@ export const articleSearchScopeSchema = v.variant("kind", [
 
 export type ArticleSearchMode = v.InferOutput<typeof articleSearchModeSchema>;
 export type ArticleSearchScope = v.InferOutput<typeof articleSearchScopeSchema>;
+
+const feedTagScopeFields = {
+  accountId: feedTagIdSchema,
+  tagIds: v.pipe(
+    v.array(v.pipe(feedTagIdSchema, v.maxLength(128))),
+    v.minLength(1),
+    v.maxLength(128),
+    v.transform((ids) => [...new Set(ids)].sort()),
+    v.maxLength(64),
+  ),
+};
+
+const feedTaggedArticleScopeSchema = v.variant("kind", [
+  unwrapStrictObjectSchema(s.strictObject({ kind: v.literal("account"), ...feedTagScopeFields })),
+  unwrapStrictObjectSchema(
+    s.strictObject({ kind: v.literal("folder"), folderId: feedTagIdSchema, ...feedTagScopeFields }),
+  ),
+]);
+
+const feedTaggedPageFields = {
+  scope: feedTaggedArticleScopeSchema,
+  offset: v.optional(paginationOffsetSchema),
+  limit: v.optional(paginationLimitSchema),
+};
+
+export const listFeedTaggedArticlesArgs = s.strictObject({ ...feedTaggedPageFields, mode: articleListModeSchema });
+export const searchFeedTaggedArticlesArgs = s.strictObject({
+  ...feedTaggedPageFields,
+  mode: articleSearchModeSchema,
+  query: nonBlankTrimmedStringSchema,
+  retainedArticleIds: articleSearchScopeFields.retainedArticleIds,
+});
+export const countFeedTaggedUnreadArticlesArgs = s.strictObject({ scope: feedTaggedArticleScopeSchema });
 
 export const searchArticlesArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,

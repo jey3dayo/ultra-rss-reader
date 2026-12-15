@@ -1,4 +1,5 @@
 import type { Result } from "@praha/byethrow";
+import type { InferInput } from "valibot";
 import {
   type AppError,
   type ArticleDto,
@@ -10,9 +11,11 @@ import {
   clearArticleViewHistoryArgs,
   countAccountStarredArticlesArgs,
   countAccountUnreadArticlesArgs,
+  countFeedTaggedUnreadArticlesArgs,
   getArticleArgs,
   listAccountArticlesArgs,
   listArticlesArgs,
+  listFeedTaggedArticlesArgs,
   listFolderArticlesArgs,
   listRecentArticlesArgs,
   listStarredArticlesArgs,
@@ -28,6 +31,7 @@ import {
   oldUnreadArticlesArgs,
   recordArticleViewArgs,
   searchArticlesArgs,
+  searchFeedTaggedArticlesArgs,
   toggleArticleStarArgs,
   unstarAccountArticlesArgs,
 } from "@/api/schemas";
@@ -234,6 +238,25 @@ export const toggleArticleStar = (articleId: string, starred: boolean) =>
     "toggle_article_star",
     { response: NullResponseSchema, args: toggleArticleStarArgs },
     { articleId, starred },
+  );
+
+export type FeedTaggedArticleScope = InferInput<typeof listFeedTaggedArticlesArgs>["scope"];
+
+export const listFeedTaggedArticles = (args: InferInput<typeof listFeedTaggedArticlesArgs>) =>
+  safeInvoke("list_feed_tagged_articles", { response: ArticleDtoListSchema, args: listFeedTaggedArticlesArgs }, args);
+
+export const searchFeedTaggedArticles = (args: InferInput<typeof searchFeedTaggedArticlesArgs>) =>
+  safeInvoke(
+    "search_feed_tagged_articles",
+    { response: ArticleDtoListSchema, args: searchFeedTaggedArticlesArgs },
+    args,
+  );
+
+export const countFeedTaggedUnreadArticles = (args: InferInput<typeof countFeedTaggedUnreadArticlesArgs>) =>
+  safeInvoke(
+    "count_feed_tagged_unread_articles",
+    { response: CountResponseSchema, args: countFeedTaggedUnreadArticlesArgs },
+    args,
   );
 
 export const searchArticles = (

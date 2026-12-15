@@ -334,6 +334,10 @@ function createDefaultHandler(): MockHandler {
           article.id === args.articleId ? { ...article, is_starred: args.starred === true } : article,
         );
         return null;
+      case "count_feed_tagged_unread_articles":
+        return 0;
+      case "list_feed_tagged_articles":
+      case "search_feed_tagged_articles":
       case "search_articles":
         return structuredClone(paginate([], args));
       case "list_mute_keywords":

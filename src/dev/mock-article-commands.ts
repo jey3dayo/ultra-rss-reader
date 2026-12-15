@@ -1,6 +1,7 @@
 import type { ArticleDto, FeedArticleSummaryDto, MuteKeywordDto } from "@/api/tauri-commands";
 import type { ParsedBrowserMockArgs } from "@/dev/mock-command-types";
-import { mockArticles, mockArticleTags, mockFeeds } from "@/dev/mock-data";
+import { mockArticles, mockArticleTags, mockFeeds, mockFolders } from "@/dev/mock-data";
+import { listMockFeedTags } from "@/dev/mock-feed-tag-commands";
 import { cloneMockResponse } from "@/dev/mock-response";
 import {
   applyMuteKeywordFilter,
@@ -82,6 +83,80 @@ export function listMockFeedStarredCounts({ accountId }: ParsedBrowserMockArgs<"
     countsByFeed.set(article.feed_id, (countsByFeed.get(article.feed_id) ?? 0) + 1);
   }
   return Array.from(countsByFeed, ([feed_id, starred_count]) => ({ feed_id, starred_count }));
+}
+
+function feedTaggedArticles(
+  scope: ParsedBrowserMockArgs<"list_feed_tagged_articles">["scope"],
+  mode: ParsedBrowserMockArgs<"search_feed_tagged_articles">["mode"],
+  retainedArticleIds: string[] = [],
+) {
+  const tags = new Map(listMockFeedTags({ accountId: scope.accountId }).map((tag) => [tag.id, tag.feed_ids]));
+  if (
+    scope.kind === "folder" &&
+    !mockFolders.some((f) => f.account_id === scope.accountId && f.id === scope.folderId)
+  ) {
+    throw new Error("Feed tag scope is unavailable");
+  }
+  const tagged = new Set(
+    scope.tagIds.flatMap((tagId) => {
+      const ids = tags.get(tagId);
+      if (!ids) throw new Error("Feed tag scope is unavailable");
+      return ids;
+    }),
+  );
+  const feeds = new Set(
+    mockFeeds
+      .filter(
+        (feed) =>
+          feed.account_id === scope.accountId &&
+          tagged.has(feed.id) &&
+          (scope.kind === "account" || feed.folder_id === scope.folderId),
+      )
+      .map((feed) => feed.id),
+  );
+  const retained = new Set(retainedArticleIds);
+  const unreadOnly = mode === "unread" || mode === "unreadStarred";
+  const starredOnly = mode === "starred" || mode === "unreadStarred";
+  const articles = mockArticles.filter(
+    (article) =>
+      feeds.has(article.feed_id) &&
+      (retained.has(article.id) || ((!unreadOnly || !article.is_read) && (!starredOnly || article.is_starred))),
+  );
+  return applyMuteKeywordFilter(articles).toSorted(
+    (a, b) => b.published_at.localeCompare(a.published_at) || b.id.localeCompare(a.id),
+  );
+}
+
+export function listMockFeedTaggedArticles({
+  scope,
+  mode,
+  offset = 0,
+  limit = 50,
+}: ParsedBrowserMockArgs<"list_feed_tagged_articles">) {
+  return cloneMockResponse(feedTaggedArticles(scope, mode).slice(offset, offset + limit));
+}
+
+export function searchMockFeedTaggedArticles({
+  scope,
+  mode,
+  retainedArticleIds,
+  query,
+  offset = 0,
+  limit = 50,
+}: ParsedBrowserMockArgs<"search_feed_tagged_articles">) {
+  const needle = query.toLowerCase();
+  const matches = feedTaggedArticles(scope, mode, retainedArticleIds).filter((article) =>
+    [article.title, article.content_sanitized || article.summary || ""].some((text) =>
+      text.toLowerCase().includes(needle),
+    ),
+  );
+  return cloneMockResponse(matches.slice(offset, offset + limit));
+}
+
+export function countMockFeedTaggedUnreadArticles({
+  scope,
+}: ParsedBrowserMockArgs<"count_feed_tagged_unread_articles">) {
+  return feedTaggedArticles(scope, "unread").length;
 }
 
 export function listMockFolderArticles({

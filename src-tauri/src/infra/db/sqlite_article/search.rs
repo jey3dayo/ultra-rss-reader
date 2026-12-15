@@ -1,3 +1,5 @@
+mod feed_tagged;
+
 use super::*;
 
 use crate::domain::error::DomainError;
@@ -12,7 +14,8 @@ const SQLITE_MAX_LIKE_PATTERN_BYTES: usize = 50_000;
 const MAX_TRIGRAM_QUERY_TERMS: usize = 128;
 const SMALL_SEARCH_SCOPE_ARTICLE_LIMIT: i64 = 128;
 
-struct SearchSqlScope {
+pub(super) struct SearchSqlScope {
+    feed_tag_ids_json: Option<String>,
     location: ArticleSearchLocation,
     mode: ArticleSearchMode,
     retained_article_ids_json: Option<String>,
@@ -28,10 +31,11 @@ struct SearchRequest<'a> {
 }
 
 impl SearchSqlScope {
-    fn from_scope(scope: Option<&ArticleSearchScope>) -> DomainResult<Option<Self>> {
-        let Some(scope) = scope else {
-            return Ok(None);
-        };
+    pub(super) fn from_scope(scope: Option<&ArticleSearchScope>) -> DomainResult<Option<Self>> {
+        scope.map(Self::new).transpose()
+    }
+
+    fn new(scope: &ArticleSearchScope) -> DomainResult<Self> {
         if scope.retained_article_ids.len() > MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS {
             return Err(DomainError::Validation(format!(
                 "Article search may retain at most {MAX_ARTICLE_SEARCH_RETAINED_ARTICLE_IDS} article IDs"
@@ -51,11 +55,12 @@ impl SearchSqlScope {
                 DomainError::Validation(format!("Article search retained IDs are invalid: {error}"))
             })?)
         };
-        Ok(Some(Self {
+        Ok(Self {
+            feed_tag_ids_json: None,
             location: scope.location.clone(),
             mode: scope.mode,
             retained_article_ids_json,
-        }))
+        })
     }
 }
 
@@ -141,6 +146,17 @@ fn append_search_scope_filters(
     };
     if let Some(filter) = location_filter {
         filters.push(filter);
+    }
+
+    if let Some(ids) = &scope.feed_tag_ids_json {
+        let parameter = append_text_parameter(values, next_parameter, ids);
+        filters.push(format!(
+            "a.account_id = f.account_id AND EXISTS (
+                SELECT 1 FROM feed_tag_links l
+                WHERE l.account_id = f.account_id AND l.feed_id = f.id
+                  AND l.tag_id IN (SELECT value FROM json_each({parameter}))
+            )"
+        ));
     }
 
     let status_filter = match scope.mode {
@@ -301,7 +317,7 @@ impl SqliteArticleRepository<'_> {
         account_id: &AccountId,
         query: &str,
         pagination: &Pagination,
-        scope: Option<&ArticleSearchScope>,
+        scope: Option<SearchSqlScope>,
         select_cols_prefixed: &str,
         map_row: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
     ) -> DomainResult<Vec<T>> {
@@ -309,7 +325,6 @@ impl SqliteArticleRepository<'_> {
             return Ok(Vec::new());
         };
 
-        let scope = SearchSqlScope::from_scope(scope)?;
         let feed_first_fts = self.feed_first_fts_enabled(query, scope.as_ref())?;
         let mute_clause = search_mute_clause();
         let mut fts_parameters = vec![
