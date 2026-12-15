@@ -162,7 +162,7 @@ const readerAlignedGroups = [
 const statusLabels = {
   attention_30d: "Attention",
   stale_90d: "Long-term inactive",
-  quiet_no_unread: "Quiet",
+  quiet_no_unread: "No updates · 0 unread",
   no_articles: "No articles",
 } satisfies SubscriptionsActionableStatusLabels;
 

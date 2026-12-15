@@ -1907,7 +1907,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
     expect(within(banner).getByText("見直し対象外 1件を表示中")).toBeInTheDocument();
 
-    await user.click(within(banner).getByRole("button", { name: "すべて取り消す" }));
+    await user.click(within(banner).getByRole("button", { name: "見直し対象外をすべて取り消す" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Local の見直し対象外（2件）をすべて取り消します/)).toBeInTheDocument();
     expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
@@ -1919,8 +1919,10 @@ describe("SubscriptionsIndexPage", () => {
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
 
-    await user.click(within(banner).getByRole("button", { name: "すべて取り消す" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "すべて取り消す" }));
+    await user.click(within(banner).getByRole("button", { name: "見直し対象外をすべて取り消す" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "見直し対象外をすべて取り消す" }),
+    );
 
     await waitFor(() => {
       expect(keptFeedIds()).toEqual([]);
