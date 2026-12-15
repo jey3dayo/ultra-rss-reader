@@ -10,9 +10,7 @@ pub use import::{__cmd__import_opml, __tauri_command_name_import_opml, import_op
 pub(crate) use export::export_opml_to_file_in_db;
 
 #[cfg(test)]
-pub(crate) use import::{
-    import_opml_in_db, import_opml_inner, FORCE_IMPORT_QUERY_STATISTICS_REFRESH_FAILURE,
-};
+pub(crate) use import::{import_opml_in_db, import_opml_inner};
 
 #[cfg(test)]
 pub(crate) use crate::commands::dto::AppError;
@@ -30,6 +28,8 @@ pub(crate) use crate::service::opml::export::{
     build_export_opml_feeds, ensure_opml_extension, opml_export_temp_path,
     opml_generate_log_error_for_test, validate_opml_export_path,
 };
+#[cfg(test)]
+pub(crate) use crate::service::opml::import::FORCE_IMPORT_QUERY_STATISTICS_REFRESH_FAILURE;
 #[cfg(test)]
 pub(crate) use crate::service::opml::{
     parse_import_opml, OPML_IMPORT_CONTENT_MAX_BYTES, OPML_IMPORT_CONTENT_TOO_LARGE_MESSAGE,
