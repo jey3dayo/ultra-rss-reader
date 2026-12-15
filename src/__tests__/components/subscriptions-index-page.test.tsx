@@ -1902,6 +1902,9 @@ describe("SubscriptionsIndexPage", () => {
     const banner = await screen.findByTestId("subscriptions-kept-banner");
     expect(screen.getByText("「90日以上未更新」に一致する購読はありません")).toBeInTheDocument();
     expect(within(banner).getByText("見直し対象外 1件を非表示")).toBeInTheDocument();
+    expect(
+      within(banner).getByRole("button", { description: "このアカウント全体で見直し対象外：2件" }),
+    ).toBeInTheDocument();
 
     await user.click(within(banner).getByRole("button", { name: "表示する" }));
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
@@ -2171,7 +2174,15 @@ describe("SubscriptionsIndexPage", () => {
     const user = userEvent.setup();
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "フィードを追加" }));
+    const addFeed = await screen.findByRole("button", { name: "フィードを追加" });
+    const search = screen.getByRole("searchbox");
+    addFeed.focus();
+    await user.tab();
+    expect(search).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "まとめて選択" })).toHaveFocus();
+
+    await user.click(addFeed);
 
     expect(useUiStore.getState().isAddFeedDialogOpen).toBe(true);
     const dialog = await screen.findByRole("dialog");

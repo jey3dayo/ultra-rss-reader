@@ -113,7 +113,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
       variant="section"
       tone="default"
       padding="compact"
-      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} mt-3 flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-md border-transparent bg-[var(--workspace-low-wire-action-surface)] px-3.5 pt-3.5 shadow-none backdrop-blur-sm sm:px-4`}
+      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} mt-3 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border-transparent bg-[var(--workspace-low-wire-action-surface)] px-3.5 pt-3.5 shadow-none backdrop-blur-sm sm:px-4`}
     >
       {decision?.kind === "unkeep" ? (
         <KeptStatusRow key="kept-status" chipLabel={decision.keptChipLabel} effectLabel={decision.keptEffectLabel} />
@@ -123,6 +123,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
           key="decision"
           ref={decisionRef}
           intent={presentation.intent}
+          size="multiline"
           aria-label={decision.label}
           onClick={handleDecisionClick}
         >
@@ -130,26 +131,30 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
           {decision.label}
         </DecisionButton>
       ) : null}
-      <WorkspaceManagementActionButton
-        key="edit"
-        ref={editRef}
-        intent="edit"
-        label={actionRail.editLabel}
-        onClick={actionRail.onEdit}
-      >
-        <Pencil className="size-3.5" />
-        {actionRail.editLabel}
-      </WorkspaceManagementActionButton>
-      <WorkspaceManagementActionButton
-        key="delete"
-        ref={deleteRef}
-        intent="delete"
-        label={actionRail.deleteLabel}
-        onClick={actionRail.onDelete}
-      >
-        <Trash2 className="size-3.5" />
-        {actionRail.deleteLabel}
-      </WorkspaceManagementActionButton>
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+        <WorkspaceManagementActionButton
+          key="edit"
+          ref={editRef}
+          intent="edit"
+          label={actionRail.editLabel}
+          onClick={actionRail.onEdit}
+        >
+          <Pencil className="size-3.5" />
+          {actionRail.editLabel}
+        </WorkspaceManagementActionButton>
+        <div className="shrink-0 border-l border-border/60 pl-2">
+          <WorkspaceManagementActionButton
+            key="delete"
+            ref={deleteRef}
+            intent="delete"
+            label={actionRail.deleteLabel}
+            onClick={actionRail.onDelete}
+          >
+            <Trash2 className="size-3.5" />
+            {actionRail.deleteLabel}
+          </WorkspaceManagementActionButton>
+        </div>
+      </div>
     </SurfaceCard>
   );
 }

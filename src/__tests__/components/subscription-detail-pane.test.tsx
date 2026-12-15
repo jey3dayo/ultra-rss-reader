@@ -445,10 +445,9 @@ describe("SubscriptionDetailPane", () => {
     );
   });
 
-  function expectRightAlignedRowWithDeleteLast(rail: HTMLElement, decisionLabel: string) {
+  function expectDecisionBeforeManagementActions(rail: HTMLElement, decisionLabel: string) {
     const buttons = within(rail).getAllByRole("button");
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([decisionLabel, "Edit", "Remove"]);
-    expect(rail).toHaveClass("flex", "flex-wrap", "justify-end");
     expect(buttons[0]).not.toHaveClass("w-full");
   }
 
@@ -474,7 +473,7 @@ describe("SubscriptionDetailPane", () => {
     const rail = screen.getByTestId("subscriptions-detail-action-rail");
     const editButton = screen.getByRole("button", { name: "Edit" });
     expect(screen.queryByTestId("subscriptions-detail-kept-status")).not.toBeInTheDocument();
-    expectRightAlignedRowWithDeleteLast(rail, "Exclude from review");
+    expectDecisionBeforeManagementActions(rail, "Exclude from review");
 
     fireEvent.click(screen.getByRole("button", { name: "Exclude from review" }));
     expect(keepRail.decision.onClick).toHaveBeenCalledOnce();
@@ -484,7 +483,7 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByTestId("subscriptions-detail-action-rail")).toBe(rail);
     expect(screen.getByRole("button", { name: "Edit" })).toBe(editButton);
     expect(screen.getByTestId("subscriptions-detail-kept-status")).toBeInTheDocument();
-    expectRightAlignedRowWithDeleteLast(rail, "Remove review exclusion");
+    expectDecisionBeforeManagementActions(rail, "Remove review exclusion");
   });
 
   it("reaches edit and delete without a decision and keeps delete last", () => {

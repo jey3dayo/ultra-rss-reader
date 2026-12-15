@@ -371,8 +371,8 @@ describe("i18next locale contract", () => {
     const pluralCountCases = [
       {
         key: "subscriptions:kept_banner_summary",
-        en: { one: "1 excluded from review", other: "2 excluded from review" },
-        ja: { one: "見直し対象外 1件", other: "見直し対象外 2件" },
+        en: { one: "1 feed excluded across this account", other: "2 feeds excluded across this account" },
+        ja: { one: "このアカウント全体で見直し対象外：1件", other: "このアカウント全体で見直し対象外：2件" },
       },
     ] as const;
 
