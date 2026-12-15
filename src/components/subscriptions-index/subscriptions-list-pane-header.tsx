@@ -1,10 +1,7 @@
 import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
-import { Button, fieldControlSizeVariants, Input } from "@/design-system";
-
-const LIST_HEADER_CONTROL_CLASS_NAME = fieldControlSizeVariants({ size: "wide" });
-
+import { Button, Input } from "@/design-system";
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
@@ -52,10 +49,10 @@ function BulkSelectionToggle({
     <Button
       ref={bulkSelection.toggleButtonRef}
       type="button"
-      variant="outline"
+      variant="ghost"
       disabled={disabled}
       onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
-      size="lg"
+      size="multiline"
     >
       <span className="grid justify-items-center">
         <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
@@ -87,13 +84,13 @@ export function SubscriptionsListPaneHeader({
 }: SubscriptionsListPaneHeaderProps) {
   const addFeedButton =
     addFeedLabel && onAddFeed ? (
-      <Button type="button" variant="default" onClick={onAddFeed} size="lg">
+      <Button type="button" variant="default" size="multiline" className="ml-auto" onClick={onAddFeed}>
         <Plus aria-hidden="true" className="size-4" />
         {addFeedLabel}
       </Button>
     ) : null;
   const searchField = (
-    <div className="relative w-full min-w-0 sm:max-w-[20rem]">
+    <div className="relative min-w-[min(100%,8rem)] flex-1 sm:max-w-[20rem]">
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-soft"
@@ -104,48 +101,35 @@ export function SubscriptionsListPaneHeader({
         aria-label={searchLabel}
         placeholder={searchPlaceholder}
         onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
-        className={`${LIST_HEADER_CONTROL_CLASS_NAME} rounded-md border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-[0.88rem] shadow-none`}
+        className="rounded-md border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] pl-10 pr-3 text-[0.88rem] shadow-none"
       />
     </div>
   );
 
   return (
     <div className="mb-4 flex flex-col gap-3 border-b border-border/55 pb-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2
           ref={headingRef}
           tabIndex={-1}
           id={headingId}
-          className="min-w-[4rem] truncate font-sans text-[1.08rem] font-semibold tracking-[-0.025em] text-foreground"
+          className="min-w-0 break-words font-sans text-[1.08rem] font-semibold tracking-[-0.025em] text-foreground"
         >
           {heading}
         </h2>
+        {addFeedButton}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {searchField}
         {bulkSelection ? (
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
-            {searchField}
+          <div className="ml-auto max-w-full">
             <BulkSelectionToggle bulkSelection={bulkSelection} disabled={bulkToggleDisabled} />
-            {addFeedButton}
           </div>
-        ) : addFeedButton ? (
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
-            {searchField}
-            {addFeedButton}
-          </div>
-        ) : (
-          searchField
-        )}
+        ) : null}
       </div>
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
-      {filterBar ? (
-        <SubscriptionsFilterBar
-          {...filterBar}
-          trailing={keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : undefined}
-        />
-      ) : keptBanner ? (
-        <div className="flex flex-wrap justify-end">
-          <SubscriptionsKeptBannerView banner={keptBanner} />
-        </div>
-      ) : null}
+      {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
+      {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}
     </div>
   );
 }

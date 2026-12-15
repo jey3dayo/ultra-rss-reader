@@ -28,6 +28,7 @@ export function useSubscriptionsKeptBanner({
 
   const common = {
     resetLabel: t("kept_banner_reset"),
+    resetScopeLabel: t("kept_banner_summary", { count: existingKeptCount }),
     onReset: () => onRequestReset(existingKeptCount),
   };
   switch (resolveSubscriptionKeptBannerMode({ activeSummaryFilter, showKept, hiddenKeptCount })) {
@@ -44,6 +45,6 @@ export function useSubscriptionsKeptBanner({
         toggle: { label: t("kept_banner_hide"), onClick: onToggleShowKept },
       };
     case "summary":
-      return { ...common, message: t("kept_banner_summary", { count: existingKeptCount }), toggle: null };
+      return { ...common, message: null, toggle: null };
   }
 }
