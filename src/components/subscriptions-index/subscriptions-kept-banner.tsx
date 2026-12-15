@@ -27,7 +27,7 @@ export function SubscriptionsKeptBannerView({ banner }: { banner: SubscriptionsK
           </Button>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/55 pt-1">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/55 pt-1">
         <p id={resetScopeId} role={banner.toggle ? undefined : "status"} className="min-w-0 text-foreground-soft">
           {banner.resetScopeLabel}
         </p>
