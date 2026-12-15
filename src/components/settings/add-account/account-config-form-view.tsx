@@ -4,13 +4,11 @@ import { CloudflareAccessControl } from "@/components/settings/shared/cloudflare
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_CONTROL_SURFACE_CLASS, SETTINGS_DIVIDER_CLASS } from "@/components/settings/shared/settings-surface";
-import { FormActionButtons, LabeledInputRow, SurfaceCard } from "@/design-system";
-import type { AddAccountCredentialsSection, AddAccountInputControl } from "./form-view";
+import { SETTINGS_DIVIDER_CLASS } from "@/components/settings/shared/settings-surface";
+import { FormActionButtons, SurfaceCard } from "@/design-system";
+import type { AddAccountCredentialsSection } from "./form-view";
+import { ADD_ACCOUNT_LABEL_COLUMN_CLASS, type AddAccountInputControl, AddAccountInputRow } from "./input-row";
 import type { ServicePresentation } from "./services";
-
-const LABEL_COLUMN_CLASS_NAME = "sm:w-40 sm:shrink-0";
-const INPUT_CLASS_NAME = SETTINGS_CONTROL_SURFACE_CLASS;
 
 type AccountConfigFormViewProps = {
   title: string;
@@ -30,24 +28,6 @@ type AccountConfigFormViewProps = {
   onCancel: () => void;
   onSubmit: () => void;
 };
-
-function AccountConfigInputRow({ control }: { control: AddAccountInputControl }) {
-  return (
-    <LabeledInputRow
-      label={control.label}
-      name={control.name}
-      type={control.type}
-      autoComplete={control.autoComplete}
-      value={control.value}
-      onChange={control.onChange}
-      placeholder={control.placeholder}
-      labelClassName={LABEL_COLUMN_CLASS_NAME}
-      inputClassName={INPUT_CLASS_NAME}
-      disabled={control.disabled}
-      errorText={control.errorText}
-    />
-  );
-}
 
 export function AccountConfigFormView({
   title,
@@ -115,14 +95,14 @@ export function AccountConfigFormView({
         className="space-y-4"
       >
         <SettingsSection heading={accountHeading}>
-          <AccountConfigInputRow control={accountName} />
+          <AddAccountInputRow control={accountName} />
         </SettingsSection>
 
         {credentialsSection && (
           <SettingsSection heading={credentialsSection.heading}>
-            {credentialsSection.serverUrl && <AccountConfigInputRow control={credentialsSection.serverUrl} />}
-            <AccountConfigInputRow control={credentialsSection.credential} />
-            <AccountConfigInputRow control={credentialsSection.password} />
+            {credentialsSection.serverUrl && <AddAccountInputRow control={credentialsSection.serverUrl} />}
+            <AddAccountInputRow control={credentialsSection.credential} />
+            <AddAccountInputRow control={credentialsSection.password} />
             {credentialsSection.cloudflareAccess && (
               <>
                 <CloudflareAccessControl
@@ -132,12 +112,12 @@ export function AccountConfigFormView({
                   checked={credentialsSection.cloudflareAccess.enabled}
                   onChange={credentialsSection.cloudflareAccess.onChange}
                   disabled={credentialsSection.cloudflareAccess.disabled}
-                  labelClassName={LABEL_COLUMN_CLASS_NAME}
+                  labelClassName={ADD_ACCOUNT_LABEL_COLUMN_CLASS}
                 />
                 {credentialsSection.cloudflareAccess.enabled && (
                   <>
-                    <AccountConfigInputRow control={credentialsSection.cloudflareAccess.clientId} />
-                    <AccountConfigInputRow control={credentialsSection.cloudflareAccess.clientSecret} />
+                    <AddAccountInputRow control={credentialsSection.cloudflareAccess.clientId} />
+                    <AddAccountInputRow control={credentialsSection.cloudflareAccess.clientSecret} />
                   </>
                 )}
               </>
