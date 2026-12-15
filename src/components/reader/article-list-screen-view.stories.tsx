@@ -18,7 +18,7 @@ function DarkStoryCanvas({ children }: { children: ReactNode }) {
   return children;
 }
 
-const darkCanvasParameters = { docs: { story: { inline: false } } };
+const darkCanvasParameters = { docs: { story: { inline: false, height: "calc(480px + 2rem)" } } };
 
 function withDarkCanvas(Story: () => ReactNode) {
   return (
