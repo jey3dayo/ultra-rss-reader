@@ -8,6 +8,8 @@ import {
   type RuntimeActionErrorCategory,
   toRuntimeActionError,
   UNSUPPORTED_HTTP_URL_MESSAGE,
+  type ValidationKind,
+  validationKind,
 } from "@/lib/ui-errors";
 import { hasTauriRuntime } from "@/lib/window/window-chrome";
 
@@ -15,6 +17,7 @@ export type ClipboardErrorCategory = RuntimeActionErrorCategory;
 
 export type ClipboardCopyError = AppError & {
   category: ClipboardErrorCategory;
+  [validationKind]?: ValidationKind;
 };
 
 export const CLIPBOARD_TEXT_MAX_CHARS = SHARE_COMMAND_TEXT_MAX_CHARS;
@@ -38,13 +41,13 @@ export function resolveClipboardErrorCategory(error: unknown): ClipboardErrorCat
 }
 
 function invalidClipboardTextError(
-  message = INVALID_CLIPBOARD_TEXT_MESSAGE,
-  category: ClipboardErrorCategory = "invalid_text",
+  kind: "invalid_clipboard_text" | "unsupported_http_url" = "invalid_clipboard_text",
 ): ClipboardCopyError {
   return {
     type: "UserVisible",
-    message,
-    category,
+    message: kind === "invalid_clipboard_text" ? INVALID_CLIPBOARD_TEXT_MESSAGE : UNSUPPORTED_HTTP_URL_MESSAGE,
+    category: kind === "invalid_clipboard_text" ? "invalid_text" : "invalid_url",
+    [validationKind]: kind,
   };
 }
 
@@ -58,7 +61,7 @@ function validateClipboardText(value: string, category: ClipboardTextCategory): 
   }
 
   if (category === "article_link" && !normalizeHttpCommandUrl(value)) {
-    return invalidClipboardTextError(UNSUPPORTED_HTTP_URL_MESSAGE, "invalid_url");
+    return invalidClipboardTextError("unsupported_http_url");
   }
 
   return null;
