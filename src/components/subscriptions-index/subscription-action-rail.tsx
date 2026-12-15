@@ -126,7 +126,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
           aria-label={decision.label}
           onClick={handleDecisionClick}
         >
-          <presentation.Icon className="size-4" />
+          <presentation.Icon className="size-3.5" />
           {decision.label}
         </DecisionButton>
       ) : null}
@@ -137,7 +137,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
         label={actionRail.editLabel}
         onClick={actionRail.onEdit}
       >
-        <Pencil className="size-4" />
+        <Pencil className="size-3.5" />
         {actionRail.editLabel}
       </WorkspaceManagementActionButton>
       <WorkspaceManagementActionButton
@@ -147,7 +147,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
         label={actionRail.deleteLabel}
         onClick={actionRail.onDelete}
       >
-        <Trash2 className="size-4" />
+        <Trash2 className="size-3.5" />
         {actionRail.deleteLabel}
       </WorkspaceManagementActionButton>
     </SurfaceCard>

@@ -28,16 +28,10 @@ export function SubscriptionsBulkRunStatusView({ status }: { status: Subscriptio
       </p>
       {status.waitingForSync ? <p className="text-xs text-foreground-soft">{labels.waiting}</p> : null}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <Button type="button" variant="outline" className="min-h-11" onClick={status.onShowDetails}>
+        <Button type="button" variant="outline" onClick={status.onShowDetails}>
           {labels.showDetails}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={status.stopRequested}
-          onClick={status.onStop}
-        >
+        <Button type="button" variant="outline" disabled={status.stopRequested} onClick={status.onStop}>
           {status.stopRequested ? labels.stopping : labels.stop}
         </Button>
       </div>

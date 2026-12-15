@@ -21,7 +21,6 @@ describe("DecisionButton", () => {
       "touch:h-11",
       "text-sm",
       "px-3",
-      "sm:px-3.5",
     );
     expect(screen.getByRole("button", { name: "Delete" })).toHaveClass(
       "border-state-danger-border",
@@ -31,7 +30,6 @@ describe("DecisionButton", () => {
       "touch:h-11",
       "text-sm",
       "px-3",
-      "sm:px-3.5",
     );
   });
 

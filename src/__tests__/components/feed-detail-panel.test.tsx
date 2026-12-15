@@ -221,7 +221,7 @@ describe("FeedDetailPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "後で確認" })).toHaveClass("min-h-11", "px-4");
+    expect(screen.getByRole("button", { name: "後で確認" })).toHaveClass("min-h-8", "touch:min-h-11");
   });
 
   it("can omit the default metrics top divider inside passive reader summaries", () => {

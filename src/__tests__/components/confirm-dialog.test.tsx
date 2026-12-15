@@ -18,8 +18,6 @@ describe("AppConfirmDialog", () => {
     expect(screen.getByRole("heading", { name: "Delete" })).toBeVisible();
     expect(screen.getByText("Delete this feed?")).toBeVisible();
     expect(screen.getByRole("dialog", { name: "Delete" })).toHaveAccessibleDescription("Delete this feed?");
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-11");
   });
 
   it("falls back to the localized confirm title when no action label is provided", () => {

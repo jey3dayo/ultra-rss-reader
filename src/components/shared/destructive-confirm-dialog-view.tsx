@@ -129,7 +129,7 @@ export function DestructiveConfirmDialogView({
               onClick={onRetry}
               disabled={retryPending}
               aria-busy={retryPending}
-              className="min-h-11"
+              size="multiline"
             >
               {retryLabel}
             </Button>

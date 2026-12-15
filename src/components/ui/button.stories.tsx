@@ -13,7 +13,7 @@ const meta = {
     },
     size: {
       control: "select",
-      options: ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"],
+      options: ["default", "xs", "sm", "lg", "multiline", "icon", "icon-xs", "icon-sm", "icon-lg"],
     },
   },
 } satisfies Meta<typeof Button>;
@@ -84,6 +84,9 @@ export const AllSizes: Story = {
       <Button size="sm">Small</Button>
       <Button size="default">Default</Button>
       <Button size="lg">Large</Button>
+      <Button size="multiline" className="max-w-32">
+        Long confirmation label
+      </Button>
     </div>
   ),
 };

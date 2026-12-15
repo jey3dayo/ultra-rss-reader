@@ -76,21 +76,10 @@ export function SettingsUnsavedChangesDialog({
             <DialogDescription className="leading-relaxed">{message}</DialogDescription>
           </DialogHeader>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={onCancel}
-              disabled={saving}
-              className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]"
-            >
+            <Button variant="outline" onClick={onCancel} disabled={saving} size="multiline">
               <span className="min-w-0">{cancelLabel}</span>
             </Button>
-            <Button
-              ref={discardButtonRef}
-              variant="outline"
-              onClick={onDiscard}
-              disabled={saving}
-              className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]"
-            >
+            <Button ref={discardButtonRef} variant="outline" onClick={onDiscard} disabled={saving} size="multiline">
               <span className="min-w-0">{discardLabel}</span>
             </Button>
             {canSave ? (
@@ -99,7 +88,7 @@ export function SettingsUnsavedChangesDialog({
                 onClick={onSave}
                 disabled={saving}
                 aria-busy={saving || undefined}
-                className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]"
+                size="multiline"
               >
                 <LoadingActionContent loading={saving} loadingLabel={savingLabel}>
                   {saveLabel}

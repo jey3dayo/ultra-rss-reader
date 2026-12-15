@@ -29,8 +29,8 @@ export function DestructiveDialogFooter({
   const actionDisabled = pending || confirmDisabled;
 
   return (
-    <DialogFooter>
-      <Button variant="outline" onClick={onCancel} disabled={pending} className="min-h-11">
+    <DialogFooter className="sm:flex-wrap">
+      <Button variant="outline" onClick={onCancel} disabled={pending} size="multiline">
         {cancelLabel}
       </Button>
       <DeleteButton
@@ -40,7 +40,7 @@ export function DestructiveDialogFooter({
         aria-label={confirmAccessibleLabel}
         aria-describedby={confirmDescriptionId}
         aria-busy={pending}
-        className="min-h-11"
+        size="multiline"
       >
         {confirmLabel}
       </DeleteButton>

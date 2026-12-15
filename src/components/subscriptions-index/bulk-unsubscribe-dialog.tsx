@@ -158,7 +158,7 @@ function ResultNotice({ outcome, succeededCount, failedRows, skippedCount }: Res
 
 type BulkRun = ReturnType<typeof useBulkUnsubscribeFeeds>;
 
-const ACTION_ROW_CLASS_NAME = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
+const ACTION_ROW_CLASS_NAME = "flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end";
 
 type ConfirmActionsProps = {
   open: boolean;
@@ -182,13 +182,14 @@ function ConfirmActions({ open, run, targets, feedCount, confirmButtonRef, onClo
   return (
     <>
       <div className={ACTION_ROW_CLASS_NAME}>
-        <Button variant="outline" className="min-h-11" onClick={() => onClose({ allSucceeded: false })}>
+        <Button variant="outline" size="multiline" onClick={() => onClose({ allSucceeded: false })}>
           {tc("cancel")}
         </Button>
         <DeleteButton
           ref={confirmButtonRef}
           showIcon={false}
-          className={`${MOTION_HOLD_CONFIRM_CLASS_NAME} min-h-11 touch-none select-none`}
+          size="multiline"
+          className={`${MOTION_HOLD_CONFIRM_CLASS_NAME} touch-none select-none`}
           aria-label={t("bulk_dialog_confirm_aria", { count: feedCount })}
           aria-describedby={holdHintId}
           onClick={handleClick}
@@ -216,10 +217,10 @@ function RunningActions({ run, onClose }: { run: BulkRun; onClose: BulkUnsubscri
 
   return (
     <div className={ACTION_ROW_CLASS_NAME}>
-      <Button variant="outline" className="min-h-11" autoFocus onClick={() => onClose({ allSucceeded: false })}>
+      <Button variant="outline" size="multiline" autoFocus onClick={() => onClose({ allSucceeded: false })}>
         {tc("close")}
       </Button>
-      <Button variant="outline" className="min-h-11" disabled={run.stopRequested} onClick={run.stop}>
+      <Button variant="outline" size="multiline" disabled={run.stopRequested} onClick={run.stop}>
         {run.stopRequested ? t("bulk_dialog_stopping") : t("bulk_dialog_stop")}
       </Button>
     </div>
@@ -235,14 +236,14 @@ function ResultActions({ run, onClose }: { run: BulkRun; onClose: BulkUnsubscrib
     <div className={ACTION_ROW_CLASS_NAME}>
       <Button
         variant="outline"
-        className="min-h-11"
+        size="multiline"
         autoFocus
         onClick={() => onClose({ allSucceeded: run.outcome === "completed" })}
       >
         {tc("close")}
       </Button>
       {canRetry ? (
-        <Button variant="outline" className="min-h-11" onClick={run.retry}>
+        <Button variant="outline" size="multiline" onClick={run.retry}>
           {t("bulk_dialog_retry", { count: run.retryCount })}
         </Button>
       ) : null}

@@ -16,13 +16,6 @@ describe("DeleteTagDialogView", () => {
     expect(screen.getByText(/Work/)).toBeInTheDocument();
     expect(screen.getByText(/This cannot be undone/)).toBeInTheDocument();
     expect(screen.getByText(/Work/).closest("p")).toHaveClass("text-foreground-soft");
-    expect(
-      screen.getByRole("button", {
-        name: 'Delete "Work". This cannot be undone.',
-      }),
-    ).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-11");
-
     await user.click(
       screen.getByRole("button", {
         name: 'Delete "Work". This cannot be undone.',

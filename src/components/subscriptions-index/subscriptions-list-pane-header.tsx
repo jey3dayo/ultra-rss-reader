@@ -55,7 +55,7 @@ function BulkSelectionToggle({
       variant="outline"
       disabled={disabled}
       onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
-      className={`${LIST_HEADER_CONTROL_CLASS_NAME} shrink-0`}
+      size="lg"
     >
       <span className="grid justify-items-center">
         <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
@@ -87,12 +87,7 @@ export function SubscriptionsListPaneHeader({
 }: SubscriptionsListPaneHeaderProps) {
   const addFeedButton =
     addFeedLabel && onAddFeed ? (
-      <Button
-        type="button"
-        variant="default"
-        onClick={onAddFeed}
-        className={`${LIST_HEADER_CONTROL_CLASS_NAME} shrink-0`}
-      >
+      <Button type="button" variant="default" onClick={onAddFeed} size="lg">
         <Plus aria-hidden="true" className="size-4" />
         {addFeedLabel}
       </Button>

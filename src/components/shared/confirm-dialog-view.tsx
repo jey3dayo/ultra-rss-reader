@@ -143,12 +143,7 @@ export function ConfirmDialogView({
             </SurfaceCard>
           ) : null}
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={onCancel}
-              disabled={cancelDisabled}
-              className="h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]"
-            >
+            <Button variant="outline" onClick={onCancel} disabled={cancelDisabled} size="multiline">
               <span className="min-w-0">{cancelLabel}</span>
             </Button>
             <Button
@@ -160,8 +155,8 @@ export function ConfirmDialogView({
               aria-describedby={showHoldHint ? holdHintId : undefined}
               aria-busy={confirmDisabled || undefined}
               variant={tone.actionButtonVariant}
+              size="multiline"
               className={cn(
-                "h-auto min-h-11 min-w-0 max-w-full shrink whitespace-normal py-2 [overflow-wrap:anywhere]",
                 // A 2s press must not start a text selection or a touch scroll.
                 holdEnabled && `${MOTION_HOLD_CONFIRM_CLASS_NAME} touch-none select-none`,
                 tone.actionButtonClassName,

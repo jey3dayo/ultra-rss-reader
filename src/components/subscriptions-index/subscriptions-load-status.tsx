@@ -43,7 +43,6 @@ export function SubscriptionsLoadFailureBanner({
         disabled={failure.retrying}
         aria-busy={failure.retrying}
         onClick={failure.onRetry}
-        className="min-h-11 shrink-0"
       >
         {failure.retryLabel}
       </Button>

@@ -52,12 +52,11 @@ export function ArticleListHeaderActions({
             <AppTooltip label={sidebarButtonLabel}>
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={onToggleSidebar}
                 aria-label={sidebarButtonLabel}
                 aria-pressed={isSidebarVisible}
                 className={cn(
-                  "-ml-1.5 h-8 gap-2 px-3 text-sm font-medium text-foreground-soft transition-colors duration-200 hover:text-foreground motion-reduce:transition-none touch:h-11",
+                  "-ml-1.5 gap-2 text-foreground-soft transition-colors duration-200 hover:text-foreground motion-reduce:transition-none",
                   isSidebarVisible && "bg-transparent text-foreground",
                 )}
               >

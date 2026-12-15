@@ -20,15 +20,18 @@ const RAIL_ACTION_BUTTON_VARIANTS = {
   primary: "default",
 } as const satisfies Record<RailActionRole, string>;
 
-const railActionVariants = cva("min-h-8 whitespace-nowrap", {
-  variants: {
-    role: {
-      link: ["px-1.5", TOAST_LINK_ACTION_CLASS_NAME],
-      secondary: "rounded-md px-2.5 text-xs font-medium",
-      primary: ["rounded-md px-2.5 text-xs font-medium", TOAST_PRIMARY_ACTION_CLASS_NAME],
+const railActionVariants = cva(
+  "relative min-h-8 whitespace-nowrap touch:h-8 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
+  {
+    variants: {
+      role: {
+        link: ["px-1.5", TOAST_LINK_ACTION_CLASS_NAME],
+        secondary: "rounded-md px-2.5 text-xs font-medium",
+        primary: ["rounded-md px-2.5 text-xs font-medium", TOAST_PRIMARY_ACTION_CLASS_NAME],
+      },
     },
   },
-});
+);
 
 function resolveRailActionRole(isDecision: boolean, isLast: boolean): RailActionRole {
   if (!isDecision) return "link";

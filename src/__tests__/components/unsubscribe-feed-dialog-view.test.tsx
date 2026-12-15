@@ -30,13 +30,6 @@ describe("UnsubscribeFeedDialogView", () => {
     expect(screen.getByRole("heading", { name: "Unsubscribe" })).toBeInTheDocument();
     expect(screen.getByText(/Tech Blog/)).toBeInTheDocument();
     expect(screen.getByText(/Tech Blog/).closest("p")).toHaveClass("text-foreground-soft");
-    expect(
-      screen.getByRole("button", {
-        name: 'Unsubscribe from "Tech Blog". This cannot be undone.',
-      }),
-    ).toHaveClass("min-h-11");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveClass("min-h-11");
-
     await user.click(
       screen.getByRole("button", {
         name: 'Unsubscribe from "Tech Blog". This cannot be undone.',

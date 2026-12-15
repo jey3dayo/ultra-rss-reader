@@ -41,12 +41,8 @@ export function WorkspaceHeaderActionButton({
   return (
     <Button
       variant="ghost"
-      size={presentation === "icon" ? "icon-sm" : "sm"}
-      className={cn(
-        workspaceHeaderActionClassName,
-        presentation === "icon" ? "size-9 justify-center px-0" : "h-9 px-3",
-        className,
-      )}
+      size={presentation === "icon" ? "icon-lg" : "lg"}
+      className={cn(workspaceHeaderActionClassName, presentation === "icon" ? "px-0" : "px-3", className)}
       style={style}
       {...props}
     />

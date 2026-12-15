@@ -213,10 +213,10 @@ function FeedDetailHeader({
               <Button
                 aria-label={primaryAction.ariaLabel ?? primaryAction.label}
                 variant="ghost"
-                size="icon-xs"
+                size="icon"
                 data-testid="feed-detail-primary-action"
                 className={cn(
-                  "size-8 shrink-0 border-transparent bg-transparent p-0 text-foreground-soft shadow-none hover:bg-transparent hover:text-foreground",
+                  "shrink-0 border-transparent bg-transparent p-0 text-foreground-soft shadow-none hover:bg-transparent hover:text-foreground",
                   isLowWire && "hover:text-foreground",
                 )}
                 title={primaryAction.label}
@@ -409,7 +409,7 @@ function FeedDetailActionBar({
         isLowWire ? "bg-[var(--workspace-low-wire-action-surface)]" : "border-t border-border/55",
       )}
     >
-      <Button variant="ghost" size="sm" className="min-h-11 px-4" onClick={secondaryAction.onClick}>
+      <Button variant="ghost" size="multiline" onClick={secondaryAction.onClick}>
         {secondaryAction.label}
       </Button>
     </div>

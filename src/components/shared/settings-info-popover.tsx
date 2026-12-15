@@ -29,12 +29,12 @@ export function SettingsInfoPopover({ title, content, ariaLabel }: SettingsInfoP
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            className="size-7 rounded-md text-foreground-soft hover:bg-transparent hover:text-foreground aria-expanded:bg-surface-2 aria-expanded:hover:bg-surface-2"
+            size="icon-sm"
+            className="text-foreground-soft hover:bg-transparent hover:text-foreground aria-expanded:bg-surface-2 aria-expanded:hover:bg-surface-2"
           />
         }
       >
-        <Info aria-hidden="true" />
+        <Info aria-hidden="true" className="size-4" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner
