@@ -5,12 +5,12 @@ import {
   applyFeedTreePointerDropOutcome,
   resolveFeedTreePointerDropOutcome,
 } from "@/lib/sidebar/feed-tree-drag-outcome";
-import {
-  getFeedTreePointerDragSessionForPointer,
-  shouldStartFeedTreePointerDrag,
-  updateFeedTreePointerDragSessionPosition,
-} from "@/lib/sidebar/feed-tree-drag-session";
 import { getFeedDropTargetAtPoint, isSameFeedDropTarget } from "@/lib/sidebar/feed-tree-drop-target";
+import {
+  getTreeDragSessionForPointer,
+  shouldStartTreePointerDrag,
+  updateTreePointerDragSessionPosition,
+} from "@/lib/sidebar/tree-pointer-drag-session";
 import { bindWindowEvents, createKeyboardEventListener, createPointerEventListener } from "@/lib/window/window-events";
 import type { ActiveDropTarget } from "../../feed-tree.types";
 import { applyFeedTreeHoverTarget } from "../../feed-tree-hover-target";
@@ -78,12 +78,12 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      const session = getFeedTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
 
-      updateFeedTreePointerDragSessionPosition(session, event.clientX, event.clientY);
+      updateTreePointerDragSessionPosition(session, event.clientX, event.clientY);
       const {
         setPointerDragPreview,
         setPointerHoverTarget,
@@ -92,7 +92,7 @@ export function useFeedTreePointerDragEvents({
         onDragEnterUnfoldered,
       } = latestParamsRef.current;
 
-      if (!session.isDragging && shouldStartFeedTreePointerDrag(session, event.clientX, event.clientY)) {
+      if (!session.isDragging && shouldStartTreePointerDrag(session, event.clientX, event.clientY)) {
         session.isDragging = true;
         onDragStartFeed?.(session.feed);
         setPointerDragPreview({
@@ -125,7 +125,7 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerUp = (event: PointerEvent) => {
-      const session = getFeedTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -133,7 +133,7 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
-      const session = getFeedTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
