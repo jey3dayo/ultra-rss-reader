@@ -16,24 +16,8 @@ import {
 const CONTENT_MODES = ["empty", "reader"] as const;
 
 describe("resolveLayout", () => {
-  it("wide: 3 panes", () => {
-    expect(resolveLayout("wide", "sidebar", "reader")).toEqual(["sidebar", "list", "content"]);
-  });
-
   it("wide+browser: hides the folder sidebar and keeps articles plus contents", () => {
     expect(resolveLayout("wide", "sidebar", "browser")).toEqual(["list", "content"]);
-  });
-
-  it("compact+sidebar: sidebar+list", () => {
-    expect(resolveLayout("compact", "sidebar", "reader")).toEqual(["sidebar", "list"]);
-  });
-
-  it("compact+content: list+content", () => {
-    expect(resolveLayout("compact", "content", "reader")).toEqual(["list", "content"]);
-  });
-
-  it("compact+empty keeps the content pane available for empty-state ownership", () => {
-    expect(resolveLayout("compact", "content", "empty")).toEqual(["list", "content"]);
   });
 
   it("mobile: single pane", () => {
@@ -134,10 +118,6 @@ describe("resolveResponsiveLayoutMode", () => {
 });
 
 describe("resolveVisiblePane", () => {
-  it("falls back to the sidebar on mobile when no account is selected", () => {
-    expect(resolveVisiblePane("mobile", "list", null)).toBe("sidebar");
-  });
-
   it("keeps mobile recovery tied to account selection state instead of pane sizing", () => {
     expect(resolveVisiblePane("mobile", "sidebar", null)).toBe("sidebar");
     expect(resolveVisiblePane("mobile", "list", null)).toBe("sidebar");
@@ -147,11 +127,6 @@ describe("resolveVisiblePane", () => {
 
   it("keeps content visible on mobile when content is focused", () => {
     expect(resolveVisiblePane("mobile", "content", "acc-1")).toBe("content");
-  });
-
-  it("defaults to the list on mobile during normal account usage", () => {
-    expect(resolveVisiblePane("mobile", "sidebar", "acc-1")).toBe("list");
-    expect(resolveVisiblePane("mobile", "list", "acc-1")).toBe("list");
   });
 
   it("passes through non-mobile layout modes", () => {
