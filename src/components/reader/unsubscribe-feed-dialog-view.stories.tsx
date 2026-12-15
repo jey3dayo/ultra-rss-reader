@@ -12,11 +12,12 @@ const meta = {
     description: (
       <>
         Are you sure you want to unsubscribe from <strong>Tech Blog</strong>? All articles from this feed will be
-        deleted.
+        deleted. This cannot be undone.
       </>
     ),
     cancelLabel: "Cancel",
     confirmLabel: "Unsubscribe",
+    confirmAccessibleLabel: 'Unsubscribe from "Tech Blog". This cannot be undone.',
     onOpenChange: fn(),
     onConfirm: fn(),
   },
@@ -26,3 +27,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const Pending: Story = {
+  args: { pending: true },
+};
+
+export const FeedUnavailable: Story = {
+  args: {
+    confirmDisabled: true,
+    confirmDisabledReason: "The feed could not be reloaded. Unsubscribe is disabled until the target is known.",
+    retryLabel: "Retry",
+    onRetry: fn(),
+  },
+};

@@ -2,6 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fromSanitizedArticleHtml } from "@/lib/content/html";
 import { ArticleContentView } from "./article-content-view";
 
+function articleImage(name: string): string {
+  return new URL(`storybook-fixtures/article/${name}`, globalThis.location?.href ?? "https://storybook.invalid/")
+    .pathname;
+}
+
 const worstCaseArticleTypographyHtml = `<h1>International research briefing 📰</h1>
 <h2>Nested lists and headings</h2>
 <p>Intro paragraph with <strong>emphasis</strong>, a <a href="https://example.com/article">public link</a>, and inline <code>token_value</code>.</p>
@@ -36,7 +41,7 @@ const worstCaseArticleTypographyHtml = `<h1>International research briefing 📰
 <p>أخبار العلوم 2026 — mixed English punctuation: 1,234.56?</p>
 <p dir="rtl">דיווח מעורב: 12,345 נקודות.</p>
 <blockquote>اقتباس طويل مع English tail — em dash test.</blockquote>
-<p><img src="https://placehold.co/640x360/d7dacd/2f3429.png?text=Inline+reader+media" alt="Inline reader media"></p>`;
+<p><img src="${articleImage("inline-640x360.svg")}" alt="Inline reader media"></p>`;
 
 // FreshRSS GReader item for a GitHub Releases entry: the small avatar from <media:thumbnail>
 // is appended as an enclosure figure without width/height attributes.
@@ -48,22 +53,21 @@ const freshRssGitHubReleaseHtml = `<p>Thanks to <a href="https://github.com/octo
   <li>Update dependencies</li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/example/project/compare/v1.2.0...v1.3.0">v1.2.0...v1.3.0</a></p>
-<figure class="enclosure"><p><img class="enclosure-thumbnail" src="https://placehold.co/60x60/24292f/ffffff.png?text=60" alt="" title="https://avatars.githubusercontent.com/u/1008324?s=60&amp;v=4" /></p></figure>`;
+<figure class="enclosure"><p><img class="enclosure-thumbnail" src="${articleImage("avatar.svg")}" alt="" title="https://avatars.githubusercontent.com/u/1008324?s=60&amp;v=4" /></p></figure>`;
 
 const largeImagesFitColumnHtml = `<p>An image wider than the column shrinks to fit.</p>
-<p><img src="https://placehold.co/1600x900/d7dacd/2f3429.png?text=1600x900" alt="Intrinsic 1600x900"></p>
+<p><img src="${articleImage("wide-1600x900.svg")}" alt="Intrinsic 1600x900"></p>
 <p>Width and height attributes larger than the column also shrink and keep their aspect ratio.</p>
-<p><img src="https://placehold.co/1200x900/2f3429/d7dacd.png?text=width%3D12000" width="12000" height="9000" alt="Attribute 12000x9000"></p>
+<p><img src="${articleImage("dimensions-1200x900.svg")}" width="12000" height="9000" alt="Attribute 12000x9000"></p>
 <p>Responsive picture sources fit the column the same way.</p>
-<p><picture><source srcset="https://placehold.co/1800x600/d7dacd/2f3429.png?text=picture+source" media="(min-width: 1px)"><img src="https://placehold.co/600x200/d7dacd/2f3429.png?text=picture+fallback" alt="Picture 1800x600"></picture></p>`;
+<p><picture><source srcset="${articleImage("picture-source-1800x600.svg")}" media="(min-width: 1px)"><img src="${articleImage("picture-fallback-600x200.svg")}" alt="Picture 1800x600"></picture></p>`;
 
 const meta = {
   title: "Reader/Article/ArticleContentView",
   component: ArticleContentView,
   tags: ["autodocs"],
   args: {
-    thumbnailUrl:
-      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 675'%3E%3Crect width='1200' height='675' fill='%23111827'/%3E%3Crect x='72' y='72' width='1056' height='531' rx='24' fill='%231f2937' stroke='%23374151' stroke-width='8'/%3E%3Ccircle cx='240' cy='220' r='72' fill='%23f59e0b' opacity='0.9'/%3E%3Cpath d='M160 500L360 320L500 440L660 260L900 500Z' fill='%2334d399' opacity='0.9'/%3E%3Ctext x='96' y='592' fill='%23f9fafb' font-family='sans-serif' font-size='56' font-weight='700'%3EStorybook Fixture Thumbnail%3C/text%3E%3C/svg%3E",
+    thumbnailUrl: articleImage("thumbnail.svg"),
     contentHtml: fromSanitizedArticleHtml(
       "<p>Hello <strong>world</strong>.</p><p>This view renders only the thumbnail and sanitized article HTML.</p>",
     ),
@@ -101,7 +105,7 @@ export const InlineImageMediaRail: Story = {
   args: {
     thumbnailUrl: null,
     contentHtml: fromSanitizedArticleHtml(
-      '<p>Text paragraphs keep a comfortable reading measure even when the reader pane is wide.</p><p><img src="https://placehold.co/1200x675/d7dacd/2f3429.png?text=Inline+reader+media" alt="Inline reader media"></p><p>The next paragraph returns to the text rail instead of inheriting the image width.</p>',
+      `<p>Text paragraphs keep a comfortable reading measure even when the reader pane is wide.</p><p><img src="${articleImage("inline-1200x675.svg")}" alt="Inline reader media"></p><p>The next paragraph returns to the text rail instead of inheriting the image width.</p>`,
     ),
   },
   decorators: [

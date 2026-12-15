@@ -5,6 +5,7 @@ import { mergeConfig } from "vite";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)"],
+  staticDirs: [{ from: "./fixtures", to: "/storybook-fixtures" }],
   storySorts: [
     {
       method: "alphabetical",

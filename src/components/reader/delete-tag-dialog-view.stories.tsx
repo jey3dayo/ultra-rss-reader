@@ -18,3 +18,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const Pending: Story = {
+  args: { loading: true },
+};
+
+export const TagUnavailable: Story = {
+  args: {
+    confirmDisabled: true,
+    confirmDisabledReason: "The tag could not be reloaded. Deleting is disabled until the target is known.",
+  },
+};
+
+export const DeleteFailed: Story = {
+  args: { errorMessage: "Failed to delete tag: Database is unavailable." },
+};
