@@ -40,6 +40,7 @@ describe("release verification CLI transport", () => {
             size: 4,
           },
         ],
+        body: "リリースノート",
         draft: true,
         html_url: "https://github.com/example/release",
         id: releaseId,

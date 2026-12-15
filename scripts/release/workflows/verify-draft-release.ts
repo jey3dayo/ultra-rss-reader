@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import {
   type DraftVerificationArguments,
+  draftFingerprint,
   parseDraftVerificationArguments,
   parseRun,
   remoteTagTarget,
@@ -47,6 +48,7 @@ export type DraftVerificationDependencies = {
 
 export type DraftVerificationSuccess = {
   args: DraftVerificationArguments;
+  fingerprint: string;
   verification: ReturnType<typeof verifyReleaseEvidence>;
 };
 
@@ -136,6 +138,7 @@ const verifyMetadataAndArtifacts = (
     Result.andThen((downloaded) =>
       captureStage("artifact verification", () => ({
         args: downloaded.args,
+        fingerprint: draftFingerprint(downloaded.release),
         verification: verifyReleaseEvidence({
           files: downloaded.files,
           identity: downloaded.identity,

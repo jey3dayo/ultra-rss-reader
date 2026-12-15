@@ -20,7 +20,7 @@ If a required check fails, stop immediately. Do not carry approval across failed
 ## Route Selection
 
 - **Local CLI:** Use the Phase 1–3 references when the checkout, toolchain, Git push authentication, and `gh` authentication are available. Preserve all local preflight and pre-push gates.
-- **GitHub Actions:** For a stable release without local CLI credentials, follow [the Actions runbook](../../../docs/release-actions-start.md) at repository path `docs/release-actions-start.md`. Prepare the version/CHANGELOG PR through the authorized repository connection, verify the merge and exact-main CI, then run **Start Release** from `main` in the authenticated GitHub UI with `release_tag` and `expected_sha`. This replaces local Phase 1–3 orchestration; do not also create/push a local tag.
+- **GitHub Actions:** To prepare a stable draft without local CLI credentials, follow [the Actions runbook](../../../docs/release-actions-start.md) at repository path `docs/release-actions-start.md`. Prepare the version/CHANGELOG PR through the authorized repository connection, verify the merge and exact-main CI, then run **Start Release** from `main` in the authenticated GitHub UI with `release_tag` and `expected_sha`. This replaces local Phase 1–3 orchestration; do not also create/push a local tag.
 - A working connector or clone is not proof of Git push or `gh` authentication. Do not extract credentials, add a PAT, or change routes to bypass a denied action or failed required check.
 - Both routes converge on Phase 4. A tag/push or draft-only request does not authorize publication.
 
@@ -163,7 +163,7 @@ For asynchronous checks during Phase 4, inspect compact structured status for th
 
 Keep the applicable checks in `docs/release-manual-verification.md`. Record passed, failed, not-in-scope, and explicitly waived checks accurately. A release-specific exception is not a standing waiver. Asset presence alone is not cryptographic signature verification.
 
-When the required checks are satisfied and publication is authorized, publish through the authenticated GitHub Release UI or existing `gh` credentials. Re-read the Release and verify tag, published state, prerelease/latest policy, notes, and assets. Report its URL, source SHA, original build run URL/conclusion, asset summary, and verification exceptions.
+When the required checks are satisfied and publication is authorized, pass the verifier's `draft_sha256` to `node scripts/release/publish-draft.ts v{new_version} {draft_sha256}` for either route. Stop on failure; never bypass the check with the GitHub UI or a raw draft edit. Re-read the Release and verify tag, published state, prerelease/latest policy, notes, and assets. Report its URL, source SHA, original build run URL/conclusion, asset summary, and verification exceptions.
 
 ## Guardrails
 

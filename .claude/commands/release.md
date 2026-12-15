@@ -156,7 +156,7 @@ python3 .codex/skills/release/scripts/release_checks.py verify-remote-tag v{new_
 
 ## Phase 4: ビルド完了待ち＋publish
 
-以下の `gh` コマンドは Local CLI 経路の例。Actions 経路では認証済み GitHub UI / connector で同じ run の完了待ち、結論、Release fields と assets を確認する。
+Actions 経路では run の監視と Release の確認に GitHub UI / connector も使える。4c の機械検証と 4d の公開には、どちらの経路でも認証済み `gh` が必要。
 
 ### 4a. 対象 run の特定
 
@@ -179,18 +179,17 @@ gh release view v{new_version} --json isDraft,isPrerelease,assets --jq '{isDraft
 - 各プラットフォームのインストーラー（macOS `.dmg` / `.app.tar.gz`、Windows `.exe` / `.msi`）を確認する
 - updater 構成（`src-tauri/tauri.conf.json` に `plugins.updater`）なら `latest.json` と各 `.sig` も確認する
 - ドラフト資産・署名・provenance は `node scripts/release/artifacts.ts verify-draft-release --expected-tag v{new_version} --source-sha <release-commit> --run-id <run-id> --attempt <n> --output-root tmp/release-verification/<unique-dir>` で機械検証する（詳細は `.codex/skills/release/references/artifact-verification.md`）
-- `verify-draft-release` は認証済み `gh` を使う前提のため、Local CLI 経路は認証済み `gh` が使える環境で実行する。検証を完了できなければ publish せず、ドラフトのまま止めて報告する
+- 検証を完了できなければ publish せず、ドラフトのまま止めて報告する
 - 欠落があれば publish せず報告する
 
 ### 4d. publish
 
 両経路とも `docs/release-actions-start.md` の Verification and publication と `docs/release-manual-verification.md` に従い、元の build run、既存の必須ゲート、checksum / provenance / dependency 記録を確認する。asset 名の存在確認だけを署名の暗号学的検証と報告しない。手動確認の例外はその release と項目に対する明示承認のみ有効で、次回へ持ち越さない。
 
-必須チェックが満たされ、公開承認があれば draft を解除する。Actions 経路は認証済み GitHub Release UI で同じ tag / draft / prerelease / latest 設定を確認して Publish し、公開状態を再取得する。CLI 経路は次を使う:
+公開承認と必須チェックが揃ったら、開始経路にかかわらず 4c の `draft_sha256` を渡す。本文が空・空白・見出しのみなら本文を修正し、ドラフト変更後は 4c から再検証する。GitHub UI や直接の draft 解除で迂回しない。
 
 ```bash
-gh release edit v{new_version} --draft=false --latest
-# semver prerelease の場合: gh release edit v{new_version} --draft=false --prerelease
+node scripts/release/publish-draft.ts v{new_version} {draft_sha256}
 gh release view v{new_version} --json isDraft,isPrerelease,publishedAt,url --jq '{isDraft,isPrerelease,publishedAt,url}'
 ```
 
