@@ -14,8 +14,8 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="dark bg-[#09090b] p-4">
-        <div className="w-[320px] overflow-hidden rounded-md border border-border bg-card shadow-elevation-1">
+      <div className="bg-background p-4">
+        <div className="w-full max-w-[320px] overflow-hidden rounded-md border border-border bg-card shadow-elevation-1">
           <Story />
         </div>
       </div>

@@ -1,53 +1,30 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useState } from "react";
 import { fn } from "storybook/test";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { ArticleListItem } from "./article-list-item";
 import { ArticleListScreenView } from "./article-list-screen-view";
 
-type CssVariableProperties = CSSProperties & Record<`--${string}`, string | number>;
+function DarkStoryCanvas({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const wasDark = root.classList.contains("dark");
+    root.classList.add("dark");
+    return () => {
+      if (!wasDark) root.classList.remove("dark");
+    };
+  }, []);
 
-const darkStoryFrameStyle: CssVariableProperties = {
-  colorScheme: "dark",
-  "--background": "#1c1915",
-  "--foreground": "#f3efe6",
-  "--foreground-soft": "rgba(243, 239, 230, 0.7)",
-  "--foreground-muted": "color-mix(in srgb, var(--foreground) 60%, transparent)",
-  "--card": "#26221d",
-  "--card-foreground": "#f3efe6",
-  "--muted-foreground": "rgba(243, 239, 230, 0.65)",
-  "--border": "rgba(243, 239, 230, 0.12)",
-  "--border-strong": "rgba(243, 239, 230, 0.22)",
-  "--surface-1": "#221e19",
-  "--surface-2": "#27231d",
-  "--surface-3": "#2d2822",
-  "--surface-4": "#363028",
-  "--color-border": "rgba(243, 239, 230, 0.12)",
-  "--color-border-strong": "rgba(243, 239, 230, 0.22)",
-  "--primary": "#8fb9ed",
-  "--sidebar-selection-background": "rgba(243, 239, 230, 0.075)",
-  "--sidebar-hover-surface": "rgba(243, 239, 230, 0.052)",
-  "--sidebar-selection-gradient":
-    "linear-gradient(90deg, rgba(243, 239, 230, 0.075) 0%, rgba(243, 239, 230, 0.052) 100%)",
-  "--sidebar-hover-gradient": "linear-gradient(90deg, rgba(243, 239, 230, 0.052) 0%, rgba(243, 239, 230, 0.026) 100%)",
-  "--sidebar-focus-gradient": "linear-gradient(90deg, rgba(243, 239, 230, 0.065) 0%, rgba(243, 239, 230, 0.03) 100%)",
-};
-
-function StoryFrame({ children, theme = "light" }: { children: ReactNode; theme?: "light" | "dark" }) {
-  return (
-    <div className={theme === "dark" ? "dark" : undefined} style={theme === "dark" ? darkStoryFrameStyle : undefined}>
-      <div className="h-[480px] w-full max-w-[380px] overflow-hidden border border-border bg-card text-foreground">
-        {children}
-      </div>
-    </div>
-  );
+  return children;
 }
 
-function withTheme(theme: "light" | "dark") {
-  return (Story: () => ReactNode) => (
-    <StoryFrame theme={theme}>
+const darkCanvasParameters = { docs: { story: { inline: false } } };
+
+function withDarkCanvas(Story: () => ReactNode) {
+  return (
+    <DarkStoryCanvas>
       <Story />
-    </StoryFrame>
+    </DarkStoryCanvas>
   );
 }
 
@@ -154,7 +131,13 @@ const meta = {
     selectionStyle: "modern",
     onSelectArticle: fn(),
   },
-  decorators: [withTheme("light")],
+  decorators: [
+    (Story) => (
+      <div className="h-[480px] w-full max-w-[380px] overflow-hidden border border-border bg-card text-foreground">
+        <Story />
+      </div>
+    ),
+  ],
 } satisfies Meta<typeof ArticleListScreenView>;
 
 export default meta;
@@ -233,13 +216,13 @@ export const SelectedJapaneseUnreadWithoutScrollbar: Story = {
 export const SelectedJapaneseUnreadWithScrollbarLight: Story = {
   args: SelectedJapaneseUnreadWithScrollbar.args,
   name: "Selected Japanese Unread With Scrollbar / Light",
-  decorators: [withTheme("light")],
 };
 
 export const SelectedJapaneseUnreadWithScrollbarDark: Story = {
   args: SelectedJapaneseUnreadWithScrollbar.args,
   name: "Selected Japanese Unread With Scrollbar / Dark",
-  decorators: [withTheme("dark")],
+  decorators: [withDarkCanvas],
+  parameters: darkCanvasParameters,
 };
 
 export const DenseNarrowViewport: Story = {
@@ -275,29 +258,29 @@ function ClassicSelectionClickToggleRegressionStory() {
   const articleIds = ["art-garmin-toggle-a", "art-garmin-toggle-b"] as const;
 
   return (
-    <StoryFrame theme="dark">
-      <div role="listbox" aria-label="Articles">
-        {articleIds.map((articleId) => (
-          <ArticleListItem
-            key={articleId}
-            article={{ ...garminWrapRegressionArticleFixture, id: articleId }}
-            isSelected={selectedArticleId === articleId}
-            isActivePane={selectedArticleId === articleId}
-            isRecentlyRead={false}
-            dimArchived="true"
-            textPreview="true"
-            imagePreviews="off"
-            selectionStyle="classic"
-            feedName="INTERNET Watch"
-            onSelect={() => setSelectedArticleId(articleId)}
-          />
-        ))}
-      </div>
-    </StoryFrame>
+    <div role="listbox" aria-label="Articles">
+      {articleIds.map((articleId) => (
+        <ArticleListItem
+          key={articleId}
+          article={{ ...garminWrapRegressionArticleFixture, id: articleId }}
+          isSelected={selectedArticleId === articleId}
+          isActivePane={selectedArticleId === articleId}
+          isRecentlyRead={false}
+          dimArchived="true"
+          textPreview="true"
+          imagePreviews="off"
+          selectionStyle="classic"
+          feedName="INTERNET Watch"
+          onSelect={() => setSelectedArticleId(articleId)}
+        />
+      ))}
+    </div>
   );
 }
 
 export const ClassicSelectionClickToggleRegression: Story = {
   name: "Classic Selection Click Toggle Regression",
+  decorators: [withDarkCanvas],
+  parameters: darkCanvasParameters,
   render: () => <ClassicSelectionClickToggleRegressionStory />,
 };
