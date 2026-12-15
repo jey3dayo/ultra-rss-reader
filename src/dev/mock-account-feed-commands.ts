@@ -1,6 +1,6 @@
 import type { AccountDto, AccountSyncStatusDto, FeedDto, FolderDto } from "@/api/tauri-commands";
 import type { ParsedBrowserMockArgs } from "@/dev/mock-command-types";
-import { mockAccounts, mockArticles, mockArticleTags, mockFeeds, mockFolders } from "@/dev/mock-data";
+import { mockAccounts, mockArticles, mockArticleTags, mockFeeds, mockFeedTags, mockFolders } from "@/dev/mock-data";
 import { isEnglishDevMockLocale, isStoreScreenshotDevMockLocale } from "@/dev/mock-data-locale";
 import { cloneMockResponse } from "@/dev/mock-response";
 import {
@@ -271,6 +271,9 @@ export function deleteMockFeed({ feedId }: ParsedBrowserMockArgs<"delete_feed">)
   const feedIdx = mockFeeds.findIndex((f) => f.id === feedId);
   if (feedIdx >= 0) {
     const removed = mockFeeds.splice(feedIdx, 1)[0];
+    for (const tag of mockFeedTags) {
+      tag.feed_ids = tag.feed_ids.filter((id) => id !== removed.id);
+    }
     const removedArticleIds = new Set<string>();
     for (const article of mockArticles) {
       if (article.feed_id === removed.id) {

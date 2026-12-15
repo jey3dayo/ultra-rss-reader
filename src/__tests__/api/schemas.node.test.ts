@@ -191,6 +191,7 @@ function readRustCommandSources() {
     "sync_commands/tests/startup_repair.rs",
     "sync_commands/tests/local_sync.rs",
     "sync_commands/tests/scheduler_purge.rs",
+    "feed_tag_commands.rs",
     "tag_commands.rs",
     "updater_commands/mod.rs",
   ]

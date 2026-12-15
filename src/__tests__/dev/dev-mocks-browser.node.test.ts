@@ -36,6 +36,7 @@ import {
 } from "@/api/schemas";
 import {
   addAccount,
+  addFeedTagLinks,
   addLocalFeed,
   addToReadingList,
   checkBrowserEmbedSupport,
@@ -44,12 +45,14 @@ import {
   countAccountStarredArticles,
   countAccountUnreadArticles,
   countOldUnreadArticles,
+  createFeedTag,
   createFolder,
   createMuteKeyword,
   createOrUpdateBrowserWebview,
   createTag,
   deleteAccount,
   deleteFeed,
+  deleteFeedTag,
   deleteTag,
   discoverFeeds,
   exportOpmlToFile,
@@ -74,6 +77,7 @@ import {
   listArticlesByTag,
   listFeedArticleSummaries,
   listFeeds,
+  listFeedTags,
   listFolders,
   listMuteKeywords,
   listRecentArticles,
@@ -86,6 +90,8 @@ import {
   previewSettingsProfileImport,
   recordArticleView,
   reloadBrowserWebview,
+  removeFeedTagLinks,
+  renameFeedTag,
   searchArticles,
   setPreference,
   syncAccount,
@@ -1068,6 +1074,26 @@ describe("setupDevMocks", () => {
     expect(Result.unwrap(await countAccountStarredArticles("acc-freshrss"))).toBe(0);
     expect(Result.unwrap(await getArticleTags("art-1"))).toEqual([]);
     expect(Result.unwrap(await getTagArticleCounts("acc-freshrss"))).toEqual({});
+  });
+
+  it("changes feed tag links atomically and keeps them separate from article tags", async () => {
+    setupDevMocks();
+    const accountId = "acc-freshrss";
+    const [first, second] = Result.unwrap(await listFeeds(accountId));
+    const articleTags = Result.unwrap(await listTags());
+    const tag = Result.unwrap(await createFeedTag(accountId, " News "));
+    const feedIds = [first.id, second.id];
+    Result.unwrap(await addFeedTagLinks(accountId, [tag.id], feedIds));
+    const renamed = Result.unwrap(await renameFeedTag(accountId, tag.id, "Daily"));
+    expect(renamed).toEqual({ ...tag, name: "Daily", feed_ids: feedIds.toSorted() });
+    expect(Result.isFailure(await removeFeedTagLinks(accountId, [tag.id], [first.id, "missing"]))).toBe(true);
+    expect(Result.unwrap(await listFeedTags(accountId))).toEqual([renamed]);
+    Result.unwrap(await removeFeedTagLinks(accountId, [tag.id], [first.id]));
+    Result.unwrap(await deleteFeed(second.id));
+    expect(Result.unwrap(await listFeedTags(accountId))[0].feed_ids).toEqual([]);
+    Result.unwrap(await deleteFeedTag(accountId, tag.id));
+    expect(Result.unwrap(await listFeedTags(accountId))).toEqual([]);
+    expect(Result.unwrap(await listTags())).toEqual(articleTags);
   });
 
   it("cascades feed deletion across browser-only article tags and recent history", async () => {

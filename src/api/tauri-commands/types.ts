@@ -11,6 +11,7 @@ export type {
   FeedArticleSummaryDto,
   FeedDto,
   FeedStarredCountDto,
+  FeedTagDto,
   FolderDto,
   LocalFeedSyncStatusDto,
   MuteKeywordDto,

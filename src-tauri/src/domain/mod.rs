@@ -4,6 +4,7 @@ pub mod constants;
 pub mod display_name;
 pub mod error;
 pub mod feed;
+pub mod feed_tag;
 pub mod folder;
 pub mod local_account_sync;
 pub mod mute_keyword;

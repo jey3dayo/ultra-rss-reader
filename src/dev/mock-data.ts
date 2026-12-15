@@ -3,7 +3,7 @@
  * Separated from IPC handler logic for maintainability.
  */
 
-import type { AccountDto, ArticleDto, FeedDto, FolderDto, TagDto } from "@/api/tauri-commands";
+import type { AccountDto, ArticleDto, FeedDto, FeedTagDto, FolderDto, TagDto } from "@/api/tauri-commands";
 import { mockDataSeedsEn, relativeMockArticlePublishedAtEn } from "@/dev/mock-data-demo-en";
 import { type DevMockLocale, readDevMockLocale } from "@/dev/mock-data-locale";
 import {
@@ -839,6 +839,7 @@ const mockRuntimeState = createMockRuntimeState();
 export const mockAccounts: AccountDto[] = mockRuntimeState.accounts;
 export const mockFolders: FolderDto[] = mockRuntimeState.folders;
 export const mockFeeds: FeedDto[] = mockRuntimeState.feeds;
+export const mockFeedTags: FeedTagDto[] = [];
 export const mockTags: TagDto[] = mockRuntimeState.tags;
 export const mockArticleTags: MockArticleTag[] = mockRuntimeState.articleTags;
 export const mockArticles: ArticleDto[] = mockRuntimeState.articles;
@@ -853,6 +854,7 @@ export function resetMockDataForDevMocks() {
   resetMockItems(mockAccounts, nextRuntimeState.accounts);
   resetMockItems(mockFolders, nextRuntimeState.folders);
   resetMockItems(mockFeeds, nextRuntimeState.feeds);
+  mockFeedTags.length = 0;
   resetMockItems(mockTags, nextRuntimeState.tags);
   resetMockItems(mockArticleTags, nextRuntimeState.articleTags);
   resetMockItems(mockArticles, nextRuntimeState.articles);

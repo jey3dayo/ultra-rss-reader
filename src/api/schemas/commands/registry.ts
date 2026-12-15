@@ -62,6 +62,14 @@ import {
   updateFeedUrlArgs,
 } from "./feed-folder";
 import {
+  addFeedTagLinksArgs,
+  createFeedTagArgs,
+  deleteFeedTagArgs,
+  listFeedTagsArgs,
+  removeFeedTagLinksArgs,
+  renameFeedTagArgs,
+} from "./feed-tag";
+import {
   addToReadingListArgs,
   copyToClipboardArgs,
   exportOpmlToFileArgs,
@@ -164,6 +172,12 @@ export const commandArgsSchemas = {
   set_preference: setPreferenceArgs,
   copy_to_clipboard: copyToClipboardArgs,
   add_to_reading_list: addToReadingListArgs,
+  list_feed_tags: listFeedTagsArgs,
+  create_feed_tag: createFeedTagArgs,
+  rename_feed_tag: renameFeedTagArgs,
+  delete_feed_tag: deleteFeedTagArgs,
+  add_feed_tag_links: addFeedTagLinksArgs,
+  remove_feed_tag_links: removeFeedTagLinksArgs,
   create_tag: createTagArgs,
   rename_tag: renameTagArgs,
   delete_tag: deleteTagArgs,

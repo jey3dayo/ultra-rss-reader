@@ -49,12 +49,15 @@ function readWorkspaceFile(path: string): string {
 }
 
 const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
+  "add_feed_tag_links",
   "add_to_reading_list",
   "copy_to_clipboard",
+  "create_feed_tag",
   "create_folder",
   "reorder_folders",
   "reset_folder_order",
   "delete_feed",
+  "delete_feed_tag",
   "discover_feeds",
   "download_update",
   "export_opml_to_file",
@@ -64,8 +67,10 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "import_settings_profile",
   "list_articles_by_tag",
   "preview_settings_profile_import",
+  "remove_feed_tag_links",
   "rename_account",
   "rename_feed",
+  "rename_feed_tag",
   "rename_folder",
   "restart_app",
   "tag_article",
