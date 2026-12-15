@@ -21,6 +21,7 @@ import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-s
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
+import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import { registerBrowserWebviewDevCleanup } from "@/lib/browser/browser-webview-dev-cleanup";
 import { getDefaultDocument } from "@/lib/dom/document";
@@ -273,6 +274,7 @@ function AppShellContent() {
   useMouseNavigation();
   useMenuEvents();
   useUpdater();
+  useUpgradeNotice();
   useWindowAlwaysOnTop();
   const loadPlatformInfo = usePlatformStore((state) => state.loadPlatformInfo);
   const platformKind = usePlatformStore((state) => state.platform.kind);

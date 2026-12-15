@@ -217,7 +217,7 @@ describe("storage schemas", () => {
         STORAGE_KEYS.startupSyncLastTriggeredAt,
         STORAGE_KEYS.subscriptionReviewDecisions,
       ],
-      retainKeys: [STORAGE_KEYS.theme],
+      retainKeys: [STORAGE_KEYS.theme, STORAGE_KEYS.highestLaunchedVersion],
     });
 
     expect(
