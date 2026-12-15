@@ -13,8 +13,8 @@ function buildFeed(overrides: Partial<FeedDto>): FeedDto {
     folder_id: "folder-1",
     remote_id: null,
     title: "Example Feed",
-    url: "https://example.com/feed.xml",
-    site_url: "https://example.com",
+    url: "https://reader.localhost/feed.xml",
+    site_url: "https://reader.localhost",
     unread_count: 0,
     reader_mode: "inherit",
     web_preview_mode: "inherit",
@@ -41,8 +41,8 @@ const rows = [
       id: "feed-2",
       folder_id: "folder-2",
       title: "Fresh Feed",
-      url: "https://example.com/fresh.xml",
-      site_url: "https://example.com/fresh",
+      url: "https://reader.localhost/fresh.xml",
+      site_url: "https://reader.localhost/fresh",
       unread_count: 3,
     }),
     folderId: "folder-2",
@@ -59,15 +59,15 @@ const rows = [
       id: "feed-3",
       folder_id: null,
       title: "Long Research Newsletter With Truncation Pressure",
-      url: "https://example.com/loose.xml",
-      site_url: "https://example.com/loose",
-      unread_count: 12,
+      url: "https://reader.localhost/loose.xml",
+      site_url: "https://reader.localhost/loose",
+      unread_count: 0,
     }),
     folderId: null,
     folderName: null,
-    latestArticleAt: null,
-    latestArticleDays: null,
-    inactiveDays: null,
+    latestArticleAt: "2026-02-26T10:00:00Z",
+    latestArticleDays: 70,
+    inactiveDays: 70,
     recentArticleCount: 0,
     status: { labelKey: "quiet_no_unread" },
     reasonTooltipKey: "quiet_no_unread",
@@ -102,8 +102,8 @@ const readerAlignedRows = [
       id: "hatena",
       folder_id: "misc",
       title: "はちま起稿",
-      url: "https://example.com/hatena.xml",
-      site_url: "https://example.com/hatena",
+      url: "https://reader.localhost/hatena.xml",
+      site_url: "https://reader.localhost/hatena",
       unread_count: 0,
     }),
     folderId: "misc",
@@ -120,8 +120,8 @@ const readerAlignedRows = [
       id: "nhk",
       folder_id: "news",
       title: "NHKニュース",
-      url: "https://example.com/nhk.xml",
-      site_url: "https://example.com/nhk",
+      url: "https://reader.localhost/nhk.xml",
+      site_url: "https://reader.localhost/nhk",
       unread_count: 8,
     }),
     folderId: "news",
@@ -138,8 +138,8 @@ const readerAlignedRows = [
       id: "internet-watch",
       folder_id: "tech",
       title: "INTERNET Watch",
-      url: "https://example.com/watch.xml",
-      site_url: "https://example.com/watch",
+      url: "https://reader.localhost/watch.xml",
+      site_url: "https://reader.localhost/watch",
       unread_count: 2,
     }),
     folderId: "tech",
@@ -238,20 +238,24 @@ export const Loading: Story = {
   },
 };
 
+const listLoadFailure = {
+  message: "Could not load the subscription list. Your subscriptions are unchanged.",
+  retryLabel: "Retry",
+  retrying: false,
+  onRetry: fn(),
+};
+
 export const LoadFailed: Story = {
   args: {
     groups: [],
     selectedFeedId: null,
-    loadState: {
-      status: "error",
-      failure: {
-        message: "Could not load the subscription list. Your subscriptions are unchanged.",
-        retryLabel: "Retry",
-        retrying: false,
-        onRetry: fn(),
-      },
-      hasData: false,
-    },
+    loadState: { status: "error", failure: listLoadFailure, hasData: false },
+  },
+};
+
+export const RetryingWithExistingRows: Story = {
+  args: {
+    loadState: { status: "error", failure: { ...listLoadFailure, retrying: true }, hasData: true },
   },
 };
 

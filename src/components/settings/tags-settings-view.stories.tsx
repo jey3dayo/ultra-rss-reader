@@ -10,14 +10,14 @@ const meta = {
   args: {
     title: "Tags",
     addHeading: "Add tag",
-    nameLabel: "Title",
-    nameValue: "Later",
-    namePlaceholder: "Enter a tag name",
+    nameLabel: "Tag name",
+    nameValue: "To read",
+    namePlaceholder: "Unread later",
     colorLabel: "Color",
     colorValue: TAG_COLOR_PRESETS[0],
     colorOptions: TAG_COLOR_PRESETS,
     noColorLabel: "No color",
-    colorOptionAriaLabel: (color: string) => `Select ${color}`,
+    colorOptionAriaLabel: (color: string) => `Color ${color}`,
     createLabel: "Create",
     onNameChange: fn(),
     onColorChange: fn(),
@@ -65,4 +65,15 @@ export const Empty: Story = {
     createDisabled: true,
     tags: [],
   },
+};
+
+export const TagsUnavailable: Story = {
+  args: {
+    ...Empty.args,
+    loadFailureState: "Tags unavailable.",
+  },
+};
+
+export const CreateFailed: Story = {
+  args: { createErrorMessage: "Failed to create tag: Database is unavailable." },
 };

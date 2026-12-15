@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <rect width="1200" height="675" fill="#111827"/>
+  <rect x="72" y="72" width="1056" height="531" rx="24" fill="#1f2937" stroke="#374151" stroke-width="8"/>
+  <circle cx="240" cy="220" r="72" fill="#f59e0b" opacity=".9"/>
+  <path d="M160 500 360 320 500 440 660 260 900 500Z" fill="#34d399" opacity=".9"/>
+  <text x="96" y="592" fill="#f9fafb" font-family="sans-serif" font-size="56" font-weight="700">Storybook Fixture Thumbnail</text>
+</svg>

@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fromSanitizedArticleHtml } from "@/lib/content/html";
+import { ArticleContentView } from "./article-content-view";
 import { ArticleMetaView } from "./article-meta-view";
 import { ArticleTagPickerView } from "./article-tag-picker-view";
 
 function ArticleReadingRhythmCanvas() {
   return (
-    <article className="w-full bg-background px-[clamp(1.75rem,4vw,4.5rem)] pb-20 pt-10 text-foreground md:pt-13">
+    <article className="w-full bg-background px-[clamp(1.75rem,3vw,4rem)] pb-20 pt-10 text-foreground md:pt-13">
       <ArticleMetaView
         title="イランの攻撃被害額４３兆円、米国とイスラエルに賠償要求へ"
         author="damono3856"
@@ -37,11 +39,12 @@ function ArticleReadingRhythmCanvas() {
         />
       </div>
 
-      <div className="mt-7 text-[1.02rem] leading-8 text-foreground">
-        <p>1 名前：番の市 ★：2026/04/15(水) 20:47:05.02 ID:zdCQxhZs0.net</p>
-        <p className="mt-4">
-          イランの攻撃被害額４３兆円、米国とイスラエルに賠償要求へ。外交当局は被害算定と今後の対応をめぐって声明を準備している。
-        </p>
+      <div className="mt-7">
+        <ArticleContentView
+          contentHtml={fromSanitizedArticleHtml(
+            "<p>1 名前：番の市 ★：2026/04/15(水) 20:47:05.02 ID:zdCQxhZs0.net</p><p>イランの攻撃被害額４３兆円、米国とイスラエルに賠償要求へ。外交当局は被害算定と今後の対応をめぐって声明を準備している。</p>",
+          )}
+        />
       </div>
     </article>
   );
