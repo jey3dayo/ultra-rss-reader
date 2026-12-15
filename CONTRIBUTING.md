@@ -10,9 +10,9 @@ Follow [Getting Started](#getting-started) after installing the prerequisites. U
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev/) — task runner and tool version manager
-- Node.js (`26.15.0`, pinned in `mise.toml` / `package.json`) and pnpm (resolved via `packageManager` and installed automatically by mise)
+- Node.js and pnpm — mise reads the Node.js version from [mise.toml](mise.toml) and the pnpm version from `packageManager` in [package.json](package.json).
 - Rust stable toolchain
-- Platform-specific Tauri prerequisites: [tauri.app/v2/guides/prerequisites](https://tauri.app/v2/guides/prerequisites)
+- [Platform-specific Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
 ## Getting Started
 
@@ -291,8 +291,7 @@ macOS release artifacts are built under a no Developer ID policy. The release co
 
 - Start from [docs/README.md](docs/README.md) if you are not sure which operational document you need.
 - Use [docs/incident-runbook.md](docs/incident-runbook.md) for the shortest path to logs, backups, and failure-specific triage steps.
-- If the app looks stale during development, make sure you are using `mise run app:dev` or `mise run app:dev:browser`, not `pnpm preview`.
-- If `pnpm preview` does not reflect a recent frontend change, run `pnpm build` first so `dist/` is regenerated.
+- For live changes, run `mise run app:dev` or `mise run app:dev:browser`. For a production preview, run `pnpm build` before `pnpm preview` to refresh `dist/`.
 - Playwright failure artifacts are split by gate: browser-mode E2E writes to `test-results/e2e` and `playwright-report/e2e`; Storybook smoke writes to `test-results/storybook` and `playwright-report/storybook`; axe writes to `test-results/storybook-a11y` and `playwright-report/storybook-a11y`, including violation JSON, screenshots, and traces on failure.
 
 ## Documentation

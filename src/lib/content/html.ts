@@ -85,12 +85,6 @@ export function stripHtmlTags(html: string): string {
   return cacheStripHtmlTagsResult(html, stripHtmlTagsSlow(html));
 }
 
-/**
- * Strip HTML tags from a string and return plain text.
- *
- * Uses DOMParser when available (browser), falls back to regex for
- * environments where DOMParser is not present (e.g. tests without jsdom).
- */
 function stripHtmlTagsSlow(html: string): string {
   if (typeof DOMParser !== "undefined") {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -105,14 +99,12 @@ function stripHtmlTagsSlow(html: string): string {
         node.after(" ");
       });
     const text = doc.body.textContent ?? "";
-    // Normalize non-breaking spaces and collapse whitespace
     return text
       .replace(/\u00A0/g, " ")
       .replace(/\s+/g, " ")
       .trim();
   }
 
-  // Fallback: regex-based stripping
   return html
     .replace(/<!\[CDATA\[([\s\S]*?)(?:\]\]>|$)/gi, "$1")
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")

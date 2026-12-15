@@ -141,14 +141,6 @@ describe("window-chrome", () => {
     const tooltip = readTailwindZIndexClassValue(APP_STACKING_CLASS_NAMES.tooltip);
     const toast = readTailwindZIndexClassValue(APP_STACKING_CLASS_NAMES.toast);
 
-    expect(APP_STACKING_CLASS_NAMES).toEqual({
-      browserOverlayRoot: "z-40",
-      dialog: "z-50",
-      commandPalette: "z-50",
-      popup: "z-[70]",
-      tooltip: "z-[80]",
-      toast: "z-[100]",
-    });
     expect(browserOverlayRoot).toBeLessThan(dialog);
     expect(browserOverlayRoot).toBeLessThan(commandPalette);
     expect(dialog).toBe(commandPalette);

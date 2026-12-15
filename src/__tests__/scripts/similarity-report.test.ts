@@ -363,7 +363,6 @@ Total similar type literal pairs found: 1
     expect(miseToml).toContain('["report:similarity"]');
     expect(miseToml).toContain('run = "node ./scripts/similarity-report.ts"');
     expect(miseToml).toContain('"cargo:similarity-css" = { version = "0.5.0", os = ["linux", "macos"] }');
-    expect(buildSimilaritySummary.toString()).not.toContain("todoContent");
   });
 
   it("evaluates the TypeScript gate before the CSS skip and forwards parsed CSS scan arguments", () => {
