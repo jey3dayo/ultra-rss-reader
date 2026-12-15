@@ -231,6 +231,7 @@ describe("ArticleTagPickerView", () => {
     expect(trigger).toHaveTextContent("Add tag");
     expect(trigger).toHaveClass("min-h-6", "rounded-md");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).not.toHaveAttribute("aria-controls");
 
     await user.click(trigger);
 
@@ -259,6 +260,7 @@ describe("ArticleTagPickerView", () => {
 
     const listbox = screen.getByRole("listbox", { name: "Available tags" });
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(trigger).toHaveAttribute("aria-controls", listbox.id);
     expect(trigger).toHaveClass("bg-surface-2/88", "text-foreground");
 
     await user.click(screen.getByRole("textbox", { name: "Create tag" }));

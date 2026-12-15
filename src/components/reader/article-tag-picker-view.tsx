@@ -97,7 +97,7 @@ export function ArticleTagPickerView({
               aria-label={labels.addTag}
               aria-haspopup="listbox"
               aria-expanded={isExpanded}
-              aria-controls={pickerId}
+              aria-controls={isExpanded ? pickerId : undefined}
             >
               <Plus className="size-3" aria-hidden="true" />
               {hasAssignedTags ? null : <span className="truncate">{labels.addTag}</span>}

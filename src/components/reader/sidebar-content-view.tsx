@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, useId } from "react";
 import { ScrollArea } from "@/design-system";
 import { focusArticleListPane } from "./focus-article-list-pane";
 import { SidebarFeedSection } from "./sidebar-feed-section";
@@ -66,10 +66,13 @@ export function SidebarContentView({
   onFocusAccountList,
   addFeedDialog,
 }: SidebarContentViewProps) {
+  const feedsPanelId = useId();
+
   return (
     <>
       <SidebarFeedSection
         title={subscriptionsLabel}
+        panelId={feedsPanelId}
         isOpen={isFeedsSectionOpen}
         onToggle={onToggleFeedsSection}
         contextMenu={subscriptionsSectionContextMenu}
@@ -82,10 +85,8 @@ export function SidebarContentView({
         viewportRef={viewportRef}
         onKeyDown={(event) => handleSubscriptionListKeyDown(event, onFocusAccountList)}
       >
-        <div>
-          {feedTree}
-          {tagSection}
-        </div>
+        <div id={feedsPanelId}>{feedTree}</div>
+        {tagSection}
       </ScrollArea>
 
       <SidebarFooterActions
