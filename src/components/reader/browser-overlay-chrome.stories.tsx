@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
+import { resolveBrowserViewerGeometry } from "@/lib/browser/browser-viewer-geometry";
 import { BrowserOverlayChrome } from "./browser-overlay-chrome";
 import type {
   BrowserOverlayChromeController,
@@ -16,46 +18,7 @@ function createController(overrides?: Partial<BrowserOverlayChromeController>): 
       is_loading: false,
       load_generation: 1,
     },
-    geometry: {
-      compact: false,
-      ultraCompact: false,
-      chromeRail: {
-        visible: true,
-        left: 0,
-        right: 0,
-        top: 0,
-        height: 56,
-      },
-      stage: {
-        left: 0,
-        top: 56,
-        right: 0,
-        bottom: 0,
-      },
-      host: {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-      },
-      chrome: {
-        visualHeaderHeight: 56,
-        leadingSafeInset: 72,
-        leading: {
-          left: 24,
-          top: 12,
-        },
-        action: {
-          right: 24,
-          top: 12,
-          size: 44,
-        },
-      },
-      diagnostics: {
-        compact: false,
-        top: 64,
-      },
-    },
+    geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 1024, diagnosticsVisible: false }),
     handleCloseOverlay: fn(),
     handleGoBack: fn(async () => {}),
     handleGoForward: fn(async () => {}),
@@ -114,8 +77,12 @@ const meta = {
       <div className="min-h-[220px] bg-background p-6 text-foreground dark:bg-[var(--browser-overlay-shell)]">
         <div className="relative h-[160px] overflow-hidden rounded-xl border border-border/35 bg-surface-1 dark:bg-surface-2">
           <div
-            className="absolute inset-x-0 top-0 h-14 border-b border-border/25"
-            style={{ backgroundImage: "var(--browser-overlay-rail)" }}
+            className="absolute inset-x-0 top-0 border-b"
+            style={{
+              height: READER_CHROME_HEIGHT_PX,
+              backgroundImage: "var(--browser-overlay-rail)",
+              borderColor: "var(--color-browser-overlay-rail-border)",
+            }}
           />
           <Story />
         </div>
@@ -153,22 +120,7 @@ export const DisabledHistory: Story = {
 export const Compact: Story = {
   args: {
     controller: createController({
-      geometry: {
-        ...createController().geometry,
-        compact: true,
-        chrome: {
-          ...createController().geometry.chrome,
-          leading: {
-            left: 16,
-            top: 10,
-          },
-          action: {
-            right: 16,
-            top: 10,
-            size: 44,
-          },
-        },
-      },
+      geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 640, diagnosticsVisible: false }),
     }),
   },
 };
