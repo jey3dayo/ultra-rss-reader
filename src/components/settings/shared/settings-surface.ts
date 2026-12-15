@@ -1,7 +1,5 @@
 export const SETTINGS_SECTION_PADDING_CLASS = "px-3 py-2.5 sm:px-4 sm:py-3";
 
-export const SETTINGS_EDITOR_GRID_CLASS = "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-start";
-
 export const SETTINGS_DIVIDER_CLASS = "border-[var(--settings-shell-divider-border)]";
 
 export const SETTINGS_SECTION_BORDER_CLASS = "border-[var(--settings-shell-section-border)]";
