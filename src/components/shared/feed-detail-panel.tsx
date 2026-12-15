@@ -226,7 +226,6 @@ function FeedDetailHeader({
               </Button>
             ) : null}
           </div>
-          {headerAction}
           {summaryText ? (
             <p
               className={cn(
@@ -239,6 +238,7 @@ function FeedDetailHeader({
           ) : null}
         </div>
       </div>
+      {headerAction}
     </div>
   );
 }

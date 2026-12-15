@@ -614,7 +614,10 @@ describe("SubscriptionsIndexPage", () => {
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
     const fetchErrorDetail = await screen.findByTestId("subscriptions-fetch-error-detail");
-    await user.click(within(fetchErrorDetail).getByRole("button", { name: "再取得" }));
+    const detailPane = within(screen.getByTestId("subscriptions-detail-pane"));
+    const retryButton = detailPane.getByRole("button", { name: /再取得/ });
+    expect(fetchErrorDetail).toContainElement(retryButton);
+    await user.click(retryButton);
 
     const outcome = await screen.findByTestId("subscriptions-fetch-error-retry-outcome");
     expect(outcome).toHaveTextContent("再取得しました");
@@ -627,6 +630,7 @@ describe("SubscriptionsIndexPage", () => {
     });
     await waitFor(() => expect(screen.queryByTestId("subscriptions-fetch-error-detail")).not.toBeInTheDocument());
     expect(screen.queryByTestId("subscriptions-fetch-error-retry-outcome")).not.toBeInTheDocument();
+    expect(detailPane.getByRole("button", { name: "フィードを再取得" })).toBeEnabled();
   });
 
   it("keeps the diagnostic copy failure on screen until it is dismissed", async () => {
