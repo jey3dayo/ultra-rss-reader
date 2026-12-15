@@ -854,12 +854,13 @@ describe("AppShell", () => {
   });
 
   it.each([
-    ["Clipboard unavailable", "runtime_unavailable"],
-    ["Clipboard permission denied", "permission_denied"],
-  ] as const)("logs debug HUD copy failures with clipboard category: %s", async (message, category) => {
+    ["Clipboard unavailable", "runtime_unavailable", "Clipboard unavailable", undefined],
+    ["Clipboard permission denied", "permission_denied", "Clipboard permission denied", undefined],
+    ["Native buffer check failed", "invalid_text", "Invalid clipboard text", "invalid_clipboard_text"],
+  ] as const)("reports debug HUD copy failures with clipboard category: %s", async (message, category, toast, kind) => {
     setupTauriMocks((cmd) => {
       if (cmd === "copy_to_clipboard") {
-        throw { type: "UserVisible", message };
+        throw { type: "UserVisible", message, ...(kind && { kind }) };
       }
 
       return undefined;
@@ -874,7 +875,7 @@ describe("AppShell", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Copy debug HUD" }));
 
       await waitFor(() => {
-        expect(useUiStore.getState().toastMessage?.message).toBe(message);
+        expect(useUiStore.getState().toastMessage).toMatchObject({ message: toast, severity: "error" });
       });
       expect(consoleError).toHaveBeenCalledWith(
         "Failed to copy focus debug HUD:",
