@@ -40,6 +40,7 @@ pub enum AppError {
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum AppErrorKind {
+    BrowserWebviewNotOpen,
     DatabaseMaintenanceBusy,
     DatabaseLocked,
     DatabasePermissionDenied,

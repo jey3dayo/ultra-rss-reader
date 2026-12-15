@@ -239,15 +239,17 @@ fn bounds_validation_rejects_invalid_geometry_values() {
 }
 
 #[test]
-fn focus_missing_browser_webview_error_is_user_visible() {
+fn missing_browser_webview_error_serializes_with_kind_and_original_message() {
     let error = browser_webview_not_open_error();
 
-    match error {
-        AppError::UserVisible { message } => {
-            assert_eq!(message, BROWSER_WEBVIEW_NOT_OPEN_ERROR);
-        }
-        other => panic!("expected user-visible missing webview error, got {other:?}"),
-    }
+    assert_eq!(
+        serde_json::to_value(error).expect("IPC error should serialize"),
+        serde_json::json!({
+            "type": "UserVisible",
+            "message": BROWSER_WEBVIEW_NOT_OPEN_ERROR,
+            "kind": "browser_webview_not_open"
+        })
+    );
 }
 
 #[test]

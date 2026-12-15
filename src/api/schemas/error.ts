@@ -43,6 +43,7 @@ const CredentialFailureSchema = s.strictObject({
 const appErrorKindSchema = v.fallback(
   v.optional(
     v.picklist([
+      "browser_webview_not_open",
       "database_maintenance_busy",
       "database_locked",
       "database_permission_denied",

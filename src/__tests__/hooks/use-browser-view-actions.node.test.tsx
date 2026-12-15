@@ -73,11 +73,12 @@ describe("useBrowserViewActions", () => {
     useUiStore.setState(useUiStore.getInitialState());
   });
 
-  it("recreates the embedded webview when back navigation reports that it is missing", async () => {
+  it("recreates the embedded webview for the missing kind even when the message changes", async () => {
     goBackBrowserWebviewMock.mockResolvedValue(
       Result.fail({
         type: "UserVisible",
-        message: "Embedded browser webview is not open",
+        message: "埋め込みプレビューが開いていません",
+        kind: "browser_webview_not_open",
       }),
     );
 
