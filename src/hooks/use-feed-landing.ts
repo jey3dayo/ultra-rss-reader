@@ -1,13 +1,14 @@
 import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
-import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
-import { listArticles, listFeedStarredArticles, listFeeds } from "@/api/tauri-commands";
+import type { FeedDto } from "@/api/tauri-commands";
+import { listFeeds } from "@/api/tauri-commands";
 import {
   isLatestFeedMutation,
   runFeedMutationWithOptimisticRollback,
   startLatestFeedMutation,
 } from "@/components/reader/feed-query-cache";
+import { feedArticlesQueryOptions, flattenArticleQueryData } from "@/hooks/use-articles";
 import { useFeeds } from "@/hooks/use-feeds";
 import { resolveFeedLandingArticleResult, resolveFeedLandingDisplay } from "@/lib/feed/feed-landing";
 import i18n from "@/lib/i18n";
@@ -146,22 +147,14 @@ export function useFeedLanding() {
 
           store.selectFeedFromCurrentContext(feedId);
 
-          const articlesQueryKey = queryKeys.articles.byFeed(feedId, preserveStarredContext ? "starred" : "all");
-          const articles = await queryClient
-            .fetchQuery({
-              queryKey: articlesQueryKey,
-              queryFn: () =>
-                (preserveStarredContext ? listFeedStarredArticles(feedId) : listArticles(feedId)).then((result) =>
-                  Result.unwrap(result),
-                ),
-            })
-            .catch((error) => {
-              const cachedArticles = queryClient.getQueryData<ArticleDto[]>(articlesQueryKey);
-              if (cachedArticles) {
-                return cachedArticles;
-              }
-              throw error;
-            });
+          const options = feedArticlesQueryOptions(feedId, preserveStarredContext ? "starred" : "all");
+          const articleData = await queryClient.infiniteQuery(options).catch((error) => {
+            const cachedArticles = queryClient.getQueryData(options.queryKey);
+            if (cachedArticles) {
+              return cachedArticles;
+            }
+            throw error;
+          });
 
           if (!isLatestFeedMutation({ latestRequestIdRef }, requestId)) {
             return Result.fail({
@@ -172,7 +165,7 @@ export function useFeedLanding() {
           }
 
           const landingArticleResult = resolveFeedLandingArticleResult({
-            articles,
+            articles: flattenArticleQueryData(articleData),
             sortUnread,
             viewMode: preserveStarredContext ? "starred" : "unread",
           });

@@ -8,6 +8,8 @@ import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "@/api/tauri-commands";
 import * as tauriCommands from "@/api/tauri-commands";
+import { createInfiniteArticleQueryData } from "@/hooks/article-cache-projection";
+import { useArticles } from "@/hooks/use-articles";
 import { useFeedLanding } from "@/hooks/use-feed-landing";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -115,9 +117,8 @@ describe("useFeedLanding", () => {
   });
 
   it("lands on the first visible article in reader mode for normal feeds", async () => {
-    const { result } = renderHook(() => useFeedLanding(), {
-      wrapper: createWrapper(),
-    });
+    const { queryClient, wrapper } = createQueryWrapper();
+    const { result } = renderHook(() => useFeedLanding(), { wrapper });
 
     await act(async () => {
       await result.current("feed-1");
@@ -132,6 +133,36 @@ describe("useFeedLanding", () => {
       expect(useUiStore.getState().contentMode).toBe("reader");
       expect(useUiStore.getState().browserUrl).toBeNull();
     });
+    expect(queryClient.getQueryData(queryKeys.articles.byFeed("feed-1", "all"))).toEqual(
+      createInfiniteArticleQueryData(listSampleArticlesByFeedId("feed-1")),
+    );
+  });
+
+  it("keeps the feed selected when an in-flight article list returns only read articles", async () => {
+    const page = createDeferred<typeof sampleArticles>();
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_articles") {
+        return page.promise;
+      }
+      return cmd === "list_feeds" ? listSampleFeedsByAccountId(args.accountId) : undefined;
+    });
+    const { queryClient, wrapper } = createQueryWrapper();
+    queryClient.setQueryData(queryKeys.feeds.byAccount("acc-1"), listSampleFeedsByAccountId("acc-1"));
+    const { result } = renderHook(
+      () => {
+        useArticles("feed-1");
+        return useFeedLanding();
+      },
+      { wrapper },
+    );
+
+    await act(async () => {
+      const landing = result.current("feed-1");
+      page.resolve(listReadFeedArticles("feed-1"));
+      expect(await landing).toEqual(Result.succeed({ type: "feed_selected", feedId: "feed-1", articleId: null }));
+    });
+
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-1" });
   });
 
   it("returns a failure result when no account is selected", async () => {
@@ -369,7 +400,10 @@ describe("useFeedLanding", () => {
     });
   });
 
-  it("falls back to cached feed articles when landing fetch fails", async () => {
+  it.each([
+    { shape: "array", data: listSampleArticlesByFeedId("feed-1") },
+    { shape: "infinite", data: createInfiniteArticleQueryData(listSampleArticlesByFeedId("feed-1")) },
+  ])("falls back to the $shape cache when landing fetch fails", async ({ data }) => {
     setupTauriMocks((cmd, args) => {
       switch (cmd) {
         case "list_feeds":
@@ -382,7 +416,7 @@ describe("useFeedLanding", () => {
     });
 
     const { queryClient, wrapper } = createQueryWrapper();
-    queryClient.setQueryData(queryKeys.articles.byFeed("feed-1", "all"), listSampleArticlesByFeedId("feed-1"));
+    queryClient.setQueryData(queryKeys.articles.byFeed("feed-1", "all"), data);
 
     const { result } = renderHook(() => useFeedLanding(), { wrapper });
 
