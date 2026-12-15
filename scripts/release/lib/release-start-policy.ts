@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { createGitHubClient, type GitHubClient, type ReleaseEnvironment } from "./github-client.ts";
+import { requireReleaseNotes } from "./release-notes.ts";
 
 type GitObject = { type: string; sha: string };
 type GitRef = { object: GitObject };
@@ -176,8 +177,7 @@ export const extractReleaseNotes = (source: string, releaseTag: string): string 
   const remaining = changelog.slice((match.index ?? 0) + match[0].length);
   const nextHeading = remaining.search(/^##[ \t]+/m);
   const notes = (nextHeading === -1 ? remaining : remaining.slice(0, nextHeading)).trim();
-  if (!notes) throw new Error(`CHANGELOG.md section ${version} is empty`);
-  return notes;
+  return requireReleaseNotes(notes, `CHANGELOG.md section ${version}`);
 };
 
 export const requireSuccessfulCi = (runs: WorkflowRun[], expectedSha: string): WorkflowRun => {

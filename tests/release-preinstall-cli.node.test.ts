@@ -12,6 +12,7 @@ const coldSources = [
   "scripts/release/validate-release-config.ts",
   "scripts/release/lib/github-client.ts",
   "scripts/release/lib/release-start-policy.ts",
+  "scripts/release/lib/release-notes.ts",
   "scripts/release/lib/release-source-policy.ts",
   "scripts/release/lib/config-validation.ts",
   "scripts/lib/type-guards.ts",

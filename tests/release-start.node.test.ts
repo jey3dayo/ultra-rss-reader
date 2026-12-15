@@ -55,6 +55,7 @@ describe("release starter", () => {
       "### Features\n\n- 日本語の変更内容\n\n## [0.64.3] - 2026-09-29\n\n- Old entry\n";
     expect(extractReleaseNotes(changelog, "v0.65.0")).toBe("### Features\n\n- 日本語の変更内容");
     expect(extractReleaseNotes(changelog.replace(/\n/g, "\r\n"), "v0.65.0")).toBe("### Features\n\n- 日本語の変更内容");
+    expect(() => extractReleaseNotes("## [0.65.0]\n### Added\n### Fixed", "v0.65.0")).toThrow("only headings");
     expect(() => extractReleaseNotes(changelog, "v0.65.1")).toThrow();
     expect(() => extractReleaseNotes(`${changelog}\n## [0.65.0]\n\nDuplicate\n`, "v0.65.0")).toThrow();
     expect(() => extractReleaseNotes("## [0.65.0]\n\n## [0.64.3]\n\nOld\n", "v0.65.0")).toThrow();

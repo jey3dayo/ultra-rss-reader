@@ -17,8 +17,8 @@ It does not publish the release or replace signing and artifact verification.
 ## Inputs and prerequisites
 
 Repository connector access, clone access, Git push authentication, and `gh`
-authentication are separate capabilities. This route uses authorized repository
-changes and the authenticated GitHub UI without local CLI credentials. The
+authentication are separate capabilities. Starting a draft only requires authorized repository
+changes and the authenticated GitHub UI. Verification and publication require authenticated `gh`. The
 parent owns mutations; workers may only inspect, draft, review, or observe.
 
 Prepare the five version owners with `scripts/release/bump-version.ts` in an
@@ -69,10 +69,23 @@ Compare actual assets with `scripts/release/artifacts.ts`, not count alone.
 Inventory checks do not independently verify cryptographic signatures or
 recompute artifact digests; describe the evidence and skipped checks accurately.
 
-When publication is authorized and required checks are satisfied, the parent
-uses the authenticated GitHub Release UI or existing `gh` credentials to
-publish. Confirm tag, notes, assets, stable/prerelease and latest settings,
-then re-read the published Release to verify them. Report the release URL,
+For both tag pushes and Actions starts, confirm the intended notes and run the
+[read-only draft verifier](../.codex/skills/release/references/artifact-verification.md).
+A missing, blank or headings-only body stops verification. Correct the draft
+and verify again after any changes. If authenticated `gh` is unavailable,
+leave the draft unpublished.
+
+Only after authorization and all required checks, the parent passes the
+verifier's `draft_sha256` to the publisher:
+
+```bash
+node scripts/release/publish-draft.ts v{new_version} {draft_sha256}
+```
+
+It checks the current draft against the verified snapshot and submits its
+notes and draft transition together by release ID. Do not bypass this check
+with the GitHub UI or a direct API edit. Re-read the published Release to
+verify its tag, notes, assets, stable/prerelease and latest settings. Report the release URL,
 source SHA, original build run URL/conclusion, artifact summary, and any
 release-specific exceptions. Publishing stable `latest.json` enables the
 existing updater distribution path.

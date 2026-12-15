@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { publishDraft } from "../scripts/release/publish-draft.ts";
 import {
   type DraftVerificationDependencies,
   type DraftVerificationStageError,
@@ -35,6 +36,7 @@ const createDependencies = (fixture: ReturnType<typeof createFixture>) => {
     downloadCalls: 0,
     fileReads: 0,
     keyReads: 0,
+    body: "## 🚀 Features\r\n\r\n- 日本語の変更内容" as string | null | undefined,
     malformedReleaseView: false,
     failDownload: false,
     failRunRequest: false,
@@ -66,6 +68,7 @@ const createDependencies = (fixture: ReturnType<typeof createFixture>) => {
           name: asset.name,
           size: asset.size,
         })),
+        body: state.body,
         draft: fixture.release.isDraft,
         html_url: fixture.release.url,
         id: fixture.release.id,
@@ -156,6 +159,59 @@ describe("draft release verification workflow", () => {
     const result = runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies);
 
     expect(unwrapSuccess(result).verification).toEqual({ assetCount: 16, signatureCount: 3, version: "0.66.0" });
+  });
+
+  it.each([
+    undefined,
+    null,
+    "",
+    " \t\n　",
+    "## 🚀 Features\r\n  ### Fixes\n",
+    "Release\nChanges\n=======\n",
+    "## Heading\n\n---\n***\n___\n- - -\n* * *\n_ _ _",
+    '<h2 id="release">\n<span>変更点</span>\n</h2>\n\n***',
+  ])("rejects a draft without notes before downloading or publishing: %j", (body) => {
+    const fixture = createFixture();
+    const { dependencies, state } = createDependencies(fixture);
+    state.body = body;
+    const failure = unwrapFailure(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies));
+    expect(failure.message).toContain("add release notes");
+    expect(state.downloadCalls).toBe(0);
+    const update = vi.fn();
+    expect(() => publishDraft([fixture.identity.tag, "a".repeat(64)], dependencies.requestJson, update)).toThrow(
+      "add release notes",
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each(["Changes\n-------\n本物の本文\n***", "## Changes\n\n- 日本語の変更内容\n_ _ _"])(
+    "accepts substantive notes with headings and separators: %j",
+    (body) => {
+      const fixture = createFixture();
+      const { dependencies, state } = createDependencies(fixture);
+      state.body = body;
+      expect(
+        unwrapSuccess(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies)).verification.assetCount,
+      ).toBe(16);
+    },
+  );
+
+  it("only publishes the same verified draft, sending its notes together with the draft transition", () => {
+    const fixture = createFixture();
+    const { dependencies, state } = createDependencies(fixture);
+    const { fingerprint } = unwrapSuccess(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies));
+    const args = [fixture.identity.tag, fingerprint];
+    const update = vi.fn();
+    const body = state.body;
+    state.body = "Different release notes";
+    expect(() => publishDraft(args, dependencies.requestJson, update)).toThrow("changed since verification");
+    expect(update).not.toHaveBeenCalled();
+    state.body = body;
+    publishDraft(args, dependencies.requestJson, update);
+    expect(update).toHaveBeenCalledOnce();
+    const [id, payload] = update.mock.calls[0];
+    expect(id).toBe(fixture.release.id);
+    expect(JSON.parse(payload)).toEqual({ body, draft: false, prerelease: false, make_latest: "true" });
   });
 
   it("loads jobs from the selected run attempt and verifies the complete Linux family", () => {

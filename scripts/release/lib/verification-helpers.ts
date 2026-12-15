@@ -1,7 +1,14 @@
+import { createHash } from "node:crypto";
 import * as v from "valibot";
 import { decodeConfiguredUpdaterPublicKey } from "../minisign-verification.ts";
 import { expectedReleaseAssetNames } from "../release-artifact-contract.ts";
 import type { ReleaseVerificationRelease, ReleaseVerificationRun } from "../release-verification.ts";
+import { requireReleaseNotes } from "./release-notes.ts";
+
+type DraftRelease = ReleaseVerificationRelease & { body: string };
+
+export const draftFingerprint = (draft: DraftRelease): string =>
+  createHash("sha256").update(JSON.stringify(draft)).digest("hex");
 
 export type DraftVerificationArguments = {
   attempt: number;
@@ -63,6 +70,7 @@ const releaseApiSchema = v.object({
       size: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
     }),
   ),
+  body: v.nullish(v.string()),
   draft: v.boolean(),
   html_url: v.string(),
   id: positiveInteger,
@@ -96,7 +104,7 @@ const runSchema = v.object({
   workflowName: v.string(),
 });
 
-const parseRelease = (value: unknown): { id: number; release: ReleaseVerificationRelease } => {
+const parseRelease = (value: unknown): { id: number; release: DraftRelease } => {
   const parsed = v.parse(releaseApiSchema, value);
   return {
     id: parsed.id,
@@ -108,6 +116,7 @@ const parseRelease = (value: unknown): { id: number; release: ReleaseVerificatio
         name: asset.name,
         size: asset.size,
       })),
+      body: requireReleaseNotes(parsed.body, `GitHub release ${parsed.tag_name} body`),
       id: parsed.id,
       isDraft: parsed.draft,
       isPrerelease: parsed.prerelease,
@@ -133,7 +142,7 @@ export const parseRun = (value: unknown): ReleaseVerificationRun => v.parse(runS
 export const resolveDraftReleaseFromResponse = (
   tag: string,
   requestJson: (args: readonly string[]) => unknown,
-): ReleaseVerificationRelease => {
+): DraftRelease => {
   const view = parseReleaseView(
     requestJson(["release", "view", tag, "--json", "databaseId,isDraft,isPrerelease,tagName,url"]),
     tag,
