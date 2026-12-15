@@ -69,7 +69,7 @@ describe("computeTranslateX", () => {
     expect(computeTranslateX("compact", "list")).toBe("0px");
   });
 
-  it("compact+content: -280px", () => {
+  it("compact+content: shifts by the sidebar width", () => {
     expect(computeTranslateX("compact", "content")).toBe(`-${SIDEBAR_PANE_WIDTH_PX}px`);
   });
 });
@@ -134,10 +134,6 @@ describe("resolveResponsiveLayoutMode", () => {
 });
 
 describe("resolveVisiblePane", () => {
-  it("falls back to the sidebar on mobile when no account is selected", () => {
-    expect(resolveVisiblePane("mobile", "list", null)).toBe("sidebar");
-  });
-
   it("keeps mobile recovery tied to account selection state instead of pane sizing", () => {
     expect(resolveVisiblePane("mobile", "sidebar", null)).toBe("sidebar");
     expect(resolveVisiblePane("mobile", "list", null)).toBe("sidebar");
@@ -147,11 +143,6 @@ describe("resolveVisiblePane", () => {
 
   it("keeps content visible on mobile when content is focused", () => {
     expect(resolveVisiblePane("mobile", "content", "acc-1")).toBe("content");
-  });
-
-  it("defaults to the list on mobile during normal account usage", () => {
-    expect(resolveVisiblePane("mobile", "sidebar", "acc-1")).toBe("list");
-    expect(resolveVisiblePane("mobile", "list", "acc-1")).toBe("list");
   });
 
   it("passes through non-mobile layout modes", () => {

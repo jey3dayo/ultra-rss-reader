@@ -37,7 +37,6 @@ export function subscribeMatchMediaChange(mediaQuery: MediaQueryList, listener: 
       } catch {
         return () => {};
       }
-      // Fall through to the legacy listener API below.
     }
   }
 
