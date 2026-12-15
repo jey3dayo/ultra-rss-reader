@@ -133,7 +133,7 @@ function toRedactedCommandError(error: unknown): AppError {
   if (parsed.success) {
     const appError = parsed.output;
     if (isCloudflareAccessRollbackFailure(appError)) {
-      return { type: "UserVisible", message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED };
+      return { type: "UserVisible", kind: appError.kind, message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED };
     }
     if (appError.type !== "Diagnostics") {
       return { ...appError, message: REDACTED_CREDENTIAL_OPERATION_MESSAGE };

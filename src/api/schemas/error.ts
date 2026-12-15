@@ -50,6 +50,7 @@ const appErrorKindSchema = v.fallback(
       "database_disk_full",
       "database_corrupt",
       "database_migration_failed",
+      "credential_rollback_failed",
     ]),
   ),
   undefined,

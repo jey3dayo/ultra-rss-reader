@@ -7,6 +7,7 @@ import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountConfigForm } from "@/components/settings/add-account/account-config-form";
+import { resolveCredentialSaveFailureMessage } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
 import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/account-detail/use-account-detail-credentials-editor";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -18,8 +19,8 @@ const recoveryCopy = {
 function throwRollbackFailure() {
   throw {
     type: "UserVisible",
-    message:
-      "Write reflected current-dummy-secret previous-dummy-secret. Credential rollback failed (FreshRSS password: failed; Cloudflare Access: restored). Recovery required: re-enter credentials or remove Access in account settings before reconnecting.",
+    kind: "credential_rollback_failed",
+    message: "復元失敗 current-dummy-secret previous-dummy-secret",
   };
 }
 
@@ -32,6 +33,11 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
     vi.restoreAllMocks();
     resetTauriRuntimeFlags();
     useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  it("shows recovery even if the redacted message changes", () => {
+    const error = { type: "UserVisible", kind: "credential_rollback_failed", message: "復元失敗" } as const;
+    expect(resolveCredentialSaveFailureMessage(error, true, i18n.getFixedT("ja", "settings"))).toBe(recoveryCopy.ja);
   });
 
   it.each([

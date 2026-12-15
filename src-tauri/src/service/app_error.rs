@@ -47,6 +47,7 @@ pub enum AppErrorKind {
     DatabaseDiskFull,
     DatabaseCorrupt,
     DatabaseMigrationFailed,
+    CredentialRollbackFailed,
 }
 
 impl From<DatabaseErrorKind> for AppErrorKind {

@@ -573,8 +573,13 @@ fn cloudflare_access_rollback_failure_explicitly_requires_recovery() {
         || Ok(()),
     )
     .unwrap_err();
-    assert!(error.to_string().contains("Recovery required"));
-    assert!(error.to_string().contains("Cloudflare Access: failed"));
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind {
+            kind: AppErrorKind::CredentialRollbackFailed,
+            ..
+        }
+    ));
     assert!(!error.to_string().contains("new-dummy-secret"));
     assert_eq!(
         store.password.borrow().as_deref(),
