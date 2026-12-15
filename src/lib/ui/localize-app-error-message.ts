@@ -56,7 +56,14 @@ const validationByKind: ReadonlyMap<string, () => string> = new Map(Object.entri
 
 export function localizeUserVisibleAppErrorMessage(error: string | LocalizableError): string {
   if (typeof error !== "string" && error.kind !== undefined) {
-    return isDatabaseMaintenanceBusyError(error) ? i18n.t("errors.database_maintenance_busy") : error.message;
+    switch (error.kind) {
+      case "database_maintenance_busy":
+        return i18n.t("errors.database_maintenance_busy");
+      case "invalid_clipboard_text":
+        return i18n.t("errors.invalid_clipboard_text");
+      default:
+        return error.message;
+    }
   }
   const kind = typeof error === "string" ? undefined : error[validationKind];
   const localize = kind && validationByKind.get(kind);

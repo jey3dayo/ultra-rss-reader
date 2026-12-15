@@ -42,6 +42,8 @@ pub enum AppError {
 pub enum AppErrorKind {
     DatabaseMaintenanceBusy,
     DatabaseLocked,
+    InvalidClipboardText,
+    InvalidReadingListUrl,
     DatabasePermissionDenied,
     DatabaseFileMoved,
     DatabaseDiskFull,

@@ -44,6 +44,8 @@ const appErrorKindSchema = v.fallback(
   v.optional(
     v.picklist([
       "database_maintenance_busy",
+      "invalid_clipboard_text",
+      "invalid_reading_list_url",
       "database_locked",
       "database_permission_denied",
       "database_file_moved",

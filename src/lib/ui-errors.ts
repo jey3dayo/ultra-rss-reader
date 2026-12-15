@@ -237,6 +237,11 @@ export function classifyRuntimeActionErrorCategory(
       }
     }
   }
+  if (isAppError(error)) {
+    if (error.kind === "invalid_clipboard_text") return validationCategory;
+    if (error.kind === "invalid_reading_list_url") return "invalid_url";
+  }
+
   const normalized = runtimeActionMessage(error).toLowerCase();
 
   if (
