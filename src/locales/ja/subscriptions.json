@@ -58,7 +58,7 @@
   "status_remote_fetch_error": "取得に失敗",
   "status_attention_30d": "注意",
   "status_stale_90d": "長期未更新",
-  "status_quiet_no_unread": "更新なし・未読なし",
+  "status_quiet_no_unread": "休眠",
   "status_no_articles": "記事なし",
   "meta_folder": "{{value}}",
   "meta_folder_none": "フォルダなし",

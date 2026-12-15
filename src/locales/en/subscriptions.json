@@ -58,7 +58,7 @@
   "status_remote_fetch_error": "Fetch failed",
   "status_attention_30d": "Attention",
   "status_stale_90d": "Long-term inactive",
-  "status_quiet_no_unread": "No updates · 0 unread",
+  "status_quiet_no_unread": "Dormant",
   "status_no_articles": "No articles",
   "meta_folder": "{{value}}",
   "meta_folder_none": "No folder",
