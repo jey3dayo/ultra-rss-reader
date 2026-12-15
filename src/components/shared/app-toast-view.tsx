@@ -51,7 +51,7 @@ const toastBorderVariants = cva("", {
 const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground", {
   variants: {
     rail: {
-      false: "max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 px-3 py-2 text-sm shadow-elevation-2",
+      false: "max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 px-3 py-2 text-sm shadow-elevation-2 touch:gap-y-3.5",
       true: [
         "fixed top-1 right-32 max-w-[max(12rem,min(32rem,calc(100vw-25rem)))]",
         "items-center gap-2 py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
@@ -60,14 +60,17 @@ const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground
   },
 });
 
-const toastActionsVariants = cva("flex flex-wrap items-center gap-2", {
+const TOAST_STACKED_ACTION_CLASS_NAME =
+  "relative touch:min-h-8 touch:after:absolute touch:after:-inset-x-px touch:after:-inset-y-[calc(--spacing(1.5)+1px)]";
+
+const toastActionsVariants = cva("flex min-w-0 flex-wrap items-center gap-2 touch:gap-y-3.5", {
   variants: {
     align: { start: "", end: "justify-end" },
     indent: { true: "pl-6" },
   },
 });
 
-const toastDecisionActionVariants = cva("min-h-8 min-w-16 rounded-md px-3 text-xs font-medium", {
+const toastDecisionActionVariants = cva(cn(TOAST_STACKED_ACTION_CLASS_NAME, "min-w-16 text-xs"), {
   variants: { primary: { true: TOAST_PRIMARY_ACTION_CLASS_NAME } },
 });
 
@@ -224,6 +227,7 @@ function AppToastStackedContent({
               className={cn(
                 "absolute -right-3 top-[calc((1lh-2rem)/2)] shrink-0 leading-[inherit]",
                 TOAST_CLOSE_TOUCH_HIT_AREA_CLASS_NAME,
+                "touch:after:-right-px touch:after:-left-[calc(--spacing(3)+1px)]",
                 "text-[length:inherit] text-foreground-soft hover:text-foreground",
               )}
             >
@@ -271,11 +275,11 @@ function AppToastStackedContent({
                     onClick={action.onClick}
                     disabled={resolveActionDisabled(action.disabled)}
                     variant={isPrimary ? "default" : "outline"}
-                    size="sm"
+                    size="multiline"
                     data-action-role={isPrimary ? "primary" : "secondary"}
                     className={toastDecisionActionVariants({ primary: isPrimary })}
                   >
-                    {action.label}
+                    <span className="min-w-0">{action.label}</span>
                   </Button>
                 );
               })}
@@ -294,10 +298,14 @@ function ToastLinkAction({ action }: { action: ToastAction }) {
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
       variant="ghost"
-      size="sm"
-      className={cn("min-h-8 px-0 py-1", TOAST_LINK_ACTION_CLASS_NAME)}
+      size="multiline"
+      className={cn(
+        TOAST_STACKED_ACTION_CLASS_NAME,
+        "justify-start px-0 text-start touch:min-w-11",
+        TOAST_LINK_ACTION_CLASS_NAME,
+      )}
     >
-      {action.label}
+      <span className="min-w-0">{action.label}</span>
     </Button>
   );
 }

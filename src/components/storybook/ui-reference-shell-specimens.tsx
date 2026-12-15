@@ -127,8 +127,10 @@ export function ShellExamplesSpecimen() {
                 </div>
                 <p className="text-sm text-foreground">この購読を削除しますか？</p>
                 <div className="flex w-full flex-col gap-2">
-                  <Button className="min-h-11 w-full">削除する</Button>
-                  <Button variant="ghost" className="min-h-11 w-full text-muted-foreground">
+                  <Button size="multiline" className="w-full">
+                    削除する
+                  </Button>
+                  <Button variant="ghost" size="multiline" className="w-full text-muted-foreground">
                     キャンセル
                   </Button>
                 </div>
