@@ -56,7 +56,7 @@ export function AccountSwitcherTriggerButton({
       {...{ [SIDEBAR_FALLBACK_TARGET_ATTRIBUTE]: "true" }}
       aria-haspopup={hasMultipleAccounts ? "menu" : undefined}
       aria-expanded={hasMultipleAccounts ? isExpanded : undefined}
-      aria-controls={hasMultipleAccounts ? controlsId : undefined}
+      aria-controls={hasMultipleAccounts && isExpanded ? controlsId : undefined}
       className={cn(
         "group flex w-full flex-col items-start gap-1 rounded-md text-left select-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
         canOpenAccountList

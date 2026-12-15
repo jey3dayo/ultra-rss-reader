@@ -2714,11 +2714,13 @@ describe("Sidebar", () => {
 
     const trigger = await screen.findByRole("button", { name: /Local/ });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).not.toHaveAttribute("aria-controls");
 
     await user.click(trigger);
 
     const menu = await screen.findByRole("menu", { name: "Accounts" });
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(trigger).toHaveAttribute("aria-controls", menu.id);
     expect(menu).toBeInTheDocument();
 
     fireEvent.keyDown(menu, { key: "Escape" });
@@ -2919,7 +2921,9 @@ describe("Sidebar", () => {
 
     expect(feedsButton.closest('[data-slot="scroll-area"]')).toBeNull();
     expect(tagsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
-    expect(scrollArea).toBeInTheDocument();
+    const feedsPanel = document.getElementById(feedsButton.getAttribute("aria-controls") ?? "");
+    expect(feedsPanel).toContainElement(await screen.findByRole("button", { name: /Tech Blog/ }));
+    expect(feedsPanel).not.toContainElement(tagsButton);
   });
 
   it("keeps footer actions outside the scroll area and opens settings from the bottom action row", async () => {
