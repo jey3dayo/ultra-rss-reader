@@ -1,4 +1,13 @@
 {
+  "feed_tags": {
+    "title": "Subscription tags",
+    "any": "Subscription tags (match any)",
+    "clear": "Clear",
+    "unread": "{{total, count}} unread",
+    "missing": "A selected subscription tag is unavailable. Clear the filter to continue.",
+    "retry": "Reload subscription tags",
+    "bulk_disabled": "Clear the subscription tag filter before marking articles read in bulk."
+  },
   "articles": "Articles",
   "feeds": "Feeds",
   "unread": "Unread",

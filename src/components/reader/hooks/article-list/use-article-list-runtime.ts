@@ -26,6 +26,7 @@ export function useArticleListRuntime() {
         feedId: sources.sourcePlan.feedId,
         folderId: sources.sourcePlan.folderId,
         tagId: sources.sourcePlan.tagId,
+        feedTagScope: sources.sourcePlan.feedTagScope,
         sourceFilter: sources.sourcePlan.query?.filter ?? null,
         effectiveViewMode: sources.sourcePlan.effectiveViewMode,
         retainedArticleIds: uiState.retainedArticleIds,
@@ -36,6 +37,7 @@ export function useArticleListRuntime() {
       sources.sourcePlan.feedId,
       sources.sourcePlan.folderId,
       sources.sourcePlan.tagId,
+      sources.sourcePlan.feedTagScope,
       sources.sourcePlan.query?.filter,
       sources.sourcePlan.effectiveViewMode,
       uiState.retainedArticleIds,
@@ -44,10 +46,19 @@ export function useArticleListRuntime() {
   );
   const search = useArticleListSearch({ selectedAccountId: uiState.selectedAccountId, scope: searchScope });
 
+  const taggedFeedIds = sources.taggedFeedIds;
+  const searchResults = useMemo(
+    () =>
+      taggedFeedIds
+        ? search.searchResults?.filter((article) => taggedFeedIds.has(article.feed_id))
+        : search.searchResults,
+    [taggedFeedIds, search.searchResults],
+  );
   return {
     ...uiState,
     isFirstRun,
     source: sources,
     ...search,
+    searchResults,
   };
 }

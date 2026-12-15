@@ -10,6 +10,7 @@ export type InvalidateFeedQueriesOptions = {
   includeLocalFeedSyncStatuses?: boolean;
   includeRemoteFeedSyncStatuses?: boolean;
   includeAccounts?: boolean;
+  includeFeedTags?: boolean;
 };
 
 export type InvalidateArticleQueriesOptions = {
@@ -133,6 +134,7 @@ export const FEED_INVALIDATION_TARGETS = [
     defaultEnabled: false,
     queryKeys: [queryKeys.accounts.root],
   },
+  { option: "includeFeedTags", defaultEnabled: false, queryKeys: [queryKeys.feedTags.root] },
 ] as const satisfies ReadonlyArray<InvalidationTarget<keyof InvalidateFeedQueriesOptions>>;
 
 export const ARTICLE_INVALIDATION_TARGETS = [
@@ -144,7 +146,7 @@ export const ARTICLE_INVALIDATION_TARGETS = [
   {
     option: "includeAccountArticles",
     defaultEnabled: true,
-    queryKeys: [queryKeys.accountArticles.root, queryKeys.folderArticles.root],
+    queryKeys: [queryKeys.accountArticles.root, queryKeys.folderArticles.root, queryKeys.feedTagged.root],
   },
   {
     option: "includeStarredArticles",
@@ -235,6 +237,7 @@ export const ARTICLE_MUTATION_INVALIDATION_MATRIX = {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.feeds.root,
@@ -251,6 +254,7 @@ export const ARTICLE_MUTATION_INVALIDATION_MATRIX = {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountStarredCount.root,
       queryKeys.articlesByTag.root,
@@ -269,6 +273,7 @@ export const ARTICLE_MUTATION_INVALIDATION_MATRIX = {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -309,6 +314,7 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -326,6 +332,7 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -341,6 +348,8 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
     queryKeys: [
       queryKeys.feeds.root,
       queryKeys.articles.root,
+      queryKeys.feedTagged.root,
+      queryKeys.feedTags.root,
       queryKeys.localFeedSyncStatuses.root,
       queryKeys.remoteFeedSyncStatuses.root,
       queryKeys.accounts.root,
@@ -348,7 +357,7 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
   },
   "feed-edit-changed": {
     actionOwner: "feed-edit",
-    queryKeys: [queryKeys.feeds.root, queryKeys.folders.root],
+    queryKeys: [queryKeys.feeds.root, queryKeys.folders.root, queryKeys.feedTagged.root],
   },
   "feed-edit-no-change": {
     actionOwner: "feed-edit",
@@ -364,6 +373,7 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,

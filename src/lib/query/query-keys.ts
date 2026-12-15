@@ -1,7 +1,8 @@
 // Query key roots, scoped key factories, and query-key inspection helpers.
 import type { QueryKey } from "@tanstack/react-query";
-import type { ArticleSearchScope } from "@/api/schemas";
+import type { ArticleSearchMode, ArticleSearchScope } from "@/api/schemas";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
+import type { FeedTaggedArticleScope } from "@/api/tauri-commands";
 import type { ReaderFilter } from "@/lib/reader/reader-query";
 
 export type QueryInvalidationKey = ReturnType<typeof createSchemaVersionedQueryKey<string>>;
@@ -68,6 +69,12 @@ export const queryKeys = {
   },
   feedTagged: {
     root: QUERY_KEY_ROOTS.feedTagged,
+    list: (scope: FeedTaggedArticleScope, mode: ReaderFilter) =>
+      [...QUERY_KEY_ROOTS.feedTagged, scope.accountId, "list", scope, mode] as const,
+    search: (scope: FeedTaggedArticleScope, query: string, mode: ArticleSearchMode, retainedArticleIds?: string[]) =>
+      [...QUERY_KEY_ROOTS.feedTagged, scope.accountId, "search", scope, mode, query, retainedArticleIds ?? []] as const,
+    unread: (scope: FeedTaggedArticleScope) =>
+      [...QUERY_KEY_ROOTS.feedTagged, scope.accountId, "unread", scope] as const,
   },
   folders: {
     root: QUERY_KEY_ROOTS.folders,

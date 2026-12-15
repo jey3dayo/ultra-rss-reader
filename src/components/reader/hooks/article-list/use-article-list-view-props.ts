@@ -1,5 +1,6 @@
 import { useArticleListBodyProps } from "@/components/reader/hooks/article-list/use-article-list-body-props";
 import { canMarkArticleListSelectionRead } from "@/lib/articles/article-list";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import type { UseArticleListViewPropsParams, UseArticleListViewPropsResult } from "./article-list-controller.types";
 
 export function useArticleListViewProps({
@@ -78,7 +79,9 @@ export function useArticleListViewProps({
       searchQuery,
       searchInputRef,
       labels: {
-        markAllReadLabel: markAllReadEnabled ? t("mark_all_as_read") : t("mark_all_as_read_disabled"),
+        markAllReadLabel: markAllReadEnabled
+          ? t("mark_all_as_read")
+          : t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_as_read_disabled"),
         markAllReadButtonText: t("mark_all_read_short"),
         searchArticlesLabel: t("search_articles"),
         searchArticlesButtonText: t("search_short"),
@@ -97,7 +100,7 @@ export function useArticleListViewProps({
       onCloseSearch: handleCloseSearch,
       onSearchQueryChange: setSearchQuery,
     },
-    bodyProps,
+    bodyProps: { ...bodyProps, markAllReadDisabled: hasFeedTagFilter(selection) },
     footerProps: {
       viewMode: footerViewMode,
       hidden: contentMode === "browser",

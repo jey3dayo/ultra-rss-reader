@@ -200,6 +200,7 @@ describe("mute settings contracts", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,

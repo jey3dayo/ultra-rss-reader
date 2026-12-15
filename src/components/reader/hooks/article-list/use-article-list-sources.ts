@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import { useAccountArticles, useArticles, useFolderArticles, useRecentArticles } from "@/hooks/use-articles";
+import { useFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
 import { useFolders } from "@/hooks/use-folders";
 import { adoptSnapshotByKey, useScreenSnapshot } from "@/hooks/use-screen-snapshot";
@@ -13,6 +14,7 @@ import {
   type RetainedArticlesSnapshot,
 } from "@/lib/articles/article-list";
 import {
+  hasFeedTagFilter,
   type ReaderSelectionAvailability,
   type ReaderSourceKind,
   resolveReaderSourcePlan,
@@ -64,6 +66,7 @@ function resolveLatestAccountArticles(params: {
 function recoverStaleReaderSelection(selection: UseArticleListSourcesParams["selection"]): void {
   const currentSelection = useUiStore.getState().selection;
 
+  if (hasFeedTagFilter(currentSelection)) return;
   switch (selection.type) {
     case "feed":
       if (currentSelection.type !== "feed" || currentSelection.feedId !== selection.feedId) {
@@ -93,7 +96,14 @@ export function useArticleListSources({
   retainedArticleIds,
   viewMode,
 }: UseArticleListSourcesParams): UseArticleListSourcesResult {
-  const sourcePlan = resolveReaderSourcePlan(selection, viewMode, selectedAccountId);
+  const sourcePlan = useMemo(
+    () => resolveReaderSourcePlan(selection, viewMode, selectedAccountId),
+    [selection, viewMode, selectedAccountId],
+  );
+  const scope = sourcePlan.feedTagScope;
+  const accountOptions = scope?.kind === "account" ? { feedTagScope: scope } : {};
+  const folderOptions = scope?.kind === "folder" ? { feedTagScope: scope } : {};
+  const feedTags = useFeedTags(scope?.accountId ?? null);
   const { data: feeds, isLoading: isLoadingFeeds } = useFeeds(selectedAccountId);
   const { data: folders, isLoading: isLoadingFolders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();
@@ -103,14 +113,16 @@ export function useArticleListSources({
   const feedArticlesQuery = useArticles(sourcePlan.feedId, {
     mode: sourcePlan.feedMode,
   });
-  const allAccountArticlesQuery = useAccountArticles(sourcePlan.accountId, { mode: "all" });
+  const allAccountArticlesQuery = useAccountArticles(sourcePlan.accountId, { mode: "all", ...accountOptions });
   const accountArticlesQuery = useAccountArticles(sourcePlan.accountId, {
     mode: sourcePlan.accountMode,
+    ...accountOptions,
   });
   const folderArticlesQuery = useFolderArticles(sourcePlan.folderId, {
     mode: sourcePlan.folderMode,
+    ...folderOptions,
   });
-  const allFolderArticlesQuery = useFolderArticles(sourcePlan.folderId, { mode: "all" });
+  const allFolderArticlesQuery = useFolderArticles(sourcePlan.folderId, { mode: "all", ...folderOptions });
   const recentArticlesQuery = useRecentArticles(sourcePlan.sourceKind === "recent" ? sourcePlan.accountId : null, {
     mode: sourcePlan.recentMode,
   });
@@ -277,23 +289,28 @@ export function useArticleListSources({
     primarySourceSnapshotCandidate !== null,
   );
   const adoptedPrimarySourceSnapshot = adoptSnapshotByKey(primarySourceSnapshot, "contextKey", sourcePlan.sourceKey);
-  const resolvedPrimarySourceArticles = adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles;
+  const resolvedPrimarySourceArticles = scope
+    ? primarySourceArticles
+    : (adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles);
   const currentRetainedArticles = useMemo(() => {
     return collectRetainedArticlesFromSources({
       retainedArticleIds,
-      sources: [
-        primarySourceArticles,
-        latestAccountArticles,
-        latestFolderArticles,
-        latestAllFolderArticles,
-        latestRecentArticles,
-        latestFeedArticles,
-        latestAllFeedArticles,
-        latestAllAccountArticles,
-        tagArticles,
-      ],
+      sources: scope
+        ? [primarySourceArticles, scope.kind === "account" ? latestAllAccountArticles : latestAllFolderArticles]
+        : [
+            primarySourceArticles,
+            latestAccountArticles,
+            latestFolderArticles,
+            latestAllFolderArticles,
+            latestRecentArticles,
+            latestFeedArticles,
+            latestAllFeedArticles,
+            latestAllAccountArticles,
+            tagArticles,
+          ],
     });
   }, [
+    scope,
     latestAccountArticles,
     latestFeedArticles,
     latestAllFeedArticles,
@@ -331,14 +348,34 @@ export function useArticleListSources({
       contextKey: sourcePlan.sourceKey,
     });
   }, [resolvedPrimarySourceArticles, retainedArticleIds, retainedArticlesSnapshot, sourcePlan.sourceKey]);
+  const taggedFeedIds = useMemo(() => {
+    if (!scope) return undefined;
+    if (!feedTags.data || feedTags.isError) return new Set<string>();
+    const requested = new Set(scope.tagIds);
+    const selectedTags = feedTags.data.filter((tag) => tag.account_id === scope.accountId && requested.has(tag.id));
+    if (selectedTags.length !== requested.size) return new Set<string>();
+    const taggedFeeds = new Set(selectedTags.flatMap((tag) => tag.feed_ids));
+    return new Set(
+      latestFeeds
+        ?.filter((feed) => taggedFeeds.has(feed.id) && (scope.kind === "account" || scope.folderId === feed.folder_id))
+        .map((feed) => feed.id),
+    );
+  }, [scope, feedTags.data, feedTags.isError, latestFeeds]);
+  const scopedArticles = useMemo(() => {
+    if (!taggedFeedIds) return resolvedPrimarySourceArticlesWithRetained;
+    if (primaryArticleQuery.isError) return undefined;
+    return resolvedPrimarySourceArticlesWithRetained?.filter((article) => taggedFeedIds.has(article.feed_id));
+  }, [taggedFeedIds, primaryArticleQuery.isError, resolvedPrimarySourceArticlesWithRetained]);
   const isPrimarySourceLoading = primarySourceLoading && adoptedPrimarySourceSnapshot === null;
   const isArticlesError = sourcePlan.query !== null && primaryArticleQuery.isError === true;
 
   return {
     sourcePlan,
     feeds: resolvedFeeds,
-    articles: resolvedPrimarySourceArticlesWithRetained,
-    isLoadingArticles: sourcePlan.query !== null && isPrimarySourceLoading,
+    articles: scopedArticles,
+    taggedFeedIds,
+    isLoadingArticles:
+      sourcePlan.query !== null && (isPrimarySourceLoading || (!!scope && (feedTags.isLoading || isLoadingFeeds))),
     isArticlesError,
     articlesError: isArticlesError ? parseAppErrorOrNull(primaryArticleQuery.error) : null,
     fetchNextPage: primaryFetchNextPage ? () => primaryFetchNextPage() : undefined,

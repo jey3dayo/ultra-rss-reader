@@ -295,6 +295,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -327,6 +328,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -346,6 +348,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountStarredCount.root,
       queryKeys.articlesByTag.root,
@@ -366,6 +369,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,
@@ -381,6 +385,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.feeds.root,
@@ -397,6 +402,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountStarredCount.root,
       queryKeys.articlesByTag.root,
@@ -444,7 +450,10 @@ describe("query-invalidation", () => {
     };
 
     expectQueryKeys(() => invalidateFeedRootQueries(queryClient, "feed-display-update"), [queryKeys.feeds.root]);
-    expectQueryKeys(() => invalidateFeedEditQueries(queryClient, true), [queryKeys.feeds.root, queryKeys.folders.root]);
+    expectQueryKeys(
+      () => invalidateFeedEditQueries(queryClient, true),
+      [queryKeys.feeds.root, queryKeys.folders.root, queryKeys.feedTagged.root],
+    );
     expectQueryKeys(() => invalidateFeedEditQueries(queryClient, false), [queryKeys.folders.root]);
     expectQueryKeys(
       () => invalidateAccountSetupQueries(queryClient),
@@ -453,6 +462,7 @@ describe("query-invalidation", () => {
         queryKeys.articles.root,
         queryKeys.accountArticles.root,
         queryKeys.folderArticles.root,
+        queryKeys.feedTagged.root,
         queryKeys.starredArticles.root,
         queryKeys.accountUnreadCount.root,
         queryKeys.accountStarredCount.root,
@@ -468,6 +478,8 @@ describe("query-invalidation", () => {
       [
         queryKeys.feeds.root,
         queryKeys.articles.root,
+        queryKeys.feedTagged.root,
+        queryKeys.feedTags.root,
         queryKeys.localFeedSyncStatuses.root,
         queryKeys.remoteFeedSyncStatuses.root,
         queryKeys.accounts.root,
@@ -479,6 +491,7 @@ describe("query-invalidation", () => {
         queryKeys.articles.root,
         queryKeys.accountArticles.root,
         queryKeys.folderArticles.root,
+        queryKeys.feedTagged.root,
         queryKeys.starredArticles.root,
         queryKeys.accountUnreadCount.root,
         queryKeys.accountStarredCount.root,
@@ -496,6 +509,7 @@ describe("query-invalidation", () => {
         queryKeys.articles.root,
         queryKeys.accountArticles.root,
         queryKeys.folderArticles.root,
+        queryKeys.feedTagged.root,
         queryKeys.starredArticles.root,
         queryKeys.accountUnreadCount.root,
         queryKeys.accountStarredCount.root,
@@ -619,6 +633,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountStarredCount.root,
       queryKeys.articlesByTag.root,
@@ -635,6 +650,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountStarredCount.root,
       queryKeys.articlesByTag.root,
@@ -643,6 +659,7 @@ describe("query-invalidation", () => {
       queryKeys.recentArticles.root,
       queryKeys.feedArticleSummaries.root,
       queryKeys.feedArticleSummaries.subscriptionsIndex(" "),
+      queryKeys.feedTags.root,
     ];
 
     invalidateAddFeedQueries(queryClient, { accountId: " acc-1 " });
@@ -745,6 +762,7 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.articles.root },
       { queryKey: queryKeys.accountArticles.root },
       { queryKey: queryKeys.folderArticles.root },
+      { queryKey: queryKeys.feedTagged.root },
       { queryKey: queryKeys.starredArticles.root },
       { queryKey: queryKeys.accountUnreadCount.root },
       { queryKey: queryKeys.accountStarredCount.root },
@@ -907,9 +925,11 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.localFeedSyncStatuses.root },
       { queryKey: queryKeys.remoteFeedSyncStatuses.root },
       { queryKey: queryKeys.accounts.root },
+      { queryKey: queryKeys.feedTags.root },
       { queryKey: queryKeys.articles.root },
       { queryKey: queryKeys.accountArticles.root },
       { queryKey: queryKeys.folderArticles.root },
+      { queryKey: queryKeys.feedTagged.root },
       { queryKey: queryKeys.starredArticles.root },
       { queryKey: queryKeys.accountStarredCount.root },
       { queryKey: queryKeys.articlesByTag.root },
@@ -969,6 +989,7 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.accountStarredCount.byFeed("acc-1") },
       { queryKey: queryKeys.accountArticles.byAccountPrefix("acc-1") },
       { queryKey: queryKeys.articles.byFeed("feed-1", "all") },
+      { queryKey: queryKeys.feedTagged.root },
     ]);
   });
 

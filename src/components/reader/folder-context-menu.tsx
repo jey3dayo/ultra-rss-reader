@@ -4,6 +4,7 @@ import type { FeedDto, FolderDto } from "@/api/tauri-commands";
 import { useOldUnreadReadAction } from "@/components/reader/hooks/feed-actions/use-old-unread-read-action";
 import { useMarkFolderRead } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
@@ -41,6 +42,7 @@ export function FolderContextMenuContent({
   const { t } = useTranslation("reader");
   const [renameOpen, setRenameOpen] = useState(false);
   const { t: sidebarT } = useTranslation("sidebar");
+  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const markFolderRead = useMarkFolderRead();
   const markOldUnreadRead = useOldUnreadReadAction("folder", folder.id);
@@ -61,6 +63,7 @@ export function FolderContextMenuContent({
       <FolderContextMenuView
         editLabel={t("edit_ellipsis")}
         onRename={() => setRenameOpen(true)}
+        bulkDisabled={bulkDisabled}
         markAllReadLabel={t("mark_all_as_read")}
         markOldUnreadReadLabel={t("mark_old_unread_read")}
         oldUnreadDayLabel={(days) => t("old_unread_older_than_days", { count: days })}

@@ -12,7 +12,7 @@ import type { WebPreviewSessionMode } from "@/lib/articles/article-display";
 import { type ArticleViewSummaryState, buildArticleViewSummaryResult } from "@/lib/articles/article-view";
 import { resolveFeedLandingDisplay } from "@/lib/feed/feed-landing";
 import type { ContentMode } from "@/lib/layout/layout-state.types";
-import type { ReaderQuerySelection } from "@/lib/reader/reader-query";
+import { hasFeedTagFilter, type ReaderQuerySelection } from "@/lib/reader/reader-query";
 import { resolveReaderSelectionSourceKind, resolveReaderSourceArticles } from "@/lib/reader/reader-source-articles";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -121,23 +121,25 @@ function resolveArticleViewEmptyState(params: ArticleViewEmptyStateParams): Arti
     webPreviewSessionMode,
   } = params;
 
-  const summaryResult = buildArticleViewSummaryResult({
-    selection,
-    selectedFeedId,
-    feeds,
-    folders,
-    tags,
-    filteredArticles,
-    summaryArticles: resolveReaderSourceArticles({
-      sourceKind: resolveReaderSelectionSourceKind(selection),
-      feedArticles: allFeedArticles,
-      folderArticles: allFolderArticles,
-      tagArticles: allTagArticles,
-      recentArticles: allRecentArticles,
-    }),
-    allFeedArticles,
-  });
-  const summary = Result.isSuccess(summaryResult) ? Result.unwrap(summaryResult) : undefined;
+  const summaryResult = hasFeedTagFilter(selection)
+    ? undefined
+    : buildArticleViewSummaryResult({
+        selection,
+        selectedFeedId,
+        feeds,
+        folders,
+        tags,
+        filteredArticles,
+        summaryArticles: resolveReaderSourceArticles({
+          sourceKind: resolveReaderSelectionSourceKind(selection),
+          feedArticles: allFeedArticles,
+          folderArticles: allFolderArticles,
+          tagArticles: allTagArticles,
+          recentArticles: allRecentArticles,
+        }),
+        allFeedArticles,
+      });
+  const summary = summaryResult && Result.isSuccess(summaryResult) ? Result.unwrap(summaryResult) : undefined;
 
   return resolveEmptyArticleViewState({
     selectedAccountId,
@@ -206,7 +208,7 @@ export function useArticleViewSelection(): ArticleViewSelectionState {
   const viewMode = useUiStore((s) => s.viewMode);
   const webPreviewSessionMode = useUiStore((s) => s.webPreviewSessionMode);
   const selectedFeedId = selection.type === "feed" ? selection.feedId : null;
-  const selectedFolderId = selection.type === "folder" ? selection.folderId : null;
+  const selectedFolderId = selection.type === "folder" && !hasFeedTagFilter(selection) ? selection.folderId : null;
   const selectedTagId = selection.type === "tag" ? selection.tagId : null;
   const isRecentSmartView = selection.type === "smart" && selection.kind === "recent";
   const { data: folders } = useFolders(selectedAccountId);

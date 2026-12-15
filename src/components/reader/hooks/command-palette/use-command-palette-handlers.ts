@@ -12,6 +12,7 @@ import { executeAction } from "@/lib/actions";
 import { isAppActionAvailable } from "@/lib/app-actions";
 import { createCommandPaletteHistoryValue } from "@/lib/command-palette/command-history";
 import { addToHistory } from "@/lib/command-palette/command-history-storage";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { useUiStore } from "@/stores/ui-store";
@@ -146,6 +147,7 @@ export function useCommandPaletteHandlers({
     }
     const uiState = useUiStore.getState();
     if (
+      (action === "mark-all-read" && hasFeedTagFilter(uiState.selection)) ||
       (action === "check-for-updates" && manualUpdateCheckAvailable === false) ||
       !isAppActionAvailable(action, "commandPalette", {
         selectedAccountId: selectedAccountIdRef.current,

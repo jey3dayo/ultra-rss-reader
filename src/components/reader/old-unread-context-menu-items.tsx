@@ -8,6 +8,7 @@ const OLD_UNREAD_DAY_PRESETS = [7, 30, 90] as const;
 export type OldUnreadDayPreset = (typeof OLD_UNREAD_DAY_PRESETS)[number];
 
 type OldUnreadContextMenuItemsProps = {
+  disabled?: boolean;
   actionId: ContextMenuActionId;
   dayActionId: ContextMenuActionId;
   label: string;
@@ -16,6 +17,7 @@ type OldUnreadContextMenuItemsProps = {
 };
 
 export function OldUnreadContextMenuItems({
+  disabled,
   actionId,
   dayActionId,
   label,
@@ -24,7 +26,7 @@ export function OldUnreadContextMenuItems({
 }: OldUnreadContextMenuItemsProps) {
   return (
     <ContextMenu.SubmenuRoot>
-      <ContextMenu.SubmenuTrigger data-action-id={actionId} className={contextMenuStyles.item}>
+      <ContextMenu.SubmenuTrigger disabled={disabled} data-action-id={actionId} className={contextMenuStyles.item}>
         <span className="min-w-0 flex-1">{label}</span>
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>

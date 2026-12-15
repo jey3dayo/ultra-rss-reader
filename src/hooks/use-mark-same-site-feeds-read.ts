@@ -6,6 +6,7 @@ import { markFeedRead } from "@/api/tauri-commands";
 import { shouldRetainBulkMarkedRead } from "@/lib/articles/article-read-projection";
 import { extractNormalizedSiteHost } from "@/lib/feed/feed";
 import { invalidateArticleMutationQueries } from "@/lib/query/query-invalidation";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { useUiStore } from "@/stores/ui-store";
 import { patchCachedArticlesMarkedRead } from "./article-cache-projection";
 
@@ -57,6 +58,7 @@ export function useMarkSameSiteFeedsRead() {
 
   return useCallback(
     async ({ targetFeed, allAccountFeeds }: MarkSameSiteFeedsReadParams): Promise<MarkSameSiteFeedsReadResult> => {
+      const owner = useUiStore.getState().selection;
       const matchingFeeds = getSameSiteFeeds(targetFeed, allAccountFeeds);
 
       const succeededFeedIds: string[] = [];
@@ -64,6 +66,7 @@ export function useMarkSameSiteFeedsRead() {
       const allMarkedArticleIds: string[] = [];
 
       for (const feed of matchingFeeds) {
+        if (owner !== useUiStore.getState().selection || hasFeedTagFilter(owner)) break;
         const result = await markFeedRead(feed.id);
         if (Result.isSuccess(result)) {
           const markedArticleIds = Result.unwrap(result);
@@ -76,7 +79,7 @@ export function useMarkSameSiteFeedsRead() {
 
       // Apply the same retention policy as bulk mark-read
       const { viewMode, retainArticles } = useUiStore.getState();
-      if (shouldRetainBulkMarkedRead(viewMode)) {
+      if (owner === useUiStore.getState().selection && shouldRetainBulkMarkedRead(viewMode)) {
         retainArticles(allMarkedArticleIds);
       }
 

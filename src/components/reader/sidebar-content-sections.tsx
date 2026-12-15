@@ -6,6 +6,7 @@ import { AddFeedDialog } from "./add-feed-dialog";
 import type { FeedTreeEmptyState } from "./feed-tree.types";
 import { FeedTreeView } from "./feed-tree-view";
 import type { SidebarTagItemsParams } from "./hooks/sidebar/use-sidebar-tag-items";
+import { SidebarFeedTags } from "./reader-feed-tags";
 import { SidebarContentView } from "./sidebar-content-view";
 import type { SidebarDensity } from "./sidebar-density";
 import type { SidebarFeedTreeProps } from "./sidebar-feed-section.types";
@@ -118,12 +119,17 @@ export function SidebarContentSections({
         feedTree.showSkeleton ? (
           <SidebarFeedTreeSkeleton label={commonT("loading")} />
         ) : (
-          <FeedTreeView
-            {...feedTree.props}
-            sidebarDensity={sidebarDensity}
-            unfolderedLabel={feedTree.noFolderLabel}
-            emptyState={feedEmptyState}
-          />
+          <>
+            {subscriptions.isOpen && addFeedDialog.accountId && (
+              <SidebarFeedTags accountId={addFeedDialog.accountId} density={sidebarDensity} />
+            )}
+            <FeedTreeView
+              {...feedTree.props}
+              sidebarDensity={sidebarDensity}
+              unfolderedLabel={feedTree.noFolderLabel}
+              emptyState={feedEmptyState}
+            />
+          </>
         )
       }
       tagSection={tagSection}

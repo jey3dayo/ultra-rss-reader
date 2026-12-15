@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useMarkFeedRead, useMarkFolderRead } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { canMarkArticleListSelectionRead, resolveArticleListMarkAllReadCount } from "@/lib/articles/article-list";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { countUnreadFeedsInFolder } from "@/lib/sidebar/sidebar";
 import { useUiStore } from "@/stores/ui-store";
 import type {
@@ -39,7 +40,7 @@ export function useArticleListHeaderActions({
 
   const handleMarkAllRead = useCallback(() => {
     if (markAllReadDisabled) {
-      showToast(t("mark_all_read_unavailable_in_view"));
+      showToast(t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_read_unavailable_in_view"));
       return;
     }
 

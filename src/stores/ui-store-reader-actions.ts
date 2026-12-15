@@ -6,6 +6,7 @@ import {
   getRetainedArticleIdsAfterSelectingArticle,
 } from "@/lib/articles/article-retention";
 import type { FocusedPane } from "@/lib/layout/layout-state.types";
+import { canonicalFeedTagIds } from "@/lib/reader/reader-query";
 import {
   createSelectionHistory,
   pushSelectionHistory,
@@ -264,6 +265,32 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       ),
     selectSmartView: (kind) =>
       set((state) => getReaderScopeResetState(state, { type: "smart", kind }, { viewMode: getSmartViewMode(kind) })),
+    selectFeedTag: (accountId, tagId) =>
+      set((state) =>
+        state.selectedAccountId !== accountId || state.subscriptionsWorkspace !== null
+          ? state
+          : getReaderScopeResetState(
+              state,
+              { type: "all", feedTagIds: [tagId] },
+              { viewMode: getContextAwareScopeViewMode(state) },
+            ),
+      ),
+    setFeedTagFilter: (accountId, owner, ids) =>
+      set((state) => {
+        if (
+          state.selectedAccountId !== accountId ||
+          state.subscriptionsWorkspace !== null ||
+          state.selection !== owner ||
+          (owner.type !== "all" && owner.type !== "folder")
+        )
+          return state;
+        const location =
+          owner.type === "folder"
+            ? ({ type: "folder", folderId: owner.folderId } as const)
+            : ({ type: "all" } as const);
+        const feedTagIds = canonicalFeedTagIds(ids);
+        return getReaderScopeResetState(state, feedTagIds.length ? { ...location, feedTagIds } : location);
+      }),
     selectTag: (tagId) => set((state) => getReaderScopeResetState(state, { type: "tag", tagId })),
     selectTagFromCurrentContext: (tagId) =>
       set((state) =>

@@ -11,6 +11,8 @@ import type {
 } from "./article-list-controller.types";
 
 function getArticleListSelectionMotionKey(selection: ArticleListSelection): string {
+  if ((selection.type === "all" || selection.type === "folder") && selection.feedTagIds?.length)
+    return JSON.stringify(selection);
   switch (selection.type) {
     case "feed":
       return `feed:${selection.feedId}`;

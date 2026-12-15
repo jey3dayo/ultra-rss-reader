@@ -16,6 +16,8 @@ import { useMemo } from "react";
 import type { PlatformInfo } from "@/api/schemas";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import { getShortcutDisplay } from "@/lib/keyboard/keyboard-shortcuts";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { useUiStore } from "@/stores/ui-store";
 import type { PaletteAction } from "../../command-palette.types";
 
 type UseCommandPaletteActionsParams = {
@@ -35,6 +37,7 @@ export function useCommandPaletteActions({
   shortcutPrefs,
   selectedAccountId,
 }: UseCommandPaletteActionsParams): UseCommandPaletteActionsResult {
+  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const t = useStableOpenTranslation("reader", open);
   const tSidebar = useStableOpenTranslation("sidebar", open);
   const tSettings = useStableOpenTranslation("settings", open);
@@ -213,7 +216,7 @@ export function useCommandPaletteActions({
             },
           ]
         : []),
-      ...(selectedAccountId
+      ...(selectedAccountId && !bulkDisabled
         ? [
             {
               id: "mark-all-read" as const,
@@ -236,5 +239,14 @@ export function useCommandPaletteActions({
     }
 
     return actions;
-  }, [manualUpdateCheckAvailable, platformKind, selectedAccountId, shortcutPrefs, t, tSettings, tSidebar]);
+  }, [
+    bulkDisabled,
+    manualUpdateCheckAvailable,
+    platformKind,
+    selectedAccountId,
+    shortcutPrefs,
+    t,
+    tSettings,
+    tSidebar,
+  ]);
 }

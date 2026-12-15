@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { countOldUnreadArticles, type OldUnreadScopeKind } from "@/api/tauri-commands";
 import { useMarkOldUnreadRead } from "@/hooks/use-articles";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
@@ -17,6 +18,8 @@ export function useOldUnreadReadAction(scopeKind: OldUnreadScopeKind, targetId: 
 
   return useCallback(
     async (olderThanDays: OldUnreadDayPreset) => {
+      const owner = useUiStore.getState().selection;
+      if (hasFeedTagFilter(owner)) return;
       const countOldUnread = async () => {
         const countResult = await countOldUnreadArticles(scopeKind, targetId, olderThanDays).catch((error: unknown) => {
           showToast({ message: getErrorMessage(error), severity: "error" });
@@ -38,7 +41,7 @@ export function useOldUnreadReadAction(scopeKind: OldUnreadScopeKind, targetId: 
       };
 
       const count = await countOldUnread();
-      if (count === null) {
+      if (owner !== useUiStore.getState().selection || count === null) {
         return;
       }
 
@@ -48,9 +51,10 @@ export function useOldUnreadReadAction(scopeKind: OldUnreadScopeKind, targetId: 
       }
 
       const confirmMarkOldUnreadRead = () => {
+        if (owner !== useUiStore.getState().selection) return;
         void countOldUnread()
           .then((latestCount) => {
-            if (latestCount === null) {
+            if (owner !== useUiStore.getState().selection || latestCount === null) {
               return;
             }
 

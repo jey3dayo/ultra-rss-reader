@@ -1,14 +1,14 @@
 import type { TFunction } from "i18next";
 import type { KeyboardEvent, RefObject } from "react";
-import type { ArticleSearchScope } from "@/api/schemas";
 import type { AppError } from "@/api/schemas/error";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
+import type { ReaderSearchScope } from "@/hooks/use-articles";
 import type { WebPreviewSessionMode } from "@/lib/articles/article-display";
 import type { KeyboardShortcutPrefs } from "@/lib/keyboard/keyboard-shortcuts";
 import type { ContentMode, FocusedPane, LayoutMode } from "@/lib/layout/layout-state.types";
-import type { ReaderSourcePlan } from "@/lib/reader/reader-query";
+import type { ReaderQuerySelection, ReaderSourcePlan } from "@/lib/reader/reader-query";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
-import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
+
 import type { ArticleGroupsViewGroup } from "../../article-groups-view";
 import type { ArticleListBodyProps } from "../../article-list-body";
 import type { ArticleListFooterProps } from "../../article-list-footer";
@@ -16,12 +16,7 @@ import type { ArticleListHeaderProps } from "../../article-list-header";
 import type { FeedEditDialogProps } from "../../feed-edit-dialog.types";
 import type { ArticleListSetupState } from "./use-article-list-body-props";
 
-export type ArticleListSelection =
-  | { type: "feed"; feedId: string }
-  | { type: "folder"; folderId: string }
-  | { type: "smart"; kind: SmartViewKind }
-  | { type: "tag"; tagId: string }
-  | { type: "all" };
+export type ArticleListSelection = ReaderQuerySelection;
 
 export type UseArticleListViewPropsResult = {
   layoutMode: LayoutMode;
@@ -246,7 +241,7 @@ export type UseArticleListHeaderControlsResult = {
 
 export type UseArticleListSearchParams = {
   selectedAccountId: string | null;
-  scope?: ArticleSearchScope | null;
+  scope?: ReaderSearchScope | null;
 };
 
 export type UseArticleListSearchResult = {
@@ -273,6 +268,7 @@ export type UseArticleListSourcesParams = {
 
 export type UseArticleListSourcesResult = {
   sourcePlan: ReaderSourcePlan;
+  taggedFeedIds?: ReadonlySet<string>;
   feeds: FeedDto[] | undefined;
   articles: ArticleDto[] | undefined;
   isLoadingArticles: boolean;

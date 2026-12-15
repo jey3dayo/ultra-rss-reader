@@ -10,7 +10,7 @@ import {
   parseDateInput,
   resolveDateTimeZone,
 } from "@/lib/datetime";
-import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
+import { hasFeedTagFilter, type ReaderQuerySelection } from "@/lib/reader/reader-query";
 
 export type GroupArticlesParams = {
   articles: ArticleDto[];
@@ -22,12 +22,7 @@ export type GroupArticlesParams = {
 
 export type ArticleGroupLabelToken = "today" | "yesterday" | "unknown_feed" | null;
 
-type ArticleListMarkAllReadSelection =
-  | { type: "feed"; feedId: string }
-  | { type: "folder"; folderId: string }
-  | { type: "smart"; kind: SmartViewKind }
-  | { type: "tag"; tagId: string }
-  | { type: "all" };
+type ArticleListMarkAllReadSelection = ReaderQuerySelection;
 
 export type ArticleListMarkAllReadCountParams = {
   selection: ArticleListMarkAllReadSelection;
@@ -74,7 +69,7 @@ export function resolveArticleListMarkAllReadCount(params: ArticleListMarkAllRea
     return selectedFeedUnreadCount;
   }
 
-  if (selection.type === "folder") {
+  if (selection.type === "folder" && !hasFeedTagFilter(selection)) {
     return folderUnreadCount;
   }
 
@@ -82,7 +77,7 @@ export function resolveArticleListMarkAllReadCount(params: ArticleListMarkAllRea
 }
 
 export function canMarkArticleListSelectionRead(selection: ArticleListMarkAllReadSelection): boolean {
-  return selection.type === "feed" || selection.type === "folder";
+  return selection.type === "feed" || (selection.type === "folder" && !hasFeedTagFilter(selection));
 }
 
 export function resolveArticleListDateGrouping(groupBy: string) {

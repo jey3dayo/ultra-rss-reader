@@ -105,6 +105,8 @@ function isDeletedAccountArticleQuery(
 
   if (
     (root === queryKeys.accountArticles.root[1] ||
+      root === queryKeys.feedTagged.root[1] ||
+      root === queryKeys.feedTags.root[1] ||
       root === queryKeys.starredArticles.root[1] ||
       root === queryKeys.recentArticles.root[1] ||
       root === queryKeys.search.root[1] ||

@@ -9,6 +9,7 @@ import {
   useUnstarAccountArticles,
 } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import type { SmartViewItemViewModel } from "@/lib/sidebar/sidebar-smart-views";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
@@ -22,6 +23,7 @@ type SmartViewContextMenuContentProps = {
 
 export function SmartViewContextMenuContent({ accountId, view }: SmartViewContextMenuContentProps) {
   const { t } = useTranslation("reader");
+  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const markAccountRead = useMarkAccountRead();
   const markAccountStarredRead = useMarkAccountStarredRead();
@@ -48,13 +50,19 @@ export function SmartViewContextMenuContent({ accountId, view }: SmartViewContex
   }, [accountId, confirmMarkAllRead, markAccountStarredRead, view.count]);
 
   const handleUnstarAll = useCallback(() => {
-    if (view.count === 0) {
+    if (hasFeedTagFilter(useUiStore.getState().selection) || view.count === 0) {
       return;
     }
-    showConfirm(t("confirm_unstar_all", { count: view.count }), () => unstarAccountArticles.mutate(accountId), {
-      actionLabel: t("unstar_all"),
-      variant: "warning",
-    });
+    showConfirm(
+      t("confirm_unstar_all", { count: view.count }),
+      () => {
+        if (!hasFeedTagFilter(useUiStore.getState().selection)) unstarAccountArticles.mutate(accountId);
+      },
+      {
+        actionLabel: t("unstar_all"),
+        variant: "warning",
+      },
+    );
   }, [accountId, showConfirm, t, unstarAccountArticles, view.count]);
 
   const handleClearRecentHistory = useCallback(() => {
@@ -73,11 +81,13 @@ export function SmartViewContextMenuContent({ accountId, view }: SmartViewContex
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.smartUnreadMarkAllRead}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={handleMarkUnreadRead}
             >
               {t("mark_all_as_read")}
             </ContextMenu.Item>
             <OldUnreadContextMenuItems
+              disabled={bulkDisabled}
               actionId={CONTEXT_MENU_ACTION_IDS.smartUnreadMarkOldUnreadRead}
               dayActionId={CONTEXT_MENU_ACTION_IDS.smartUnreadMarkOldUnreadReadDays}
               label={t("mark_old_unread_read")}
@@ -104,6 +114,7 @@ export function SmartViewContextMenuContent({ accountId, view }: SmartViewContex
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.smartStarredMarkAllRead}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={handleMarkStarredRead}
             >
               {t("mark_all_as_read")}
@@ -111,6 +122,7 @@ export function SmartViewContextMenuContent({ accountId, view }: SmartViewContex
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.smartStarredUnstarAll}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={handleUnstarAll}
             >
               {t("unstar_all")}

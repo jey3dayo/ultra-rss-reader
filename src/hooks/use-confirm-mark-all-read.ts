@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -32,38 +33,50 @@ export function useConfirmMarkAllRead() {
   const browserUrl = useUiStore((s) => s.browserUrl);
   const closeBrowser = useUiStore((s) => s.closeBrowser);
   const setBrowserCloseInFlight = useUiStore((s) => s.setBrowserCloseInFlight);
+  const owner = useUiStore((s) => s.selection);
   const showConfirm = useUiStore((s) => s.showConfirm);
 
   return useCallback(
     ({ count, scope, onConfirm }: ConfirmMarkAllReadOptions) => {
       if (!Number.isFinite(count) || count <= 0) return;
-      const confirmMessage = t(resolveConfirmMessageKey(scope), { count });
-      if (askBeforeMarkAll === "true") {
-        if (browserUrl) {
-          setBrowserCloseInFlight(true);
-          void closeBrowserWebviewBeforeReaderMode().finally(() => {
-            closeBrowser();
-            showConfirm(confirmMessage, onConfirm, {
-              actionLabel: tc("mark_as_read_action"),
-              actionAccessibleLabel: t("mark_read_count_accessible_label", {
-                count,
-              }),
-              variant: "warning",
-            });
-          });
-          return;
-        }
-        showConfirm(confirmMessage, onConfirm, {
-          actionLabel: tc("mark_as_read_action"),
-          actionAccessibleLabel: t("mark_read_count_accessible_label", {
-            count,
-          }),
-          variant: "warning",
-        });
+      const isCurrent = () => useUiStore.getState().selection === owner && !hasFeedTagFilter(owner);
+      if (!isCurrent()) {
+        if (hasFeedTagFilter(useUiStore.getState().selection))
+          useUiStore.getState().showToast(t("feed_tags.bulk_disabled"));
         return;
       }
-      onConfirm();
+      if (askBeforeMarkAll !== "true") {
+        onConfirm();
+        return;
+      }
+      const confirm = () => {
+        if (!isCurrent()) return;
+        showConfirm(
+          t(resolveConfirmMessageKey(scope), { count }),
+          () => {
+            if (isCurrent()) onConfirm();
+          },
+          {
+            actionLabel: tc("mark_as_read_action"),
+            actionAccessibleLabel: t("mark_read_count_accessible_label", { count }),
+            variant: "warning",
+          },
+        );
+      };
+      if (!browserUrl) {
+        confirm();
+        return;
+      }
+      setBrowserCloseInFlight(true);
+      void closeBrowserWebviewBeforeReaderMode().finally(() => {
+        if (isCurrent()) {
+          closeBrowser();
+          confirm();
+        } else {
+          setBrowserCloseInFlight(false);
+        }
+      });
     },
-    [askBeforeMarkAll, browserUrl, closeBrowser, setBrowserCloseInFlight, showConfirm, t, tc],
+    [owner, askBeforeMarkAll, browserUrl, closeBrowser, setBrowserCloseInFlight, showConfirm, t, tc],
   );
 }

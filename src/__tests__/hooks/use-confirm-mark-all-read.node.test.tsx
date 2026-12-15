@@ -69,11 +69,33 @@ describe("useConfirmMarkAllRead", () => {
       result.current({ count: 3, scope: "feed", onConfirm });
     });
 
-    expect(showConfirm).toHaveBeenCalledWith("confirm_mark_feed_read:3", onConfirm, {
+    expect(showConfirm).toHaveBeenCalledWith("confirm_mark_feed_read:3", expect.any(Function), {
       actionLabel: "mark_as_read_action",
       actionAccessibleLabel: "mark_read_count_accessible_label:3",
       variant: "warning",
     });
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("blocks pending and new bulk actions when a subscription tag narrows the folder", () => {
+    const onConfirm = vi.fn();
+    const showConfirm = vi.fn();
+    useUiStore.setState({
+      showConfirm,
+      selectedAccountId: "account",
+      selection: { type: "folder", folderId: "folder" },
+    });
+    usePreferencesStore.setState({ prefs: { ask_before_mark_all: "true" }, loaded: true });
+    const { result } = renderHook(() => useConfirmMarkAllRead());
+    act(() => result.current({ count: 4, scope: "folder", onConfirm }));
+    const pending = showConfirm.mock.calls[0]?.[1];
+    showConfirm.mockClear();
+    act(() => useUiStore.getState().setFeedTagFilter("account", useUiStore.getState().selection, ["a"]));
+    act(() => {
+      pending();
+      result.current({ count: 4, scope: "folder", onConfirm });
+    });
+    expect(showConfirm).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
