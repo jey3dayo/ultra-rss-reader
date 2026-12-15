@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { RotateCcw } from "lucide-react";
 import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, useRef } from "react";
@@ -82,6 +83,25 @@ function ShortcutResetButton({
   );
 }
 
+const shortcutKeyButtonVariants = cva(
+  [
+    "min-h-8 min-w-10 rounded-md border px-2.5 py-1 text-center font-mono text-(length:--font-size-xs) leading-none font-medium tracking-[0.02em] transition-colors duration-150 ease-standard motion-reduce:transition-none",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+  ],
+  {
+    variants: {
+      state: {
+        default: [
+          "cursor-pointer bg-surface-1 text-foreground-soft hover:border-border-strong hover:bg-surface-2 hover:text-foreground",
+          SETTINGS_CONTROL_SURFACE_CLASS,
+        ],
+        recording: "border-ring bg-ring/14 text-foreground",
+        conflict: "border-state-danger-border bg-state-danger-surface text-state-danger-foreground",
+      },
+    },
+  },
+);
+
 export function ShortcutKeyButton({
   children,
   className,
@@ -96,16 +116,7 @@ export function ShortcutKeyButton({
       ref={ref}
       type={type}
       className={cn(
-        "min-h-8 min-w-10 rounded-md border px-2.5 py-1 text-center font-mono text-(length:--font-size-xs) leading-none font-medium tracking-[0.02em] transition-colors duration-150 ease-standard motion-reduce:transition-none",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-        recording
-          ? "border-ring bg-ring/14 text-foreground"
-          : conflict
-            ? "border-state-danger-border bg-state-danger-surface text-state-danger-foreground"
-            : cn(
-                "cursor-pointer bg-surface-1 text-foreground-soft hover:border-border-strong hover:bg-surface-2 hover:text-foreground",
-                SETTINGS_CONTROL_SURFACE_CLASS,
-              ),
+        shortcutKeyButtonVariants({ state: recording ? "recording" : conflict ? "conflict" : "default" }),
         className,
       )}
       {...props}
