@@ -1,14 +1,5 @@
-import { AlertTriangle } from "lucide-react";
 import { useRef } from "react";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  LoadingActionContent,
-} from "@/design-system";
+import { Button, ConfirmDialogContent, Dialog, LoadingActionContent } from "@/design-system";
 
 type SettingsUnsavedChangesDialogProps = {
   open: boolean;
@@ -52,52 +43,33 @@ export function SettingsUnsavedChangesDialog({
         }
       }}
     >
-      <DialogContent
-        showCloseButton={false}
+      <ConfirmDialogContent
+        title={title}
+        message={message}
+        variant="warning"
+        iconTestId="settings-unsaved-changes-dialog-icon"
         initialFocus={initialFocusRef}
-        overlayPreset="readable"
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-6 sm:max-w-sm"
       >
-        <div className="flex min-w-0 flex-col gap-6 text-left">
-          <DialogHeader className="min-w-0 gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div
-                data-testid="settings-unsaved-changes-dialog-icon"
-                className="flex size-8 shrink-0 items-center justify-center rounded-md bg-state-warning-surface"
-              >
-                <AlertTriangle
-                  aria-hidden="true"
-                  data-testid="settings-unsaved-changes-dialog-icon-svg"
-                  className="size-4 text-state-warning-foreground"
-                />
-              </div>
-              <DialogTitle className="min-w-0 break-words text-base leading-snug font-semibold">{title}</DialogTitle>
-            </div>
-            <DialogDescription className="leading-relaxed">{message}</DialogDescription>
-          </DialogHeader>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <Button variant="outline" onClick={onCancel} disabled={saving} size="multiline">
-              <span className="min-w-0">{cancelLabel}</span>
-            </Button>
-            <Button ref={discardButtonRef} variant="outline" onClick={onDiscard} disabled={saving} size="multiline">
-              <span className="min-w-0">{discardLabel}</span>
-            </Button>
-            {canSave ? (
-              <Button
-                ref={saveButtonRef}
-                onClick={onSave}
-                disabled={saving}
-                aria-busy={saving || undefined}
-                size="multiline"
-              >
-                <LoadingActionContent loading={saving} loadingLabel={savingLabel}>
-                  {saveLabel}
-                </LoadingActionContent>
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      </DialogContent>
+        <Button variant="outline" onClick={onCancel} disabled={saving} size="multiline">
+          <span className="min-w-0">{cancelLabel}</span>
+        </Button>
+        <Button ref={discardButtonRef} variant="outline" onClick={onDiscard} disabled={saving} size="multiline">
+          <span className="min-w-0">{discardLabel}</span>
+        </Button>
+        {canSave ? (
+          <Button
+            ref={saveButtonRef}
+            onClick={onSave}
+            disabled={saving}
+            aria-busy={saving || undefined}
+            size="multiline"
+          >
+            <LoadingActionContent loading={saving} loadingLabel={savingLabel}>
+              {saveLabel}
+            </LoadingActionContent>
+          </Button>
+        ) : null}
+      </ConfirmDialogContent>
     </Dialog>
   );
 }
