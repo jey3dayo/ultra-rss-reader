@@ -32,7 +32,7 @@ type FormRowsSpecimenProps = {
   onLivePreviewChange: (next: boolean) => void;
 };
 
-export function ReferenceRadioGroup() {
+function ReferenceRadioGroup() {
   const [value, setValue] = useState("comfortable");
 
   return (

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FolderDto } from "@/api/tauri-commands";
 import { useReorderFolders, useResetFolderOrder } from "@/hooks/use-folder-reorder";
@@ -30,7 +30,7 @@ export function useSidebarFolderReorderActions({
   const [liveRegionMessage, setLiveRegionMessage] = useState<string | null>(null);
 
   const resolvedFolderOrderMode = resolveFolderOrderMode(folderOrderMode);
-  const folderList = folders ?? [];
+  const folderList = useMemo(() => folders ?? [], [folders]);
 
   const submitFolderOrder = useCallback(
     async (orderedFolderIds: readonly string[]) => {
