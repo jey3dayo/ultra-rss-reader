@@ -49,6 +49,7 @@
       "older": "Older releases",
       "history_empty": "No stable releases on this page.",
       "history_error": "Could not load version history.",
+      "history_loading": "Loading version history…",
       "retry": "Retry",
       "features": "Features",
       "fixes": "Fixes",
