@@ -84,8 +84,8 @@ function isInfiniteArticleQueryData(candidate: unknown): candidate is { pages: u
   return isRecord(candidate) && Array.isArray(candidate.pages);
 }
 
-export function createInfiniteArticleQueryData(articles: readonly unknown[] = []): {
-  pages: unknown[][];
+export function createInfiniteArticleQueryData<T>(articles: readonly T[] = []): {
+  pages: T[][];
   pageParams: number[];
 } {
   return {

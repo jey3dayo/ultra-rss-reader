@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import type { QueryKey } from "@tanstack/react-query";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import type { ArticleSearchScope } from "@/api/schemas";
 import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
@@ -112,19 +112,13 @@ export function resolveArticleSearchQueryOwner(
   };
 }
 
-function useInfiniteArticleQuery(
+function articleQueryOptions(
   queryKey: QueryKey,
   queryFn: (pageParam: number) => Promise<ArticleDto[]>,
   pageSize: number,
   enabled: boolean,
 ) {
-  const queryClient = useQueryClient();
-  const cachedData = queryClient.getQueryData(queryKey);
-  if (Array.isArray(cachedData)) {
-    queryClient.setQueryData(queryKey, createInfiniteArticleQueryData(cachedData));
-  }
-
-  const queryResult = useInfiniteQuery({
+  return infiniteQueryOptions({
     queryKey,
     queryFn: ({ pageParam }) => queryFn(pageParam),
     initialPageParam: 0,
@@ -132,6 +126,17 @@ function useInfiniteArticleQuery(
     structuralSharing: shareInfiniteArticleQueryData,
     enabled,
   });
+}
+
+function useInfiniteArticleQuery(options: ReturnType<typeof articleQueryOptions>) {
+  const { queryKey } = options;
+  const queryClient = useQueryClient();
+  const cachedData = queryClient.getQueryData(queryKey);
+  if (Array.isArray(cachedData)) {
+    queryClient.setQueryData(queryKey, createInfiniteArticleQueryData(cachedData));
+  }
+
+  const queryResult = useInfiniteQuery(options);
 
   const data = useMemo(
     () => (queryResult.data ? flattenArticleQueryData(queryResult.data) : undefined),
@@ -140,11 +145,10 @@ function useInfiniteArticleQuery(
   return { ...queryResult, data };
 }
 
-export function useArticles(feedId: string | null, options?: ArticleQueryOptions) {
-  const mode = resolveArticleQueryMode(options);
+export function feedArticlesQueryOptions(feedId: string | null, mode: ReaderFilter) {
   const normalizedFeedId = normalizeManualArticleQueryId(feedId);
 
-  return useInfiniteArticleQuery(
+  return articleQueryOptions(
     queryKeys.articles.byFeed(normalizedFeedId, mode),
     (pageParam) => {
       const resolvedFeedId = requireEnabledQueryValue(normalizedFeedId, "feedId");
@@ -157,6 +161,10 @@ export function useArticles(feedId: string | null, options?: ArticleQueryOptions
     READER_ARTICLE_PAGE_SIZE,
     !!normalizedFeedId,
   );
+}
+
+export function useArticles(feedId: string | null, options?: ArticleQueryOptions) {
+  return useInfiniteArticleQuery(feedArticlesQueryOptions(feedId, resolveArticleQueryMode(options)));
 }
 
 export function useArticle(articleId: string | null) {
@@ -173,7 +181,7 @@ export function useAccountArticles(accountId: string | null, options?: ArticleQu
   const mode = resolveArticleQueryMode(options);
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 
-  return useInfiniteArticleQuery(
+  const query = articleQueryOptions(
     queryKeys.accountArticles.byAccount(normalizedAccountId, mode),
     (pageParam) => {
       const resolvedAccountId = requireEnabledQueryValue(normalizedAccountId, "accountId");
@@ -186,13 +194,14 @@ export function useAccountArticles(accountId: string | null, options?: ArticleQu
     READER_ARTICLE_PAGE_SIZE,
     !!normalizedAccountId,
   );
+  return useInfiniteArticleQuery(query);
 }
 
 export function useFolderArticles(folderId: string | null, options?: { mode?: ReaderFilter }) {
   const mode = options?.mode ?? "all";
   const normalizedFolderId = normalizeManualArticleQueryId(folderId);
 
-  return useInfiniteArticleQuery(
+  const query = articleQueryOptions(
     queryKeys.folderArticles.byFolder(normalizedFolderId, mode),
     (pageParam) =>
       listFolderArticles(
@@ -204,13 +213,14 @@ export function useFolderArticles(folderId: string | null, options?: { mode?: Re
     READER_ARTICLE_PAGE_SIZE,
     !!normalizedFolderId,
   );
+  return useInfiniteArticleQuery(query);
 }
 
 export function useRecentArticles(accountId: string | null, options?: { mode?: ReaderFilter }) {
   const mode = options?.mode ?? "all";
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 
-  return useInfiniteArticleQuery(
+  const query = articleQueryOptions(
     queryKeys.recentArticles.byAccount(normalizedAccountId, mode),
     (pageParam) =>
       listRecentArticles(
@@ -222,6 +232,7 @@ export function useRecentArticles(accountId: string | null, options?: { mode?: R
     READER_RECENT_PAGE_SIZE,
     !!normalizedAccountId,
   );
+  return useInfiniteArticleQuery(query);
 }
 
 export function useAccountStarredCount(accountId: string | null) {
