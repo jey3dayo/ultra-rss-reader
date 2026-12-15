@@ -77,10 +77,10 @@ export function SubscriptionFeedReloadAction({
   retryOutcomeLabel: (kind: FeedRetryOutcomeKind) => string;
   onRetryFeed: (feedId: string) => void;
 }) {
-  if (!label) return null;
+  if (hasFetchError || !label) return null;
 
   return (
-    <div className="mt-3 flex flex-wrap items-start gap-2">
+    <div className="mt-3 flex flex-wrap items-center gap-2">
       <Button
         type="button"
         size="sm"
@@ -95,7 +95,7 @@ export function SubscriptionFeedReloadAction({
         />
         {label}
       </Button>
-      {!hasFetchError && retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
+      {retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
         <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} />
       ) : null}
     </div>
@@ -139,7 +139,7 @@ function FetchErrorDetailCard({
       variant="section"
       tone="default"
       padding="compact"
-      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 p-3.5 shadow-none sm:p-4"
+      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 px-4 py-3.5 shadow-none sm:py-4"
     >
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
@@ -214,7 +214,7 @@ function RemoteFetchFailureDetailCard({ labels, formattedLastSuccess }: RemoteFe
       variant="section"
       tone="default"
       padding="compact"
-      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 p-3.5 shadow-none sm:p-4"
+      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 px-4 py-3.5 shadow-none sm:py-4"
     >
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
