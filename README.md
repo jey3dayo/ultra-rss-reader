@@ -117,7 +117,7 @@ Linux packaging is available as an opt-in `build_linux` input on the release wor
 
 ## Contributing
 
-Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) for setup (`mise install && pnpm install && mise run app:dev`), architecture, and quality gates. Operational docs live under [docs/](docs/README.md). See [PRIVACY.md](PRIVACY.md) for the privacy policy.
+Contributions are welcome. See [Getting Started](CONTRIBUTING.md#getting-started) for setup and the [verification matrix](CONTRIBUTING.md#verification-matrix) for quality gates. Operational docs live under [docs/](docs/README.md). See [PRIVACY.md](PRIVACY.md) for the privacy policy.
 
 ## License
 

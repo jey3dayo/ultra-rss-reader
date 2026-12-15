@@ -117,7 +117,7 @@ Linux 向けのパッケージ生成は、リリースワークフローの手�
 
 ## コントリビュート
 
-コントリビューションを歓迎します。開発環境のセットアップ（`mise install && pnpm install && mise run app:dev`）、アーキテクチャ、品質ゲートについては [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。運用ドキュメントは [docs/](docs/README.md) にまとまっています。プライバシーポリシーは [PRIVACY.md](PRIVACY.md) を参照してください。
+コントリビューションを歓迎します。[開発環境のセットアップ](CONTRIBUTING.md#getting-started)と[変更内容ごとの確認項目](CONTRIBUTING.md#verification-matrix)をご覧ください。運用ドキュメントは [docs/](docs/README.md) にまとまっています。プライバシーポリシーは [PRIVACY.md](PRIVACY.md) を参照してください。
 
 ## ライセンス
 

@@ -5,13 +5,7 @@ For the product overview, see [README.md](README.md). For agent workflow and rul
 
 ## Start Here
 
-1. Read [README.md](README.md) for the product overview, then this file for development workflow.
-2. Run `mise install` and `pnpm install`.
-3. Run `pnpm hooks:install` to install the lefthook pre-commit / pre-push hooks.
-4. Start the app with `mise run app:dev`.
-5. Use `mise run check` as the default fast local verification gate.
-6. Use `mise run check:wsl` when formatter/linter stability or WSL parity matters.
-7. Follow [docs/release-manual-verification.md](docs/release-manual-verification.md) before any release or packaged-build handoff.
+Follow [Getting Started](#getting-started) after installing the prerequisites. Use the [verification matrix](#verification-matrix) to choose checks and the [manual verification checklist](docs/release-manual-verification.md) before any release or packaged-build handoff.
 
 ## Prerequisites
 
@@ -58,7 +52,7 @@ Use `mise run app:dev:native-keyring` when you need to verify Keychain or Creden
   Starts the browser-mode dev server on `http://127.0.0.1:4173/` without the Tauri shell.
   Account commands use UI mocks in this mode; it does not verify Cloudflare Access authentication or native keyring storage.
 - Preview the production frontend build: `pnpm build && pnpm preview`
-  Serves the current `dist/` output. Rebuild before previewing new changes.
+  Checks the production bundle in `dist/`, not the live dev server. Rebuild before previewing changes or you will see stale output.
 
 ### Development Mode Comparison
 
@@ -77,13 +71,9 @@ Practical guidance:
 - `app:dev:signed` is closer to packaged macOS behavior than `app:dev`, but it is still a debug build and not a substitute for packaged-app verification.
 - When you want to inspect production-like data and authentication behavior, prefer `app:dev:native-keyring` first. Reach for `app:dev:signed` when macOS signing or Keychain dialog behavior itself matters.
 
-`pnpm preview` is intentionally different from `mise run app:dev`:
-
-- `mise run app:dev` is for day-to-day UI development.
-- `pnpm preview` serves the built `dist/` directory and will show stale output until `pnpm build` is run again.
-- Use `pnpm preview` to sanity-check the production bundle, not as a replacement for the normal dev workflow.
-
 ## Development Commands
+
+For native and browser launch commands, see [Development Modes](#development-modes).
 
 ```bash
 mise run check        # fast format + lint + Knip + Rust + CI planner + node Vitest  (day-to-day local dev loop)
@@ -106,14 +96,7 @@ mise run quality:react-doctor:full # React Doctor full scan (manual)
 mise run deps:outdated # outdated dependency report
 mise run deps:update  # dependency updates
 mise run report:jev   # jev-lint LLM review of the diff against origin/main (needs TYPESAFE_API_KEY; advisory, not a gate)
-mise run app:dev      # Launch the native app in repository dev mode
-mise run app:dev:native-keyring     # Launch the native app in dev mode with the OS keyring backend
 mise run app:install  # Build, locally re-sign, and install the current checkout; not published release verification
-mise run app:dev:signed              # macOS-only: build, codesign, and run the dev binary (no Keychain dialog)
-mise run app:dev:subscriptions-index # Launch the native app directly into the subscriptions index workspace
-mise run app:dev:web-preview         # Launch the native app directly into Web Preview for VITE_DEV_WEB_URL
-mise run app:dev:seed-from-prod      # Seed the dev app database from packaged app data
-mise run app:dev:browser         # Launch browser-mode UI testing
 pnpm storybook                       # Launch Storybook for component development
 pnpm build-storybook                 # Build Storybook static output
 ```

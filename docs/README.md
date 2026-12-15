@@ -11,20 +11,9 @@ owner: project-maintainers
 
 # Documentation Index
 
-Use this page as the documentation index outside the main [README.md](../README.md).
-For the product overview, start with [README.md](../README.md); for architecture, commands, and verification scope, start with [CONTRIBUTING.md](../CONTRIBUTING.md). Use this page to find focused operational guides, behavior contracts, and historical records.
-
 ## Top-Level Docs
 
-- [../README.md](../README.md): user-facing product landing page (features, install, keyboard shortcuts); Japanese version in [../README.ja.md](../README.ja.md)
-- [../CONTRIBUTING.md](../CONTRIBUTING.md): source of truth for development setup, development modes, commands, architecture, and verification matrix
-- [../AGENTS.md](../AGENTS.md): repository-local agent workflow, quality gates, and rule routing
-- [../PRIVACY.md](../PRIVACY.md): user-facing privacy policy
-- [../DESIGN.md](../DESIGN.md): visual design rules, UX principles, and style-token policy; review routing in [../DESIGN_REVIEW.md](../DESIGN_REVIEW.md)
-- [../llms.txt](../llms.txt): compressed LLM-oriented map of sources, constraints, and main code areas
-- [../todo.txt](../todo.txt): active and upcoming work as one-line tuxedo tasks; rich context lives in linked GitHub Issues
-- [../CHANGELOG.md](../CHANGELOG.md): completed user-visible changes
-- [../site/README.md](../site/README.md): official site sources, screenshot/icon source-of-truth, and copy-sync constraints
+See the [source of truth table](../AGENTS.md#source-of-truth) for document owners and entry points, including the [product overview](../README.md), [Japanese README](../README.ja.md), and [development guide](../CONTRIBUTING.md). For a compact map of constraints and code areas, see [llms.txt](../llms.txt).
 
 ## Operational Docs & Runbooks
 
