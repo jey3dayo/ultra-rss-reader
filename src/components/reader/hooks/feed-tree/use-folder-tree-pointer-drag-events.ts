@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { UseFolderTreePointerDragEventsParams } from "@/components/reader/hooks/feed-tree/folder-tree-drag.types";
 import { applyDragEdgeAutoScroll } from "@/lib/sidebar/drag-edge-auto-scroll";
 import {
-  getFolderTreePointerDragSessionForPointer,
-  shouldStartFolderTreePointerDrag,
-  updateFolderTreePointerDragSessionPosition,
-} from "@/lib/sidebar/folder-tree-drag-session";
-import {
   isSameFolderReorderDropTarget,
   resolveFolderReorderInsertionIndex,
 } from "@/lib/sidebar/folder-tree-drop-target";
+import {
+  getTreeDragSessionForPointer,
+  shouldStartTreePointerDrag,
+  updateTreePointerDragSessionPosition,
+} from "@/lib/sidebar/tree-pointer-drag-session";
 import { bindWindowEvents, createKeyboardEventListener, createPointerEventListener } from "@/lib/window/window-events";
 
 export function useFolderTreePointerDragEvents({
@@ -81,12 +81,12 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      const session = getFolderTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
 
-      updateFolderTreePointerDragSessionPosition(session, event.clientX, event.clientY);
+      updateTreePointerDragSessionPosition(session, event.clientX, event.clientY);
       const {
         scrollContainerRef: scrollRef,
         setPointerDragPreview: setPreview,
@@ -95,7 +95,7 @@ export function useFolderTreePointerDragEvents({
         onDragFolderInsertionChange: insertionChange,
       } = latestParamsRef.current;
 
-      if (!session.isDragging && shouldStartFolderTreePointerDrag(session, event.clientX, event.clientY)) {
+      if (!session.isDragging && shouldStartTreePointerDrag(session, event.clientX, event.clientY)) {
         session.isDragging = true;
         dragStart?.(session.folder);
         setPreview({ folder: session.folder, pointerId: event.pointerId, x: event.clientX, y: event.clientY });
@@ -119,7 +119,7 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerUp = (event: PointerEvent) => {
-      const session = getFolderTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -127,7 +127,7 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
-      const session = getFolderTreePointerDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
