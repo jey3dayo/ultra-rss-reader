@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import type { RefObject } from "react";
 import { LabeledInputRow, LabeledSelectRow, StackedInputField, StackedSelectField } from "@/design-system";
 import type { OptionWithLabel } from "@/lib/ui/options";
@@ -26,21 +27,38 @@ export type FolderSelectViewProps = {
   compact?: boolean;
 };
 
-const FOLDER_SELECT_INLINE_ROW_CLASS_NAME =
-  "grid min-h-[52px] grid-cols-1 items-start gap-y-2.5 border-b-0 py-2.5 sm:grid-cols-[minmax(8.5rem,12rem)_minmax(0,1fr)] sm:items-center sm:gap-x-8 sm:gap-y-3 [&>div]:sm:flex [&>div]:sm:items-center [&>div]:sm:justify-end";
 const FOLDER_SELECT_INLINE_LABEL_CLASS_NAME =
   "mb-0 whitespace-nowrap font-sans text-(length:--font-size-sm) leading-[1.35] font-medium text-[color:var(--form-row-label)] lg:pt-0";
-const FOLDER_SELECT_INLINE_CONTROL_CLASS_NAME = "sm:ml-auto sm:w-[20rem] sm:max-w-[20rem]";
-const FOLDER_SELECT_INLINE_INPUT_CLASS_NAME = "w-full bg-surface-1/78 shadow-none";
-const FOLDER_SELECT_INLINE_TRIGGER_CLASS_NAME = "w-full bg-surface-1/78 shadow-none sm:w-[20rem]";
+const FOLDER_SELECT_INLINE_FIELD_CLASS_NAME = "w-full bg-surface-1/78 shadow-none";
 const FOLDER_SELECT_INLINE_POPUP_CLASS_NAME = "w-[var(--anchor-width)]";
-const FOLDER_SELECT_COMPACT_INLINE_ROW_CLASS_NAME =
-  "grid min-h-10 grid-cols-1 items-start gap-y-1.5 border-b-0 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-x-5 lg:grid-cols-[8.5rem_minmax(0,1fr)] lg:items-center lg:gap-x-5 [&>div]:sm:flex [&>div]:sm:items-center [&>div]:sm:justify-end";
-const FOLDER_SELECT_COMPACT_INLINE_LABEL_CLASS_NAME =
-  "mb-0 whitespace-nowrap font-sans text-(length:--font-size-sm) leading-[1.35] font-medium text-[color:var(--form-row-label)] lg:pt-0";
-const FOLDER_SELECT_COMPACT_INLINE_CONTROL_CLASS_NAME = "sm:ml-auto sm:w-[17rem] sm:max-w-[17rem]";
-const FOLDER_SELECT_COMPACT_INLINE_INPUT_CLASS_NAME = "w-full bg-surface-1/78 shadow-none";
-const FOLDER_SELECT_COMPACT_INLINE_TRIGGER_CLASS_NAME = "w-full bg-surface-1/78 shadow-none sm:w-[17rem] lg:w-[17rem]";
+
+const inlineRowVariants = cva("", {
+  variants: {
+    compact: {
+      false:
+        "grid min-h-[52px] grid-cols-1 items-start gap-y-2.5 border-b-0 py-2.5 sm:grid-cols-[minmax(8.5rem,12rem)_minmax(0,1fr)] sm:items-center sm:gap-x-8 sm:gap-y-3 [&>div]:sm:flex [&>div]:sm:items-center [&>div]:sm:justify-end",
+      true: "grid min-h-10 grid-cols-1 items-start gap-y-1.5 border-b-0 py-1.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-x-5 lg:grid-cols-[8.5rem_minmax(0,1fr)] lg:items-center lg:gap-x-5 [&>div]:sm:flex [&>div]:sm:items-center [&>div]:sm:justify-end",
+    },
+  },
+});
+
+const inlineControlVariants = cva("sm:ml-auto", {
+  variants: {
+    compact: {
+      false: "sm:w-[20rem] sm:max-w-[20rem]",
+      true: "sm:w-[17rem] sm:max-w-[17rem]",
+    },
+  },
+});
+
+const inlineTriggerVariants = cva(FOLDER_SELECT_INLINE_FIELD_CLASS_NAME, {
+  variants: {
+    compact: {
+      false: "sm:w-[20rem]",
+      true: "sm:w-[17rem] lg:w-[17rem]",
+    },
+  },
+});
 
 function encodeFolderOptionValue(value: string) {
   return value === "" ? value : `${FOLDER_OPTION_VALUE_PREFIX}${value}`;
@@ -87,19 +105,7 @@ export function FolderSelectView({
   const handleSelectChange = (nextValue: string) => onValueChange(decodeFolderSelectValue(nextValue));
 
   if (layout === "inline") {
-    const rowClassName = compact ? FOLDER_SELECT_COMPACT_INLINE_ROW_CLASS_NAME : FOLDER_SELECT_INLINE_ROW_CLASS_NAME;
-    const labelClassName = compact
-      ? FOLDER_SELECT_COMPACT_INLINE_LABEL_CLASS_NAME
-      : FOLDER_SELECT_INLINE_LABEL_CLASS_NAME;
-    const controlClassName = compact
-      ? FOLDER_SELECT_COMPACT_INLINE_CONTROL_CLASS_NAME
-      : FOLDER_SELECT_INLINE_CONTROL_CLASS_NAME;
-    const inputClassName = compact
-      ? FOLDER_SELECT_COMPACT_INLINE_INPUT_CLASS_NAME
-      : FOLDER_SELECT_INLINE_INPUT_CLASS_NAME;
-    const triggerClassName = compact
-      ? FOLDER_SELECT_COMPACT_INLINE_TRIGGER_CLASS_NAME
-      : FOLDER_SELECT_INLINE_TRIGGER_CLASS_NAME;
+    const rowClassName = inlineRowVariants({ compact });
 
     return (
       <>
@@ -112,8 +118,8 @@ export function FolderSelectView({
           onChange={handleSelectChange}
           disabled={disabled}
           rowClassName={rowClassName}
-          labelClassName={labelClassName}
-          triggerClassName={triggerClassName}
+          labelClassName={FOLDER_SELECT_INLINE_LABEL_CLASS_NAME}
+          triggerClassName={inlineTriggerVariants({ compact })}
           popupClassName={FOLDER_SELECT_INLINE_POPUP_CLASS_NAME}
         />
 
@@ -127,9 +133,9 @@ export function FolderSelectView({
             onChange={onNewFolderNameChange}
             placeholder={newFolderPlaceholder}
             rowClassName={rowClassName}
-            labelClassName={labelClassName}
-            controlClassName={controlClassName}
-            inputClassName={inputClassName}
+            labelClassName={FOLDER_SELECT_INLINE_LABEL_CLASS_NAME}
+            controlClassName={inlineControlVariants({ compact })}
+            inputClassName={FOLDER_SELECT_INLINE_FIELD_CLASS_NAME}
             disabled={disabled}
           />
         )}
