@@ -466,7 +466,6 @@ fn create_backup_rejects_corrupt_source_before_copying() {
 fn restore_backup_replaces_db() {
     let (_dir, db_path) = setup_temp_db();
     let bp = create_backup(&db_path, 1).unwrap();
-    // Corrupt the original
     let conn = Connection::open(&db_path).unwrap();
     conn.execute("UPDATE probe SET payload = 'corrupted' WHERE id = 1", [])
         .unwrap();
@@ -573,7 +572,6 @@ fn cleanup_keeps_only_recent() {
     }
     cleanup_old_backups(&db_path, 2).unwrap();
 
-    // Only v3 and v4 should remain
     assert!(!backup_dir.join("test_v1_20240101T000001.db").exists());
     assert!(!backup_dir.join("test_v2_20240101T000002.db").exists());
     assert!(backup_dir.join("test_v3_20240101T000003.db").exists());

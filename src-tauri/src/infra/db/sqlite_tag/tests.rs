@@ -648,19 +648,16 @@ fn find_by_name_case_insensitive() {
     };
     repo.save(&tag).unwrap();
 
-    // Exact match
     let found = repo.find_by_name("Important").unwrap();
     assert!(found.is_some());
     assert_eq!(found.unwrap().name, "Important");
 
-    // Case-insensitive match
     let found = repo.find_by_name("important").unwrap();
     assert!(found.is_some());
 
     let found = repo.find_by_name("IMPORTANT").unwrap();
     assert!(found.is_some());
 
-    // No match
     let found = repo.find_by_name("nonexistent").unwrap();
     assert!(found.is_none());
 }
@@ -679,7 +676,6 @@ fn save_upsert_does_not_delete_relations() {
     repo.save(&tag).unwrap();
     repo.tag_article(&article_id, &tag.id).unwrap();
 
-    // Update the tag name via save (upsert)
     let updated_tag = Tag {
         id: tag.id.clone(),
         name: "updated".to_string(),
@@ -698,7 +694,6 @@ fn count_articles_per_tag_filters_by_account() {
     let db = test_db();
     let (account_id, _, article_id) = insert_test_data(&db);
 
-    // Create a second account with its own feed and article
     let account_id2 = AccountId::new();
     let feed_id2 = FeedId::new();
     let article_id2 = ArticleId("art-2".to_string());
@@ -735,17 +730,14 @@ fn count_articles_per_tag_filters_by_account() {
     repo.tag_article(&article_id, &tag.id).unwrap();
     repo.tag_article(&article_id2, &tag.id).unwrap();
 
-    // Without account filter: both articles counted
     let counts = repo.count_articles_per_tag(None).unwrap();
     let count = counts.iter().find(|(id, _)| id == &tag.id).unwrap().1;
     assert_eq!(count, 2);
 
-    // With account filter: only first account's article
     let counts = repo.count_articles_per_tag(Some(&account_id)).unwrap();
     let count = counts.iter().find(|(id, _)| id == &tag.id).unwrap().1;
     assert_eq!(count, 1);
 
-    // With second account filter: only second account's article
     let counts = repo.count_articles_per_tag(Some(&account_id2)).unwrap();
     let count = counts.iter().find(|(id, _)| id == &tag.id).unwrap().1;
     assert_eq!(count, 1);
@@ -788,7 +780,6 @@ fn find_articles_by_tag_filters_by_account() {
     let db = test_db();
     let (account_id, _, article_id) = insert_test_data(&db);
 
-    // Create a second account with its own feed and article
     let account_id2 = AccountId::new();
     let feed_id2 = FeedId::new();
     let article_id2 = ArticleId("art-2".to_string());
@@ -830,13 +821,11 @@ fn find_articles_by_tag_filters_by_account() {
         limit: 50,
     };
 
-    // Without account filter: both articles
     let articles = repo
         .find_articles_by_tag(&tag.id, &pagination, None, ArticleListMode::All)
         .unwrap();
     assert_eq!(articles.len(), 2);
 
-    // With account filter: only first account's article
     let articles = repo
         .find_articles_by_tag(
             &tag.id,
@@ -848,7 +837,6 @@ fn find_articles_by_tag_filters_by_account() {
     assert_eq!(articles.len(), 1);
     assert_eq!(articles[0].title, "Test Article");
 
-    // With second account filter: only second account's article
     let articles = repo
         .find_articles_by_tag(
             &tag.id,

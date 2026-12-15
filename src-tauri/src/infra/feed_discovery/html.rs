@@ -15,7 +15,6 @@ pub(crate) fn extract_feed_links(html: &str, base_url: &str) -> Vec<DiscoveredFe
     let html_lower = html.to_lowercase();
     let feed_base_url = resolve_html_base_url(html, &html_lower, base_url);
 
-    // Find all <link ...> tags
     let mut search_from = 0;
     while let Some(start) = html_lower[search_from..].find("<link") {
         let abs_start = search_from + start;
