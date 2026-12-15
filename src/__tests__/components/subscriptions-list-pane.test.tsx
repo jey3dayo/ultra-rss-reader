@@ -37,7 +37,7 @@ function buildFeed(overrides: Partial<FeedDto>): FeedDto {
 const statusLabels = {
   attention_30d: "注意",
   stale_90d: "長期未更新",
-  quiet_no_unread: "静か",
+  quiet_no_unread: "休眠",
   no_articles: "記事なし",
 } satisfies SubscriptionsActionableStatusLabels;
 

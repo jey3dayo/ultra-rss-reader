@@ -20,13 +20,13 @@ export function SubscriptionsKeptBannerView({ banner }: { banner: SubscriptionsK
       <p role="status" className="min-w-0 text-foreground-soft">
         {banner.message}
       </p>
-      <div className="flex shrink-0 flex-wrap items-center gap-1">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
         {banner.toggle ? (
           <Button type="button" variant="ghost" size="sm" onClick={banner.toggle.onClick}>
             {banner.toggle.label}
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" size="sm" onClick={banner.onReset}>
+        <Button type="button" variant="ghost" size="multiline" className="text-[0.8rem]" onClick={banner.onReset}>
           {banner.resetLabel}
         </Button>
       </div>
