@@ -12,7 +12,8 @@ export const INVALID_CLIPBOARD_TEXT_MESSAGE = "Invalid clipboard text";
 
 export const validationKind = Symbol("validationKind");
 export type UrlValidationKind = "unsupported_http_url" | "private_or_loopback_url" | "embedded_credentials_url";
-export type ValidationKind = UrlValidationKind | "response_validation";
+export type ValidationKind =
+  UrlValidationKind | "article_url_credentials" | "invalid_clipboard_text" | "response_validation";
 
 type SchemaParseAppError = Extract<AppError, { type: "UserVisible" | "Diagnostics" }> & {
   [validationKind]?: ValidationKind;
@@ -222,7 +223,10 @@ export function classifyRuntimeActionErrorCategory(
         case "unsupported_http_url":
         case "private_or_loopback_url":
         case "embedded_credentials_url":
+        case "article_url_credentials":
           return "invalid_url";
+        case "invalid_clipboard_text":
+          return "invalid_text";
         case "response_validation":
           return validationCategory;
       }

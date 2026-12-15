@@ -3,7 +3,9 @@ import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { describe, expect, it } from "vitest";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { addToReadingList, checkBrowserEmbedSupport, discoverFeeds, openInBrowser } from "@/api/tauri-commands";
+import { normalizeArticleExternalBrowserUrl } from "@/lib/articles/article-actions";
 import i18n from "@/lib/i18n";
+import { copyTextToClipboard } from "@/lib/runtime/clipboard";
 import {
   isDatabaseMaintenanceBusyError,
   isLocalizableUserVisibleAppErrorMessage,
@@ -43,6 +45,16 @@ describe("localizeUserVisibleAppErrorMessage", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it.each([
+    [() => normalizeArticleExternalBrowserUrl("mailto:hello@example.com"), "errors.unsupported_http_url"],
+    [() => normalizeArticleExternalBrowserUrl("https://user:pass@example.com"), "errors.article_url_credentials"],
+    [() => copyTextToClipboard(""), "errors.invalid_clipboard_text"],
+    [() => copyTextToClipboard("file:///article.html", { category: "article_link" }), "errors.unsupported_http_url"],
+  ] as const)("translates article and clipboard validation after rewording: %s", async (run, key) => {
+    const error = Result.unwrapError(await run());
+    expect(localizeUserVisibleAppErrorMessage({ ...error, message: "Reworded" })).toBe(i18n.t(key));
   });
 
   it("leaves an unrelated Reading List constraint untranslated", async () => {

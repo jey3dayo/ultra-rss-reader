@@ -21,6 +21,8 @@ const validationLocalizers = {
   unsupported_http_url: () => i18n.t("errors.unsupported_http_url"),
   private_or_loopback_url: () => i18n.t("errors.private_or_loopback_url"),
   embedded_credentials_url: () => i18n.t("errors.embedded_credentials_url"),
+  article_url_credentials: () => i18n.t("errors.article_url_credentials"),
+  invalid_clipboard_text: () => i18n.t("errors.invalid_clipboard_text"),
   response_validation: () => i18n.t("errors.response_validation"),
 } satisfies Record<ValidationKind, () => string>;
 
@@ -31,8 +33,8 @@ const LOCALIZED_MESSAGE_BY_ENGLISH: ReadonlyMap<string, () => string> = new Map(
   [PRIVATE_OR_LOOPBACK_URL_MESSAGE, validationLocalizers.private_or_loopback_url],
   [EMBEDDED_CREDENTIALS_URL_MESSAGE, validationLocalizers.embedded_credentials_url],
   [MISSING_HOST_URL_MESSAGE, () => i18n.t("errors.missing_host_url")],
-  [ARTICLE_URL_CREDENTIALS_MESSAGE, () => i18n.t("errors.article_url_credentials")],
-  [INVALID_CLIPBOARD_TEXT_MESSAGE, () => i18n.t("errors.invalid_clipboard_text")],
+  [ARTICLE_URL_CREDENTIALS_MESSAGE, validationLocalizers.article_url_credentials],
+  [INVALID_CLIPBOARD_TEXT_MESSAGE, validationLocalizers.invalid_clipboard_text],
   [RESPONSE_VALIDATION_MESSAGE, validationLocalizers.response_validation],
 ]);
 

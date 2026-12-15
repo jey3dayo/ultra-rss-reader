@@ -7,19 +7,25 @@ import {
   type RuntimeActionErrorCategory,
   toRuntimeActionError,
   UNSUPPORTED_HTTP_URL_MESSAGE,
+  type ValidationKind,
+  validationKind,
 } from "@/lib/ui-errors";
 
 type ArticleActionErrorCategory = RuntimeActionErrorCategory;
 
 export type ArticleActionError = AppError & {
   category: ArticleActionErrorCategory;
+  [validationKind]?: ValidationKind;
 };
 
-function toInvalidArticleUrlError(message = UNSUPPORTED_HTTP_URL_MESSAGE): ArticleActionError {
+function toInvalidArticleUrlError(
+  kind: "unsupported_http_url" | "article_url_credentials" = "unsupported_http_url",
+): ArticleActionError {
   return {
     type: "UserVisible",
-    message,
+    message: kind === "article_url_credentials" ? ARTICLE_URL_CREDENTIALS_MESSAGE : UNSUPPORTED_HTTP_URL_MESSAGE,
     category: "invalid_url",
+    [validationKind]: kind,
   };
 }
 
@@ -32,7 +38,7 @@ export function normalizeArticleExternalBrowserUrl(url: string): Result.Result<s
   try {
     const parsedUrl = new URL(normalizedUrl);
     if (parsedUrl.username || parsedUrl.password) {
-      return Result.fail(toInvalidArticleUrlError(ARTICLE_URL_CREDENTIALS_MESSAGE));
+      return Result.fail(toInvalidArticleUrlError("article_url_credentials"));
     }
 
     return Result.succeed(normalizedUrl);
