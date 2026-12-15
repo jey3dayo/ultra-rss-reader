@@ -1,11 +1,8 @@
-import { Result } from "@praha/byethrow";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Tag } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { countFeedTaggedUnreadArticles, type FeedTagDto, type FeedTaggedArticleScope } from "@/api/tauri-commands";
+import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button, ControlChipButton } from "@/design-system";
-import { useFeedTags } from "@/hooks/use-feed-tags";
-import { queryKeys } from "@/lib/query/query-invalidation";
+import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { resolveReaderQuery } from "@/lib/reader/reader-query";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
@@ -46,16 +43,13 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
 }
 
 function LoadingStatus() {
-  const { t } = useTranslation("common");
-  return <span role="status">{t("loading")}</span>;
+  const { t: tCommon } = useTranslation("common");
+  return <span role="status">{tCommon("loading")}</span>;
 }
 
 function TaggedUnreadCount({ scope }: { scope: FeedTaggedArticleScope }) {
   const { t } = useTranslation("reader");
-  const { data, isError, isPending } = useQuery({
-    queryKey: queryKeys.feedTagged.unread(scope),
-    queryFn: () => countFeedTaggedUnreadArticles({ scope }).then(Result.unwrap()),
-  });
+  const { data, isError, isPending } = useFeedTaggedUnreadCount(scope);
   if (isPending) return <LoadingStatus />;
   return isError ? null : <span className="shrink-0 tabular-nums">{t("feed_tags.unread", { total: data })}</span>;
 }
