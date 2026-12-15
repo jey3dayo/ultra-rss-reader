@@ -3,22 +3,8 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_CONTROL_SURFACE_CLASS } from "@/components/settings/shared/settings-surface";
-import { FormActionButtons, LabeledInputRow, LabeledSelectRow, type LabeledSelectRowProps } from "@/design-system";
-
-const LABEL_COLUMN_CLASS_NAME = "sm:w-40 sm:shrink-0";
-const INPUT_CLASS_NAME = SETTINGS_CONTROL_SURFACE_CLASS;
-
-export type AddAccountInputControl = {
-  label: string;
-  name: string;
-  value: string;
-  placeholder?: string;
-  type?: string;
-  autoComplete?: "url" | "username" | "current-password" | "off";
-  onChange: (value: string) => void;
-  disabled: boolean;
-  errorText?: string;
-};
+import { FormActionButtons, LabeledSelectRow, type LabeledSelectRowProps } from "@/design-system";
+import { ADD_ACCOUNT_LABEL_COLUMN_CLASS, type AddAccountInputControl, AddAccountInputRow } from "./input-row";
 
 export type AddAccountCredentialsSection = {
   heading: string;
@@ -42,10 +28,6 @@ type AddAccountFormSelectControl = Pick<LabeledSelectRowProps, "label" | "name" 
 
 type AddAccountFormSelectRowProps = {
   control: AddAccountFormSelectControl;
-};
-
-type AddAccountFormInputRowProps = {
-  control: AddAccountInputControl;
 };
 
 type AddAccountFormViewProps = {
@@ -73,24 +55,6 @@ function AddAccountSelectRow({ control }: AddAccountFormSelectRowProps) {
       onChange={control.onChange}
       disabled={control.disabled}
       triggerClassName={SETTINGS_CONTROL_SURFACE_CLASS}
-    />
-  );
-}
-
-function AddAccountInputRow({ control }: AddAccountFormInputRowProps) {
-  return (
-    <LabeledInputRow
-      label={control.label}
-      name={control.name}
-      type={control.type}
-      autoComplete={control.autoComplete}
-      value={control.value}
-      onChange={control.onChange}
-      placeholder={control.placeholder}
-      labelClassName={LABEL_COLUMN_CLASS_NAME}
-      inputClassName={INPUT_CLASS_NAME}
-      disabled={control.disabled}
-      errorText={control.errorText}
     />
   );
 }
@@ -136,7 +100,7 @@ export function AddAccountFormView({
                   checked={credentialsSection.cloudflareAccess.enabled}
                   onChange={credentialsSection.cloudflareAccess.onChange}
                   disabled={credentialsSection.cloudflareAccess.disabled}
-                  labelClassName={LABEL_COLUMN_CLASS_NAME}
+                  labelClassName={ADD_ACCOUNT_LABEL_COLUMN_CLASS}
                 />
                 {credentialsSection.cloudflareAccess.enabled && (
                   <>
