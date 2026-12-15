@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use crate::domain::feed::Feed;
 use crate::domain::folder::Folder;
@@ -17,6 +18,91 @@ use crate::service::app_error::AppError;
 
 const OPML_GENERATE_ERROR_MESSAGE: &str = "Failed to generate OPML export";
 const OPML_GENERATE_LOG_ERROR: &str = "redacted";
+
+const OPML_EXPORT_PATH_EMPTY_MESSAGE: &str = "OPML export path cannot be empty";
+const OPML_EXPORT_WRITE_ERROR_PREFIX: &str = "Failed to write OPML export";
+const OPML_EXPORT_EXTENSION_CONFLICT_PREFIX: &str =
+    "A file already exists at the auto-generated .opml path";
+const OPML_EXPORT_FILE_EXTENSION: &str = "opml";
+
+pub(crate) fn validate_opml_export_path(path: String) -> Result<PathBuf, AppError> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::UserVisible {
+            message: OPML_EXPORT_PATH_EMPTY_MESSAGE.to_string(),
+        });
+    }
+    let requested = PathBuf::from(trimmed);
+    let resolved = ensure_opml_extension(requested.clone());
+
+    if resolved != requested && resolved.exists() {
+        return Err(AppError::UserVisible {
+            message: format!(
+                "{OPML_EXPORT_EXTENSION_CONFLICT_PREFIX}: {}",
+                crate::infra::db::backup::redacted_path_label(&resolved)
+            ),
+        });
+    }
+
+    Ok(resolved)
+}
+
+pub(crate) fn ensure_opml_extension(path: PathBuf) -> PathBuf {
+    let has_opml_extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(OPML_EXPORT_FILE_EXTENSION));
+    if has_opml_extension {
+        return path;
+    }
+
+    let Some(file_name) = path.file_name() else {
+        return path.with_file_name("feeds.opml");
+    };
+    let mut file_name = file_name.to_os_string();
+    file_name.push(".opml");
+    path.with_file_name(file_name)
+}
+
+pub(crate) fn opml_export_temp_path(path: &Path) -> PathBuf {
+    let mut file_name = path
+        .file_name()
+        .map(std::ffi::OsStr::to_os_string)
+        .unwrap_or_else(|| std::ffi::OsString::from("feeds.opml"));
+    file_name.push(".tmp");
+    path.with_file_name(file_name)
+}
+
+pub(crate) fn write_opml_export_atomic(path: &Path, contents: &str) -> Result<(), AppError> {
+    let temp_path = opml_export_temp_path(path);
+    if temp_path.exists() {
+        std::fs::remove_file(&temp_path)
+            .map_err(|error| opml_export_write_error(&temp_path, &error))?;
+    }
+    std::fs::write(&temp_path, contents).map_err(|error| {
+        let _ = std::fs::remove_file(&temp_path);
+        opml_export_write_error(path, &error)
+    })?;
+    std::fs::rename(&temp_path, path).map_err(|error| {
+        let _ = std::fs::remove_file(&temp_path);
+        opml_export_write_error(path, &error)
+    })?;
+    Ok(())
+}
+
+fn opml_export_write_error(path: &Path, error: &std::io::Error) -> AppError {
+    tracing::error!(
+        error = %error,
+        path = %crate::infra::db::backup::redacted_path_label(path),
+        "failed to write OPML export"
+    );
+    AppError::UserVisible {
+        message: format!(
+            "{OPML_EXPORT_WRITE_ERROR_PREFIX}: {error} ({})",
+            crate::infra::db::backup::redacted_path_label(path)
+        ),
+    }
+}
 
 pub(crate) fn generate_export_opml_in_db(
     db: &DbManager,
