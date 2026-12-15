@@ -1,7 +1,7 @@
 use tauri::{Manager, State, Window};
 
 use crate::browser_webview::{browser_webview, go_back, go_forward, BrowserWebviewState};
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, AppErrorKind};
 use crate::commands::AppState;
 
 mod bounds;
@@ -30,7 +30,10 @@ pub(super) fn browser_webview_error(message: impl Into<String>) -> AppError {
 }
 
 pub(super) fn browser_webview_not_open_error() -> AppError {
-    browser_webview_error(BROWSER_WEBVIEW_NOT_OPEN_ERROR)
+    AppError::UserVisibleWithKind {
+        message: BROWSER_WEBVIEW_NOT_OPEN_ERROR.into(),
+        kind: AppErrorKind::BrowserWebviewNotOpen,
+    }
 }
 
 fn empty_reload_source_error() -> AppError {
@@ -176,8 +179,7 @@ pub fn set_browser_webview_bounds(
     bounds: BrowserWebviewBounds,
 ) -> Result<(), AppError> {
     let bounds = validated_bounds(bounds)?;
-    let browser_webview = browser_webview(&window)
-        .ok_or_else(|| browser_webview_error("Embedded browser webview is not open"))?;
+    let browser_webview = browser_webview(&window).ok_or_else(browser_webview_not_open_error)?;
     let rect = child_webview_rect_from_browser_bounds(bounds);
 
     browser_webview.set_bounds(rect).map_err(|error| {
@@ -193,8 +195,7 @@ pub fn go_back_browser_webview(
     state: State<'_, AppState>,
 ) -> Result<BrowserWebviewState, AppError> {
     let app_handle = window.app_handle();
-    let browser_webview = browser_webview(&window)
-        .ok_or_else(|| browser_webview_error("Embedded browser webview is not open"))?;
+    let browser_webview = browser_webview(&window).ok_or_else(browser_webview_not_open_error)?;
     let fallback_url = browser_webview
         .url()
         .map(|url| url.to_string())
@@ -214,8 +215,7 @@ pub fn go_forward_browser_webview(
     state: State<'_, AppState>,
 ) -> Result<BrowserWebviewState, AppError> {
     let app_handle = window.app_handle();
-    let browser_webview = browser_webview(&window)
-        .ok_or_else(|| browser_webview_error("Embedded browser webview is not open"))?;
+    let browser_webview = browser_webview(&window).ok_or_else(browser_webview_not_open_error)?;
     let fallback_url = browser_webview
         .url()
         .map(|url| url.to_string())
@@ -235,8 +235,7 @@ pub fn reload_browser_webview(
     state: State<'_, AppState>,
 ) -> Result<BrowserWebviewState, AppError> {
     let app_handle = window.app_handle();
-    let browser_webview = browser_webview(&window)
-        .ok_or_else(|| browser_webview_error("Embedded browser webview is not open"))?;
+    let browser_webview = browser_webview(&window).ok_or_else(browser_webview_not_open_error)?;
     let fallback_url = browser_webview
         .url()
         .map(|url| url.to_string())

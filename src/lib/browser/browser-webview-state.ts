@@ -45,7 +45,9 @@ export function shouldIgnoreBrowserWebviewStateChangedPayload(
 }
 
 export function isMissingEmbeddedBrowserWebviewError(error: AppError) {
-  return error.message === MISSING_EMBEDDED_BROWSER_WEBVIEW_ERROR;
+  return error.kind === undefined
+    ? error.message === MISSING_EMBEDDED_BROWSER_WEBVIEW_ERROR
+    : error.kind === "browser_webview_not_open";
 }
 
 export function mergeBrowserState(
