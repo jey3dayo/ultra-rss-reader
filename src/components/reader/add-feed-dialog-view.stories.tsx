@@ -94,6 +94,9 @@ export const Loading: Story = {
 export const InvalidUrl: Story = {
   args: {
     url: "example.com",
+    discoveredFeedsFoundLabel: null,
+    discoveredFeedOptions: [],
+    selectedFeedUrl: "",
     urlHint: "Use a full URL like https://example.com",
     urlHintTone: "error",
     successMessage: null,
