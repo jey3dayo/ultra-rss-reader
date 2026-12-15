@@ -470,7 +470,7 @@ fn article_tags_table_rejects_duplicate_article_tag_pairs() {
 
     assert!(
         matches!(error, rusqlite::Error::SqliteFailure(sqlite_error, _)
-            if sqlite_error.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY)
+            if sqlite_error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY)
     );
     assert_eq!(count_article_tag_links(&db, &article_id, &tag.id), 1);
 }
