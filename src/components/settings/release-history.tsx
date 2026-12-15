@@ -29,7 +29,7 @@ export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
       </Button>
       {isPending && (
         <div role="status">
-          {t("loading")}
+          {t("history_loading")}
           <IndeterminateProgress />
         </div>
       )}
