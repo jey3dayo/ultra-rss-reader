@@ -7,10 +7,7 @@ pub use export::{
 pub use import::{__cmd__import_opml, __tauri_command_name_import_opml, import_opml};
 
 #[cfg(test)]
-pub(crate) use export::{
-    ensure_opml_extension, export_opml_to_file_in_db, opml_export_temp_path,
-    validate_opml_export_path,
-};
+pub(crate) use export::export_opml_to_file_in_db;
 
 #[cfg(test)]
 pub(crate) use import::{
@@ -30,7 +27,8 @@ pub(crate) use crate::infra::opml::{self, OpmlFeed};
 
 #[cfg(test)]
 pub(crate) use crate::service::opml::export::{
-    build_export_opml_feeds, opml_generate_log_error_for_test,
+    build_export_opml_feeds, ensure_opml_extension, opml_export_temp_path,
+    opml_generate_log_error_for_test, validate_opml_export_path,
 };
 #[cfg(test)]
 pub(crate) use crate::service::opml::{
