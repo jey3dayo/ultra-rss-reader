@@ -79,7 +79,7 @@ export function AccountConfigFormView({
           onClick={onBack}
           disabled={submitting}
           aria-label={backAriaLabel}
-          className="h-8 gap-0.5 justify-self-start bg-transparent px-2 text-sm shadow-none"
+          className="gap-0.5 justify-self-start bg-transparent px-2 text-sm shadow-none"
         >
           <ChevronLeft className="size-4" />
           {backLabel}
