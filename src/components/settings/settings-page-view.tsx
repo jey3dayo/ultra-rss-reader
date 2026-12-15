@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import type { SettingsPageControl, SettingsPageViewProps } from "@/components/settings/settings-page.types";
@@ -157,6 +158,24 @@ function SettingsPageInfoRow({ control }: SettingsPageControlRowProps<SettingsPa
   );
 }
 
+const sectionPaddingVariants = cva("", {
+  variants: {
+    density: {
+      default: SETTINGS_SECTION_PADDING_CLASS,
+      compact: "px-3 py-2 sm:px-3 sm:py-2",
+    },
+  },
+  defaultVariants: { density: "default" },
+});
+
+const sectionHeadingVariants = cva("text-(length:--font-size-2xs) tracking-[0.04em]", {
+  variants: { density: { default: "", compact: "mb-1 sm:mb-1" } },
+});
+
+const sectionNoteVariants = cva("", {
+  variants: { density: { default: "", compact: "mt-1 text-(length:--font-size-xs) leading-4 sm:mt-1" } },
+});
+
 const sectionColumnKeys = ["primary", "secondary"] as const;
 
 export function SettingsPageView({ title, sections, sectionSurface = "flat" }: SettingsPageViewProps) {
@@ -174,15 +193,11 @@ export function SettingsPageView({ title, sections, sectionSurface = "flat" }: S
       motionPhase={section.motionPhase}
       className={cn(
         section.motionPhase && MOTION_CONTENT_SWAP_CLASS_NAME,
-        sectionSurface === "flat" &&
-          (section.density === "compact" ? "px-3 py-2 sm:px-3 sm:py-2" : SETTINGS_SECTION_PADDING_CLASS),
+        sectionSurface === "flat" && sectionPaddingVariants({ density: section.density }),
         !usesSectionGrid && index !== sections.length - 1 && "mb-4 sm:mb-5",
       )}
-      headingClassName={cn(
-        "text-(length:--font-size-2xs) tracking-[0.04em]",
-        section.density === "compact" ? "mb-1 sm:mb-1" : undefined,
-      )}
-      noteClassName={section.density === "compact" ? "mt-1 text-(length:--font-size-xs) leading-4 sm:mt-1" : undefined}
+      headingClassName={sectionHeadingVariants({ density: section.density })}
+      noteClassName={sectionNoteVariants({ density: section.density })}
     >
       {section.controls.map((control) =>
         control.type === "select" ? (
