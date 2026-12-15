@@ -201,7 +201,6 @@ export function ShortcutsSettingsView({
       surface="flat"
       className={SETTINGS_SECTION_PADDING_CLASS}
       headingClassName="mb-2"
-      contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
     >
       {category.items.map((item) => (
         <ShortcutSettingRow key={item.id} item={item}>

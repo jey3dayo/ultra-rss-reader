@@ -239,7 +239,6 @@ export function MuteSettingsView({
             surface="flat"
             className={SETTINGS_SECTION_PADDING_CLASS}
             headingClassName="mb-2"
-            contentClassName="[&>*:first-child]:pt-0 [&>*:last-child:not([role=alert])]:pb-0"
           >
             <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
             {rules.length === 0 ? (
