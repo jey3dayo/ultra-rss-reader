@@ -1954,8 +1954,10 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     const releaseLabels = extractYamlLabelsFields(releaseConfig);
     const prInsightsOwnedPrefixes = ["risk/", "size/"];
 
-    expect(labelerConfig).toContain("this file owns area and release-category labels");
-    expect(labelerWorkflow).toContain(".github/labeler.yml owns area and release-category labels");
+    expect(labelerConfig).toContain(
+      "Path and branch-prefix labeling rules. Files under src/generated/ do not count for path labels.",
+    );
+    expect(labelerWorkflow).toContain("Path and branch-prefix labeling rules live in .github/labeler.yml.");
     expect(prInsightsLabelerWorkflow).toContain("PR Insights owns risk/* and size/* labels only");
     expect(
       localLabelerLabels.filter((label) => prInsightsOwnedPrefixes.some((prefix) => label.startsWith(prefix))),

@@ -1,9 +1,11 @@
-# Source of truth: this file owns area and release-category labels derived from paths or branch prefixes.
-# PR Insights applies risk/* and size/* labels at runtime; category/* labels are owned by this file.
+# Path and branch-prefix labeling rules. Files under src/generated/ do not count for path labels.
+# PR Insights manages risk/* and size/* labels separately.
 frontend:
   - changed-files:
-      - any-glob-to-any-file:
+      - all-globs-to-any-file:
           - "src/**"
+          - "!src/generated/**"
+      - any-glob-to-any-file:
           - "index.html"
           - "vite.config.ts"
           - "tsconfig*.json"
@@ -23,8 +25,10 @@ ui:
 
 docs:
   - changed-files:
-      - any-glob-to-any-file:
+      - all-globs-to-any-file:
           - "**/*.md"
+          - "!src/generated/**"
+      - any-glob-to-any-file:
           - "docs/**"
 
 ci:
@@ -34,10 +38,16 @@ ci:
 
 category/tests:
   - changed-files:
-      - any-glob-to-any-file:
+      - all-globs-to-any-file:
           - "src/**/__tests__/**"
+          - "!src/generated/**"
+      - all-globs-to-any-file:
           - "src/**/*.test.ts"
+          - "!src/generated/**"
+      - all-globs-to-any-file:
           - "src/**/*.test.tsx"
+          - "!src/generated/**"
+      - any-glob-to-any-file:
           - "tests/**"
           - "e2e/**"
           - "playwright*.config.ts"
