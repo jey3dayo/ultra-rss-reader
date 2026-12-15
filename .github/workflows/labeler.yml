@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Source of truth: .github/labeler.yml owns area and release-category labels.
+      # Path and branch-prefix labeling rules live in .github/labeler.yml.
       - uses: actions/labeler@v7.0.0
         with:
           configuration-path: .github/labeler.yml
