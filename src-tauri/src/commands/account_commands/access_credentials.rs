@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, AppErrorKind};
 use crate::domain::account::Account;
 use crate::domain::error::{CredentialFailureCause, DomainError};
 use crate::domain::provider::ProviderKind;
@@ -249,15 +249,28 @@ fn restore_access(
     }
 }
 
-fn rollback_error(original: AppError, password_failed: bool, access_failed: bool) -> AppError {
+fn rollback_error(
+    original: AppError,
+    password_failed: bool,
+    access_rollback_failed: Option<bool>,
+) -> AppError {
+    let access_failed = access_rollback_failed.unwrap_or(false);
     if !password_failed && !access_failed {
         return original;
     }
-    AppError::UserVisible { message: format!(
+    let message = format!(
         "{original} Credential rollback failed (FreshRSS password: {}; Cloudflare Access: {}). Recovery required: re-enter credentials or remove Access in account settings before reconnecting.",
         if password_failed { "failed" } else { "restored" },
         if access_failed { "failed" } else { "restored" },
-    ) }
+    );
+    if access_rollback_failed.is_some() {
+        AppError::UserVisibleWithKind {
+            message,
+            kind: AppErrorKind::CredentialRollbackFailed,
+        }
+    } else {
+        AppError::UserVisible { message }
+    }
 }
 
 /// Covers both failed writes and failed readback after a successful write.
@@ -390,7 +403,11 @@ pub(super) fn persist_account_credentials<T>(
                         })
                         .is_err(),
                 };
-            Err(rollback_error(error, password_failed, access_failed))
+            Err(rollback_error(
+                error,
+                password_failed,
+                change_access.then_some(access_failed),
+            ))
         }
     }
 }
@@ -407,11 +424,11 @@ pub(super) fn delete_account_credentials(
         .map_err(|error| store_error(error, AccessOperation::Read))?;
     if let Err(error) = write_access(store, id, None) {
         let access_failed = restore_access(store, id, &previous).is_err();
-        return Err(rollback_error(error, false, access_failed));
+        return Err(rollback_error(error, false, Some(access_failed)));
     }
     if let Err(error) = delete_account() {
         let access_failed = restore_access(store, id, &previous).is_err();
-        return Err(rollback_error(error, false, access_failed));
+        return Err(rollback_error(error, false, Some(access_failed)));
     }
     if store.delete_password(id).is_err() {
         tracing::warn!("FreshRSS password cleanup failed after account deletion");
