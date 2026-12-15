@@ -7,6 +7,7 @@ import type {
   FolderDto,
   LocalFeedSyncStatusDto,
 } from "@/api/tauri-commands";
+import { formatDisplayCount } from "@/lib/i18n-count";
 import {
   buildFolderNameByIdMap,
   buildSubscriptionReviewCandidates,
@@ -25,6 +26,8 @@ import {
   type SubscriptionRailDecision,
 } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
+import enSubscriptions from "@/locales/en/subscriptions.json";
+import jaSubscriptions from "@/locales/ja/subscriptions.json";
 import { SubscriptionDetailPane } from "./subscription-detail-pane";
 
 function formatStoryUpdateFrequencyValue(recentArticleCount: number): string {
@@ -282,6 +285,12 @@ export const FetchError: Story = {
     fetchErrorLabels: {
       heading: "取得エラー",
       lastAttempt: "失敗日時",
+      lastSuccess: jaSubscriptions.detail_fetch_error_last_success,
+      errorCount: (count) =>
+        jaSubscriptions.detail_fetch_error_consecutive_failures.replace(
+          "{{count, count}}",
+          formatDisplayCount(count, "ja"),
+        ),
       copyDiagnosticId: "診断番号をコピー",
       retry: "再取得",
       retrying: "再取得中",
@@ -343,6 +352,12 @@ export const FreshRssRetryCredentialFailureEnglish: Story = {
       ...FetchError.args?.fetchErrorLabels,
       heading: "Fetch error",
       lastAttempt: "Last failed",
+      lastSuccess: enSubscriptions.detail_fetch_error_last_success,
+      errorCount: (count) =>
+        enSubscriptions.detail_fetch_error_consecutive_failures.replace(
+          "{{count, count}}",
+          formatDisplayCount(count, "en"),
+        ),
       copyDiagnosticId: "Copy diagnostic number",
       retry: "Retry",
       retrying: "Retrying",
