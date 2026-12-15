@@ -1,5 +1,6 @@
 export const STORAGE_KEYS = {
   theme: "ultra-rss:theme",
+  highestLaunchedVersion: "ultra-rss:highest-launched-version",
   commandHistory: "ultra-rss:command-history",
   sidebarExpandedFolders: "ultra-rss:sidebar-expanded-folders",
   startupSyncLastTriggeredAt: "ultra-rss:startup-sync-last-triggered-at",
@@ -10,6 +11,7 @@ export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
 
 export type StorageKeySchemaPolicy =
   | "theme-preference"
+  | "stable-version"
   | "command-history-json"
   | "sidebar-expanded-folders-json"
   | "startup-sync-timestamp"
@@ -17,6 +19,7 @@ export type StorageKeySchemaPolicy =
 export type StorageKeyCleanupPolicy = "mirror-retained" | "user-clearable" | "startup-window-expiring";
 export type StorageKeyOwner =
   | "preferences-store"
+  | "upgrade-notice"
   | "command-palette-history"
   | "sidebar-startup-folder-expansion"
   | "startup-sync-storage"
@@ -26,6 +29,11 @@ export const STORAGE_KEY_POLICIES = {
   theme: {
     owner: "preferences-store",
     schema: "theme-preference",
+    cleanup: "mirror-retained",
+  },
+  highestLaunchedVersion: {
+    owner: "upgrade-notice",
+    schema: "stable-version",
     cleanup: "mirror-retained",
   },
   commandHistory: {

@@ -159,7 +159,7 @@ const DatabaseRestoreStorageReconciliationPolicySchemaBase = s.strictObject({
     v.literal(STORAGE_KEYS.startupSyncLastTriggeredAt),
     v.literal(STORAGE_KEYS.subscriptionReviewDecisions),
   ]),
-  retainKeys: v.tuple([v.literal(STORAGE_KEYS.theme)]),
+  retainKeys: v.tuple([v.literal(STORAGE_KEYS.theme), v.literal(STORAGE_KEYS.highestLaunchedVersion)]),
 });
 
 const DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY: v.InferInput<
@@ -171,7 +171,7 @@ const DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY: v.InferInput<
     STORAGE_KEYS.startupSyncLastTriggeredAt,
     STORAGE_KEYS.subscriptionReviewDecisions,
   ],
-  retainKeys: [STORAGE_KEYS.theme],
+  retainKeys: [STORAGE_KEYS.theme, STORAGE_KEYS.highestLaunchedVersion],
 };
 
 export const DatabaseRestoreStorageReconciliationPolicySchema = v.optional(
@@ -230,6 +230,7 @@ export const STORAGE_SCHEMA_CAPACITY_FIXTURES = {
 
 const StorageKeySchema = v.picklist([
   STORAGE_KEYS.theme,
+  STORAGE_KEYS.highestLaunchedVersion,
   STORAGE_KEYS.commandHistory,
   STORAGE_KEYS.sidebarExpandedFolders,
   STORAGE_KEYS.startupSyncLastTriggeredAt,

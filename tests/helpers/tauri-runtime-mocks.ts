@@ -107,6 +107,8 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
       return [];
     case "check_for_update":
       return null;
+    case "get_release_history":
+      return { releases: [], has_more: false };
     case "get_release_notes":
       return { body: null };
     case "plugin:window|set_always_on_top":

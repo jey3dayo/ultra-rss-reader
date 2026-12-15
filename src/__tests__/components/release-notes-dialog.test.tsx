@@ -55,6 +55,59 @@ describe("ReleaseNotesDialog", () => {
 
   afterEach(resetPendingUpdateForTests);
 
+  it("loads history on demand, reuses the listed notes and preserves the settings trigger", async () => {
+    const requests: string[] = [];
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "get_release_notes") {
+        requests.push(String(args?.version));
+        return { body: "- Current" };
+      }
+      if (cmd === "get_release_history") {
+        requests.push(`page-${args?.page}`);
+        return args?.page === 1
+          ? { releases: [{ version: "1.2.2", body: null }], has_more: true }
+          : { releases: [{ version: "1.2.1", body: "- <b>Older</b>" }], has_more: false };
+      }
+      return null;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+    const trigger = screen.getByRole("button", { name: "Release notes" });
+    await user.click(trigger);
+    expect(await screen.findByText("Current")).toBeVisible();
+    expect(requests).toEqual(["1.2.3"]);
+    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(await screen.findByRole("button", { name: "v1.2.2" }));
+    expect(await screen.findByText("No release notes have been published for this version.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(await screen.findByRole("button", { name: "Older releases" }));
+    await user.click(await screen.findByRole("button", { name: "v1.2.1" }));
+    expect(await screen.findByText("<b>Older</b>")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Version history" })).toHaveFocus();
+    expect(requests).toEqual(["1.2.3", "page-1", "page-2"]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("keeps the installed version accessible when history fails and allows retry", async () => {
+    let failed = false;
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_release_notes") return { body: "- Current" };
+      if (cmd !== "get_release_history") return null;
+      if (failed) return { releases: [], has_more: false };
+      failed = true;
+      throw { type: "UserVisible", message: "GitHub release request returned 403" };
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    await user.click(screen.getByRole("button", { name: "Version history" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load version history");
+    expect(screen.getByRole("button", { name: `v${appVersion} (installed)` })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No stable releases on this page.")).toBeVisible();
+  });
+
   it("shows loading immediately and renders the version's release body as text", async () => {
     const response = createDeferred<unknown>();
     setupTauriMocks((cmd) => (cmd === "get_release_notes" ? response.promise : null));

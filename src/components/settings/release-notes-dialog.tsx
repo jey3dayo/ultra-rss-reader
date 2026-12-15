@@ -1,6 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { ReleaseHistory } from "@/components/settings/release-history";
+import { RELEASE_NOTES_URL } from "@/constants/browser";
 import {
   Button,
   Dialog,
@@ -15,6 +17,7 @@ import {
   closeReleaseNotes,
   getReleaseNotesUrl,
   openReleaseNotesOnGitHub,
+  toggleReleaseHistory,
   useReleaseNotesStore,
 } from "@/stores/release-notes-store";
 
@@ -24,10 +27,13 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
   const request = useReleaseNotesStore((state) => state.request);
   const content = useReleaseNotesStore((state) => state.content);
   const githubOpenFailed = useReleaseNotesStore((state) => state.githubOpenFailed);
+  const view = useReleaseNotesStore((state) => state.view);
+  const showHistory = view !== "note";
+  const historyButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   if (!request) return null;
 
-  const githubUrl = getReleaseNotesUrl(request.version, content.status);
+  const githubUrl = showHistory ? RELEASE_NOTES_URL : getReleaseNotesUrl(request.version, content.status);
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
@@ -42,13 +48,26 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         }}
         showCloseButton={false}
       >
-        <DialogHeader>
-          <DialogTitle className="break-words">
-            {t("updater.release_notes_dialog.title", { version: request.version })}
+        <DialogHeader className="flex-row flex-wrap items-center justify-between">
+          <DialogTitle className="min-w-0 leading-snug [overflow-wrap:anywhere]" aria-live="polite">
+            {showHistory
+              ? t("updater.release_notes_dialog.history")
+              : t("updater.release_notes_dialog.title", { version: request.version })}
           </DialogTitle>
+          {view !== "history" && content.status !== "unavailable" && (
+            <Button ref={historyButton} variant="outline" onClick={toggleReleaseHistory}>
+              {showHistory ? t("back") : t("updater.release_notes_dialog.history")}
+            </Button>
+          )}
         </DialogHeader>
-        <ScrollArea keyboardScrollable contentClassName="space-y-4 pr-2">
-          {content.status === "ready" ? (
+        <ScrollArea
+          key={showHistory ? "history" : request.version}
+          keyboardScrollable
+          contentClassName="space-y-4 pr-2"
+        >
+          {showHistory ? (
+            <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()} />
+          ) : content.status === "ready" ? (
             content.sections.map(({ line, heading, blocks }) => (
               <section key={line} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
                 <h3 className="font-semibold">

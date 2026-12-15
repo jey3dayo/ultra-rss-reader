@@ -39,7 +39,7 @@ export function InfoSettings() {
         type: "action",
         label: commonT("updater.release_notes"),
         actionLabel: commonT("updater.open_release_notes"),
-        onAction: () => openReleaseNotes(),
+        onAction: () => openReleaseNotes(appVersion, "history"),
       },
     ],
   };

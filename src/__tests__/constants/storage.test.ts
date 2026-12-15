@@ -36,6 +36,11 @@ describe("storage constants", () => {
         cleanup: "mirror-retained",
       },
       {
+        owner: "upgrade-notice",
+        schema: "stable-version",
+        cleanup: "mirror-retained",
+      },
+      {
         owner: "command-palette-history",
         schema: "command-history-json",
         cleanup: "user-clearable",
@@ -74,6 +79,7 @@ describe("storage constants", () => {
       ],
       privateDataExportKeys: [
         STORAGE_KEYS.theme,
+        STORAGE_KEYS.highestLaunchedVersion,
         STORAGE_KEYS.commandHistory,
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,

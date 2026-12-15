@@ -229,4 +229,11 @@ export {
   TagDtoListSchema,
   TagDtoSchema,
 } from "./tag";
-export { getReleaseNotesArgs, ReleaseNotesDtoSchema, type UpdateInfoDto, UpdateInfoDtoSchema } from "./update-info";
+export {
+  getReleaseHistoryArgs,
+  getReleaseNotesArgs,
+  ReleaseHistoryDtoSchema,
+  ReleaseNotesDtoSchema,
+  type UpdateInfoDto,
+  UpdateInfoDtoSchema,
+} from "./update-info";

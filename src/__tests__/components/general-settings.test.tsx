@@ -100,10 +100,12 @@ describe("GeneralSettings and InfoSettings", () => {
     },
   );
 
-  it("opens current release notes inside settings and offers GitHub as a secondary action", async () => {
+  it("opens the installed release from history inside settings and offers GitHub as a secondary action", async () => {
     const user = userEvent.setup();
     const { calls, handler } = createTauriMockCallRecorder((cmd) =>
-      cmd === "get_release_notes" ? { body: "## 🚀 Features\n- An app setting" } : null,
+      cmd === "get_release_history"
+        ? { releases: [{ version: appVersion, body: "## 🚀 Features\n- An app setting" }], has_more: false }
+        : null,
     );
     setupTauriMocks(handler);
     const onSettingsOpenChange = vi.fn();
@@ -120,9 +122,13 @@ describe("GeneralSettings and InfoSettings", () => {
     );
     const trigger = screen.getByRole("button", { name: "View release notes" });
     await user.click(trigger);
+    const history = await screen.findByRole("dialog", { name: "Version history" });
+    await waitFor(() => expect(within(history).queryByRole("status")).toBeNull());
+    await user.click(within(history).getByRole("button", { name: `v${appVersion} (installed)` }));
     const dialog = await screen.findByRole("dialog", { name: `Release notes for v${appVersion}` });
     expect(await within(dialog).findByText("An app setting")).toBeVisible();
-    expect(calls).toContainEqual({ cmd: "get_release_notes", args: { version: appVersion } });
+    expect(calls).toContainEqual({ cmd: "get_release_history", args: { page: 1 } });
+    expect(calls).not.toContainEqual(expect.objectContaining({ cmd: "get_release_notes" }));
     expect(calls).not.toContainEqual(expect.objectContaining({ cmd: "plugin:opener|open_url" }));
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus());
 

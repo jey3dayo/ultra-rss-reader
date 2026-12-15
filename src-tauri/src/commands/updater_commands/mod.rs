@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Updater, UpdaterExt};
 use tracing::warn;
 
-use super::dto::{AppError, ReleaseNotesDto};
+use super::dto::{AppError, ReleaseHistoryDto, ReleaseNotesDto};
 use super::AppState;
 
 mod policy;
@@ -128,6 +128,11 @@ pub async fn check_for_update(app: AppHandle) -> Result<Option<UpdateInfo>, AppE
         .replace(update.map(make_pending_update_handle));
 
     Ok(info)
+}
+
+#[tauri::command]
+pub async fn get_release_history(page: u32) -> Result<ReleaseHistoryDto, AppError> {
+    release_notes::fetch_release_history(page).await
 }
 
 #[tauri::command]

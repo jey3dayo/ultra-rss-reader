@@ -38,3 +38,15 @@ pub use sync::{
 pub struct ReleaseNotesDto {
     pub body: Option<String>,
 }
+
+#[derive(Debug, serde::Serialize)]
+pub struct ReleaseHistoryEntryDto {
+    pub version: String,
+    pub body: Option<String>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ReleaseHistoryDto {
+    pub releases: Vec<ReleaseHistoryEntryDto>,
+    pub has_more: bool,
+}

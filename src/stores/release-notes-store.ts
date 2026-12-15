@@ -19,19 +19,32 @@ export const useReleaseNotesStore = create<{
   request: ReleaseNotesRequest | null;
   content: ReleaseNotesContent;
   githubOpenFailed: boolean;
-}>(() => ({ open: false, request: null, content: { status: "loading" }, githubOpenFailed: false }));
+  historyPage: number;
+  view: "note" | "history" | "historyWithBack";
+}>(() => ({
+  open: false,
+  request: null,
+  content: { status: "loading" },
+  githubOpenFailed: false,
+  historyPage: 1,
+  view: "note",
+}));
 
 function setContent(request: ReleaseNotesRequest, content: ReleaseNotesContent): void {
   const current = useReleaseNotesStore.getState();
   if (current.open && current.request === request) useReleaseNotesStore.setState({ content });
 }
 
+function parseContent(body: string | null): ReleaseNotesContent {
+  const sections = parseReleaseNotes(body ?? "");
+  return sections.length > 0 ? { status: "ready", sections } : { status: "empty" };
+}
+
 async function loadReleaseNotes(request: ReleaseNotesRequest): Promise<void> {
   Result.pipe(
     await getReleaseNotes(request.version),
     Result.inspect(({ body }) => {
-      const sections = parseReleaseNotes(body ?? "");
-      setContent(request, sections.length > 0 ? { status: "ready", sections } : { status: "empty" });
+      setContent(request, parseContent(body));
     }),
     Result.inspectError((error) => {
       setContent(request, { status: error.type === "Retryable" ? "network_error" : "load_error" });
@@ -39,18 +52,46 @@ async function loadReleaseNotes(request: ReleaseNotesRequest): Promise<void> {
   );
 }
 
-export function openReleaseNotes(version = appVersion): void {
+export function openReleaseNotes(version = appVersion, view: "note" | "history" = "note"): void {
   const activeElement = getRestorableActiveElement();
   const trigger = activeElement?.tagName === "BODY" ? null : activeElement;
+  if (view === "history" && typeof window !== "undefined" && window.__TAURI_INTERNALS__ != null) {
+    useReleaseNotesStore.setState({
+      ...useReleaseNotesStore.getInitialState(),
+      open: true,
+      request: { version, trigger },
+      view,
+    });
+    return;
+  }
+  showVersion(version, trigger, 1);
+}
+
+export function toggleReleaseHistory(): void {
+  latestGitHubOpenRequestId++;
+  useReleaseNotesStore.setState(({ view }) => ({
+    view: view === "note" ? "historyWithBack" : "note",
+    githubOpenFailed: false,
+  }));
+}
+
+export function selectRelease(version: string, body?: string | null): void {
+  const { request, historyPage } = useReleaseNotesStore.getState();
+  if (request) showVersion(version, request.trigger, historyPage, body);
+}
+
+function showVersion(version: string, trigger: HTMLElement | null, historyPage: number, body?: string | null): void {
   const request = { version, trigger };
   const available = typeof window !== "undefined" && window.__TAURI_INTERNALS__ != null;
   useReleaseNotesStore.setState({
     open: true,
     request,
-    content: { status: available ? "loading" : "unavailable" },
+    view: "note",
+    historyPage,
+    content: body === undefined ? { status: available ? "loading" : "unavailable" } : parseContent(body),
     githubOpenFailed: false,
   });
-  if (available) void loadReleaseNotes(request);
+  if (available && body === undefined) void loadReleaseNotes(request);
 }
 
 export function closeReleaseNotes(): void {

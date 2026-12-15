@@ -430,6 +430,15 @@ export function setupDevMocks(
         return null;
       case "check_for_update":
         return null;
+      case "get_release_history":
+        parseBrowserMockArgs("get_release_history", rawIpcPayload);
+        return {
+          releases: [
+            { version: "0.67.58", body: "## Features\n- Read release notes in the app." },
+            { version: "0.67.57", body: "## Bug Fixes\n- Keep update feedback visible while downloading." },
+          ],
+          has_more: false,
+        };
       case "get_release_notes":
         parseBrowserMockArgs("get_release_notes", rawIpcPayload);
         return {
