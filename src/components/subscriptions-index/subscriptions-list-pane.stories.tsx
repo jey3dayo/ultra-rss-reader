@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import type { FeedDto } from "@/api/tauri-commands";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
+import enSubscriptions from "@/locales/en/subscriptions.json";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsListPane } from "./subscriptions-list-pane";
 import type { SubscriptionsActionableStatusLabels } from "./subscriptions-list-row";
@@ -306,5 +307,15 @@ const bulkSelection = {
 } satisfies SubscriptionsBulkSelection;
 
 export const BulkSelecting: Story = {
-  args: { bulkSelection, kept: { feedIds: new Set(["feed-3"]), chipLabel: "Excluded from review" } },
+  args: {
+    bulkSelection,
+    kept: { feedIds: new Set(["feed-3"]), chipLabel: "Excluded from review" },
+    keptBanner: {
+      message: null,
+      resetScopeLabel: enSubscriptions.kept_banner_summary_one,
+      toggle: null,
+      resetLabel: enSubscriptions.kept_banner_reset,
+      onReset: fn(),
+    },
+  },
 };
