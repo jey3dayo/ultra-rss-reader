@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { Copy, Pencil, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { Button, SurfaceCard } from "@/design-system";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
@@ -102,6 +103,20 @@ export function SubscriptionFeedReloadAction({
   );
 }
 
+function FetchFailureCardFrame({ testId, children }: { testId: string; children: ReactNode }) {
+  return (
+    <SurfaceCard
+      data-testid={testId}
+      variant="section"
+      tone="default"
+      padding="compact"
+      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 px-4 py-3.5 shadow-none sm:py-4"
+    >
+      {children}
+    </SurfaceCard>
+  );
+}
+
 type FetchErrorDetailCardProps = {
   errorKind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
   labels: FetchErrorLabels;
@@ -134,13 +149,7 @@ function FetchErrorDetailCard({
   const isRetrying = isRetryingFeed(feedId);
 
   return (
-    <SurfaceCard
-      data-testid="subscriptions-fetch-error-detail"
-      variant="section"
-      tone="default"
-      padding="compact"
-      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 px-4 py-3.5 shadow-none sm:py-4"
-    >
+    <FetchFailureCardFrame testId="subscriptions-fetch-error-detail">
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
         <p className="mt-1 text-sm leading-relaxed text-foreground">{labels.reason(errorKind)}</p>
@@ -198,7 +207,7 @@ function FetchErrorDetailCard({
           </Button>
         ) : null}
       </div>
-    </SurfaceCard>
+    </FetchFailureCardFrame>
   );
 }
 
@@ -209,13 +218,7 @@ type RemoteFetchFailureDetailCardProps = {
 
 function RemoteFetchFailureDetailCard({ labels, formattedLastSuccess }: RemoteFetchFailureDetailCardProps) {
   return (
-    <SurfaceCard
-      data-testid="subscriptions-remote-fetch-failure-detail"
-      variant="section"
-      tone="default"
-      padding="compact"
-      className="flex flex-col gap-3 rounded-md border border-state-danger-border/70 bg-state-danger-surface/70 px-4 py-3.5 shadow-none sm:py-4"
-    >
+    <FetchFailureCardFrame testId="subscriptions-remote-fetch-failure-detail">
       <div className="min-w-0">
         <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
         {labels.body ? <p className="mt-1 text-sm leading-relaxed text-foreground">{labels.body}</p> : null}
@@ -226,7 +229,7 @@ function RemoteFetchFailureDetailCard({ labels, formattedLastSuccess }: RemoteFe
           </p>
         ) : null}
       </div>
-    </SurfaceCard>
+    </FetchFailureCardFrame>
   );
 }
 
