@@ -5,11 +5,11 @@ import type { MuteKeywordScope } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsEditorGrid } from "@/components/settings/shared/settings-editor-grid";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
   SETTINGS_DIVIDER_CLASS,
-  SETTINGS_EDITOR_GRID_CLASS,
   SETTINGS_LIST_ROW_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
@@ -153,7 +153,7 @@ export function MuteSettingsView({
   return (
     <>
       <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="mute-settings-root">
-        <div className={SETTINGS_EDITOR_GRID_CLASS}>
+        <SettingsEditorGrid>
           <div className="grid gap-4">
             <SettingsSection
               heading={addHeading}
@@ -301,7 +301,7 @@ export function MuteSettingsView({
               </div>
             )}
           </SettingsSection>
-        </div>
+        </SettingsEditorGrid>
       </SettingsContentLayout>
 
       <ConfirmDialogView

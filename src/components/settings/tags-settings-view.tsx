@@ -3,11 +3,11 @@ import { Pencil, Trash2 } from "lucide-react";
 import { type FormEvent, useId } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsEditorGrid } from "@/components/settings/shared/settings-editor-grid";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_CONTROL_SURFACE_CLASS,
   SETTINGS_DIVIDER_CLASS,
-  SETTINGS_EDITOR_GRID_CLASS,
   SETTINGS_LIST_ROW_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
@@ -84,7 +84,7 @@ export function TagsSettingsView({
 
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="tags-settings-root">
-      <div className={SETTINGS_EDITOR_GRID_CLASS}>
+      <SettingsEditorGrid>
         <form onSubmit={handleCreateSubmit}>
           <SettingsSection
             heading={addHeading}
@@ -209,7 +209,7 @@ export function TagsSettingsView({
             </div>
           )}
         </SettingsSection>
-      </div>
+      </SettingsEditorGrid>
     </SettingsContentLayout>
   );
 }
