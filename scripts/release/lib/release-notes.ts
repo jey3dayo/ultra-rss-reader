@@ -1,10 +1,11 @@
 const hasContent = (body: string): boolean => {
   let paragraph = false;
-  for (const raw of body.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n?|\n/)) {
+  const content = body.replace(/<!--[\s\S]*?-->/g, "").replace(/<h([1-6])(?:\s[^>]*)?>[\s\S]*?<\/h\1\s*>/gi, "");
+  for (const raw of content.split(/\r\n?|\n/)) {
     const line = raw.trim();
     if (/^(?:=+|-+)$/.test(line)) {
       paragraph = false;
-    } else if (!line || /^#{1,6}(?:\s|$)/.test(line)) {
+    } else if (!line || /^#{1,6}(?:\s|$)/.test(line) || /^([*_-])(?:[ \t]*\1){2,}$/.test(line)) {
       if (paragraph) return true;
     } else if (/^(?:[-*+]|\d+[.)])\s+\S/.test(line)) {
       return true;

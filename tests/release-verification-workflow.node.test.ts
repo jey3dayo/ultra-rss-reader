@@ -161,20 +161,38 @@ describe("draft release verification workflow", () => {
     expect(unwrapSuccess(result).verification).toEqual({ assetCount: 16, signatureCount: 3, version: "0.66.0" });
   });
 
-  it.each([undefined, null, "", " \t\n　", "## 🚀 Features\r\n  ### Fixes\n", "Release\nChanges\n=======\n"])(
-    "rejects a draft without notes before downloading or publishing: %j",
+  it.each([
+    undefined,
+    null,
+    "",
+    " \t\n　",
+    "## 🚀 Features\r\n  ### Fixes\n",
+    "Release\nChanges\n=======\n",
+    "## Heading\n\n---\n***\n___\n- - -\n* * *\n_ _ _",
+    '<h2 id="release">\n<span>変更点</span>\n</h2>\n\n***',
+  ])("rejects a draft without notes before downloading or publishing: %j", (body) => {
+    const fixture = createFixture();
+    const { dependencies, state } = createDependencies(fixture);
+    state.body = body;
+    const failure = unwrapFailure(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies));
+    expect(failure.message).toContain("add release notes");
+    expect(state.downloadCalls).toBe(0);
+    const update = vi.fn();
+    expect(() => publishDraft([fixture.identity.tag, "a".repeat(64)], dependencies.requestJson, update)).toThrow(
+      "add release notes",
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it.each(["Changes\n-------\n本物の本文\n***", "## Changes\n\n- 日本語の変更内容\n_ _ _"])(
+    "accepts substantive notes with headings and separators: %j",
     (body) => {
       const fixture = createFixture();
       const { dependencies, state } = createDependencies(fixture);
       state.body = body;
-      const failure = unwrapFailure(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies));
-      expect(failure.message).toContain("add release notes");
-      expect(state.downloadCalls).toBe(0);
-      const update = vi.fn();
-      expect(() => publishDraft([fixture.identity.tag, "a".repeat(64)], dependencies.requestJson, update)).toThrow(
-        "add release notes",
-      );
-      expect(update).not.toHaveBeenCalled();
+      expect(
+        unwrapSuccess(runDraftReleaseVerificationWorkflow(argsFor(fixture), dependencies)).verification.assetCount,
+      ).toBe(16);
     },
   );
 
