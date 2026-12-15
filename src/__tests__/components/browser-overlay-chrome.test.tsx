@@ -8,86 +8,13 @@ import { BrowserOverlayChrome } from "@/components/reader/browser-overlay-chrome
 import type {
   BrowserOverlayChromeController,
   BrowserOverlayToolbarAction,
-  BrowserViewSurfacePresentation,
 } from "@/components/reader/browser-view.types";
 import { getBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
-
-function createController(overrides?: Partial<BrowserOverlayChromeController>): BrowserOverlayChromeController {
-  return {
-    browserState: {
-      url: "https://example.com/article",
-      can_go_back: false,
-      can_go_forward: false,
-      is_loading: false,
-      load_generation: 1,
-    },
-    geometry: {
-      compact: false,
-      ultraCompact: false,
-      chromeRail: {
-        visible: true,
-        left: 0,
-        right: 0,
-        top: 0,
-        height: 56,
-      },
-      stage: {
-        left: 0,
-        top: 56,
-        right: 0,
-        bottom: 0,
-      },
-      host: {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-      },
-      chrome: {
-        visualHeaderHeight: 56,
-        leadingSafeInset: 72,
-        leading: {
-          left: 72,
-          top: 12,
-        },
-        action: {
-          right: 16,
-          top: 12,
-          size: 44,
-        },
-      },
-      diagnostics: {
-        compact: false,
-        top: 64,
-      },
-    },
-    handleCloseOverlay: vi.fn(),
-    handleGoBack: vi.fn(async () => {}),
-    handleGoForward: vi.fn(async () => {}),
-    handleReload: vi.fn(async () => {}),
-    handleOpenExternal: vi.fn(async () => {}),
-    ...overrides,
-  };
-}
-
-function createSurfacePresentation(
-  overrides?: Partial<BrowserViewSurfacePresentation>,
-): BrowserViewSurfacePresentation {
-  return {
-    leadingActionSurface: {
-      compact: true,
-      tone: "default",
-    },
-    actionButtonSurface: {
-      compact: true,
-      tone: "default",
-    },
-    stageSurface: {
-      scope: "main-stage",
-    },
-    ...overrides,
-  };
-}
+import {
+  createController,
+  createControllerWithBackHistory,
+  createSurfacePresentation,
+} from "./browser-overlay-chrome.fixtures";
 
 const shareToolbarActions: BrowserOverlayToolbarAction[] = [
   {
@@ -102,30 +29,21 @@ function render(ui: ReactElement) {
   return renderTestingLibrary(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
 }
 
-function getToolbarButtonLabels(): string[] {
-  const labels: string[] = [];
-
-  for (const button of within(screen.getByTestId("browser-overlay-actions")).getAllByRole("button")) {
-    const label = button.getAttribute("aria-label");
-    if (label !== null) {
-      labels.push(label);
-    }
-  }
-
-  return labels;
+function renderWebPreview(controller: BrowserOverlayChromeController, presentation = createSurfacePresentation()) {
+  return render(
+    <BrowserOverlayChrome
+      controller={controller}
+      presentation={presentation}
+      closeWebPreviewLabel="Close Web Preview"
+    />,
+  );
 }
 
-function getLeadingButtonLabels(): string[] {
-  const labels: string[] = [];
-
-  for (const button of within(screen.getByTestId("browser-overlay-chrome")).getAllByRole("button")) {
-    const label = button.getAttribute("aria-label");
-    if (label !== null) {
-      labels.push(label);
-    }
-  }
-
-  return labels;
+function getButtonLabels(testId: string): string[] {
+  return within(screen.getByTestId(testId))
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label"))
+    .filter((label) => label !== null);
 }
 
 describe("BrowserOverlayChrome", () => {
@@ -145,13 +63,7 @@ describe("BrowserOverlayChrome", () => {
     });
     vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
 
-    const { unmount } = render(
-      <BrowserOverlayChrome
-        controller={createController()}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    const { unmount } = renderWebPreview(createController());
 
     expect(getBrowserRailToastBounds()).toEqual({ rightInsetPx: 116, maxWidthPx: 308 });
     unmount();
@@ -243,24 +155,8 @@ describe("BrowserOverlayChrome", () => {
 
   it("renders close and browser navigation controls on the leading side", async () => {
     const user = userEvent.setup();
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: true,
-        can_go_forward: false,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
-    const presentation = createSurfacePresentation();
-
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={presentation}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    const controller = createControllerWithBackHistory();
+    renderWebPreview(controller);
 
     const leadingChrome = within(screen.getByTestId("browser-overlay-chrome"));
     expect(screen.getByTestId("browser-overlay-chrome")).toHaveClass("gap-0");
@@ -281,7 +177,12 @@ describe("BrowserOverlayChrome", () => {
       name: "Reload page",
     });
 
-    expect(getLeadingButtonLabels()).toEqual(["Close Web Preview", "Web back", "Web forward", "Reload page"]);
+    expect(getButtonLabels("browser-overlay-chrome")).toEqual([
+      "Close Web Preview",
+      "Web back",
+      "Web forward",
+      "Reload page",
+    ]);
     expect(closeButton.closest("[data-overlay-shell='action']")).toHaveClass("size-8", "touch:size-11");
     expect(closeButton.closest("[data-overlay-shell='action']")).not.toHaveClass("md:size-10");
     expect(closeButton.querySelector(".lucide-x")).toHaveClass("size-5");
@@ -313,23 +214,9 @@ describe("BrowserOverlayChrome", () => {
 
   it("closes the web preview when the back control has no browser history", async () => {
     const user = userEvent.setup();
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: false,
-        can_go_forward: false,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
+    const controller = createController();
 
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller);
 
     const backButton = within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", {
       name: "Back to Reader",
@@ -344,15 +231,7 @@ describe("BrowserOverlayChrome", () => {
   });
 
   it("keeps browser overlay toolbar controls in deterministic tab order with text labels", () => {
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: true,
-        can_go_forward: true,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
+    const controller = createControllerWithBackHistory(true);
 
     render(
       <BrowserOverlayChrome
@@ -387,15 +266,7 @@ describe("BrowserOverlayChrome", () => {
         },
       },
     });
-    const presentation = createSurfacePresentation();
-
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={presentation}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller);
 
     expect(screen.getByTestId("browser-overlay-leading-action")).toHaveStyle({
       left: "72px",
@@ -411,23 +282,11 @@ describe("BrowserOverlayChrome", () => {
       },
     });
     const presentation = createSurfacePresentation({
-      leadingActionSurface: {
-        compact: true,
-        tone: "default",
-      },
-      actionButtonSurface: {
-        compact: true,
-        tone: "default",
-      },
+      leadingActionSurface: { compact: true, tone: "default" },
+      actionButtonSurface: { compact: true, tone: "default" },
     });
 
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={presentation}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller, presentation);
 
     const closeButton = within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", {
       name: "Close Web Preview",
@@ -525,7 +384,7 @@ describe("BrowserOverlayChrome", () => {
       />,
     );
 
-    expect(getToolbarButtonLabels()).toEqual(["Open in external browser", "Share"]);
+    expect(getButtonLabels("browser-overlay-actions")).toEqual(["Open in external browser", "Share"]);
   });
 
   it("keeps trailing chrome tooltips out of the native webview area", async () => {
@@ -548,21 +407,7 @@ describe("BrowserOverlayChrome", () => {
   it("keeps leading chrome tooltips out of the native webview area", async () => {
     const user = userEvent.setup();
 
-    render(
-      <BrowserOverlayChrome
-        controller={createController({
-          browserState: {
-            url: "https://example.com/article",
-            can_go_back: true,
-            can_go_forward: true,
-            is_loading: false,
-            load_generation: 1,
-          },
-        })}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(createControllerWithBackHistory(true));
 
     for (const label of ["Close Web Preview", "Web back", "Web forward", "Reload page"]) {
       const button = screen.getByRole("button", { name: label });
@@ -575,23 +420,9 @@ describe("BrowserOverlayChrome", () => {
 
   it("spins the back icon briefly after an accepted click", async () => {
     vi.useFakeTimers();
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: true,
-        can_go_forward: false,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
+    const controller = createControllerWithBackHistory();
 
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller);
 
     const backButton = screen.getByRole("button", { name: "Web back" });
     const icon = backButton.querySelector("svg");
@@ -618,13 +449,7 @@ describe("BrowserOverlayChrome", () => {
     vi.useFakeTimers();
     const controller = createController({ browserState: null });
 
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller);
 
     const reloadButton = screen.getByRole("button", { name: "Reload page" });
     const icon = reloadButton.querySelector("svg");
@@ -640,23 +465,9 @@ describe("BrowserOverlayChrome", () => {
     const setTimeoutSpy = vi.spyOn(window, "setTimeout").mockImplementation(() => {
       throw new Error("timer unavailable");
     });
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: true,
-        can_go_forward: false,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
+    const controller = createControllerWithBackHistory();
 
-    render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    renderWebPreview(controller);
 
     const backButton = screen.getByRole("button", { name: "Web back" });
     const icon = backButton.querySelector("svg");
@@ -674,23 +485,9 @@ describe("BrowserOverlayChrome", () => {
     const clearTimeoutSpy = vi.spyOn(window, "clearTimeout").mockImplementation(() => {
       throw new Error("clear unavailable");
     });
-    const controller = createController({
-      browserState: {
-        url: "https://example.com/article",
-        can_go_back: true,
-        can_go_forward: false,
-        is_loading: false,
-        load_generation: 1,
-      },
-    });
+    const controller = createControllerWithBackHistory();
 
-    const { unmount } = render(
-      <BrowserOverlayChrome
-        controller={controller}
-        presentation={createSurfacePresentation()}
-        closeWebPreviewLabel="Close Web Preview"
-      />,
-    );
+    const { unmount } = renderWebPreview(controller);
 
     fireEvent.click(screen.getByRole("button", { name: "Web back" }));
 
