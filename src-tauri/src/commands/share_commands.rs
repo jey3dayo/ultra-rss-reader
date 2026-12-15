@@ -1,4 +1,4 @@
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, AppErrorKind};
 #[cfg(any(target_os = "macos", test))]
 use crate::domain::url_policy::validate_user_navigation_url;
 
@@ -43,9 +43,11 @@ fn applescript_string(value: &str) -> String {
 
 #[cfg(any(target_os = "macos", test))]
 fn reading_list_script(url: &str) -> Result<String, AppError> {
-    let normalized_url = normalize_reading_list_url(url).ok_or_else(|| AppError::UserVisible {
-        message: READING_LIST_URL_ERROR.to_string(),
-    })?;
+    let normalized_url =
+        normalize_reading_list_url(url).ok_or_else(|| AppError::UserVisibleWithKind {
+            message: READING_LIST_URL_ERROR.to_string(),
+            kind: AppErrorKind::InvalidReadingListUrl,
+        })?;
 
     Ok(format!(
         r#"tell application "Safari" to add reading list item "{}""#,
@@ -126,8 +128,9 @@ fn validate_clipboard_text(text: &str) -> Result<(), AppError> {
         || approximate_grapheme_count(text) > CLIPBOARD_TEXT_MAX_CHARS
         || text.len() > CLIPBOARD_TEXT_MAX_BYTES
     {
-        return Err(AppError::UserVisible {
+        return Err(AppError::UserVisibleWithKind {
             message: CLIPBOARD_TEXT_ERROR.to_string(),
+            kind: AppErrorKind::InvalidClipboardText,
         });
     }
 
@@ -277,7 +280,14 @@ mod tests {
         );
         let error = reading_list_script(&long_url).unwrap_err();
 
-        assert_eq!(error.to_string(), READING_LIST_URL_ERROR);
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({
+                "type": "UserVisible",
+                "message": READING_LIST_URL_ERROR,
+                "kind": "invalid_reading_list_url"
+            }),
+        );
     }
 
     #[test]
@@ -418,7 +428,14 @@ mod tests {
 
         let error = validate_clipboard_text(&"x".repeat(CLIPBOARD_TEXT_MAX_CHARS + 1)).unwrap_err();
 
-        assert_eq!(error.to_string(), CLIPBOARD_TEXT_ERROR);
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({
+                "type": "UserVisible",
+                "message": CLIPBOARD_TEXT_ERROR,
+                "kind": "invalid_clipboard_text"
+            }),
+        );
 
         let error = validate_clipboard_text(&format!(
             "e{}",

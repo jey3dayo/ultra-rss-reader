@@ -11,7 +11,7 @@ import {
   isLocalizableUserVisibleAppErrorMessage,
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
-import { createSchemaParseAppError, validationKind } from "@/lib/ui-errors";
+import { classifyRuntimeActionErrorCategory, createSchemaParseAppError, validationKind } from "@/lib/ui-errors";
 
 const databaseMaintenanceBusyMessage =
   "Database maintenance is unavailable while syncing. Try again after sync completes.";
@@ -194,5 +194,31 @@ describe("localizeUserVisibleAppErrorMessage", () => {
   it("leaves unknown messages unchanged", () => {
     expect(localizeUserVisibleAppErrorMessage("something else")).toBe("something else");
     expect(isLocalizableUserVisibleAppErrorMessage("something else")).toBe(false);
+  });
+});
+
+describe("native share errors", () => {
+  const rewordedMessage = "A different error message";
+
+  it("translates and categorizes invalid clipboard text without matching the native message", () => {
+    const error = parseAppErrorOrNull({
+      type: "UserVisible",
+      message: rewordedMessage,
+      kind: "invalid_clipboard_text",
+    });
+    if (!error) throw new Error("Expected a valid AppError");
+    expect(localizeUserVisibleAppErrorMessage(error)).toBe(i18n.t("errors.invalid_clipboard_text"));
+    expect(classifyRuntimeActionErrorCategory(error)).toBe("invalid_text");
+  });
+
+  it("categorizes invalid Reading List URLs without translating unrelated constraints", () => {
+    const error = parseAppErrorOrNull({
+      type: "UserVisible",
+      message: rewordedMessage,
+      kind: "invalid_reading_list_url",
+    });
+    if (!error) throw new Error("Expected a valid AppError");
+    expect(localizeUserVisibleAppErrorMessage(error)).toBe(rewordedMessage);
+    expect(classifyRuntimeActionErrorCategory(error)).toBe("invalid_url");
   });
 });

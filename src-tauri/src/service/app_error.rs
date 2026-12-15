@@ -43,6 +43,8 @@ pub enum AppErrorKind {
     BrowserWebviewNotOpen,
     DatabaseMaintenanceBusy,
     DatabaseLocked,
+    InvalidClipboardText,
+    InvalidReadingListUrl,
     DatabasePermissionDenied,
     DatabaseFileMoved,
     DatabaseDiskFull,
