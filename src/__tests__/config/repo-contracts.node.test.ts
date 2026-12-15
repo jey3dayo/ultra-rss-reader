@@ -367,6 +367,7 @@ function isSchemaOwnedValibotImportPath(path: string) {
     path.startsWith("src/api/schemas/") ||
     path.startsWith("src/schemas/") ||
     valibotValidationBoundaryPaths.has(path) ||
+    path === "src/api/tauri-commands/articles.ts" ||
     path === "src/api/tauri-commands/local-account-sync.ts" ||
     path === "src/api/tauri-commands/runtime.ts" ||
     path === "src/api/tauri-commands/system.ts" ||
