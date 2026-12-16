@@ -251,6 +251,25 @@ fn catalog_excludes_feed_urls_and_uses_account_scoped_subscription_ids() {
 }
 
 #[test]
+fn catalog_checks_subscription_and_folder_urls_after_removing_control_characters() {
+    let (conn, channel, receiver_id) = fixture();
+    conn.execute(
+        "INSERT INTO folders (id, account_id, name) VALUES ('private', 'a', ?1)",
+        ["https:/\n/folder.example.test/private"],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE feeds SET title=?1, folder_id='private'",
+        ["https:\t//feed.example.test/private"],
+    )
+    .unwrap();
+    let output = catalog(&conn, &channel, &receiver_id).unwrap();
+    let subscription = &output.subscriptions[0];
+    assert_eq!(subscription.name, "");
+    assert_eq!(subscription.folder.as_deref(), Some(""));
+}
+
+#[test]
 fn unselected_paused_changes_stay_private_in_agent_catalog_and_results() {
     let (conn, channel, receiver_id) = fixture();
     let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();

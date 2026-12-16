@@ -112,14 +112,12 @@ fn subscription_index<'a>(
     by_key
 }
 
-fn label(text: String) -> String {
+fn label(mut text: String) -> String {
+    text.retain(|ch| !ch.is_control());
     if text.contains("://") {
         return String::new();
     }
-    text.chars()
-        .filter(|ch| !ch.is_control())
-        .take(512)
-        .collect()
+    text.chars().take(512).collect()
 }
 
 pub(crate) fn catalog(
