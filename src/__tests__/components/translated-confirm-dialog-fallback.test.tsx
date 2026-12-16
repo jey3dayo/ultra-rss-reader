@@ -64,6 +64,6 @@ describe("translated destructive confirmation fallbacks", () => {
     ).not.toThrow();
 
     expect(screen.getByRole("dialog", { name: "Unsubscribe" })).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toHaveTextContent("Are you sure you want to unsubscribe from Tech News?");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Unsubscribe from Tech News?");
   });
 });
