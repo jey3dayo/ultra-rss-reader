@@ -149,3 +149,89 @@ fn transfer_rolls_back_on_link_failure_and_the_shared_writer_returns_only_actual
     tx.rollback().unwrap();
     assert!(b.list().unwrap().is_empty());
 }
+
+#[test]
+fn renamed_local_tag_retains_its_name_and_assignments_when_ids_match() {
+    let conn = fixture();
+    let file = source_file(&conn);
+    let local = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let id = file.tags[0].id.clone();
+    local.rename(&id, "Renamed").unwrap();
+    local
+        .change_links(FeedTagChange::Remove, &[id], &["g".into()])
+        .unwrap();
+    let before = local.list().unwrap();
+    let (preview, additions) = snapshot(&conn, "a").unwrap().plan("a", &file).unwrap();
+    assert_eq!(preview.rows[0].status, Disposition::Conflict);
+    assert_eq!(preview.rows[0].links.conflict, 2);
+    assert!(additions.links.is_empty());
+    assert!(import(&conn, "a", &file, &preview.revision).unwrap());
+    assert_eq!(local.list().unwrap(), before);
+}
+
+#[test]
+fn local_and_fresh_rss_match_only_by_unique_url_in_either_direction() {
+    for fresh in ["a", "b"] {
+        let conn = fixture();
+        conn.execute(
+            "UPDATE accounts SET kind = 'FreshRss', username = 'test-user',
+               server_url = 'https://example.test' WHERE id = ?1",
+            [fresh],
+        )
+        .unwrap();
+        conn.execute_batch(
+            "UPDATE feeds SET remote_id = 'feed/1' WHERE id IN ('g', 'h');
+             UPDATE feeds SET url = 'https://example.test/feeds/f.xml' WHERE id = 'h';",
+        )
+        .unwrap();
+        let file = source_file(&conn);
+        let (preview, changes) = snapshot(&conn, "b").unwrap().plan("b", &file).unwrap();
+        assert_eq!(preview.rows[0].links.unmatched, 1);
+        assert_eq!(changes.links.len(), 1);
+        assert_eq!(changes.links[0].feed_id, "h");
+        assert!(import(&conn, "b", &file, &preview.revision).unwrap());
+        let tags = SqliteFeedTagRepository::new(&conn, "b")
+            .unwrap()
+            .list()
+            .unwrap();
+        assert_eq!(tags[0].feed_ids, ["h"]);
+    }
+}
+
+#[test]
+fn missing_remote_id_uses_unique_url_without_overriding_a_different_remote_id() {
+    let conn = fixture();
+    conn.execute_batch(
+        "UPDATE accounts SET kind = 'FreshRss', username = 'test-user',
+           server_url = 'https://example.test';
+         UPDATE feeds SET remote_id = NULL WHERE id = 'f';
+         UPDATE feeds SET remote_id = 'feed/2' WHERE id = 'g';
+         UPDATE feeds SET remote_id = 'feed/1', url = 'https://example.test/feeds/f.xml' WHERE id = 'h';",
+    ).unwrap();
+    let file = source_file(&conn);
+    let target = snapshot(&conn, "b").unwrap();
+    let (preview, changes) = target.plan("b", &file).unwrap();
+    assert_eq!(preview.rows[0].links.add, 1);
+    assert_eq!(changes.links[0].feed_id, "h");
+    conn.execute_batch("UPDATE feeds SET url = 'https://example.test/feeds/g.xml' WHERE id = 'h';")
+        .unwrap();
+    let (mismatch, _) = snapshot(&conn, "b").unwrap().plan("b", &file).unwrap();
+    assert_eq!(mismatch.rows[0].links.unmatched, 2);
+}
+
+#[test]
+fn distinct_source_keys_resolving_to_one_destination_count_only_one_addition() {
+    let conn = fixture();
+    conn.execute_batch(
+        "UPDATE accounts SET kind = 'FreshRss', username = 'test-user',
+           server_url = 'https://example.test';
+         UPDATE feeds SET remote_id = NULL WHERE id = 'f';
+         UPDATE feeds SET remote_id = 'feed/2' WHERE id = 'g';
+         UPDATE feeds SET remote_id = 'feed/2', url = 'https://example.test/feeds/f.xml' WHERE id = 'h';",
+    ).unwrap();
+    let file = source_file(&conn);
+    let (preview, changes) = snapshot(&conn, "b").unwrap().plan("b", &file).unwrap();
+    assert_eq!(preview.rows[0].links.add, 1);
+    assert_eq!(preview.rows[0].links.existing, 1);
+    assert_eq!(changes.links.len(), 1);
+}

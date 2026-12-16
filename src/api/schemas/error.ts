@@ -47,6 +47,8 @@ const appErrorKindSchema = v.fallback(
       "database_maintenance_busy",
       "invalid_clipboard_text",
       "invalid_reading_list_url",
+      "invalid_feed_tag_transfer_target",
+      "invalid_feed_tag_file_extension",
       "database_locked",
       "database_permission_denied",
       "database_file_moved",

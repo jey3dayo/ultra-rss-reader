@@ -4,11 +4,22 @@ use std::path::Path;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, AppErrorKind};
 use crate::commands::{try_lock_db, AppState};
+use crate::domain::error::DomainError;
 pub use crate::domain::feed_tag::transfer::plan::{ExportSummary, Preview};
 use crate::domain::feed_tag::transfer::TagFile;
 use crate::infra::db::sqlite_feed_tag::transfer::{import, snapshot};
+
+fn target_error(error: DomainError) -> AppError {
+    match error {
+        DomainError::Validation(_) => AppError::UserVisibleWithKind {
+            message: "Invalid subscription tag transfer target".into(),
+            kind: AppErrorKind::InvalidFeedTagTransferTarget,
+        },
+        other => other.into(),
+    }
+}
 
 fn export_error() -> AppError {
     AppError::UserVisible {
@@ -21,7 +32,10 @@ fn save_json(path: &Path, json: &str) -> Result<(), AppError> {
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
     {
-        return Err(export_error());
+        return Err(AppError::UserVisibleWithKind {
+            message: "Choose a file name ending in .json".into(),
+            kind: AppErrorKind::InvalidFeedTagFileExtension,
+        });
     }
     let temp = path.with_file_name(format!(".urr-{}.tmp", uuid::Uuid::new_v4()));
     let mut file = OpenOptions::new()
@@ -47,6 +61,11 @@ pub async fn export_feed_tags(
 ) -> Result<Option<ExportSummary>, AppError> {
     let database = state.db.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let data = {
+            let db = try_lock_db(&database)?;
+            snapshot(db.reader(), &account_id).map_err(target_error)?
+        };
+        let (json, summary) = data.export()?;
         let Some(file) = app
             .dialog()
             .file()
@@ -57,11 +76,6 @@ pub async fn export_feed_tags(
             return Ok(None);
         };
         let path = file.into_path().map_err(|_| export_error())?;
-        let data = {
-            let db = try_lock_db(&database)?;
-            snapshot(db.reader(), &account_id)?
-        };
-        let (json, summary) = data.export()?;
         save_json(&path, &json)?;
         Ok(Some(summary))
     })
@@ -78,7 +92,7 @@ pub fn preview_feed_tag_import(
     let file = TagFile::parse(&tag_json)?;
     let data = {
         let db = try_lock_db(&state.db)?;
-        snapshot(db.reader(), &account_id)?
+        snapshot(db.reader(), &account_id).map_err(target_error)?
     };
     let (preview, _) = data.plan(&account_id, &file)?;
     Ok(preview)
@@ -93,7 +107,7 @@ pub fn import_feed_tags(
 ) -> Result<bool, AppError> {
     let file = TagFile::parse(&tag_json)?;
     let db = try_lock_db(&state.db)?;
-    Ok(import(db.writer(), &account_id, &file, &revision)?)
+    import(db.writer(), &account_id, &file, &revision).map_err(target_error)
 }
 
 #[cfg(test)]
@@ -107,7 +121,15 @@ mod tests {
         let other = dir.path().join("untouched.db");
         fs::write(&target, "original").unwrap();
         fs::write(&other, "other").unwrap();
-        assert!(save_json(&other, "secret").is_err());
+        for invalid in [&other, &dir.path().join("no-extension")] {
+            assert!(matches!(
+                save_json(invalid, "secret"),
+                Err(AppError::UserVisibleWithKind {
+                    kind: AppErrorKind::InvalidFeedTagFileExtension,
+                    ..
+                })
+            ));
+        }
         save_json(&target, "{}").unwrap();
         assert_eq!(fs::read_to_string(&target).unwrap(), "{}");
         assert_eq!(fs::read_to_string(other).unwrap(), "other");

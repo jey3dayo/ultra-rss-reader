@@ -115,17 +115,21 @@ impl Snapshot {
         let same_group = self.group.is_some() && self.group == file.group;
         let mut targets = BTreeMap::new();
         for (id, feed) in &self.feeds {
-            if let Some(key) = feed.key(same_group) {
+            for key in feed.keys(same_group) {
                 targets
                     .entry(key)
                     .and_modify(|value| *value = None)
                     .or_insert(Some(id));
             }
         }
-        let mut seen = BTreeSet::new();
+        let mut links = BTreeSet::new();
         for link in &file.assignments {
             let row = &mut rows[positions[&link.tag_id]];
-            let target = link.feed.key(same_group).and_then(|key| targets.get(key));
+            let target = link
+                .feed
+                .keys(same_group)
+                .next()
+                .and_then(|key| targets.get(&key));
             match target {
                 _ if row.status == Disposition::Conflict => row.links.conflict += 1,
                 None => row.links.unmatched += 1,
@@ -134,18 +138,20 @@ impl Snapshot {
                     let exists = by_id
                         .get(&link.tag_id)
                         .is_some_and(|tag| tag.feed_ids.binary_search(id).is_ok());
-                    if exists || !seen.insert((&link.tag_id, *id)) {
-                        row.links.existing += 1;
-                    } else {
-                        row.links.add += 1;
-                        additions.links.push(TagAssignment {
+                    if !exists
+                        && links.insert(TagAssignment {
                             tag_id: link.tag_id.clone(),
                             feed_id: (*id).clone(),
-                        });
+                        })
+                    {
+                        row.links.add += 1;
+                    } else {
+                        row.links.existing += 1;
                     }
                 }
             }
         }
+        additions.links = links.into_iter().collect();
         let state = (account_id, &self.group, file, &rows, &additions);
         let bytes = serde_json::to_vec(&state).map_err(|_| super::invalid_file())?;
         let revision = hex::encode(Sha256::digest(bytes));
@@ -153,12 +159,19 @@ impl Snapshot {
     }
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum MatchKey<'a> {
+    Remote(&'a str),
+    Url(&'a str),
+}
+
 impl FeedReference {
-    fn key(&self, same_group: bool) -> Option<&str> {
-        if same_group {
-            self.remote_digest.as_deref()
-        } else {
-            self.url_digest.as_deref()
-        }
+    fn keys(&self, same_group: bool) -> impl Iterator<Item = MatchKey<'_>> {
+        self.remote_digest
+            .as_deref()
+            .filter(|_| same_group)
+            .map(MatchKey::Remote)
+            .into_iter()
+            .chain(self.url_digest.as_deref().map(MatchKey::Url))
     }
 }
