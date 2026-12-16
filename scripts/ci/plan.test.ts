@@ -188,7 +188,6 @@ test("unknown paths, shared configuration, locks, CI and process/release scripts
   ]) {
     assert.deepEqual(planChanges("pull_request", [path]), fullPlan(), path);
   }
-  assert.deepEqual(planChanges("pull_request", []), fullPlan());
   for (const event of ["push", "workflow_dispatch", "unknown"])
     assert.deepEqual(
       detectPlan(event, () => {
@@ -276,12 +275,54 @@ test("malformed or contradictory plans cannot bypass required checks", () => {
     { ...ui, storybook: "true" },
     { ...fullPlan(), storybook: false },
     { ...ui, frontend: false },
+    { ...ui, empty: true },
+    { ...ui, empty: false },
     { ...ui, full: true },
     { ...ui, credentials: true },
     { ...ui, unexpected: false },
   ]) {
     assert.throws(() => parsePlan(plan));
   }
+});
+
+test("a verified empty PR diff skips heavy checks without bypassing the gate", (context) => {
+  const dir = temporaryDirectory(context);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  git("config", "user.name", "CI fixture");
+  git("config", "user.email", "ci-fixture@example.invalid");
+  writeFileSync(join(dir, "README.md"), "unchanged fixture\n");
+  git("add", "README.md");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD").trim();
+  git("commit", "--allow-empty", "-qm", "empty commit");
+  const output = join(dir, "github-output");
+  execFileSync(process.execPath, [resolve("scripts/ci/change-plan.ts")], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      PR_BASE_SHA: base,
+      PR_HEAD_SHA: git("rev-parse", "HEAD").trim(),
+      GITHUB_OUTPUT: output,
+    },
+  });
+
+  const values = Object.fromEntries(
+    readFileSync(output, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => line.split("=", 2)),
+  );
+  const plan = parsePlan(JSON.parse(values.plan ?? "null"));
+  assert.equal(values.empty, "true");
+  assert.equal(plan.empty, true);
+  assert.ok(Object.values(requiredJobs(plan)).every((required) => !required));
+  const needs = results(plan);
+  assert.deepEqual(validateGate(plan, needs, "pull_request"), []);
+  assert.ok(validateGate(plan, needs, "push").length);
+  assert.ok(validateGate(plan, needs, "workflow_dispatch").length);
+  assert.ok(validateGate(plan, { ...needs, "change-plan": { result: "failure" } }, "pull_request").length);
 });
 
 test("real git diff detects deletion and rename beyond the API first-page limit", (context) => {
