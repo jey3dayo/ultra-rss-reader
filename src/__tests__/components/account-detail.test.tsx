@@ -37,6 +37,7 @@ type AccountDetailViewMockProps = {
   syncSection: {
     heading: string;
     note?: string;
+    setupProgressNote?: string;
     errorMessage?: string | null;
     isSyncing?: boolean;
     actionsDisabled?: boolean;
@@ -130,6 +131,7 @@ vi.mock("@/components/settings/account-detail/view", () => ({
         {props.footer}
         <div>{props.syncSection.heading}</div>
         {props.syncSection.note ? <p>{props.syncSection.note}</p> : null}
+        {props.syncSection.setupProgressNote && <p role="status">{props.syncSection.setupProgressNote}</p>}
         {props.syncSection.errorMessage ? <p role="alert">{props.syncSection.errorMessage}</p> : null}
         <button type="button" onClick={() => props.syncSection.syncOnStartup.onChange(true)}>
           Enable startup sync
@@ -849,6 +851,7 @@ describe("AccountDetail", () => {
     render(<AccountDetail />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Initial setup in progress")).toBeInTheDocument();
+    expect(screen.getByText("2 of 2: Credentials saved. Connecting and fetching subscriptions…")).toBeInTheDocument();
     expect(
       screen.getByText(
         "We are finishing the first sync so this account is ready for the unread view. This screen cannot be closed until sync finishes.",
@@ -891,6 +894,7 @@ describe("AccountDetail", () => {
 
     expect(await screen.findByText("Could not finish setup")).toBeInTheDocument();
     expect(screen.getByText("Sync failed: Authentication failed")).toBeInTheDocument();
+    expect(screen.getByText(/Credentials were saved when you added this account/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry setup" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit credentials" })).toBeInTheDocument();
   });

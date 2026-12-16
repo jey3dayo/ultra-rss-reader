@@ -452,7 +452,8 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
       errorMessage={errorMessage}
       cancelLabel={tc("cancel")}
       submitLabel={tc("add")}
-      submittingLabel={formConfig.requiresCredentials ? tc("connection_testing") : tc("adding")}
+      submittingLabel={tc("adding")}
+      setupProgressNote={kind === "FreshRss" && submitting ? t("account.setup_freshrss_saving") : undefined}
       submitting={submitting}
       submitDisabled={submitDisabled}
       onBack={onBack}
