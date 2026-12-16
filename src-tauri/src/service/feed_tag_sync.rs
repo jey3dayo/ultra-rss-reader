@@ -28,6 +28,7 @@ pub struct Status {
     enabled: bool,
     changes: Vec<daily::PausedChange>,
     inbox_folder: Option<String>,
+    inbox_held: bool,
     report: daily::Report,
 }
 
@@ -68,10 +69,13 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
             .map(|receiver| relative_directory(&ch.group, &receiver)),
         None => None,
     };
+    let inbox_held =
+        enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
     Ok(Status {
         configured,
         enabled,
         inbox_folder,
+        inbox_held,
         changes: if configured && !enabled {
             daily::paused_changes(conn, account)?
         } else {

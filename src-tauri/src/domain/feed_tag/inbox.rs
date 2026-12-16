@@ -76,6 +76,7 @@ impl Request {
 pub(crate) enum Decision {
     Invalid,
     Blocked,
+    Unavailable,
     Preview,
     Applied,
 }

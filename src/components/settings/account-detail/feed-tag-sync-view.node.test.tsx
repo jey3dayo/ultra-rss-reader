@@ -18,7 +18,7 @@ it("does not send paused edits by default and drops dependent links when a new t
       status={{
         configured: true,
         enabled: false,
-        report: { conflicts: [], unmatched: 0 },
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
         changes: [
           { id: "1", name: "Comic", action: "name", feed: null, requires: null },
           { id: "2", name: "Comic", action: "add", feed: "Example", requires: "1" },
@@ -42,10 +42,35 @@ it("does not send paused edits by default and drops dependent links when a new t
   expect(change).toHaveBeenLastCalledWith({ action: "resume", reviewed, selected: ["3"] });
 });
 
+it("reports a device-only conflict without presenting a merge action", () => {
+  const change = vi.fn();
+  const view = render(
+    <FeedTagSyncView
+      change={change}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        report: { conflicts: [], local_conflicts: 1, unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByRole("status")).toBeDefined();
+  expect(view.getAllByRole("button")).toHaveLength(2);
+});
+
 it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {
   const change = vi.fn();
   const props = { change, failed: false, pending: false, retry: vi.fn() };
-  const active = { configured: true, enabled: true, changes: [], report: { conflicts: [], unmatched: 0 } };
+  const active = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+  };
   const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
   const view = render(<FeedTagSyncView {...props} status={active} />);
   const toggle = view.getByRole("switch");
@@ -56,6 +81,8 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
   expect(view.getByText(inbox_folder)).toBeDefined();
   fireEvent.click(view.getByRole("switch"));
   expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder, inbox_held: true }} />);
+  expect(view.getByRole("status").textContent).toBeTruthy();
   view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
   expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   fireEvent.click(view.getByRole("switch"));
@@ -64,9 +91,9 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
 });
 
 it.each([
-  ["ja", "エージェントのタグ依頼を受け付ける"],
-  ["en", "Accept tag requests from agents"],
-])("loads the translated inbox control in the %s story", async (language, name) => {
+  ["ja", "エージェントのタグ依頼を受け付ける", "エージェントの依頼は適用されません"],
+  ["en", "Accept tag requests from agents", "Agent requests will not be applied"],
+])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
   const { default: i18n } = await import("@/lib/i18n");
   const { default: meta, AgentInboxEnabled } = await import("./feed-tag-sync-view.stories");
   const previous = i18n.language;
@@ -77,6 +104,12 @@ it.each([
   const view = render(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} />);
   try {
     expect(view.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
+    const status = AgentInboxEnabled.args?.status;
+    if (!status) throw new Error("The enabled inbox story must supply its status");
+    view.rerender(
+      <FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
+    );
+    expect(view.getByRole("status").textContent).toContain(notice);
   } finally {
     view.unmount();
     await act(async () => {

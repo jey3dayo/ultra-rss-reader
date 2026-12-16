@@ -6,9 +6,8 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::{
-    daily::{feed_keys, Channel},
+    daily::{feed_keys, projection, shared_projection, Channel},
     transfer::apply_additions,
-    SqliteFeedTagRepository,
 };
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed_tag::{
@@ -57,6 +56,25 @@ pub(crate) fn configure(
     Ok(())
 }
 
+pub(crate) fn held_for_private(conn: &Connection, account: &str) -> DomainResult<bool> {
+    let has_private = conn.query_row(
+        "SELECT EXISTS(
+             SELECT 1 FROM feed_tag_sync_events WHERE account_id=?1 AND state='private'
+         )",
+        [account],
+        |row| row.get::<_, bool>(0),
+    )?;
+    if !has_private {
+        return Ok(false);
+    }
+    let local = projection(conn, account)?;
+    let shared = shared_projection(conn, account)?;
+    Ok(local.names != shared.names
+        || local.links != shared.links
+        || local.removed != shared.removed
+        || local.aliases != shared.aliases)
+}
+
 #[derive(Serialize)]
 pub(crate) struct Catalog {
     version: u8,
@@ -95,11 +113,11 @@ pub(crate) fn catalog(
     receiver: &str,
 ) -> DomainResult<Catalog> {
     let keys = feed_keys(conn, &channel.account)?;
-    let tags = SqliteFeedTagRepository::new(conn, &channel.account)?.list()?;
+    let view = shared_projection(conn, &channel.account)?;
     let mut feed_tags = BTreeMap::<&str, Vec<String>>::new();
-    for tag in &tags {
-        for feed_id in &tag.feed_ids {
-            feed_tags.entry(feed_id).or_default().push(tag.id.clone());
+    for ((tag, remote), assigned) in &view.links {
+        if *assigned && view.names.contains_key(tag) {
+            feed_tags.entry(remote).or_default().push(tag.clone());
         }
     }
     let mut stmt = conn.prepare(
@@ -117,19 +135,17 @@ pub(crate) fn catalog(
                 id: subscription_id(&channel.group, id),
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
-                tag_ids: feed_tags.remove(local.as_str()).unwrap_or_default(),
+                tag_ids: feed_tags.remove(id.as_str()).unwrap_or_default(),
             });
         }
     }
     Ok(Catalog {
         version: VERSION,
         receiver_id: receiver.to_owned(),
-        tags: tags
+        tags: view
+            .names
             .into_iter()
-            .map(|tag| TagDefinition {
-                id: tag.id,
-                name: tag.name,
-            })
+            .map(|(id, name)| TagDefinition { id, name })
             .collect(),
         subscriptions,
     })
@@ -141,6 +157,15 @@ pub(crate) struct Processed {
 }
 
 fn encode(receipt: &Receipt) -> DomainResult<String> {
+    if receipt.status == Decision::Unavailable {
+        return serde_json::to_string(&serde_json::json!({
+            "version": VERSION,
+            "receiver_id": receipt.receiver_id,
+            "request_id": receipt.request_id,
+            "status": Decision::Unavailable,
+        }))
+        .map_err(|_| invalid());
+    }
     serde_json::to_string(receipt).map_err(|_| invalid())
 }
 
@@ -158,24 +183,29 @@ pub(crate) fn process(
     let digest = hex::encode(Sha256::digest(bytes));
     let previous = tx
         .query_row(
-            "SELECT request_digest, receipt FROM feed_tag_inbox_requests
-         WHERE account_id=?1 AND request_id=?2",
+            "SELECT receiver_id, request_digest, receipt FROM feed_tag_inbox_requests
+             WHERE account_id=?1 AND request_id=?2",
             params![channel.account, request_id],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
         )
         .optional()?;
-    if let Some((recorded, receipt)) = previous {
-        if recorded != digest {
+    if let Some((destination, recorded, receipt)) = previous {
+        if destination != receiver_id || recorded != digest {
             return Err(invalid());
         }
-        return Ok(Processed {
-            receipt,
-            changed: false,
-        });
+        return Ok(Processed { receipt, changed: false });
     }
 
     let mut receipt = Receipt::new(request_id, receiver_id, Decision::Invalid);
-    if let Some(request) = Request::parse(bytes, request_id, receiver_id) {
+    if held_for_private(tx, &channel.account)? {
+        receipt.status = Decision::Unavailable;
+    } else if let Some(request) = Request::parse(bytes, request_id, receiver_id) {
         apply_request(tx, channel, request, &mut receipt)?;
     }
     let changed = receipt.status == Decision::Applied
@@ -196,37 +226,31 @@ fn apply_request(
     receipt: &mut Receipt,
 ) -> DomainResult<()> {
     let account = &channel.account;
-    let local_tags = SqliteFeedTagRepository::new(tx, account)?.list()?;
-    let mut tags = BTreeMap::new();
-    let mut names = BTreeMap::new();
-    let mut links = BTreeSet::new();
-    for tag in &local_tags {
-        tags.insert(tag.id.as_str(), tag.name.as_str());
-        names.insert(tag.name.to_ascii_lowercase(), tag.id.as_str());
-        links.extend(tag.feed_ids.iter().map(|id| (tag.id.as_str(), id.as_str())));
-    }
+    let view = shared_projection(tx, account)?;
+    let mut tags = view.names;
+    let names: BTreeSet<_> = tags.values().map(|name| name.to_ascii_lowercase()).collect();
 
     let mut added_tags = Vec::new();
     for tag in &request.tags {
         if let Some(current) = tags.get(tag.id.as_str()) {
-            if *current != tag.name.as_str() {
+            if current != &tag.name {
                 receipt.conflicting_tag_ids.insert(tag.id.clone());
             }
-        } else if names.contains_key(&tag.name.to_ascii_lowercase()) {
+        } else if names.contains(&tag.name.to_ascii_lowercase()) {
             receipt.conflicting_tag_ids.insert(tag.id.clone());
         } else {
-            tags.insert(&tag.id, &tag.name);
+            tags.insert(tag.id.clone(), tag.name.clone());
             added_tags.push(tag.clone());
         }
     }
 
     let feeds = feed_keys(tx, account)?;
-    let mut by_key: BTreeMap<String, Option<&String>> = BTreeMap::new();
+    let mut by_key: BTreeMap<String, Option<(&String, &String)>> = BTreeMap::new();
     for (local, opaque) in &feeds {
         by_key
             .entry(subscription_id(&channel.group, opaque))
             .and_modify(|id| *id = None)
-            .or_insert(Some(local));
+            .or_insert(Some((local, opaque)));
     }
     let mut added_links = Vec::new();
     for item in request.assignments {
@@ -240,8 +264,8 @@ fn apply_request(
         if !known_tag && !receipt.conflicting_tag_ids.contains(&item.tag_id) {
             receipt.unknown_tag_ids.insert(item.tag_id.clone());
         }
-        if let (Some(feed_id), true) = (local, known_tag) {
-            if !links.contains(&(item.tag_id.as_str(), feed_id.as_str())) {
+        if let (Some((feed_id, remote)), true) = (local, known_tag) {
+            if view.links.get(&(item.tag_id.clone(), remote.clone())) != Some(&true) {
                 added_links.push(TagAssignment {
                     tag_id: item.tag_id,
                     feed_id: feed_id.clone(),

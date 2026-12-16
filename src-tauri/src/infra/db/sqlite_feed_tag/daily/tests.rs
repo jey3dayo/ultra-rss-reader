@@ -1,5 +1,8 @@
 use super::*;
+use crate::domain::feed_tag::transfer::plan::Disposition;
+use crate::domain::feed_tag::transfer::{TagAssignment, TagDefinition, TagFile};
 use crate::domain::feed_tag::FeedTagChange;
+use crate::infra::db::sqlite_feed_tag::transfer::{apply_additions, import, snapshot};
 use crate::infra::db::migration::run_migrations;
 use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};
 
@@ -144,7 +147,7 @@ fn rejected_history_cannot_be_partially_committed_or_rebound_to_another_user() {
         let tx = conn.unchecked_transaction().unwrap();
         assert!(reconcile(&tx, &ch, &[one, collision], &[]).is_err());
     }
-    assert!(ordered(&conn, "a").unwrap().is_empty());
+    assert!(ordered(&conn, "a", false).unwrap().is_empty());
     conn.execute("UPDATE accounts SET username='other'", [])
         .unwrap();
     assert!(outbox(&conn, &ch).is_err());
@@ -213,4 +216,137 @@ fn the_local_mutation_and_outbox_roll_back_together() {
     let events = outbox(&conn, &ch).unwrap();
     assert_eq!(events.len(), 2);
     assert_eq!(events[1].changes, [link(&state[0].id, true)]);
+}
+
+fn set_paused(conn: &Connection) {
+    let tx = conn.unchecked_transaction().unwrap();
+    pause(&tx, "a").unwrap();
+    tx.commit().unwrap();
+}
+
+fn review_ids(conn: &Connection) -> Vec<String> {
+    paused_changes(conn, "a")
+        .unwrap()
+        .into_iter()
+        .map(|change| change.id)
+        .collect()
+}
+
+fn resume_with(conn: &Connection, selected: &[String]) {
+    let tx = conn.unchecked_transaction().unwrap();
+    resume(&tx, "a", &review_ids(&tx), selected).unwrap();
+    tx.commit().unwrap();
+}
+
+#[test]
+fn a_private_rename_cannot_turn_into_a_shared_merge() {
+    let conn = fixture();
+    let ch = start(&conn);
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    receive(&conn, &ch, &[remote(&ch, 1, vec![name(TAG, "Comic")])]);
+    set_paused(&conn);
+    repo.rename(TAG, "Pick").unwrap();
+    resume_with(&conn, &[]);
+    let result = receive(&conn, &ch, &[remote(&ch, 3, vec![name(OTHER, "Pick")])]);
+    assert!(result.conflicts.is_empty());
+    assert_eq!(result.local_conflicts, 1);
+    assert_eq!(inspect(&conn, "a").unwrap().local_conflicts, 1);
+
+    let tx = conn.unchecked_transaction().unwrap();
+    assert!(confirm_merge(&tx, "a", TAG.into(), OTHER.into(), "Pick".into()).is_err());
+    tx.commit().unwrap();
+    let shared = shared_projection(&conn, "a").unwrap();
+    assert_eq!(shared.names[TAG], "Comic");
+    assert_eq!(shared.names[OTHER], "Pick");
+    assert!(shared.aliases.is_empty());
+    assert!(outbox(&conn, &ch).unwrap().is_empty());
+    let tags = repo.list().unwrap();
+    assert_eq!((tags.len(), tags[0].name.as_str()), (1, "Pick"));
+}
+
+#[test]
+fn private_tag_changes_from_ui_and_transfer_wait_for_explicit_name_and_link_selection() {
+    let conn = fixture();
+    let ch = start(&conn);
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let account = AccountFixture::local("a");
+    FeedFixture::new(&account.id, "extra")
+        .remote_id("feed/8")
+        .insert(&conn);
+    set_paused(&conn);
+    let id = repo.create("Local").unwrap().id;
+    resume_with(&conn, &[]);
+
+    repo.change_links(FeedTagChange::Add, std::slice::from_ref(&id), &["local".into()])
+        .unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    let added = apply_additions(
+        &tx,
+        "a",
+        &[],
+        &[TagAssignment { tag_id: id.clone(), feed_id: "extra".into() }],
+    )
+    .unwrap();
+    assert_eq!(added.links.len(), 1);
+    tx.commit().unwrap();
+    assert_eq!(review_ids(&conn).len(), 3);
+    repo.rename(&id, "Local rename").unwrap();
+    assert!(outbox(&conn, &ch).unwrap().is_empty());
+    assert!(shared_projection(&conn, "a").unwrap().names.is_empty());
+    assert_eq!(repo.list().unwrap()[0].feed_ids, ["extra", "local"]);
+
+    set_paused(&conn);
+    let reviewed = review_ids(&conn);
+    let choices = paused_changes(&conn, "a").unwrap();
+    let one_link = choices.iter().find(|choice| choice.action == "add").unwrap();
+    let definition = one_link.requires.clone().unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    assert!(resume(&tx, "a", &reviewed, std::slice::from_ref(&one_link.id)).is_err());
+    tx.commit().unwrap();
+    resume_with(&conn, &[definition, one_link.id.clone()]);
+    let sent: Vec<_> = outbox(&conn, &ch)
+        .unwrap()
+        .into_iter()
+        .flat_map(|op| op.changes)
+        .collect();
+    assert_eq!(sent.len(), 2);
+    assert!(sent.contains(&name(&id, "Local rename")));
+    assert_eq!(sent.iter().filter(|edit| matches!(edit, Change::Link { .. })).count(), 1);
+}
+
+#[test]
+fn reimporting_pre_merge_or_pre_delete_json_cannot_revive_retired_ids() {
+    const DELETED: &str = "01234567-89ab-4cde-a003-0123456789ab";
+    let conn = fixture();
+    let ch = start(&conn);
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    receive(
+        &conn,
+        &ch,
+        &[remote(&ch, 1, vec![name(TAG, "Canonical"), name(OTHER, "Old"), name(DELETED, "Deleted")])],
+    );
+    let (old_json, _) = snapshot(&conn, "a").unwrap().export().unwrap();
+    let file = TagFile::parse(&old_json).unwrap();
+    let (before, _) = snapshot(&conn, "a").unwrap().plan("a", &file).unwrap();
+    receive(
+        &conn,
+        &ch,
+        &[remote(&ch, 2, vec![
+            Change::Merge { keep: TAG.into(), other: OTHER.into() },
+            Change::Delete { tag: DELETED.into() },
+        ])],
+    );
+    let (preview, added) = snapshot(&conn, "a").unwrap().plan("a", &file).unwrap();
+    assert_eq!(preview.rows.iter().filter(|row| row.status == Disposition::Conflict).count(), 2);
+    assert_eq!(added, Additions::default());
+    assert!(!import(&conn, "a", &file, &before.revision).unwrap());
+    assert!(import(&conn, "a", &file, &preview.revision).unwrap());
+    let tx = conn.unchecked_transaction().unwrap();
+    assert!(apply_additions(&tx, "a", &[TagDefinition { id: OTHER.into(), name: "Old".into() }], &[]).is_err());
+    assert!(apply_additions(&tx, "a", &[TagDefinition { id: DELETED.into(), name: "Deleted".into() }], &[]).is_err());
+    tx.commit().unwrap();
+    receive(&conn, &ch, &[]);
+    let tags = repo.list().unwrap();
+    assert_eq!((tags.len(), tags[0].name.as_str()), (1, "Canonical"));
+    assert!(outbox(&conn, &ch).unwrap().is_empty());
 }

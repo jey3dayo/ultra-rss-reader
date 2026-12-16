@@ -46,7 +46,7 @@ pub(crate) fn paused_changes(conn: &Connection, account: &str) -> DomainResult<V
                     names.insert(tag.clone(), name);
                     if state == "outbox" || state == "shared" {
                         shared.insert(tag.clone());
-                    } else if state == "paused" {
+                    } else if state == "paused" || state == "private" {
                         creates.insert(tag.clone(), op.sequence.to_string());
                     }
                     (tag, None, "name")
@@ -65,6 +65,16 @@ pub(crate) fn paused_changes(conn: &Connection, account: &str) -> DomainResult<V
             if state == "paused" {
                 held.insert((tag, remote), (op.sequence.to_string(), action));
             }
+        }
+    }
+    let prerequisites: BTreeSet<_> = held
+        .keys()
+        .filter(|(tag, remote)| remote.is_some() && !shared.contains(tag) && !deleted.contains(tag))
+        .map(|(tag, _)| tag.clone())
+        .collect();
+    for tag in prerequisites {
+        if let Some(id) = creates.get(&tag) {
+            held.entry((tag, None)).or_insert_with(|| (id.clone(), "name"));
         }
     }
     let mut result = Vec::new();
@@ -117,7 +127,7 @@ pub(crate) fn resume(
     for id in selected {
         tx.execute(
             "UPDATE feed_tag_sync_events SET state='outbox'
-             WHERE account_id=?1 AND device_id=?2 AND sequence=?3 AND state='paused'",
+             WHERE account_id=?1 AND device_id=?2 AND sequence=?3 AND state IN ('paused','private')",
             params![account, ch.device, id],
         )?;
     }

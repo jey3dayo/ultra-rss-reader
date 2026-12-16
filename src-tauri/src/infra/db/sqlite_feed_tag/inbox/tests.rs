@@ -1,10 +1,10 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::domain::feed_tag::transfer::remote_digest;
+use crate::domain::feed_tag::{transfer::remote_digest, FeedTagChange};
 use crate::infra::db::{
     migration::run_migrations,
-    sqlite_feed_tag::daily,
+    sqlite_feed_tag::{daily, SqliteFeedTagRepository},
     test_fixtures::{AccountFixture, FeedFixture},
 };
 
@@ -106,6 +106,7 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     let (conn, channel, receiver_id) = prepare(Connection::open(&path).unwrap());
     let mut payload = request(&channel, &receiver_id, "apply", ID);
     let once = receive(&conn, &channel, &receiver_id, &payload).unwrap();
+    let original = payload.clone();
     drop(conn);
     let conn = Connection::open(&path).unwrap();
     let twice = receive(&conn, &channel, &receiver_id, &payload).unwrap();
@@ -141,6 +142,7 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     tx.commit().unwrap();
 
     assert_ne!(new_receiver, receiver_id);
+    assert!(receive(&conn, &channel, &new_receiver, &original).is_err());
     payload["tags"][0]["name"] = json!("Comic");
     payload["receiver_id"] = json!(&new_receiver);
     assert!(receive(&conn, &channel, &new_receiver, &payload).is_err());
@@ -221,4 +223,54 @@ fn catalog_excludes_feed_urls_and_uses_account_scoped_subscription_ids() {
     assert_eq!(subscription["name"], "");
     assert!(!value.to_string().contains("example.test"));
     assert!(!value.to_string().contains("fixture"));
+}
+
+#[test]
+fn unselected_paused_changes_stay_private_in_agent_catalog_and_results() {
+    let (conn, channel, receiver_id) = fixture();
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let public = repo.create("Comic").unwrap();
+
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::pause(&tx, "a").unwrap();
+    tx.commit().unwrap();
+    let private = repo.create("Device only").unwrap();
+    repo.change_links(
+        FeedTagChange::Add,
+        &[public.id.clone(), private.id.clone()],
+        &["local".into()],
+    )
+    .unwrap();
+    let reviewed: Vec<_> = daily::paused_changes(&conn, "a")
+        .unwrap()
+        .into_iter()
+        .map(|change| change.id)
+        .collect();
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::resume(&tx, "a", &reviewed, &[]).unwrap();
+    tx.commit().unwrap();
+
+    assert!(held_for_private(&conn, "a").unwrap());
+    let output = serde_json::to_value(catalog(&conn, &channel, &receiver_id).unwrap()).unwrap();
+    assert_eq!(output["tags"], json!([{"id": public.id, "name": "Comic"}]));
+    assert_eq!(output["subscriptions"][0]["tag_ids"], json!([]));
+    assert!(!output.to_string().contains("Device only"));
+    assert!(!output.to_string().contains(private.id.as_str()));
+
+    let mut probe = request(&channel, &receiver_id, "apply", OTHER);
+    probe["tags"][0]["name"] = json!("Device only");
+    let mut attach = request(&channel, &receiver_id, "apply", &private.id);
+    attach["tags"] = json!([]);
+    for payload in [probe, attach] {
+        let processed = receive(&conn, &channel, &receiver_id, &payload).unwrap();
+        assert!(!processed.changed);
+        let receipt: Value = serde_json::from_str(&processed.receipt).unwrap();
+        assert_eq!(receipt["status"], "unavailable");
+        assert!(receipt.get("unknown_tag_ids").is_none());
+        assert!(receipt.get("conflicting_tag_ids").is_none());
+        assert!(receipt.get("assignments_added").is_none());
+        assert!(!processed.receipt.contains(private.id.as_str()));
+        assert!(!processed.receipt.contains("Device only"));
+    }
+    assert_eq!(repo.list().unwrap().len(), 2);
 }

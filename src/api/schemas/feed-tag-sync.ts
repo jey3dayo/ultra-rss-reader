@@ -27,6 +27,7 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   configured: v.boolean(),
   enabled: v.boolean(),
   inbox_folder: v.optional(v.nullable(v.string())),
+  inbox_held: v.optional(v.boolean()),
   changes: v.array(
     s.strictObject({
       id: changeId,
@@ -36,7 +37,11 @@ export const FeedTagSyncStatusSchema = s.strictObject({
       requires: v.nullable(changeId),
     }),
   ),
-  report: s.strictObject({ conflicts: v.array(s.strictObject(conflict)), unmatched: count }),
+  report: s.strictObject({
+    conflicts: v.array(s.strictObject(conflict)),
+    local_conflicts: count,
+    unmatched: count,
+  }),
 });
 export type FeedTagSyncStatus = v.InferOutput<typeof FeedTagSyncStatusSchema>;
 

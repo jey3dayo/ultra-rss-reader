@@ -9,10 +9,11 @@ pub(crate) struct Report {
     #[serde(skip)]
     pub changed: bool,
     pub conflicts: Vec<Conflict>,
+    pub local_conflicts: usize,
     pub unmatched: usize,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Conflict {
     pub name: String,
     pub first: String,
@@ -35,12 +36,32 @@ fn conflicts(view: &Projection) -> Vec<Conflict> {
     pending
 }
 
+fn split_conflicts(
+    conn: &Connection,
+    account: &str,
+    visible: &[Conflict],
+) -> DomainResult<(Vec<Conflict>, usize)> {
+    if visible.is_empty() {
+        return Ok((Vec::new(), 0));
+    }
+    let shared = conflicts(&shared_projection(conn, account)?);
+    let mergeable: Vec<_> = visible
+        .iter()
+        .filter(|pair| shared.contains(pair))
+        .cloned()
+        .collect();
+    let local_only = visible.len() - mergeable.len();
+    Ok((mergeable, local_only))
+}
+
 pub(crate) fn inspect(conn: &Connection, account: &str) -> DomainResult<Report> {
     let view = projection(conn, account)?;
+    let (conflicts, local_conflicts) = split_conflicts(conn, account, &conflicts(&view))?;
     let keys: BTreeSet<_> = feed_keys(conn, account)?.into_values().collect();
     Ok(Report {
         changed: false,
-        conflicts: conflicts(&view),
+        conflicts,
+        local_conflicts,
         unmatched: view
             .links
             .iter()
@@ -63,14 +84,17 @@ pub(crate) fn confirm_merge(
         first,
         second,
     };
-    if ch.folder.is_none() || !conflicts(&projection(tx, account)?).contains(&selected) {
+    if ch.folder.is_none()
+        || !conflicts(&projection(tx, account)?).contains(&selected)
+        || !conflicts(&shared_projection(tx, account)?).contains(&selected)
+    {
         return Err(invalid());
     }
     let change = Change::Merge {
         keep: selected.first,
         other: selected.second,
     };
-    enqueue(tx, &ch, vec![change], false)?;
+    enqueue(tx, &ch, vec![change], false, false)?;
     apply(tx, account, projection(tx, account)?)
 }
 
@@ -99,13 +123,15 @@ pub(crate) fn reconcile(
 
 fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<Report> {
     let before = tx.total_changes();
+    let visible_conflicts = conflicts(&view);
+    let (conflicts, local_conflicts) = split_conflicts(tx, account, &visible_conflicts)?;
     let mut report = Report {
         changed: false,
-        conflicts: conflicts(&view),
+        conflicts,
+        local_conflicts,
         unmatched: 0,
     };
-    let pending: BTreeSet<_> = report
-        .conflicts
+    let pending: BTreeSet<_> = visible_conflicts
         .iter()
         .flat_map(|pair| [&pair.first, &pair.second])
         .collect();

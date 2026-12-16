@@ -48,7 +48,8 @@ pub(crate) fn snapshot(conn: &Connection, account_id: &str) -> DomainResult<Snap
         };
         feeds.insert(row.get(0)?, key);
     }
-    Ok(Snapshot { group, tags, feeds })
+    let retired = super::daily::retired_ids(conn, account_id)?;
+    Ok(Snapshot { group, tags, feeds, retired })
 }
 
 pub(crate) fn import(
@@ -74,6 +75,12 @@ pub(crate) fn apply_additions(
     links: &[TagAssignment],
 ) -> DomainResult<Additions> {
     account_group(tx, account_id)?;
+    let retired = super::daily::retired_ids(tx, account_id)?;
+    if tags.iter().any(|tag| retired.contains(&tag.id))
+        || links.iter().any(|link| retired.contains(&link.tag_id))
+    {
+        return Err(invalid_target());
+    }
     let mut added = Additions::default();
     let mut create = tx.prepare(
         "INSERT INTO feed_tags (account_id, id, name) VALUES (?1, ?2, ?3)
