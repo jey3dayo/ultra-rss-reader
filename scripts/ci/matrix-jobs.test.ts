@@ -48,7 +48,7 @@ test("matrix expectation matches the recorded full job names and the two allowed
 });
 
 test("checks the current attempt and reads every page, independent of aggregate success", async () => {
-  const pages = [];
+  const pages: string[] = [];
   const filler = Array.from({ length: 100 }, (_, id) => ({ ...recordedJobs[0], id: id + 1, name: `other ${id}` }));
   await verifyMatrixJobs(
     fullNames,
@@ -59,6 +59,7 @@ test("checks the current attempt and reads every page, independent of aggregate 
       assert.equal(url.searchParams.get("per_page"), "100");
       assert.equal(init.redirect, "error");
       const page = url.searchParams.get("page");
+      assert.ok(page);
       pages.push(page);
       return list(page === "1" ? filler : recordedJobs, filler.length + recordedJobs.length);
     },
@@ -80,7 +81,7 @@ test("an API error or lag can recover, but a partial rerun never uses older succ
     noWait,
   );
   assert.equal(reads, 3);
-  const paths = [];
+  const paths: string[] = [];
   await assert.rejects(
     verifyMatrixJobs(
       fullNames,
