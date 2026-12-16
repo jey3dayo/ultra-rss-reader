@@ -114,6 +114,11 @@ export function FeedTagSyncView({ status, failed, reason, pending, change, retry
           )}
         />
       )}
+      {failed && !status && (
+        <SettingsActionButton disabled={pending} onClick={() => void retry()}>
+          {t("tag_sync.retry_status")}
+        </SettingsActionButton>
+      )}
       {status && !status.configured && (
         <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
           {t("tag_sync.choose")}

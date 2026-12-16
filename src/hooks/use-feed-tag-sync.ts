@@ -123,8 +123,12 @@ export function useFeedTagSync(accountId: string) {
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
     mutationFn: (setting: FeedTagSyncSetting) => configureFeedTagSync(accountId, setting).then(Result.unwrap()),
+    onError: () => {
+      client.setQueryData<Notice>(noticeKey(accountId), "unavailable");
+    },
     onSuccess: async (ok, setting) => {
       if (!ok) return;
+      client.setQueryData<Notice>(noticeKey(accountId), null);
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
@@ -133,9 +137,15 @@ export function useFeedTagSync(accountId: string) {
   return {
     status: status.data,
     pending: status.isPending || configure.isPending,
-    failed: status.isError || configure.isError || Boolean(status.data?.enabled && (notice.data || unavailable.data)),
-    reason: status.data?.enabled && !configure.isError && !unavailable.data ? notice.data : null,
+    failed: status.isError || Boolean(notice.data || (status.data?.enabled && unavailable.data)),
+    reason: status.data?.enabled && !status.isError && !unavailable.data ? notice.data : null,
     change: configure.mutate,
-    retry: () => syncFeedTags(client),
+    retry: async () => {
+      if (status.isError || !status.data) {
+        await status.refetch();
+        return;
+      }
+      await syncFeedTags(client);
+    },
   };
 }
