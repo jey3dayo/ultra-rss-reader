@@ -285,7 +285,7 @@ function AppShellContent() {
   const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
-  const toastMessage = useUiStore((state) => state.toastMessage);
+  const toastVisible = useUiStore((state) => state.toastMessage !== null);
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);
   const appContentRef = useRef<HTMLDivElement>(null);
@@ -446,10 +446,7 @@ function AppShellContent() {
       ) : null}
       {showFocusDebugHud ? (
         <Suspense fallback={null}>
-          <LazyFocusDebugHud
-            temporarilyHidden={focusDebugHudTemporarilyHidden}
-            avoidBottomRight={toastMessage !== null}
-          />
+          <LazyFocusDebugHud temporarilyHidden={focusDebugHudTemporarilyHidden} avoidBottomRight={toastVisible} />
         </Suspense>
       ) : null}
     </div>

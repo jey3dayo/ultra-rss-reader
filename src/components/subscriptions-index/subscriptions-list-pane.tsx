@@ -296,9 +296,7 @@ export function SubscriptionsListPane({
       >
         <SubscriptionsListLoadStatus loadState={loadState} />
         {showKeptBanner ? <SubscriptionsSearchConditionView condition={searchCondition} /> : null}
-        {bulkSelection && showRows ? (
-          <SubscriptionsBulkSelectAllRow bulkSelection={bulkSelection} visibleRowCount={totalRowCount} />
-        ) : null}
+        {bulkSelection && showRows ? <SubscriptionsBulkSelectAllRow bulkSelection={bulkSelection} /> : null}
         {showEmptyState ? (
           <SubscriptionsListEmptyState
             emptyLabel={emptyLabel}
