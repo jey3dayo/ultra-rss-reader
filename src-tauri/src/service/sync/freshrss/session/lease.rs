@@ -2,6 +2,7 @@ use tracing::warn;
 
 use super::{GReaderSession, SessionError};
 use crate::domain::account::Account;
+use crate::domain::error::DomainError;
 use crate::infra::keyring_store::{self, CredentialLookupMode};
 
 impl GReaderSession {
@@ -18,7 +19,7 @@ impl GReaderSession {
         let (cached, generation) = match keyring_store::session_cache::get_leased(account) {
             Ok(leased) => leased,
             Err(_) if mode == CredentialLookupMode::Interactive => return Ok(None),
-            Err(error) => return Err(SessionError::Auth(error.into())),
+            Err(error) => return Err(SessionError::Auth(error)),
         };
         let result = async {
             let provider = Self::provider_with_access(server_url, Ok(cached.access)).await?;
@@ -26,8 +27,10 @@ impl GReaderSession {
         }
         .await;
         if let Err(error) = &result {
-            let rejected = matches!(error, SessionError::CredentialsRejected(_))
-                || matches!(error, SessionError::Auth(error) if error.diagnostic_kind() == "auth");
+            let rejected = matches!(
+                error,
+                SessionError::CredentialsRejected(_) | SessionError::Auth(DomainError::Auth(_))
+            );
             if rejected || mode == CredentialLookupMode::Interactive {
                 if let Err(error) = keyring_store::session_cache::invalidate_if_generation(
                     account.id.as_ref(),
@@ -245,14 +248,38 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn background_attempt_reports_a_rejected_lease_and_drops_it() {
-        let (server, _login) = login_server(401).await;
-        let account = account("lease-background-rejected-dummy", &server.url());
-        lease(&account);
+    async fn background_auth_errors_drop_the_lease_even_with_unrelated_response_text() {
+        for marked_rejection in [false, true] {
+            let mut server = mockito::Server::new_async().await;
+            let login = server
+                .mock("POST", "/api/greader.php/accounts/ClientLogin")
+                .with_status(401)
+                .with_body("接続できません");
+            let login = if marked_rejection {
+                login.with_header("Google-Bad-Token", "true")
+            } else {
+                login
+            }
+            .create_async()
+            .await;
+            let account = account(
+                &format!("lease-background-rejected-{marked_rejection}-dummy"),
+                &server.url(),
+            );
+            lease(&account);
 
-        let outcome = try_lease(&account, CredentialLookupMode::Background).await;
+            let outcome = try_lease(&account, CredentialLookupMode::Background).await;
 
-        assert!(matches!(outcome, Err(SessionError::Auth(_))));
-        assert!(session_cache::get_leased(&account).is_err());
+            login.assert_async().await;
+            if marked_rejection {
+                assert!(matches!(outcome, Err(SessionError::CredentialsRejected(_))));
+            } else {
+                assert!(matches!(
+                    outcome,
+                    Err(SessionError::Auth(DomainError::Auth(_)))
+                ));
+            }
+            assert!(session_cache::get_leased(&account).is_err());
+        }
     }
 }
