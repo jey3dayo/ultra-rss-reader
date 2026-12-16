@@ -58,6 +58,38 @@ type Props = {
   retry: () => void;
 };
 
+type AgentInboxProps = Pick<Props, "pending" | "change"> & {
+  status: FeedTagSyncStatus;
+};
+
+function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
+  const { t } = useTranslation("settings");
+  const { enabled, inbox_folder, inbox_held } = status;
+  if (!enabled && !inbox_folder) return null;
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
+      <LabeledSwitchRow
+        label={t("tag_sync.inbox_enable")}
+        checked={Boolean(inbox_folder)}
+        disabled={pending}
+        onChange={(on) => change({ action: on ? "enable_inbox" : "disable_inbox" })}
+      />
+      {enabled && inbox_held && (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("tag_sync.inbox_held")}
+        </p>
+      )}
+      {enabled && inbox_folder && (
+        <p className="break-all text-sm">
+          {t("tag_sync.inbox_path")} <code>{inbox_folder}</code>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function FeedTagSyncView({ status, failed, pending, change, retry }: Props) {
   const { t } = useTranslation("settings");
   return (
@@ -111,27 +143,7 @@ export function FeedTagSyncView({ status, failed, pending, change, retry }: Prop
           ))}
         </>
       )}
-      {status && (status.enabled || status.inbox_folder) && (
-        <div className="space-y-2">
-          <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
-          <LabeledSwitchRow
-            label={t("tag_sync.inbox_enable")}
-            checked={Boolean(status.inbox_folder)}
-            disabled={pending}
-            onChange={(on) => change({ action: on ? "enable_inbox" : "disable_inbox" })}
-          />
-          {status.enabled && status.inbox_held && (
-            <p role="status" className="text-sm text-foreground-soft">
-              {t("tag_sync.inbox_held")}
-            </p>
-          )}
-          {status.enabled && status.inbox_folder && (
-            <p className="break-all text-sm">
-              {t("tag_sync.inbox_path")} <code>{status.inbox_folder}</code>
-            </p>
-          )}
-        </div>
-      )}
+      {status && <AgentInboxControls status={status} pending={pending} change={change} />}
     </SettingsSection>
   );
 }
