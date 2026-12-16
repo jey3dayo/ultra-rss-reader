@@ -25,7 +25,7 @@ export const STORYBOOK_EXPLORER_SUBGROUPS = {
   shared: ["Layout", "Inputs", "Rows", "Controls", "Dialogs", "Navigation", "Feedback", "Data Display"],
   settings: ["Shell", "Category", "Account", "Section", "Nav"],
   reader: ["Article List", "Article", "Sidebar", "Dialog", "Menu", "Browser"],
-  subscriptions: ["Summary", "List", "Detail"],
+  subscriptions: ["Summary", "List", "Detail", "Dialogs"],
   internal: ["Debug", "Review"],
 } as const;
 
