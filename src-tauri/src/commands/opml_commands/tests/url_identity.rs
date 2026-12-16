@@ -19,7 +19,8 @@ fn import_trims_unicode_whitespace_before_persisting_the_sync_url() {
         account_id.0.clone(),
     )
     .unwrap();
-    assert_eq!(imported.len(), 1);
+    assert_eq!(imported.feeds.len(), 1);
+    assert_eq!(imported.duplicate_count, 0);
 
     let db = db.lock().unwrap();
     let feeds = SqliteFeedRepository::new(db.reader())
@@ -47,7 +48,8 @@ fn import_skips_a_padded_url_when_the_trimmed_feed_already_exists() {
     )
     .unwrap();
 
-    assert!(imported.is_empty());
+    assert!(imported.feeds.is_empty());
+    assert_eq!(imported.duplicate_count, 1);
     let db = db.lock().unwrap();
     let feeds = SqliteFeedRepository::new(db.reader())
         .find_by_account(&account_id)
@@ -93,8 +95,10 @@ fn import_serializes_feed_urls_and_keeps_distinct_subscriptions() {
     let db = Mutex::new(db);
     let imported = import_opml_inner(&db, &AtomicBool::new(false), opml, account_id.0).unwrap();
 
+    assert_eq!(imported.duplicate_count, 1);
     assert_eq!(
         imported
+            .feeds
             .iter()
             .map(|feed| (feed.title.as_str(), feed.url.as_str()))
             .collect::<Vec<_>>(),

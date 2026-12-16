@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
-import { sampleAccounts } from "@tests/helpers/fixtures";
+import { sampleAccounts, sampleFeeds } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
@@ -1796,7 +1796,8 @@ describe("AccountDetail", () => {
     });
   });
 
-  it("imports the selected OPML file into the current account and shows a success toast", async () => {
+  it("summarizes OPML results and opens subscriptions for the importing Local account", async () => {
+    useUiStore.setState({ settingsOpen: true, settingsCategory: "accounts", selectedAccountId: "acc-2" });
     const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
 
     setupTauriMocks((cmd, args) => {
@@ -1819,7 +1820,7 @@ describe("AccountDetail", () => {
             },
           ];
         case "import_opml":
-          return [];
+          return { feeds: [sampleFeeds[0]], duplicate_count: 2 };
         default:
           return undefined;
       }
@@ -1842,7 +1843,11 @@ describe("AccountDetail", () => {
       });
     });
     expect(useUiStore.getState().toastMessage).toEqual({
-      message: "OPML imported",
+      message: "OPML imported: 1 added, 2 duplicates skipped.",
+    });
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: false,
+      subscriptionsWorkspace: { accountId: "acc-1", kind: "index" },
     });
   });
 

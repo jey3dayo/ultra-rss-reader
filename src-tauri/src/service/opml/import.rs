@@ -18,11 +18,16 @@ fn folder_cache_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
+pub(crate) struct OpmlImport {
+    pub feeds: Vec<Feed>,
+    pub duplicate_count: usize,
+}
+
 pub(crate) fn import_opml_in_db(
     db: &DbManager,
     parsed_feeds: &[OpmlFeed],
     account_id: String,
-) -> Result<Vec<Feed>, AppError> {
+) -> Result<OpmlImport, AppError> {
     let account_id = AccountId(account_id);
     let account_repo = SqliteAccountRepository::new(db.reader());
     if account_repo.find_by_id(&account_id)?.is_none() {
@@ -43,6 +48,7 @@ pub(crate) fn import_opml_in_db(
         .map_err(AppError::from)?;
 
     let mut created_feeds = Vec::new();
+    let mut duplicate_count = 0;
     let mut folder_cache = HashMap::new();
     let existing_feeds = feed_repo
         .find_by_account(&account_id)
@@ -64,6 +70,7 @@ pub(crate) fn import_opml_in_db(
         };
 
         if !imported_feed_url_keys.insert(feed_url_key) {
+            duplicate_count += 1;
             continue;
         }
 
@@ -116,7 +123,10 @@ pub(crate) fn import_opml_in_db(
     if !created_feeds.is_empty() {
         refresh_import_query_statistics(db);
     }
-    Ok(created_feeds)
+    Ok(OpmlImport {
+        feeds: created_feeds,
+        duplicate_count,
+    })
 }
 
 fn refresh_import_query_statistics(db: &DbManager) {

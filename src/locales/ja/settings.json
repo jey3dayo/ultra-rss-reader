@@ -283,6 +283,8 @@
     "newest_first": "新しい順",
     "oldest_first": "古い順",
     "import_opml": "OPMLをインポート",
+    "import_opml_summary": "OPMLをインポートしました。追加 {{added, count}}件、重複でスキップ {{duplicates, count}}件。",
+    "import_opml_summary_for_account": "OPMLをインポートしました。追加 {{added, count}}件、重複でスキップ {{duplicates, count}}件。対象: {{account}}",
     "importing_opml": "OPMLをインポート中…",
     "import_opml_success": "OPMLをインポートしました",
     "export_opml": "OPMLをエクスポート",
