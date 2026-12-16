@@ -34,6 +34,7 @@ export function announceOpmlExport(t: TFunction<"settings">, receipt: OpmlExport
           message: t("account.export_opml_open_location_failed"),
           severity: "error",
           variant: "opml-export",
+          persistent: true,
         },
         { replaceCurrent: pending },
       );

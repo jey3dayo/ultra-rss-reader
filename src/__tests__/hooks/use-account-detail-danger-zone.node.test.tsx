@@ -525,7 +525,7 @@ describe("useAccountDetailDangerZone", () => {
   });
 
   it.each(["primary", "recovery", "new primary"] as const)(
-    "reports a reveal failure beyond toast timeout without replacing the %s slot",
+    "keeps a reveal failure visible until dismissed without replacing another notification (%s)",
     async (kind) => {
       vi.useFakeTimers();
       const recovery = { message: "Recover sync", variant: "sync-recovery", persistent: true } as const;
@@ -569,12 +569,19 @@ describe("useAccountDetailDangerZone", () => {
         await reveal.promise;
       });
 
-      expect(useUiStore.getState()[slot]).toMatchObject({
+      const failure = useUiStore.getState()[slot];
+      expect(failure).toMatchObject({
         severity: "error",
         message: "Couldn't open the save location. Check the folder you chose when saving.",
       });
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(TOAST_AUTO_DISMISS_TIMEOUT_MS + 1);
+        await vi.advanceTimersByTimeAsync(TOAST_AUTO_DISMISS_TIMEOUT_MS * 2);
+      });
+      expect(useUiStore.getState()[slot]).toBe(failure);
+      act(() => {
+        const { clearToast, clearOperationToast } = useUiStore.getState();
+        if (kind === "primary") clearToast();
+        else clearOperationToast();
       });
       expect(useUiStore.getState()[slot]).toBeNull();
       if (kind !== "primary") {
