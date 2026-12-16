@@ -102,7 +102,7 @@ export function useSubscriptionsIndexViewProps({
   remoteFeedSyncStatusesError,
   feedLoad,
   summaryLoad,
-  rowsPending,
+  rowsPending: accountRowsPending,
   onRetryFeed,
   retryOutcomeFor,
   onEditFeed,
@@ -161,7 +161,8 @@ export function useSubscriptionsIndexViewProps({
     ],
   );
 
-  const tags = useSubscriptionTags(selectedAccountId, rows);
+  const tags = useSubscriptionTags(selectedAccountId, rows, scopedIndexReturnState?.tagFilters);
+  const rowsPending = accountRowsPending || (tags.filters.tagIds.length > 0 && tags.loading);
   const state = useSubscriptionsIndexState(tags.scopedRows, {
     accountRows: rows,
     accountId: selectedAccountId,
@@ -215,6 +216,7 @@ export function useSubscriptionsIndexViewProps({
       ),
     },
     searchQuery: state.searchQuery,
+    tagFilters: tags.filters,
   });
   const { selectedMetrics, selectedDetailCandidate } = useSubscriptionsIndexSelectedDetail({
     selectedRow: state.selectedRow,

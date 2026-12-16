@@ -8,9 +8,10 @@ import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/f
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
 import { buildSubscriptionListGroups, resolveSubscriptionListGroupKey } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
+import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import { SubscriptionTagEditor } from "./subscription-tag-editor";
 
-type Filters = { folder: string; host: string; tagIds: string[] };
+type Filters = NonNullable<SubscriptionsWorkspaceReturnState["tagFilters"]>;
 const emptyFilters: Filters = { folder: "", host: "", tagIds: [] };
 const noTags: FeedTagDto[] = [];
 
@@ -28,12 +29,12 @@ function indexTags(tags: FeedTagDto[]) {
   return byFeed;
 }
 
-export function useSubscriptionTags(accountId: string | null, rows: SubscriptionListRow[]) {
+export function useSubscriptionTags(accountId: string | null, rows: SubscriptionListRow[], initialFilters?: Filters) {
   const { t } = useTranslation("subscriptions");
   const query = useFeedTags(accountId);
   const tags = query.data ?? noTags;
   const byFeed = useMemo(() => indexTags(tags), [tags]);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(initialFilters ?? emptyFilters);
   const [panel, setPanel] = useState<(Panel & { trigger: HTMLElement | null }) | null>(null);
   const hosts = useMemo(
     () => new Map(rows.map(({ feed }) => [feed.id, resolveSiteHostLabel(feed.site_url, feed.url)])),
@@ -43,7 +44,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   const selected = useMemo(() => new Set(filters.tagIds), [filters.tagIds]);
   const scopedRows = useMemo(
     () =>
-      filters === emptyFilters
+      !filters.folder && !filters.host && !filters.tagIds.length
         ? rows
         : rows.filter(
             ({ feed, folderId }) =>
@@ -84,7 +85,8 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     filters,
     setFilters,
     label,
-    unavailable: query.isError,
+    unavailable: query.isError && query.data === undefined,
+    failed: query.isError,
     loading: query.isPending,
     retry,
     open,
@@ -159,7 +161,7 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
   );
 }
 
-type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "unavailable" | "retry"> & {
+type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "failed" | "unavailable" | "retry"> & {
   edit: (row?: SubscriptionListRow) => void;
   filter: () => void;
   clear: () => void;
@@ -182,13 +184,14 @@ export function SubscriptionTags({
   endSelection: () => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { panel, byFeed, label, loading, unavailable, retry, open, clear } = state;
+  const { panel, byFeed, label, loading, failed, unavailable, retry, open, clear } = state;
   const close = () => state.close(heading.current);
   const controls = useMemo<TagControls>(
     () => ({
       byFeed,
       label,
       loading,
+      failed,
       unavailable,
       retry,
       edit: (row) => {
@@ -204,7 +207,7 @@ export function SubscriptionTags({
         clear();
       },
     }),
-    [byFeed, label, loading, unavailable, retry, endSelection, open, visibleRows, clear],
+    [byFeed, label, loading, failed, unavailable, retry, endSelection, open, visibleRows, clear],
   );
   if (!accountId) return children;
   return (
@@ -254,7 +257,7 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
           <span className="truncate">{t("feed_tags.clear", { label: controls.label })}</span>
         </Button>
       ) : null}
-      {controls.unavailable ? (
+      {controls.failed ? (
         <Button type="button" variant="ghost" size="sm" onClick={controls.retry}>
           {t("feed_tags.retry")}
         </Button>

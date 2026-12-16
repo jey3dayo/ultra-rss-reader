@@ -46,6 +46,13 @@ export const SubscriptionsWorkspaceReturnStateSchema = s.strictObject({
   ),
   listScrollTop: SubscriptionsWorkspaceListScrollStateSchema,
   searchQuery: v.optional(v.string()),
+  tagFilters: v.optional(
+    s.strictObject({
+      folder: v.string(),
+      host: v.string(),
+      tagIds: v.array(subscriptionsWorkspaceIdentitySchema),
+    }),
+  ),
 });
 
 export type SubscriptionsWorkspaceReturnState = v.InferOutput<typeof SubscriptionsWorkspaceReturnStateSchema>;
