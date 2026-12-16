@@ -116,7 +116,7 @@ export function useBrowserViewActions({
       }
 
       console.error(errorLabel, error);
-      showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error" });
+      showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error" });
     },
     [applyBrowserState, keepWebPreviewFocus, recoverMissingEmbeddedBrowserWebview, showToast],
   );

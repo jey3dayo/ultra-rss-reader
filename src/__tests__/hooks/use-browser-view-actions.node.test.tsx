@@ -6,6 +6,8 @@ import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserWebviewState } from "@/api/tauri-commands";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
+import i18n from "@/lib/i18n";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -172,13 +174,11 @@ describe("useBrowserViewActions", () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it("shows a toast for non-recoverable reload failures", async () => {
-    reloadBrowserWebviewMock.mockResolvedValue(
-      Result.fail({
-        type: "UserVisible",
-        message: "Reload failed",
-      }),
-    );
+  it.each([
+    [{ type: "UserVisible", message: "Reload failed" }, "Reload failed"],
+    [{ ...createSchemaParseAppError("response", ""), message: "Changed" }, i18n.t("errors.response_validation")],
+  ] as const)("shows a toast for non-recoverable reload failures: %s", async (error, expected) => {
+    reloadBrowserWebviewMock.mockResolvedValue(Result.fail(error));
 
     const showToast = vi.fn();
 
@@ -205,7 +205,7 @@ describe("useBrowserViewActions", () => {
       await result.current.handleReload();
     });
 
-    expect(showToast).toHaveBeenCalledWith({ message: "Reload failed", severity: "error" });
+    expect(showToast).toHaveBeenCalledWith({ message: expected, severity: "error" });
   });
 
   it("restores webview focus after toolbar navigation when focus retention is enabled", async () => {
