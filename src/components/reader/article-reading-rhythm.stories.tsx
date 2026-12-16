@@ -2,9 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fromSanitizedArticleHtml } from "@/lib/content/html";
 import { ArticleContentView } from "./article-content-view";
 import { ArticleMetaView } from "./article-meta-view";
-import { ArticleTagPickerView } from "./article-tag-picker-view";
+import { ArticleTagChipList } from "./article-tag-chip-list";
 
-function ArticleReadingRhythmCanvas() {
+const legacyTags = [
+  { id: "tag-1", name: "Later", color: "#caa75e" },
+  { id: "tag-2", name: "Save", color: "#8d73d8" },
+];
+
+function ArticleReadingRhythmCanvas({ showLegacyTags = false }: { showLegacyTags?: boolean }) {
   return (
     <article className="w-full bg-background px-[clamp(1.75rem,3vw,4rem)] pb-20 pt-10 text-foreground md:pt-13">
       <ArticleMetaView
@@ -14,30 +19,7 @@ function ArticleReadingRhythmCanvas() {
         publishedLabel="2026/04/15(水) 20:47:05.02"
       />
 
-      <div className="mt-4 border-t border-border/20 pt-3">
-        <ArticleTagPickerView
-          assignedTags={[
-            { id: "tag-1", name: "Fav", color: "#caa75e" },
-            { id: "tag-2", name: "news", color: "#8d73d8" },
-          ]}
-          availableTags={[]}
-          newTagName=""
-          isExpanded={false}
-          labels={{
-            sectionTitle: "Tags",
-            addTag: "Add tag",
-            availableTags: "Available tags",
-            newTagPlaceholder: "Create tag",
-            createTag: "Create tag",
-            removeTag: (name: string) => `Remove tag ${name}`,
-          }}
-          onExpandedChange={() => {}}
-          onNewTagNameChange={() => {}}
-          onAssignTag={() => {}}
-          onRemoveTag={() => {}}
-          onCreateTag={() => {}}
-        />
-      </div>
+      <ArticleTagChipList label="記事タグ（旧）" assignedTags={showLegacyTags ? legacyTags : []} />
 
       <div className="mt-7">
         <ArticleContentView
@@ -61,3 +43,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const WithLegacyArticleTags: Story = {
+  args: { showLegacyTags: true },
+};
