@@ -17,7 +17,6 @@ paths:
   - "src/components/reader/hooks/article-list/use-article-list-effects.ts"
   - "src/components/reader/hooks/article-list/use-article-list-navigation.ts"
   - "src/components/reader/hooks/article-list/use-article-list-sources.ts"
-  - "src/components/reader/hooks/article/use-article-tag-picker-popover.ts"
   - "src/components/reader/hooks/browser/use-browser-webview-events.ts"
   - "src/components/reader/hooks/sidebar/feed-tree-presence-output.ts"
   - "src/components/reader/hooks/sidebar/use-sidebar-account-selection.ts"

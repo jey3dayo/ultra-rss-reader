@@ -35,6 +35,7 @@ type SingleFeedTagPanelProps = Omit<SingleFeedTagEditorProps, "getReturnFocus"> 
   busy: RefObject<boolean>;
   closeLabel: string;
   focusHeading?: boolean;
+  onWritePendingChange?: (pending: boolean) => void;
 };
 
 type TagAssignmentListProps = {
@@ -176,6 +177,7 @@ export function SingleFeedTagPanel({
   busy,
   closeLabel,
   focusHeading,
+  onWritePendingChange,
 }: SingleFeedTagPanelProps) {
   const { t } = useTranslation("subscriptions");
   const nameId = useId();
@@ -227,6 +229,7 @@ export function SingleFeedTagPanel({
     }
     busy.current = true;
     setPending(true);
+    onWritePendingChange?.(true);
     setChangeFailed(false);
     try {
       await action();
@@ -235,6 +238,7 @@ export function SingleFeedTagPanel({
     } finally {
       busy.current = false;
       setPending(false);
+      onWritePendingChange?.(false);
     }
   }
 

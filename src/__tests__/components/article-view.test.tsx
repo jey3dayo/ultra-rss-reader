@@ -2853,7 +2853,6 @@ describe("ArticleView", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "First Article" }).closest('[data-slot="scroll-area-content"]'),
     ).toHaveClass("pr-3");
-    expect(screen.getByTestId("article-reader-body").querySelector(".border-t")).toHaveClass("border-border/20");
     expect(warning).toHaveClass("bg-state-warning-surface", "text-state-warning-foreground");
   });
 

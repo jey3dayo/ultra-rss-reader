@@ -317,6 +317,7 @@ function ArticleToolbarDesktopActionGroup({
         onPressedChange={(nextStarred) => onToggleStar(nextStarred)}
         disabled={!canToggleStar}
         pressedTone="starred"
+        wideLabel={labels.toggleStarShort}
         className={cn(articleToolbarUnavailableClassName, MOTION_STATE_TOGGLE_CLASS_NAME)}
       >
         <StarIcon
@@ -478,7 +479,7 @@ export function ArticleToolbarView({
   return (
     <div
       className={cn(
-        "sticky top-0 z-10 flex items-center border-b border-border/70 px-4 backdrop-blur-sm",
+        "sticky top-0 z-10 flex @container items-center border-b border-border/70 px-4 backdrop-blur-sm",
         compactChrome ? "h-10" : "h-12",
         isMobile && "px-2",
       )}
