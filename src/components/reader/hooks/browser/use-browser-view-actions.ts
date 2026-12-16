@@ -81,15 +81,14 @@ export function useBrowserViewActions({
     [browserStateRef, clearSurfaceIssue, fallbackInFlightRef, setBrowserState],
   );
 
-  const recoverMissingEmbeddedBrowserWebview = useCallback(
-    async (request: BrowserPreviewRequest) => {
-      const requestedUrl = browserStateRef.current?.url ?? request.url;
+  const recreateBrowserWebview = useCallback(
+    (request: BrowserPreviewRequest, requestedUrl: string) => {
       fallbackInFlightRef.current = false;
       resetBrowserWebviewSyncState();
       clearSurfaceIssue();
       const nextState = initialBrowserState(requestedUrl);
       setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
-      await syncBrowserWebview(requestedUrl, "create", request);
+      return syncBrowserWebview(requestedUrl, "create", request);
     },
     [
       browserStateRef,
@@ -100,6 +99,13 @@ export function useBrowserViewActions({
       setBrowserState,
       syncBrowserWebview,
     ],
+  );
+
+  const recoverMissingEmbeddedBrowserWebview = useCallback(
+    async (request: BrowserPreviewRequest) => {
+      await recreateBrowserWebview(request, browserStateRef.current?.url ?? request.url);
+    },
+    [browserStateRef, recreateBrowserWebview],
   );
 
   const runBrowserWebviewCommand = useCallback(
@@ -165,13 +171,7 @@ export function useBrowserViewActions({
 
     browserWebviewCommandGenerationRef.current += 1;
     const retryGeneration = browserWebviewCommandGenerationRef.current;
-    const requestedUrl = request.url;
-    fallbackInFlightRef.current = false;
-    resetBrowserWebviewSyncState();
-    clearSurfaceIssue();
-    const nextState = initialBrowserState(requestedUrl);
-    setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
-    void syncBrowserWebview(requestedUrl, "create", request).catch((error: unknown) => {
+    void recreateBrowserWebview(request, request.url).catch((error: unknown) => {
       if (browserWebviewCommandGenerationRef.current !== retryGeneration || !isActiveBrowserPreviewRequest(request)) {
         return;
       }
@@ -182,17 +182,7 @@ export function useBrowserViewActions({
         severity: "error",
       });
     });
-  }, [
-    browserStateRef,
-    clearSurfaceIssue,
-    fallbackInFlightRef,
-    getCurrentActionRequest,
-    initialBrowserState,
-    resetBrowserWebviewSyncState,
-    setBrowserState,
-    showToast,
-    syncBrowserWebview,
-  ]);
+  }, [getCurrentActionRequest, recreateBrowserWebview, showToast]);
 
   const handleReload = useCallback(async () => {
     if (!browserUrl) {
