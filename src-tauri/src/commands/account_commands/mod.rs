@@ -286,7 +286,7 @@ async fn verify_authenticated_freshrss_session(
         .provider()
         .verify_api_access()
         .await
-        .map_err(|error| SessionError::Auth(error.into()))
+        .map_err(SessionError::Auth)
 }
 
 fn persist_connection_verification_result(
@@ -305,7 +305,8 @@ fn persist_connection_verification_result(
             )?;
             Ok(())
         }
-        Err(SessionError::Auth(error) | SessionError::CredentialsRejected(error)) => {
+        Err(error @ (SessionError::Auth(_) | SessionError::CredentialsRejected(_))) => {
+            let error = error.into_user_visible();
             let error_message = error.to_string();
             repo.update_connection_verification(
                 id,

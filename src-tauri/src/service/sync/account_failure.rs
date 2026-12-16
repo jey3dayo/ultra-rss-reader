@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::domain::account::Account;
+use crate::domain::error::DomainError;
 use crate::service::app_error::AppError;
 
 use super::freshrss::SessionError;
@@ -83,6 +84,11 @@ impl From<SessionError> for SyncFailure {
                 owner: SyncIssueOwner::Credential,
                 reason: Some(AccountSyncFailureReason::CredentialsRejected),
                 error,
+            },
+            SessionError::Auth(error @ DomainError::Auth(_)) => Self {
+                owner: SyncIssueOwner::Credential,
+                reason: None,
+                error: error.into(),
             },
             error => Self::from(error.into_user_visible()),
         }

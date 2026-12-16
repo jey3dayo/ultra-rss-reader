@@ -37,15 +37,14 @@ async fn establish_fake_session(account: &Account) -> Result<GReaderSession, Ses
         .server_url
         .as_deref()
         .ok_or(SessionError::MissingServerUrl)?;
-    let mut provider = GReaderProvider::try_for_freshrss(server_url)
-        .map_err(|error| SessionError::Auth(error.into()))?;
+    let mut provider = GReaderProvider::try_for_freshrss(server_url).map_err(SessionError::Auth)?;
     provider
         .authenticate(&Credentials {
             token: Some("dummy-user".to_string()),
             password: Some("dummy-password".to_string()),
         })
         .await
-        .map_err(|error| SessionError::Auth(error.into()))?;
+        .map_err(SessionError::Auth)?;
     Ok(GReaderSession::from_provider_for_tests(provider))
 }
 

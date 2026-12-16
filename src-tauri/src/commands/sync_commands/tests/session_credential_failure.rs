@@ -135,9 +135,9 @@ async fn freshrss_feed_sync_keeps_network_session_failures_with_the_scheduler() 
         &db,
         &account,
         &feed,
-        Err(SessionError::Auth(AppError::from(DomainError::Network(
+        Err(SessionError::Auth(DomainError::Network(
             "dummy offline".to_string(),
-        )))),
+        ))),
     )
     .await
     .expect_err("a network failure should fail the feed sync");
@@ -172,8 +172,8 @@ async fn freshrss_account_sync_classifies_credential_session_failures_as_credent
 
 #[test]
 fn session_failure_owner_keeps_auth_and_configuration_failures_unchanged() {
-    let needs_authorization = AppError::from(DomainError::Keychain("dummy lease".to_string()));
-    let rejected_login = AppError::from(DomainError::Auth("dummy rejected".to_string()));
+    let needs_authorization = DomainError::Keychain("dummy lease".to_string());
+    let rejected_login = DomainError::Auth("認証を確認できません".to_string());
 
     for (error, owner) in [
         (

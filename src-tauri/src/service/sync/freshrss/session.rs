@@ -1,6 +1,7 @@
 use tracing::warn;
 
 use crate::domain::account::Account;
+use crate::domain::error::DomainError;
 use crate::infra::keyring_store::{self, cloudflare_access, CredentialKind, CredentialLookupMode};
 use crate::infra::provider::greader::{ClientLoginError, GReaderProvider};
 use crate::infra::provider::traits::Credentials;
@@ -21,7 +22,7 @@ pub(crate) struct GReaderSession {
 pub(crate) enum SessionError {
     MissingUsername,
     MissingServerUrl,
-    Auth(AppError),
+    Auth(DomainError),
     CredentialsRejected(AppError),
     /// Local credential store (Keychain / session cache) failed before any server was contacted.
     Credential(AppError),
@@ -83,7 +84,7 @@ impl GReaderSession {
                         cloudflare_access::load_for_sync_with_mode(&account_id, access_mode)
                     }
                 }
-                .map_err(crate::domain::error::DomainError::from)
+                .map_err(DomainError::from)
             })
             .await
             .map_err(|error| SessionError::Credential(error.into()))?;
@@ -116,12 +117,11 @@ impl GReaderSession {
             crate::infra::keyring_store::cloudflare_access::AccessStoreError,
         >,
     ) -> Result<GReaderProvider, SessionError> {
-        let access = access.map_err(|error| {
-            SessionError::Credential(crate::domain::error::DomainError::from(error).into())
-        })?;
+        let access =
+            access.map_err(|error| SessionError::Credential(DomainError::from(error).into()))?;
         GReaderProvider::try_for_freshrss_with_access_async(server_url, access)
             .await
-            .map_err(|error| SessionError::Auth(error.into()))
+            .map_err(SessionError::Auth)
     }
 
     pub(crate) fn provider(&self) -> &GReaderProvider {
@@ -159,7 +159,8 @@ impl SessionError {
             Self::MissingServerUrl => AppError::UserVisible {
                 message: "FreshRSS server URL is required".to_string(),
             },
-            Self::Auth(error) | Self::CredentialsRejected(error) | Self::Credential(error) => error,
+            Self::Auth(error) => error.into(),
+            Self::CredentialsRejected(error) | Self::Credential(error) => error,
         }
     }
 
@@ -217,7 +218,7 @@ impl GReaderSession {
                 ClientLoginError::CredentialsRejected(error) => {
                     SessionError::CredentialsRejected(error.into())
                 }
-                ClientLoginError::Other(error) => SessionError::Auth(error.into()),
+                ClientLoginError::Other(error) => SessionError::Auth(error),
             })?;
         Ok(Self {
             provider,
@@ -272,9 +273,9 @@ pub(crate) fn release_lease_after_connection_test(
 mod tests {
     use super::{GReaderSession, SessionError};
     use crate::domain::account::{Account, ConnectionVerificationStatus};
+    use crate::domain::error::DomainError;
     use crate::domain::provider::ProviderKind;
     use crate::domain::types::AccountId;
-    use crate::service::app_error::AppError;
 
     fn test_account(server_url: Option<&str>, username: Option<&str>) -> Account {
         Account {
@@ -342,10 +343,7 @@ mod tests {
             .await
             .expect_err("client login failure should be returned as SessionError::Auth");
 
-        assert!(matches!(
-            error,
-            SessionError::Auth(AppError::UserVisible { .. })
-        ));
+        assert!(matches!(error, SessionError::Auth(DomainError::Auth(_))));
     }
     #[tokio::test]
     async fn cloudflare_access_session_load_errors_and_imported_origin_changes_fail_closed() {
