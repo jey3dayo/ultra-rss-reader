@@ -1,6 +1,6 @@
 # Privacy Policy — Ultra RSS Reader
 
-Last updated: 2026-12-08
+Last updated: 2026-12-17
 
 Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what data the app handles and where it goes.
 
@@ -10,6 +10,10 @@ Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what
 - Account credentials for RSS sync services (such as a FreshRSS server you configure) are stored in your operating system's credential manager (macOS Keychain / Windows Credential Manager) by default. Optional Cloudflare Access Service Token credentials for FreshRSS are stored in the same place, separately from SQLite, and are sent only to the account's configured HTTPS origin. When Access is enabled, redirects to another origin are rejected. If you opt in to the "Local file" credential storage setting, these credentials are instead stored unencrypted in a `credentials.json` file in the app data folder on your device (readable only by your user on Unix-like systems), and the OS credential manager is not used.
 - Preferences (theme, layout, shortcuts) are stored locally.
 - If you enable the "Local sync folder" setting, account data is exported to the local folder you choose, and can be imported back from it. The folder is on your own machine; nothing is uploaded.
+
+## Subscription tag JSON exports
+
+A manual export saves tag names (including unused tags), UUIDs and assignments in a file you choose. It is not encrypted. Matching uses unsalted SHA-256 digests of feed URLs and, for FreshRSS, remote feed IDs and the server URL paired with your username. Someone with the file could check known URLs or account details against these digests. Keep the file private, including when transferring it between devices.
 
 ## Network access
 

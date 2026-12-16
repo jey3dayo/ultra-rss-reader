@@ -32,6 +32,10 @@ import * as tagMockCommands from "@/dev/mock-tag-commands";
 import type { RuntimeSchema } from "@/schemas/parse";
 
 export const DEV_MOCK_PLATFORM_INFO = DEFAULT_PLATFORM_INFO;
+const desktopOnlyTagFiles: AppError = {
+  type: "UserVisible",
+  message: "Subscription tag files require the desktop app.",
+};
 
 type MockCommandArgsSchema = RuntimeSchema<Record<string, unknown>>;
 const browserMockCommandArgsSchemas: CommandArgsSchemaRegistry = commandArgsSchemas satisfies Record<
@@ -335,6 +339,15 @@ export function setupDevMocks(
         parseBrowserMockArgs("export_opml_to_file", rawIpcPayload);
         return null;
 
+      case "export_feed_tags":
+        parseBrowserMockArgs("export_feed_tags", rawIpcPayload);
+        throw desktopOnlyTagFiles;
+      case "preview_feed_tag_import":
+        parseBrowserMockArgs("preview_feed_tag_import", rawIpcPayload);
+        throw desktopOnlyTagFiles;
+      case "import_feed_tags":
+        parseBrowserMockArgs("import_feed_tags", rawIpcPayload);
+        throw desktopOnlyTagFiles;
       case "list_feed_tags":
         return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));
       case "create_feed_tag":

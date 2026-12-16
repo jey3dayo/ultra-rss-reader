@@ -342,6 +342,12 @@ function createDefaultHandler(): MockHandler {
         return structuredClone(paginate([], args));
       case "list_mute_keywords":
         return createSampleMuteKeywords();
+      case "export_feed_tags":
+        return null;
+      case "preview_feed_tag_import":
+        return { revision: "0".repeat(64), rows: [] };
+      case "import_feed_tags":
+        return false;
       case "list_feed_tags":
         return [];
       case "list_tags":

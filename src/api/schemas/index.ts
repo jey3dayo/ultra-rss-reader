@@ -55,6 +55,7 @@ export {
   deleteMuteKeywordArgs,
   deleteTagArgs,
   discoverFeedsArgs,
+  exportFeedTagsArgs,
   exportLocalAccountSyncOperationsArgs,
   exportOpmlToFileArgs,
   exportSettingsProfileToFileArgs,
@@ -67,6 +68,7 @@ export {
   getLocalFeedSyncStatusesArgs,
   getRemoteFeedSyncStatusesArgs,
   getTagArticleCountsArgs,
+  importFeedTagsArgs,
   importLocalAccountSyncOperationsArgs,
   importOpmlArgs,
   importSettingsProfileArgs,
@@ -94,6 +96,7 @@ export {
   oldUnreadArticlesArgs,
   openExternalUrlArgs,
   openInBrowserArgs,
+  previewFeedTagImportArgs,
   type ReadDiagnosticCancelReason,
   type ReadDiagnosticErrorClass,
   type ReadDiagnosticEventArgs,
@@ -161,7 +164,14 @@ export {
   type FeedIntegrityReportDto,
   FeedIntegrityReportDtoSchema,
 } from "./feed-integrity";
-export { type FeedTagDto, FeedTagDtoListSchema, FeedTagDtoSchema } from "./feed-tag";
+export {
+  type FeedTagDto,
+  FeedTagDtoListSchema,
+  FeedTagDtoSchema,
+  FeedTagExportSummarySchema,
+  type FeedTagImportPreview,
+  FeedTagImportPreviewSchema,
+} from "./feed-tag";
 export { type FolderDto, FolderDtoListSchema, FolderDtoSchema } from "./folder";
 export {
   type LocalAccountSyncExportReportDto,

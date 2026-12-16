@@ -6,6 +6,7 @@ pub mod database_commands;
 pub mod dto;
 pub mod feed_commands;
 pub mod feed_tag_commands;
+pub mod feed_tag_transfer_commands;
 pub mod local_account_sync_commands;
 pub mod log_commands;
 pub mod mute_keyword_commands;
@@ -51,6 +52,9 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         "get_database_info"
         | "vacuum_database"
         | "backup_database"
+        | "export_feed_tags"
+        | "preview_feed_tag_import"
+        | "import_feed_tags"
         | "import_opml"
         | "import_settings_profile"
         | "preview_settings_profile_import"

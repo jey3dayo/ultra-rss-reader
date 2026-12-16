@@ -11,6 +11,7 @@ export type AccountDetailViewProps = {
   generalSection: ComponentProps<typeof AccountGeneralSectionView>;
   credentialsSection?: ReactNode;
   syncSection: ComponentProps<typeof AccountSyncSectionView>;
+  feedTagTransferSection?: ReactNode;
   dangerZone: ComponentProps<typeof AccountDangerZoneView>;
   footer?: ReactNode;
 };
@@ -21,6 +22,7 @@ export function AccountDetailView({
   generalSection,
   credentialsSection,
   syncSection,
+  feedTagTransferSection,
   dangerZone,
   footer,
 }: AccountDetailViewProps) {
@@ -37,6 +39,7 @@ export function AccountDetailView({
       <AccountGeneralSectionView {...generalSection} />
       {credentialsSection}
       <AccountSyncSectionView {...syncSection} />
+      {feedTagTransferSection}
       <AccountDangerZoneView {...dangerZone} />
     </SettingsContentLayout>
   );

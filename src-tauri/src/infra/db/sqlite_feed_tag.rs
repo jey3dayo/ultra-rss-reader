@@ -1,9 +1,11 @@
+pub(crate) mod transfer;
+
 use std::collections::BTreeSet;
 
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
 use crate::domain::error::{DomainError, DomainResult};
-use crate::domain::feed_tag::{FeedTag, FeedTagChange};
+use crate::domain::feed_tag::{validate_name, FeedTag, FeedTagChange};
 
 pub struct SqliteFeedTagRepository<'a> {
     conn: &'a Connection,
@@ -152,14 +154,6 @@ pub(super) fn validate_id(id: &str) -> DomainResult<()> {
         return Err(DomainError::Validation("Invalid feed tag target ID".into()));
     }
     Ok(())
-}
-
-fn validate_name(name: &str) -> DomainResult<&str> {
-    let name = name.trim();
-    if name.is_empty() || name.encode_utf16().count() > 50 || name.chars().any(char::is_control) {
-        return Err(DomainError::Validation("Invalid feed tag name".into()));
-    }
-    Ok(name)
 }
 
 fn map_name_error(error: rusqlite::Error) -> DomainError {
