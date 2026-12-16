@@ -77,11 +77,7 @@ impl CloudflareAccessStore for OsAccountCredentialStore {
 
 impl AccountCredentialStore for OsAccountCredentialStore {
     fn password(&self, id: &str) -> Result<Option<String>, AppError> {
-        match keyring_store::get_password(id).map_err(AppError::from) {
-            Ok(password) => Ok(Some(password)),
-            Err(error) if super::credentials::is_missing_password_error(&error) => Ok(None),
-            Err(error) => Err(error),
-        }
+        keyring_store::get_optional_password(id).map_err(AppError::from)
     }
     fn set_password(&self, id: &str, password: &str) -> Result<(), AppError> {
         keyring_store::set_password(id, password).map_err(AppError::from)

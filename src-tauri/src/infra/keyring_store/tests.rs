@@ -66,6 +66,53 @@ fn successful_password_write_requires_matching_readback() {
     assert_eq!(entry.get_password().unwrap(), "new-dummy-password");
 }
 
+#[test]
+fn optional_native_password_distinguishes_no_entry_from_read_failure() {
+    let entry =
+        keyring::Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()));
+    assert_eq!(super::get_optional_native_password(&entry).unwrap(), None);
+
+    entry.set_password("dummy-password").unwrap();
+    assert_eq!(
+        super::get_optional_native_password(&entry).unwrap(),
+        Some("dummy-password".to_string())
+    );
+
+    let mock = entry
+        .get_credential()
+        .downcast_ref::<keyring::mock::MockCredential>()
+        .unwrap();
+    mock.set_error(keyring::Error::PlatformFailure(Box::new(
+        std::io::Error::other("Password is not configured"),
+    )));
+    assert!(matches!(
+        super::get_optional_native_password(&entry),
+        Err(DomainError::CredentialStore { .. })
+    ));
+}
+
+#[test]
+fn optional_dev_password_keeps_empty_entries_and_rejects_malformed_stores() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("credentials.json");
+
+    assert_eq!(super::get_optional_dev_password(&path, "acc").unwrap(), None);
+    std::fs::write(&path, r#"{"other":"dummy-password","acc":""}"#).unwrap();
+    assert_eq!(
+        super::get_optional_dev_password(&path, "acc").unwrap(),
+        Some(String::new())
+    );
+    assert_eq!(
+        super::get_optional_dev_password(&path, "missing").unwrap(),
+        None
+    );
+    std::fs::write(&path, "{").unwrap();
+    assert!(matches!(
+        super::get_optional_dev_password(&path, "acc"),
+        Err(DomainError::Keychain(_))
+    ));
+}
+
 #[tokio::test]
 async fn cancelled_credential_queue_does_not_start_a_read_after_release() {
     let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(1));
