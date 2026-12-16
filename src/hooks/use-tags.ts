@@ -12,14 +12,10 @@ import {
   tagArticle,
   untagArticle,
 } from "@/api/tauri-commands";
-import {
-  createInfiniteArticleQueryData,
-  flattenArticleQueryData,
-  shareInfiniteArticleQueryData,
-} from "@/hooks/article-cache-projection";
+import { createInfiniteArticleQueryData, flattenArticleQueryData } from "@/hooks/article-cache-projection";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery, unwrapReadQueryResult } from "@/hooks/create-query";
-import { getNextArticlePageParam, READER_ARTICLE_PAGE_SIZE } from "@/hooks/use-articles";
+import { articleQueryOptions, READER_ARTICLE_PAGE_SIZE } from "@/hooks/use-articles";
 import {
   invalidateArticleMutationQueries,
   invalidateQueryKeysLogOnly,
@@ -127,20 +123,12 @@ function normalizeTagId(tagId: string | null): string | null {
   return trimmedTagId ? trimmedTagId : null;
 }
 
-export function useArticlesByTag(tagId: string | null, accountId?: string | null, options?: { mode?: ReaderFilter }) {
-  const mode = options?.mode ?? "all";
+export function tagArticlesQueryOptions(tagId: string | null, accountId?: string | null, mode: ReaderFilter = "all") {
   const normalizedTagId = normalizeTagId(tagId);
   const normalizedAccountId = normalizeQueryAccountId(accountId);
-  const queryClient = useQueryClient();
-  const queryKey = tagQueryKeys.articlesByTag.byTagAndAccount(normalizedTagId, normalizedAccountId, mode);
-  const cachedData = queryClient.getQueryData(queryKey);
-  if (Array.isArray(cachedData)) {
-    queryClient.setQueryData(queryKey, createInfiniteArticleQueryData(cachedData));
-  }
-
-  const queryResult = useInfiniteQuery({
-    queryKey,
-    queryFn: ({ pageParam }) =>
+  return articleQueryOptions(
+    tagQueryKeys.articlesByTag.byTagAndAccount(normalizedTagId, normalizedAccountId, mode),
+    (pageParam) =>
       listArticlesByTag(
         requireEnabledQueryValue(normalizedTagId, "tagId"),
         pageParam,
@@ -148,11 +136,20 @@ export function useArticlesByTag(tagId: string | null, accountId?: string | null
         normalizedAccountId ?? undefined,
         mode,
       ).then(unwrapReadQueryResult),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => getNextArticlePageParam(lastPage, allPages, READER_ARTICLE_PAGE_SIZE),
-    structuralSharing: shareInfiniteArticleQueryData,
-    enabled: normalizedTagId !== null,
-  });
+    READER_ARTICLE_PAGE_SIZE,
+    normalizedTagId !== null,
+  );
+}
+
+export function useArticlesByTag(tagId: string | null, accountId?: string | null, options?: { mode?: ReaderFilter }) {
+  const query = tagArticlesQueryOptions(tagId, accountId, options?.mode);
+  const queryClient = useQueryClient();
+  const cachedData = queryClient.getQueryData(query.queryKey);
+  if (Array.isArray(cachedData)) {
+    queryClient.setQueryData(query.queryKey, createInfiniteArticleQueryData(cachedData));
+  }
+
+  const queryResult = useInfiniteQuery(query);
 
   const data = useMemo(
     () => (queryResult.data ? flattenArticleQueryData(queryResult.data) : undefined),

@@ -154,6 +154,7 @@ export type SubscriptionReviewDecisionsStorage = v.InferOutput<typeof StoredSubs
 
 const DatabaseRestoreStorageReconciliationPolicySchemaBase = s.strictObject({
   removeKeys: v.tuple([
+    v.literal(STORAGE_KEYS.readingPosition),
     v.literal(STORAGE_KEYS.commandHistory),
     v.literal(STORAGE_KEYS.sidebarExpandedFolders),
     v.literal(STORAGE_KEYS.startupSyncLastTriggeredAt),
@@ -166,6 +167,7 @@ const DATABASE_RESTORE_STORAGE_RECONCILIATION_POLICY: v.InferInput<
   typeof DatabaseRestoreStorageReconciliationPolicySchemaBase
 > = {
   removeKeys: [
+    STORAGE_KEYS.readingPosition,
     STORAGE_KEYS.commandHistory,
     STORAGE_KEYS.sidebarExpandedFolders,
     STORAGE_KEYS.startupSyncLastTriggeredAt,
@@ -229,6 +231,7 @@ export const STORAGE_SCHEMA_CAPACITY_FIXTURES = {
 } as const;
 
 const StorageKeySchema = v.picklist([
+  STORAGE_KEYS.readingPosition,
   STORAGE_KEYS.theme,
   STORAGE_KEYS.highestLaunchedVersion,
   STORAGE_KEYS.commandHistory,

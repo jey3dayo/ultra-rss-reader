@@ -42,6 +42,7 @@ import {
   invalidateSingleArticleMutationQueries,
 } from "@/lib/query/query-invalidation";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { clearReadingPosition } from "@/lib/reader/reading-position-storage";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 import type {
@@ -254,6 +255,7 @@ export function useClearArticleViewHistory() {
         return;
       }
 
+      clearReadingPosition(normalizedAccountId);
       invalidateQueryKeysLogOnly(qc, getRecentArticleQueryKeysForAccount(normalizedAccountId), {
         actionOwner: "article-mutation",
       });

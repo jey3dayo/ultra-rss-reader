@@ -134,13 +134,13 @@ export function resolveArticleSearchQueryOwner(
   };
 }
 
-function articleQueryOptions(
+export function articleQueryOptions(
   queryKey: QueryKey,
   queryFn: (pageParam: number) => Promise<ArticleDto[]>,
   pageSize: number,
   enabled: boolean,
 ) {
-  return infiniteQueryOptions({
+  const options = infiniteQueryOptions({
     queryKey,
     queryFn: ({ pageParam }) => queryFn(pageParam),
     initialPageParam: 0,
@@ -148,6 +148,7 @@ function articleQueryOptions(
     structuralSharing: shareInfiniteArticleQueryData,
     enabled,
   });
+  return { ...options, readPage: queryFn, pageSize };
 }
 
 function useInfiniteArticleQuery(options: ReturnType<typeof articleQueryOptions>) {
@@ -203,7 +204,7 @@ function fetchTaggedPage(scope: FeedTaggedArticleScope, mode: ReaderFilter, offs
   return listFeedTaggedArticles({ scope, mode, offset, limit: READER_ARTICLE_PAGE_SIZE }).then(Result.unwrap());
 }
 
-export function useAccountArticles(
+export function accountArticlesQueryOptions(
   accountId: string | null,
   options?: ArticleQueryOptions & { feedTagScope?: FeedTaggedArticleScope },
 ) {
@@ -211,7 +212,7 @@ export function useAccountArticles(
   const mode = resolveArticleQueryMode(options);
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 
-  const query = articleQueryOptions(
+  return articleQueryOptions(
     scope ? queryKeys.feedTagged.list(scope, mode) : queryKeys.accountArticles.byAccount(normalizedAccountId, mode),
     (pageParam) => {
       const resolvedAccountId = requireEnabledQueryValue(normalizedAccountId, "accountId");
@@ -225,10 +226,16 @@ export function useAccountArticles(
     READER_ARTICLE_PAGE_SIZE,
     !!normalizedAccountId && (!scope || (scope.kind === "account" && scope.accountId === normalizedAccountId)),
   );
-  return useInfiniteArticleQuery(query);
 }
 
-export function useFolderArticles(
+export function useAccountArticles(
+  accountId: string | null,
+  options?: ArticleQueryOptions & { feedTagScope?: FeedTaggedArticleScope },
+) {
+  return useInfiniteArticleQuery(accountArticlesQueryOptions(accountId, options));
+}
+
+export function folderArticlesQueryOptions(
   folderId: string | null,
   options?: { mode?: ReaderFilter; feedTagScope?: FeedTaggedArticleScope },
 ) {
@@ -236,7 +243,7 @@ export function useFolderArticles(
   const mode = options?.mode ?? "all";
   const normalizedFolderId = normalizeManualArticleQueryId(folderId);
 
-  const query = articleQueryOptions(
+  return articleQueryOptions(
     scope ? queryKeys.feedTagged.list(scope, mode) : queryKeys.folderArticles.byFolder(normalizedFolderId, mode),
     (pageParam) =>
       scope
@@ -250,14 +257,20 @@ export function useFolderArticles(
     READER_ARTICLE_PAGE_SIZE,
     !!normalizedFolderId && (!scope || (scope.kind === "folder" && scope.folderId === normalizedFolderId)),
   );
-  return useInfiniteArticleQuery(query);
 }
 
-export function useRecentArticles(accountId: string | null, options?: { mode?: ReaderFilter }) {
+export function useFolderArticles(
+  folderId: string | null,
+  options?: { mode?: ReaderFilter; feedTagScope?: FeedTaggedArticleScope },
+) {
+  return useInfiniteArticleQuery(folderArticlesQueryOptions(folderId, options));
+}
+
+export function recentArticlesQueryOptions(accountId: string | null, options?: { mode?: ReaderFilter }) {
   const mode = options?.mode ?? "all";
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 
-  const query = articleQueryOptions(
+  return articleQueryOptions(
     queryKeys.recentArticles.byAccount(normalizedAccountId, mode),
     (pageParam) =>
       listRecentArticles(
@@ -269,7 +282,10 @@ export function useRecentArticles(accountId: string | null, options?: { mode?: R
     READER_RECENT_PAGE_SIZE,
     !!normalizedAccountId,
   );
-  return useInfiniteArticleQuery(query);
+}
+
+export function useRecentArticles(accountId: string | null, options?: { mode?: ReaderFilter }) {
+  return useInfiniteArticleQuery(recentArticlesQueryOptions(accountId, options));
 }
 
 export function useAccountStarredCount(accountId: string | null) {

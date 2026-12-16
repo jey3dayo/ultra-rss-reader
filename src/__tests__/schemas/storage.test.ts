@@ -13,6 +13,7 @@ import {
   serializeFolderOrderConfirmations,
 } from "@/schemas/folder-order-confirmations";
 import { parseJsonWithSchemaOrNull } from "@/schemas/parse";
+import { ReadingPositionSchema } from "@/schemas/reading-position";
 import {
   CommandHistoryStorageSchema,
   DatabaseRestoreStorageReconciliationPolicySchema,
@@ -24,6 +25,25 @@ import {
 } from "@/schemas/storage";
 
 describe("storage schemas", () => {
+  it("rejects private data, invalid anchors and unknown versions in a device-local reading position", () => {
+    const position = {
+      version: 1,
+      accountId: "account",
+      articleId: "article",
+      selection: { type: "folder", folderId: "folder", feedTagIds: ["tag"] },
+      viewMode: "unread",
+      retained: true,
+      anchor: { block: 2, fingerprint: 42, fraction: 0.2, gap: 0 },
+    };
+    expect(is(ReadingPositionSchema, position)).toBe(true);
+    expect(is(ReadingPositionSchema, { ...position, version: 2 })).toBe(false);
+    expect(is(ReadingPositionSchema, { ...position, selection: { ...position.selection, query: "private" } })).toBe(
+      false,
+    );
+    expect(is(ReadingPositionSchema, { ...position, accountId: "https://example.com" })).toBe(false);
+    expect(is(ReadingPositionSchema, { ...position, anchor: { ...position.anchor, fraction: 1.1 } })).toBe(false);
+  });
+
   it("rejects arrays at the loose version-marker object boundary while preserving passthrough fields", () => {
     const arrayInput: unknown = [];
 
@@ -225,6 +245,7 @@ describe("storage schemas", () => {
   it("fixes DB restore localStorage reconciliation to DB-derived user-clearable keys", () => {
     expect(parse(DatabaseRestoreStorageReconciliationPolicySchema, undefined as unknown)).toEqual({
       removeKeys: [
+        STORAGE_KEYS.readingPosition,
         STORAGE_KEYS.commandHistory,
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,
