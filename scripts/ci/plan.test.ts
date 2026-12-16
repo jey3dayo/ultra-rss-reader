@@ -188,7 +188,6 @@ test("unknown paths, shared configuration, locks, CI and process/release scripts
   ]) {
     assert.deepEqual(planChanges("pull_request", [path]), fullPlan(), path);
   }
-  assert.deepEqual(planChanges("pull_request", []), fullPlan());
   for (const event of ["push", "workflow_dispatch", "unknown"])
     assert.deepEqual(
       detectPlan(event, () => {
@@ -276,12 +275,88 @@ test("malformed or contradictory plans cannot bypass required checks", () => {
     { ...ui, storybook: "true" },
     { ...fullPlan(), storybook: false },
     { ...ui, frontend: false },
+    { ...ui, empty: true },
+    { ...ui, empty: false },
     { ...ui, full: true },
     { ...ui, credentials: true },
     { ...ui, unexpected: false },
   ]) {
     assert.throws(() => parsePlan(plan));
   }
+});
+
+test("a verified empty PR diff skips heavy checks without bypassing the gate", (context) => {
+  const dir = temporaryDirectory(context);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  git("config", "user.name", "CI fixture");
+  git("config", "user.email", "ci-fixture@example.invalid");
+  writeFileSync(join(dir, "README.md"), "unchanged fixture\n");
+  git("add", "README.md");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD").trim();
+  git("commit", "--allow-empty", "-qm", "empty commit");
+  const output = join(dir, "github-output");
+  execFileSync(process.execPath, [resolve("scripts/ci/change-plan.ts")], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      PR_BASE_SHA: base,
+      PR_HEAD_SHA: git("rev-parse", "HEAD").trim(),
+      GITHUB_OUTPUT: output,
+    },
+  });
+
+  const values = Object.fromEntries(
+    readFileSync(output, "utf8")
+      .trimEnd()
+      .split("\n")
+      .map((line) => line.split("=", 2)),
+  );
+  const plan = parsePlan(JSON.parse(values.plan ?? "null"));
+  assert.equal(values.empty, "true");
+  assert.equal(plan.empty, true);
+  assert.ok(Object.values(requiredJobs(plan)).every((required) => !required));
+  const needs = results(plan);
+  assert.deepEqual(validateGate(plan, needs, "pull_request"), []);
+  assert.ok(validateGate(plan, needs, "push").length);
+  assert.ok(validateGate(plan, needs, "workflow_dispatch").length);
+  assert.ok(validateGate(plan, { ...needs, "change-plan": { result: "failure" } }, "pull_request").length);
+});
+
+test("an empty three-dot diff with multiple merge bases does not skip CI", (context) => {
+  const dir = temporaryDirectory(context);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
+  git("init", "-q");
+  git("config", "user.name", "CI fixture");
+  git("config", "user.email", "ci-fixture@example.invalid");
+  writeFileSync(join(dir, "README.md"), "same tree for either merge base\n");
+  git("add", "README.md");
+  git("commit", "-qm", "root");
+  const root = git("rev-parse", "HEAD");
+  const tree = git("rev-parse", "HEAD^{tree}");
+  const left = git("commit-tree", tree, "-p", root, "-m", "left");
+  const right = git("commit-tree", tree, "-p", root, "-m", "right");
+  const base = git("commit-tree", tree, "-p", left, "-p", right, "-m", "base");
+  const head = git("commit-tree", tree, "-p", right, "-p", left, "-m", "head");
+  assert.deepEqual(git("merge-base", "--all", base, head).split("\n").sort(), [left, right].sort());
+  assert.equal(git("diff", "--name-status", `${base}...${head}`, "--"), "");
+
+  const output = join(dir, "github-output");
+  execFileSync(process.execPath, [resolve("scripts/ci/change-plan.ts")], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      PR_BASE_SHA: base,
+      PR_HEAD_SHA: head,
+      GITHUB_OUTPUT: output,
+    },
+    stdio: "pipe",
+  });
+  assert.ok(readFileSync(output, "utf8").includes("empty=false"));
+  assert.ok(readFileSync(output, "utf8").includes(`plan=${JSON.stringify(fullPlan())}`));
 });
 
 test("real git diff detects deletion and rename beyond the API first-page limit", (context) => {
@@ -391,8 +466,19 @@ test("dependency-free Node CLIs emit a full dispatch plan and enforce gate failu
     /Command failed/,
   );
   const gateEnv = { ...env, CI_PLAN: JSON.stringify(fullPlan()), CI_NEEDS: JSON.stringify(results(fullPlan())) };
-  execFileSync(process.execPath, [gate], { cwd: dir, env: gateEnv });
+  const emptyPlan = planChanges("pull_request", []);
+  execFileSync(process.execPath, [gate], {
+    cwd: dir,
+    env: {
+      ...env,
+      GITHUB_EVENT_NAME: "pull_request",
+      CI_ACTIONS_TOKEN: "",
+      CI_PLAN: JSON.stringify(emptyPlan),
+      CI_NEEDS: JSON.stringify(results(emptyPlan)),
+    },
+  });
   assert.ok(readFileSync(summary, "utf8").includes("Quality Gate: PASSED"));
+  assert.ok(readFileSync(summary, "utf8").includes("Matrix verification skipped: no matrix jobs were planned."));
   assert.throws(
     () =>
       execFileSync(process.execPath, [gate], {
