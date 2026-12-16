@@ -374,7 +374,7 @@ export function useArticleListSources({
   }, [resolvedPrimarySourceArticles, retainedArticleIds, retainedArticlesSnapshot, sourcePlan.sourceKey]);
   const taggedFeedIds = useMemo(() => {
     if (!scope) return undefined;
-    if (!feedTags.data || feedTags.isError) return new Set<string>();
+    if (!feedTags.data) return new Set<string>();
     const requested = new Set(scope.tagIds);
     const selectedTags = feedTags.data.filter((tag) => tag.account_id === scope.accountId && requested.has(tag.id));
     if (selectedTags.length !== requested.size) return new Set<string>();
@@ -384,7 +384,7 @@ export function useArticleListSources({
         ?.filter((feed) => taggedFeeds.has(feed.id) && (scope.kind === "account" || scope.folderId === feed.folder_id))
         .map((feed) => feed.id),
     );
-  }, [scope, feedTags.data, feedTags.isError, latestFeeds]);
+  }, [scope, feedTags.data, latestFeeds]);
   const scopedArticles = useMemo(() => {
     if (!taggedFeedIds) return resolvedPrimarySourceArticlesWithRetained;
     if (primaryArticleQuery.isError) return undefined;
