@@ -17,10 +17,10 @@ export function useSettingsSearchNavigation({
   locked,
   guardLeave,
 }: UseSettingsSearchNavigationParams) {
-  const request = useUiStore((state) => state.settingsSearchRequest);
-  const [focusRequest, setFocusRequest] = useState<SettingsControlFocusRequest | null>(() =>
-    request?.initial === true ? request : null,
-  );
+  const [focusRequest, setFocusRequest] = useState<SettingsControlFocusRequest | null>(() => {
+    const request = useUiStore.getState().settingsSearchRequest;
+    return request?.initial === true ? request : null;
+  });
   const handleRequest = useEffectEvent((next: SettingsControlFocusRequest) => {
     if (next.initial) return;
     const { setSettingsCategory, showToast } = useUiStore.getState();
@@ -40,10 +40,16 @@ export function useSettingsSearchNavigation({
   });
 
   useEffect(() => {
-    if (request === null) return;
-    useUiStore.setState((state) => (state.settingsSearchRequest === request ? { settingsSearchRequest: null } : state));
-    handleRequest(request);
-  }, [request]);
+    const request = useUiStore.getState().settingsSearchRequest;
+    if (request?.initial === true) useUiStore.setState({ settingsSearchRequest: null });
+
+    return useUiStore.subscribe((state) => {
+      const { settingsSearchRequest: next } = state;
+      if (!state.settingsOpen || state.commandPaletteOpen || next === null) return;
+      useUiStore.setState({ settingsSearchRequest: null });
+      handleRequest(next);
+    });
+  }, []);
 
   const onFocusResult = (request: SettingsControlFocusRequest, focused: boolean) => {
     setFocusRequest((current) => (current === request ? null : current));

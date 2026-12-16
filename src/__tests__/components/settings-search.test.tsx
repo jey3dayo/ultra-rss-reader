@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "@/components/reader/command-palette";
@@ -9,6 +10,21 @@ import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import i18n from "@/lib/i18n";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
+
+const settingsLoad = vi.hoisted(() => ({ pending: null as Promise<void> | null }));
+
+vi.mock("@/lib/i18n-resources", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/i18n-resources")>();
+  return {
+    ...real,
+    loadI18nResourceNamespace: async (...args: Parameters<typeof real.loadI18nResourceNamespace>) => {
+      if (args[1] === "settings" && settingsLoad.pending !== null) {
+        await settingsLoad.pending;
+      }
+      return real.loadI18nResourceNamespace(...args);
+    },
+  };
+});
 
 function SearchHarness() {
   const settingsOpen = useUiStore((state) => state.settingsOpen);
@@ -35,6 +51,7 @@ describe("Settings search from the command palette", () => {
   });
 
   afterEach(async () => {
+    settingsLoad.pending = null;
     useUiStore.setState(useUiStore.getInitialState());
     usePreferencesStore.setState(usePreferencesStore.getInitialState());
     await i18n.changeLanguage("en");
@@ -47,9 +64,19 @@ describe("Settings search from the command palette", () => {
     await i18n.changeLanguage(fixture.language);
     const user = userEvent.setup();
     const label = i18n.getFixedT(fixture.language, "settings")(fixture.key);
+    i18n.removeResourceBundle("en", "settings");
+    i18n.removeResourceBundle("ja", "settings");
+    const load = createDeferred<void>();
+    settingsLoad.pending = load.promise;
     render(<SearchHarness />, { wrapper: createWrapper() });
 
+    expect(screen.getByRole("option", { name: i18n.t("reader:shortcuts.open_settings") })).toBeInTheDocument();
     await user.type(screen.getByRole("combobox"), `>${fixture.query}`);
+    expect(screen.queryByRole("option", { name: label })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: fixture.key })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveFocus();
+
+    await act(async () => load.resolve());
     await user.click(await screen.findByRole("option", { name: label }));
 
     const settings = await screen.findByRole("dialog", { name: i18n.t("settings:preferences") });

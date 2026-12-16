@@ -7,7 +7,7 @@ type SearchableSettingEntry = {
   synonyms: readonly string[];
 };
 
-export const settingsSearchCatalog = {
+const settingsSearchCatalog = {
   language: {
     category: "general",
     labelKey: "general.language",
