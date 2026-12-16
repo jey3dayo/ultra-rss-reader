@@ -24,6 +24,7 @@ import {
   useSettingsDirtyStateRegistrySnapshot,
 } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { useSettingsModalViewProps } from "@/components/settings/hooks/use-settings-modal-view-props";
+import { useSettingsSearchNavigation } from "@/components/settings/hooks/use-settings-search-navigation";
 import { InfoSettings } from "@/components/settings/info-settings";
 import { MuteSettings } from "@/components/settings/mute-settings";
 import { PreferenceSaveFailureBanner } from "@/components/settings/preference-save-failure-banner";
@@ -298,6 +299,13 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     setPendingLeave(() => leave);
   };
 
+  const { focusRequest, onFocusResult } = useSettingsSearchNavigation({
+    t,
+    activeCategory: settingsCategory,
+    locked: pendingPreferenceSaves > 0 || Boolean(dirtyStateLockReason) || isSetupLocked || settingsLoading,
+    guardLeave,
+  });
+
   const handleLeaveSave = async () => {
     const leave = pendingLeave;
     if (leave === null) {
@@ -432,5 +440,12 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     setupLockReason: isSetupLocked ? t("account.setup_lock_reason") : dirtyStateLockReason,
   });
 
-  return <SettingsModalView {...viewProps} notifications={notifications} />;
+  return (
+    <SettingsModalView
+      {...viewProps}
+      notifications={notifications}
+      focusRequest={focusRequest}
+      onFocusResult={onFocusResult}
+    />
+  );
 }

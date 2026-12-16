@@ -13,6 +13,8 @@ import {
 } from "@/lib/command-palette/command-history-storage";
 import type { PaletteAction } from "../../command-palette.types";
 
+const deferredTranslationActionIds = APP_ACTION_REGISTRY.preferences.filter((id) => id.startsWith("set-theme-"));
+
 type UseCommandPaletteDataParams = {
   actions: PaletteAction[];
   preserveManualUpdateCheckHistory: boolean;
@@ -223,7 +225,10 @@ export function useCommandPaletteData({
     return projectRecentPaletteEntries({
       history: getHistory(),
       resourcesReady,
-      preserveActionIds: preserveManualUpdateCheckHistory ? APP_ACTION_REGISTRY.updates : [],
+      preserveActionIds: [
+        ...deferredTranslationActionIds,
+        ...(preserveManualUpdateCheckHistory ? APP_ACTION_REGISTRY.updates : []),
+      ],
       actions,
       feeds,
       folders,

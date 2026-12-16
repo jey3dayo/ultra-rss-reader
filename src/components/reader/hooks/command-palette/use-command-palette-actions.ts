@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import type { PlatformInfo } from "@/api/schemas";
+import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import { getShortcutDisplay } from "@/lib/keyboard/keyboard-shortcuts";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { buildSettingsSearchItems } from "@/lib/settings/settings-search-catalog";
 import { useUiStore } from "@/stores/ui-store";
 import type { PaletteAction } from "../../command-palette.types";
 
@@ -26,6 +28,7 @@ type UseCommandPaletteActionsParams = {
   manualUpdateCheckAvailable: boolean;
   shortcutPrefs: Record<string, string>;
   selectedAccountId: string | null;
+  includeSettingsSearch?: boolean;
 };
 
 type UseCommandPaletteActionsResult = PaletteAction[];
@@ -36,11 +39,13 @@ export function useCommandPaletteActions({
   manualUpdateCheckAvailable,
   shortcutPrefs,
   selectedAccountId,
+  includeSettingsSearch = false,
 }: UseCommandPaletteActionsParams): UseCommandPaletteActionsResult {
   const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const t = useStableOpenTranslation("reader", open);
   const tSidebar = useStableOpenTranslation("sidebar", open);
   const tSettings = useStableOpenTranslation("settings", open);
+  const settingsReady = useI18nResourceNamespace(open ? "settings" : null);
 
   return useMemo(() => {
     const actions: UseCommandPaletteActionsResult = [
@@ -81,59 +86,63 @@ export function useCommandPaletteActions({
         keywords: ["support", "help", "サポート", "ヘルプ"],
         icon: CircleHelpIcon,
       },
-      {
-        id: "set-theme-light",
-        label: t("command_palette.theme_action", {
-          theme: tSettings("appearance.light"),
-        }),
-        keywords: [
-          "theme",
-          "appearance",
-          "light",
-          "テーマ",
-          "外観",
-          "ライト",
-          tSettings("appearance.theme"),
-          tSettings("appearance.light"),
-        ],
-        icon: SunIcon,
-      },
-      {
-        id: "set-theme-dark",
-        label: t("command_palette.theme_action", {
-          theme: tSettings("appearance.dark"),
-        }),
-        keywords: [
-          "theme",
-          "appearance",
-          "dark",
-          "テーマ",
-          "外観",
-          "ダーク",
-          tSettings("appearance.theme"),
-          tSettings("appearance.dark"),
-        ],
-        icon: MoonIcon,
-      },
-      {
-        id: "set-theme-system",
-        label: t("command_palette.theme_action", {
-          theme: tSettings("appearance.automatic"),
-        }),
-        keywords: [
-          "theme",
-          "appearance",
-          "system",
-          "auto",
-          "テーマ",
-          "外観",
-          "システム",
-          "自動",
-          tSettings("appearance.theme"),
-          tSettings("appearance.automatic"),
-        ],
-        icon: MonitorIcon,
-      },
+      ...(settingsReady
+        ? ([
+            {
+              id: "set-theme-light",
+              label: t("command_palette.theme_action", {
+                theme: tSettings("appearance.light"),
+              }),
+              keywords: [
+                "theme",
+                "appearance",
+                "light",
+                "テーマ",
+                "外観",
+                "ライト",
+                tSettings("appearance.theme"),
+                tSettings("appearance.light"),
+              ],
+              icon: SunIcon,
+            },
+            {
+              id: "set-theme-dark",
+              label: t("command_palette.theme_action", {
+                theme: tSettings("appearance.dark"),
+              }),
+              keywords: [
+                "theme",
+                "appearance",
+                "dark",
+                "テーマ",
+                "外観",
+                "ダーク",
+                tSettings("appearance.theme"),
+                tSettings("appearance.dark"),
+              ],
+              icon: MoonIcon,
+            },
+            {
+              id: "set-theme-system",
+              label: t("command_palette.theme_action", {
+                theme: tSettings("appearance.automatic"),
+              }),
+              keywords: [
+                "theme",
+                "appearance",
+                "system",
+                "auto",
+                "テーマ",
+                "外観",
+                "システム",
+                "自動",
+                tSettings("appearance.theme"),
+                tSettings("appearance.automatic"),
+              ],
+              icon: MonitorIcon,
+            },
+          ] satisfies PaletteAction[])
+        : []),
       ...(selectedAccountId
         ? [
             {
@@ -238,12 +247,18 @@ export function useCommandPaletteActions({
       });
     }
 
+    if (includeSettingsSearch && settingsReady) {
+      actions.push(...buildSettingsSearchItems(tSettings).map((setting) => ({ ...setting, icon: SettingsIcon })));
+    }
+
     return actions;
   }, [
     bulkDisabled,
+    includeSettingsSearch,
     manualUpdateCheckAvailable,
     platformKind,
     selectedAccountId,
+    settingsReady,
     shortcutPrefs,
     t,
     tSettings,

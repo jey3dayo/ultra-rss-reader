@@ -6,6 +6,7 @@ import {
   isArticleDisplayPreset,
   resolveAppDefaultDisplayPreset,
 } from "@/lib/articles/article-display";
+import { getSettingControlCopy } from "@/lib/settings/settings-search-catalog";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import type { UiStoreState } from "@/stores/ui-store";
 import type { ReadingSettingsViewProps } from "../reading-settings-view";
@@ -94,10 +95,9 @@ export function buildReadingSettingsViewProps({
         heading: t("reading.article_list"),
         controls: [
           {
-            id: "reading-sort",
+            ...getSettingControlCopy("reading-sort", t),
             type: "select",
             name: "reading_sort",
-            label: t("reading.sort"),
             value: resolvePreferenceValue(prefs, "reading_sort"),
             options: [
               { value: "newest_first", label: t("reading.newest_first") },
@@ -106,10 +106,9 @@ export function buildReadingSettingsViewProps({
             onChange: (value) => setPref("reading_sort", value),
           },
           {
-            id: "group-by",
+            ...getSettingControlCopy("group-by", t),
             type: "select",
             name: "group_by",
-            label: t("reading.group_by"),
             value: resolvePreferenceValue(prefs, "group_by"),
             options: [
               { value: "date", label: t("reading.date") },
@@ -119,16 +118,14 @@ export function buildReadingSettingsViewProps({
             onChange: (value) => setPref("group_by", value),
           },
           {
-            id: "open-first-article-on-feed-selection",
+            ...getSettingControlCopy("open-first-article-on-feed-selection", t),
             type: "switch",
-            label: t("reading.open_first_article_on_feed_selection"),
             checked: resolvePreferenceValue(prefs, "open_first_article_on_feed_selection") === "true",
             onChange: (checked) => setPref("open_first_article_on_feed_selection", String(checked)),
           },
           {
-            id: "scroll-to-top-on-change",
+            ...getSettingControlCopy("scroll-to-top-on-change", t),
             type: "switch",
-            label: t("reading.scroll_to_top_on_feed_change"),
             checked: resolvePreferenceValue(prefs, "scroll_to_top_on_change") === "true",
             onChange: (checked) => setPref("scroll_to_top_on_change", String(checked)),
           },
@@ -139,10 +136,9 @@ export function buildReadingSettingsViewProps({
         heading: t("reading.read_state"),
         controls: [
           {
-            id: "after-reading",
+            ...getSettingControlCopy("after-reading", t),
             type: "select",
             name: "after_reading",
-            label: t("reading.after_reading"),
             value: resolvePreferenceValue(prefs, "after_reading"),
             options: [
               { value: "never", label: t("reading.do_nothing") },
@@ -154,9 +150,8 @@ export function buildReadingSettingsViewProps({
             onChange: (value) => setPref("after_reading", value),
           },
           {
-            id: "ask-before-mark-all",
+            ...getSettingControlCopy("ask-before-mark-all", t),
             type: "switch",
-            label: t("reading.ask_before_mark_all"),
             checked: resolvePreferenceValue(prefs, "ask_before_mark_all") === "true",
             onChange: (checked) => setPref("ask_before_mark_all", String(checked)),
           },
@@ -185,10 +180,9 @@ export function buildReadingSettingsViewProps({
         note: supportsBackgroundBrowserOpen ? t("reading.open_links_background_note") : undefined,
         controls: [
           {
-            id: "display-preset",
+            ...getSettingControlCopy("display-preset", t),
             type: "select",
             name: "display_preset",
-            label: t("reading.default_display_mode"),
             value: resolveAppDefaultDisplayPreset(prefs),
             ...displayModeOpenState,
             options: [
@@ -206,10 +200,9 @@ export function buildReadingSettingsViewProps({
             },
           },
           {
-            id: "open-links",
+            ...getSettingControlCopy("open-links", t),
             type: "select",
             name: "open_links",
-            label: t("reading.open_links"),
             value: openLinksPreference,
             options: [
               { value: "in_app", label: t("reading.in_app_browser") },
@@ -218,16 +211,14 @@ export function buildReadingSettingsViewProps({
             onChange: (value) => setPref("open_links", value),
           },
           {
-            id: "web-preview-keep-focus",
+            ...getSettingControlCopy("web-preview-keep-focus", t),
             type: "switch",
-            label: t("reading.web_preview_keep_focus"),
             checked: resolvePreferenceValue(prefs, "web_preview_keep_focus") === "true",
             onChange: (checked) => setPref("web_preview_keep_focus", String(checked)),
           },
           {
-            id: "window-always-on-top",
+            ...getSettingControlCopy("window-always-on-top", t),
             type: "switch",
-            label: t("reading.window_always_on_top"),
             checked: resolvePreferenceValue(prefs, "window_always_on_top") === "true",
             onChange: (checked) => setPref("window_always_on_top", String(checked)),
           },

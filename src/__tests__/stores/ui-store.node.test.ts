@@ -255,6 +255,7 @@ describe("useUiStore", () => {
       Pick<
         UiStoreState,
         | "openSettings"
+        | "openSettingsSearchTarget"
         | "closeSettings"
         | "setSettingsCategory"
         | "openSettingsAccount"

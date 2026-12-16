@@ -16,6 +16,8 @@
     "unsaved_changes": "未保存の変更があります",
     "discard": "破棄"
   },
+  "search_locked": "操作中のため設定を移動できません。操作が終わってからやり直してください。",
+  "search_target_unavailable": "該当の設定は現在利用できません。",
   "nav": {
     "general": "一般",
     "appearance": "外観",

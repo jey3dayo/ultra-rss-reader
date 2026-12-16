@@ -50,6 +50,7 @@ export function useCommandPaletteController(): CommandPaletteControllerResult {
     manualUpdateCheckAvailable,
     shortcutPrefs,
     selectedAccountId,
+    includeSettingsSearch: (prefix === null || prefix === ">") && query.trim().length > 0,
   });
   const closePalette = () => {
     closeCommandPalette();

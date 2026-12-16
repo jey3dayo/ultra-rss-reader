@@ -16,6 +16,8 @@
     "unsaved_changes": "You have unsaved changes",
     "discard": "Discard"
   },
+  "search_locked": "Wait for the current operation to finish before opening another setting.",
+  "search_target_unavailable": "That setting is not currently available.",
   "nav": {
     "general": "General",
     "appearance": "Appearance",

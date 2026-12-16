@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
+import type { SettingsSearchTarget } from "@/lib/settings/settings-search-catalog";
 import type { SettingsFirstRunIntent, UiState, UiStoreSettingsActions, UiStoreState } from "@/stores/ui-store.types";
 
 type UiStoreSet = StoreApi<UiStoreState>["setState"];
@@ -90,12 +91,24 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               ...getSettingsAccountsViewState(null, false),
             },
       ),
+    openSettingsSearchTarget: (target: SettingsSearchTarget) =>
+      set((state) =>
+        state.settingsOpen
+          ? { settingsSearchRequest: { ...target, initial: false } }
+          : {
+              settingsOpen: true,
+              settingsCategory: target.category,
+              settingsSearchRequest: { ...target, initial: true },
+              ...getSettingsAccountsViewState(null, false),
+            },
+      ),
     closeSettings: () =>
       set((state) =>
         isSettingsSetupLocked(state)
           ? state
           : {
               settingsOpen: false,
+              settingsSearchRequest: null,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,
               settingsFirstRunIntent: null,

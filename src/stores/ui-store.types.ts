@@ -16,6 +16,7 @@ import type { ReaderQuerySelection } from "@/lib/reader/reader-query";
 import type { SelectionHistory } from "@/lib/reader/selection-history";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
+import type { SettingsControlFocusRequest, SettingsSearchTarget } from "@/lib/settings/settings-search-catalog";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
 import type { ToastData } from "@/lib/ui/toast.types";
@@ -95,6 +96,7 @@ export type UiState = {
   isFeedsSectionOpen: boolean;
   isTagsSectionOpen: boolean;
   settingsOpen: boolean;
+  settingsSearchRequest: SettingsControlFocusRequest | null;
   settingsCategory: SettingsCategory;
   settingsAccountId: string | null;
   settingsAddAccount: boolean;
@@ -170,6 +172,7 @@ export type UiActions = {
   setIsFeedsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   openSettings: (tab?: SettingsCategory) => void;
+  openSettingsSearchTarget: (target: SettingsSearchTarget) => void;
   closeSettings: () => void;
   openAddFeedDialog: () => void;
   closeAddFeedDialog: () => void;
@@ -401,6 +404,7 @@ export type UiStoreReaderSelectionActions = Pick<
 export type UiStoreSettingsActions = Pick<
   UiStoreState,
   | "openSettings"
+  | "openSettingsSearchTarget"
   | "closeSettings"
   | "setSettingsCategory"
   | "openSettingsAccount"
