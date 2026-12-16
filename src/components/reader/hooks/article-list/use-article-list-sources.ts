@@ -108,7 +108,7 @@ export function useArticleListSources({
   const feedTags = useFeedTags(scope?.accountId ?? null);
   const { data: feeds, isLoading: isLoadingFeeds } = useFeeds(selectedAccountId);
   const { data: folders, isLoading: isLoadingFolders } = useFolders(selectedAccountId);
-  const { data: tags, isError: articleTagsUnavailable } = useTags();
+  const { data: tags, isError: articleTagsUnavailable, isPending: articleTagsPending } = useTags();
   const allFeedArticlesQuery = useArticles(sourcePlan.feedId, {
     mode: "all",
   });
@@ -401,6 +401,7 @@ export function useArticleListSources({
       articleTagsUnavailable,
       feedTags: feedTags.data,
       feedTagsUnavailable: feedTags.isError,
+      selectedTagMetadataPending: sourcePlan.sourceKind === "tag" ? articleTagsPending : !!scope && feedTags.isPending,
     },
     feeds: resolvedFeeds,
     articles: scopedArticles,

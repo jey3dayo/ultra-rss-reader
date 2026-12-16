@@ -53,7 +53,13 @@ function resolveBrowseTags(accountId: string, { t, source }: BrowseScopeInput): 
 export function buildArticleListBrowseScope(input: BrowseScopeInput): ArticleListBrowseScope | null {
   const { t, selectedAccountId, accountName, source } = input;
   const { query, effectiveViewMode } = source.sourcePlan;
-  if (!selectedAccountId || !accountName?.trim() || query === null) return null;
+  if (
+    !selectedAccountId ||
+    !accountName?.trim() ||
+    query === null ||
+    source.searchScopeMetadata.selectedTagMetadataPending
+  )
+    return null;
 
   const scope = resolveScopeName(selectedAccountId, input);
   const tags = resolveBrowseTags(selectedAccountId, input);

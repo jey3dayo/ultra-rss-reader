@@ -52,7 +52,14 @@ describe("first-run choices", () => {
     vi.spyOn(sources, "useArticleListSources").mockReturnValue({
       sourcePlan: resolveReaderSourcePlan({ type: "all" }, "all", selectedAccountId),
       feeds: [],
-      searchScopeMetadata: { folders: undefined, tags: undefined, feedTags: undefined, feedTagsUnavailable: false },
+      searchScopeMetadata: {
+        folders: undefined,
+        tags: undefined,
+        articleTagsUnavailable: false,
+        feedTags: undefined,
+        feedTagsUnavailable: false,
+        selectedTagMetadataPending: false,
+      },
       articles,
       isLoadingArticles: articleState === "loading",
       isArticlesError: articleState === "error",

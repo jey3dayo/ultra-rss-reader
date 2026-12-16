@@ -287,6 +287,7 @@ export type UseArticleListSourcesResult = {
     articleTagsUnavailable: boolean;
     feedTags: FeedTagDto[] | undefined;
     feedTagsUnavailable: boolean;
+    selectedTagMetadataPending: boolean;
   };
   feeds: FeedDto[] | undefined;
   articles: ArticleDto[] | undefined;
