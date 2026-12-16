@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { ReactNode } from "react";
 import type { SortSubscriptions } from "@/schemas/preference-values";
 import type { FeedTreeViewProps } from "./feed-tree.types";
 import type { SidebarAccountSectionProps } from "./sidebar-account-section";
@@ -46,6 +47,7 @@ export type SidebarSectionPropsResult = {
   accountSectionProps: SidebarAccountProps;
   smartViewsProps: SidebarSmartViewsProps;
   contentSectionsProps: SidebarContentProps;
+  feedTagShortcut: ReactNode;
   folderReorderKeyboard: SidebarFolderReorderKeyboardProps;
 };
 
@@ -201,6 +203,7 @@ export type SidebarContentSectionsPropsParams = {
 export type SidebarContextMenuRenderersResult = {
   renderFolderContextMenu?: FeedTreeViewProps["renderFolderContextMenu"];
   renderFeedContextMenu?: FeedTreeViewProps["renderFeedContextMenu"];
+  feedTagShortcut: ReactNode;
   renderTagContextMenu: SidebarTagContextMenuRenderer;
   renderTagSectionContextMenu: SidebarTagSectionContextMenuRenderer;
   renderSubscriptionsSectionContextMenu: SidebarSubscriptionsContextMenuRenderer;

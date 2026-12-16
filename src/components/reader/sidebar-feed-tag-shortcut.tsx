@@ -1,5 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { hashKey, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { SingleFeedTagEditor } from "@/components/subscriptions-index/single-feed-tag-editor";
 import { useFeedTags } from "@/hooks/use-feed-tags";
@@ -8,53 +8,81 @@ import {
   getReaderFocusBooleanSelector,
   SIDEBAR_FALLBACK_TARGET_ATTRIBUTE,
   SIDEBAR_ROW_LEAVING_ATTRIBUTE,
-  SIDEBAR_SELECTED_TARGET_ATTRIBUTE,
 } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 import type { UiStoreState } from "@/stores/ui-store.types";
 
-export type FeedTagShortcutTarget = { feed: FeedDto; trigger: HTMLElement };
+export type FeedTagShortcutTarget = { feed: FeedDto; trigger: HTMLElement; sidebar: HTMLElement | null };
 
-function returnFocus({ trigger }: FeedTagShortcutTarget) {
-  if (trigger.isConnected && !trigger.hasAttribute(SIDEBAR_ROW_LEAVING_ATTRIBUTE) && !trigger.matches(":disabled"))
+function returnFocus({ trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
+  if (
+    canReturnToTrigger &&
+    trigger.isConnected &&
+    !trigger.hasAttribute(SIDEBAR_ROW_LEAVING_ATTRIBUTE) &&
+    !trigger.matches(":disabled")
+  )
     return trigger;
-  const owner = trigger.ownerDocument;
-  return (
-    owner.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_SELECTED_TARGET_ATTRIBUTE)) ??
-    owner.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE))
-  );
+  return sidebar?.isConnected
+    ? sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE))
+    : null;
+}
+
+function isSidebarScopeActive(state: UiStoreState, accountId: string) {
+  return state.selectedAccountId === accountId && !state.subscriptionsWorkspace;
+}
+
+function containsFeed(feeds: FeedDto[], accountId: string, feedId: string) {
+  return feeds.some(({ id, account_id }) => id === feedId && account_id === accountId);
 }
 
 export function SidebarFeedTagShortcut({ target, close }: { target: FeedTagShortcutTarget; close: () => void }) {
   const { feed } = target;
-  const accountId = feed.account_id;
+  const { account_id: accountId, id: feedId } = feed;
   const queryClient = useQueryClient();
   const query = useFeedTags(accountId);
+  const scopeActive = useRef(true);
 
   useEffect(() => {
-    function closeOutsideScope(state: UiStoreState) {
-      if (state.selectedAccountId !== accountId || state.subscriptionsWorkspace) close();
+    const feedKey = queryKeys.feeds.byAccount(accountId);
+    const feedHash = hashKey(feedKey);
+    function invalidateScope() {
+      scopeActive.current = false;
+      close();
     }
-    const unsubscribe = useUiStore.subscribe(closeOutsideScope);
-    closeOutsideScope(useUiStore.getState());
-    return unsubscribe;
-  }, [accountId, close]);
+    function checkScope(state: UiStoreState) {
+      if (!isSidebarScopeActive(state, accountId)) invalidateScope();
+    }
+    function checkTarget() {
+      const feeds = queryClient.getQueryData<FeedDto[]>(feedKey);
+      if (feeds && !containsFeed(feeds, accountId, feedId)) invalidateScope();
+    }
+    const unsubscribeScope = useUiStore.subscribe(checkScope);
+    const unsubscribeFeeds = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.query.queryHash === feedHash) checkTarget();
+    });
+    checkScope(useUiStore.getState());
+    checkTarget();
+    return () => {
+      unsubscribeScope();
+      unsubscribeFeeds();
+    };
+  }, [accountId, close, feedId, queryClient]);
 
   return (
     <SingleFeedTagEditor
       feed={feed}
       query={query}
       isTargetActive={() => {
-        const current = useUiStore.getState();
         const feeds = queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount(accountId));
         return (
-          current.selectedAccountId === accountId &&
-          !current.subscriptionsWorkspace &&
-          !!feeds?.some(({ id, account_id }) => id === feed.id && account_id === accountId)
+          scopeActive.current &&
+          isSidebarScopeActive(useUiStore.getState(), accountId) &&
+          !!feeds &&
+          containsFeed(feeds, accountId, feedId)
         );
       }}
       close={close}
-      getReturnFocus={() => returnFocus(target)}
+      getReturnFocus={() => returnFocus(target, scopeActive.current)}
     />
   );
 }

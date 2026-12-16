@@ -241,7 +241,7 @@ export function useSidebarController(): SidebarControllerResult {
     setSelectedAccountPreference,
   });
 
-  const { headerProps, accountSectionProps, smartViewsProps, contentSectionsProps, folderReorderKeyboard } =
+  const { headerProps, accountSectionProps, smartViewsProps, contentSectionsProps, ...interaction } =
     useSidebarControllerSections({
       t,
       selectedAccountId,
@@ -318,6 +318,6 @@ export function useSidebarController(): SidebarControllerResult {
     accountSectionProps,
     smartViewsProps,
     contentSectionsProps,
-    folderReorderKeyboard,
+    ...interaction,
   };
 }

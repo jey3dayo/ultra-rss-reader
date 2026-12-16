@@ -1,11 +1,13 @@
-import { type RefObject, useCallback } from "react";
+import { type RefObject, useCallback, useState } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useSameSiteFeedIndex } from "@/hooks/use-same-site-feed-index";
 import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
+import { useUiStore } from "@/stores/ui-store";
 import { FeedContextMenuContent } from "../../feed-context-menu";
 import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "../../feed-tree.types";
 import { FolderContextMenuContent } from "../../folder-context-menu";
 import type { SidebarContextMenuRenderersResult } from "../../sidebar.types";
+import { type FeedTagShortcutTarget, SidebarFeedTagShortcut } from "../../sidebar-feed-tag-shortcut";
 import { SubscriptionsSectionContextMenu } from "../../subscriptions-section-context-menu";
 import { TagContextMenuContent } from "../../tag-context-menu";
 import { TagSectionContextMenu } from "../../tag-section-context-menu";
@@ -62,6 +64,15 @@ export function useSidebarContextMenuRenderers({
   folderOrderMode = "name",
   onResetFolderOrder,
 }: UseSidebarContextMenuRenderersParams): SidebarContextMenuRenderersResult {
+  const [tagTarget, setTagTarget] = useState<FeedTagShortcutTarget | null>(null);
+  const closeTagShortcut = useCallback(() => setTagTarget(null), []);
+  const openTagShortcut = useCallback((feed: FeedDto, trigger: HTMLElement | null) => {
+    const { selectedAccountId, subscriptionsWorkspace } = useUiStore.getState();
+    if (!trigger?.isConnected || selectedAccountId !== feed.account_id || subscriptionsWorkspace) return;
+    const sidebar = trigger.closest<HTMLElement>('[data-sidebar-pane="true"]');
+    setTagTarget((current) => current ?? { feed, trigger, sidebar });
+  }, []);
+
   const renderFolderContextMenu = useCallback(
     (folder: FeedTreeFolderViewModel) => {
       return (
@@ -79,15 +90,18 @@ export function useSidebarContextMenuRenderers({
 
   const sameSiteFeedIndex = useSameSiteFeedIndex(feeds);
   const renderFeedContextMenu = useCallback(
-    (feed: FeedTreeFeedViewModel, trigger: RefObject<HTMLElement | null>) => (
-      <FeedContextMenuContent
-        feed={toFeedContextMenuFeed(feed)}
-        tagShortcutTrigger={trigger}
-        allFeeds={feeds}
-        sameSiteFeedIndex={sameSiteFeedIndex}
-      />
-    ),
-    [feeds, sameSiteFeedIndex],
+    (feed: FeedTreeFeedViewModel, trigger: RefObject<HTMLElement | null>) => {
+      const target = toFeedContextMenuFeed(feed);
+      return (
+        <FeedContextMenuContent
+          feed={target}
+          onEditTags={() => openTagShortcut(target, trigger.current)}
+          allFeeds={feeds}
+          sameSiteFeedIndex={sameSiteFeedIndex}
+        />
+      );
+    },
+    [feeds, openTagShortcut, sameSiteFeedIndex],
   );
 
   const renderTagContextMenu = useCallback(
@@ -114,6 +128,7 @@ export function useSidebarContextMenuRenderers({
   return {
     renderFolderContextMenu,
     renderFeedContextMenu,
+    feedTagShortcut: tagTarget ? <SidebarFeedTagShortcut target={tagTarget} close={closeTagShortcut} /> : null,
     renderTagContextMenu,
     renderTagSectionContextMenu,
     renderSubscriptionsSectionContextMenu,

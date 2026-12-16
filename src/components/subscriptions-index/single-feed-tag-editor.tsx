@@ -152,6 +152,7 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
   const { t: tc } = useTranslation("common");
   const { t: tr } = useTranslation("reader");
   const tagsLocaleReady = useI18nResourceNamespace("subscriptions");
+  const [openedBeforeTagsLocale] = useState(!tagsLocaleReady);
   const busy = useRef(false);
   return (
     <Dialog
@@ -166,7 +167,13 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
         className="flex max-h-[90dvh] flex-col sm:max-w-lg"
       >
         {tagsLocaleReady ? (
-          <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={tc("close")} />
+          <SingleFeedTagPanel
+            {...props}
+            busy={busy}
+            close={close}
+            closeLabel={tc("close")}
+            focusHeading={openedBeforeTagsLocale}
+          />
         ) : (
           <>
             <DialogHeader>
