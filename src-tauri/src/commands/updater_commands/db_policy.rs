@@ -7,8 +7,8 @@ use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::Update;
 
+use super::super::dto::AppError;
 use super::super::{try_lock_db, AppState};
-use super::dto::AppError;
 use super::policy::parse_semantic_version_parts;
 use crate::infra::db::migration::read_schema_version;
 
@@ -71,7 +71,9 @@ fn is_hash(value: &str) -> bool {
 
 fn installer_names(version: &str, platform: &str) -> Option<Vec<String>> {
     match platform {
-        "darwin-aarch64" => Some(vec![format!("Ultra.RSS.Reader_{version}_aarch64.app.tar.gz")]),
+        "darwin-aarch64" => Some(vec![format!(
+            "Ultra.RSS.Reader_{version}_aarch64.app.tar.gz"
+        )]),
         "windows-x86_64" => Some(vec![
             format!("Ultra.RSS.Reader_{version}_x64_en-US.msi"),
             format!("Ultra.RSS.Reader_{version}_x64-setup.exe"),
@@ -85,7 +87,9 @@ fn valid_installer_url(url: &Url, version: &str, name: &str) -> bool {
         return true;
     }
     url.as_str()
-        .strip_prefix(&format!("https://api.github.com/repos/{REPOSITORY}/releases/assets/"))
+        .strip_prefix(&format!(
+            "https://api.github.com/repos/{REPOSITORY}/releases/assets/"
+        ))
         .is_some_and(|id| !id.is_empty() && id.bytes().all(|char| char.is_ascii_digit()))
 }
 
@@ -103,11 +107,14 @@ fn match_policy(
         || policy.platform != platform
         || policy.db_schema <= 0
         || policy.artifacts.len() != names.len()
-        || !names.iter().zip(&policy.artifacts).all(|(expected, artifact)| {
-            expected == &artifact.name
-                && is_hash(&artifact.sha256)
-                && is_hash(&artifact.signature_sha256)
-        })
+        || !names
+            .iter()
+            .zip(&policy.artifacts)
+            .all(|(expected, artifact)| {
+                expected == &artifact.name
+                    && is_hash(&artifact.sha256)
+                    && is_hash(&artifact.signature_sha256)
+            })
     {
         return Err(unavailable());
     }

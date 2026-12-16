@@ -28,10 +28,14 @@ fn migration_install_requires_consent_for_actual_schema_and_exact_package() {
     let verified = match_policy(&bytes, VERSION, "windows-x86_64", SIGNATURE, &url).unwrap();
     assert!(verified.requires_confirmation(INSTALLED).unwrap());
     assert!(verified.authorize_install(INSTALLED, None).is_err());
-    assert!(verified.authorize_install(INSTALLED - 1, Some(INSTALLED)).is_err());
+    assert!(verified
+        .authorize_install(INSTALLED - 1, Some(INSTALLED))
+        .is_err());
     assert!(verified.verify_artifact(b"wrong package".to_vec()).is_err());
     assert!(verified.verify_artifact(ARTIFACT.to_vec()).is_ok());
-    assert!(verified.authorize_install(INSTALLED, Some(INSTALLED)).is_ok());
+    assert!(verified
+        .authorize_install(INSTALLED, Some(INSTALLED))
+        .is_ok());
 }
 
 #[test]
@@ -40,7 +44,9 @@ fn same_schema_does_not_require_consent_and_older_schema_cannot_install() {
     let verified = match_policy(&bytes, VERSION, "windows-x86_64", SIGNATURE, &url).unwrap();
     assert!(!verified.requires_confirmation(INSTALLED).unwrap());
     assert!(verified.authorize_install(INSTALLED, None).is_ok());
-    assert!(verified.authorize_install(INSTALLED + 1, Some(INSTALLED + 1)).is_err());
+    assert!(verified
+        .authorize_install(INSTALLED + 1, Some(INSTALLED + 1))
+        .is_err());
 }
 
 #[test]
@@ -72,5 +78,7 @@ fn macos_policy_matches_only_its_signed_archive() {
     let url = Url::parse(&tag_asset(VERSION, name)).unwrap();
     let verified = match_policy(&bytes, VERSION, platform, "archive signature", &url).unwrap();
     assert!(verified.authorize_install(INSTALLED, None).is_err());
-    assert!(verified.authorize_install(INSTALLED, Some(INSTALLED)).is_ok());
+    assert!(verified
+        .authorize_install(INSTALLED, Some(INSTALLED))
+        .is_ok());
 }

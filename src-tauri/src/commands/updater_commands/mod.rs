@@ -12,14 +12,14 @@ mod state;
 
 pub use policy::UpdateInfo;
 pub(crate) use policy::{
-    emit_update_event_log_only, is_updater_manual_check_configured, pending_update_metadata_matches,
-    update_policy_error, updater_endpoint_error_message, updater_initialization_error_message,
-    DownloadProgress, UpdateReady,
+    emit_update_event_log_only, is_updater_manual_check_configured,
+    pending_update_metadata_matches, update_policy_error, updater_endpoint_error_message,
+    updater_initialization_error_message, DownloadProgress, UpdateReady,
 };
+use policy::{make_pending_update_handle, make_update_info};
 #[cfg(not(test))]
 pub(crate) use state::is_update_download_in_flight;
 pub(crate) use state::next_download_session_id;
-use policy::{make_pending_update_handle, make_update_info};
 pub use state::PendingUpdate;
 
 #[cfg(any(target_os = "macos", test))]
@@ -134,7 +134,12 @@ pub async fn check_for_update(app: AppHandle) -> Result<Option<UpdateInfo>, AppE
         candidate_id,
         requires_confirmation && handle.consent_schema.is_none(),
     );
-    if !pending.0.lock().await.restore_if_unchanged(generation, handle) {
+    if !pending
+        .0
+        .lock()
+        .await
+        .restore_if_unchanged(generation, handle)
+    {
         return Err(db_policy::unavailable());
     }
     Ok(Some(info))
