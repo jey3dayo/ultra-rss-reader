@@ -2,8 +2,8 @@ use super::*;
 use crate::domain::feed_tag::transfer::plan::Disposition;
 use crate::domain::feed_tag::transfer::{TagAssignment, TagDefinition, TagFile};
 use crate::domain::feed_tag::FeedTagChange;
-use crate::infra::db::sqlite_feed_tag::transfer::{apply_additions, import, snapshot};
 use crate::infra::db::migration::run_migrations;
+use crate::infra::db::sqlite_feed_tag::transfer::{apply_additions, import, snapshot};
 use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};
 
 const TAG: &str = "01234567-89ab-4cde-a001-0123456789ab";
@@ -277,14 +277,21 @@ fn private_tag_changes_from_ui_and_transfer_wait_for_explicit_name_and_link_sele
     let id = repo.create("Local").unwrap().id;
     resume_with(&conn, &[]);
 
-    repo.change_links(FeedTagChange::Add, std::slice::from_ref(&id), &["local".into()])
-        .unwrap();
+    repo.change_links(
+        FeedTagChange::Add,
+        std::slice::from_ref(&id),
+        &["local".into()],
+    )
+    .unwrap();
     let tx = conn.unchecked_transaction().unwrap();
     let added = apply_additions(
         &tx,
         "a",
         &[],
-        &[TagAssignment { tag_id: id.clone(), feed_id: "extra".into() }],
+        &[TagAssignment {
+            tag_id: id.clone(),
+            feed_id: "extra".into(),
+        }],
     )
     .unwrap();
     assert_eq!(added.links.len(), 1);
@@ -298,7 +305,10 @@ fn private_tag_changes_from_ui_and_transfer_wait_for_explicit_name_and_link_sele
     set_paused(&conn);
     let reviewed = review_ids(&conn);
     let choices = paused_changes(&conn, "a").unwrap();
-    let one_link = choices.iter().find(|choice| choice.action == "add").unwrap();
+    let one_link = choices
+        .iter()
+        .find(|choice| choice.action == "add")
+        .unwrap();
     let definition = one_link.requires.clone().unwrap();
     let tx = conn.unchecked_transaction().unwrap();
     assert!(resume(&tx, "a", &reviewed, std::slice::from_ref(&one_link.id)).is_err());
@@ -311,7 +321,12 @@ fn private_tag_changes_from_ui_and_transfer_wait_for_explicit_name_and_link_sele
         .collect();
     assert_eq!(sent.len(), 2);
     assert!(sent.contains(&name(&id, "Local rename")));
-    assert_eq!(sent.iter().filter(|edit| matches!(edit, Change::Link { .. })).count(), 1);
+    assert_eq!(
+        sent.iter()
+            .filter(|edit| matches!(edit, Change::Link { .. }))
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -323,7 +338,15 @@ fn reimporting_pre_merge_or_pre_delete_json_cannot_revive_retired_ids() {
     receive(
         &conn,
         &ch,
-        &[remote(&ch, 1, vec![name(TAG, "Canonical"), name(OTHER, "Old"), name(DELETED, "Deleted")])],
+        &[remote(
+            &ch,
+            1,
+            vec![
+                name(TAG, "Canonical"),
+                name(OTHER, "Old"),
+                name(DELETED, "Deleted"),
+            ],
+        )],
     );
     let (old_json, _) = snapshot(&conn, "a").unwrap().export().unwrap();
     let file = TagFile::parse(&old_json).unwrap();
@@ -331,19 +354,53 @@ fn reimporting_pre_merge_or_pre_delete_json_cannot_revive_retired_ids() {
     receive(
         &conn,
         &ch,
-        &[remote(&ch, 2, vec![
-            Change::Merge { keep: TAG.into(), other: OTHER.into() },
-            Change::Delete { tag: DELETED.into() },
-        ])],
+        &[remote(
+            &ch,
+            2,
+            vec![
+                Change::Merge {
+                    keep: TAG.into(),
+                    other: OTHER.into(),
+                },
+                Change::Delete {
+                    tag: DELETED.into(),
+                },
+            ],
+        )],
     );
     let (preview, added) = snapshot(&conn, "a").unwrap().plan("a", &file).unwrap();
-    assert_eq!(preview.rows.iter().filter(|row| row.status == Disposition::Conflict).count(), 2);
+    assert_eq!(
+        preview
+            .rows
+            .iter()
+            .filter(|row| row.status == Disposition::Conflict)
+            .count(),
+        2
+    );
     assert_eq!(added, Additions::default());
     assert!(!import(&conn, "a", &file, &before.revision).unwrap());
     assert!(import(&conn, "a", &file, &preview.revision).unwrap());
     let tx = conn.unchecked_transaction().unwrap();
-    assert!(apply_additions(&tx, "a", &[TagDefinition { id: OTHER.into(), name: "Old".into() }], &[]).is_err());
-    assert!(apply_additions(&tx, "a", &[TagDefinition { id: DELETED.into(), name: "Deleted".into() }], &[]).is_err());
+    assert!(apply_additions(
+        &tx,
+        "a",
+        &[TagDefinition {
+            id: OTHER.into(),
+            name: "Old".into()
+        }],
+        &[]
+    )
+    .is_err());
+    assert!(apply_additions(
+        &tx,
+        "a",
+        &[TagDefinition {
+            id: DELETED.into(),
+            name: "Deleted".into()
+        }],
+        &[]
+    )
+    .is_err());
     tx.commit().unwrap();
     receive(&conn, &ch, &[]);
     let tags = repo.list().unwrap();

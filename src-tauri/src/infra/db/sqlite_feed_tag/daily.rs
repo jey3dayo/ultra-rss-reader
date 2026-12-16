@@ -180,7 +180,10 @@ pub(crate) fn record(
         let mut published: BTreeSet<_> = shared.names.keys().cloned().collect();
         for change in &changes {
             if let Change::Name { tag, .. } = change {
-                if !local.names.contains_key(tag) && !local.removed.contains(tag) && !local.aliases.contains_key(tag) {
+                if !local.names.contains_key(tag)
+                    && !local.removed.contains(tag)
+                    && !local.aliases.contains_key(tag)
+                {
                     published.insert(tag.clone());
                 }
             }
@@ -350,5 +353,9 @@ pub(crate) fn shared_projection(conn: &Connection, account: &str) -> DomainResul
 
 pub(crate) fn retired_ids(conn: &Connection, account: &str) -> DomainResult<BTreeSet<String>> {
     let view = projection(conn, account)?;
-    Ok(view.removed.into_iter().chain(view.aliases.into_keys()).collect())
+    Ok(view
+        .removed
+        .into_iter()
+        .chain(view.aliases.into_keys())
+        .collect())
 }
