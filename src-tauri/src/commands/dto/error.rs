@@ -111,6 +111,26 @@ mod tests {
     }
 
     #[test]
+    fn credential_store_diagnostic_kind_uses_the_structured_error() {
+        use crate::domain::error::{CredentialFailure, CredentialFailureCause, CredentialTarget};
+
+        for message in [
+            "資格情報にアクセスできません",
+            "Auth error: credential unavailable",
+        ] {
+            let error = AppError::CredentialStore {
+                message: message.to_string(),
+                credential_failure: CredentialFailure::new(
+                    CredentialTarget::Password,
+                    CredentialFailureCause::NotAllowed,
+                ),
+            };
+
+            assert_eq!(error.diagnostic_kind(), "keychain");
+        }
+    }
+
+    #[test]
     fn diagnostic_kind_is_a_static_label_without_message_text() {
         const SENTINEL: &str = "https://secret-sentinel.invalid/acct-42";
         let errors = [
