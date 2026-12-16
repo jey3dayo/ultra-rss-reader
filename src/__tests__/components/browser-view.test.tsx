@@ -1348,7 +1348,7 @@ describe("BrowserView", () => {
     expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
   });
 
-  it("shows a failure when recreating the navigated page and keeps the original page as the escape", async () => {
+  it.each(["success", "failure"] as const)("handles %s while recreating the navigated page", async (outcome) => {
     const original = "https://example.com/article";
     const navigated = "https://example.org/navigated";
     mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
@@ -1364,7 +1364,10 @@ describe("BrowserView", () => {
       commands.push({ cmd, args });
       if (cmd === "create_or_update_browser_webview") {
         if (args.url === navigated) {
-          throw { type: "UserVisible", message: "Unable to recreate the navigated page" };
+          if (outcome === "failure") {
+            throw { type: "UserVisible", message: "Unable to recreate the navigated page" };
+          }
+          return { ...readyState, url: navigated, can_go_back: true, load_generation: 2 };
         }
         return readyState;
       }
@@ -1386,6 +1389,14 @@ describe("BrowserView", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Reload page" }));
+
+    if (outcome === "success") {
+      await waitFor(() => expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true));
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+      expect(useUiStore.getState().browserUrl).toBe(original);
+      return;
+    }
 
     const issue = within(await screen.findByTestId("browser-surface-state"));
     expect(issue.getByRole("button", { name: "Retry Web Preview" })).toBeEnabled();
@@ -1461,9 +1472,14 @@ describe("BrowserView", () => {
       expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true);
 
       await act(async () => {
-        oldRecovery.reject({ type: "UserVisible", message: "Old recovery failure" });
+        if (previousPage === "redirected") {
+          oldRecovery.resolve({ ...ready, url: navigated, can_go_back: false, load_generation: 4 });
+        } else {
+          oldRecovery.reject({ type: "UserVisible", message: "Old recovery failure" });
+        }
       });
       expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+      expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true);
       expect(useUiStore.getState().browserArticleId).toBe("article-b");
       expect(createdUrls).toEqual([original, navigated, currentUrl]);
     },

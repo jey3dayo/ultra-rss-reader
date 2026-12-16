@@ -1,5 +1,5 @@
 import {
-  getActiveBrowserPreviewRequest,
+  isActiveBrowserPreviewRequest,
   useBrowserUrlEffect,
 } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import {
@@ -26,13 +26,13 @@ export function useBrowserWebviewLoadTimeout({
   // requested-URL timeout window and stale-loading guard.
   useBrowserUrlEffect(
     browserUrl,
-    ({ isCurrent }) => {
+    ({ browserUrl: activeBrowserUrl }) => {
       if (!isLoading) {
         return undefined;
       }
 
       const timeoutId = scheduleBrowserWebviewLoadTimeout(() => {
-        if (!isCurrent() || getActiveBrowserPreviewRequest()?.id !== browserRequestId || !isStillLoading()) {
+        if (!isActiveBrowserPreviewRequest({ url: activeBrowserUrl, id: browserRequestId }) || !isStillLoading()) {
           return;
         }
 

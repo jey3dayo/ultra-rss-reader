@@ -26,9 +26,13 @@ export function getActiveBrowserPreviewRequest(): BrowserPreviewRequest | null {
   return state.browserUrl && !state.browserCloseInFlight ? { url: state.browserUrl, id: state.browserRequestId } : null;
 }
 
-export function isActiveBrowserPreviewRequest(request: BrowserPreviewRequest): boolean {
+export function getMatchingBrowserPreviewRequest(url: string | null, id: number): BrowserPreviewRequest | null {
   const current = getActiveBrowserPreviewRequest();
-  return current?.id === request.id && current.url === request.url;
+  return current?.id === id && current.url === url ? current : null;
+}
+
+export function isActiveBrowserPreviewRequest(request: BrowserPreviewRequest): boolean {
+  return getMatchingBrowserPreviewRequest(request.url, request.id) !== null;
 }
 
 function isCurrentBrowserUrl(browserUrl: string) {

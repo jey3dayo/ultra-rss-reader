@@ -19,7 +19,7 @@ import type { BrowserViewController } from "../../browser-view.types";
 import { setBrowserStateWithRef } from "../../browser-webview-state";
 import {
   type BrowserPreviewRequest,
-  getActiveBrowserPreviewRequest,
+  getMatchingBrowserPreviewRequest,
   isActiveBrowserPreviewRequest,
 } from "./use-browser-url-effect";
 import type { SyncBrowserWebview } from "./use-browser-webview-sync";
@@ -67,10 +67,10 @@ export function useBrowserViewActions({
     [],
   );
 
-  const getCurrentActionRequest = useCallback(() => {
-    const request = getActiveBrowserPreviewRequest();
-    return request?.url === browserUrl && request.id === browserRequestId ? request : null;
-  }, [browserRequestId, browserUrl]);
+  const getCurrentActionRequest = useCallback(
+    () => getMatchingBrowserPreviewRequest(browserUrl, browserRequestId),
+    [browserRequestId, browserUrl],
+  );
 
   const applyBrowserState = useCallback(
     (nextState: BrowserWebviewState) => {

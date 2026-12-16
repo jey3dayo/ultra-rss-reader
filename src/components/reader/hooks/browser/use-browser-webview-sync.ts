@@ -204,14 +204,13 @@ export function useBrowserWebviewSync({
         return;
       }
 
-      if (request.url !== requestedUrl) {
-        pendingBoundsRef.current = null;
+      const state = Result.unwrap(result);
+      const previousState = browserStateRef.current;
+      if (request.url !== requestedUrl && (previousState?.url !== requestedUrl || state.url !== requestedUrl)) {
         return;
       }
 
       webviewCreatedRef.current = true;
-      const state = Result.unwrap(result);
-      const previousState = browserStateRef.current;
       if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
         setBrowserStateWithRef(browserStateRef, setBrowserState, state);
       }

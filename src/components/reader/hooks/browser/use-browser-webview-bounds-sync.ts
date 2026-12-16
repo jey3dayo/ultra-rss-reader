@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { AppError } from "@/api/tauri-commands";
 import {
-  getActiveBrowserPreviewRequest,
+  getMatchingBrowserPreviewRequest,
   useBrowserUrlLayoutEffect,
 } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import type { SyncBrowserWebview } from "@/components/reader/hooks/browser/use-browser-webview-sync";
@@ -74,10 +74,7 @@ export function useBrowserWebviewBoundsSync({
         return undefined;
       }
 
-      const getCurrentRequest = () => {
-        const request = getActiveBrowserPreviewRequest();
-        return request?.url === activeBrowserUrl && request.id === browserRequestId ? request : null;
-      };
+      const getCurrentRequest = () => getMatchingBrowserPreviewRequest(activeBrowserUrl, browserRequestId);
       let cancelled = false;
       let latestResizeRequestId = 0;
 
