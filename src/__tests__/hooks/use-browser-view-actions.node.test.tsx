@@ -447,12 +447,6 @@ describe("useBrowserViewActions", () => {
     {
       handler: "handleReload",
       command: reloadBrowserWebviewMock,
-      transition: "selection before opening the next preview",
-      missing: true,
-    },
-    {
-      handler: "handleReload",
-      command: reloadBrowserWebviewMock,
       transition: "same URL in another article",
       missing: true,
     },
@@ -505,9 +499,6 @@ describe("useBrowserViewActions", () => {
           store.closeBrowser();
           store.openBrowser(original);
           break;
-        case "selection before opening the next preview":
-          store.selectArticle("article-b");
-          break;
         case "same URL in another article":
           store.selectArticle("article-b");
           store.openBrowser(original);
@@ -531,6 +522,68 @@ describe("useBrowserViewActions", () => {
     expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { handler: "handleGoBack", command: goBackBrowserWebviewMock, outcome: "success" },
+    { handler: "handleGoForward", command: goForwardBrowserWebviewMock, outcome: "failure" },
+    { handler: "handleReload", command: reloadBrowserWebviewMock, outcome: "missing" },
+  ] as const)(
+    "handles $outcome from $handler when only the selected article changes",
+    async ({ handler, command, outcome }) => {
+      const original = "https://example.com/article";
+      const initialState = createBrowserState({ can_go_forward: true });
+      const navigated = createBrowserState({ url: "https://example.com/after-back" });
+      const pending = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      command.mockReturnValueOnce(pending.promise);
+      const showToast = vi.fn();
+      const syncBrowserWebview = vi.fn(async () => {});
+      const store = useUiStore.getState();
+      store.selectArticle("article-a");
+      store.openBrowser(original);
+      const preview = { url: original, id: useUiStore.getState().browserRequestId };
+      const { result } = renderHook(() => {
+        const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(initialState);
+        const actions = useBrowserViewActions({
+          browserUrl: original,
+          browserStateRef: useRef(browserState),
+          setBrowserState,
+          resetBrowserWebviewSyncState: vi.fn(),
+          clearSurfaceIssue: vi.fn(),
+          showToast,
+          syncBrowserWebview,
+          initialBrowserState: createInitialBrowserState,
+          fallbackInFlightRef: useRef(false),
+        });
+        return { ...actions, browserState };
+      });
+      const error = { type: "UserVisible" as const, message: "Navigation failed" };
+
+      await act(async () => {
+        const navigation = result.current[handler]();
+        expect(command).toHaveBeenCalledOnce();
+        store.selectArticle("article-b");
+        pending.resolve(
+          outcome === "success"
+            ? Result.succeed(navigated)
+            : Result.fail(outcome === "missing" ? { ...error, kind: "browser_webview_not_open" } : error),
+        );
+        await navigation;
+      });
+
+      expect(useUiStore.getState()).toMatchObject({
+        browserRequestId: preview.id,
+        browserUrl: original,
+        selectedArticleId: "article-b",
+      });
+      if (outcome === "success") {
+        expect(result.current.browserState).toEqual(navigated);
+      } else if (outcome === "failure") {
+        expect(showToast).toHaveBeenCalledExactlyOnceWith({ message: error.message, severity: "error" });
+      } else {
+        expect(syncBrowserWebview).toHaveBeenCalledExactlyOnceWith(original, "create", preview);
+      }
+    },
+  );
 
   it("keeps reload and open-external availability gated by the overlay browser URL", async () => {
     const showToast = vi.fn();

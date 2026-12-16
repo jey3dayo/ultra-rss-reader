@@ -339,6 +339,11 @@ describe("useBrowserWebviewSync", () => {
     });
 
     expect(showSurfaceFailure).toHaveBeenCalledWith(error);
+    await act(async () => {
+      await result.current.syncBrowserWebview(browserUrl, "resize");
+    });
+
+    expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
     expect(setBrowserWebviewBoundsMock).not.toHaveBeenCalled();
   });
 
@@ -493,7 +498,7 @@ describe("useBrowserWebviewSync", () => {
     });
   });
 
-  it("queues ResizeObserver bounds while create is in flight and flushes only the latest bounds after create succeeds", async () => {
+  it("starts one webview when the initially empty host gains bounds and then applies the latest resize", async () => {
     let resizeObserverCallback: ResizeObserverCallback | null = null;
     class TestResizeObserver {
       observe = vi.fn();
@@ -507,7 +512,8 @@ describe("useBrowserWebviewSync", () => {
 
     const createDeferredResult = createDeferred<ReturnType<typeof Result.succeed<BrowserWebviewState>>>();
     createOrUpdateBrowserWebviewMock.mockReturnValue(createDeferredResult.promise);
-    const { element, getBoundingClientRect } = createHostElement();
+    const { element, getBoundingClientRect } = createHostElement(createDomRect({ x: 12, y: 34, width: 0, height: 0 }));
+    const waitForBrowserWebviewListeners = vi.fn(async () => {});
 
     renderHook(() => {
       const hostRef = useRef<HTMLDivElement | null>(element);
@@ -528,7 +534,7 @@ describe("useBrowserWebviewSync", () => {
       useBrowserWebviewBoundsSync({
         browserUrl,
         hostRef,
-        waitForBrowserWebviewListeners: async () => {},
+        waitForBrowserWebviewListeners,
         syncBrowserWebview: webviewSync.syncBrowserWebview,
         showSurfaceFailure: vi.fn(),
       });
@@ -537,12 +543,21 @@ describe("useBrowserWebviewSync", () => {
     });
 
     await vi.waitFor(() => {
-      expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
+      expect(getBoundingClientRect).toHaveBeenCalled();
     });
+    expect(createOrUpdateBrowserWebviewMock).not.toHaveBeenCalled();
 
     getBoundingClientRect.mockReturnValue(createDomRect({ x: 20, y: 40, width: 640, height: 420 }));
     await act(async () => {
       resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+
+    expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledExactlyOnceWith(browserUrl, {
+      x: 20,
+      y: 40,
+      width: 640,
+      height: 420,
+      unit: "physical",
     });
 
     getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 50, width: 700, height: 460 }));
@@ -557,6 +572,7 @@ describe("useBrowserWebviewSync", () => {
       await createDeferredResult.promise;
     });
 
+    expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
     expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(1);
     expect(setBrowserWebviewBoundsMock).toHaveBeenCalledWith({
       x: 30,
@@ -673,7 +689,7 @@ describe("useBrowserWebviewSync", () => {
       expect(syncBrowserWebview).toHaveBeenCalledTimes(2);
     });
     expect(syncBrowserWebview.mock.calls).toEqual([
-      [browserUrl, "create", expect.objectContaining({ url: browserUrl })],
+      [browserUrl, "create-if-not-started", expect.objectContaining({ url: browserUrl })],
       [browserUrl, "resize", expect.objectContaining({ url: browserUrl })],
     ]);
     expect(showSurfaceFailure).not.toHaveBeenCalled();

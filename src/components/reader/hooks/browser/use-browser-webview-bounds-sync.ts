@@ -1,4 +1,4 @@
-import { type RefObject, useRef } from "react";
+import type { RefObject } from "react";
 import type { AppError } from "@/api/tauri-commands";
 import {
   getActiveBrowserPreviewRequest,
@@ -64,7 +64,6 @@ export function useBrowserWebviewBoundsSync({
   showSurfaceFailure,
 }: UseBrowserWebviewBoundsSyncParams) {
   const browserRequestId = useUiStore((state) => state.browserRequestId);
-  const startedRequestRef = useRef<number | null>(null);
 
   // Keep this separate from the similar lifecycle hooks: it owns layout reads,
   // ResizeObserver cleanup, and native webview create/resize sync ordering.
@@ -82,7 +81,7 @@ export function useBrowserWebviewBoundsSync({
       let cancelled = false;
       let latestResizeRequestId = 0;
 
-      const syncBounds = (mode: "create" | "resize") => {
+      const syncBounds = (mode: "create-if-not-started" | "resize") => {
         const resizeRequestId = mode === "resize" ? latestResizeRequestId + 1 : null;
         if (resizeRequestId !== null) {
           latestResizeRequestId = resizeRequestId;
@@ -96,12 +95,6 @@ export function useBrowserWebviewBoundsSync({
           const request = getCurrentRequest();
           if (cancelled || !request) {
             return;
-          }
-          if (mode === "create") {
-            if (startedRequestRef.current === request.id) {
-              return;
-            }
-            startedRequestRef.current = request.id;
           }
 
           await syncBrowserWebview(activeBrowserUrl, mode, request);
@@ -119,7 +112,7 @@ export function useBrowserWebviewBoundsSync({
         });
       };
 
-      syncBounds("create");
+      syncBounds("create-if-not-started");
 
       const observer =
         typeof ResizeObserver === "undefined"

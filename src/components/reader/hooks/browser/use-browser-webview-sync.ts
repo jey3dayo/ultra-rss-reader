@@ -34,7 +34,7 @@ type UseBrowserWebviewSyncParams = {
 
 export type SyncBrowserWebview = (
   requestedUrl: string,
-  mode: "create" | "resize",
+  mode: "create" | "create-if-not-started" | "resize",
   request: BrowserPreviewRequest,
 ) => Promise<void>;
 
@@ -80,6 +80,7 @@ export function useBrowserWebviewSync({
   onMissingEmbeddedBrowserWebview,
   showSurfaceFailure,
 }: UseBrowserWebviewSyncParams): UseBrowserWebviewSyncResult {
+  const startedRequestRef = useRef<number | null>(null);
   const webviewCreatedRef = useRef(false);
   const createLifecycle = useAsyncCommandLifecycle();
   const resizeInFlightRef = useRef<symbol | null>(null);
@@ -158,6 +159,9 @@ export function useBrowserWebviewSync({
       const isActive = () => isActiveBrowserPreviewRequest(request);
       if (!isActive()) return;
 
+      const alreadyStarted = startedRequestRef.current === request.id;
+      if (mode === "create-if-not-started" && alreadyStarted) return;
+
       const bounds = resolveBrowserWebviewBounds(hostRef, platformKind);
       if (!bounds) {
         return;
@@ -165,7 +169,7 @@ export function useBrowserWebviewSync({
 
       captureLayoutDiagnostics();
 
-      if (mode === "resize") {
+      if (mode === "resize" && alreadyStarted) {
         if (createLifecycle.isInFlight() || !webviewCreatedRef.current) {
           pendingBoundsRef.current = bounds;
           return;
@@ -182,6 +186,7 @@ export function useBrowserWebviewSync({
 
       const createRun = createLifecycle.start();
       const isCurrent = () => createRun.isLatest() && isActive();
+      startedRequestRef.current = request.id;
       const result = await createOrUpdateBrowserWebview(requestedUrl, bounds).catch(toBrowserWebviewOperationFailure);
       createRun.finish();
       if (!isCurrent()) return;
