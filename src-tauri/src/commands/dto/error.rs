@@ -114,7 +114,10 @@ mod tests {
     fn credential_store_diagnostic_kind_uses_the_structured_error() {
         use crate::domain::error::{CredentialFailure, CredentialFailureCause, CredentialTarget};
 
-        for message in ["資格情報にアクセスできません", "Auth error: credential unavailable"] {
+        for message in [
+            "資格情報にアクセスできません",
+            "Auth error: credential unavailable",
+        ] {
             let error = AppError::CredentialStore {
                 message: message.to_string(),
                 credential_failure: CredentialFailure::new(

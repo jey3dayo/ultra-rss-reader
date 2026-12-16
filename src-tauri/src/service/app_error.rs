@@ -121,8 +121,7 @@ impl AppError {
     pub fn diagnostic_kind(&self) -> &'static str {
         match self {
             AppError::CredentialStore { .. } => "keychain",
-            AppError::UserVisible { message }
-            | AppError::UserVisibleWithKind { message, .. } => {
+            AppError::UserVisible { message } | AppError::UserVisibleWithKind { message, .. } => {
                 const PREFIXED_KINDS: [(&str, &str); 5] = [
                     ("Keychain error:", "keychain"),
                     ("Auth error:", "auth"),
