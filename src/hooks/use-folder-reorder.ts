@@ -103,7 +103,7 @@ function useFolderOrderMutation<TArgs extends ReorderFoldersArgs>(params: {
       if (context?.startedAlone) {
         const folderQueryKey = [...queryKeys.folders.root, accountId] as const;
         const rolledBackFolders = context.previousFolders
-          ? queryClient.setQueryData(folderQueryKey, context.previousFolders)
+          ? queryClient.setQueryData<FolderDto[]>(folderQueryKey, context.previousFolders)
           : undefined;
         if (context.previousAccounts) {
           queryClient.setQueryData(queryKeys.accounts.root, context.previousAccounts);
@@ -111,7 +111,7 @@ function useFolderOrderMutation<TArgs extends ReorderFoldersArgs>(params: {
         if (rolledBackFolders) {
           onRollback?.({
             folders: rolledBackFolders,
-            isCurrent: () => queryClient.getQueryData(folderQueryKey) === rolledBackFolders,
+            isCurrent: () => queryClient.getQueryData<FolderDto[]>(folderQueryKey) === rolledBackFolders,
           });
         }
       }
