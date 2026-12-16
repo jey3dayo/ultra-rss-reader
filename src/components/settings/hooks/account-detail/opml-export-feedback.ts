@@ -4,13 +4,14 @@ import type { OpmlExportReceipt } from "@/api/schemas";
 import { revealExportedOpml } from "@/api/tauri-commands";
 import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
 import { useUiStore } from "@/stores/ui-store";
+import { visibleToastSlot } from "@/stores/ui-store-dialog-actions";
 
 export function announceOpmlExport(t: TFunction<"settings">, receipt: OpmlExportReceipt) {
   const action: ToastAction = {
     label: t("account.export_opml_open_location"),
     onClick: async () => {
       const started = useUiStore.getState();
-      if (started.toastMessage !== toast && started.operationToast !== toast) return;
+      if (!visibleToastSlot(started, toast)) return;
 
       const pending: ToastData = {
         ...toast,
@@ -21,7 +22,7 @@ export function announceOpmlExport(t: TFunction<"settings">, receipt: OpmlExport
       started.showToast(pending, { replaceCurrent: toast });
       const result = await revealExportedOpml(receipt.export_id);
       const current = useUiStore.getState();
-      if (current.toastMessage !== pending && current.operationToast !== pending) return;
+      if (!visibleToastSlot(current, pending)) return;
 
       if (!Result.isFailure(result)) {
         current.showToast(toast, { replaceCurrent: pending });

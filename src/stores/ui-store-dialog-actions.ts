@@ -12,7 +12,18 @@ type UiStoreDialogSliceActions = Pick<
 
 export type ToastSlot = "toastMessage" | "operationToast";
 
+export function visibleToastSlot(state: Pick<UiStoreState, ToastSlot>, toast: ToastData): ToastSlot | null {
+  if (state.toastMessage === toast) return "toastMessage";
+  if (state.operationToast === toast) return "operationToast";
+  return null;
+}
+
+function isOperationToast(toast: ToastData | null) {
+  return toast?.variant === "feed-added" || toast?.variant === "opml-export";
+}
+
 export type UiStoreDialogToastRuntime = {
+  moveToastDismissTimer: () => void;
   clearToastDismissTimer: (slot?: ToastSlot) => void;
   nextToastAnnouncementId: () => number;
   scheduleToastDismiss: (data: ToastData, set: UiStoreSet, slot?: ToastSlot) => void;
@@ -37,7 +48,8 @@ export function createUiStoreDialogActions(
     showToast: (message, options) => {
       const incoming: ToastData = typeof message === "string" ? { message } : message;
       const replacement = options?.replaceCurrent;
-      const keepsRecoveryVisible = incoming.variant === "feed-added" || incoming.variant === "opml-export";
+      const keepsRecoveryVisible = isOperationToast(incoming);
+      let moveOperation = false;
       let data = incoming;
       let replacementMatched = true;
       let canReplace = true;
@@ -47,18 +59,18 @@ export function createUiStoreDialogActions(
         const isRoutineToast = !data.persistent && data.severity !== "warning" && data.severity !== "error";
         const recovering = state.toastMessage?.variant === "sync-recovery";
         if (replacement) {
-          if (state.toastMessage === replacement) {
-            slot = "toastMessage";
-          } else if (state.operationToast === replacement) {
-            slot = "operationToast";
-          } else {
+          const currentSlot = visibleToastSlot(state, replacement);
+          if (!currentSlot) {
             replacementMatched = false;
             return state;
           }
+          slot = currentSlot;
         } else if (keepsRecoveryVisible && recovering) {
           slot = "operationToast";
         }
         canReplace = !!replacement || slot === "operationToast" || !(recovering && isRoutineToast);
+        moveOperation =
+          slot === "toastMessage" && incoming.variant === "sync-recovery" && isOperationToast(state.toastMessage);
         clearMatchingOperation =
           !replacement &&
           keepsRecoveryVisible &&
@@ -72,6 +84,7 @@ export function createUiStoreDialogActions(
             : currentToast;
         return {
           [slot]: canReplace ? data : preservedToast,
+          ...(moveOperation ? { operationToast: state.toastMessage } : {}),
           ...(clearMatchingOperation ? { operationToast: null } : {}),
           toastAnnouncements:
             replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
@@ -83,7 +96,8 @@ export function createUiStoreDialogActions(
         };
       });
       if (!replacementMatched) return;
-      toastRuntime.clearToastDismissTimer(slot);
+      if (moveOperation) toastRuntime.moveToastDismissTimer();
+      else toastRuntime.clearToastDismissTimer(slot);
       if (clearMatchingOperation) {
         toastRuntime.clearToastDismissTimer("operationToast");
       }

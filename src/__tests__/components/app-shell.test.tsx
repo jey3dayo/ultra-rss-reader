@@ -1016,9 +1016,13 @@ describe("AppShell", () => {
     expect(retrySync).toHaveBeenCalledOnce();
 
     const followup = within(screen.getByTestId("feed-added-toast"));
+    act(() => store.openAddFeedDialog());
+    expect(followup.getByRole("button", { name: "Open" })).toBeDisabled();
+    expect(followup.getByRole("button", { name: "Add another" })).toBeDisabled();
+    act(() => store.closeAddFeedDialog());
     fireEvent.click(followup.getByRole("button", { name: "Open" }));
     expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
-    expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument());
     expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
   });
 
@@ -1100,7 +1104,7 @@ describe("AppShell", () => {
 
       await user.click(within(feedCard).getByRole("button", { name: "Open" }));
       expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
-      expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument());
       expect(within(recoveryCard).getByRole("button", { name: "Retry sync" })).toBeEnabled();
     } finally {
       act(() => setBrowserRailToastBounds(null));
@@ -1128,6 +1132,8 @@ describe("AppShell", () => {
       act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
       expect(group).toHaveAttribute("data-docked");
       act(() => vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS));
+      expect(screen.getByTestId("feed-added-toast")).toHaveAttribute("data-ending-style");
+      act(() => vi.advanceTimersByTime(TOAST_EXIT_DURATION_MS));
       bounds.mockReturnValue(new DOMRect(0, 0, 240, 38));
       act(() => flushTestResizeObservers());
       expect(group).not.toHaveAttribute("data-docked");

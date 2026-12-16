@@ -3,6 +3,7 @@ import { lookupSubscriptionsWorkspaceFeedActions } from "@/lib/subscriptions/sub
 import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
 import { useUiStore } from "@/stores/ui-store";
 import type { UiStoreState } from "@/stores/ui-store.types";
+import { visibleToastSlot } from "@/stores/ui-store-dialog-actions";
 
 type AddedFeedToastParams = {
   accountId: string;
@@ -13,6 +14,16 @@ type AddedFeedToastParams = {
 };
 
 type WorkspaceActions = ReturnType<typeof lookupSubscriptionsWorkspaceFeedActions>;
+
+export function isAddedFeedActionBlocked(store: UiStoreState) {
+  return (
+    store.isAddFeedDialogOpen ||
+    store.confirmDialog.open ||
+    store.settingsOpen ||
+    store.commandPaletteOpen ||
+    store.shortcutsHelpOpen
+  );
+}
 
 export function createAddedFeedToast({
   accountId,
@@ -25,12 +36,11 @@ export function createAddedFeedToast({
     label: string,
     run: (store: UiStoreState, workspace: WorkspaceActions) => boolean,
   ): ToastAction {
-    const action: ToastAction = {
+    return {
       label,
       onClick: () => {
         const store = useUiStore.getState();
-        const secondary = store.operationToast?.actions?.includes(action);
-        if (!secondary && !store.toastMessage?.actions?.includes(action)) return;
+        if (!visibleToastSlot(store, toast) || isAddedFeedActionBlocked(store)) return;
 
         const activeAccountId = fromSubscriptionsWorkspace
           ? store.subscriptionsWorkspace?.accountId
@@ -38,27 +48,19 @@ export function createAddedFeedToast({
             ? store.selectedAccountId
             : null;
         const workspace = fromSubscriptionsWorkspace ? lookupSubscriptionsWorkspaceFeedActions(accountId) : null;
-        if (
-          activeAccountId !== accountId ||
-          (fromSubscriptionsWorkspace && (!workspace || workspace.isBlocked())) ||
-          store.isAddFeedDialogOpen ||
-          store.confirmDialog.open ||
-          store.settingsOpen ||
-          store.commandPaletteOpen ||
-          store.shortcutsHelpOpen
-        )
+        if (activeAccountId !== accountId || (fromSubscriptionsWorkspace && (!workspace || workspace.isBlocked())))
           return;
 
         if (!run(store, workspace)) return;
         const current = useUiStore.getState();
-        if (current.operationToast?.actions?.includes(action)) current.clearOperationToast();
-        if (current.toastMessage?.actions?.includes(action)) current.clearToast();
+        const slot = visibleToastSlot(current, toast);
+        if (slot === "operationToast") current.clearOperationToast();
+        if (slot === "toastMessage") current.clearToast();
       },
     };
-    return action;
   }
 
-  return {
+  const toast: ToastData = {
     message: folderWarning ?? t("feed_added"),
     variant: "feed-added",
     severity: folderWarning === null ? "success" : "warning",
@@ -74,4 +76,5 @@ export function createAddedFeedToast({
       }),
     ],
   };
+  return toast;
 }

@@ -53,15 +53,26 @@ impl OpmlExportReveal {
         }
     }
 
-    fn path_for(&self, export_id: &str) -> Option<PathBuf> {
-        let id = Uuid::parse_str(export_id).ok()?;
+    fn path_for(&self, window_label: &str, export_id: &str) -> Option<PathBuf> {
         let saved = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let export = saved.as_ref()?;
-        (export.id == id && Instant::now() < export.expires_at).then(|| export.path.clone())
+        authorized_export_path(window_label, export_id, saved.as_ref()?, Instant::now())
     }
+}
+
+fn authorized_export_path(
+    window_label: &str,
+    export_id: &str,
+    saved: &SavedOpmlExport,
+    now: Instant,
+) -> Option<PathBuf> {
+    if window_label != "main" || now >= saved.expires_at {
+        return None;
+    }
+    let id = Uuid::parse_str(export_id).ok()?;
+    (saved.id == id).then(|| saved.path.clone())
 }
 
 fn reveal_error() -> AppError {
@@ -89,12 +100,9 @@ pub fn reveal_exported_opml(
     window: tauri::Webview,
     export_id: String,
 ) -> Result<(), AppError> {
-    if window.label() != "main" {
-        return Err(reveal_error());
-    }
     let path = state
         .opml_export_reveal
-        .path_for(&export_id)
+        .path_for(window.label(), &export_id)
         .ok_or_else(reveal_error)?;
     app.opener()
         .reveal_item_in_dir(path)
@@ -120,18 +128,33 @@ mod tests {
         let first_path = Path::new("first").join("feeds.opml");
         let second_path = Path::new("second").join("feeds.txt.opml");
         let first = reveal.remember(first_path.clone());
-        assert_eq!(reveal.path_for(&first.export_id), Some(first_path));
+        assert_eq!(reveal.path_for("main", &first.export_id), Some(first_path));
 
         let second = reveal.remember(second_path.clone());
         assert_eq!(second.file_name, "feeds.txt.opml");
-        assert!(reveal.path_for(&first.export_id).is_none());
-        assert!(reveal.path_for("second/feeds.txt.opml").is_none());
-        assert_eq!(reveal.path_for(&second.export_id), Some(second_path));
+        assert!(reveal.path_for("main", &first.export_id).is_none());
+        assert_eq!(
+            reveal.path_for("main", &second.export_id),
+            Some(second_path)
+        );
+    }
 
-        if let Some(saved) = reveal.0.lock().unwrap().as_mut() {
-            saved.expires_at = Instant::now();
-        }
-        assert!(reveal.path_for(&second.export_id).is_none());
+    #[test]
+    fn reveal_requires_the_main_window_and_a_valid_unexpired_receipt() {
+        let now = Instant::now();
+        let saved = SavedOpmlExport {
+            path: PathBuf::from("feeds.opml"),
+            id: Uuid::new_v4(),
+            expires_at: now + EXPORT_REVEAL_TTL,
+        };
+        let id = saved.id.to_string();
+        assert!(authorized_export_path("preview", &id, &saved, now).is_none());
+        assert!(authorized_export_path("main", "feeds.opml", &saved, now).is_none());
+        assert!(authorized_export_path("main", &id, &saved, saved.expires_at).is_none());
+        assert_eq!(
+            authorized_export_path("main", &id, &saved, now),
+            Some(saved.path)
+        );
     }
 
     #[test]
@@ -163,7 +186,7 @@ mod tests {
         let reveal = OpmlExportReveal::default();
         let receipt = reveal.remember(path.clone());
         assert_eq!(receipt.file_name, "feeds-�.opml");
-        let revealed = reveal.path_for(&receipt.export_id).unwrap();
+        let revealed = reveal.path_for("main", &receipt.export_id).unwrap();
         assert_eq!(revealed, path);
         assert_eq!(std::fs::read_to_string(revealed).unwrap(), "<opml />");
     }
@@ -179,6 +202,6 @@ mod tests {
         });
 
         assert!(result.is_err());
-        assert_eq!(reveal.path_for(&receipt.export_id), Some(path));
+        assert_eq!(reveal.path_for("main", &receipt.export_id), Some(path));
     }
 }

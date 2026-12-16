@@ -2258,6 +2258,23 @@ describe("useUiStore", () => {
     }
   });
 
+  it.each(["feed-added", "opml-export"] as const)(
+    "moves %s to the secondary slot when recovery arrives later",
+    (variant) => {
+      vi.useFakeTimers();
+      const store = useUiStore.getState();
+      const operation: ToastData = { message: "Done", variant, persistent: variant === "opml-export" };
+      const recovery: ToastData = { message: "Reconnect", variant: "sync-recovery", persistent: true };
+      store.showToast(operation);
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS - 1);
+      store.showToast(recovery);
+      expect(useUiStore.getState().operationToast).toBe(operation);
+      vi.advanceTimersByTime(1);
+      expect(useUiStore.getState().operationToast).toBe(operation.persistent ? operation : null);
+      expect(useUiStore.getState().toastMessage).toBe(recovery);
+    },
+  );
+
   it.each(["feed", "export"])("preserves the %s follow-up and its lifetime after recovery closes", (first) => {
     vi.useFakeTimers();
     const store = useUiStore.getState();

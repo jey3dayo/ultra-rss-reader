@@ -52,6 +52,14 @@ function clearToastDismissTimer(slot: ToastSlot = "toastMessage"): void {
   delete toastTimers[slot];
 }
 
+function moveToastDismissTimer() {
+  clearToastDismissTimer("operationToast");
+  if (toastTimers.toastMessage !== undefined) {
+    toastTimers.operationToast = toastTimers.toastMessage;
+    delete toastTimers.toastMessage;
+  }
+}
+
 function nextToastAnnouncementId(): number {
   toastAnnouncementId += 1;
   return toastAnnouncementId;
@@ -63,8 +71,10 @@ const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = 
   }
 
   const dismissTimer = setTimeout(() => {
-    set((state) => (state[slot] === data ? { [slot]: null } : state));
-    if (toastTimers[slot] === dismissTimer) delete toastTimers[slot];
+    const activeSlot = toastTimers.operationToast === dismissTimer ? "operationToast" : "toastMessage";
+    if (toastTimers[activeSlot] !== dismissTimer) return;
+    delete toastTimers[activeSlot];
+    set((state) => (state[activeSlot] === data ? { [activeSlot]: null } : state));
   }, TOAST_AUTO_DISMISS_TIMEOUT_MS);
   toastTimers[slot] = dismissTimer;
 };
@@ -129,6 +139,7 @@ export const useUiStore = create<UiState & UiActions>()((set) => ({
   ...initialState,
   ...createUiStoreDialogActions(set, {
     clearToastDismissTimer,
+    moveToastDismissTimer,
     nextToastAnnouncementId,
     scheduleToastDismiss,
   }),
