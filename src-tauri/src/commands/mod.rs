@@ -77,6 +77,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "download_update"
         | "restart_app"
         | "open_log_dir"
+        | "reveal_exported_opml"
         | "get_sync_state"
         | "record_read_diagnostics_batch" => CommandDbLockPolicy::NoDatabaseLock,
         "list_accounts"
@@ -293,6 +294,7 @@ pub struct AppState {
     pub(crate) scheduler: Arc<SchedulerState>,
     pub startup_store_read_used: Arc<AtomicBool>,
     pub browser_webview: Mutex<BrowserWebviewTracker>,
+    pub(crate) opml_export_reveal: opml_commands::OpmlExportReveal,
 }
 
 #[cfg(not(test))]
@@ -307,6 +309,7 @@ impl AppState {
             scheduler,
             startup_store_read_used: Arc::new(AtomicBool::new(false)),
             browser_webview: Mutex::new(BrowserWebviewTracker::default()),
+            opml_export_reveal: opml_commands::OpmlExportReveal::default(),
         }
     }
 }

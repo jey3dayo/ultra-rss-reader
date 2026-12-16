@@ -80,6 +80,7 @@ export const TAURI_COMMAND_NAMES = [
   "mark_old_unread_read",
   "open_in_browser",
   "open_log_dir",
+  "reveal_exported_opml",
   "record_article_view",
   "record_read_diagnostics_batch",
   "reload_browser_webview",

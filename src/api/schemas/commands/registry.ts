@@ -79,6 +79,7 @@ import {
   importOpmlArgs,
   openExternalUrlArgs,
   openInBrowserArgs,
+  revealExportedOpmlArgs,
   setPreferenceArgs,
 } from "./integration";
 import {
@@ -169,6 +170,7 @@ export const commandArgsSchemas = {
   set_browser_webview_bounds: setBrowserWebviewBoundsArgs,
   import_opml: importOpmlArgs,
   export_opml_to_file: exportOpmlToFileArgs,
+  reveal_exported_opml: revealExportedOpmlArgs,
   export_settings_profile_to_file: exportSettingsProfileToFileArgs,
   import_settings_profile: importSettingsProfileArgs,
   preview_settings_profile_import: importSettingsProfileArgs,

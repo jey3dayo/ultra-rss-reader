@@ -10,6 +10,7 @@ import {
   getLocalAccountSyncSettings,
   importLocalAccountSyncOperations,
   importOpml,
+  revealExportedOpml,
   setLocalAccountSyncSettings,
 } from "@/api/tauri-commands";
 import { showSaveDialog } from "@/lib/platform/save-dialog";
@@ -293,8 +294,31 @@ export function useAccountDetailDangerZone({
       Result.pipe(
         exportResult,
         Result.inspectError(showExportError),
-        Result.inspect(() => {
+        Result.inspect(({ export_id, file_name }) => {
           setDataSectionErrorMessage(null);
+          const { showToast } = useUiStore.getState();
+          showToast({
+            message: t("account.export_opml_saved", { fileName: file_name }),
+            severity: "success",
+            actions: [
+              {
+                label: t("account.export_opml_open_location"),
+                onClick: async () => {
+                  Result.pipe(
+                    await revealExportedOpml(export_id),
+                    Result.inspectError(() => {
+                      console.error("Could not open the OPML save location.");
+                      showToast({
+                        message: t("account.export_opml_open_location_failed"),
+                        persistent: true,
+                        severity: "error",
+                      });
+                    }),
+                  );
+                },
+              },
+            ],
+          });
         }),
       );
     } catch (error) {

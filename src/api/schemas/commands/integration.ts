@@ -48,6 +48,13 @@ export const exportOpmlToFileArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,
   path: v.pipe(v.string(), v.trim(), v.minLength(1)),
 });
+const opmlExportIdSchema = v.pipe(v.string(), v.uuid());
+export const OpmlExportReceiptSchema = s.object({
+  file_name: v.pipe(v.string(), v.minLength(1)),
+  export_id: opmlExportIdSchema,
+});
+export const revealExportedOpmlArgs = s.object({ exportId: opmlExportIdSchema });
+
 export const importOpmlArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,
   opmlContent: v.pipe(

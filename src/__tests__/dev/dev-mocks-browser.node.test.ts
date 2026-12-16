@@ -554,7 +554,10 @@ describe("setupDevMocks", () => {
     expect(parse(SyncResultSchema, Result.unwrap(await syncAccount("acc-freshrss")))).toBeDefined();
     expect(parse(SyncResultSchema, Result.unwrap(await syncFeed("feed-automaton")))).toBeDefined();
     expect(parse(SyncResultSchema, Result.unwrap(await triggerAutomaticSync()))).toBeDefined();
-    expect(Result.unwrap(await exportOpmlToFile("acc-freshrss", "/tmp/acc-freshrss-feeds.opml"))).toBeNull();
+    expect(Result.unwrap(await exportOpmlToFile("acc-freshrss", "/tmp/acc-freshrss-feeds.opml"))).toMatchObject({
+      file_name: "feeds.opml",
+      export_id: expect.any(String),
+    });
     expect(parse(SettingsProfileSchema, JSON.parse(Result.unwrap(await exportSettingsProfile())))).toMatchObject({
       version: 1,
       content_type: "application/vnd.ultra-rss-reader.settings-profile+json",
