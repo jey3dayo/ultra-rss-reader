@@ -1026,6 +1026,31 @@ describe("AppShell", () => {
     expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
   });
 
+  it("keeps the previous OPML failure and the new feed actions when recovery returns", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("acc-1");
+    const recovery = { message: "Reconnect", variant: "sync-recovery", persistent: true } as const;
+    store.showToast(recovery);
+    store.showToast({ message: "Reveal failed", variant: "opml-export", persistent: true, severity: "error" });
+    store.clearToast();
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    store.showToast(recovery);
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId("opml-export-toast")).toHaveTextContent("Reveal failed");
+    fireEvent.click(within(screen.getByTestId("feed-added-toast")).getByRole("button", { name: "Open" }));
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+    expect(screen.getByTestId("opml-export-toast")).toHaveTextContent("Reveal failed");
+    expect(screen.getByTestId("app-toast")).toHaveTextContent("Reconnect");
+  });
+
   it("keeps recovery and feed-added actions in a shared keyboard-reachable browser rail", async () => {
     const store = useUiStore.getState();
     const retrySync = vi.fn();

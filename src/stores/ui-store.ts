@@ -52,13 +52,13 @@ function clearToastDismissTimer(slot: ToastSlot = "toastMessage"): void {
   delete toastTimers[slot];
 }
 
-function moveToastDismissTimer() {
-  clearToastDismissTimer("operationToast");
+const moveToastDismissTimer: UiStoreDialogToastRuntime["moveToastDismissTimer"] = (to) => {
+  clearToastDismissTimer(to);
   if (toastTimers.toastMessage !== undefined) {
-    toastTimers.operationToast = toastTimers.toastMessage;
+    toastTimers[to] = toastTimers.toastMessage;
     delete toastTimers.toastMessage;
   }
-}
+};
 
 function nextToastAnnouncementId(): number {
   toastAnnouncementId += 1;
@@ -71,7 +71,12 @@ const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = 
   }
 
   const dismissTimer = setTimeout(() => {
-    const activeSlot = toastTimers.operationToast === dismissTimer ? "operationToast" : "toastMessage";
+    const activeSlot =
+      toastTimers.operationToast === dismissTimer
+        ? "operationToast"
+        : toastTimers.companionToast === dismissTimer
+          ? "companionToast"
+          : "toastMessage";
     if (toastTimers[activeSlot] !== dismissTimer) return;
     delete toastTimers[activeSlot];
     set((state) => (state[activeSlot] === data ? { [activeSlot]: null } : state));
@@ -120,6 +125,7 @@ const initialState: UiState = {
   isAddFeedDialogOpen: false,
   toastMessage: null,
   operationToast: null,
+  companionToast: null,
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
@@ -215,6 +221,7 @@ function setUiStoreStateWithToastCleanup(
         clearToastDismissTimer();
       }
       if (nextState.operationToast === null) clearToastDismissTimer("operationToast");
+      if (nextState.companionToast === null) clearToastDismissTimer("companionToast");
       return nextState;
     };
     if (replace === true) {
@@ -229,6 +236,7 @@ function setUiStoreStateWithToastCleanup(
     clearToastDismissTimer();
   }
   if (partial.operationToast === null) clearToastDismissTimer("operationToast");
+  if (partial.companionToast === null) clearToastDismissTimer("companionToast");
   if (replace === true) {
     setUiStoreState(partial as UiStoreState | ((state: UiStoreState) => UiStoreState), true);
     return;

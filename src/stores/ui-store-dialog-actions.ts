@@ -1,6 +1,6 @@
 import type { StoreApi } from "zustand";
 import type { ToastData } from "@/lib/ui/toast.types";
-import type { UiStoreState, UiStoreToastActions } from "@/stores/ui-store.types";
+import type { OperationToastSlot, UiStoreState, UiStoreToastActions } from "@/stores/ui-store.types";
 
 type UiStoreSet = StoreApi<UiStoreState>["setState"];
 
@@ -10,11 +10,12 @@ type UiStoreDialogSliceActions = Pick<
 > &
   UiStoreToastActions;
 
-export type ToastSlot = "toastMessage" | "operationToast";
+export type ToastSlot = "toastMessage" | OperationToastSlot;
 
 export function visibleToastSlot(state: Pick<UiStoreState, ToastSlot>, toast: ToastData): ToastSlot | null {
   if (state.toastMessage === toast) return "toastMessage";
   if (state.operationToast === toast) return "operationToast";
+  if (state.companionToast === toast) return "companionToast";
   return null;
 }
 
@@ -22,8 +23,14 @@ function isOperationToast(toast: ToastData | null) {
   return toast?.variant === "feed-added" || toast?.variant === "opml-export";
 }
 
+function operationSlot(state: UiStoreState, toast: ToastData): OperationToastSlot {
+  if (state.companionToast?.variant === toast.variant) return "companionToast";
+  if (!state.operationToast || state.operationToast.variant === toast.variant) return "operationToast";
+  return "companionToast";
+}
+
 export type UiStoreDialogToastRuntime = {
-  moveToastDismissTimer: () => void;
+  moveToastDismissTimer: (to: OperationToastSlot) => void;
   clearToastDismissTimer: (slot?: ToastSlot) => void;
   nextToastAnnouncementId: () => number;
   scheduleToastDismiss: (data: ToastData, set: UiStoreSet, slot?: ToastSlot) => void;
@@ -49,11 +56,11 @@ export function createUiStoreDialogActions(
       const incoming: ToastData = typeof message === "string" ? { message } : message;
       const replacement = options?.replaceCurrent;
       const keepsRecoveryVisible = isOperationToast(incoming);
-      let moveOperation = false;
+      let moveOperation: OperationToastSlot | null = null;
       let data = incoming;
       let replacementMatched = true;
       let canReplace = true;
-      let clearMatchingOperation = false;
+      let clearMatchingOperation: OperationToastSlot | null = null;
       let slot: ToastSlot = "toastMessage";
       set((state) => {
         const isRoutineToast = !data.persistent && data.severity !== "warning" && data.severity !== "error";
@@ -66,16 +73,21 @@ export function createUiStoreDialogActions(
           }
           slot = currentSlot;
         } else if (keepsRecoveryVisible && recovering) {
-          slot = "operationToast";
+          slot = operationSlot(state, incoming);
         }
-        canReplace = !!replacement || slot === "operationToast" || !(recovering && isRoutineToast);
-        moveOperation =
-          slot === "toastMessage" && incoming.variant === "sync-recovery" && isOperationToast(state.toastMessage);
-        clearMatchingOperation =
-          !replacement &&
-          keepsRecoveryVisible &&
+        canReplace = !!replacement || slot !== "toastMessage" || !(recovering && isRoutineToast);
+        if (
           slot === "toastMessage" &&
-          state.operationToast?.variant === incoming.variant;
+          incoming.variant === "sync-recovery" &&
+          state.toastMessage &&
+          isOperationToast(state.toastMessage)
+        ) {
+          moveOperation = operationSlot(state, state.toastMessage);
+        }
+        if (!replacement && keepsRecoveryVisible && slot === "toastMessage") {
+          const previous = operationSlot(state, incoming);
+          if (state[previous]?.variant === incoming.variant) clearMatchingOperation = previous;
+        }
         const currentToast = state[slot];
         if (canReplace) data = mergeCoalescedToast(currentToast, incoming);
         const preservedToast =
@@ -84,8 +96,8 @@ export function createUiStoreDialogActions(
             : currentToast;
         return {
           [slot]: canReplace ? data : preservedToast,
-          ...(moveOperation ? { operationToast: state.toastMessage } : {}),
-          ...(clearMatchingOperation ? { operationToast: null } : {}),
+          ...(moveOperation ? { [moveOperation]: state.toastMessage } : {}),
+          ...(clearMatchingOperation ? { [clearMatchingOperation]: null } : {}),
           toastAnnouncements:
             replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
               ? state.toastAnnouncements
@@ -96,10 +108,10 @@ export function createUiStoreDialogActions(
         };
       });
       if (!replacementMatched) return;
-      if (moveOperation) toastRuntime.moveToastDismissTimer();
+      if (moveOperation) toastRuntime.moveToastDismissTimer(moveOperation);
       else toastRuntime.clearToastDismissTimer(slot);
       if (clearMatchingOperation) {
-        toastRuntime.clearToastDismissTimer("operationToast");
+        toastRuntime.clearToastDismissTimer(clearMatchingOperation);
       }
       if (canReplace) toastRuntime.scheduleToastDismiss(data, set, slot);
     },
@@ -107,9 +119,9 @@ export function createUiStoreDialogActions(
       toastRuntime.clearToastDismissTimer();
       set({ toastMessage: null });
     },
-    clearOperationToast: () => {
-      toastRuntime.clearToastDismissTimer("operationToast");
-      set({ operationToast: null });
+    clearOperationToast: (slot = "operationToast") => {
+      toastRuntime.clearToastDismissTimer(slot);
+      set({ [slot]: null });
     },
     clearToastAnnouncement: (id) =>
       set((state) => ({

@@ -179,16 +179,19 @@ function NotificationToasts() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
   const currentOperation = useUiStore((state) => state.operationToast);
+  const currentCompanion = useUiStore((state) => state.companionToast);
   const clearOperationToast = useUiStore((state) => state.clearOperationToast);
   const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
   const renderedToast = useExitingToast(toastMessage);
   const operationToast = useExitingToast(currentOperation);
+  const companion = useExitingToast(currentCompanion);
+  const hasOperation = Boolean(operationToast || companion);
 
-  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || operationToast));
-  const paired = Boolean(inRail && renderedToast && operationToast);
+  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || hasOperation));
+  const paired = Boolean(inRail && renderedToast && hasOperation);
   const fitActions =
-    Boolean(browserUrl && operationToast) ||
+    Boolean(browserUrl && hasOperation) ||
     (inRail &&
       Boolean(
         browserRailActionToastVariants.has(renderedToast?.variant) || (railBounds && railBounds.maxWidthPx < 192),
@@ -204,22 +207,26 @@ function NotificationToasts() {
       ending={!toastMessage}
     />
   );
-  const operation = (
+  const operations = [
+    { slot: "operationToast", toast: operationToast, current: currentOperation },
+    { slot: "companionToast", toast: companion, current: currentCompanion },
+  ] as const;
+  const followups = operations.map(({ slot, toast, current }) => (
     <NotificationToastSlot
-      key="operation"
-      toastMessage={operationToast}
-      onClose={clearOperationToast}
+      key={slot}
+      toastMessage={toast}
+      onClose={() => clearOperationToast(slot)}
       browserRail={inRail}
       grouped={fitActions}
       railBounds={railBounds}
-      ending={!currentOperation}
-      testId={operationToast?.variant === "opml-export" ? "opml-export-toast" : "feed-added-toast"}
+      ending={!current}
+      testId={toast?.variant === "opml-export" ? "opml-export-toast" : "feed-added-toast"}
     />
-  );
+  ));
 
   return (
     <NotificationToastLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {paired ? [primary, operation] : [operation, primary]}
+      {paired ? [primary, ...followups] : [...followups, primary]}
     </NotificationToastLayout>
   );
 }
@@ -404,7 +411,9 @@ function AppShellContent() {
   const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
-  const toastVisible = useUiStore((state) => state.toastMessage !== null || state.operationToast !== null);
+  const toastVisible = useUiStore(
+    (state) => state.toastMessage !== null || state.operationToast !== null || state.companionToast !== null,
+  );
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);
   const appContentRef = useRef<HTMLDivElement>(null);

@@ -112,6 +112,7 @@ export type UiState = {
   isAddFeedDialogOpen: boolean;
   toastMessage: ToastData | null;
   operationToast: ToastData | null;
+  companionToast: ToastData | null;
   toastAnnouncements: ToastAnnouncement[];
   recentlyReadIds: Set<string>;
   retainedArticleIds: Set<string>;
@@ -216,7 +217,7 @@ export type UiActions = {
   closeShortcutsHelp: () => void;
   showToast: (message: string | ToastData, options?: ShowToastOptions) => void;
   clearToast: () => void;
-  clearOperationToast: () => void;
+  clearOperationToast: (slot?: OperationToastSlot) => void;
   clearToastAnnouncement: (id: number) => void;
   addRecentlyRead: (id: string) => void;
   removeRecentlyRead: (id: string) => void;
@@ -294,7 +295,8 @@ export type UiStoreDialogState = Pick<
   "isAddFeedDialogOpen" | "toastMessage" | "confirmDialog" | "accountSetupSession"
 >;
 
-export type UiStoreToastState = Pick<UiStoreState, "toastMessage" | "operationToast" | "toastAnnouncements">;
+export type OperationToastSlot = "operationToast" | "companionToast";
+export type UiStoreToastState = Pick<UiStoreState, "toastMessage" | OperationToastSlot | "toastAnnouncements">;
 
 export type UiStoreSyncProgressState = Pick<UiStoreState, "syncProgress">;
 
