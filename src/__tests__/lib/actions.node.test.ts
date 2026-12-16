@@ -5,6 +5,7 @@ import type { AppAction } from "@/lib/actions";
 import actionsSource from "@/lib/actions.ts?raw";
 import { APP_ACTION_REGISTRY, APP_ACTIONS } from "@/lib/app-actions";
 import { shortcutDefinitions } from "@/lib/keyboard/keyboard-shortcuts";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { useUiStore } from "@/stores/ui-store";
 import menuSource from "../../../src-tauri/src/menu.rs?raw";
 
@@ -209,16 +210,19 @@ afterEach(() => {
 });
 
 describe("executeAction node contracts", () => {
-  it("keeps restart failures visible", async () => {
+  it.each([
+    [{ message: "restart failed" }, "restart failed"],
+    [{ ...createSchemaParseAppError("response", ""), message: "Changed" }, "translated:errors.response_validation"],
+  ] as const)("keeps restart failures visible: %s", async (error, expected) => {
     vi.stubEnv("DEV", false);
-    restartAppMock.mockResolvedValueOnce(Result.fail({ message: "restart failed" }));
+    restartAppMock.mockResolvedValueOnce(Result.fail(error));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     executeAction("restart-app");
     await useUiStore.getState().confirmDialog.onConfirm?.();
 
     expect(useUiStore.getState().toastMessage).toEqual({
-      message: "restart failed",
+      message: expected,
       severity: "error",
       persistent: true,
     });
