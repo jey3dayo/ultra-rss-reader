@@ -9,11 +9,13 @@ use crate::domain::feed_tag::daily::{Change, Operation, Projection};
 use crate::domain::feed_tag::transfer::{group_digest, remote_digest, Additions};
 
 mod apply;
+mod exchange;
 mod paused;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use apply::{confirm_merge, inspect, reconcile, Report};
+pub(crate) use apply::{acknowledge, confirm_merge, inspect, reconcile, Report};
+pub(crate) use exchange::{change_folder, disconnect, receive_batch, unseen};
 pub(crate) use paused::{paused_changes, resume, PausedChange};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -339,7 +341,7 @@ fn project(conn: &Connection, account: &str, shared_only: bool) -> DomainResult<
     Ok(Projection::replay(
         ordered(conn, account, shared_only)?
             .into_iter()
-            .flat_map(|op| op.changes),
+            .flat_map(|op| op.changes.into_iter().map(move |change| (op.clock, change))),
     ))
 }
 

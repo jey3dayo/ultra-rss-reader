@@ -8,7 +8,7 @@ import { triggerStartupSync } from "./api/tauri-commands";
 import { AgentationMount } from "./components/app/agentation-mount";
 import { AppShell } from "./components/app-shell";
 import { BulkUnsubscribeRunner } from "./components/subscriptions-index/bulk-unsubscribe-runner";
-import { syncFeedTags, useAutomaticFeedTagSync } from "./hooks/use-feed-tag-sync";
+import { scheduleFeedTagSync, useAutomaticFeedTagSync } from "./hooks/use-feed-tag-sync";
 import { useSyncOnWake } from "./hooks/use-sync-on-wake";
 import { queryClient } from "./lib/query/query-client";
 import { invalidateSyncCompletedQueries } from "./lib/query/query-invalidation";
@@ -83,7 +83,7 @@ function AppInner() {
 
   const feedTagSyncReady = devIntentReady && preferencesLoaded && activeDevIntent === null;
   useSyncOnWake(() => {
-    if (feedTagSyncReady) void syncFeedTags(queryClient);
+    if (feedTagSyncReady) scheduleFeedTagSync(queryClient);
   });
   useAutomaticFeedTagSync(feedTagSyncReady);
 
@@ -92,7 +92,7 @@ function AppInner() {
     return attachTauriListeners([
       listenTauriEvent("sync-completed", () => {
         invalidateSyncCompletedQueries(queryClient);
-        void syncFeedTags(queryClient);
+        scheduleFeedTagSync(queryClient);
       }),
     ]);
   }, []);

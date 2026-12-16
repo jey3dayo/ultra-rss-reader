@@ -95,10 +95,11 @@ impl Projection {
         self.aliases.get(&id).cloned().unwrap_or(id)
     }
 
-    pub(crate) fn replay(ordered: impl IntoIterator<Item = Change>) -> Self {
+    pub(crate) fn replay(ordered: impl IntoIterator<Item = (i64, Change)>) -> Self {
         let mut state = Self::default();
         let mut assignments = BTreeMap::<String, BTreeMap<String, bool>>::new();
-        for change in ordered {
+        let mut merged_at = BTreeMap::<String, i64>::new();
+        for (clock, change) in ordered {
             match change {
                 Change::Name { tag, name } => {
                     let tag = state.resolve(tag);
@@ -118,6 +119,9 @@ impl Projection {
                     remote,
                     assigned,
                 } => {
+                    if !assigned && merged_at.get(&tag).is_some_and(|at| clock <= *at) {
+                        continue;
+                    }
                     assignments
                         .entry(state.resolve(tag))
                         .or_default()
@@ -143,11 +147,13 @@ impl Projection {
                                 .or_insert(assigned);
                         }
                     }
-                    for target in state.aliases.values_mut() {
+                    for (source, target) in &mut state.aliases {
                         if *target == other {
                             target.clone_from(&keep);
+                            merged_at.insert(source.clone(), clock);
                         }
                     }
+                    merged_at.insert(other.clone(), clock);
                     state.aliases.insert(other, keep);
                 }
             }

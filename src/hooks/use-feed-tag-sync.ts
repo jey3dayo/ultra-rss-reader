@@ -20,12 +20,14 @@ async function refreshTags(client: QueryClient, accountId: string) {
   );
 }
 
+type Notice = "limit" | "unsupported_folder" | "unavailable" | null;
+
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
-    outcomes.map(async ({ account_id: id, failed, rejected, changed }) => {
-      client.setQueryData(noticeKey(id), failed || rejected > 0);
+    outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {
+      client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
         client.invalidateQueries({ queryKey: statusKey(id) }),
@@ -37,7 +39,25 @@ async function exchange(client: QueryClient) {
 type Batch = { again: boolean; done: Promise<void> };
 const active = new WeakMap<QueryClient, Batch>();
 
+const timers = new WeakMap<QueryClient, ReturnType<typeof setTimeout>>();
+
+function cancelScheduled(client: QueryClient) {
+  clearTimeout(timers.get(client));
+  timers.delete(client);
+}
+
+export function scheduleFeedTagSync(client: QueryClient) {
+  cancelScheduled(client);
+  timers.set(
+    client,
+    setTimeout(() => {
+      void syncFeedTags(client);
+    }, 350),
+  );
+}
+
 export function syncFeedTags(client: QueryClient): Promise<void> {
+  cancelScheduled(client);
   const current = active.get(client);
   if (current) {
     current.again = true;
@@ -62,7 +82,7 @@ export function syncFeedTags(client: QueryClient): Promise<void> {
 
 export function feedTagEdited(client: QueryClient, accountId: string) {
   void client.invalidateQueries({ queryKey: statusKey(accountId) });
-  void syncFeedTags(client);
+  scheduleFeedTagSync(client);
 }
 
 export function useAutomaticFeedTagSync(ready: boolean) {
@@ -70,7 +90,7 @@ export function useAutomaticFeedTagSync(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     const request = () => {
-      void syncFeedTags(client);
+      scheduleFeedTagSync(client);
     };
     request();
     const remove = client.getQueryCache().subscribe((event) => {
@@ -88,6 +108,7 @@ export function useAutomaticFeedTagSync(ready: boolean) {
     });
     return () => {
       remove();
+      cancelScheduled(client);
     };
   }, [client, ready]);
 }
@@ -98,7 +119,7 @@ export function useFeedTagSync(accountId: string) {
     queryKey: statusKey(accountId),
     queryFn: () => getFeedTagSync(accountId).then(Result.unwrap()),
   });
-  const notice = useQuery<boolean>({ queryKey: noticeKey(accountId), queryFn: skipToken });
+  const notice = useQuery<Notice>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
     mutationFn: (setting: FeedTagSyncSetting) => configureFeedTagSync(accountId, setting).then(Result.unwrap()),
@@ -106,13 +127,14 @@ export function useFeedTagSync(accountId: string) {
       if (!ok) return;
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
       if (setting.action === "merge") await refreshTags(client, accountId);
-      if (setting.action !== "pause") await syncFeedTags(client);
+      if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
   });
   return {
     status: status.data,
     pending: status.isPending || configure.isPending,
     failed: status.isError || configure.isError || Boolean(status.data?.enabled && (notice.data || unavailable.data)),
+    reason: status.data?.enabled && !configure.isError && !unavailable.data ? notice.data : null,
     change: configure.mutate,
     retry: () => syncFeedTags(client),
   };

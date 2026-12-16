@@ -12,6 +12,8 @@ const conflict = {
 };
 const setting = v.union([
   s.strictObject({ action: v.literal("choose") }),
+  s.strictObject({ action: v.literal("change_folder") }),
+  s.strictObject({ action: v.literal("disconnect") }),
   s.strictObject({ action: v.literal("pause") }),
   s.strictObject({ action: v.literal("resume"), reviewed: v.array(changeId), selected: v.array(changeId) }),
   s.strictObject({ action: v.literal("merge"), ...conflict }),
@@ -42,5 +44,11 @@ export const FeedTagSyncStatusSchema = s.strictObject({
 export type FeedTagSyncStatus = v.InferOutput<typeof FeedTagSyncStatusSchema>;
 
 export const FeedTagSyncOutcomesSchema = v.array(
-  s.strictObject({ account_id: accountId, failed: v.boolean(), rejected: count, changed: v.boolean() }),
+  s.strictObject({
+    account_id: accountId,
+    failed: v.boolean(),
+    reason: v.optional(v.picklist(["limit", "unsupported_folder", "unavailable"])),
+    rejected: count,
+    changed: v.boolean(),
+  }),
 );
