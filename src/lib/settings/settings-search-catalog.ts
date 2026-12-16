@@ -170,16 +170,25 @@ export function getSettingControlCopy(id: SearchableSettingId, t: TFunction<"set
   return { id, label: t(settingsSearchCatalog[id].labelKey) };
 }
 
+function isSearchableSettingId(id: string): id is SearchableSettingId {
+  return Object.hasOwn(settingsSearchCatalog, id);
+}
+
 export function getSettingsSearchActionTarget(actionId: string): SettingsSearchTarget | null {
   if (!actionId.startsWith("setting:")) return null;
-  const id = actionId.slice("setting:".length) as SearchableSettingId;
-  return Object.hasOwn(settingsSearchCatalog, id) ? { id, category: settingsSearchCatalog[id].category } : null;
+  const id = actionId.slice("setting:".length);
+  return isSearchableSettingId(id) ? { id, category: settingsSearchCatalog[id].category } : null;
 }
 
 export function buildSettingsSearchItems(t: TFunction<"settings">) {
-  return (Object.keys(settingsSearchCatalog) as SearchableSettingId[]).map((id) => ({
-    id: `setting:${id}` as SettingsSearchActionId,
-    label: getSettingControlCopy(id, t).label,
-    keywords: [id, id.replaceAll("-", " "), ...settingsSearchCatalog[id].synonyms],
-  }));
+  return Object.keys(settingsSearchCatalog)
+    .filter(isSearchableSettingId)
+    .map((id) => {
+      const actionId: SettingsSearchActionId = `setting:${id}`;
+      return {
+        id: actionId,
+        label: getSettingControlCopy(id, t).label,
+        keywords: [id, id.replaceAll("-", " "), ...settingsSearchCatalog[id].synonyms],
+      };
+    });
 }
