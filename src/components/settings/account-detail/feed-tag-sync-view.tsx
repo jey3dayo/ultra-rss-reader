@@ -96,6 +96,11 @@ export function FeedTagSyncView({ status, failed, pending, change, retry }: Prop
               {t("tag_sync.unmatched", { total: status.report.unmatched })}
             </p>
           )}
+          {status.report.local_conflicts > 0 && (
+            <p role="status" className="text-sm text-foreground-soft">
+              {t("tag_sync.local_conflicts", { total: status.report.local_conflicts })}
+            </p>
+          )}
           {status.report.conflicts.map((pair) => (
             <div key={`${pair.first}:${pair.second}`} className="space-y-2">
               <p className="break-words text-sm">{t("tag_sync.conflict", { name: pair.name })}</p>

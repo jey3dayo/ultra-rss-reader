@@ -33,7 +33,11 @@ export const FeedTagSyncStatusSchema = s.strictObject({
       requires: v.nullable(changeId),
     }),
   ),
-  report: s.strictObject({ conflicts: v.array(s.strictObject(conflict)), unmatched: count }),
+  report: s.strictObject({
+    conflicts: v.array(s.strictObject(conflict)),
+    local_conflicts: count,
+    unmatched: count,
+  }),
 });
 export type FeedTagSyncStatus = v.InferOutput<typeof FeedTagSyncStatusSchema>;
 

@@ -14,7 +14,12 @@ it("accepts reviewed selection but does not accept a folder path through IPC", (
 });
 
 it("rejects a settings response that exposes the chosen private path", () => {
-  const response = { configured: true, enabled: true, changes: [], report: { conflicts: [], unmatched: 0 } };
+  const response = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
   expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, folder: "/tmp/test" })).toThrow();
 });

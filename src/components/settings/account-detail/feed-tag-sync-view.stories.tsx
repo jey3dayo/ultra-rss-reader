@@ -8,7 +8,12 @@ const meta = {
   component: FeedTagSyncView,
   loaders: [loadSettingsNamespace],
   args: {
-    status: { configured: false, enabled: false, changes: [], report: { conflicts: [], unmatched: 0 } },
+    status: {
+      configured: false,
+      enabled: false,
+      changes: [],
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    },
     pending: false,
     failed: false,
     change: fn(),
@@ -32,7 +37,7 @@ export const Paused: Story = {
     status: {
       configured: true,
       enabled: false,
-      report: { conflicts: [], unmatched: 0 },
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
       changes: [
         { id: "1", name: "Comic", action: "name", feed: null, requires: null },
         { id: "2", name: "Comic", action: "add", feed: "Example", requires: "1" },
@@ -47,7 +52,7 @@ export const Conflict: Story = {
       configured: true,
       enabled: true,
       changes: [],
-      report: { conflicts: [{ name: "Comic", first: "a", second: "b" }], unmatched: 2 },
+      report: { conflicts: [{ name: "Comic", first: "a", second: "b" }], local_conflicts: 1, unmatched: 2 },
     },
   },
 };

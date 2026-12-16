@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use uuid::Uuid;
@@ -132,6 +132,7 @@ fn enqueue(
     channel: &Channel,
     changes: Vec<Change>,
     initial: bool,
+    paused: bool,
 ) -> DomainResult<()> {
     if changes.is_empty() {
         return Ok(());
@@ -143,7 +144,6 @@ fn enqueue(
         params![channel.account, channel.device],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    let paused = channel.folder.is_none();
     let chunk_size = if paused { 1 } else { 4096 };
     for (index, batch) in changes.chunks(chunk_size).enumerate() {
         let op = Operation {
@@ -169,9 +169,30 @@ pub(crate) fn record(
     changes: Vec<Change>,
 ) -> DomainResult<()> {
     if let Some(ch) = channel(tx, account)? {
-        if account_group(tx, account)?.as_ref() == Some(&ch.group) {
-            enqueue(tx, &ch, changes, false)?;
+        if account_group(tx, account)?.as_ref() != Some(&ch.group) || changes.is_empty() {
+            return Ok(());
         }
+        if ch.folder.is_none() {
+            return enqueue(tx, &ch, changes, false, true);
+        }
+        let shared = shared_projection(tx, account)?;
+        let local = projection(tx, account)?;
+        let mut published: BTreeSet<_> = shared.names.keys().cloned().collect();
+        for change in &changes {
+            if let Change::Name { tag, .. } = change {
+                if !local.names.contains_key(tag) && !local.removed.contains(tag) && !local.aliases.contains_key(tag) {
+                    published.insert(tag.clone());
+                }
+            }
+        }
+        let (outbox, held) = changes.into_iter().partition(|change| match change {
+            Change::Name { tag, .. } | Change::Delete { tag } | Change::Link { tag, .. } => {
+                published.contains(tag)
+            }
+            Change::Merge { .. } => false,
+        });
+        enqueue(tx, &ch, outbox, false, false)?;
+        enqueue(tx, &ch, held, false, true)?;
     }
     Ok(())
 }
@@ -286,7 +307,7 @@ pub(crate) fn join(tx: &Transaction<'_>, account: &str, folder: &str) -> DomainR
             }
         }
     }
-    enqueue(tx, &ch, seed, true)
+    enqueue(tx, &ch, seed, true, false)
 }
 
 pub(crate) fn outbox(conn: &Connection, ch: &Channel) -> DomainResult<Vec<Operation>> {
@@ -301,18 +322,33 @@ pub(crate) fn outbox(conn: &Connection, ch: &Channel) -> DomainResult<Vec<Operat
     rows.map(|row| decode(row?)).collect()
 }
 
-fn ordered(conn: &Connection, account: &str) -> DomainResult<Vec<Operation>> {
+fn ordered(conn: &Connection, account: &str, shared_only: bool) -> DomainResult<Vec<Operation>> {
     let mut stmt = conn.prepare(
-        "SELECT payload FROM feed_tag_sync_events WHERE account_id=?1 ORDER BY clock, device_id, sequence",
+        "SELECT payload FROM feed_tag_sync_events
+         WHERE account_id=?1 AND (NOT ?2 OR state IN ('shared','outbox'))
+         ORDER BY clock, device_id, sequence",
     )?;
-    let rows = stmt.query_map([account], |row| row.get(0))?;
+    let rows = stmt.query_map(params![account, shared_only], |row| row.get(0))?;
     rows.map(|row| decode(row?)).collect()
 }
 
-fn projection(conn: &Connection, account: &str) -> DomainResult<Projection> {
+fn project(conn: &Connection, account: &str, shared_only: bool) -> DomainResult<Projection> {
     Ok(Projection::replay(
-        ordered(conn, account)?
+        ordered(conn, account, shared_only)?
             .into_iter()
             .flat_map(|op| op.changes),
     ))
+}
+
+pub(crate) fn projection(conn: &Connection, account: &str) -> DomainResult<Projection> {
+    project(conn, account, false)
+}
+
+pub(crate) fn shared_projection(conn: &Connection, account: &str) -> DomainResult<Projection> {
+    project(conn, account, true)
+}
+
+pub(crate) fn retired_ids(conn: &Connection, account: &str) -> DomainResult<BTreeSet<String>> {
+    let view = projection(conn, account)?;
+    Ok(view.removed.into_iter().chain(view.aliases.into_keys()).collect())
 }

@@ -201,6 +201,7 @@
     "heading": "Subscription tag sync",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. Tag names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",
+    "local_conflicts": "{{total}} tags conflict with changes kept on this device. Change the local tag name to check again.",
     "pause": "Pause sync",
     "sync_now": "Sync tags now",
     "review": "Choose which changes made while paused to send to other devices. Select a new tag before selecting its assignments.",

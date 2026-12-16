@@ -18,7 +18,7 @@ it("does not send paused edits by default and drops dependent links when a new t
       status={{
         configured: true,
         enabled: false,
-        report: { conflicts: [], unmatched: 0 },
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
         changes: [
           { id: "1", name: "Comic", action: "name", feed: null, requires: null },
           { id: "2", name: "Comic", action: "add", feed: "Example", requires: "1" },
@@ -40,4 +40,24 @@ it("does not send paused edits by default and drops dependent links when a new t
   fireEvent.click(tag);
   fireEvent.click(submit);
   expect(change).toHaveBeenLastCalledWith({ action: "resume", reviewed, selected: ["3"] });
+});
+
+it("reports a device-only conflict without presenting a merge action", () => {
+  const change = vi.fn();
+  const view = render(
+    <FeedTagSyncView
+      change={change}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        report: { conflicts: [], local_conflicts: 1, unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByRole("status")).toBeDefined();
+  expect(view.getAllByRole("button")).toHaveLength(2);
 });
