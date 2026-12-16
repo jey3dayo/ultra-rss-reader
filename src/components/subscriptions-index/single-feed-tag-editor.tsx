@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import {
@@ -29,6 +29,12 @@ type SingleFeedTagEditorProps = {
   isTargetActive: () => boolean;
   close: () => void;
   getReturnFocus: () => HTMLElement | null;
+};
+
+type SingleFeedTagPanelProps = Omit<SingleFeedTagEditorProps, "getReturnFocus"> & {
+  busy: RefObject<boolean>;
+  closeLabel: string;
+  focusHeading?: boolean;
 };
 
 type TagAssignmentListProps = {
@@ -71,9 +77,37 @@ function TagAssignmentList({ tags, feedId, pending, confirmedWhileStale, onToggl
   );
 }
 
-export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getReturnFocus }: SingleFeedTagEditorProps) {
+export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleFeedTagEditorProps) {
+  const { t } = useTranslation("common");
+  const busy = useRef(false);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy.current) close();
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        finalFocus={() => getReturnFocus() ?? true}
+        className="flex max-h-[90dvh] flex-col sm:max-w-lg"
+      >
+        <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={t("close")} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SingleFeedTagPanel({
+  feed,
+  query,
+  isTargetActive,
+  close,
+  busy,
+  closeLabel,
+  focusHeading,
+}: SingleFeedTagPanelProps) {
   const { t } = useTranslation("subscriptions");
-  const { t: tc } = useTranslation("common");
   const nameId = useId();
   const { mutateAsync } = useChangeFeedTags();
   const queryClient = useQueryClient();
@@ -82,8 +116,8 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
   const [changeFailed, setChangeFailed] = useState(false);
   const [failedAttach, setFailedAttach] = useState<FeedTagDto | null>(null);
   const [confirmed, setConfirmed] = useState<ConfirmedSnapshot | null>(null);
-  const busy = useRef(false);
-  const dialog = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const accountId = feed.account_id;
   const feedId = feed.id;
   const queryKey = queryKeys.feedTags.byAccount(accountId);
@@ -91,8 +125,12 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
   const hasTags = tags.length > 0;
   const canCreate = query.isSuccess && !query.isPaused && (hasTags || !query.isFetching);
 
+  useLayoutEffect(() => {
+    if (focusHeading) heading.current?.focus();
+  }, [focusHeading]);
+
   function isActive() {
-    return !!dialog.current?.isConnected && isTargetActive();
+    return !!content.current?.isConnected && isTargetActive();
   }
 
   async function applyTag(tag: FeedTagDto, checked: boolean) {
@@ -155,104 +193,94 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy.current) close();
-      }}
-    >
-      <DialogContent
-        ref={dialog}
-        showCloseButton={false}
-        finalFocus={() => getReturnFocus() ?? true}
-        className="flex max-h-[90dvh] flex-col sm:max-w-lg"
-      >
-        <DialogHeader>
-          <DialogTitle className="wrap-anywhere">{t("feed_tags.edit", { title: feed.title })}</DialogTitle>
-          <DialogDescription>{t("feed_tags.local")}</DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 space-y-4 overflow-y-auto p-1">
-          {query.isError ? (
-            <div className="space-y-2">
-              <p role="status" className="text-foreground-soft">
-                {t(hasTags ? "feed_tags.cached" : "feed_tags.single_load_error")}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending || query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                {t("feed_tags.retry")}
-              </Button>
-            </div>
-          ) : null}
-          {!hasTags && !query.isError && (query.isFetching || query.isPaused) ? (
+    <>
+      <DialogHeader>
+        <DialogTitle ref={heading} tabIndex={focusHeading ? -1 : undefined} className="wrap-anywhere">
+          {t("feed_tags.edit", { title: feed.title })}
+        </DialogTitle>
+        <DialogDescription>{t("feed_tags.local")}</DialogDescription>
+      </DialogHeader>
+      <div ref={content} className="min-h-0 space-y-4 overflow-y-auto p-1">
+        {query.isError ? (
+          <div className="space-y-2">
             <p role="status" className="text-foreground-soft">
-              {t("feed_tags.single_loading")}
+              {t(hasTags ? "feed_tags.cached" : "feed_tags.single_load_error")}
             </p>
-          ) : null}
-          {hasTags ? (
-            <>
-              <p className="text-foreground-soft">{t("feed_tags.single_changes")}</p>
-              <TagAssignmentList
-                tags={tags}
-                feedId={feedId}
-                pending={pending}
-                confirmedWhileStale={
-                  query.isError && confirmed?.updatedAt === query.dataUpdatedAt ? confirmed.assignments : null
-                }
-                onToggle={(tag, checked) => void run(() => applyTag(tag, checked))}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              {t("feed_tags.retry")}
+            </Button>
+          </div>
+        ) : null}
+        {!hasTags && !query.isError && (query.isFetching || query.isPaused) ? (
+          <p role="status" className="text-foreground-soft">
+            {t("feed_tags.single_loading")}
+          </p>
+        ) : null}
+        {hasTags ? (
+          <>
+            <p className="text-foreground-soft">{t("feed_tags.single_changes")}</p>
+            <TagAssignmentList
+              tags={tags}
+              feedId={feedId}
+              pending={pending}
+              confirmedWhileStale={
+                query.isError && confirmed?.updatedAt === query.dataUpdatedAt ? confirmed.assignments : null
+              }
+              onToggle={(tag, checked) => void run(() => applyTag(tag, checked))}
+            />
+          </>
+        ) : null}
+        {failedAttach ? (
+          <div className="space-y-2">
+            <p role="alert">{t("feed_tags.single_attach_error", { name: failedAttach.name })}</p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => void run(() => applyTag(failedAttach, true))}
+            >
+              {t("feed_tags.single_retry_attach")}
+            </Button>
+          </div>
+        ) : null}
+        {canCreate || (pending && !query.isError) ? (
+          <form className="space-y-2" onSubmit={submit}>
+            {!hasTags ? <p className="text-foreground-soft">{t("feed_tags.single_empty")}</p> : null}
+            <label htmlFor={nameId} className="block font-medium">
+              {t("feed_tags.new")}
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                id={nameId}
+                className="min-w-24 flex-1"
+                value={name}
+                maxLength={50}
+                readOnly={pending}
+                onChange={(event) => setName(event.currentTarget.value)}
               />
-            </>
-          ) : null}
-          {failedAttach ? (
-            <div className="space-y-2">
-              <p role="alert">{t("feed_tags.single_attach_error", { name: failedAttach.name })}</p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => void run(() => applyTag(failedAttach, true))}
-              >
-                {t("feed_tags.single_retry_attach")}
+              <Button type="submit" disabled={pending || !name.trim() || !!failedAttach || !canCreate}>
+                {t("feed_tags.single_create_attach")}
               </Button>
             </div>
-          ) : null}
-          {canCreate || (pending && !query.isError) ? (
-            <form className="space-y-2" onSubmit={submit}>
-              {!hasTags ? <p className="text-foreground-soft">{t("feed_tags.single_empty")}</p> : null}
-              <label htmlFor={nameId} className="block font-medium">
-                {t("feed_tags.new")}
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id={nameId}
-                  className="min-w-24 flex-1"
-                  value={name}
-                  maxLength={50}
-                  readOnly={pending}
-                  onChange={(event) => setName(event.currentTarget.value)}
-                />
-                <Button type="submit" disabled={pending || !name.trim() || !!failedAttach || !canCreate}>
-                  {t("feed_tags.single_create_attach")}
-                </Button>
-              </div>
-            </form>
-          ) : null}
-          {changeFailed && !failedAttach ? <p role="alert">{t("feed_tags.single_change_error")}</p> : null}
-          {pending ? (
-            <p role="status" className="text-foreground-soft">
-              {t("feed_tags.single_saving")}
-            </p>
-          ) : null}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" disabled={pending} onClick={close}>
-            {tc("close")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </form>
+        ) : null}
+        {changeFailed && !failedAttach ? <p role="alert">{t("feed_tags.single_change_error")}</p> : null}
+        {pending ? (
+          <p role="status" className="text-foreground-soft">
+            {t("feed_tags.single_saving")}
+          </p>
+        ) : null}
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="ghost" disabled={pending} onClick={close}>
+          {closeLabel}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }

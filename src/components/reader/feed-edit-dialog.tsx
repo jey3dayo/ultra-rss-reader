@@ -1,21 +1,75 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ComponentProps, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { FeedDto } from "@/api/tauri-commands";
 import { useFeedEditDialogController } from "@/components/reader/hooks/feed-dialogs/use-feed-edit-dialog-controller";
 import { useFeedEditDialogViewProps } from "@/components/reader/hooks/feed-dialogs/use-feed-edit-dialog-view-props";
+import { SingleFeedTagPanel } from "@/components/subscriptions-index/single-feed-tag-editor";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
+import { useFeedTags } from "@/hooks/use-feed-tags";
+import { restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 import type { FeedEditDialogProps } from "./feed-edit-dialog.types";
 import { FeedEditDialogView } from "./feed-edit-dialog-view";
 import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
+function FeedEditTagPane(props: Omit<ComponentProps<typeof SingleFeedTagPanel>, "query" | "closeLabel">) {
+  const { t } = useTranslation("common");
+  const query = useFeedTags(props.feed.account_id);
+  return <SingleFeedTagPanel {...props} closeLabel={t("back")} query={query} focusHeading />;
+}
+
 export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedEditDialogProps) {
   const folderLabelId = useId();
   const [unsubscribeOpen, setUnsubscribeOpen] = useState(false);
+  const [tagFeed, setTagFeed] = useState<FeedDto | null>(null);
+  const tagBusy = useRef(false);
+  const restoreTagButton = useRef(false);
+  const queryClient = useQueryClient();
   const deleteFeedMutation = useDeleteFeed();
   const selectedAccountId = useUiStore((s) =>
     accountScope === "subscriptions" ? (s.subscriptionsWorkspace?.accountId ?? null) : s.selectedAccountId,
   );
   const isStale = feed.account_id !== selectedAccountId;
+  const activeTagFeed = open && !isStale && tagFeed?.id === feed.id ? tagFeed : null;
+  const attachTagButton = useCallback((element: HTMLButtonElement | null) => {
+    if (element && restoreTagButton.current) {
+      restoreTagButton.current = false;
+      restoreFocusOnMicrotask(element);
+    }
+  }, []);
+  const closeFeedEdit = useCallback(
+    (next: boolean) => {
+      if (!next) {
+        setTagFeed(null);
+        restoreTagButton.current = false;
+      }
+      onOpenChange(next);
+    },
+    [onOpenChange],
+  );
+  function leaveTagPane() {
+    if (tagBusy.current) return;
+    restoreTagButton.current = true;
+    setTagFeed(null);
+  }
+  function isTagTargetActive(target: FeedDto) {
+    const current = useUiStore.getState();
+    const workspace = current.subscriptionsWorkspace;
+    const accountId =
+      accountScope === "subscriptions" && workspace?.kind === "index"
+        ? workspace.accountId
+        : accountScope !== "subscriptions" && !workspace
+          ? current.selectedAccountId
+          : null;
+    const feeds = queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount(target.account_id));
+    return (
+      target.account_id === accountId &&
+      !!feeds?.some(({ id, account_id }) => id === target.id && account_id === accountId)
+    );
+  }
 
   // Shared claim covering both save (handleSubmit, in the controller) and unsubscribe
   // (handleConfirmUnsubscribe, below), so the two mutually exclusive operations can
@@ -52,7 +106,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
   const controller = useFeedEditDialogController({
     feed,
     open,
-    onOpenChange,
+    onOpenChange: closeFeedEdit,
     claimOperation,
     releaseOperation,
     feedUrlEditable,
@@ -61,7 +115,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     open,
     feedSiteUrl: feed.site_url,
     feedUrl: feed.url,
-    onOpenChange,
+    onOpenChange: closeFeedEdit,
     folderLabelId,
     controller,
   });
@@ -85,9 +139,9 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
 
     if (open) {
       // react-doctor-disable-next-line react-doctor/no-prop-callback-in-effect -- accepted risk (owner-close request), .claude/rules/react-doctor-triage.md "Prop Callback In Effect Findings"
-      onOpenChange(false);
+      closeFeedEdit(false);
     }
-  }, [open, isStale, operationActive, onOpenChange]);
+  }, [open, isStale, operationActive, closeFeedEdit]);
 
   const handleConfirmUnsubscribe = async () => {
     if (!claimOperation()) {
@@ -115,6 +169,26 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     <>
       <FeedEditDialogView
         {...viewProps}
+        tagRow={{
+          accountId: feed.account_id,
+          feedId: feed.id,
+          disabled: isStale || operationActive,
+          buttonRef: attachTagButton,
+          edit: () => {
+            if (!operationActiveRef.current && isTagTargetActive(feed)) setTagFeed(feed);
+          },
+        }}
+        onLeaveTagPane={leaveTagPane}
+        tagPane={
+          activeTagFeed ? (
+            <FeedEditTagPane
+              feed={activeTagFeed}
+              isTargetActive={() => isTagTargetActive(activeTagFeed)}
+              close={leaveTagPane}
+              busy={tagBusy}
+            />
+          ) : null
+        }
         onRequestUnsubscribe={() => {
           if (isStale) {
             return;

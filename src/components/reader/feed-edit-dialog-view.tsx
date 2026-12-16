@@ -1,6 +1,8 @@
-import type { RefObject } from "react";
+import { type ReactNode, type RefCallback, type RefObject, useId } from "react";
+import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
+  Button,
   DeleteButton,
   FeedUrlRow,
   FormDialogShell,
@@ -9,6 +11,8 @@ import {
   LabeledSelectRow,
   SurfaceCard,
 } from "@/design-system";
+import { useFeedTags } from "@/hooks/use-feed-tags";
+import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import type { FeedDialogSelectOption } from "./feed-dialog-form.types";
 import type { FeedEditDialogUrlField } from "./feed-edit-dialog.types";
 import { FolderSelectView, type FolderSelectViewProps } from "./folder-select-view";
@@ -24,6 +28,14 @@ type FeedEditDialogViewLabels = {
   unsubscribeAction: string;
   feedInformation: string;
   unsubscribeDescription: string;
+};
+
+type FeedEditTagRowProps = {
+  accountId: string;
+  feedId: string;
+  disabled: boolean;
+  buttonRef: RefCallback<HTMLButtonElement>;
+  edit: () => void;
 };
 
 type FeedEditDialogViewProps = {
@@ -48,6 +60,9 @@ type FeedEditDialogViewProps = {
   folderSelectProps?: FolderSelectViewProps;
   labels: FeedEditDialogViewLabels;
   inputRef?: RefObject<HTMLInputElement | null>;
+  tagRow?: FeedEditTagRowProps;
+  tagPane?: ReactNode;
+  onLeaveTagPane?: () => void;
   onSubmit: () => void;
   onRequestUnsubscribe: () => void;
 };
@@ -88,6 +103,42 @@ function SaveErrorAlert({
   );
 }
 
+function FeedEditTagRow({ accountId, feedId, disabled, buttonRef, edit }: FeedEditTagRowProps) {
+  const { t } = useTranslation("reader");
+  const summaryId = useId();
+  const query = useFeedTags(accountId);
+  const ready = useI18nResourceNamespace("subscriptions");
+  const names = query.data?.filter((tag) => tag.feed_ids.includes(feedId)).map((tag) => tag.name);
+  const summary = names?.length
+    ? names.join(", ")
+    : query.isError
+      ? t("feed_tags.unavailable")
+      : query.isPending || query.isFetching || query.isPaused
+        ? t("feed_tags.loading")
+        : t("feed_tags.unassigned");
+  return (
+    <LabeledControlRow label={t("feed_tags.title")} className={FEED_EDIT_ROW_CLASS_NAME}>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+        <span id={summaryId} className="min-w-0 truncate text-xs text-foreground-soft" title={summary}>
+          {summary}
+        </span>
+        <Button
+          ref={buttonRef}
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={t("feed_tags.edit")}
+          aria-describedby={summaryId}
+          disabled={disabled || !ready}
+          onClick={edit}
+        >
+          {t("edit_ellipsis")}
+        </Button>
+      </div>
+    </LabeledControlRow>
+  );
+}
+
 export function FeedEditDialogView({
   open,
   title,
@@ -105,11 +156,18 @@ export function FeedEditDialogView({
   folderSelectProps,
   labels,
   inputRef,
+  tagRow,
+  tagPane,
+  onLeaveTagPane,
   onSubmit,
   onRequestUnsubscribe,
 }: FeedEditDialogViewProps) {
   // A save failure is shown inside this dialog, so it must stay open until the save settles.
   const handleOpenChange = (next: boolean) => {
+    if (!next && tagPane) {
+      onLeaveTagPane?.();
+      return;
+    }
     if (!next && loading) {
       return;
     }
@@ -126,7 +184,8 @@ export function FeedEditDialogView({
       loading={loading}
       cancelDisabled={loading}
       size="wide"
-      contentClassName="sm:max-w-[34rem]"
+      contentClassName={tagPane ? "max-h-[90dvh] gap-4 p-5 sm:max-w-lg" : "sm:max-w-[34rem]"}
+      alternateContent={tagPane}
       bodyClassName="space-y-0 py-3"
       onOpenChange={handleOpenChange}
       onSubmit={onSubmit}
@@ -180,6 +239,8 @@ export function FeedEditDialogView({
           <FolderSelectView {...folderSelectProps} layout="inline" compact />
         </div>
       ) : null}
+
+      {tagRow ? <FeedEditTagRow {...tagRow} /> : null}
 
       <SaveErrorAlert messages={saveErrorMessages} summaryLines={saveSummaryLines} />
 
