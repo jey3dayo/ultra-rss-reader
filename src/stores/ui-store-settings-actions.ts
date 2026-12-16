@@ -1,7 +1,7 @@
 import type { StoreApi } from "zustand";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
-import type { UiState, UiStoreSettingsActions, UiStoreState } from "@/stores/ui-store.types";
+import type { SettingsFirstRunIntent, UiState, UiStoreSettingsActions, UiStoreState } from "@/stores/ui-store.types";
 
 type UiStoreSet = StoreApi<UiStoreState>["setState"];
 
@@ -9,12 +9,17 @@ export function getSettingsAccountsViewState(
   accountId: string | null,
   addAccount: boolean,
   initialKind: AddAccountProviderKind | null = null,
-): Pick<UiState, "settingsAccountId" | "settingsAddAccount" | "settingsAddAccountInitialKind"> {
+  settingsFirstRunIntent: SettingsFirstRunIntent | null = null,
+): Pick<
+  UiState,
+  "settingsAccountId" | "settingsAddAccount" | "settingsAddAccountInitialKind" | "settingsFirstRunIntent"
+> {
   if (addAccount) {
     return {
       settingsAccountId: null,
       settingsAddAccount: true,
       settingsAddAccountInitialKind: initialKind,
+      settingsFirstRunIntent,
     };
   }
 
@@ -22,7 +27,12 @@ export function getSettingsAccountsViewState(
     settingsAccountId: accountId,
     settingsAddAccount: false,
     settingsAddAccountInitialKind: null,
+    settingsFirstRunIntent,
   };
+}
+
+function retainFirstRunIntent(intent: SettingsFirstRunIntent | null, accountId: string | null) {
+  return intent?.phase !== "create" && intent?.accountId === accountId ? intent : null;
 }
 
 function isSettingsSetupLocked(
@@ -88,6 +98,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsOpen: false,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,
+              settingsFirstRunIntent: null,
               settingsLoading: false,
             },
       ),
@@ -100,6 +111,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsAccountId: null,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,
+              settingsFirstRunIntent: null,
             },
       ),
     openSettingsAccount: (accountId) =>
@@ -112,20 +124,30 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               ...getSettingsAccountsViewState(accountId, false),
             },
       ),
-    openSettingsAddAccount: (initialKind) =>
+    openSettingsAddAccount: (initialKind, destination) =>
       set((state) =>
         isSettingsSetupLocked(state)
           ? state
           : {
               settingsOpen: true,
               settingsCategory: "accounts",
-              ...getSettingsAccountsViewState(null, true, initialKind ?? null),
+              ...getSettingsAccountsViewState(
+                null,
+                true,
+                initialKind ?? null,
+                initialKind === "Local" && destination ? { phase: "create", destination } : null,
+              ),
             },
       ),
     setSettingsAccountId: (accountId) =>
       set((state) =>
         canApplySettingsAccountTransition(state, accountId, false)
-          ? getSettingsAccountsViewState(accountId, false)
+          ? getSettingsAccountsViewState(
+              accountId,
+              false,
+              null,
+              retainFirstRunIntent(state.settingsFirstRunIntent, accountId),
+            )
           : state,
       ),
     setSettingsAddAccount: (show, initialKind) =>
@@ -137,7 +159,12 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
     setSettingsAccountsView: (accountId, addAccount, initialKind) =>
       set((state) =>
         canApplySettingsAccountTransition(state, accountId, addAccount)
-          ? getSettingsAccountsViewState(accountId, addAccount, initialKind ?? null)
+          ? getSettingsAccountsViewState(
+              accountId,
+              addAccount,
+              initialKind ?? null,
+              addAccount ? null : retainFirstRunIntent(state.settingsFirstRunIntent, accountId),
+            )
           : state,
       ),
     setSettingsLoading: (loading) => set({ settingsLoading: loading }),

@@ -308,8 +308,24 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
           dispatch({ type: "setField", field: "cloudflareAccessClientSecret", value: "" });
           upsertCachedAccount(qc, account);
           invalidateQueryKeysLogOnly(qc, [queryKeys.accounts.root, queryKeys.feeds.root]);
-          const { selectAccount } = useUiStore.getState();
-          selectAccount(account.id);
+          const ui = useUiStore.getState();
+          if (
+            payload.kind === "Local" &&
+            account.kind === "Local" &&
+            ui.settingsOpen &&
+            ui.settingsCategory === "accounts" &&
+            ui.settingsAddAccount &&
+            ui.settingsFirstRunIntent?.phase === "create"
+          ) {
+            useUiStore.setState({
+              settingsFirstRunIntent: {
+                phase: "sync",
+                destination: ui.settingsFirstRunIntent.destination,
+                accountId: account.id,
+              },
+            });
+          }
+          ui.selectAccount(account.id);
           void runAccountSetupSync({
             accountId: account.id,
             queryClient: qc,

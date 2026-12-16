@@ -181,7 +181,7 @@ describe("first-run choices", () => {
   });
 
   function expectChoices(pane: "list" | "sidebar" | "content" | null) {
-    for (const name of ["Start on this device", "Connect to FreshRSS"]) {
+    for (const name of ["Add a URL", "Import subscriptions (OPML)", "Connect to FreshRSS"]) {
       const buttons = screen.queryAllByRole("button", { name });
       expect(buttons).toHaveLength(pane ? 1 : 0);
       if (!pane) continue;
@@ -208,7 +208,7 @@ describe("first-run choices", () => {
     ["mobile", "list", "removed", "list", "ready", "error"],
     ["mobile", "content", "removed", "content", "error", "ready"],
   ] as const)(
-    "shows exactly one pair only for confirmed zero accounts in %s/%s id=%s pane=%s articles=%s search=%s",
+    "shows each first-run choice once only for confirmed zero accounts in %s/%s id=%s pane=%s articles=%s search=%s",
     async (layoutMode, focusedPane, selectedAccountId, pane, articleState, searchState) => {
       const refetch = createDeferred<typeof sampleAccounts>();
       setupTauriMocks((cmd) => (cmd === "list_accounts" ? refetch.promise : undefined));
@@ -252,7 +252,7 @@ describe("first-run choices", () => {
     expect(queryClient.getQueryState(queryKeys.accounts.root)).toMatchObject({ status: "pending", data: undefined });
     expectChoices(null);
     accounts.resolve([]);
-    expect(await screen.findByRole("button", { name: "Start on this device" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Add a URL" })).toBeVisible();
   });
 
   it.each([
