@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ArticleList } from "@/components/reader/article-list";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
-import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";
+import { ReaderFeedTagFilter, SidebarFeedTags } from "@/components/reader/reader-feed-tags";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
@@ -155,19 +155,30 @@ describe("reader subscription tags", () => {
     expect(await screen.findByText("Selected post")).toBeInTheDocument();
     expect(await screen.findByText("1 unread")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Clear the subscription tag filter/ })).toBeDisabled();
+    const scope = { kind: "folder" as const, folderId: "inbox", accountId: "acc-1", tagIds: ["work"] };
+    const countRequests = () => recorder.calls.filter(({ cmd }) => cmd === "count_feed_tagged_unread_articles").length;
+    const countRequestsBeforeOffline = countRequests();
     tags = null;
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
     });
     expect(await screen.findByRole("button", { name: "Reload subscription tags" })).toBeInTheDocument();
     expect(screen.getByText("Selected post")).toBeInTheDocument();
+    expect(screen.getByText("Using previously loaded subscription tags.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Work", pressed: true })).toBeVisible();
+    expect(screen.getByText("1 unread")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Clear subscription tag filters" })).toBeVisible();
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.feedTagged.unread(scope) });
+    });
+    expect(countRequests()).toBe(countRequestsBeforeOffline);
+    expect(screen.getByText("1 unread")).toBeVisible();
     act(() => {
       window.dispatchEvent(new CustomEvent(keyboardEvents.markAllRead));
     });
     fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search articles" }), { target: { value: "tagged" } });
     expect(await screen.findByText("Tagged match")).toBeInTheDocument();
-    const scope = { kind: "folder", folderId: "inbox", accountId: "acc-1", tagIds: ["work"] };
     expect(recorder.calls).toEqual(
       expect.arrayContaining([
         { cmd: "count_feed_tagged_unread_articles", args: { scope } },
@@ -181,8 +192,51 @@ describe("reader subscription tags", () => {
     });
     expect(await screen.findByText(/A selected subscription tag is unavailable/)).toBeInTheDocument();
     expect(screen.queryByText("Tagged match")).toBeNull();
+    expect(screen.queryByText("1 unread")).toBeNull();
     expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear subscription tag filters" }));
+    expect(useUiStore.getState().selection).toEqual(folder);
+  });
+
+  it("shows a cold failure without cached names or counts from another scope", async () => {
+    let unavailable = true;
+    const recorder = createTauriMockCallRecorder((cmd, args) => {
+      if (cmd === "list_feed_tags") {
+        if (unavailable || args.accountId !== "acc-1") throw { type: "UserVisible", message: "offline" };
+        return [tag];
+      }
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      return undefined;
+    });
+    setupTauriMocks(recorder.handler);
+    const { wrapper } = createQueryWrapper();
+    useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
+    render(<ReaderFeedTagFilter />, { wrapper });
+
+    const retry = await screen.findByRole("button", { name: "Reload subscription tags" });
+    expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
+    expect(screen.queryByRole("button", { name: "Work" })).toBeNull();
+    expect(recorder.calls.some(({ cmd }) => cmd === "count_feed_tagged_unread_articles")).toBe(false);
+
+    unavailable = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("button", { name: "Work", pressed: true })).toBeVisible();
+    expect(await screen.findByText("1 unread")).toBeVisible();
+
+    act(() => useUiStore.setState({ selection: { ...folder, feedTagIds: ["work", "missing"] } }));
+    expect(screen.getByText("Selected tags: Work")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("A selected subscription tag is unavailable");
+    expect(screen.queryByText("1 unread")).toBeNull();
+
+    act(() => {
+      useUiStore.getState().selectAccount("acc-2");
+      useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
+    });
+    expect(await screen.findByRole("button", { name: "Reload subscription tags" })).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
+    expect(screen.queryByText(/Work/)).toBeNull();
+    expect(screen.queryByText("1 unread")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear subscription tag filters" }));
     expect(useUiStore.getState().selection).toEqual(folder);
   });
 
