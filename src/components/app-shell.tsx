@@ -64,6 +64,7 @@ import { AppConfirmDialog } from "./app-confirm-dialog";
 import { AppLayout } from "./app-layout";
 
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
+const browserRailActionToastVariants = new Set<ToastData["variant"]>(["sync-recovery", "feed-added", "opml-export"]);
 const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
   variants: {
     aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
@@ -197,10 +198,7 @@ function NotificationToasts() {
     Boolean(browserUrl && operationToast) ||
     (inRail &&
       Boolean(
-        renderedToast?.variant === "sync-recovery" ||
-          renderedToast?.variant === "feed-added" ||
-          renderedToast?.variant === "opml-export" ||
-          (railBounds && railBounds.maxWidthPx < 192),
+        browserRailActionToastVariants.has(renderedToast?.variant) || (railBounds && railBounds.maxWidthPx < 192),
       ));
   const primary = (
     <NotificationToastSlot
