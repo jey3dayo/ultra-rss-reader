@@ -1,4 +1,6 @@
 {
+  "search_locked": "Wait for the current operation to finish before opening another setting.",
+  "search_target_unavailable": "That setting is not currently available.",
   "preferences": "Settings",
   "close_preferences": "Close settings",
   "accounts_heading": "Accounts",

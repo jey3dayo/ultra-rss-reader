@@ -17,6 +17,7 @@ import type { PlatformInfo } from "@/api/schemas";
 import { useStableOpenTranslation } from "@/lib/i18n/use-stable-open-translation";
 import { getShortcutDisplay } from "@/lib/keyboard/keyboard-shortcuts";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { buildSettingsSearchItems } from "@/lib/settings/settings-search-catalog";
 import { useUiStore } from "@/stores/ui-store";
 import type { PaletteAction } from "../../command-palette.types";
 
@@ -26,6 +27,7 @@ type UseCommandPaletteActionsParams = {
   manualUpdateCheckAvailable: boolean;
   shortcutPrefs: Record<string, string>;
   selectedAccountId: string | null;
+  includeSettingsSearch?: boolean;
 };
 
 type UseCommandPaletteActionsResult = PaletteAction[];
@@ -36,6 +38,7 @@ export function useCommandPaletteActions({
   manualUpdateCheckAvailable,
   shortcutPrefs,
   selectedAccountId,
+  includeSettingsSearch = false,
 }: UseCommandPaletteActionsParams): UseCommandPaletteActionsResult {
   const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const t = useStableOpenTranslation("reader", open);
@@ -238,9 +241,14 @@ export function useCommandPaletteActions({
       });
     }
 
+    if (includeSettingsSearch) {
+      actions.push(...buildSettingsSearchItems(tSettings).map((setting) => ({ ...setting, icon: SettingsIcon })));
+    }
+
     return actions;
   }, [
     bulkDisabled,
+    includeSettingsSearch,
     manualUpdateCheckAvailable,
     platformKind,
     selectedAccountId,

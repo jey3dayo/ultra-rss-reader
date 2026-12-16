@@ -1,0 +1,116 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createWrapper } from "@tests/helpers/create-wrapper";
+import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandPalette } from "@/components/reader/command-palette";
+import { SettingsModal } from "@/components/settings/settings-modal";
+import { SettingsModalView } from "@/components/settings/settings-modal-view";
+import i18n from "@/lib/i18n";
+import { usePreferencesStore } from "@/stores/preferences-store";
+import { useUiStore } from "@/stores/ui-store";
+
+function SearchHarness() {
+  const settingsOpen = useUiStore((state) => state.settingsOpen);
+  const commandPaletteOpen = useUiStore((state) => state.commandPaletteOpen);
+  return (
+    <>
+      {settingsOpen && <SettingsModal />}
+      {commandPaletteOpen && <CommandPalette />}
+    </>
+  );
+}
+
+describe("Settings search from the command palette", () => {
+  beforeEach(() => {
+    vi.stubEnv("DEV", false);
+    Element.prototype.scrollIntoView = vi.fn();
+    useUiStore.setState({ ...useUiStore.getInitialState(), commandPaletteOpen: true });
+    usePreferencesStore.setState({ prefs: {}, pendingPreferenceSaves: 0, failedPreferenceSaveKeys: [] });
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_preferences") return {};
+      if (cmd === "list_accounts" || cmd === "list_tags") return [];
+      return undefined;
+    });
+  });
+
+  afterEach(async () => {
+    useUiStore.setState(useUiStore.getInitialState());
+    usePreferencesStore.setState(usePreferencesStore.getInitialState());
+    await i18n.changeLanguage("en");
+  });
+
+  it.each([
+    { language: "en", query: "text size", key: "appearance.font_size", role: "combobox", category: "appearance" },
+    { language: "ja", query: "最前面", key: "reading.window_always_on_top", role: "switch", category: "reading" },
+  ] as const)("opens a closed settings dialog and focuses the translated control ($language)", async (fixture) => {
+    await i18n.changeLanguage(fixture.language);
+    const user = userEvent.setup();
+    const label = i18n.getFixedT(fixture.language, "settings")(fixture.key);
+    render(<SearchHarness />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByRole("combobox"), `>${fixture.query}`);
+    await user.click(await screen.findByRole("option", { name: label }));
+
+    const settings = await screen.findByRole("dialog", { name: i18n.t("settings:preferences") });
+    await waitFor(() => expect(within(settings).getByRole(fixture.role, { name: label })).toHaveFocus());
+    expect(useUiStore.getState().settingsCategory).toBe(fixture.category);
+    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+  });
+
+  it("navigates within an already open settings dialog and respects a pending-save lock", async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({ commandPaletteOpen: false });
+    useUiStore.getState().openSettings("general");
+    usePreferencesStore.setState({ pendingPreferenceSaves: 1 });
+    render(<SearchHarness />, { wrapper: createWrapper() });
+    await screen.findByRole("dialog", { name: "Settings" });
+    act(() => useUiStore.getState().openCommandPalette());
+
+    const selectFontSize = async () => {
+      const combo = await screen.findByPlaceholderText(i18n.t("reader:command_palette.placeholder"));
+      await user.type(combo, ">font-size");
+      await user.click(await screen.findByRole("option", { name: i18n.t("settings:appearance.font_size") }));
+    };
+    await selectFontSize();
+    await waitFor(() => expect(useUiStore.getState().toastMessage?.severity).toBe("warning"));
+    expect(useUiStore.getState().settingsCategory).toBe("general");
+
+    act(() => {
+      usePreferencesStore.setState({ pendingPreferenceSaves: 0 });
+      useUiStore.getState().openCommandPalette();
+    });
+    await selectFontSize();
+
+    const settings = await screen.findByRole("dialog", { name: "Settings" });
+    await waitFor(() =>
+      expect(within(settings).getByRole("combobox", { name: i18n.t("settings:appearance.font_size") })).toHaveFocus(),
+    );
+    expect(useUiStore.getState().settingsCategory).toBe("appearance");
+  });
+
+  it("does not claim a disabled control received initial focus", async () => {
+    const onFocusResult = vi.fn();
+    const request = { id: "theme", category: "appearance", initial: true } as const;
+    render(
+      <SettingsModalView
+        open
+        title="Settings"
+        closeLabel="Close settings"
+        navigation={null}
+        accountsNavigation={null}
+        content={
+          <button type="button" data-settings-control="theme" disabled>
+            Theme
+          </button>
+        }
+        onClose={() => {}}
+        onOpenChange={() => {}}
+        focusRequest={request}
+        onFocusResult={onFocusResult}
+      />,
+    );
+    await waitFor(() => expect(onFocusResult).toHaveBeenCalledWith(request, false));
+    expect(screen.getByRole("button", { name: "Theme" })).not.toHaveFocus();
+  });
+});

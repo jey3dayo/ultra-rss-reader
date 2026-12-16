@@ -1,4 +1,6 @@
 {
+  "search_locked": "操作中のため設定を移動できません。操作が終わってからやり直してください。",
+  "search_target_unavailable": "該当の設定は現在利用できません。",
   "preferences": "環境設定",
   "close_preferences": "環境設定を閉じる",
   "accounts_heading": "アカウント",

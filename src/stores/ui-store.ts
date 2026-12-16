@@ -94,6 +94,7 @@ const initialState: UiState = {
   isFeedsSectionOpen: true,
   isTagsSectionOpen: true,
   settingsOpen: false,
+  settingsSearchRequest: null,
   settingsCategory: "general",
   settingsAccountId: null,
   settingsAddAccount: false,

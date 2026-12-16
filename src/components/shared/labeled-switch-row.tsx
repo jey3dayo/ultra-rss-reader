@@ -4,6 +4,7 @@ import { LabeledControlRow } from "@/components/shared/labeled-control-row";
 
 type LabeledSwitchRowProps = {
   label: string;
+  settingsControlId?: string;
   description?: string;
   descriptionPlacement?: "column" | "below";
   checked: boolean;
@@ -16,6 +17,7 @@ type LabeledSwitchRowProps = {
 
 export function LabeledSwitchRow({
   label,
+  settingsControlId,
   description,
   descriptionPlacement,
   checked,
@@ -40,6 +42,7 @@ export function LabeledSwitchRow({
           onCheckedChange={(nextChecked) => onChange(nextChecked)}
           disabled={disabled}
           aria-label={label}
+          data-settings-control={settingsControlId}
           aria-describedby={descriptionId}
         />
       )}
