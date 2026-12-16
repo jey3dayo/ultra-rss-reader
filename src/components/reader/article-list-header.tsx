@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { ArticleListHeaderActions } from "./article-list-header-actions";
 import { ArticleListHeaderSearch } from "./article-list-header-search";
+import type { ArticleListBrowseScope } from "./hooks/article-list/article-list-browse-scope";
 import { useReaderPassiveLayoutNotify } from "./hooks/use-reader-passive-layout-context";
 
 type ArticleListHeaderLabels = {
@@ -15,6 +16,7 @@ type ArticleListHeaderLabels = {
 
 export type ArticleListHeaderProps = {
   showSearch: boolean;
+  browseScope?: ArticleListBrowseScope | null;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
   searchScopeDescription?: string;
@@ -35,6 +37,7 @@ export type ArticleListHeaderProps = {
 
 export function ArticleListHeader({
   showSearch,
+  browseScope,
   searchQuery,
   searchInputRef,
   searchScopeDescription,
@@ -76,6 +79,7 @@ export function ArticleListHeader({
       >
         <ArticleListHeaderActions
           showSearch={showSearch}
+          browseScope={showSearch ? null : browseScope}
           showSidebarButton={showSidebarButton}
           sidebarButtonLabel={sidebarButtonLabel}
           sidebarButtonText={sidebarButtonText}

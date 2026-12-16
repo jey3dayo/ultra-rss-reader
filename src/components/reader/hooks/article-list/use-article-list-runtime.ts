@@ -11,6 +11,7 @@ import { useCancelReaderQueriesOnAccountSwitch } from "@/hooks/use-cancel-reader
 import { resolveReaderAccounts } from "@/lib/account/account-selection";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 import { useUiStore } from "@/stores/ui-store";
+import { buildArticleListBrowseScope } from "./article-list-browse-scope";
 import { buildArticleListSearchScopeCopy } from "./use-article-list-search-scope-copy";
 
 type SearchWorkspace = Pick<ReturnType<typeof useUiStore.getState>, "selectedAccountId" | "selection" | "viewMode">;
@@ -98,17 +99,21 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
   }, [contextKey]);
 
   const account = accountsQuery.data?.find((item) => item.id === selectedAccountId);
+  const accountName = account?.display_name ?? account?.name;
   const scopeCopy = search.showSearch
     ? buildArticleListSearchScopeCopy({
         selectedAccountId,
         t,
         metadata: sources.searchScopeMetadata,
-        accountName: account?.display_name ?? account?.name,
+        accountName,
         scope: actualScope,
         feeds: sources.feeds,
       })
     : undefined;
 
+  const browseScope = search.showSearch
+    ? null
+    : buildArticleListBrowseScope({ t, selectedAccountId, accountName, source: sources });
   const taggedFeedIds = sources.taggedFeedIds;
   const searchResults = useMemo(
     () =>
@@ -120,6 +125,7 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
   return {
     ...uiState,
     isFirstRun,
+    browseScope,
     source: sources,
     ...search,
     handleCloseSearch,
