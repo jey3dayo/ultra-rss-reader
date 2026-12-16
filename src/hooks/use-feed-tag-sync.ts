@@ -21,6 +21,8 @@ async function refreshTags(client: QueryClient, accountId: string) {
   );
 }
 
+type ConfigurationFailure = FeedTagSyncSetting["action"] | null;
+
 type Notice = "limit" | "unsupported_folder" | "unavailable" | null;
 
 async function exchange(client: QueryClient) {
@@ -28,7 +30,7 @@ async function exchange(client: QueryClient) {
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {
-      client.setQueryData(configurationFailureKey(id), false);
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), null);
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
@@ -121,16 +123,21 @@ export function useFeedTagSync(accountId: string) {
     queryKey: statusKey(accountId),
     queryFn: () => getFeedTagSync(accountId).then(Result.unwrap()),
   });
-  const configurationFailure = useQuery<boolean>({ queryKey: configurationFailureKey(accountId), queryFn: skipToken });
+  const configurationFailure = useQuery<ConfigurationFailure>({
+    queryKey: configurationFailureKey(accountId),
+    queryFn: skipToken,
+  });
   const notice = useQuery<Notice>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
     mutationFn: (setting: FeedTagSyncSetting) => configureFeedTagSync(accountId, setting).then(Result.unwrap()),
-    onError: () => {
-      client.setQueryData(configurationFailureKey(accountId), true);
+    onError: (_, setting) => {
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(accountId), setting.action);
     },
     onSuccess: async (ok, setting) => {
-      client.setQueryData(configurationFailureKey(accountId), false);
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(accountId), (previous) =>
+        ok || previous === setting.action ? null : previous,
+      );
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
@@ -139,7 +146,7 @@ export function useFeedTagSync(accountId: string) {
     },
   });
   return {
-    status: status.data,
+    status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
     failed:
       status.isError ||
@@ -148,9 +155,9 @@ export function useFeedTagSync(accountId: string) {
       status.data?.enabled && !status.isError && !configurationFailure.data && !unavailable.data ? notice.data : null,
     change: configure.mutate,
     retry: async () => {
-      if (!status.data) {
-        await status.refetch();
-        return;
+      if (status.isError || !status.data) {
+        const refreshed = await status.refetch();
+        if (!status.data?.enabled || !refreshed.data?.enabled) return;
       }
       await syncFeedTags(client);
     },

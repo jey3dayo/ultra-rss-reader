@@ -181,3 +181,43 @@ it("clears a failed folder choice when the next picker is cancelled without star
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
   expect(runFeedTagSync).not.toHaveBeenCalled();
 });
+
+it.each([true, false])("reloads stale status after sync was disabled (configured: %s)", async (configured) => {
+  vi.clearAllMocks();
+  const { client, view } = renderSettings(true);
+  const controls = await view.findAllByRole("button");
+  vi.mocked(getFeedTagSync)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(
+      Result.succeed({
+        configured,
+        enabled: false,
+        changes: [],
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      }),
+    );
+  await act(async () => {
+    await client.invalidateQueries();
+  });
+  await view.findByRole("alert");
+  fireEvent.click(controls[0]);
+  await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+  expect(getFeedTagSync).toHaveBeenCalledTimes(3);
+  expect(runFeedTagSync).not.toHaveBeenCalled();
+});
+
+it("does not erase a failed pause when cancelling a different action", async () => {
+  vi.clearAllMocks();
+  const { view } = renderSettings(true);
+  const controls = await view.findAllByRole("button");
+  vi.mocked(configureFeedTagSync)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Result.succeed(false));
+  fireEvent.click(controls[1]);
+  await view.findByRole("alert");
+  fireEvent.click(controls[2]);
+  await waitFor(() => expect(configureFeedTagSync).toHaveBeenLastCalledWith("a", { action: "change_folder" }));
+  await waitFor(() => expect(controls[2].hasAttribute("disabled")).toBe(false));
+  expect(view.getByRole("alert")).toBeDefined();
+  expect(runFeedTagSync).not.toHaveBeenCalled();
+});
