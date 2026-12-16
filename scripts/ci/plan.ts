@@ -187,9 +187,11 @@ export function parseChangedPaths(diff: string): ChangedPaths {
   return { paths, unclassifiable };
 }
 
-export function detectPlan(event: string, readDiff: () => string): Plan {
+export function detectPlan(event: string, readDiff: () => string | null): Plan {
   if (event !== "pull_request") return fullPlan();
   // Detection errors fail the planner; they must never turn an incomplete diff into a smaller plan.
-  const { paths, unclassifiable } = parseChangedPaths(readDiff());
+  const diff = readDiff();
+  if (diff === null) return fullPlan();
+  const { paths, unclassifiable } = parseChangedPaths(diff);
   return unclassifiable ? fullPlan() : planChanges(event, paths);
 }

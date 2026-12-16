@@ -325,6 +325,55 @@ test("a verified empty PR diff skips heavy checks without bypassing the gate", (
   assert.ok(validateGate(plan, { ...needs, "change-plan": { result: "failure" } }, "pull_request").length);
 });
 
+test("an empty three-dot diff with multiple merge bases does not skip CI", (context) => {
+  const dir = temporaryDirectory(context);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q");
+  git("config", "user.name", "CI fixture");
+  git("config", "user.email", "ci-fixture@example.invalid");
+  git("commit", "--allow-empty", "-qm", "root");
+  const root = git("rev-parse", "HEAD");
+  writeFileSync(join(dir, "a.txt"), "a\n");
+  git("add", "a.txt");
+  git("commit", "-qm", "a");
+  const a = git("rev-parse", "HEAD");
+  git("checkout", "--detach", "-q", root);
+  writeFileSync(join(dir, "b.txt"), "b\n");
+  git("add", "b.txt");
+  git("commit", "-qm", "b");
+  const b = git("rev-parse", "HEAD");
+
+  const bases = [a, b];
+  const merge = (tree: string, first: string, second: string) =>
+    git("commit-tree", `${tree}^{tree}`, "-p", first, "-p", second, "-m", "cross merge");
+  const base = merge(a, b, a);
+  const initialHead = merge(b, a, b);
+  assert.equal(git("merge-base", "--all", base, initialHead).split("\n").length, 2);
+  const selected = git("merge-base", base, initialHead);
+  const other = bases.find((candidate) => candidate !== selected);
+  assert.ok(other);
+  const checkedBase = merge(other, b, a);
+  const checkedHead = merge(selected, a, b);
+  assert.equal(git("diff", "--name-status", `${checkedBase}...${checkedHead}`, "--"), "");
+  const mergedTree = git("merge-tree", "--write-tree", checkedBase, checkedHead);
+  assert.match(git("diff", "--name-status", checkedBase, mergedTree, "--"), /^D\t[ab]\.txt$/);
+
+  const output = join(dir, "github-output");
+  execFileSync(process.execPath, [resolve("scripts/ci/change-plan.ts")], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      PR_BASE_SHA: checkedBase,
+      PR_HEAD_SHA: checkedHead,
+      GITHUB_OUTPUT: output,
+    },
+    stdio: "pipe",
+  });
+  assert.ok(readFileSync(output, "utf8").includes("empty=false"));
+  assert.ok(readFileSync(output, "utf8").includes(`plan=${JSON.stringify(fullPlan())}`));
+});
+
 test("real git diff detects deletion and rename beyond the API first-page limit", (context) => {
   const dir = temporaryDirectory(context);
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });

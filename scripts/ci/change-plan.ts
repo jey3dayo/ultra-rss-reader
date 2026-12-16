@@ -8,7 +8,7 @@ const plan = detectPlan(process.env.GITHUB_EVENT_NAME ?? "", () => {
   if (!base || !head || !/^[a-f0-9]{40}$/.test(base) || !/^[a-f0-9]{40}$/.test(head)) {
     throw new Error("Missing PR base/head commit SHA");
   }
-  return execFileSync(
+  const diff = execFileSync(
     "git",
     ["diff", "--name-status", "-z", "--find-renames", "--ignore-submodules=none", `${base}...${head}`, "--"],
     {
@@ -16,6 +16,14 @@ const plan = detectPlan(process.env.GITHUB_EVENT_NAME ?? "", () => {
       maxBuffer: 64 * 1024 * 1024,
     },
   );
+  if (diff === "") {
+    const mergeBases = execFileSync("git", ["merge-base", "--all", base, head], { encoding: "utf8" }).trimEnd();
+    if (!/^[a-f0-9]{40}$/.test(mergeBases)) {
+      console.log("Empty PR diff has no unique merge base; running the full CI suite.");
+      return null;
+    }
+  }
+  return diff;
 });
 const outputs = {
   plan: JSON.stringify(plan),
