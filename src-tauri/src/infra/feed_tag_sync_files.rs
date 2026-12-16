@@ -137,8 +137,17 @@ fn hard_link_issue(error: &std::io::Error) -> FolderIssue {
     }
 }
 
-fn publish(dir: &Path, op: &Operation) -> Result<(), FolderIssue> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WriteMode {
+    Pending,
+    Restore,
+}
+
+fn publish(dir: &Path, op: &Operation, mode: WriteMode) -> Result<(), FolderIssue> {
     let path = dir.join(format!("{:08}.json", op.sequence));
+    if mode == WriteMode::Restore && path.symlink_metadata().is_ok() {
+        return Ok(());
+    }
     let bytes = serde_json::to_vec(op).map_err(|_| unavailable())?;
     if bytes.len() as u64 > MAX_FILE {
         return Err(FolderIssue::Unavailable);
@@ -154,6 +163,11 @@ fn publish(dir: &Path, op: &Operation) -> Result<(), FolderIssue> {
     let result = write.map_err(|_| FolderIssue::Unavailable).and_then(|()| {
         match fs::hard_link(&temp, &path) {
             Ok(()) => Ok(()),
+            Err(error)
+                if mode == WriteMode::Restore && error.kind() == ErrorKind::AlreadyExists =>
+            {
+                Ok(())
+            }
             Err(error) if error.kind() == ErrorKind::AlreadyExists => match read(&path) {
                 Ok(old) if old == bytes => Ok(()),
                 _ => Err(FolderIssue::Unavailable),
@@ -176,17 +190,37 @@ pub(crate) fn publish_outbox(
     group: &str,
     outbox: &[Operation],
 ) -> Result<(), FolderIssue> {
+    write_operations(root, group, outbox, WriteMode::Pending)
+}
+
+pub(crate) fn restore_missing(
+    root: &Path,
+    group: &str,
+    shared: &[Operation],
+) -> Result<(), FolderIssue> {
+    write_operations(root, group, shared, WriteMode::Restore)
+}
+
+fn write_operations(
+    root: &Path,
+    group: &str,
+    events: &[Operation],
+    mode: WriteMode,
+) -> Result<(), FolderIssue> {
     let ops = operations(root, group)?;
-    for batch in outbox.chunk_by(|a, b| a.device == b.device) {
+    for batch in events.chunk_by(|a, b| a.device == b.device) {
         let device = &batch[0].device;
         if !is_uuid(device) {
             return Err(FolderIssue::Unavailable);
         }
         let dir = ops.join(device);
+        if mode == WriteMode::Restore && dir.symlink_metadata().is_ok_and(|meta| !meta.is_dir()) {
+            continue;
+        }
         directory(&dir, true)?;
         for op in batch {
             op.validate(group)?;
-            publish(&dir, op)?;
+            publish(&dir, op, mode)?;
         }
     }
     Ok(())

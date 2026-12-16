@@ -12,7 +12,7 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
 use crate::infra::db::sqlite_feed_tag::inbox as inbox_db;
 use crate::infra::feed_tag_inbox_files::relative_directory;
-use crate::infra::feed_tag_sync_files::{publish_outbox, scan, FolderIssue};
+use crate::infra::feed_tag_sync_files::{publish_outbox, restore_missing, scan, FolderIssue};
 
 static IO: Mutex<()> = Mutex::new(());
 
@@ -200,7 +200,7 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         (ch, delta.missing)
     };
     if !missing.is_empty() {
-        publish_outbox(root, &ch.group, &missing)?;
+        restore_missing(root, &ch.group, &missing)?;
     }
     flush_outbox(db, &ch, root)?;
     let (changed, failed) = inbox::run(db, &ch);
