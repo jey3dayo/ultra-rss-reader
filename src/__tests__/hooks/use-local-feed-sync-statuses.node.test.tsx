@@ -173,10 +173,10 @@ describe("useLocalFeedSyncStatuses", () => {
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
     act(() => result.current.retryFeed("feed-1"));
 
-    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBe(expectedOutcome));
+    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe(expectedOutcome));
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
-    expect(result.current.retryOutcomeFor("feed-1")).toBe(expectedOutcome);
-    expect(result.current.retryOutcomeFor("feed-2")).toBeNull();
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe(expectedOutcome);
+    expect(result.current.retryOutcomeFor("feed-2", null)).toBeNull();
     expect(toastSpy).not.toHaveBeenCalled();
   });
 
@@ -193,7 +193,7 @@ describe("useLocalFeedSyncStatuses", () => {
 
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
     act(() => result.current.retryFeed("feed-1"));
-    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBe("succeeded"));
+    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("succeeded"));
     // The error card disappears with the refreshed statuses, so success is also announced outside it.
     expect(toastSpy).toHaveBeenCalledTimes(1);
 
@@ -201,7 +201,7 @@ describe("useLocalFeedSyncStatuses", () => {
       refreshedStatuses.resolve(Result.succeed([]));
     });
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
-    expect(result.current.retryOutcomeFor("feed-1")).toBeNull();
+    expect(result.current.retryOutcomeFor("feed-1", null)).toBeNull();
   });
 
   it("keeps a failed retry request as the outcome", async () => {
@@ -213,7 +213,7 @@ describe("useLocalFeedSyncStatuses", () => {
     act(() => result.current.retryFeed("feed-1"));
 
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
-    expect(result.current.retryOutcomeFor("feed-1")).toBe("failed");
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("failed");
   });
 
   it("reports an unrefreshed status after a retry that did run as a refresh failure", async () => {
@@ -232,7 +232,7 @@ describe("useLocalFeedSyncStatuses", () => {
     act(() => result.current.retryFeed("feed-1"));
 
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
-    expect(result.current.retryOutcomeFor("feed-1")).toBe("refresh-failed");
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("refresh-failed");
     // The refreshed statuses may drop the error card, so the refresh failure is also surfaced outside it and stays.
     expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ severity: "error", persistent: true }));
   });
@@ -248,17 +248,17 @@ describe("useLocalFeedSyncStatuses", () => {
 
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
     act(() => result.current.retryFeed("feed-1"));
-    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBe("incomplete"));
+    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("incomplete"));
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
 
     act(() => result.current.retryFeed("feed-1"));
     await waitFor(() => expect(syncFeedSpy).toHaveBeenCalledTimes(2));
-    expect(result.current.retryOutcomeFor("feed-1")).toBeNull();
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBeNull();
 
     await act(async () => {
       secondSync.resolve(Result.succeed(alreadySyncing));
     });
-    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBe("busy"));
+    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("busy"));
   });
 
   it("correlates a refreshed incomplete retry only to the new failure it recorded", async () => {
@@ -303,12 +303,14 @@ describe("useLocalFeedSyncStatuses", () => {
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
     act(() => result.current.retryFeed("feed-1"));
     await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
-    expect(result.current.retryOutcomeFor("feed-1")).toBe("incomplete");
+    expect(result.current.retryOutcomeFor("feed-1", result.current.statusQuery.data?.[0])).toBe("incomplete");
 
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: localFeedSyncStatusesQueryKey("acc-1") });
     });
-    await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBeNull());
+    await waitFor(() =>
+      expect(result.current.retryOutcomeFor("feed-1", result.current.statusQuery.data?.[0])).toBeNull(),
+    );
   });
 
   it.each([false, true])("correlates a deferred retry after switching accounts (newer attempt: %s)", async (later) => {
@@ -352,7 +354,7 @@ describe("useLocalFeedSyncStatuses", () => {
     );
 
     expect(queryClient.getQueryState(localFeedSyncStatusesQueryKey("acc-2"))?.isInvalidated).toBe(false);
-    expect(result.current.retryOutcomeFor("feed-1")).toBeNull();
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBeNull();
     expect(toastSpy).not.toHaveBeenCalled();
 
     useUiStore.setState({ subscriptionsWorkspace: { kind: "index", accountId: "acc-1" } });
