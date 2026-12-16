@@ -11,10 +11,11 @@ export function ResumeReadingButton({ density }: { density?: SidebarDensity }) {
     <SidebarNavButton
       registerSidebarNavigationTarget={false}
       density={density}
-      onClick={resume}
+      onClick={resume.resume}
+      aria-busy={resume.busy}
       className="rounded-lg shadow-none"
     >
-      <span className="font-semibold tracking-[-0.01em]">{t("resume_reading")}</span>
+      <span className="font-semibold tracking-[-0.01em]">{t(resume.busy ? "resume_loading" : "resume_reading")}</span>
     </SidebarNavButton>
   );
 }

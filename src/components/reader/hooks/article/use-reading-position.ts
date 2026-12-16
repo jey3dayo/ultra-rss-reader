@@ -111,11 +111,14 @@ export function useReadingPosition(
     queue.current = schedule;
 
     let dragging: number | null = null;
+    let pointerY = 0;
+    let pointerMoved = false;
     let intentUntil = 0;
     let direction = 0;
     let previousTop = viewport.scrollTop;
     let previousHeight = viewport.scrollHeight;
     const start = (delta = 0) => {
+      releaseAnchor();
       direction = delta;
       intentUntil = performance.now() + gestureWindow;
       previousTop = viewport.scrollTop;
@@ -142,12 +145,11 @@ export function useReadingPosition(
         viewport.scrollTop === previousTop
       )
         return;
+      const resized = previousHeight !== viewport.scrollHeight;
       previousTop = viewport.scrollTop;
-      if (previousHeight !== viewport.scrollHeight) {
-        previousHeight = viewport.scrollHeight;
-        return;
-      }
-      schedule();
+      previousHeight = viewport.scrollHeight;
+      if (!resized || (dragging !== null && pointerMoved)) schedule();
+      pointerMoved = false;
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -162,7 +164,14 @@ export function useReadingPosition(
     const onPointerDown = (event: PointerEvent) => {
       if (event.target !== viewport || event.offsetX < viewport.clientWidth || event.button !== 0) return;
       dragging = event.pointerId;
+      pointerY = event.clientY;
+      pointerMoved = false;
       start();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (dragging !== event.pointerId || pointerY === event.clientY) return;
+      pointerMoved = true;
+      pointerY = event.clientY;
     };
     const endDrag = (event: PointerEvent) => {
       if (dragging !== event.pointerId) return;
@@ -174,13 +183,20 @@ export function useReadingPosition(
       stop();
     };
 
+    const takeControl = () => {
+      stop();
+      releaseAnchor();
+    };
     viewport.addEventListener(READER_SCROLL_INTENT, onIntent);
     viewport.addEventListener("touchmove", onTouchMove, { passive: true });
     viewport.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove, true);
     window.addEventListener("pointerup", endDrag, true);
     window.addEventListener("pointercancel", endDrag, true);
     window.addEventListener("blur", cancelDrag);
-    document.addEventListener("focusin", stop, true);
+    window.addEventListener("blur", releaseAnchor);
+    document.addEventListener("focusin", takeControl, true);
+    document.addEventListener("pointerdown", takeControl, true);
     viewport.addEventListener("keydown", onKeyDown);
     viewport.addEventListener("scroll", onScroll, { passive: true });
     viewport.addEventListener("scrollend", stop);
@@ -193,10 +209,13 @@ export function useReadingPosition(
       viewport.removeEventListener("touchmove", onTouchMove);
       unsubscribe();
       viewport.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", endDrag, true);
       window.removeEventListener("pointercancel", endDrag, true);
       window.removeEventListener("blur", cancelDrag);
-      document.removeEventListener("focusin", stop, true);
+      window.removeEventListener("blur", releaseAnchor);
+      document.removeEventListener("focusin", takeControl, true);
+      document.removeEventListener("pointerdown", takeControl, true);
       viewport.removeEventListener("keydown", onKeyDown);
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("scrollend", stop);

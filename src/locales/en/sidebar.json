@@ -4,6 +4,8 @@
   "starred": "Starred",
   "recent_articles": "Recently viewed",
   "resume_reading": "Resume reading",
+  "resume_loading": "Checking article…",
+  "resume_list_limit": "The saved article may be farther down. Load more articles in the saved view and try again.",
   "resume_other_account": "You were reading this article in another account. Switch to that account and try again.",
   "resume_article_unavailable": "The article is unavailable. It may have been deleted.",
   "resume_scope_unavailable": "This article is no longer available in the saved view or filters.",
