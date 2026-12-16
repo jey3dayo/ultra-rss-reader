@@ -151,3 +151,33 @@ it("clears a failed folder configuration after a successful automatic exchange",
   });
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
 });
+
+it("still exchanges files when the current settings survived a failed background refresh", async () => {
+  vi.clearAllMocks();
+  const { client, view } = renderSettings(true);
+  const controls = await view.findAllByRole("button");
+  vi.mocked(getFeedTagSync).mockRejectedValueOnce(new Error("offline"));
+  await act(async () => {
+    await client.invalidateQueries();
+  });
+  await view.findByRole("alert");
+  vi.mocked(runFeedTagSync).mockResolvedValueOnce(
+    Result.succeed([{ account_id: "a", failed: false, changed: false, rejected: 0 }]),
+  );
+  fireEvent.click(controls[0]);
+  await waitFor(() => expect(runFeedTagSync).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+});
+
+it("clears a failed folder choice when the next picker is cancelled without starting sync", async () => {
+  vi.clearAllMocks();
+  const { view } = renderSettings(false);
+  vi.mocked(configureFeedTagSync)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Result.succeed(false));
+  fireEvent.click(await view.findByRole("button"));
+  await view.findByRole("alert");
+  fireEvent.click(view.getByRole("button"));
+  await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+  expect(runFeedTagSync).not.toHaveBeenCalled();
+});

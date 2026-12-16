@@ -8,6 +8,7 @@ import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
+const configurationFailureKey = (accountId: string) => [...root, "configurationFailure", accountId] as const;
 const noticeKey = (accountId: string) => [...root, "notice", accountId] as const;
 
 async function refreshTags(client: QueryClient, accountId: string) {
@@ -27,6 +28,7 @@ async function exchange(client: QueryClient) {
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {
+      client.setQueryData(configurationFailureKey(id), false);
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
@@ -119,14 +121,16 @@ export function useFeedTagSync(accountId: string) {
     queryKey: statusKey(accountId),
     queryFn: () => getFeedTagSync(accountId).then(Result.unwrap()),
   });
+  const configurationFailure = useQuery<boolean>({ queryKey: configurationFailureKey(accountId), queryFn: skipToken });
   const notice = useQuery<Notice>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
     mutationFn: (setting: FeedTagSyncSetting) => configureFeedTagSync(accountId, setting).then(Result.unwrap()),
     onError: () => {
-      client.setQueryData<Notice>(noticeKey(accountId), "unavailable");
+      client.setQueryData(configurationFailureKey(accountId), true);
     },
     onSuccess: async (ok, setting) => {
+      client.setQueryData(configurationFailureKey(accountId), false);
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
@@ -137,11 +141,14 @@ export function useFeedTagSync(accountId: string) {
   return {
     status: status.data,
     pending: status.isPending || configure.isPending,
-    failed: status.isError || Boolean(notice.data || (status.data?.enabled && unavailable.data)),
-    reason: status.data?.enabled && !status.isError && !unavailable.data ? notice.data : null,
+    failed:
+      status.isError ||
+      Boolean(configurationFailure.data || (status.data?.enabled && (notice.data || unavailable.data))),
+    reason:
+      status.data?.enabled && !status.isError && !configurationFailure.data && !unavailable.data ? notice.data : null,
     change: configure.mutate,
     retry: async () => {
-      if (status.isError || !status.data) {
+      if (!status.data) {
         await status.refetch();
         return;
       }
