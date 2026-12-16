@@ -5,29 +5,19 @@ import { TagSectionContextMenuView } from "@/components/reader/tag-section-conte
 import { ContextMenu } from "@/design-system/context-menu";
 
 describe("TagSectionContextMenuView", () => {
-  it("renders tag section actions and delegates clicks", async () => {
+  it("opens legacy tag management without giving it a create action", async () => {
     const user = userEvent.setup();
-    const onAddTag = vi.fn();
     const onManageTags = vi.fn();
 
     render(
       <ContextMenu.Root open>
-        <TagSectionContextMenuView
-          addTagLabel="Add tag"
-          manageTagsLabel="Manage tags"
-          onAddTag={onAddTag}
-          onManageTags={onManageTags}
-        />
+        <TagSectionContextMenuView manageTagsLabel="Manage legacy article tags" onManageTags={onManageTags} />
       </ContextMenu.Root>,
     );
 
-    expect(screen.getByRole("menuitem", { name: "Add tag" })).toHaveAttribute("data-action-id", "tag-add");
-    expect(screen.getByRole("menuitem", { name: "Manage tags" })).toHaveAttribute("data-action-id", "tag-manage");
-
-    await user.click(screen.getByRole("menuitem", { name: "Add tag" }));
-    await user.click(screen.getByRole("menuitem", { name: "Manage tags" }));
-
-    expect(onAddTag).toHaveBeenCalledTimes(1);
-    expect(onManageTags).toHaveBeenCalledTimes(1);
+    const menuItem = screen.getByRole("menuitem", { name: "Manage legacy article tags" });
+    expect(screen.getAllByRole("menuitem")).toEqual([menuItem]);
+    await user.click(menuItem);
+    expect(onManageTags).toHaveBeenCalledOnce();
   });
 });
