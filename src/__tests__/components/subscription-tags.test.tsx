@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts, requireSampleFeed } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
@@ -145,6 +145,37 @@ describe("Subscription tags", () => {
     });
     await user.click(dialog.getByRole("button", { name: "閉じる" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "全購読" })).toHaveFocus());
+  });
+
+  it("offers tag editing from normal row context menus without changing selection or intercepting bulk selection", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    const alpha = await screen.findByRole("button", { name: /^Alpha/ });
+    const beta = screen.getByRole("button", { name: /^Beta/ });
+    await user.click(alpha);
+    fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 });
+    fireEvent.click(beta, { ctrlKey: true });
+    await user.click(await screen.findByRole("menuitem", { name: "購読タグを編集…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Beta」の購読タグ" }));
+    await user.click(dialog.getByRole("checkbox", { name: "Art" }));
+    await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Art" })).not.toBeChecked());
+    expect(calls).toContainEqual({
+      cmd: "remove_feed_tag_links",
+      args: { accountId: "acc-1", feedIds: ["Beta"], tagIds: ["b"] },
+    });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(beta).toHaveFocus());
+    expect(alpha).toHaveAttribute("aria-pressed", "true");
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(await screen.findByRole("menuitem", { name: "購読タグを編集…" }));
+    expect(await screen.findByRole("dialog", { name: "「Beta」の購読タグ" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    expect(screen.getByRole("button", { name: /^Beta/ })).toBe(beta);
+    expect(fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 })).toBe(true);
+    expect(screen.queryByRole("menuitem", { name: "購読タグを編集…" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Beta を選択" })).toBeInTheDocument();
   });
 
   it("creates the first tag and retries only the failed attachment using the returned ID", async () => {

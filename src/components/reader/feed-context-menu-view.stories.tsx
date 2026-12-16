@@ -16,6 +16,8 @@ const meta = {
     oldUnreadDayLabel: (days) => `${days} days`,
     unsubscribeLabel: "Unsubscribe…",
     editLabel: "Edit…",
+    editTagsLabel: "Edit subscription tags…",
+    onEditTags: fn(),
     onOpenSite: fn(),
     onOpenInSubscriptions: fn(),
     onMarkAllRead: fn(),

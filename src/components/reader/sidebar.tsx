@@ -81,6 +81,7 @@ export function Sidebar() {
     accountSectionProps,
     smartViewsProps,
     contentSectionsProps,
+    feedTagShortcut,
     folderReorderKeyboard,
   } = useSidebarController();
 
@@ -112,6 +113,7 @@ export function Sidebar() {
           <SidebarContentSections {...contentSectionsProps} />
         </>
       )}
+      {feedTagShortcut}
     </nav>
   );
 }

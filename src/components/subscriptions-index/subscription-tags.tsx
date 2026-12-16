@@ -269,6 +269,10 @@ export function SubscriptionTags({
   );
 }
 
+export function useSubscriptionRowTagEditor() {
+  return use(TagContext)?.edit;
+}
+
 export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
   const controls = use(TagContext);
   const { t } = useTranslation("subscriptions");

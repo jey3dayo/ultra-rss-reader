@@ -14,6 +14,7 @@ import {
   Input,
 } from "@/design-system";
 import { useChangeFeedTags, type useFeedTags } from "@/hooks/use-feed-tags";
+import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 type FeedTagQuery = Pick<
@@ -28,7 +29,7 @@ type SingleFeedTagEditorProps = {
   query: FeedTagQuery;
   isTargetActive: () => boolean;
   close: () => void;
-  getReturnFocus: () => HTMLElement | null;
+  getReturnFocus: () => HTMLElement | null | false;
 };
 
 type SingleFeedTagPanelProps = Omit<SingleFeedTagEditorProps, "getReturnFocus"> & {
@@ -150,6 +151,9 @@ function canCreateTag(query: Pick<FeedTagQuery, "data" | "status" | "fetchStatus
 
 export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleFeedTagEditorProps) {
   const { t: tc } = useTranslation("common");
+  const { t: tr } = useTranslation("reader");
+  const tagsLocaleReady = useI18nResourceNamespace("subscriptions");
+  const [openedBeforeTagsLocale] = useState(!tagsLocaleReady);
   const busy = useRef(false);
   return (
     <Dialog
@@ -163,7 +167,27 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
         finalFocus={() => getReturnFocus() ?? true}
         className="flex max-h-[90dvh] flex-col sm:max-w-lg"
       >
-        <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={tc("close")} />
+        {tagsLocaleReady ? (
+          <SingleFeedTagPanel
+            {...props}
+            busy={busy}
+            close={close}
+            closeLabel={tc("close")}
+            focusHeading={openedBeforeTagsLocale}
+          />
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="wrap-anywhere">{tr("feed_tags.title")}</DialogTitle>
+              <DialogDescription>{tr("feed_tags.loading")}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={close}>
+                {tc("close")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

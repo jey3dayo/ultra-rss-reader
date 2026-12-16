@@ -22,6 +22,7 @@ import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
 type FeedContextMenuContentProps = {
   feed: FeedDto;
+  onEditTags?: () => void;
   allFeeds: FeedDto[] | undefined;
   sameSiteFeedIndex: ReadonlyMap<string, SameSiteFeedStats>;
 };
@@ -50,7 +51,7 @@ function feedContextMenuReducer(state: FeedContextMenuState, action: FeedContext
   }
 }
 
-export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: FeedContextMenuContentProps) {
+export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFeedIndex }: FeedContextMenuContentProps) {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const [state, dispatch] = useReducer(feedContextMenuReducer, initialFeedContextMenuState);
@@ -215,6 +216,10 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
+        editTagsLabel={onEditTags ? t("feed_tags.edit_menu") : undefined}
+        onEditTags={
+          onEditTags && createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedEditTags, onEditTags, { showToast })
+        }
         hasUnreadArticles={feed.unread_count > 0}
         onOpenSite={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedOpenSite, handleOpenSite, { showToast })}
         onOpenInSubscriptions={createMenuActionHandler(
