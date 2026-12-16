@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -19,6 +20,7 @@ pub(crate) struct Inbox {
     inbox: PathBuf,
     results: PathBuf,
     catalog: PathBuf,
+    cursor: PathBuf,
 }
 
 pub(crate) struct Pending {
@@ -48,13 +50,20 @@ impl Inbox {
             inbox,
             results,
             catalog: base.join("catalog.json"),
+            cursor: base.join(".scan-after"),
         })
     }
 
     pub(crate) fn pending(&self) -> DomainResult<Vec<Pending>> {
         directory(&self.inbox, false)?;
         directory(&self.results, false)?;
-        let mut pending = Vec::new();
+        let after = read(&self.cursor, 36)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .filter(|id| is_uuid(id))
+            .unwrap_or_default();
+        let mut pending = BTreeMap::new();
+        let mut more = false;
         for entry in fs::read_dir(&self.inbox).map_err(|_| failed())? {
             let path = entry.map_err(|_| failed())?.path();
             let Some(id) = request_name(&path) else {
@@ -65,16 +74,25 @@ impl Inbox {
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
                 _ => return Err(failed()),
             }
-            pending.push(Pending {
-                id: id.to_owned(),
-                path,
-            });
-            if pending.len() == MAX_ENTRIES {
-                break;
+            if fs::symlink_metadata(&path)
+                .is_ok_and(|meta| !meta.is_file() || meta.len() > MAX_REQUEST_BYTES)
+            {
+                continue;
+            }
+            pending.insert((id <= after.as_str(), id.to_owned()), path);
+            if pending.len() > MAX_ENTRIES {
+                more = true;
+                pending.pop_last();
             }
         }
-        pending.sort_unstable_by(|left, right| left.id.cmp(&right.id));
-        Ok(pending)
+        if more {
+            let ((_, id), _) = pending.last_key_value().ok_or_else(failed)?;
+            publish(&self.cursor, id.as_bytes(), true)?;
+        }
+        Ok(pending
+            .into_iter()
+            .map(|((_, id), path)| Pending { id, path })
+            .collect())
     }
 
     pub(crate) fn receipt(&self, id: &str, json: &str) -> DomainResult<()> {
@@ -229,6 +247,27 @@ mod tests {
         assert!(!first.iter().any(|item| item.id == next[0].id));
     }
 
+    #[test]
+    fn a_batch_without_receipts_does_not_starve_later_requests_after_reopening() {
+        let temp = tempfile::tempdir().unwrap();
+        let group = "a".repeat(64);
+        let receiver = Uuid::new_v4().to_string();
+        let inbox = Inbox::open(temp.path(), &group, &receiver).unwrap();
+        for id in 1..=MAX_ENTRIES + 1 {
+            let name = format!("{}.json", Uuid::from_u128(id as u128));
+            fs::write(inbox.inbox.join(name), b"{}").unwrap();
+        }
+        let first = inbox.pending().unwrap();
+        assert_eq!(first.len(), MAX_ENTRIES);
+        let reopened = Inbox::open(temp.path(), &group, &receiver).unwrap();
+        let next = reopened.pending().unwrap();
+        assert_eq!(
+            next[0].id,
+            Uuid::from_u128(MAX_ENTRIES as u128 + 1).to_string()
+        );
+        assert!(!first.iter().any(|item| item.id == next[0].id));
+    }
+
     #[cfg(unix)]
     #[test]
     fn refuses_symlinked_requests_and_result_directories() {
@@ -244,7 +283,12 @@ mod tests {
             inbox.inbox.join(format!("{request}.json")),
         )
         .unwrap();
-        assert!(inbox.pending().unwrap()[0].read().is_err());
+        assert!(inbox.pending().unwrap().is_empty());
+        assert!(read(
+            &inbox.inbox.join(format!("{request}.json")),
+            MAX_REQUEST_BYTES
+        )
+        .is_err());
         fs::remove_dir(&inbox.results).unwrap();
         std::os::unix::fs::symlink(outside.path(), &inbox.results).unwrap();
         assert!(inbox.receipt(&request, "{}").is_err());

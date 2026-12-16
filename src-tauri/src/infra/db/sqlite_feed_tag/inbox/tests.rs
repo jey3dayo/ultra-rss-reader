@@ -381,6 +381,62 @@ fn shared_tag_with_unresolved_local_name_conflict_returns_durable_unavailable() 
 }
 
 #[test]
+fn a_projected_link_held_by_a_name_collision_is_not_reported_as_applied() {
+    let (conn, channel, receiver_id) = fixture();
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let tag = repo.create("Comic").unwrap().id;
+    let remote = remote_digest("feed/7").unwrap();
+    let op = Operation {
+        version: 1,
+        group: channel.group.clone(),
+        device: Uuid::new_v4().to_string(),
+        clock: 2,
+        sequence: 1,
+        changes: vec![
+            Change::Name {
+                tag: OTHER.into(),
+                name: "comic".into(),
+            },
+            Change::Link {
+                tag: tag.clone(),
+                remote: remote.clone(),
+                assigned: true,
+            },
+        ],
+    };
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::reconcile(&tx, &channel, &[op], &[]).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(
+        shared_projection(&conn, "a")
+            .unwrap()
+            .links
+            .get(&(tag.clone(), remote)),
+        Some(&true)
+    );
+    assert!(repo.list().unwrap()[0].feed_ids.is_empty());
+    let mut attach = request(&channel, &receiver_id, "apply", &tag);
+    attach["tags"] = json!([]);
+    assert_persistently_unavailable(&conn, &channel, &receiver_id, &attach);
+    assert!(repo.list().unwrap()[0].feed_ids.is_empty());
+
+    repo.rename(&tag, "New name").unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::receive_batch(&tx, &channel, &[]).unwrap();
+    tx.commit().unwrap();
+    assert!(repo
+        .list()
+        .unwrap()
+        .iter()
+        .any(|row| row.id == tag && row.feed_ids == ["local"]));
+    attach["request_id"] = json!(Uuid::new_v4().to_string());
+    let confirmed = receive(&conn, &channel, &receiver_id, &attach).unwrap();
+    let receipt: Value = serde_json::from_str(&confirmed.receipt).unwrap();
+    assert_eq!(receipt["status"], "applied");
+    assert_eq!(receipt["assignments_added"], 0);
+}
+
+#[test]
 fn ambiguous_subscriptions_are_not_valid_catalog_or_assignment_targets() {
     let keys = BTreeMap::from([
         ("one".to_owned(), "duplicate".to_owned()),

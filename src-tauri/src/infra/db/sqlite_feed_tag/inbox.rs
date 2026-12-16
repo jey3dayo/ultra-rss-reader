@@ -316,6 +316,8 @@ fn apply_request(
 
     let feeds = feed_keys(tx, account)?;
     let by_key = subscription_index(&feeds, &channel.group);
+    let mut linked = tx
+        .prepare("SELECT 1 FROM feed_tag_links WHERE account_id=?1 AND feed_id=?2 AND tag_id=?3")?;
     let mut added_links = Vec::new();
     for item in request.assignments {
         let local = by_key.get(item.subscription_id.as_str()).copied().flatten();
@@ -334,6 +336,9 @@ fn apply_request(
                     tag_id: item.tag_id,
                     feed_id: feed_id.clone(),
                 });
+            } else if !linked.exists(params![account, feed_id, item.tag_id])? {
+                receipt.status = Decision::Unavailable;
+                return Ok(());
             }
         }
     }

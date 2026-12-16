@@ -177,6 +177,37 @@ mod tests {
     }
 
     #[test]
+    fn run_one_skips_oversized_and_non_file_requests_before_counting_the_batch() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        let folder = enable(&db, temp.path());
+        let inbox = folder.join("inbox");
+        for i in 1..=1024 {
+            let name = format!("{}.json", Uuid::from_u128(i));
+            fs::create_dir(inbox.join(name)).unwrap();
+        }
+        let large = inbox.join(format!("{}.json", Uuid::from_u128(1025)));
+        fs::File::create(large)
+            .unwrap()
+            .set_len(crate::domain::feed_tag::inbox::MAX_REQUEST_BYTES + 1)
+            .unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(
+            folder.join("catalog.json"),
+            inbox.join(format!("{}.json", Uuid::from_u128(1026))),
+        )
+        .unwrap();
+        let id = Uuid::from_u128(1027).to_string();
+        submit(&folder, &id, "Comic");
+        let outcome = run_account(&db);
+        assert!(outcome.changed && !outcome.failed && !outcome.inbox_failed);
+        assert_eq!(result(&folder, &id)["status"], "applied");
+        assert_eq!(fs::read_dir(folder.join("results")).unwrap().count(), 1);
+        let repeated = run_account(&db);
+        assert!(!repeated.changed && !repeated.failed && !repeated.inbox_failed);
+    }
+
+    #[test]
     fn run_one_skips_a_full_batch_of_existing_receipts_and_isolates_inbox_errors() {
         let temp = tempfile::tempdir().unwrap();
         let db = fixture(temp.path());
