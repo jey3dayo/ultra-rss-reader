@@ -250,3 +250,36 @@ fn changing_to_a_clones_folder_keeps_already_shared_operation_identities() {
         .collect::<Vec<_>>();
     assert_eq!(copies, [&published]);
 }
+
+#[test]
+fn rejected_history_is_not_overwritten_or_allowed_to_block_repair_and_new_edits() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    tags(&db, |repo| {
+        repo.create("First").unwrap();
+        repo.create("Second").unwrap();
+    });
+    sync(&db);
+    let ch = channel(&db);
+    let dir = root
+        .path()
+        .join("urr-feed-tags-v1")
+        .join(&ch.group)
+        .join("ops")
+        .join(&ch.device);
+    let damaged = dir.join("00000001.json");
+    let missing = dir.join("00000002.json");
+    let previous = std::fs::read(&missing).unwrap();
+    std::fs::write(&damaged, "[").unwrap();
+    std::fs::remove_file(&missing).unwrap();
+    tags(&db, |repo| repo.create("Third").unwrap());
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert_eq!(outcome.rejected, 1);
+    assert_eq!(std::fs::read(&damaged).unwrap(), b"[");
+    assert_eq!(std::fs::read(&missing).unwrap(), previous);
+    assert!(dir.join("00000003.json").is_file());
+    assert!(daily::outbox(db.lock().unwrap().reader(), &ch)
+        .unwrap()
+        .is_empty());
+}

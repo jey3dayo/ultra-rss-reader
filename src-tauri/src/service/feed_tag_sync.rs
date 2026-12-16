@@ -8,7 +8,7 @@ use super::app_error::{lock_db, AppError};
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
-use crate::infra::feed_tag_sync_files::{publish_outbox, scan, FolderIssue};
+use crate::infra::feed_tag_sync_files::{publish_outbox, restore_missing, scan, FolderIssue};
 
 static IO: Mutex<()> = Mutex::new(());
 
@@ -179,7 +179,7 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         (ch, delta.missing, pending)
     };
     if !missing.is_empty() {
-        publish_outbox(root, &ch.group, &missing)?;
+        restore_missing(root, &ch.group, &missing)?;
     }
     if !pending.is_empty() {
         publish_outbox(root, &ch.group, &pending)?;
