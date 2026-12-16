@@ -87,6 +87,7 @@ function EditorStory() {
 
 const meta = {
   title: "Subscriptions/Dialogs/SingleFeedTagEditor",
+  component: EditorStory,
   tags: ["autodocs"],
   parameters: { docs: { story: { inline: false, height: "500px" } } },
   args: { scenario: "empty" },

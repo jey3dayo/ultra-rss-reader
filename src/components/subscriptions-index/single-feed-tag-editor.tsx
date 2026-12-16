@@ -18,7 +18,7 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 
 type FeedTagQuery = Pick<
   ReturnType<typeof useFeedTags>,
-  "data" | "dataUpdatedAt" | "isError" | "isFetching" | "isPaused" | "isSuccess" | "refetch"
+  "data" | "dataUpdatedAt" | "fetchStatus" | "isError" | "isFetching" | "isPaused" | "status" | "refetch"
 >;
 type TargetFeed = Pick<FeedDto, "account_id" | "id" | "title">;
 type ConfirmedSnapshot = { updatedAt: number; assignments: ReadonlyMap<string, boolean> };
@@ -71,6 +71,76 @@ function TagAssignmentList({ tags, feedId, pending, confirmedWhileStale, onToggl
   );
 }
 
+function TagFetchFeedback({ query, hasTags, pending }: { query: FeedTagQuery; hasTags: boolean; pending: boolean }) {
+  const { t } = useTranslation("subscriptions");
+  if (query.isError) {
+    return (
+      <div className="space-y-2">
+        <p role="status" className="text-foreground-soft">
+          {t(hasTags ? "feed_tags.cached" : "feed_tags.single_load_error")}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          {t("feed_tags.retry")}
+        </Button>
+      </div>
+    );
+  }
+  if (hasTags || !(query.isFetching || query.isPaused)) return null;
+  return (
+    <p role="status" className="text-foreground-soft">
+      {t("feed_tags.single_loading")}
+    </p>
+  );
+}
+
+type TagNameFormProps = {
+  nameId: string;
+  name: string;
+  pending: boolean;
+  first: boolean;
+  canSubmit: boolean;
+  onChange: (name: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+};
+
+function TagNameForm({ nameId, name, pending, first, canSubmit, onChange, onSubmit }: TagNameFormProps) {
+  const { t } = useTranslation("subscriptions");
+  return (
+    <form className="space-y-2" onSubmit={onSubmit}>
+      {first ? <p className="text-foreground-soft">{t("feed_tags.single_empty")}</p> : null}
+      <label htmlFor={nameId} className="block font-medium">
+        {t("feed_tags.new")}
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id={nameId}
+          className="min-w-24 flex-1"
+          value={name}
+          maxLength={50}
+          readOnly={pending}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+        <Button type="submit" disabled={pending || !name.trim() || !canSubmit}>
+          {t("feed_tags.single_create_attach")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function canCreateTag(query: Pick<FeedTagQuery, "data" | "status" | "fetchStatus"> | undefined) {
+  return (
+    query?.status === "success" &&
+    query.fetchStatus !== "paused" &&
+    (!!query.data?.length || query.fetchStatus === "idle")
+  );
+}
+
 export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getReturnFocus }: SingleFeedTagEditorProps) {
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
@@ -89,7 +159,7 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
   const queryKey = queryKeys.feedTags.byAccount(accountId);
   const tags = query.data ?? [];
   const hasTags = tags.length > 0;
-  const canCreate = query.isSuccess && !query.isPaused && (hasTags || !query.isFetching);
+  const canCreate = canCreateTag(query);
 
   function isActive() {
     return !!dialog.current?.isConnected && isTargetActive();
@@ -134,14 +204,7 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
     event.preventDefault();
     const newName = name.trim();
     if (!canCreate || !newName || failedAttach) return;
-    const live = queryClient.getQueryState<FeedTagDto[]>(queryKey);
-    if (
-      live?.status !== "success" ||
-      live.fetchStatus === "paused" ||
-      (!live.data?.length && live.fetchStatus !== "idle")
-    ) {
-      return;
-    }
+    if (!canCreateTag(queryClient.getQueryState<FeedTagDto[]>(queryKey))) return;
     void run(async () => {
       const tag = await mutateAsync({ kind: "create", accountId, name: newName });
       if (!tag || tag.account_id !== accountId) throw new Error();
@@ -172,26 +235,7 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
           <DialogDescription>{t("feed_tags.local")}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto p-1">
-          {query.isError ? (
-            <div className="space-y-2">
-              <p role="status" className="text-foreground-soft">
-                {t(hasTags ? "feed_tags.cached" : "feed_tags.single_load_error")}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending || query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                {t("feed_tags.retry")}
-              </Button>
-            </div>
-          ) : null}
-          {!hasTags && !query.isError && (query.isFetching || query.isPaused) ? (
-            <p role="status" className="text-foreground-soft">
-              {t("feed_tags.single_loading")}
-            </p>
-          ) : null}
+          <TagFetchFeedback query={query} hasTags={hasTags} pending={pending} />
           {hasTags ? (
             <>
               <p className="text-foreground-soft">{t("feed_tags.single_changes")}</p>
@@ -220,25 +264,15 @@ export function SingleFeedTagEditor({ feed, query, isTargetActive, close, getRet
             </div>
           ) : null}
           {canCreate || (pending && !query.isError) ? (
-            <form className="space-y-2" onSubmit={submit}>
-              {!hasTags ? <p className="text-foreground-soft">{t("feed_tags.single_empty")}</p> : null}
-              <label htmlFor={nameId} className="block font-medium">
-                {t("feed_tags.new")}
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  id={nameId}
-                  className="min-w-24 flex-1"
-                  value={name}
-                  maxLength={50}
-                  readOnly={pending}
-                  onChange={(event) => setName(event.currentTarget.value)}
-                />
-                <Button type="submit" disabled={pending || !name.trim() || !!failedAttach || !canCreate}>
-                  {t("feed_tags.single_create_attach")}
-                </Button>
-              </div>
-            </form>
+            <TagNameForm
+              nameId={nameId}
+              name={name}
+              pending={pending}
+              first={!hasTags}
+              canSubmit={canCreate && !failedAttach}
+              onChange={setName}
+              onSubmit={submit}
+            />
           ) : null}
           {changeFailed && !failedAttach ? <p role="alert">{t("feed_tags.single_change_error")}</p> : null}
           {pending ? (
