@@ -143,23 +143,23 @@ export function invalidateQueryKeysLogOnly(
   const actionOwner = options.actionOwner ?? "unknown";
 
   return Promise.all(
-    queryKeys.map((queryKey) => {
-      if (queryKey === QUERY_KEY_ROOTS.feedTagged || queryKey === QUERY_KEY_ROOTS.feedTags)
-        void queryClient.cancelQueries({ queryKey });
-      const filters = predicate ? { queryKey, predicate } : { queryKey };
-      return (
-        options.throwOnError
-          ? queryClient.invalidateQueries(filters, { throwOnError: true })
-          : queryClient.invalidateQueries(filters)
-      )
-        .then(() => null)
-        .catch(
-          (error: unknown): QueryInvalidationFailure => ({
-            actionOwner,
-            queryKey,
-            error,
-          }),
-        );
+    queryKeys.map(async (queryKey): Promise<QueryInvalidationFailure | null> => {
+      try {
+        if (
+          (queryKey === QUERY_KEY_ROOTS.feedTagged || queryKey === QUERY_KEY_ROOTS.feedTags) &&
+          queryClient
+            .getQueryCache()
+            .find({ queryKey, exact: false, predicate: (query) => query.state.fetchStatus !== "idle" })
+        ) {
+          await queryClient.cancelQueries({ queryKey });
+        }
+        const filters = predicate ? { queryKey, predicate } : { queryKey };
+        if (options.throwOnError) await queryClient.invalidateQueries(filters, { throwOnError: true });
+        else await queryClient.invalidateQueries(filters);
+        return null;
+      } catch (error) {
+        return { actionOwner, queryKey, error };
+      }
     }),
   ).then((results) => {
     const failures = results.filter((result): result is QueryInvalidationFailure => result !== null);
