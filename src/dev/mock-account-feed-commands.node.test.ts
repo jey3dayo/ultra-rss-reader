@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { mockAccounts } from "@/dev/mock-data";
+import { resetDevMockDataState } from "@/dev/mock-state";
 import {
   createMockFolder,
   listMockFolders,
   reorderMockFoldersManually,
   resetMockFolderOrder,
-} from "@/dev/mock-account-feed-commands";
-import { mockAccounts } from "@/dev/mock-data";
-import { resetDevMockDataState } from "@/dev/mock-state";
+} from "./mock-account-feed-commands";
 
 beforeEach(resetDevMockDataState);
 afterEach(resetDevMockDataState);

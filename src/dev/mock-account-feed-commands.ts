@@ -199,9 +199,12 @@ export function renameMockFolder({ folderId, name }: ParsedBrowserMockArgs<"rena
   return null;
 }
 
-function applyMockFolderOrder(accountId: string, orderedFolderIds: readonly string[], mode: "manual" | "name") {
+function applyMockFolderOrder(
+  { accountId, orderedFolderIds }: ParsedBrowserMockArgs<"reorder_folders">,
+  mode: NonNullable<AccountDto["folder_order_mode"]>,
+) {
   const accountFolders = mockFolders.filter((folder) => folder.account_id === accountId);
-  orderedFolderIds.forEach((folderId: string, index: number) => {
+  orderedFolderIds.forEach((folderId, index) => {
     const folder = accountFolders.find((candidate) => candidate.id === folderId);
     if (folder) {
       folder.sort_order = index;
@@ -216,12 +219,12 @@ function applyMockFolderOrder(accountId: string, orderedFolderIds: readonly stri
   );
 }
 
-export function reorderMockFoldersManually({ accountId, orderedFolderIds }: ParsedBrowserMockArgs<"reorder_folders">) {
-  return applyMockFolderOrder(accountId, orderedFolderIds, "manual");
+export function reorderMockFoldersManually(args: ParsedBrowserMockArgs<"reorder_folders">) {
+  return applyMockFolderOrder(args, "manual");
 }
 
-export function resetMockFolderOrder({ accountId, orderedFolderIds }: ParsedBrowserMockArgs<"reset_folder_order">) {
-  return applyMockFolderOrder(accountId, orderedFolderIds, "name");
+export function resetMockFolderOrder(args: ParsedBrowserMockArgs<"reset_folder_order">) {
+  return applyMockFolderOrder(args, "name");
 }
 
 export function listMockFeeds({ accountId }: ParsedBrowserMockArgs<"list_feeds">) {
