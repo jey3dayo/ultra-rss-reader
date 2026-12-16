@@ -729,7 +729,11 @@ describe("useBrowserViewActions", () => {
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/article"));
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith(
+      "https://example.com/article",
+      "create",
+      expect.objectContaining({ url: "https://example.com/article" }),
+    );
     expect(consoleError).toHaveBeenCalledWith("Failed to retry embedded browser webview:", error);
     expect(showToast).toHaveBeenCalledWith({ message: "retry rejected", severity: "error" });
   });
@@ -774,7 +778,11 @@ describe("useBrowserViewActions", () => {
     });
 
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/article"));
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith(
+      "https://example.com/article",
+      "create",
+      expect.objectContaining({ url: "https://example.com/article" }),
+    );
     expect(consoleError).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });

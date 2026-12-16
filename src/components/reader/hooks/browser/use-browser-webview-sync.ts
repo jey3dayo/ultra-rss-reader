@@ -45,6 +45,8 @@ type UseBrowserWebviewSyncResult = {
   syncBrowserWebview: SyncBrowserWebview;
 };
 
+type BrowserBoundsRequest = { isCurrent: (() => boolean) | undefined };
+
 type BrowserWebviewRecovery = {
   request: BrowserPreviewRequest;
   successor: BrowserPreviewRequest | null;
@@ -99,7 +101,7 @@ export function useBrowserWebviewSync({
 }: UseBrowserWebviewSyncParams): UseBrowserWebviewSyncResult {
   const webviewCreatedRef = useRef(false);
   const createLifecycle = useAsyncCommandLifecycle();
-  const resizeInFlightRef = useRef(false);
+  const resizeInFlightRef = useRef<BrowserBoundsRequest | null>(null);
   const pendingBoundsRef = useRef<BrowserWebviewBounds | null>(null);
   const recoveryRef = useRef<BrowserWebviewRecovery | null>(null);
 
@@ -132,29 +134,38 @@ export function useBrowserWebviewSync({
     createLifecycle.reset();
     releaseRecoverySelection(recoveryRef.current);
     recoveryRef.current = null;
-    resizeInFlightRef.current = false;
+    resizeInFlightRef.current = null;
     pendingBoundsRef.current = null;
   }, [createLifecycle]);
 
   const syncBrowserBounds = useCallback(
-    async (bounds: BrowserWebviewBounds) => {
-      if (resizeInFlightRef.current) {
+    async (bounds: BrowserWebviewBounds, isCurrent?: () => boolean) => {
+      if (isCurrent?.() === false) return;
+
+      const inFlight = resizeInFlightRef.current;
+      if (inFlight && inFlight.isCurrent?.() !== false) {
         pendingBoundsRef.current = bounds;
         return;
       }
+      if (inFlight) {
+        pendingBoundsRef.current = null;
+      }
 
-      resizeInFlightRef.current = true;
+      const boundsRequest: BrowserBoundsRequest = { isCurrent };
+      resizeInFlightRef.current = boundsRequest;
       let nextBounds: BrowserWebviewBounds | null = bounds;
       while (nextBounds) {
         const result = await setBrowserWebviewBounds(nextBounds).catch(toBrowserWebviewOperationFailure);
+        if (isCurrent && (resizeInFlightRef.current !== boundsRequest || !isCurrent())) return;
+
         if (isBrowserWebviewOperationFailure(result)) {
-          resizeInFlightRef.current = false;
+          resizeInFlightRef.current = null;
           console.error("Failed to sync embedded browser bounds:", result.error);
           showSurfaceFailure(result.error);
           return;
         }
         if (Result.isFailure(result)) {
-          resizeInFlightRef.current = false;
+          resizeInFlightRef.current = null;
           const error = Result.unwrapError(result);
           console.error("Failed to sync embedded browser bounds:", error);
           if (isMissingEmbeddedBrowserWebviewError(error)) {
@@ -170,14 +181,15 @@ export function useBrowserWebviewSync({
         pendingBoundsRef.current = null;
       }
 
-      resizeInFlightRef.current = false;
+      resizeInFlightRef.current = null;
     },
     [onMissingEmbeddedBrowserWebview, resetBrowserWebviewSyncState, showSurfaceFailure],
   );
 
   const flushPendingBounds = useCallback(
-    async (requestedUrl: string) => {
+    async (requestedUrl: string, isCurrent?: () => boolean) => {
       if (
+        isCurrent?.() === false ||
         createLifecycle.isInFlight() ||
         !webviewCreatedRef.current ||
         useUiStore.getState().browserUrl !== requestedUrl
@@ -191,7 +203,7 @@ export function useBrowserWebviewSync({
       }
 
       pendingBoundsRef.current = null;
-      await syncBrowserBounds(pendingBounds);
+      await syncBrowserBounds(pendingBounds, isCurrent);
     },
     [createLifecycle, syncBrowserBounds],
   );
@@ -246,7 +258,10 @@ export function useBrowserWebviewSync({
               const latestBounds = resolveBrowserWebviewBounds(hostRef, platformKind);
               if (latestBounds) {
                 pendingBoundsRef.current = latestBounds;
-                await flushPendingBounds(successor.url);
+                await flushPendingBounds(
+                  successor.url,
+                  () => ownsRecovery() && isActiveBrowserPreviewRequest(successor),
+                );
               }
             }
             return;
@@ -312,7 +327,7 @@ export function useBrowserWebviewSync({
           showSurfaceFailure(error);
         }
 
-        await flushPendingBounds(requestedUrl);
+        await flushPendingBounds(requestedUrl, recovery ? isCurrent : undefined);
       } finally {
         if (recoveryRef.current === recovery) {
           recoveryRef.current = null;

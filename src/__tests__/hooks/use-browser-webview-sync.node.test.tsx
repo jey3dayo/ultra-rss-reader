@@ -67,7 +67,11 @@ function createHostElement(initialRect = createDomRect({ x: 12, y: 34, width: 60
   return { element, getBoundingClientRect };
 }
 
-function renderBrowserWebviewSync(hostElement: HTMLDivElement, showSurfaceFailure = vi.fn()) {
+function renderBrowserWebviewSync(
+  hostElement: HTMLDivElement,
+  showSurfaceFailure = vi.fn(),
+  onMissingEmbeddedBrowserWebview = vi.fn<(error: AppError) => void>(),
+) {
   return renderHook(() => {
     const hostRef = useRef<HTMLDivElement | null>(hostElement);
     const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(null);
@@ -80,7 +84,7 @@ function renderBrowserWebviewSync(hostElement: HTMLDivElement, showSurfaceFailur
       browserStateRef,
       captureLayoutDiagnostics: vi.fn(),
       setBrowserState,
-      onMissingEmbeddedBrowserWebview: vi.fn(),
+      onMissingEmbeddedBrowserWebview,
       showSurfaceFailure,
     });
 
@@ -497,6 +501,126 @@ describe("useBrowserWebviewSync", () => {
       }
     },
   );
+
+  it.each(["current-missing", "stale-missing", "stale-rejection", "stale-success"] as const)(
+    "only applies a handoff bounds result to its owner: %s",
+    async (outcome) => {
+      const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      const handoffBounds = createDeferred<Result.Result<null, AppError>>();
+      const newBounds = createDeferred<Result.Result<null, AppError>>();
+      createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRecovery.promise);
+      setBrowserWebviewBoundsMock.mockReturnValueOnce(handoffBounds.promise).mockReturnValueOnce(newBounds.promise);
+      const store = useUiStore.getState();
+      store.selectArticle("article-a");
+      store.openBrowser(browserUrl);
+      const { element, getBoundingClientRect } = createHostElement();
+      const showSurfaceFailure = vi.fn();
+      const onMissing = vi.fn(() => useUiStore.getState().closeBrowser());
+      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure, onMissing);
+
+      await act(async () => {
+        void result.current.handleReload();
+        await vi.waitFor(() => expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1));
+      });
+
+      await act(async () => {
+        store.selectArticle("article-b");
+        store.openBrowser(browserUrl);
+        getBoundingClientRect.mockReturnValue(createDomRect({ x: 21, y: 31, width: 620, height: 410 }));
+        await result.current.syncBrowserWebview(browserUrl, "resize");
+        delayedRecovery.resolve(Result.succeed(createBrowserState()));
+      });
+      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(1);
+
+      if (outcome !== "current-missing") {
+        await act(async () => {
+          store.selectArticle("article-c");
+          store.openBrowser(browserUrl);
+          getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 40, width: 700, height: 430 }));
+          void result.current.syncBrowserWebview(browserUrl, "resize");
+          getBoundingClientRect.mockReturnValue(createDomRect({ x: 40, y: 50, width: 800, height: 500 }));
+          void result.current.syncBrowserWebview(browserUrl, "resize");
+        });
+      }
+
+      await act(async () => {
+        if (outcome === "stale-rejection") {
+          handoffBounds.reject({ type: "UserVisible", message: "Old bounds failure" });
+        } else if (outcome === "stale-success") {
+          handoffBounds.resolve(Result.succeed(null));
+        } else {
+          handoffBounds.resolve(
+            Result.fail({
+              type: "UserVisible",
+              kind: "browser_webview_not_open",
+              message: "Preview missing",
+            }),
+          );
+        }
+      });
+
+      expect(showSurfaceFailure).not.toHaveBeenCalled();
+      if (outcome === "current-missing") {
+        expect(onMissing).toHaveBeenCalledTimes(1);
+        expect(useUiStore.getState().browserUrl).toBeNull();
+        return;
+      }
+
+      expect(onMissing).not.toHaveBeenCalled();
+      expect(useUiStore.getState().browserArticleId).toBe("article-c");
+      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(2);
+      expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
+        x: 30,
+        y: 40,
+        width: 700,
+        height: 430,
+        unit: "physical",
+      });
+
+      await act(async () => {
+        newBounds.resolve(Result.succeed(null));
+      });
+      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(3);
+      expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
+        x: 40,
+        y: 50,
+        width: 800,
+        height: 500,
+        unit: "physical",
+      });
+    },
+  );
+
+  it.each(["current", "switched"] as const)("only shows a retry failure for its own preview: %s", async (owner) => {
+    const delayedRetry = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+    createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRetry.promise);
+    const store = useUiStore.getState();
+    store.selectArticle("article-a");
+    store.openBrowser(browserUrl);
+    const { element } = createHostElement();
+    const showSurfaceFailure = vi.fn();
+    const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+    const error = { type: "UserVisible" as const, message: "Retry could not recreate the WebView" };
+
+    await act(async () => {
+      result.current.handleRetry();
+      expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
+
+      if (owner === "switched") {
+        store.selectArticle("article-b");
+        store.openBrowser(browserUrl);
+      }
+      delayedRetry.resolve(Result.fail(error));
+    });
+
+    if (owner === "current") {
+      expect(showSurfaceFailure).toHaveBeenCalledExactlyOnceWith(error);
+    } else {
+      expect(showSurfaceFailure).not.toHaveBeenCalled();
+      expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(2);
+      expect(useUiStore.getState().browserArticleId).toBe("article-b");
+    }
+  });
 
   it("applies queued bounds after switching articles that use the same preview URL", async () => {
     const pendingResize = createDeferred<ReturnType<typeof Result.succeed<null>>>();

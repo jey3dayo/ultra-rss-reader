@@ -171,7 +171,7 @@ export function useBrowserViewActions({
     clearSurfaceIssue();
     const nextState = initialBrowserState(requestedUrl);
     setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
-    void syncBrowserWebview(requestedUrl, "create").catch((error: unknown) => {
+    void syncBrowserWebview(requestedUrl, "create", request).catch((error: unknown) => {
       if (browserWebviewCommandGenerationRef.current !== retryGeneration || !isActiveBrowserPreviewRequest(request)) {
         return;
       }
