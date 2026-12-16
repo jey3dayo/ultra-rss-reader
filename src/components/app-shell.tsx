@@ -20,13 +20,18 @@ import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-
 import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
-import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
+import { APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME, APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
-import { getBrowserRailToastBounds, subscribeBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
+import {
+  type BrowserRailToastBounds,
+  getBrowserRailToastBounds,
+  subscribeBrowserRailToastBounds,
+} from "@/lib/browser/browser-rail-toast-bounds";
 import { registerBrowserWebviewDevCleanup } from "@/lib/browser/browser-webview-dev-cleanup";
 import { getDefaultDocument } from "@/lib/dom/document";
 import i18n from "@/lib/i18n";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
+import type { ToastData } from "@/lib/ui/toast.types";
 import {
   APP_STACKING_CLASS_NAMES,
   hasTauriRuntime,
@@ -152,20 +157,11 @@ class AppShellErrorBoundary extends Component<AppShellErrorBoundaryProps, AppShe
   }
 }
 
-function FeedAddedToast() {
-  const toastMessage = useUiStore((state) => state.feedAddedToast);
-  const clearToast = useUiStore((state) => state.clearFeedAddedToast);
-  if (!toastMessage) return null;
-  return (
-    <div className="pointer-events-auto">
-      <AppToastView toastMessage={toastMessage} onClose={clearToast} position="static" testId="feed-added-toast" />
-    </div>
-  );
-}
-
-function Toast() {
+function NotificationToasts() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
+  const feedAddedToast = useUiStore((state) => state.feedAddedToast);
+  const clearFeedAddedToast = useUiStore((state) => state.clearFeedAddedToast);
   const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
   const [renderedToast, setRenderedToast] = useState(toastMessage);
@@ -193,22 +189,106 @@ function Toast() {
     };
   }, [renderedToast, toastMessage]);
 
-  if (!renderedToast) return null;
+  const primaryInRail = Boolean(browserUrl && renderedToast && renderedToast.variant !== "update");
+  const addedInRail = Boolean(browserUrl && feedAddedToast);
+  const shareBrowserRail = primaryInRail && addedInRail;
+  const primary = (
+    <NotificationToastSlot
+      key="primary"
+      toastMessage={renderedToast}
+      onClose={clearToast}
+      browserRail={primaryInRail}
+      paired={shareBrowserRail}
+      railBounds={railBounds}
+      ending={isExiting}
+    />
+  );
+  const added = (
+    <NotificationToastSlot
+      key="added"
+      toastMessage={feedAddedToast}
+      onClose={clearFeedAddedToast}
+      browserRail={addedInRail}
+      paired={shareBrowserRail}
+      railBounds={railBounds}
+      testId="feed-added-toast"
+    />
+  );
 
   return (
-    <div className="pointer-events-auto">
+    <NotificationToastLayout paired={shareBrowserRail} railBounds={railBounds}>
+      {shareBrowserRail ? [primary, added] : [added, primary]}
+    </NotificationToastLayout>
+  );
+}
+
+type NotificationToastSlotProps = {
+  toastMessage: ToastData | null;
+  onClose: () => void;
+  browserRail: boolean;
+  paired: boolean;
+  railBounds: BrowserRailToastBounds | null;
+  ending?: boolean;
+  testId?: string;
+};
+
+function NotificationToastSlot({
+  toastMessage,
+  onClose,
+  browserRail,
+  paired,
+  railBounds,
+  ending,
+  testId,
+}: NotificationToastSlotProps) {
+  if (!toastMessage) return null;
+
+  return (
+    <div className={cn("pointer-events-auto", paired && "min-w-0 overflow-x-auto [scrollbar-width:none]")}>
       <AppToastView
         railBounds={railBounds}
-        toastMessage={renderedToast}
-        onClose={clearToast}
-        position={browserUrl && renderedToast.variant !== "update" ? "fixed" : "static"}
-        placement={
-          browserUrl && renderedToast.variant !== "update"
-            ? APP_TOAST_PLACEMENTS.browserRail
-            : APP_TOAST_PLACEMENTS.bottomRight
-        }
-        ending={isExiting}
+        toastMessage={toastMessage}
+        onClose={onClose}
+        position={browserRail && !paired ? "fixed" : "static"}
+        placement={browserRail ? APP_TOAST_PLACEMENTS.browserRail : APP_TOAST_PLACEMENTS.bottomRight}
+        ending={ending}
+        testId={testId}
       />
+    </div>
+  );
+}
+
+function NotificationToastLayout({
+  paired,
+  railBounds,
+  children,
+}: {
+  paired: boolean;
+  railBounds: BrowserRailToastBounds | null;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-testid={paired ? "browser-rail-toast-pair" : undefined}
+      style={
+        paired && railBounds
+          ? {
+              right: railBounds.rightInsetPx,
+              maxWidth: `min(max(${railBounds.maxWidthPx}px, 25rem), calc(100vw - ${railBounds.rightInsetPx + 8}px))`,
+            }
+          : undefined
+      }
+      className={
+        paired
+          ? cn(
+              APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
+              APP_STACKING_CLASS_NAMES.toast,
+              "grid w-max max-w-[min(max(25rem,calc(100vw-25rem)),calc(100vw-8.5rem))] grid-cols-2 items-center gap-2",
+            )
+          : "contents"
+      }
+    >
+      {children}
     </div>
   );
 }
@@ -387,8 +467,7 @@ function AppShellContent() {
         className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}
       >
         <UpdaterPendingView />
-        <FeedAddedToast />
-        <Toast />
+        <NotificationToasts />
       </div>
       <ReleaseNotesDialog
         getFallbackFocus={() =>

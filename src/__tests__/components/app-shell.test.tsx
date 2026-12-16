@@ -19,7 +19,7 @@ import {
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
 import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { APP_EVENTS } from "@/constants/events";
-import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
+import { TOAST_AUTO_DISMISS_TIMEOUT_MS, TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/design-system";
 import { setBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import i18n from "@/lib/i18n";
@@ -1019,6 +1019,101 @@ describe("AppShell", () => {
     expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
     expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
     expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
+  });
+
+  it("keeps recovery and feed-added actions in a shared keyboard-reachable browser rail", async () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    const followup = useUiStore.getState().feedAddedToast;
+    const user = userEvent.setup();
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    try {
+      const recoveryCard = screen.getByTestId("app-toast");
+      const feedCard = screen.getByTestId("feed-added-toast");
+      expect(recoveryCard).toHaveAttribute("data-side", "top");
+      expect(feedCard).toHaveAttribute("data-side", "top");
+
+      const browserUrl = "https://example.com/article";
+      act(() => {
+        setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 192 });
+        useUiStore.setState({ browserUrl });
+      });
+      const pair = screen.getByTestId("browser-rail-toast-pair");
+      expect(pair).toHaveClass("fixed", "top-1", "grid-cols-2");
+      expect(pair).toHaveStyle({ right: "116px" });
+      expect(pair).toContainElement(recoveryCard);
+      expect(pair).toContainElement(feedCard);
+      expect(recoveryCard).toHaveAttribute("data-side", "bottom");
+      expect(feedCard).toHaveAttribute("data-side", "bottom");
+      expect(recoveryCard).not.toHaveClass("fixed");
+      expect(feedCard).not.toHaveClass("fixed");
+
+      const retry = within(recoveryCard).getByRole("button", { name: "Retry sync" });
+      retry.focus();
+      await user.tab();
+      expect(within(recoveryCard).getByRole("button", { name: "Close" })).toHaveFocus();
+      await user.tab();
+      expect(within(feedCard).getByRole("button", { name: "Add another" })).toHaveFocus();
+      await user.tab();
+      expect(within(feedCard).getByRole("button", { name: "Open" })).toHaveFocus();
+
+      act(() => useUiStore.setState({ browserUrl: null }));
+      expect(screen.queryByTestId("browser-rail-toast-pair")).not.toBeInTheDocument();
+      expect(recoveryCard).toHaveAttribute("data-side", "top");
+      expect(feedCard).toHaveAttribute("data-side", "top");
+      expect(useUiStore.getState().feedAddedToast).toBe(followup);
+      act(() => useUiStore.setState({ browserUrl }));
+
+      await user.click(within(feedCard).getByRole("button", { name: "Open" }));
+      expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+      expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+      expect(within(recoveryCard).getByRole("button", { name: "Retry sync" })).toBeEnabled();
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+    }
+  });
+
+  it("keeps browser-rail recovery actionable after the secondary notice's normal timeout", () => {
+    vi.useFakeTimers();
+    try {
+      const store = useUiStore.getState();
+      const retrySync = vi.fn();
+      useUiStore.setState({ browserUrl: "https://example.com/article" });
+      store.showToast({
+        message: "Reconnect this account",
+        persistent: true,
+        variant: "sync-recovery",
+        actions: [{ label: "Retry sync", onClick: retrySync }],
+      });
+      store.showToast({ message: "Feed added", variant: "feed-added" });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      expect(screen.getByTestId("browser-rail-toast-pair")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS));
+      expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+      const recovery = screen.getByTestId("app-toast");
+      expect(recovery).toHaveClass("fixed", "top-1");
+      fireEvent.click(within(recovery).getByRole("button", { name: "Retry sync" }));
+      expect(retrySync).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("moves the bottom-right debug HUD away while an undo toast is visible", async () => {
