@@ -366,10 +366,14 @@ describe("useBrowserWebviewSync", () => {
     expect(consoleError).toHaveBeenCalledWith("Failed to sync embedded browser bounds:", error);
   });
 
-  it.each(["result", "rejection"])(
-    "leaves the new URL and queued bounds alone after an old recovery %s",
-    async (failure) => {
-      const otherUrl = "https://example.com/new-article";
+  it.each([
+    { trigger: "new preview", outcome: "failure" },
+    { trigger: "new preview", outcome: "rejection" },
+    { trigger: "retry", outcome: "success" },
+  ] as const)(
+    "leaves the current preview and queued bounds alone after an old recovery $outcome during $trigger",
+    async ({ trigger, outcome }) => {
+      const otherUrl = trigger === "retry" ? browserUrl : "https://example.com/new-article";
       const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
       const newCreate = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
       const error = { type: "UserVisible" as const, message: "Old recovery failed" };
@@ -387,15 +391,21 @@ describe("useBrowserWebviewSync", () => {
       });
 
       await act(async () => {
-        useUiStore.getState().openBrowser(otherUrl);
-        result.current.resetBrowserWebviewSyncState();
-        void result.current.syncBrowserWebview(otherUrl, "create");
+        if (trigger === "retry") {
+          result.current.handleRetry();
+        } else {
+          useUiStore.getState().openBrowser(otherUrl);
+          result.current.resetBrowserWebviewSyncState();
+          void result.current.syncBrowserWebview(otherUrl, "create");
+        }
         getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 50, width: 700, height: 460 }));
         await result.current.syncBrowserWebview(otherUrl, "resize");
       });
 
       await act(async () => {
-        if (failure === "result") {
+        if (outcome === "success") {
+          delayedRecovery.resolve(Result.succeed(createBrowserState({ can_go_back: true })));
+        } else if (outcome === "failure") {
           delayedRecovery.resolve(Result.fail(error));
         } else {
           delayedRecovery.reject(error);
@@ -403,6 +413,10 @@ describe("useBrowserWebviewSync", () => {
       });
       expect(showSurfaceFailure).not.toHaveBeenCalled();
       expect(setBrowserWebviewBoundsMock).not.toHaveBeenCalled();
+      expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
+      if (trigger === "retry") {
+        expect(result.current.browserState).toMatchObject({ is_loading: true, can_go_back: false });
+      }
 
       await act(async () => {
         newCreate.resolve(Result.succeed(createBrowserState({ url: otherUrl })));

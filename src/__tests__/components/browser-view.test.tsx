@@ -1348,9 +1348,11 @@ describe("BrowserView", () => {
     expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
   });
 
-  it.each(["success", "failure"] as const)("handles %s while recreating the navigated page", async (outcome) => {
+  it.each(["success", "redirect", "failure"] as const)("recreates the navigated page: %s", async (outcome) => {
     const original = "https://example.com/article";
     const navigated = "https://example.org/navigated";
+    const redirected = "https://example.org/redirected";
+    const recovery = createDeferred<unknown>();
     mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
     useUiStore.getState().openBrowser(original);
     const readyState = {
@@ -1367,7 +1369,9 @@ describe("BrowserView", () => {
           if (outcome === "failure") {
             throw { type: "UserVisible", message: "Unable to recreate the navigated page" };
           }
-          return { ...readyState, url: navigated, can_go_back: true, load_generation: 2 };
+          return outcome === "redirect"
+            ? recovery.promise
+            : { ...readyState, url: navigated, can_go_back: true, load_generation: 2 };
         }
         return readyState;
       }
@@ -1389,6 +1393,40 @@ describe("BrowserView", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Reload page" }));
+
+    if (outcome === "redirect") {
+      await waitFor(() => {
+        expect(
+          commands.filter(({ cmd }) => cmd === "create_or_update_browser_webview").map(({ args }) => args.url),
+        ).toEqual([original, navigated]);
+      });
+
+      mockRootRect({ left: 0, top: 0, width: 1200, height: 800 });
+      await act(async () => {
+        flushTestResizeObservers();
+        registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+          payload: { ...readyState, url: redirected, can_go_forward: true, load_generation: 3 },
+        });
+      });
+      expect(commands.filter(({ cmd }) => cmd === "focus_browser_webview")).toHaveLength(1);
+      expect(commands.filter(({ cmd }) => cmd === "set_browser_webview_bounds")).toHaveLength(0);
+
+      await act(async () => {
+        recovery.resolve({ ...readyState, url: navigated, can_go_back: true, load_generation: 2 });
+      });
+      mockRootRect({ left: 0, top: 0, width: 1100, height: 750 });
+      await act(async () => {
+        flushTestResizeObservers();
+      });
+
+      expect(commands.filter(({ cmd }) => cmd === "focus_browser_webview")).toHaveLength(2);
+      expect(commands.filter(({ cmd }) => cmd === "set_browser_webview_bounds").map(({ args }) => args.bounds)).toEqual(
+        [expect.objectContaining({ width: 1200 }), expect.objectContaining({ width: 1100 })],
+      );
+      expect(useUiStore.getState().browserNavigationState).toEqual({ canGoBack: false, canGoForward: true });
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+      return;
+    }
 
     if (outcome === "success") {
       await waitFor(() => expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true));
@@ -1429,7 +1467,11 @@ describe("BrowserView", () => {
         load_generation: 3,
       };
       const createdUrls: unknown[] = [];
+      const focusRequests = vi.fn();
       setupTauriMocks((cmd, args) => {
+        if (cmd === "focus_browser_webview") {
+          focusRequests();
+        }
         if (cmd === "reload_browser_webview") {
           throw { type: "UserVisible", kind: "browser_webview_not_open", message: "Preview missing" };
         }
@@ -1482,6 +1524,7 @@ describe("BrowserView", () => {
       expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true);
       expect(useUiStore.getState().browserArticleId).toBe("article-b");
       expect(createdUrls).toEqual([original, navigated, currentUrl]);
+      expect(focusRequests).toHaveBeenCalledTimes(2);
     },
   );
 
