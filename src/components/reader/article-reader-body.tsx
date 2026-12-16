@@ -16,6 +16,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { ArticleContentView } from "./article-content-view";
 import { ArticleMetaView } from "./article-meta-view";
 import { ArticleTagChips } from "./article-tag-chips";
+import { useArticleBodyLinks } from "./hooks/article/use-article-body-links";
 import { useReaderLinkRouting } from "./hooks/use-reader-link-routing";
 
 type ArticleReaderBodyProps = {
@@ -75,13 +76,6 @@ export function ArticleReaderBody({
   const selectFeedFromCurrentContext = useUiStore((s) => s.selectFeedFromCurrentContext);
   const setArticleReaderScrollPosition = useUiStore((s) => s.setArticleReaderScrollPosition);
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const contentContainerRef = useRef<HTMLDivElement | null>(null);
-  const contentContainerClickListenerRef = useRef<((event: globalThis.MouseEvent) => void) | null>(null);
-  const contentContainerEventHandlerRef = useRef<(event: globalThis.MouseEvent) => void>(
-    (event: globalThis.MouseEvent) => {
-      contentContainerClickListenerRef.current?.(event);
-    },
-  );
   const currentArticleIdRef = useRef(article.id);
   const pendingScrollPositionRef = useRef<{ articleId: string; scrollTop: number } | null>(null);
   const scrollPositionCommitTimerRef = useRef<number | null>(null);
@@ -218,63 +212,7 @@ export function ArticleReaderBody({
     setArticleReaderScrollPosition,
   ]);
 
-  useLayoutEffect(() => {
-    contentContainerClickListenerRef.current = (event: globalThis.MouseEvent) => {
-      const contentContainer = contentContainerRef.current;
-      if (!contentContainer) {
-        return;
-      }
-
-      if (event.type === "auxclick" && event.button !== 1) {
-        return;
-      }
-
-      const target = event.target;
-      if (!(target instanceof Element)) {
-        return;
-      }
-
-      const anchor = target.closest<HTMLAnchorElement>("a[href]");
-      if (!anchor || !contentContainer.contains(anchor)) {
-        return;
-      }
-
-      event.preventDefault();
-      openReaderLink(
-        anchor.getAttribute("href") ?? "",
-        { external: event.metaKey || event.ctrlKey || event.button === 1 },
-        articleUrl,
-      );
-    };
-  });
-
-  const setContentContainerElement = useCallback((node: HTMLDivElement | null) => {
-    const listener = contentContainerEventHandlerRef.current;
-
-    const previousNode = contentContainerRef.current;
-    if (previousNode) {
-      previousNode.removeEventListener("click", listener, true);
-      previousNode.removeEventListener("auxclick", listener, true);
-    }
-
-    contentContainerRef.current = node;
-    if (node) {
-      node.addEventListener("click", listener, true);
-      node.addEventListener("auxclick", listener, true);
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    return () => {
-      const contentContainer = contentContainerRef.current;
-      if (!contentContainer) {
-        return;
-      }
-
-      contentContainer.removeEventListener("click", contentContainerEventHandlerRef.current, true);
-      contentContainer.removeEventListener("auxclick", contentContainerEventHandlerRef.current, true);
-    };
-  }, []);
+  const setContentContainerElement = useArticleBodyLinks(articleUrl, openReaderLink);
 
   const handleReaderKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
