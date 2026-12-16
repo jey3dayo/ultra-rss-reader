@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
+import { subscribeToArticleProjection } from "@/hooks/article-cache-projection";
 import { useAccountArticles, useArticles, useFolderArticles, useRecentArticles } from "@/hooks/use-articles";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
@@ -288,10 +290,10 @@ export function useArticleListSources({
     primarySourceSnapshotCandidate,
     primarySourceSnapshotCandidate !== null,
   );
-  const adoptedPrimarySourceSnapshot = adoptSnapshotByKey(primarySourceSnapshot, "contextKey", sourcePlan.sourceKey);
-  const resolvedPrimarySourceArticles = scope
-    ? primarySourceArticles
-    : (adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles);
+  const adoptedPrimarySourceSnapshot = scope
+    ? null
+    : adoptSnapshotByKey(primarySourceSnapshot, "contextKey", sourcePlan.sourceKey);
+  const resolvedPrimarySourceArticles = adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles;
   const currentRetainedArticles = useMemo(() => {
     return collectRetainedArticlesFromSources({
       retainedArticleIds,
@@ -323,6 +325,28 @@ export function useArticleListSources({
     tagArticles,
   ]);
   const [retainedArticlesSnapshot, setRetainedArticlesSnapshot] = useState<RetainedArticlesSnapshot | null>(null);
+
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!scope || viewMode === "all") return;
+    return subscribeToArticleProjection(queryClient, (id, project) => {
+      setRetainedArticlesSnapshot((previous) => {
+        const contextKey = sourcePlan.sourceKey;
+        const rows = previous?.contextKey === contextKey ? previous.articles : [];
+        const existing = rows.find((row) => row.id === id) ?? primarySourceArticles?.find((row) => row.id === id);
+        if (!existing) return previous;
+        const confirmed = project(existing);
+        const leavingStarred = viewMode === "starred" && existing.is_starred && !confirmed.is_starred;
+        if (!retainedArticleIds.has(id) && !leavingStarred) return previous;
+        return mergeRetainedArticlesSnapshot({
+          previous,
+          contextKey,
+          retainedArticleIds: new Set([...retainedArticleIds, id]),
+          currentRetainedArticles: [confirmed],
+        });
+      });
+    });
+  }, [queryClient, scope, sourcePlan.sourceKey, primarySourceArticles, retainedArticleIds, viewMode]);
 
   useEffect(() => {
     if (retainedArticleIds.size === 0) {

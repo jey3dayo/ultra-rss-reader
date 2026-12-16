@@ -263,6 +263,7 @@ describe("query-invalidation", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.articlesByTag.root,
       queryKeys.search.root,
       queryKeys.starredArticles.root,
@@ -271,6 +272,10 @@ describe("query-invalidation", () => {
   });
 
   it("reads reader article query modes from typed query key shapes", () => {
+    const scope = { kind: "account" as const, accountId: "acc-1", tagIds: ["work"] };
+    expect(getReaderArticleQueryMode(queryKeys.feedTagged.list(scope, "unread"))).toBe("unread");
+    expect(getReaderArticleQueryMode(queryKeys.feedTagged.search(scope, "news", "starred"))).toBe("starred");
+    expect(getReaderArticleQueryMode(queryKeys.feedTagged.unread(scope))).toBeNull();
     expect(getReaderArticleQueryMode(queryKeys.articles.byFeed("feed-1", "unread"))).toBe("unread");
     expect(getReaderArticleQueryMode(queryKeys.accountArticles.byAccount("acc-1", "starred"))).toBe("starred");
     expect(getReaderArticleQueryMode(queryKeys.folderArticles.byFolder("folder-1", "all"))).toBe("all");

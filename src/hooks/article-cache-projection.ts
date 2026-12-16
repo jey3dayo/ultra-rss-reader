@@ -24,11 +24,20 @@ type CachedArticleArrayUpdateOptions = {
 
 const READER_FILTERS = ["all", "unread", "starred"] as const;
 
-function patchCachedArticleState(
-  qc: QueryClient,
-  articleId: string,
-  resolveNextArticle: (article: ArticleDto) => ArticleDto,
-) {
+type ArticleProjection = (article: ArticleDto) => ArticleDto;
+type ProjectionListener = (articleId: string, project: ArticleProjection) => void;
+const retainedArticleListeners = new WeakMap<QueryClient, Set<ProjectionListener>>();
+
+export function subscribeToArticleProjection(qc: QueryClient, listener: ProjectionListener) {
+  const listeners = retainedArticleListeners.get(qc) ?? new Set<ProjectionListener>();
+  retainedArticleListeners.set(qc, listeners);
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function patchCachedArticleState(qc: QueryClient, articleId: string, resolveNextArticle: ArticleProjection) {
   const detailKey = queryKeys.articles.byId(articleId);
   const detail = qc.getQueryState<unknown>(detailKey);
   const currentDetail = detail?.data;
@@ -41,6 +50,10 @@ function patchCachedArticleState(
     void qc.cancelQueries({ queryKey: detailKey, exact: true });
   }
 
+  for (const listener of retainedArticleListeners.get(qc) ?? []) {
+    listener(articleId, resolveNextArticle);
+  }
+
   const cachedArticle = findCachedArticle(qc, articleId);
   if (cachedArticle === null) {
     return hasCurrentDetail;
@@ -49,7 +62,7 @@ function patchCachedArticleState(
   const nextArticle = resolveNextArticle(cachedArticle);
   const accountIds = resolveAccountIdsForArticle(qc, cachedArticle);
 
-  patchArticleListQueries(qc, nextArticle, { insertIfMissing: false });
+  patchArticleListQueries(qc, nextArticle, resolveNextArticle);
 
   if (accountIds.length > 0) {
     for (const accountId of accountIds) {
@@ -417,24 +430,23 @@ function patchUnknownAccountArticleCaches(qc: QueryClient, nextArticle: ArticleD
   );
 }
 
-function patchArticleListQueries(qc: QueryClient, nextArticle: ArticleDto, options: CachedArticleInsertOptions) {
+function patchArticleListQueries(qc: QueryClient, nextArticle: ArticleDto, project: ArticleProjection) {
   for (const queryRoot of [
     queryKeys.articles.root,
     queryKeys.folderArticles.root,
+    queryKeys.feedTagged.root,
     queryKeys.articlesByTag.root,
     queryKeys.search.root,
     queryKeys.recentArticles.root,
   ] as const) {
-    for (const [queryKey] of qc.getQueriesData<unknown>({
+    for (const [queryKey, data] of qc.getQueriesData<unknown>({
       queryKey: queryRoot,
       predicate: ({ queryKey }) => getArticleDetailQueryId(queryKey) === undefined,
     })) {
-      qc.setQueryData(queryKey, (current: unknown) =>
-        updateCachedArticleArray(current, nextArticle, {
-          insertIfMissing: options.insertIfMissing,
-          queryKey,
-        }),
-      );
+      const tagged = queryRoot === queryKeys.feedTagged.root;
+      const existing = tagged ? flattenArticleQueryData(data).find((row) => row.id === nextArticle.id) : nextArticle;
+      if (!existing) continue;
+      qc.setQueryData(queryKey, updateCachedArticleArray(data, tagged ? project(existing) : nextArticle, { queryKey }));
     }
   }
 }

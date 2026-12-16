@@ -1,4 +1,4 @@
-import type { ReaderFilter } from "@/lib/reader/reader-query";
+import type { ArticleSearchMode } from "@/api/schemas";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
 
 /**
@@ -35,12 +35,15 @@ export type OptimisticRetainOnReadPlan = {
   shouldRollbackOnError: boolean;
 };
 
-export function shouldKeepArticleInListQuery(mode: ReaderFilter | null, article: ArticleReadStateSnapshot): boolean {
-  if (mode === "unread" && article.is_read) {
+export function shouldKeepArticleInListQuery(
+  mode: ArticleSearchMode | null,
+  article: ArticleReadStateSnapshot,
+): boolean {
+  if ((mode === "unread" || mode === "unreadStarred") && article.is_read) {
     return false;
   }
 
-  if (mode === "starred" && !article.is_starred) {
+  if ((mode === "starred" || mode === "unreadStarred") && !article.is_starred) {
     return false;
   }
 

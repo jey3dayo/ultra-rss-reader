@@ -1,6 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { isAccountKnownDeleted, shouldInvalidateAfterRecordArticleView } from "@/hooks/article-cache-projection";
+import {
+  isAccountKnownDeleted,
+  patchCachedArticleReadState,
+  patchCachedArticleStarState,
+  shouldInvalidateAfterRecordArticleView,
+} from "@/hooks/article-cache-projection";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 describe("article cache deletion projection", () => {
@@ -31,4 +36,27 @@ describe("article cache deletion projection", () => {
       expect(shouldInvalidateAfterRecordArticleView(queryClient, "account-1")).toBe(true);
     }
   });
+});
+
+it("patches only matching tagged pages and searches without touching counts or other scopes", () => {
+  const client = new QueryClient();
+  const scope = { kind: "account" as const, accountId: "acc-1", tagIds: ["work"] };
+  const row = { id: "older", feed_id: "feed-1", is_read: false, is_starred: true };
+  const list = queryKeys.feedTagged.list(scope, "unread");
+  const search = queryKeys.feedTagged.search(scope, "news", "starred");
+  const other = queryKeys.feedTagged.list({ ...scope, tagIds: ["other"] }, "all");
+  const count = queryKeys.feedTagged.unread(scope);
+  client.setQueryData(list, { pages: [[], [row]], pageParams: [0, 20] });
+  client.setQueryData(search, [{ ...row, title: "Tagged search" }]);
+  client.setQueryData(other, []);
+  client.setQueryData(count, 7);
+  const countBefore = client.getQueryState(count);
+  const otherBefore = client.getQueryState(other);
+  patchCachedArticleReadState(client, row.id, true);
+  expect(client.getQueryData(list)).toEqual({ pages: [[], []], pageParams: [0, 20] });
+  expect(client.getQueryData(search)).toEqual([{ ...row, title: "Tagged search", is_read: true }]);
+  patchCachedArticleStarState(client, row.id, false);
+  expect(client.getQueryData(search)).toEqual([]);
+  expect(client.getQueryState(count)).toBe(countBefore);
+  expect(client.getQueryState(other)).toBe(otherBefore);
 });
