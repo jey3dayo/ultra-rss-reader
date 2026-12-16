@@ -1,25 +1,34 @@
 import { Result } from "@praha/byethrow";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createDeferred } from "@tests/helpers/deferred";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
+import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
 import { useBrowserWebviewBoundsSync } from "@/components/reader/hooks/browser/use-browser-webview-bounds-sync";
 import { useBrowserWebviewSync } from "@/components/reader/hooks/browser/use-browser-webview-sync";
+import { initialBrowserState } from "@/lib/browser/browser-webview-state";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const { createOrUpdateBrowserWebviewMock, focusBrowserWebviewMock, setBrowserWebviewBoundsMock } = vi.hoisted(() => ({
+const {
+  createOrUpdateBrowserWebviewMock,
+  focusBrowserWebviewMock,
+  reloadBrowserWebviewMock,
+  setBrowserWebviewBoundsMock,
+} = vi.hoisted(() => ({
   createOrUpdateBrowserWebviewMock: vi.fn(),
   focusBrowserWebviewMock: vi.fn(),
+  reloadBrowserWebviewMock: vi.fn(),
   setBrowserWebviewBoundsMock: vi.fn(),
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
   createOrUpdateBrowserWebview: createOrUpdateBrowserWebviewMock,
   focusBrowserWebview: focusBrowserWebviewMock,
+  reloadBrowserWebview: reloadBrowserWebviewMock,
   setBrowserWebviewBounds: setBrowserWebviewBoundsMock,
 }));
 
@@ -75,7 +84,20 @@ function renderBrowserWebviewSync(hostElement: HTMLDivElement, showSurfaceFailur
       showSurfaceFailure,
     });
 
-    return { ...webviewSync, browserState };
+    const activeUrl = useUiStore((state) => state.browserUrl);
+    const actions = useBrowserViewActions({
+      browserUrl: activeUrl,
+      browserStateRef,
+      setBrowserState,
+      resetBrowserWebviewSyncState: webviewSync.resetBrowserWebviewSyncState,
+      clearSurfaceIssue: vi.fn(),
+      showToast: vi.fn(),
+      syncBrowserWebview: webviewSync.syncBrowserWebview,
+      initialBrowserState,
+      fallbackInFlightRef: useRef(false),
+    });
+
+    return { ...webviewSync, ...actions, browserState };
   });
 }
 
@@ -83,6 +105,10 @@ describe("useBrowserWebviewSync", () => {
   beforeEach(() => {
     createOrUpdateBrowserWebviewMock.mockReset();
     focusBrowserWebviewMock.mockReset();
+    reloadBrowserWebviewMock.mockReset();
+    reloadBrowserWebviewMock.mockResolvedValue(
+      Result.fail({ type: "UserVisible", kind: "browser_webview_not_open", message: "Preview missing" }),
+    );
     setBrowserWebviewBoundsMock.mockReset();
     createOrUpdateBrowserWebviewMock.mockResolvedValue(Result.succeed(createBrowserState({ is_loading: true })));
     focusBrowserWebviewMock.mockResolvedValue(Result.succeed(null));
@@ -92,6 +118,7 @@ describe("useBrowserWebviewSync", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -345,6 +372,131 @@ describe("useBrowserWebviewSync", () => {
     expect(result.current.browserState).toEqual(readyState);
     expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each(["result", "rejection"])(
+    "leaves the new URL and queued bounds alone after an old recovery %s",
+    async (failure) => {
+      const otherUrl = "https://example.com/new-article";
+      const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      const newCreate = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      const error = { type: "UserVisible" as const, message: "Old recovery failed" };
+      createOrUpdateBrowserWebviewMock
+        .mockReturnValueOnce(delayedRecovery.promise)
+        .mockReturnValueOnce(newCreate.promise);
+      useUiStore.getState().openBrowser(browserUrl);
+      const { element, getBoundingClientRect } = createHostElement();
+      const showSurfaceFailure = vi.fn();
+      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+
+      await act(async () => {
+        void result.current.handleReload();
+        await vi.waitFor(() => expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1));
+      });
+
+      await act(async () => {
+        useUiStore.getState().openBrowser(otherUrl);
+        result.current.resetBrowserWebviewSyncState();
+        void result.current.syncBrowserWebview(otherUrl, "create");
+        getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 50, width: 700, height: 460 }));
+        await result.current.syncBrowserWebview(otherUrl, "resize");
+      });
+
+      await act(async () => {
+        if (failure === "result") {
+          delayedRecovery.resolve(Result.fail(error));
+        } else {
+          delayedRecovery.reject(error);
+        }
+      });
+      expect(showSurfaceFailure).not.toHaveBeenCalled();
+      expect(setBrowserWebviewBoundsMock).not.toHaveBeenCalled();
+
+      await act(async () => {
+        newCreate.resolve(Result.succeed(createBrowserState({ url: otherUrl })));
+      });
+      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledExactlyOnceWith({
+        x: 30,
+        y: 50,
+        width: 700,
+        height: 460,
+        unit: "physical",
+      });
+      expect(focusBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["ready", "failed", "redirected", "left", "between selection and open"])(
+    "hands off an in-flight same-URL recovery without old side effects: %s",
+    async (outcome) => {
+      const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRecovery.promise);
+      const store = useUiStore.getState();
+      store.selectArticle("article-a");
+      store.openBrowser(browserUrl);
+      const { element, getBoundingClientRect } = createHostElement();
+      const showSurfaceFailure = vi.fn();
+      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+
+      await act(async () => {
+        void result.current.handleReload();
+        await vi.waitFor(() => expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1));
+      });
+      await act(async () => {
+        store.selectArticle("article-b");
+        if (outcome !== "between selection and open") {
+          store.openBrowser(browserUrl);
+        }
+        getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 50, width: 700, height: 460 }));
+        await result.current.syncBrowserWebview(browserUrl, "resize");
+        if (outcome === "left") {
+          store.closeBrowser();
+        }
+      });
+
+      await act(async () => {
+        if (outcome === "failed" || outcome === "left" || outcome === "between selection and open") {
+          delayedRecovery.resolve(Result.fail({ type: "UserVisible", message: "Old recovery failed" }));
+        } else {
+          const url = outcome === "ready" ? browserUrl : "https://example.org/redirected";
+          delayedRecovery.resolve(Result.succeed(createBrowserState({ url, can_go_back: true })));
+        }
+      });
+
+      expect(showSurfaceFailure).not.toHaveBeenCalled();
+      if (outcome === "between selection and open") {
+        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          store.openBrowser(browserUrl);
+        });
+      }
+      expect(result.current.browserState?.can_go_back).toBe(false);
+      if (outcome === "ready") {
+        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
+        expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
+        expect(setBrowserWebviewBoundsMock).toHaveBeenCalledExactlyOnceWith({
+          x: 30,
+          y: 50,
+          width: 700,
+          height: 460,
+          unit: "physical",
+        });
+      } else if (outcome === "left") {
+        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
+        expect(setBrowserWebviewBoundsMock).not.toHaveBeenCalled();
+        expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
+      } else {
+        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(2);
+        expect(createOrUpdateBrowserWebviewMock).toHaveBeenLastCalledWith(browserUrl, {
+          x: 30,
+          y: 50,
+          width: 700,
+          height: 460,
+          unit: "physical",
+        });
+        expect(focusBrowserWebviewMock).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
 
   it("applies queued bounds after switching articles that use the same preview URL", async () => {
     const pendingResize = createDeferred<ReturnType<typeof Result.succeed<null>>>();

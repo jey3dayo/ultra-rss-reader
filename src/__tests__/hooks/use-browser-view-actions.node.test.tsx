@@ -118,7 +118,10 @@ describe("useBrowserViewActions", () => {
 
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create", {
+      url: "https://example.com/article",
+      id: useUiStore.getState().browserRequestId,
+    });
     expect(result.current.browserState).toEqual(
       createBrowserState({
         can_go_back: false,
@@ -172,7 +175,10 @@ describe("useBrowserViewActions", () => {
     expect(result.current.fallbackInFlightRef.current).toBe(false);
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/fallback", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/fallback", "create", {
+      url: "https://example.com/fallback",
+      id: useUiStore.getState().browserRequestId,
+    });
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/fallback"));
     expect(showToast).not.toHaveBeenCalled();
   });
