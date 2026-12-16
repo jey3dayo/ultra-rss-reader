@@ -42,6 +42,13 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   );
   const groups = useMemo(() => buildSubscriptionListGroups(rows, t("meta_folder_none")), [rows, t]);
   const unavailable = query.isError && query.data === undefined;
+  const loadStatus: "cached" | "paused" | "unavailable" | null = !query.isError
+    ? null
+    : !unavailable
+      ? "cached"
+      : filters.tagIds.length
+        ? "paused"
+        : "unavailable";
   const selected = useMemo(() => new Set(unavailable ? [] : filters.tagIds), [filters.tagIds, unavailable]);
   const scopedRows = useMemo(
     () =>
@@ -87,7 +94,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     setFilters,
     label,
     unavailable,
-    failed: query.isError,
+    loadStatus,
     loading: query.isPending,
     retry,
     open,
@@ -114,6 +121,7 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
     <FormDialogShell
       open
       title={t("feed_tags.filter")}
+      description={t("feed_tags.combination")}
       cancelLabel={tc("cancel")}
       submitLabel={t("feed_tags.apply")}
       onOpenChange={(open) => {
@@ -162,7 +170,7 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
   );
 }
 
-type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "failed" | "unavailable" | "retry"> & {
+type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "loadStatus" | "unavailable" | "retry"> & {
   edit: (row?: SubscriptionListRow) => void;
   filter: () => void;
   clear: () => void;
@@ -185,14 +193,14 @@ export function SubscriptionTags({
   endSelection: () => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { panel, byFeed, label, loading, failed, unavailable, retry, open, clear } = state;
+  const { panel, byFeed, label, loading, loadStatus, unavailable, retry, open, clear } = state;
   const close = () => state.close(heading.current);
   const controls = useMemo<TagControls>(
     () => ({
       byFeed,
       label,
       loading,
-      failed,
+      loadStatus,
       unavailable,
       retry,
       edit: (row) => {
@@ -208,7 +216,7 @@ export function SubscriptionTags({
         clear();
       },
     }),
-    [byFeed, label, loading, failed, unavailable, retry, endSelection, open, visibleRows, clear],
+    [byFeed, label, loading, loadStatus, unavailable, retry, endSelection, open, visibleRows, clear],
   );
   if (!accountId) return children;
   return (
@@ -258,10 +266,15 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
           <span className="truncate">{t("feed_tags.clear", { label: controls.label })}</span>
         </Button>
       ) : null}
-      {controls.failed ? (
+      {controls.loadStatus ? (
         <Button type="button" variant="ghost" size="sm" onClick={controls.retry}>
           {t("feed_tags.retry")}
         </Button>
+      ) : null}
+      {controls.loadStatus ? (
+        <p role="status" className="basis-full text-xs text-foreground-soft">
+          {t(`feed_tags.${controls.loadStatus}`)}
+        </p>
       ) : null}
     </div>
   );

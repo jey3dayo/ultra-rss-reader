@@ -59,3 +59,50 @@ export function parseReleaseNotes(body: string): ReleaseNoteSection[] {
   if (section.blocks.length > 0) sections.push(section);
   return sections;
 }
+const TRACKER_URL = String.raw`https://github\.com/jey3dayo/ultra-rss-reader/(?:pull|issues)/[1-9]\d*(?:#[\w-]+)?`;
+const TRACKER_NUMBER = String.raw`(?:PR\s+|Issue\s+)?#[1-9]\d*`;
+const TRACKER_NUMBER_LINK = String.raw`\[${TRACKER_NUMBER}\]\(${TRACKER_URL}\)`;
+const TRACKER_RANGE = String.raw`${TRACKER_NUMBER}\s*[-–—〜～~]\s*${TRACKER_NUMBER}`;
+const TRACKER_REFERENCE = `(?:${TRACKER_NUMBER_LINK}|${TRACKER_RANGE}|${TRACKER_NUMBER}|<${TRACKER_URL}>|${TRACKER_URL})`;
+const TRACKER_LIST = String.raw`\s*${TRACKER_REFERENCE}(?:\s*[,，、]\s*${TRACKER_REFERENCE})*\s*`;
+const TRACKER_SUFFIX = new RegExp(
+  String.raw`(?:\s*（${TRACKER_LIST}）|(?:^|\s+|(?<=[。.!?]))\(${TRACKER_LIST}\)|(?:^|\s+)${TRACKER_NUMBER_LINK})\s*$`,
+  "i",
+);
+const TRACKER_LINK = new RegExp(String.raw`\[([^\]\n]+)\]\(${TRACKER_URL}\)`, "gi");
+
+export function isMicrosoftStoreBuild(): boolean {
+  return typeof __URR_MICROSOFT_STORE_BUILD__ !== "undefined" && __URR_MICROSOFT_STORE_BUILD__;
+}
+
+function stripTrackerLinksOutsideCode(text: string): string {
+  let result = "";
+  let end = 0;
+  for (const code of text.matchAll(/(`+).*?\1/g)) {
+    result += text.slice(end, code.index).replace(TRACKER_LINK, "$1") + code[0];
+    end = code.index + code[0].length;
+  }
+  return result + text.slice(end).replace(TRACKER_LINK, "$1");
+}
+
+export function formatStoreReleaseNotes(body: string): string {
+  let fence: string | undefined;
+  return body
+    .split("\n")
+    .map((line) => {
+      const marker = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (fence) {
+        if (marker?.[1]?.startsWith(fence) && marker[2]?.trim() === "") fence = undefined;
+        return line;
+      }
+      if (marker?.[1]) {
+        fence = marker[1];
+        return line;
+      }
+      let text = line;
+      while (TRACKER_SUFFIX.test(text)) text = text.replace(TRACKER_SUFFIX, "");
+      if (text !== line && /^\s*[-*+]?\s*$/.test(text)) return "";
+      return stripTrackerLinksOutsideCode(text);
+    })
+    .join("\n");
+}

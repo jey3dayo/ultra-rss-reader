@@ -125,6 +125,7 @@ describe("Subscription tags", () => {
     await user.click(await screen.findByRole("button", { name: "まとめて選択" }));
     await user.click(await screen.findByRole("checkbox", { name: "Hidden を選択" }));
     const filters = await selectTagFilters(user);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/購読タグは、選択したうちいずれか/);
     await user.click(filters.getByRole("checkbox", { name: "Art" }));
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
     expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(2);
@@ -135,7 +136,7 @@ describe("Subscription tags", () => {
     await user.click(screen.getByRole("button", { name: "タグをまとめて編集" }));
     const edit = within(await screen.findByRole("dialog"));
     await user.click(edit.getByRole("checkbox", { name: /展開中の購読をすべて選択/ }));
-    expect(edit.getAllByText(/一部に設定済み/)).toHaveLength(2);
+    expect(edit.getByRole("checkbox", { name: "Web" })).toHaveAccessibleDescription("一部に設定済み（1/2）");
     await user.click(edit.getByRole("checkbox", { name: "Web" }));
     const add = edit.getByRole("button", { name: "1件に追加" });
     await user.click(add);
@@ -192,6 +193,8 @@ describe("Subscription tags", () => {
     const retry = await screen.findByRole("button", { name: "購読タグを再読み込み" });
     const bulk = screen.getByRole("button", { name: "タグをまとめて編集" });
     expect(await screen.findByRole("button", { name: /Beta/ })).toBeVisible();
+    expect(screen.getByText(/タグ以外の条件で表示しています/)).toBeVisible();
+    expect(screen.getByRole("button", { name: /絞り込みを解除：.*site.example/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Other|Hidden/ })).toBeNull();
     expect(bulk).toBeDisabled();
     expect(screen.queryByRole("button", { name: "購読タグを編集" })).toBeNull();
@@ -201,10 +204,13 @@ describe("Subscription tags", () => {
       queryClient.setQueryData(queryKey, [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
     });
     await waitFor(() => expect(retry).not.toBeInTheDocument());
+    expect(screen.queryByText(/タグ以外の条件で表示しています/)).toBeNull();
     await act(async () => {
       await queryClient.refetchQueries({ queryKey });
     });
     expect(await screen.findByRole("button", { name: "購読タグを再読み込み" })).toBeVisible();
+    expect(screen.getByText(/前回取得した購読タグを使用中/)).toBeVisible();
+    expect(screen.getByRole("button", { name: /絞り込みを解除：.*Web/ })).toBeVisible();
     expect(screen.getByRole("button", { name: "購読タグを編集", description: /Web/ })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Beta/ })).toBeNull();
     expect(bulk).toBeEnabled();

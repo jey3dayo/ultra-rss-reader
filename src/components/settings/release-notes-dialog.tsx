@@ -13,6 +13,7 @@ import {
   IndeterminateProgress,
   ScrollArea,
 } from "@/design-system";
+import { isMicrosoftStoreBuild } from "@/lib/release-notes";
 import {
   closeReleaseNotes,
   getReleaseNotesUrl,
@@ -33,7 +34,11 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
   const closeButton = useRef<HTMLButtonElement>(null);
   if (!request) return null;
 
-  const githubUrl = showHistory ? RELEASE_NOTES_URL : getReleaseNotesUrl(request.version, content.status);
+  const githubUrl = isMicrosoftStoreBuild()
+    ? undefined
+    : showHistory
+      ? RELEASE_NOTES_URL
+      : getReleaseNotesUrl(request.version, content.status);
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
@@ -94,17 +99,19 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
               {content.status === "loading" && <IndeterminateProgress />}
             </div>
           )}
-          {githubOpenFailed && (
+          {githubUrl && githubOpenFailed && (
             <p role="alert" className="[overflow-wrap:anywhere]">
               {t("updater.release_notes_open_failed", { url: githubUrl })}
             </p>
           )}
         </ScrollArea>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
-            <ExternalLink aria-hidden="true" />
-            {t("updater.release_notes_dialog.open_github")}
-          </Button>
+          {githubUrl && (
+            <Button variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
+              <ExternalLink aria-hidden="true" />
+              {t("updater.release_notes_dialog.open_github")}
+            </Button>
+          )}
           <Button ref={closeButton} variant="outline" onClick={closeReleaseNotes}>
             {t("close")}
           </Button>
