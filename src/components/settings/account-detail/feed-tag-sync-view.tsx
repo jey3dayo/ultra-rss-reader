@@ -58,7 +58,7 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
-  reason?: "limit" | "unsupported_folder" | "unavailable" | null;
+  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };
@@ -104,15 +104,7 @@ export function FeedTagSyncView({ status, failed, reason, pending, change, retry
       className="mb-6 sm:mb-7"
     >
       {failed && (
-        <SettingsErrorCard
-          message={t(
-            reason === "limit"
-              ? "tag_sync.limit"
-              : reason === "unsupported_folder"
-                ? "tag_sync.unsupported_folder"
-                : "tag_sync.failed",
-          )}
-        />
+        <SettingsErrorCard message={t(reason && reason !== "unavailable" ? `tag_sync.${reason}` : "tag_sync.failed")} />
       )}
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void retry()}>

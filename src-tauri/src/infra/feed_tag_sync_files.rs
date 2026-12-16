@@ -21,6 +21,7 @@ fn unavailable() -> DomainError {
 pub(crate) enum FolderIssue {
     Limit,
     UnsupportedFolder,
+    DownloadPending,
     Unavailable,
 }
 
@@ -119,6 +120,17 @@ fn read(path: &Path) -> DomainResult<Vec<u8>> {
     Ok(bytes)
 }
 
+fn hard_link_issue(error: &std::io::Error) -> FolderIssue {
+    #[cfg(windows)]
+    if matches!(error.raw_os_error(), Some(1 | 50)) {
+        return FolderIssue::UnsupportedFolder;
+    }
+    match error.kind() {
+        ErrorKind::Unsupported => FolderIssue::UnsupportedFolder,
+        _ => FolderIssue::Unavailable,
+    }
+}
+
 fn publish(dir: &Path, op: &Operation) -> Result<(), FolderIssue> {
     let path = dir.join(format!("{:08}.json", op.sequence));
     let bytes = serde_json::to_vec(op).map_err(|_| unavailable())?;
@@ -140,16 +152,7 @@ fn publish(dir: &Path, op: &Operation) -> Result<(), FolderIssue> {
                 Ok(old) if old == bytes => Ok(()),
                 _ => Err(FolderIssue::Unavailable),
             },
-            Err(error)
-                if error.kind() == ErrorKind::Unsupported
-                    || error.kind() == ErrorKind::PermissionDenied =>
-            {
-                Err(FolderIssue::UnsupportedFolder)
-            }
-            Err(error) if matches!(error.raw_os_error(), Some(1 | 50)) => {
-                Err(FolderIssue::UnsupportedFolder)
-            }
-            Err(_) => Err(FolderIssue::Unavailable),
+            Err(error) => Err(hard_link_issue(&error)),
         }
     });
     let _ = fs::remove_file(&temp);
@@ -165,25 +168,27 @@ pub(crate) struct Scan {
 pub(crate) fn publish_outbox(
     root: &Path,
     group: &str,
-    device: &str,
     outbox: &[Operation],
 ) -> Result<(), FolderIssue> {
-    if !is_uuid(device) {
-        return Err(FolderIssue::Unavailable);
-    }
     let ops = operations(root, group)?;
-    if !outbox.is_empty() {
-        let own = ops.join(device);
-        directory(&own, true)?;
-        for op in outbox {
+    for batch in outbox.chunk_by(|a, b| a.device == b.device) {
+        let device = &batch[0].device;
+        if !is_uuid(device) {
+            return Err(FolderIssue::Unavailable);
+        }
+        let dir = ops.join(device);
+        directory(&dir, true)?;
+        for op in batch {
             op.validate(group)?;
-            if op.device != device {
-                return Err(FolderIssue::Unavailable);
-            }
-            publish(&own, op)?;
+            publish(&dir, op)?;
         }
     }
     Ok(())
+}
+
+fn operation_name(name: &str) -> bool {
+    name.strip_suffix(".json")
+        .is_some_and(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn hidden(path: &Path) -> bool {
@@ -212,13 +217,20 @@ pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
         }
         for item in fs::read_dir(&dir).map_err(|_| unavailable())? {
             let path = item.map_err(|_| unavailable())?.path();
-            if hidden(&path) {
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if name
+                .strip_prefix('.')
+                .and_then(|name| name.strip_suffix(".icloud"))
+                .is_some_and(operation_name)
+            {
+                return Err(FolderIssue::DownloadPending);
+            }
+            if !operation_name(name) {
                 continue;
             }
             remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
-            if path.extension().is_none_or(|ext| ext != "json") {
-                continue;
-            }
             let Ok(bytes) = read(&path) else {
                 result.rejected += 1;
                 continue;
@@ -268,19 +280,52 @@ mod tests {
         };
         let original = op.clone();
         for _ in 0..2 {
-            publish_outbox(temp.path(), &group, &device, std::slice::from_ref(&op)).unwrap();
+            publish_outbox(temp.path(), &group, std::slice::from_ref(&op)).unwrap();
         }
         op.clock = 2;
-        assert!(publish_outbox(temp.path(), &group, &device, &[op]).is_err());
+        assert!(publish_outbox(temp.path(), &group, &[op]).is_err());
         let dir = operations(temp.path(), &group).unwrap().join(&device);
         fs::write(dir.join("00000002.json"), "[").unwrap();
         fs::write(dir.join("pending.tmp"), "[").unwrap();
         fs::copy(dir.join("00000001.json"), dir.join("00000003.json")).unwrap();
         fs::write(dir.parent().unwrap().join(".DS_Store"), "[").unwrap();
         fs::write(dir.join(".pending.json"), "[").unwrap();
+        for copy in [
+            "00000001 2.json",
+            "00000001 (conflicted copy).json",
+            "1.json",
+            "1234567a.json",
+            ".copy.json.icloud",
+        ] {
+            fs::write(dir.join(copy), "[").unwrap();
+        }
         let report = scan(temp.path(), &group).unwrap();
         assert_eq!(report.received, [original]);
         assert_eq!(report.rejected, 2);
+        fs::write(dir.join(".00000006.json.icloud"), "").unwrap();
+        assert!(matches!(
+            scan(temp.path(), &group),
+            Err(FolderIssue::DownloadPending)
+        ));
+    }
+
+    #[test]
+    fn permission_and_network_failures_do_not_suggest_switching_filesystems() {
+        assert!(matches!(
+            hard_link_issue(&ErrorKind::PermissionDenied.into()),
+            FolderIssue::Unavailable
+        ));
+        assert!(matches!(
+            hard_link_issue(&ErrorKind::Unsupported.into()),
+            FolderIssue::UnsupportedFolder
+        ));
+        #[cfg(unix)]
+        for code in [1, 50] {
+            assert!(matches!(
+                hard_link_issue(&std::io::Error::from_raw_os_error(code)),
+                FolderIssue::Unavailable
+            ));
+        }
     }
 
     #[test]

@@ -13,7 +13,10 @@ pub(crate) fn change_folder(tx: &Transaction<'_>, account: &str, folder: &str) -
         params![account, folder],
     )? != 0
     {
-        seed_shared(tx, &ch)?;
+        tx.execute(
+            "UPDATE feed_tag_sync_events SET state='outbox' WHERE account_id=?1 AND state='shared'",
+            [account],
+        )?;
     }
     Ok(())
 }

@@ -5,7 +5,8 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, expect, it, vi } from "vitest";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
-import { syncFeedTags } from "@/hooks/use-feed-tag-sync";
+import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 
@@ -220,4 +221,35 @@ it("does not erase a failed pause when cancelling a different action", async () 
   await waitFor(() => expect(controls[2].hasAttribute("disabled")).toBe(false));
   expect(view.getByRole("alert")).toBeDefined();
   expect(runFeedTagSync).not.toHaveBeenCalled();
+});
+
+function Automatic() {
+  useAutomaticFeedTagSync(true);
+  return null;
+}
+
+it("a subscription refresh invalidates tag queries only when reconciliation changes tags", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const tags = [queryKeys.feedTags.byAccount("a"), [...queryKeys.feedTagged.root, "a", "tag"]];
+  for (const key of tags) client.setQueryData(key, []);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Automatic />
+    </QueryClientProvider>,
+  );
+  try {
+    for (const changed of [false, true]) {
+      vi.mocked(runFeedTagSync).mockResolvedValueOnce(
+        Result.succeed([{ account_id: "a", failed: false, changed, rejected: 0 }]),
+      );
+      await act(async () => {
+        client.setQueryData(queryKeys.feeds.byAccount("a"), []);
+        await syncFeedTags(client);
+      });
+      for (const key of tags) expect(client.getQueryState(key)?.isInvalidated).toBe(changed);
+    }
+  } finally {
+    view.unmount();
+    client.clear();
+  }
 });

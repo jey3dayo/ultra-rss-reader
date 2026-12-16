@@ -11,7 +11,7 @@ use crate::domain::feed_tag::transfer::{
 };
 
 fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<String>> {
-    validate_id(account_id)?;
+    validate_id(account_id).map_err(|_| invalid_target())?;
     let (kind, server, user): (String, Option<String>, Option<String>) = conn
         .query_row(
             "SELECT kind, server_url, username FROM accounts WHERE id = ?1",
@@ -29,8 +29,14 @@ fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<Str
     }
 }
 
+pub(crate) const INVALID_TARGET: &str = "Invalid subscription tag transfer target";
+
 fn invalid_target() -> DomainError {
-    DomainError::Validation("Invalid subscription tag transfer target".into())
+    DomainError::Validation(INVALID_TARGET.into())
+}
+
+fn stale_selection() -> DomainError {
+    DomainError::Validation("Subscription tag selection changed".into())
 }
 
 pub(crate) fn snapshot(conn: &Connection, account_id: &str) -> DomainResult<Snapshot> {
@@ -87,7 +93,7 @@ pub(crate) fn apply_additions(
     if tags.iter().any(|tag| retired.contains(&tag.id))
         || links.iter().any(|link| retired.contains(&link.tag_id))
     {
-        return Err(invalid_target());
+        return Err(stale_selection());
     }
     let mut added = Additions::default();
     let mut create = tx.prepare(
@@ -102,7 +108,7 @@ pub(crate) fn apply_additions(
         if create.execute(values).map_err(map_name_error)? != 0 {
             added.tags.push(tag.clone());
         } else if !identical.exists(values)? {
-            return Err(invalid_target());
+            return Err(stale_selection());
         }
     }
     let mut attach = tx.prepare(
@@ -123,7 +129,7 @@ pub(crate) fn apply_additions(
         if attach.execute(values)? != 0 {
             added.links.push(link.clone());
         } else if !linked.exists(values)? {
-            return Err(invalid_target());
+            return Err(stale_selection());
         }
     }
     super::daily::record_additions(tx, account_id, &added)?;

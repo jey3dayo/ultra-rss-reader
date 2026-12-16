@@ -47,7 +47,7 @@ export const FeedTagSyncOutcomesSchema = v.array(
   s.strictObject({
     account_id: accountId,
     failed: v.boolean(),
-    reason: v.optional(v.picklist(["limit", "unsupported_folder", "unavailable"])),
+    reason: v.optional(v.picklist(["limit", "unsupported_folder", "download_pending", "unavailable"])),
     rejected: count,
     changed: v.boolean(),
   }),
