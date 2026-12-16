@@ -315,7 +315,7 @@
     "local_sync_import_success": "{{count}} 件の同期操作を適用しました",
     "local_sync_import_blocked": "ローカル同期を一時停止しました: 却下ファイル {{rejected}} 件、競合ファイル {{conflicted}} 件",
     "delete_account": "アカウントを削除",
-    "confirm_delete": "「{{name}}」を削除しますか？元に戻せません。関連するフィード、ローカル記事、アカウント設定も削除されます。",
+    "confirm_delete": "「{{name}}」をこのアプリから削除しますか？この端末の購読とフォルダ、保存した記事とスター、購読タグ、アカウント設定、未同期の変更が削除されます。元に戻せません。FreshRSS アカウントの場合、サーバー側のアカウント・購読・同期済みの状態は変わりません。",
     "delete_account_accessible_label": "アカウント「{{name}}」を削除します。元に戻せません。",
     "failed_to_rename": "アカウント名の変更に失敗しました: {{message}}",
     "copy_server_url": "サーバーURLをコピー",
