@@ -370,8 +370,9 @@ describe("useAccountDetailDangerZone", () => {
 
     expect(useUiStore.getState().confirmDialog).toEqual(
       expect.objectContaining({
-        message:
-          'Delete "Local"? This cannot be undone. Related feeds, local articles, and account settings will be removed.',
+        message: expect.stringMatching(
+          /Remove "Local" from this app\?.+unsynced changes.+subscriptions, and synced state on the server will not change/,
+        ),
         actionAccessibleLabel: 'Delete account "Local". This cannot be undone.',
         variant: "destructive",
       }),

@@ -188,7 +188,7 @@
   "bulk_unsubscribe_action": "Unsubscribe…",
   "bulk_dialog_title_one": "Unsubscribe from 1 feed",
   "bulk_dialog_title_other": "Unsubscribe from {{count, count}} feeds",
-  "bulk_dialog_description": "Unsubscribe from the following feeds and delete their articles. This cannot be undone.",
+  "bulk_dialog_description": "Unsubscribing from the following feeds removes their articles, stars, and subscription tag assignments saved on this device. Any of these subscriptions that exist on the connected FreshRSS server will also be removed there. This cannot be undone.",
   "bulk_dialog_kept_heading": "Feeds excluded from review ({{count, count}})",
   "bulk_dialog_kept_included": "These are included in this unsubscribe.",
   "bulk_dialog_confirm_one": "Unsubscribe from 1 feed",

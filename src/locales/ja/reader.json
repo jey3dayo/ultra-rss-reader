@@ -262,7 +262,7 @@
   "delete_tag_accessible_label": "「{{name}}」を削除します。元に戻せません。",
   "failed_to_rename_tag": "タグ名の変更に失敗しました: {{message}}",
   "failed_to_delete_tag": "タグの削除に失敗しました: {{message}}",
-  "confirm_unsubscribe": "<strong>{{title}}</strong> の購読を解除しますか？このフィードのすべての記事が削除されます。元に戻せません。",
+  "confirm_unsubscribe": "<strong>{{title}}</strong> の購読を解除しますか？この端末に保存した記事とスター、購読タグの割り当てが削除されます。接続先の FreshRSS にこの購読がある場合は、そちらでも解除されます。元に戻せません。",
   "unsubscribe_feed_accessible_label": "「{{title}}」の購読を解除します。元に戻せません。",
   "command_palette": {
     "placeholder": "コマンドを検索",

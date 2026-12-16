@@ -262,7 +262,7 @@
   "delete_tag_accessible_label": "Delete \"{{name}}\". This cannot be undone.",
   "failed_to_rename_tag": "Failed to rename tag: {{message}}",
   "failed_to_delete_tag": "Failed to delete tag: {{message}}",
-  "confirm_unsubscribe": "Are you sure you want to unsubscribe from <strong>{{title}}</strong>? All articles from this feed will be deleted. This cannot be undone.",
+  "confirm_unsubscribe": "Unsubscribe from <strong>{{title}}</strong>? This removes the articles, stars, and subscription tag assignments saved for this feed on this device. If this subscription exists on the connected FreshRSS server, it will also be removed there. This cannot be undone.",
   "unsubscribe_feed_accessible_label": "Unsubscribe from \"{{title}}\". This cannot be undone.",
   "command_palette": {
     "placeholder": "Search commands",

@@ -188,7 +188,7 @@
   "bulk_unsubscribe_action": "購読解除…",
   "bulk_dialog_title_one": "1件の購読を解除",
   "bulk_dialog_title_other": "{{count, count}}件の購読を解除",
-  "bulk_dialog_description": "次のフィードの購読を解除し、各フィードの記事も削除します。元に戻せません。",
+  "bulk_dialog_description": "次のフィードの購読を解除すると、この端末に保存した記事とスター、購読タグの割り当てが削除されます。接続先の FreshRSS にある対象の購読も解除されます。元に戻せません。",
   "bulk_dialog_kept_heading": "見直し対象外にしていたフィード（{{count, count}}件）",
   "bulk_dialog_kept_included": "今回の解除に含まれます",
   "bulk_dialog_confirm_one": "1件の購読を解除",
