@@ -1569,9 +1569,7 @@ describe("Sidebar", () => {
     const { unmount } = render(<Sidebar />, { wrapper: createWrapper() });
     try {
       const resume = await screen.findByRole("button", { name: "Resume reading" });
-      const targets = Array.from(
-        document.querySelectorAll<HTMLButtonElement>('[data-sidebar-navigation-target="true"]'),
-      );
+      const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-navigation-target="true"]'));
       const previous = targets[targets.indexOf(resume) - 1];
       const activate = vi.fn((event: MouseEvent) => event.stopPropagation());
       resume.addEventListener("click", activate);

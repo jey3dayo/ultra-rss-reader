@@ -88,12 +88,12 @@ async function stagePages(
   const loaded = cached?.pages ?? [];
   const tail = loaded.at(-1)?.at(-1)?.id;
   const record = client.getQueryCache().find({ queryKey, exact: true });
-  let rebuild = !record?.isActive() || record.isStale() || record.state.isInvalidated;
+  let rebuild = Boolean(record?.state.isInvalidated);
   const known = target ? loaded.findIndex((page) => page.some(matches)) : 0;
   const probe = known < 0 ? Math.max(0, loaded.length - 1) : known;
   const pages = rebuild ? [] : loaded.slice();
   const pageParams = rebuild ? [] : (cached?.pageParams.slice() ?? []);
-  let index = rebuild ? 0 : probe;
+  let index = rebuild || !record?.isActive() || record.isStale() ? 0 : probe;
   while (budget.remaining > 0 && !signal.aborted) {
     const offset = pages[index]
       ? pageParams[index]
@@ -118,6 +118,10 @@ async function stagePages(
     }
     pages[index] = page;
     pageParams[index] = offset;
+    if (!rebuild && index === 0 && probe > 0) {
+      index = probe;
+      continue;
+    }
     const end = page.length < pageSize;
     const ready =
       !rebuild ||
