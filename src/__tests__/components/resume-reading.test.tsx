@@ -1,0 +1,242 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
+import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
+import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ArticleDto } from "@/api/tauri-commands";
+import { ArticleReaderBody } from "@/components/reader/article-reader-body";
+import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
+import { useBrowserOverlayFocusReturn } from "@/components/reader/hooks/browser/use-browser-overlay-focus-return";
+import { ResumeReadingButton } from "@/components/reader/resume-reading-button";
+import { STORAGE_KEYS } from "@/constants/storage";
+import { queryKeys } from "@/lib/query/query-invalidation";
+import { scrollArticleContentByViewport } from "@/lib/reader/reader-content-scroll";
+import { readReadingPosition, saveReadingPosition } from "@/lib/reader/reading-position-storage";
+import { useUiStore } from "@/stores/ui-store";
+
+vi.mock("@/components/reader/article-tag-chips", () => ({ ArticleTagChips: () => null }));
+
+const feed = sampleFeeds[0];
+const article = { ...sampleArticles[0], content_sanitized: "<p>Start</p><p>Private paragraph</p>" };
+const tag = { id: "pinned", account_id: feed.account_id, name: "Priority", feed_ids: [feed.id] };
+let imageHeight = 0;
+
+function Reader({ current }: { current: ArticleDto }) {
+  const selected = useUiStore((s) => s.selectedArticleId);
+  return (
+    <>
+      <ResumeReadingButton />
+      {selected === article.id && (
+        <section tabIndex={-1} data-article-content-pane="true">
+          <ArticleReaderBody article={current} feed={feed} feedName={feed.title} />
+        </section>
+      )}
+    </>
+  );
+}
+
+function viewport() {
+  const element = screen
+    .getByTestId("article-reader-scroll-area")
+    .querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+  if (!element) throw new Error("Missing reader viewport");
+  return element;
+}
+
+function scrollAndSave(deltaY = 225) {
+  fireEvent.wheel(viewport(), { deltaY });
+  fireEvent(window, new Event("pagehide"));
+  const saved = readReadingPosition();
+  if (!saved) throw new Error("Missing reading position");
+  return saved;
+}
+
+beforeEach(() => {
+  imageHeight = 0;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.tagName !== "P") return new DOMRect(0, 0, 400, 500);
+    const scroll = this.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? 0;
+    const index = Array.from(this.parentElement?.children ?? []).indexOf(this);
+    return new DOMRect(0, index * 200 + imageHeight - scroll, 400, 200);
+  });
+  useUiStore.setState({
+    ...useUiStore.getInitialState(),
+    selectedAccountId: feed.account_id,
+    selection: { type: "all", feedTagIds: [tag.id] },
+    viewMode: "unread",
+  });
+  useUiStore.getState().selectArticle(article.id);
+});
+
+afterEach(() => {
+  teardownTauriMocks();
+  vi.restoreAllMocks();
+  useUiStore.setState(useUiStore.getInitialState());
+});
+
+it("restores the same paragraph in the saved unread and tag scope once, without losing focus or persisting content", async () => {
+  const changed = { ...article, content_sanitized: `<p>Inserted</p>${article.content_sanitized}`, is_read: true };
+  setupTauriMocks((cmd) => {
+    if (cmd === "get_article") return changed;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_feed_tags") return [tag];
+    if (cmd === "list_feed_tagged_articles" || cmd === "list_mute_keywords") return [];
+    return undefined;
+  });
+  const { queryClient, wrapper } = createQueryWrapper();
+  const { rerender } = render(<Reader current={article} />, { wrapper });
+  expect(screen.queryByRole("button", { name: "Resume reading" })).toBeNull();
+  const position = scrollAndSave();
+  expect(position.anchor).toMatchObject({ block: 1, fraction: 0.125 });
+  expect(window.localStorage.getItem(STORAGE_KEYS.readingPosition)).not.toMatch(/Private|https:|Alice|query|title/);
+  act(() => useUiStore.getState().selectSmartView("starred"));
+  rerender(<Reader current={changed} />);
+  const button = screen.getByRole("button", { name: "Resume reading" });
+  button.focus();
+  expect(useUiStore.getState().selectedArticleId).toBeNull();
+  fireEvent.click(button);
+  await screen.findByText("Private paragraph");
+  expect(useUiStore.getState()).toMatchObject({
+    selectedArticleId: article.id,
+    selection: position.selection,
+    viewMode: "unread",
+    focusedPane: "content",
+  });
+  expect(viewport().scrollTop).toBe(425);
+  expect(document.activeElement).toBe(viewport().closest("section"));
+  expect(queryClient.getQueryData(queryKeys.articles.byId(article.id))).toEqual(changed);
+  const { result } = renderHook(() => useArticleListSources(useUiStore.getState()), { wrapper });
+  await waitFor(() => expect(result.current.articles?.map((row) => row.id)).toEqual([article.id]));
+  imageHeight = 40;
+  fireEvent.load(viewport());
+  expect(viewport().scrollTop).toBe(465);
+  fireEvent.scroll(viewport());
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toEqual(position);
+  fireEvent.wheel(viewport(), { deltaY: 10 });
+  imageHeight = 80;
+  fireEvent.load(viewport());
+  expect(viewport().scrollTop).toBe(475);
+});
+
+it("does not save automatic movement, a no-op, a layout shift, or a queued scroll owned by another account", () => {
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const reader = viewport();
+  reader.scrollTop = 100;
+  fireEvent.scroll(reader);
+  fireEvent.wheel(reader, { deltaY: 0 });
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+  fireEvent.wheel(reader, { deltaY: 35 });
+  reader.scrollTop += 10;
+  fireEvent.scroll(reader);
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+  const position = scrollAndSave(100);
+  fireEvent.keyDown(reader, { key: "ArrowDown" });
+  act(() => useUiStore.getState().selectAccount("second"));
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toEqual(position);
+  act(() => useUiStore.getState().handleAccountDeleted(feed.account_id, ["second"]));
+  expect(screen.queryByRole("button", { name: "Resume reading" })).toBeNull();
+});
+
+it("ignores a malformed save and programmatic movement but commits a keyboard scroll when it settles", async () => {
+  window.localStorage.setItem(STORAGE_KEYS.readingPosition, '{"version":0}');
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const reader = viewport();
+  Object.defineProperties(reader, { clientHeight: { value: 200 }, scrollHeight: { value: 1400 } });
+  reader.scrollBy = () => {
+    reader.scrollTop += 150;
+  };
+  scrollArticleContentByViewport(1);
+  fireEvent.scroll(reader);
+  fireEvent(window, new Event("pagehide"));
+  expect(screen.queryByRole("button", { name: "Resume reading" })).toBeNull();
+  scrollArticleContentByViewport(1, "keyboard");
+  fireEvent.scroll(reader);
+  const button = await screen.findByRole("button", { name: "Resume reading" });
+  expect(button.hasAttribute("data-sidebar-navigation-target")).toBe(false);
+  expect(readReadingPosition()?.anchor).toMatchObject({ block: 1, fraction: 0.5 });
+});
+
+it("does not let the previous browser overlay steal focus back from a resumed article", async () => {
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const position = scrollAndSave();
+  const formerControl = screen.getByRole("button", { name: "Resume reading" });
+  const { result, rerender } = renderHook(
+    ({ open }) => useBrowserOverlayFocusReturn({ articleId: article.id, isBrowserOpen: open }),
+    { initialProps: { open: true } },
+  );
+  formerControl.focus();
+  result.current.rememberOverlayFocusReturnTarget();
+  act(() => {
+    useUiStore.getState().resumeReading(position, null);
+    rerender({ open: false });
+  });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(document.activeElement).toBe(viewport().closest("section"));
+});
+
+it.each(["missing", "removed tag", "changed content", "unstarred", "muted"])(
+  "keeps the current selection if unavailable: %s",
+  async (scenario) => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_article") {
+        if (scenario === "missing") throw { type: "UserVisible", message: "Unavailable" };
+        return scenario === "changed content" ? { ...article, content_sanitized: "<p>Updated</p>" } : article;
+      }
+      if (cmd === "list_feeds") return [feed];
+      if (cmd === "list_feed_tags") return scenario === "removed tag" ? [] : [tag];
+      if (cmd === "list_mute_keywords" && scenario !== "muted") return [];
+      if (cmd === "list_articles") return [];
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<Reader current={article} />, { wrapper });
+    const position = scrollAndSave();
+    if (scenario === "unstarred") act(() => saveReadingPosition({ ...position, viewMode: "starred" }));
+    act(() => {
+      useUiStore.getState().selectFeed("current-feed");
+      useUiStore.getState().selectArticle("current-article");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+    await waitFor(() => expect(useUiStore.getState().toastMessage?.severity).toBe("warning"));
+    expect(useUiStore.getState()).toMatchObject({
+      selection: { type: "feed", feedId: "current-feed" },
+      selectedArticleId: "current-article",
+      readingResume: null,
+    });
+  },
+);
+
+it("never switches accounts and discards an in-flight response after the user navigates away", async () => {
+  const deferred = createDeferred<ArticleDto>();
+  const { handler, calls } = createTauriMockCallRecorder((cmd) =>
+    cmd === "get_article" ? deferred.promise : undefined,
+  );
+  setupTauriMocks(handler);
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectAccount("second"));
+  const button = screen.getByRole("button", { name: "Resume reading" });
+  fireEvent.click(button);
+  expect(calls.some(({ cmd }) => cmd === "get_article")).toBe(false);
+  expect(useUiStore.getState().selectedAccountId).toBe("second");
+  expect(useUiStore.getState().toastMessage?.message).toContain("another account");
+  act(() => useUiStore.getState().selectAccount(feed.account_id));
+  fireEvent.click(button);
+  await waitFor(() => expect(calls.some(({ cmd }) => cmd === "get_article")).toBe(true));
+  act(() => useUiStore.getState().selectFeed("another-feed"));
+  await act(async () => deferred.resolve(article));
+  expect(useUiStore.getState()).toMatchObject({
+    selection: { type: "feed", feedId: "another-feed" },
+    selectedArticleId: null,
+    readingResume: null,
+  });
+});

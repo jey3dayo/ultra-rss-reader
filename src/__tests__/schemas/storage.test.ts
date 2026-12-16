@@ -212,6 +212,7 @@ describe("storage schemas", () => {
   it("fixes DB restore localStorage reconciliation to DB-derived user-clearable keys", () => {
     expect(parse(DatabaseRestoreStorageReconciliationPolicySchema, undefined as unknown)).toEqual({
       removeKeys: [
+        STORAGE_KEYS.readingPosition,
         STORAGE_KEYS.commandHistory,
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,

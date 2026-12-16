@@ -26,11 +26,13 @@ type UseArticleBrowserOverlayDisplayResult = {
 };
 
 export function useArticleBrowserOverlayDisplay({
+  articleId,
   articleUrl,
   feed,
 }: UseArticleBrowserOverlayDisplayParams): UseArticleBrowserOverlayDisplayResult {
   const prefs = usePreferencesStore((s) => s.prefs);
   const webPreviewSessionMode = useUiStore((s) => s.webPreviewSessionMode);
+  const resumeInReader = useUiStore((s) => s.readingResume?.articleId === articleId && s.contentMode === "reader");
   const setWebPreviewSessionMode = useUiStore((s) => s.setWebPreviewSessionMode);
 
   const appDefaultDisplayModes = useMemo(() => resolveAppDefaultDisplayModes(prefs), [prefs]);
@@ -38,9 +40,9 @@ export function useArticleBrowserOverlayDisplay({
   const temporaryOverride = useMemo(
     () => ({
       readerMode: null,
-      webPreviewMode: webPreviewSessionModeToOverride(webPreviewSessionMode),
+      webPreviewMode: webPreviewSessionModeToOverride(resumeInReader ? "forced-off" : webPreviewSessionMode),
     }),
-    [webPreviewSessionMode],
+    [resumeInReader, webPreviewSessionMode],
   );
 
   const requestedDisplay = useMemo(

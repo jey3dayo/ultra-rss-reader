@@ -4,6 +4,7 @@ import { useSidebarController } from "@/components/reader/hooks/sidebar/use-side
 import { useUiStore } from "@/stores/ui-store";
 import { FirstRunChoices } from "./article-empty-state-view";
 import { focusArticleListPane } from "./focus-article-list-pane";
+import { ResumeReadingButton } from "./resume-reading-button";
 import { SidebarAccountSection } from "./sidebar-account-section";
 import { SidebarContentSections } from "./sidebar-content-sections";
 import { SidebarFooterActions } from "./sidebar-footer-actions";
@@ -104,7 +105,10 @@ export function Sidebar() {
       ) : (
         <>
           <SidebarAccountSection {...accountSectionProps} />
-          <SmartViewsView {...smartViewsProps} />
+          <SmartViewsView
+            {...smartViewsProps}
+            afterViews={<ResumeReadingButton density={smartViewsProps.sidebarDensity} />}
+          />
 
           <div className="px-4 py-2">
             <div className="h-px bg-[var(--sidebar-divider-strong)]" />

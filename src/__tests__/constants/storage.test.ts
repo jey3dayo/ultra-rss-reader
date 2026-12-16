@@ -31,6 +31,11 @@ describe("storage constants", () => {
     expect(Object.keys(STORAGE_KEY_POLICIES)).toEqual(storageKeyNames);
     expect(Object.values(STORAGE_KEY_POLICIES)).toEqual([
       {
+        owner: "reading-position",
+        schema: "reading-position-json",
+        cleanup: "device-only",
+      },
+      {
         owner: "preferences-store",
         schema: "theme-preference",
         cleanup: "mirror-retained",
@@ -64,7 +69,11 @@ describe("storage constants", () => {
   });
 
   it("connects cleanup policy buckets to settings data reset and private data export", () => {
-    expect(SETTINGS_DATA_RESET_STORAGE_CLEANUP_POLICIES).toEqual(["user-clearable", "startup-window-expiring"]);
+    expect(SETTINGS_DATA_RESET_STORAGE_CLEANUP_POLICIES).toEqual([
+      "device-only",
+      "user-clearable",
+      "startup-window-expiring",
+    ]);
     expect(PRIVATE_DATA_EXPORT_STORAGE_CLEANUP_POLICIES).toEqual([
       "mirror-retained",
       "user-clearable",
@@ -72,6 +81,7 @@ describe("storage constants", () => {
     ]);
     expect(STORAGE_CLEANUP_POLICY_CONNECTIONS).toEqual({
       settingsDataResetKeys: [
+        STORAGE_KEYS.readingPosition,
         STORAGE_KEYS.commandHistory,
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,

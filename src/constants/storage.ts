@@ -1,4 +1,5 @@
 export const STORAGE_KEYS = {
+  readingPosition: "ultra-rss:reading-position",
   theme: "ultra-rss:theme",
   highestLaunchedVersion: "ultra-rss:highest-launched-version",
   commandHistory: "ultra-rss:command-history",
@@ -10,14 +11,16 @@ export type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
 
 export type StorageKeySchemaPolicy =
+  | "reading-position-json"
   | "theme-preference"
   | "stable-version"
   | "command-history-json"
   | "sidebar-expanded-folders-json"
   | "startup-sync-timestamp"
   | "subscription-review-decisions-json";
-export type StorageKeyCleanupPolicy = "mirror-retained" | "user-clearable" | "startup-window-expiring";
+export type StorageKeyCleanupPolicy = "device-only" | "mirror-retained" | "user-clearable" | "startup-window-expiring";
 export type StorageKeyOwner =
+  | "reading-position"
   | "preferences-store"
   | "upgrade-notice"
   | "command-palette-history"
@@ -26,6 +29,11 @@ export type StorageKeyOwner =
   | "subscription-review-store";
 
 export const STORAGE_KEY_POLICIES = {
+  readingPosition: {
+    owner: "reading-position",
+    schema: "reading-position-json",
+    cleanup: "device-only",
+  },
   theme: {
     owner: "preferences-store",
     schema: "theme-preference",
@@ -72,6 +80,7 @@ type LegacyStorageKeyName = keyof typeof LEGACY_STORAGE_KEYS;
 export type LegacyStorageKey = (typeof LEGACY_STORAGE_KEYS)[LegacyStorageKeyName];
 
 export const SETTINGS_DATA_RESET_STORAGE_CLEANUP_POLICIES = [
+  "device-only",
   "user-clearable",
   "startup-window-expiring",
 ] as const satisfies readonly StorageKeyCleanupPolicy[];
@@ -98,6 +107,8 @@ export const STORAGE_CLEANUP_POLICY_CONNECTIONS = {
   privateDataExportKeys: readonly StorageKey[];
 };
 
+export const READING_POSITION_VERSION = 1;
+export const MAX_READING_POSITION_LENGTH = 16_384;
 export const MAX_COMMAND_HISTORY = 10;
 export const MAX_COMMAND_HISTORY_ENTRY_LENGTH = 200;
 export const MAX_COMMAND_HISTORY_STORAGE_LENGTH = 10_000;

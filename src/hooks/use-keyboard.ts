@@ -230,7 +230,7 @@ function executeResolvedKeyboardAction(
       executeAction(resolvedAction.direction === 1 ? "next-article" : "prev-article");
       break;
     case "scroll-article": {
-      const scrollResult = scrollArticleContentByViewport(resolvedAction.direction);
+      const scrollResult = scrollArticleContentByViewport(resolvedAction.direction, "keyboard");
       if (scrollResult === "reached-end" && resolvedAction.direction === 1) {
         executeAction("next-article");
       }

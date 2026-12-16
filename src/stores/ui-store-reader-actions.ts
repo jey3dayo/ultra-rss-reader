@@ -7,6 +7,7 @@ import {
 } from "@/lib/articles/article-retention";
 import type { FocusedPane } from "@/lib/layout/layout-state.types";
 import { canonicalFeedTagIds } from "@/lib/reader/reader-query";
+import { clearReadingPosition } from "@/lib/reader/reading-position-storage";
 import {
   createSelectionHistory,
   pushSelectionHistory,
@@ -27,6 +28,7 @@ type UiStoreReaderSliceActions = UiStoreReaderActions & Pick<UiStoreState, "setH
 
 function getResetArticleReaderScrollState() {
   return {
+    readingResume: null,
     articleReaderScrollPositions: new Map<string, number>(),
   };
 }
@@ -47,6 +49,7 @@ type ReaderScopeResetState = Pick<
   | "pendingBrowserCloseActionQueue"
   | "recentlyReadIds"
   | "retainedArticleIds"
+  | "readingResume"
   | "articleReaderScrollPositions"
 > &
   Partial<Pick<UiState, "viewMode" | "expandedFolderIds">>;
@@ -104,6 +107,7 @@ type AccountSelectionResetState = Pick<
   | "pendingBrowserCloseActionQueue"
   | "recentlyReadIds"
   | "retainedArticleIds"
+  | "readingResume"
   | "articleReaderScrollPositions"
 >;
 
@@ -161,7 +165,8 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
           focusedPane: "list",
         }),
       ),
-    handleAccountDeleted: (deletedAccountId, remainingAccountIds) =>
+    handleAccountDeleted: (deletedAccountId, remainingAccountIds) => {
+      clearReadingPosition(deletedAccountId);
       set((state) => {
         const fallbackAccountCandidates: Array<{ id: string }> = [];
         for (const accountId of remainingAccountIds) {
@@ -213,7 +218,8 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
         }
 
         return nextState;
-      }),
+      });
+    },
     restoreAccountSelection: (id, options) =>
       set(
         getAccountSelectionResetState({
@@ -328,6 +334,37 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
         };
       }),
+    resumeReading: (position, folderId) =>
+      set((state) => {
+        if (
+          state.selectedAccountId !== position.accountId ||
+          state.subscriptionsWorkspace ||
+          state.browserCloseInFlight
+        ) {
+          return state;
+        }
+        const { selection, articleId, viewMode } = position;
+        return {
+          ...getReaderScopeResetState(state, selection, {
+            viewMode,
+            ...(folderId && { expandedFolderIds: new Set(state.expandedFolderIds).add(folderId) }),
+          }),
+          ...(selection.type === "feed" || selection.type === "folder" ? { isFeedsSectionOpen: true } : {}),
+          ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
+          sidebarOpen: state.layoutMode === "wide" && state.sidebarOpen,
+          selectedArticleId: articleId,
+          readingResume: position,
+          articleEngagement: "reading",
+          contentMode: "reader",
+          focusedPane: "content",
+          articleNavigationDirection: null,
+          retainedArticleIds: getRetainedArticleIdsAfterSelectingArticle({
+            articleId,
+            viewMode,
+            currentRetainedArticleIds: new Set(),
+          }),
+        };
+      }),
     selectArticle: (id, options) =>
       set((state) =>
         state.subscriptionsWorkspace !== null
@@ -336,6 +373,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
               const nextContentMode = state.contentMode === "browser" ? "browser" : "reader";
               return {
                 accountPaneOpen: false,
+                readingResume: null,
                 selectedArticleId: id,
                 articleEngagement: options?.engagement ?? "reading",
                 contentMode: nextContentMode,
@@ -353,12 +391,12 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       set((state) => {
         const closedArticleId = state.selectedArticleId;
         if (closedArticleId === null || !state.articleReaderScrollPositions.has(closedArticleId)) {
-          return { selectedArticleId: null, contentMode: "empty" };
+          return { readingResume: null, selectedArticleId: null, contentMode: "empty" };
         }
 
         const articleReaderScrollPositions = new Map(state.articleReaderScrollPositions);
         articleReaderScrollPositions.delete(closedArticleId);
-        return { selectedArticleId: null, contentMode: "empty", articleReaderScrollPositions };
+        return { readingResume: null, selectedArticleId: null, contentMode: "empty", articleReaderScrollPositions };
       }),
     ...createUiStoreReaderBrowserActions(set),
     setViewMode: (mode) =>
@@ -366,7 +404,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
         viewMode: mode,
         recentlyReadIds: new Set(),
         retainedArticleIds: new Set(),
-        articleReaderScrollPositions: new Map(),
+        ...getResetArticleReaderScrollState(),
       }),
     setHasNextArticle: (hasNext) => set({ hasNextArticle: hasNext }),
     toggleFolder: (folderId) =>

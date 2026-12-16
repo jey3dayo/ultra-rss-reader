@@ -15,6 +15,7 @@ import {
   mergeRetainedArticlesSnapshot,
   type RetainedArticlesSnapshot,
 } from "@/lib/articles/article-list";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import {
   hasFeedTagFilter,
   type ReaderSelectionAvailability,
@@ -385,11 +386,46 @@ export function useArticleListSources({
         .map((feed) => feed.id),
     );
   }, [scope, feedTags.data, latestFeeds]);
+  const resume = useUiStore((state) => state.readingResume);
+  const resumedArticle =
+    resume && resume.selection === selection && resume.accountId === selectedAccountId && resume.viewMode === viewMode
+      ? queryClient.getQueryData<ArticleDto>(queryKeys.articles.byId(resume.articleId))
+      : undefined;
   const scopedArticles = useMemo(() => {
-    if (!taggedFeedIds) return resolvedPrimarySourceArticlesWithRetained;
-    if (primaryArticleQuery.isError) return undefined;
-    return resolvedPrimarySourceArticlesWithRetained?.filter((article) => taggedFeedIds.has(article.feed_id));
-  }, [taggedFeedIds, primaryArticleQuery.isError, resolvedPrimarySourceArticlesWithRetained]);
+    if (taggedFeedIds && primaryArticleQuery.isError) return undefined;
+    const rows = resolvedPrimarySourceArticlesWithRetained;
+    const visible = taggedFeedIds ? rows?.filter((article) => taggedFeedIds.has(article.feed_id)) : rows;
+    if (
+      !resumedArticle ||
+      !visible ||
+      primaryArticleQuery.isError ||
+      visible.some((article) => article.id === resumedArticle.id) ||
+      (taggedFeedIds && !taggedFeedIds.has(resumedArticle.feed_id)) ||
+      !latestFeeds?.some(
+        (feed) =>
+          feed.id === resumedArticle.feed_id && (!sourcePlan.folderId || feed.folder_id === sourcePlan.folderId),
+      )
+    )
+      return visible;
+    if (
+      primaryArticleQuery.hasNextPage ||
+      primaryArticleQuery.isFetching ||
+      (resumedArticle.is_read && retainedArticleIds.has(resumedArticle.id))
+    ) {
+      return [resumedArticle, ...visible];
+    }
+    return visible;
+  }, [
+    taggedFeedIds,
+    primaryArticleQuery.isError,
+    primaryArticleQuery.hasNextPage,
+    primaryArticleQuery.isFetching,
+    resolvedPrimarySourceArticlesWithRetained,
+    resumedArticle,
+    latestFeeds,
+    sourcePlan.folderId,
+    retainedArticleIds,
+  ]);
   const isPrimarySourceLoading = primarySourceLoading && adoptedPrimarySourceSnapshot === null;
   const isArticlesError = sourcePlan.query !== null && primaryArticleQuery.isError === true;
 
