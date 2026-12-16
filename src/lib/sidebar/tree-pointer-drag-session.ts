@@ -37,7 +37,7 @@ export function shouldStartTreePointerDrag(session: TreePointerDragSession, clie
   return Math.hypot(clientX - session.originX, clientY - session.originY) >= POINTER_DRAG_THRESHOLD;
 }
 
-export function getTreeDragSessionForPointer<T extends TreePointerDragSession>(
+export function getMatchingTreePointerDragSession<T extends TreePointerDragSession>(
   session: T | null,
   pointerId: number,
 ): T | null {

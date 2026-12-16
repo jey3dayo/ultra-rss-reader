@@ -6,7 +6,7 @@ import {
   resolveFolderReorderInsertionIndex,
 } from "@/lib/sidebar/folder-tree-drop-target";
 import {
-  getTreeDragSessionForPointer,
+  getMatchingTreePointerDragSession,
   shouldStartTreePointerDrag,
   updateTreePointerDragSessionPosition,
 } from "@/lib/sidebar/tree-pointer-drag-session";
@@ -81,7 +81,7 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -119,7 +119,7 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerUp = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -127,7 +127,7 @@ export function useFolderTreePointerDragEvents({
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
