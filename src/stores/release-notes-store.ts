@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { getReleaseNotes, openExternalUrl } from "@/api/tauri-commands";
 import { RELEASE_NOTES_URL } from "@/constants/browser";
 import { getRestorableActiveElement } from "@/lib/dom/focus-restore";
-import { parseReleaseNotes } from "@/lib/release-notes";
+import { formatStoreReleaseNotes, isMicrosoftStoreBuild, parseReleaseNotes } from "@/lib/release-notes";
 import { version as appVersion } from "../../package.json";
 
 type ReleaseNotesContent =
@@ -36,7 +36,8 @@ function setContent(request: ReleaseNotesRequest, content: ReleaseNotesContent):
 }
 
 function parseContent(body: string | null): ReleaseNotesContent {
-  const sections = parseReleaseNotes(body ?? "");
+  const text = body ?? "";
+  const sections = parseReleaseNotes(isMicrosoftStoreBuild() ? formatStoreReleaseNotes(text) : text);
   return sections.length > 0 ? { status: "ready", sections } : { status: "empty" };
 }
 

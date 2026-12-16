@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReleaseNotes } from "@/lib/release-notes";
+import { formatStoreReleaseNotes, parseReleaseNotes } from "@/lib/release-notes";
 
 describe("parseReleaseNotes", () => {
   it("groups release bullets by heading and keeps the original text and order", () => {
@@ -47,5 +47,40 @@ describe("parseReleaseNotes", () => {
 
   it.each(["", " \n\t\r\n", "## 🚀 Features\n\n## 🐛 Bug Fixes"])("finds no entries in %j", (body) => {
     expect(parseReleaseNotes(body)).toEqual([]);
+  });
+});
+describe("formatStoreReleaseNotes", () => {
+  it("strips only tracker annotations and keeps the DB warning and real help", () => {
+    const tracker = "https://github.com/jey3dayo/ultra-rss-reader";
+    const warning =
+      "この版はデータベースの形式を変更します。v0.67.59 以前から更新すると、更新後に前の版へ戻すことはできません。";
+    const body = [
+      warning,
+      "- フィードにタグを付けられます。 （#1115, #1116、#1139）",
+      "- Fixed filtering. (#1141, PR #1142)",
+      `- Read [the help](https://example.com/guide#123) and [the details](${tracker}/issues/124). ([#125](${tracker}/pull/125))`,
+      "- タグ #123 と v1.2.3 を確認しました（3件）",
+      "- 値 `(#123)`、色 `#123456`、`#!/bin/sh` は変更しません。",
+      `- Inline code: \`[#123](${tracker}/issues/123)\``,
+      "```text",
+      "literal (#123)",
+      "```",
+      `- [#126](${tracker}/issues/126)`,
+    ].join("\n");
+    expect(formatStoreReleaseNotes(body)).toBe(
+      [
+        warning,
+        "- フィードにタグを付けられます。",
+        "- Fixed filtering.",
+        "- Read [the help](https://example.com/guide#123) and the details.",
+        "- タグ #123 と v1.2.3 を確認しました（3件）",
+        "- 値 `(#123)`、色 `#123456`、`#!/bin/sh` は変更しません。",
+        `- Inline code: \`[#123](${tracker}/issues/123)\``,
+        "```text",
+        "literal (#123)",
+        "```",
+        "",
+      ].join("\n"),
+    );
   });
 });
