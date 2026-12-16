@@ -148,7 +148,7 @@ function getContextAwareScopeViewMode(state: Pick<UiState, "selection" | "viewMo
 }
 
 function withoutResumedArticle(state: UiStoreState) {
-  if (!state.readingResume || !state.retainedArticleIds.has(state.readingResume.articleId))
+  if (!state.readingResume?.retained || !state.retainedArticleIds.has(state.readingResume.articleId))
     return state.retainedArticleIds;
   const retained = new Set(state.retainedArticleIds);
   retained.delete(state.readingResume.articleId);

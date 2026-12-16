@@ -10,7 +10,7 @@ import { useArticleListSources } from "@/components/reader/hooks/article-list/us
 import { useBrowserOverlayFocusReturn } from "@/components/reader/hooks/browser/use-browser-overlay-focus-return";
 import { ResumeReadingButton } from "@/components/reader/resume-reading-button";
 import { STORAGE_KEYS } from "@/constants/storage";
-import { patchCachedArticleStarState } from "@/hooks/article-cache-projection";
+import { patchCachedArticleReadState, patchCachedArticleStarState } from "@/hooks/article-cache-projection";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { scrollArticleContentByViewport } from "@/lib/reader/reader-content-scroll";
 import { readReadingPosition, saveReadingPosition } from "@/lib/reader/reading-position-storage";
@@ -496,4 +496,34 @@ it("does not leave a page-two article in Starred after removing its star and mov
   act(() => useUiStore.getState().selectArticle(newer[0].id));
   await waitFor(() => expect(visible()).toEqual([]));
   expect(useUiStore.getState().retainedArticleIds.has(article.id)).toBe(false);
+});
+
+it("keeps a resumed unread article marked read in place when selecting the next article", async () => {
+  const next = { ...article, id: "next" };
+  setupTauriMocks((cmd) => {
+    if (cmd === "get_article") return article;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_account_articles") return [article, next];
+    return undefined;
+  });
+  const { wrapper, queryClient } = createQueryWrapper({
+    queryClientConfig: { defaultOptions: { queries: { staleTime: Infinity } } },
+  });
+  useUiStore.setState({ selection: { type: "all" } });
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("other"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await screen.findByText("Private paragraph");
+  const { result } = renderHook(() => useArticleListSources(useUiStore()), { wrapper });
+  const visible = () => result.current.articles?.filter((row) => row.id === article.id);
+  await waitFor(() => expect(visible()).toMatchObject([{ is_read: false }]));
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  act(() => {
+    patchCachedArticleReadState(queryClient, article.id, true);
+  });
+  await waitFor(() => expect(visible()).toMatchObject([{ is_read: true }]));
+  act(() => useUiStore.getState().selectArticle(next.id));
+  expect(useUiStore.getState().retainedArticleIds.has(article.id)).toBe(true);
+  expect(visible()).toMatchObject([{ is_read: true }]);
 });
