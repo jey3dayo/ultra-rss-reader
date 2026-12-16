@@ -22,7 +22,6 @@ import { useUiStore } from "@/stores/ui-store";
 type EditorProps = {
   accountId: string;
   rows: SubscriptionListRow[];
-  single: boolean;
   visibleRows: SubscriptionListRow[];
   tags: FeedTagDto[];
   unavailable: boolean;
@@ -213,7 +212,6 @@ function resolveTargets(
 export function SubscriptionTagEditor({
   accountId,
   rows,
-  single,
   visibleRows,
   tags,
   unavailable,
@@ -223,7 +221,7 @@ export function SubscriptionTagEditor({
 }: EditorProps) {
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
-  const [feedIds, setFeedIds] = useState<string[]>(() => (single ? rows.map((row) => row.feed.id) : []));
+  const [feedIds, setFeedIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<FeedTagDto | null>(null);
   const [deleting, setDeleting] = useState<FeedTagDto | null>(null);
@@ -267,13 +265,11 @@ export function SubscriptionTagEditor({
     >
       <DialogContent showCloseButton={false} className="flex max-h-[90dvh] flex-col sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="break-words">
-            {single ? t("feed_tags.edit", { title: rows[0]?.feed.title }) : t("feed_tags.bulk")}
-          </DialogTitle>
+          <DialogTitle className="break-words">{t("feed_tags.bulk")}</DialogTitle>
           <DialogDescription>{t("feed_tags.local")}</DialogDescription>
         </DialogHeader>
         <div inert={pending} className="min-h-0 space-y-4 overflow-y-auto p-1">
-          {!single ? <FeedTargets rows={rows} ids={feedIds} change={setFeedIds} /> : null}
+          <FeedTargets rows={rows} ids={feedIds} change={setFeedIds} />
           <TagNameForm key={editing?.id ?? tags.length} editing={editing} save={save} cancel={() => setEditing(null)} />
           <TagChoices
             tags={tags}
@@ -301,17 +297,21 @@ export function SubscriptionTagEditor({
           <Button type="button" variant="ghost" disabled={pending} onClick={close}>
             {tc("close")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled || !toRemove.length}
-            onClick={() => apply("remove", toRemove)}
-          >
-            {t("feed_tags.remove", { count: toRemove.length })}
-          </Button>
-          <Button type="button" disabled={disabled || !toAdd.length} onClick={() => apply("add", toAdd)}>
-            {t("feed_tags.add", { count: toAdd.length })}
-          </Button>
+          {tags.length > 0 ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || !toRemove.length}
+                onClick={() => apply("remove", toRemove)}
+              >
+                {t("feed_tags.remove", { count: toRemove.length })}
+              </Button>
+              <Button type="button" disabled={disabled || !toAdd.length} onClick={() => apply("add", toAdd)}>
+                {t("feed_tags.add", { count: toAdd.length })}
+              </Button>
+            </>
+          ) : null}
         </DialogFooter>
         {deleting ? (
           <DestructiveConfirmDialogView
