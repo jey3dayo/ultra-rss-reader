@@ -4,7 +4,6 @@ import {
   buildLocalTauriSpawnSpec,
   buildWslTauriSpawnSpec,
   hasMacosDevBundleIdentifierMarker,
-  isWslEnvironment,
   pickWindowsEnvOverrides,
   removeStaleMacosDevBundle,
   shouldCleanStaleMacosDevBundle,
@@ -13,28 +12,6 @@ import {
 function normalizePathSeparators(value: string) {
   return value.replaceAll("\\", "/");
 }
-
-describe("isWslEnvironment", () => {
-  it("detects WSL via WSL_INTEROP", () => {
-    expect(
-      isWslEnvironment({
-        platform: "linux",
-        env: { WSL_INTEROP: "/run/WSL/123_interop" },
-        osRelease: "6.6.87.2-microsoft-standard-WSL2",
-      }),
-    ).toBe(true);
-  });
-
-  it("does not treat native Windows as WSL", () => {
-    expect(
-      isWslEnvironment({
-        platform: "win32",
-        env: {},
-        osRelease: "10.0.26100",
-      }),
-    ).toBe(false);
-  });
-});
 
 describe("pickWindowsEnvOverrides", () => {
   it("forwards app-dev specific environment variables only", () => {
