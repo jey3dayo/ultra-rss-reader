@@ -48,28 +48,6 @@ function createBrowserUrlEffectCallback(
   };
 }
 
-export function useCaptureBrowserSession() {
-  const sessionRevisionRef = useRef(0);
-
-  useLayoutEffect(() => {
-    const unsubscribe = useUiStore.subscribe((state, previous) => {
-      if (state.browserUrl !== previous.browserUrl || state.browserArticleId !== previous.browserArticleId) {
-        sessionRevisionRef.current += 1;
-      }
-    });
-    return () => {
-      unsubscribe();
-      sessionRevisionRef.current += 1;
-    };
-  }, []);
-
-  return useCallback(() => {
-    const originalUrl = useUiStore.getState().browserUrl;
-    const revision = sessionRevisionRef.current;
-    return () => sessionRevisionRef.current === revision && useUiStore.getState().browserUrl === originalUrl;
-  }, []);
-}
-
 export function useAsyncCommandLifecycle(): AsyncCommandLifecycle {
   const latestRequestIdRef = useRef(0);
   const inFlightRef = useRef(false);
