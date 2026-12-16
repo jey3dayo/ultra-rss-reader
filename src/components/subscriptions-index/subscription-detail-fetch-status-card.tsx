@@ -55,6 +55,7 @@ const RETRY_OUTCOME_PRESENTATION = {
   succeeded: { tone: "neutral", role: "status" },
   busy: { tone: "neutral", role: "status" },
   incomplete: { tone: "warning", role: "alert" },
+  "incomplete-current": { tone: "warning", role: "alert" },
   credential: { tone: "danger", role: "alert" },
   failed: { tone: "danger", role: "alert" },
   "refresh-failed": { tone: "danger", role: "alert" },
@@ -204,12 +205,11 @@ function FetchErrorActionRow({
   isRetrying,
   showingPriorFailure,
 }: FetchErrorActionRowProps) {
-  const showEdit = errorKind === "private_address_blocked";
-  const nextActionIsEdit = showEdit && !showingPriorFailure;
+  const showEdit = errorKind === "private_address_blocked" && !showingPriorFailure;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {showEdit ? (
-        <Button type="button" size="sm" variant={nextActionIsEdit ? "outline" : "ghost"} onClick={onEditFeed}>
+        <Button type="button" size="sm" variant="outline" onClick={onEditFeed}>
           <Pencil className="size-4" />
           {labels.editFeedUrl}
         </Button>
@@ -217,7 +217,7 @@ function FetchErrorActionRow({
       <Button
         type="button"
         size="sm"
-        variant={nextActionIsEdit ? "ghost" : "outline"}
+        variant={showEdit ? "ghost" : "outline"}
         disabled={isRetrying}
         aria-busy={isRetrying}
         onClick={() => onRetryFeed(feedId)}
@@ -247,7 +247,7 @@ function FetchErrorDetailCard({
   const detailsId = useId();
   const [panel, setPanel] = useState<"summary" | "details" | "later">("summary");
   const isRetrying = isRetryingFeed(feedId);
-  const showingPriorFailure = isRetrying || (retryOutcome !== null && retryOutcome !== "busy");
+  const showingPriorFailure = isRetrying || (retryOutcome !== null && retryOutcome !== "incomplete-current");
   const currentDiagnosticId = !showingPriorFailure && formattedLastAttempt ? diagnosticId : null;
   const articlesUnchanged = currentDiagnosticId !== null && errorKind !== "persistence" && errorKind !== "other";
   const supportCode = FETCH_SUPPORT_CODES[showingPriorFailure ? "other" : errorKind];
@@ -256,13 +256,15 @@ function FetchErrorDetailCard({
     <FetchFailureCardFrame testId="subscriptions-fetch-error-detail">
       <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
       <div id={panelId} hidden={panel === "later"}>
-        <FetchErrorContext
-          errorKind={errorKind}
-          labels={labels}
-          formattedLastAttempt={formattedLastAttempt}
-          formattedLastSuccess={formattedLastSuccess}
-          errorCount={errorCount}
-        />
+        {!showingPriorFailure && (
+          <FetchErrorContext
+            errorKind={errorKind}
+            labels={labels}
+            formattedLastAttempt={formattedLastAttempt}
+            formattedLastSuccess={formattedLastSuccess}
+            errorCount={errorCount}
+          />
+        )}
         <p className="mt-2 text-sm text-foreground">
           {articlesUnchanged ? labels.recovery.articlesUnchanged : labels.recovery.changeUnknown}
         </p>

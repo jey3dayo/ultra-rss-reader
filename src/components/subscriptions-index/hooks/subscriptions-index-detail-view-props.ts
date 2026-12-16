@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { ComponentProps, RefObject } from "react";
 import { useMemo } from "react";
 import type { ArticleDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
-import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
+import type { FeedRetryOutcomeFor, FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
 import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 import {
   resolveSubscriptionReviewReasonFactTranslationKey,
@@ -71,7 +71,7 @@ type BuildSubscriptionsIndexDetailViewPropsParams = {
   selectedRow: SubscriptionsIndexPageViewProps["selectedRow"];
   isLocalAccount: boolean;
   isFreshRssAccount: boolean;
-  retryOutcomeFor: (feedId: string) => FeedRetryOutcomeKind | null;
+  retryOutcomeFor: FeedRetryOutcomeFor;
   onRetryFeed: SubscriptionsIndexPageViewProps["onRetryFeed"];
   onEditFeed: (feedId: string) => void;
   isRetryingFeed: SubscriptionsIndexPageViewProps["isRetryingFeed"];
@@ -141,6 +141,7 @@ export function buildSubscriptionsIndexDetailViewProps({
           case "busy":
             return t("fetch_error_retry_busy");
           case "incomplete":
+          case "incomplete-current":
             return t("fetch_error_retry_incomplete");
           case "credential":
             return t("fetch_error_retry_credential");
@@ -154,7 +155,7 @@ export function buildSubscriptionsIndexDetailViewProps({
       urlChangeGuidance: t("detail_fetch_error_url_change_guidance"),
       reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => t(`fetch_error_reason_${kind}`),
     },
-    selectedRetryOutcome: selectedRow ? retryOutcomeFor(selectedRow.feed.id) : null,
+    selectedRetryOutcome: selectedRow ? retryOutcomeFor(selectedRow.feed.id, selectedRow.fetchError) : null,
     reloadFeedLabel: resolveReloadFeedLabel(isLocalAccount, isFreshRssAccount, t),
     onRetryFeed,
     onEditFeed: () => {

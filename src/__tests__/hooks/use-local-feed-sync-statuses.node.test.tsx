@@ -261,6 +261,34 @@ describe("useLocalFeedSyncStatuses", () => {
     await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBe("busy"));
   });
 
+  it("correlates a refreshed incomplete retry only to the new failure it recorded", async () => {
+    let currentStatus = failedStatus;
+    vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockImplementation(async () => Result.succeed([currentStatus]));
+    vi.spyOn(tauriCommands, "syncFeed").mockImplementation(async () => {
+      currentStatus = {
+        ...failedStatus,
+        last_attempt_at: new Date().toISOString(),
+        error_kind: "private_address_blocked",
+        diagnostic_id: "73b01db3-f221-4040-b1c3-1646858a9001",
+      };
+      return Result.succeed(failedSync);
+    });
+    const { result, unmount } = renderHook(() => useLocalFeedSyncStatuses("acc-1"), { wrapper });
+    await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
+    act(() => result.current.retryFeed("feed-1"));
+    await waitFor(() => expect(result.current.isRetryingFeed("feed-1")).toBe(false));
+
+    expect(result.current.retryOutcomeFor("feed-1", currentStatus)).toBe("incomplete-current");
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("incomplete");
+    expect(
+      result.current.retryOutcomeFor("feed-1", { ...currentStatus, diagnostic_id: failedStatus.diagnostic_id }),
+    ).toBe("incomplete");
+
+    unmount();
+    const reopened = renderHook(() => useLocalFeedSyncStatuses("acc-1"), { wrapper });
+    expect(reopened.result.current.retryOutcomeFor("feed-1", currentStatus)).toBe("incomplete-current");
+  });
+
   it("drops a retry outcome once a newer fetch attempt supersedes the status it explained", async () => {
     let statusReads = 0;
     vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockImplementation(async () => {

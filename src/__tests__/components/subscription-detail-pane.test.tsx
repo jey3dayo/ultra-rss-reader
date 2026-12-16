@@ -210,7 +210,7 @@ describe("SubscriptionDetailPane", () => {
       within(card).getByText("The failed attempt shown here did not change saved articles or subscription settings."),
     ).toBeVisible();
 
-    for (const retryOutcome of ["refresh-failed", "incomplete"] as const) {
+    for (const retryOutcome of ["refresh-failed", "busy", "incomplete"] as const) {
       rerender(
         <SubscriptionDetailPane
           {...baseProps}
@@ -220,10 +220,15 @@ describe("SubscriptionDetailPane", () => {
         />,
       );
       expect(within(card).queryByRole("button", { name: "Copy diagnostic number" })).not.toBeInTheDocument();
-      expect(within(card).getByText("We couldn’t confirm whether this attempt changed any data.")).toBeVisible();
-      expect(within(card).getByText("URR-FEED-UNKNOWN")).toBeVisible();
-    }
-    expect(onCopyDiagnosticId).not.toHaveBeenCalled();
+      expect(within(card).getByText("We couldn’t confirm whether this attem…246 tokens truncated…-error-detail"));
+    const primary = card.getAllByRole("button")[0];
+    expect(primary).toHaveAccessibleName("Check feed settings");
+    fireEvent.click(primary);
+    fireEvent.click(card.getByRole("button", { name: "Details" }));
+    expect(card.getByText("URR-FEED-ADDRESS")).toBeVisible();
+    fireEvent.click(card.getByRole("button", { name: "Copy diagnostic number" }));
+    expect(onEditFeed).toHaveBeenCalledOnce();
+    expect(onCopyDiagnosticId).toHaveBeenCalledExactlyOnceWith(diagnosticId);
   });
 
   it("does not infer unchanged data from a storage failure or missing attempt record", () => {

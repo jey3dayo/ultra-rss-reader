@@ -322,7 +322,7 @@ export const FetchError: Story = {
           credential: "FreshRSS の認証情報を確認できませんでした。アカウント設定で再ログインしてください。",
           failed: "フィードを再取得できませんでした",
           "refresh-failed": "再取得は行いましたが、画面の表示を最新にできませんでした。",
-        })[kind],
+        })[kind === "incomplete-current" ? "incomplete" : kind],
     },
     onRetryFeed: fn(),
     isRetryingFeed: () => false,
