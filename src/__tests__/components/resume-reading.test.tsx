@@ -738,7 +738,9 @@ it.each([
       await result.current.fetchNextPage?.();
     });
     expect(offsets).toEqual([0, 20]);
-    expect(result.current.articles?.map((row) => row.id)).toEqual(synced.slice(0, 40).map((row) => row.id));
+    await waitFor(() =>
+      expect(result.current.articles?.map((row) => row.id)).toEqual(synced.slice(0, 40).map((row) => row.id)),
+    );
     expect(viewport().scrollTop).toBe(225);
   },
 );
@@ -854,39 +856,74 @@ it("leaves the normal selected row visible when the detail query temporarily has
   expect(useUiStore.getState().selectedArticleId).toBe(article.id);
 });
 
-it("retains all loaded unread pages when their rebuilt list has no matching read article", async () => {
-  const saved = { ...article, is_read: true };
-  const unread = Array.from({ length: 55 }, (_, index) => ({ ...article, id: `unread-${index}` }));
-  const synced = [{ ...article, id: "new-unread" }, ...unread];
-  const offsets: number[] = [];
-  const key = queryKeys.accountArticles.byAccount(feed.account_id, "unread");
-  setupTauriMocks((cmd, args) => {
-    if (cmd === "get_article") return saved;
-    if (cmd === "list_feeds") return [feed];
-    if (cmd === "list_account_articles") {
-      if (!args.unreadOnly) return [saved];
-      const offset = Number(args.offset);
-      offsets.push(offset);
-      return synced.slice(offset, offset + 50);
+it.each([
+  { unreadCount: 55, refresh: true, expectedReads: [0, 50], resumes: true },
+  { unreadCount: 105, refresh: true, expectedReads: [0, 50, 100], resumes: true },
+  { unreadCount: 155, refresh: true, expectedReads: [0, 50, 100], resumes: false },
+  { unreadCount: 155, refresh: false, expectedReads: [0], resumes: true },
+])(
+  "reserves a lookup page without dropping loaded unread rows ($unreadCount rows, refresh $refresh)",
+  async ({ unreadCount, refresh, expectedReads, resumes }) => {
+    const saved = { ...article, is_read: true };
+    const unread = Array.from({ length: unreadCount }, (_, index) => ({ ...article, id: `unread-${index}` }));
+    const synced = refresh ? [{ ...article, id: "new-unread" }, ...unread] : unread;
+    const offsets: number[] = [];
+    const lookupOffsets: number[] = [];
+    const key = queryKeys.accountArticles.byAccount(feed.account_id, "unread");
+    const allKey = queryKeys.accountArticles.byAccount(feed.account_id, "all");
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "get_article") return saved;
+      if (cmd === "list_feeds") return [feed];
+      if (cmd === "list_account_articles") {
+        const offset = Number(args.offset);
+        if (!args.unreadOnly) {
+          lookupOffsets.push(offset);
+          return [saved];
+        }
+        offsets.push(offset);
+        return synced.slice(offset, offset + 50);
+      }
+      return undefined;
+    });
+    const { wrapper, queryClient } = createQueryWrapper({
+      queryClientConfig: { defaultOptions: { queries: { staleTime: Infinity } } },
+    });
+    const pageParams = Array.from({ length: Math.ceil(unreadCount / 50) }, (_, index) => index * 50);
+    const previous = { pages: pageParams.map((offset) => unread.slice(offset, offset + 50)), pageParams };
+    useUiStore.setState({ selection: { type: "all" } });
+    queryClient.setQueryData(key, previous);
+    if (refresh) await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
+    render(<Reader current={article} />, { wrapper });
+    scrollAndSave();
+    act(() => {
+      useUiStore.getState().selectFeed("other");
+      useUiStore.getState().selectArticle("current");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+    if (!resumes) {
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Resume reading" })).toHaveAttribute("aria-busy", "false"),
+      );
+      expect(useUiStore.getState()).toMatchObject({
+        selection: { type: "feed", feedId: "other" },
+        selectedArticleId: "current",
+        readingResume: null,
+      });
+      expect(queryClient.getQueryData(key)).toBe(previous);
+      expect(lookupOffsets).toEqual([]);
+      expect(queryClient.getQueryData(allKey)).toBeUndefined();
+      expect(useUiStore.getState().toastMessage?.message).toContain("couldn’t recheck the updated list");
+      expect(offsets).toEqual(expectedReads);
+      return;
     }
-    return undefined;
-  });
-  const { wrapper, queryClient } = createQueryWrapper({
-    queryClientConfig: { defaultOptions: { queries: { staleTime: Infinity } } },
-  });
-  useUiStore.setState({ selection: { type: "all" } });
-  queryClient.setQueryData(key, { pages: [unread.slice(0, 50), unread.slice(50)], pageParams: [0, 50] });
-  await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
-  render(<Reader current={article} />, { wrapper });
-  scrollAndSave();
-  act(() => useUiStore.getState().selectFeed("other"));
-  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
-  await screen.findByText("Private paragraph");
-  expect(offsets).toEqual([0, 50]);
-  expect(queryClient.getQueryData(key)).toEqual({
-    pages: [synced.slice(0, 50), synced.slice(50)],
-    pageParams: [0, 50],
-  });
-  const { result } = renderHook(() => useArticleListSources(useUiStore()), { wrapper });
-  expect(result.current.articles?.map((row) => row.id)).toEqual([saved.id, ...synced.map((row) => row.id)]);
-});
+    await screen.findByText("Private paragraph");
+    expect(offsets).toEqual(expectedReads);
+    expect(lookupOffsets).toEqual([0]);
+    expect(queryClient.getQueryData(key)).toEqual({
+      pages: pageParams.map((offset) => synced.slice(offset, offset + 50)),
+      pageParams,
+    });
+    const { result } = renderHook(() => useArticleListSources(useUiStore()), { wrapper });
+    expect(result.current.articles?.map((row) => row.id)).toEqual([saved.id, ...synced.map((row) => row.id)]);
+  },
+);

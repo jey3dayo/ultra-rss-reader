@@ -152,8 +152,10 @@ async function prepareReadingList(
   if (plan.preservesRecentOrder) return null;
   const lookup = targetQuery(plan, accountId, "all");
   if (!lookup) return null;
-  const visible = await stagePages(client, query, signal, budget);
+  const unreadBudget = { remaining: budget.remaining - 1 };
+  const visible = await stagePages(client, query, signal, unreadBudget);
   if (!visible || typeof visible === "string" || signal.aborted) return visible;
+  budget.remaining = unreadBudget.remaining + 1;
   const verified = await stagePages(client, lookup, signal, budget, article);
   return verified && typeof verified !== "string" ? visible : verified;
 }
