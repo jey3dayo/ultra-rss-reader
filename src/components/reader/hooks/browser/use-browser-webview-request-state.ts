@@ -1,7 +1,8 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { BrowserWebviewState } from "@/api/tauri-commands";
 import { initialBrowserState, resolveBrowserStateForRequestedUrl } from "@/lib/browser/browser-webview-state";
+import { useUiStore } from "@/stores/ui-store";
 import { updateBrowserStateWithRef } from "../../browser-webview-state";
 
 type UseBrowserWebviewRequestStateParams = {
@@ -21,13 +22,14 @@ export function useBrowserWebviewRequestState({
   setBrowserState,
   clearSurfaceIssue,
 }: UseBrowserWebviewRequestStateParams) {
-  const previousBrowserUrlRef = useRef<string | null>(browserUrl);
+  const browserRequestId = useUiStore((state) => state.browserRequestId);
+  const previousRequestRef = useRef({ browserUrl, browserRequestId });
 
   // Keep this separate from the similar lifecycle hooks: it resets request
   // state synchronously and intentionally has no async cleanup.
-  useEffect(() => {
-    const previousBrowserUrl = previousBrowserUrlRef.current;
-    previousBrowserUrlRef.current = browserUrl;
+  useLayoutEffect(() => {
+    const previousRequest = previousRequestRef.current;
+    previousRequestRef.current = { browserUrl, browserRequestId };
     fallbackInFlightRef.current = false;
     resetBrowserWebviewSyncState();
 
@@ -36,14 +38,20 @@ export function useBrowserWebviewRequestState({
     }
 
     updateBrowserStateWithRef(browserStateRef, setBrowserState, (state) => {
-      if (previousBrowserUrl === null && state?.url === browserUrl) {
-        return initialBrowserState(browserUrl, state.load_generation + 1);
+      if (state?.url === browserUrl) {
+        if (previousRequest.browserUrl === null) {
+          return initialBrowserState(browserUrl, state.load_generation + 1);
+        }
+        if (previousRequest.browserRequestId !== browserRequestId) {
+          return initialBrowserState(browserUrl, state.load_generation);
+        }
       }
 
       return resolveBrowserStateForRequestedUrl(state, browserUrl);
     });
     clearSurfaceIssue();
   }, [
+    browserRequestId,
     browserStateRef,
     browserUrl,
     clearSurfaceIssue,
