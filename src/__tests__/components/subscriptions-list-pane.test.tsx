@@ -120,13 +120,16 @@ function buildBulkSelection(overrides: Partial<SubscriptionsBulkSelection> = {})
     checkedCount: 0,
     hiddenCheckedCount: 0,
     allVisibleCheckState: "none",
+    visibleSelectableCount: 2,
+    matchingSelectableCount: 2,
     skippedKeptCount: 0,
     toggleButtonRef: { current: null },
     labels: {
       start: "まとめて選択",
       end: "選択を終了",
-      selectAllVisible: (count) => `表示中をすべて選択(${count}件)`,
-      selectAllVisibleAria: "表示中の購読をすべて選択",
+      selectAllVisible: (count) => `展開中をすべて選択(${count}件)`,
+      selectAllVisibleAria: "展開中の購読をすべて選択",
+      selectAllMatching: (count) => `検索結果をすべて選択(${count}件)`,
       skippedKept: (count) => `見直し対象外の${count}件は含みません`,
       rowSelectAria: (title) => `${title}を選択`,
       selectedCount: (count) => `${count}件を選択中`,
@@ -137,6 +140,7 @@ function buildBulkSelection(overrides: Partial<SubscriptionsBulkSelection> = {})
     onEnd: vi.fn(),
     onToggleFeed: vi.fn(),
     onToggleAllVisible: vi.fn(),
+    onSelectAllMatching: vi.fn(),
     onRequestUnsubscribe: vi.fn(),
     ...overrides,
   };
@@ -279,18 +283,18 @@ describe("SubscriptionsListPane bulk selection", () => {
       bulkSelection: buildBulkSelection({ allVisibleCheckState: "some", onToggleAllVisible }),
     });
 
-    const selectAll = screen.getByRole("checkbox", { name: "表示中の購読をすべて選択" });
+    const selectAll = screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" });
     expect(selectAll).toHaveAttribute("aria-checked", "mixed");
-    expect(screen.getByText("表示中をすべて選択(2件)")).toBeInTheDocument();
+    expect(screen.getByText("展開中をすべて選択(2件)")).toBeInTheDocument();
 
-    await user.click(screen.getByText("表示中をすべて選択(2件)"));
+    await user.click(screen.getByText("展開中をすべて選択(2件)"));
     expect(onToggleAllVisible).toHaveBeenCalledTimes(1);
   });
 
   it("shows select-all as checked when every visible row is checked", () => {
     renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ allVisibleCheckState: "all" }) });
 
-    expect(screen.getByRole("checkbox", { name: "表示中の購読をすべて選択" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "展開中の購読をすべて選択" })).toBeChecked();
   });
 
   it("notes skipped excluded feeds only when some were skipped", () => {
@@ -359,7 +363,7 @@ describe("SubscriptionsListPane bulk selection", () => {
       expect(panel).toHaveAttribute("aria-hidden", "true");
       expect(panel).toHaveAttribute("inert");
     }
-    expect(screen.queryByRole("checkbox", { name: "表示中の購読をすべて選択" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "展開中の購読をすべて選択" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "購読解除…" })).not.toBeInTheDocument();
   });
 
