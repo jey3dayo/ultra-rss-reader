@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { type ComponentType, lazy, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandPalette } from "@/components/reader/command-palette";
 import { SettingsModal } from "@/components/settings/settings-modal";
@@ -26,12 +27,16 @@ vi.mock("@/lib/i18n-resources", async (importOriginal) => {
   };
 });
 
-function SearchHarness() {
+function SearchHarness({ Modal = SettingsModal }: { Modal?: ComponentType }) {
   const settingsOpen = useUiStore((state) => state.settingsOpen);
   const commandPaletteOpen = useUiStore((state) => state.commandPaletteOpen);
   return (
     <>
-      {settingsOpen && <SettingsModal />}
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <Modal />
+        </Suspense>
+      )}
       {commandPaletteOpen && <CommandPalette />}
     </>
   );
@@ -114,6 +119,53 @@ describe("Settings search from the command palette", () => {
       expect(within(settings).getByRole("combobox", { name: i18n.t("settings:appearance.font_size") })).toHaveFocus(),
     );
     expect(useUiStore.getState().settingsCategory).toBe("appearance");
+  });
+
+  it.each([false, true])("handles a target queued before settings finishes loading (locked: %s)", async (locked) => {
+    const user = userEvent.setup();
+    const modal = createDeferred<{ default: typeof SettingsModal }>();
+    const LazySettingsModal = lazy(() => modal.promise);
+    const label = i18n.t("settings:appearance.font_size");
+    const targetFocused = vi.fn();
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.dataset.settingsControl === "font-size") targetFocused();
+    };
+    document.addEventListener("focusin", onFocus);
+    try {
+      render(<SearchHarness Modal={LazySettingsModal} />, { wrapper: createWrapper() });
+      act(() => useUiStore.getState().openSettings("general"));
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
+      if (locked) act(() => usePreferencesStore.setState({ pendingPreferenceSaves: 1 }));
+
+      await user.type(screen.getByRole("combobox"), ">font-size");
+      await user.click(await screen.findByRole("option", { name: label }));
+
+      expect(useUiStore.getState().settingsSearchRequest).toMatchObject({ id: "font-size", initial: false });
+      expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+      await act(async () => modal.resolve({ default: SettingsModal }));
+
+      const settings = await screen.findByRole("dialog", { name: "Settings" });
+      expect(useUiStore.getState().settingsSearchRequest).toBeNull();
+      if (locked) {
+        expect(useUiStore.getState().toastMessage?.message).toBe(i18n.t("settings:search_locked"));
+        act(() => usePreferencesStore.setState({ pendingPreferenceSaves: 0 }));
+        expect(useUiStore.getState().settingsCategory).toBe("general");
+        expect(targetFocused).not.toHaveBeenCalled();
+        return;
+      }
+      await waitFor(() => expect(useUiStore.getState().settingsCategory).toBe("appearance"));
+      const target = within(settings).getByRole("combobox", { name: label });
+      await waitFor(() => expect(document.activeElement === target).toBe(true));
+      expect(targetFocused).toHaveBeenCalledTimes(1);
+
+      const close = within(settings).getByRole("button", { name: i18n.t("settings:close_preferences") });
+      close.focus();
+      act(() => useUiStore.getState().showToast("Another notification"));
+      expect(document.activeElement === close).toBe(true);
+      expect(targetFocused).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener("focusin", onFocus);
+    }
   });
 
   it("does not claim a disabled control received initial focus", async () => {

@@ -271,7 +271,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
   const { focusRequest, onFocusResult } = useSettingsSearchNavigation({
     t,
     activeCategory: settingsCategory,
-    locked: Boolean(dirtyStateLockReason) || isSetupLocked || settingsLoading,
+    locked: pendingPreferenceSaves > 0 || Boolean(dirtyStateLockReason) || isSetupLocked || settingsLoading,
     guardLeave,
   });
 
