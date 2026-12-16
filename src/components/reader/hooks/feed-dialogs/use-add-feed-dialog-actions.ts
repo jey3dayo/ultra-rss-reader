@@ -31,7 +31,7 @@ type UseAddFeedDialogActionsParams = {
   availableFolderIds?: readonly string[];
   queryClient: QueryClient;
   onOpenChange: (open: boolean) => void;
-  exitSubscriptionsWorkspace?: () => boolean;
+  fromSubscriptionsWorkspace?: boolean;
   showToast: (message: string | ToastData) => void;
   t: TFunction<"reader">;
 };
@@ -83,7 +83,7 @@ export function useAddFeedDialogActions({
   availableFolderIds,
   queryClient,
   onOpenChange,
-  exitSubscriptionsWorkspace,
+  fromSubscriptionsWorkspace,
   showToast,
   t,
 }: UseAddFeedDialogActionsParams): UseAddFeedDialogActionsResult {
@@ -264,7 +264,7 @@ export function useAddFeedDialogActions({
         invalidateAddFeedQueries(queryClient, { accountId });
         if (isLatestSubmit()) {
           onOpenChange(false);
-          showToast(createAddedFeedToast({ accountId, feedId, exitSubscriptionsWorkspace, folderWarning, t }));
+          showToast(createAddedFeedToast({ accountId, feedId, fromSubscriptionsWorkspace, folderWarning, t }));
         }
         submitRun.finish();
       },
@@ -274,7 +274,7 @@ export function useAddFeedDialogActions({
     availableFolderIds,
     derived.isManualUrlValid,
     dispatch,
-    exitSubscriptionsWorkspace,
+    fromSubscriptionsWorkspace,
     folderSelection.isCreatingFolder,
     folderSelection.newFolderName,
     folderSelection.selectedFolderId,

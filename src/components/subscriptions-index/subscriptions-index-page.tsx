@@ -1,4 +1,13 @@
-import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { AddFeedDialog } from "@/components/reader/add-feed-dialog";
 import { FeedEditDialog } from "@/components/reader/feed-edit-dialog";
@@ -13,6 +22,7 @@ import { useLocalFeedSyncStatuses } from "@/hooks/use-local-feed-sync-statuses";
 import { useRemoteFeedSyncStatuses } from "@/hooks/use-remote-feed-sync-statuses";
 import { copyValueToClipboard } from "@/lib/runtime/clipboard";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
+import { registerSubscriptionsWorkspaceFeedActions } from "@/lib/subscriptions/subscriptions-workspace-feed-actions";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -98,11 +108,24 @@ export function SubscriptionsIndexPage() {
   const currentAccount = accounts.find((account) => account.id === accountId);
 
   const close = () => useUiStore.getState().closeSubscriptionsWorkspace(contentRef.current?.captureState());
-  const exitForAddedFeed = () => {
-    if (contentRef.current?.hasOpenDialog) return false;
-    close();
-    return true;
-  };
+  useLayoutEffect(
+    () =>
+      accountId
+        ? registerSubscriptionsWorkspaceFeedActions({
+            accountId,
+            isBlocked: () => !contentRef.current || contentRef.current.hasOpenDialog,
+            exit: () => {
+              const current = contentRef.current;
+              const store = useUiStore.getState();
+              if (!current || current.hasOpenDialog || store.subscriptionsWorkspace?.accountId !== accountId)
+                return false;
+              store.closeSubscriptionsWorkspace(current.captureState());
+              return true;
+            },
+          })
+        : undefined,
+    [accountId],
+  );
   const switchAccount = useCallback((id: string | null, preserveRequest = false) => {
     const current = contentRef.current;
     if (current) useUiStore.getState().switchSubscriptionsAccount(id, current.captureState(), preserveRequest);
@@ -171,7 +194,6 @@ export function SubscriptionsIndexPage() {
         workspaceScrollRef={workspaceScrollRef}
         viewportWidth={viewportWidth}
         onClose={close}
-        exitForAddedFeed={exitForAddedFeed}
       />
     </div>
   );
@@ -191,7 +213,6 @@ function SubscriptionsIndexPageForAccount({
   workspaceScrollRef,
   viewportWidth,
   onClose,
-  exitForAddedFeed,
 }: {
   ref: Ref<IndexHandle>;
   accountId: string | null;
@@ -200,7 +221,6 @@ function SubscriptionsIndexPageForAccount({
   workspaceScrollRef: React.RefObject<HTMLDivElement | null>;
   viewportWidth: number;
   onClose: () => void;
-  exitForAddedFeed: () => boolean;
 }) {
   const { t } = useTranslation("subscriptions");
   const showToast = useUiStore((state) => state.showToast);
@@ -393,7 +413,7 @@ function SubscriptionsIndexPageForAccount({
             }
           }}
           accountId={selectedAccountId}
-          exitSubscriptionsWorkspace={exitForAddedFeed}
+          fromSubscriptionsWorkspace
         />
       ) : null}
 

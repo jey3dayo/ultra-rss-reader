@@ -15,7 +15,7 @@ import {
 export function useAddFeedDialogController({
   open,
   onOpenChange,
-  exitSubscriptionsWorkspace,
+  fromSubscriptionsWorkspace,
   accountId,
   folders,
   noFolderLabel,
@@ -72,7 +72,7 @@ export function useAddFeedDialogController({
     availableFolderIds,
     queryClient: qc,
     onOpenChange,
-    exitSubscriptionsWorkspace,
+    fromSubscriptionsWorkspace,
     showToast,
     t,
   });

@@ -7,7 +7,7 @@ import { useFolders } from "@/hooks/use-folders";
 import type { AddFeedDialogProps } from "./add-feed-dialog.types";
 import { AddFeedDialogView } from "./add-feed-dialog-view";
 
-export function AddFeedDialog({ open, onOpenChange, exitSubscriptionsWorkspace, accountId }: AddFeedDialogProps) {
+export function AddFeedDialog({ open, onOpenChange, fromSubscriptionsWorkspace, accountId }: AddFeedDialogProps) {
   const { t } = useTranslation("reader");
   const { data: accounts } = useAccounts();
   const { data: folders } = useFolders(accountId);
@@ -15,7 +15,7 @@ export function AddFeedDialog({ open, onOpenChange, exitSubscriptionsWorkspace, 
   const controller = useAddFeedDialogController({
     open,
     onOpenChange,
-    exitSubscriptionsWorkspace,
+    fromSubscriptionsWorkspace,
     accountId,
     folders,
     noFolderLabel: t("no_folder"),

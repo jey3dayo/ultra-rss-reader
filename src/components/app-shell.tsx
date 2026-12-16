@@ -152,6 +152,17 @@ class AppShellErrorBoundary extends Component<AppShellErrorBoundaryProps, AppShe
   }
 }
 
+function FeedAddedToast() {
+  const toastMessage = useUiStore((state) => state.feedAddedToast);
+  const clearToast = useUiStore((state) => state.clearFeedAddedToast);
+  if (!toastMessage) return null;
+  return (
+    <div className="pointer-events-auto">
+      <AppToastView toastMessage={toastMessage} onClose={clearToast} position="static" testId="feed-added-toast" />
+    </div>
+  );
+}
+
 function Toast() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
@@ -285,7 +296,7 @@ function AppShellContent() {
   const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
-  const toastMessage = useUiStore((state) => state.toastMessage);
+  const hasToast = useUiStore((state) => state.toastMessage !== null || state.feedAddedToast !== null);
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);
   const appContentRef = useRef<HTMLDivElement>(null);
@@ -376,6 +387,7 @@ function AppShellContent() {
         className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}
       >
         <UpdaterPendingView />
+        <FeedAddedToast />
         <Toast />
       </div>
       <ReleaseNotesDialog
@@ -446,10 +458,7 @@ function AppShellContent() {
       ) : null}
       {showFocusDebugHud ? (
         <Suspense fallback={null}>
-          <LazyFocusDebugHud
-            temporarilyHidden={focusDebugHudTemporarilyHidden}
-            avoidBottomRight={toastMessage !== null}
-          />
+          <LazyFocusDebugHud temporarilyHidden={focusDebugHudTemporarilyHidden} avoidBottomRight={hasToast} />
         </Suspense>
       ) : null}
     </div>

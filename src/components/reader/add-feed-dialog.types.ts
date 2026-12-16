@@ -33,7 +33,7 @@ export type AddFeedDialogAction =
 export type AddFeedDialogControllerParams = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  exitSubscriptionsWorkspace?: () => boolean;
+  fromSubscriptionsWorkspace?: boolean;
   accountId: string;
   folders: FolderDto[] | undefined;
   noFolderLabel: string;

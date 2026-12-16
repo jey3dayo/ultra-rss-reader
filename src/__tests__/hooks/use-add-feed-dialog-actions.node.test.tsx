@@ -586,31 +586,40 @@ describe("useAddFeedDialogActions", () => {
     });
   });
 
-  it("opens into the account shown in Subscriptions rather than the underlying reader account", () => {
+  it("leaves the success actions usable after another overlay blocks the first click", () => {
     const store = useUiStore.getState();
-    store.selectAccount("reader-account");
-    store.openSubscriptionsIndex(undefined, undefined, "managed-account");
-    const exitSubscriptionsWorkspace = vi.fn(() => {
-      store.closeSubscriptionsWorkspace();
-      return true;
-    });
-    const toast = createAddedFeedToast({
-      accountId: "managed-account",
-      feedId: "feed-new",
-      exitSubscriptionsWorkspace,
-      folderWarning: null,
-      t,
-    });
+    store.selectAccount("account-1");
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
     store.showToast(toast);
+    store.showConfirm("Confirm", vi.fn());
 
     toast.actions?.[0]?.onClick();
-    expect(exitSubscriptionsWorkspace).toHaveBeenCalledOnce();
-    expect(useUiStore.getState()).toMatchObject({
-      subscriptionsWorkspace: null,
-      selectedAccountId: "managed-account",
-      selection: { type: "feed", feedId: "feed-new" },
-      viewMode: "all",
-    });
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState().toastMessage).toBe(toast);
+    expect(useUiStore.getState().selection).toEqual({ type: "all" });
+    expect(useUiStore.getState().isAddFeedDialogOpen).toBe(false);
+
+    store.closeConfirm();
+    toast.actions?.[0]?.onClick();
+    expect(useUiStore.getState().toastMessage).toBeNull();
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+  });
+
+  it("keeps the added-feed actions independent of an actionable sync recovery notice", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    const recovery = { message: "Reconnect this account", variant: "sync-recovery", persistent: true } as const;
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
+    store.showToast(recovery);
+    store.showToast(toast);
+    store.showToast("Routine update");
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+    expect(useUiStore.getState().feedAddedToast).toBe(toast);
+
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState().isAddFeedDialogOpen).toBe(true);
+    expect(useUiStore.getState().feedAddedToast).toBeNull();
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
   });
 
   it("keeps add feed successful when selected folder assignment fails", async () => {

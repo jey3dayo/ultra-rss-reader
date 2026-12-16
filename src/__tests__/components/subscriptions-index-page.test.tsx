@@ -8,6 +8,7 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
+import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import type { SubscriptionsIndexPageView } from "@/components/subscriptions-index/subscriptions-index-page-view";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
@@ -1756,6 +1757,43 @@ describe("SubscriptionsIndexPage", () => {
     expect(await screen.findByTestId("subscriptions-folder-row-folder-1")).toHaveAttribute("aria-expanded", "false");
     const detailPane = screen.getByTestId("subscriptions-detail-pane");
     expect(await within(detailPane).findByRole("heading", { name: "Example Feed" })).toBeInTheDocument();
+  });
+
+  it("opens the added feed using the current subscriptions owner after the old index unmounts", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await screen.findByRole("searchbox");
+
+    const toast = createAddedFeedToast({
+      accountId: "acc-1",
+      feedId: "feed-1",
+      folderWarning: null,
+      fromSubscriptionsWorkspace: true,
+      t: i18n.getFixedT("ja", "reader"),
+    });
+    act(() => useUiStore.getState().showToast(toast));
+    unmount();
+    act(() => toast.actions?.[0]?.onClick());
+    expect(useUiStore.getState().subscriptionsWorkspace?.accountId).toBe("acc-1");
+    expect(useUiStore.getState().toastMessage).toBe(toast);
+
+    act(() => {
+      useUiStore.getState().setLayoutMode("compact");
+      useUiStore.setState({ selectedAccountId: "acc-2" });
+    });
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await user.type(await screen.findByRole("searchbox"), "Example");
+
+    act(() => toast.actions?.[0]?.onClick());
+
+    expect(useUiStore.getState().subscriptionsIndexReturnStates.get("acc-1")?.searchQuery).toBe("Example");
+    expect(useUiStore.getState()).toMatchObject({
+      subscriptionsWorkspace: null,
+      selectedAccountId: "acc-1",
+      selection: { type: "feed", feedId: "feed-1" },
+      viewMode: "all",
+      toastMessage: null,
+    });
   });
 
   it("opens a fresh subscriptions list for a different account", async () => {

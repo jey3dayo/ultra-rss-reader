@@ -22,7 +22,7 @@ export type ToastData = {
   progress?: number | null;
   actions?: ToastAction[];
   linkAction?: ToastAction;
-  variant?: "update" | "sync-recovery";
+  variant?: "update" | "sync-recovery" | "feed-added";
   severity?: ToastSeverity;
   coalesce?: ToastCoalesce;
 };

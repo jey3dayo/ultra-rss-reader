@@ -129,6 +129,7 @@ function expectInitialUiStateDefaults() {
     shortcutsHelpOpen: false,
     isAddFeedDialogOpen: false,
     toastMessage: null,
+    feedAddedToast: null,
     toastAnnouncements: [],
     recentlyReadIds: new Set(),
     retainedArticleIds: new Set(),
@@ -299,6 +300,7 @@ describe("useUiStore", () => {
         | "restoreAccountSelection"
         | "clearSelectedAccount"
         | "selectFeed"
+        | "openAddedFeed"
         | "selectFeedFromCurrentContext"
         | "selectFolder"
         | "selectFolderFromCurrentContext"
