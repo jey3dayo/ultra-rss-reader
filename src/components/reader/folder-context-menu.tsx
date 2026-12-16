@@ -8,7 +8,7 @@ import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
-import { FolderContextMenuView } from "./folder-context-menu-view";
+import { FolderContextMenuView, type FolderMenuMovement } from "./folder-context-menu-view";
 import { RenameFolderDialog } from "./rename-folder-dialog";
 
 type FolderContextMenuContentProps = {
@@ -17,6 +17,7 @@ type FolderContextMenuContentProps = {
   feeds: FeedDto[];
   folderOrderMode: FolderOrderMode;
   onResetFolderOrder: () => void;
+  movement?: FolderMenuMovement;
 };
 
 function buildFolderMarkAllReadConfirmation(params: {
@@ -38,6 +39,7 @@ export function FolderContextMenuContent({
   folderUnread,
   folderOrderMode,
   onResetFolderOrder,
+  movement,
 }: FolderContextMenuContentProps) {
   const { t } = useTranslation("reader");
   const [renameOpen, setRenameOpen] = useState(false);
@@ -68,6 +70,20 @@ export function FolderContextMenuContent({
         markOldUnreadReadLabel={t("mark_old_unread_read")}
         oldUnreadDayLabel={(days) => t("old_unread_older_than_days", { count: days })}
         resetOrderLabel={sidebarT("folder_reset_order")}
+        movement={
+          movement
+            ? {
+                ...movement,
+                upLabel: sidebarT("folder_reorder_up"),
+                downLabel: sidebarT("folder_reorder_down"),
+                onMove: (direction) =>
+                  createMenuActionHandler(
+                    direction === "up" ? CONTEXT_MENU_ACTION_IDS.folderMoveUp : CONTEXT_MENU_ACTION_IDS.folderMoveDown,
+                    () => movement.onMove(direction),
+                  )(),
+              }
+            : undefined
+        }
         hasUnreadArticles={folderUnread > 0}
         folderOrderMode={folderOrderMode}
         onMarkAllRead={handleMarkAllRead}

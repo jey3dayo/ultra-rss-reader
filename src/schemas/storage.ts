@@ -235,6 +235,7 @@ const StorageKeySchema = v.picklist([
   STORAGE_KEYS.sidebarExpandedFolders,
   STORAGE_KEYS.startupSyncLastTriggeredAt,
   STORAGE_KEYS.subscriptionReviewDecisions,
+  STORAGE_KEYS.folderOrderConfirmations,
 ]);
 
 export const StorageCleanupPolicyConnectionsSchema = s.strictObject({

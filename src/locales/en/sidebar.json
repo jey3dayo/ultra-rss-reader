@@ -70,6 +70,11 @@
   "folder_reset_order_confirm": "Reset folder order to alphabetical?",
   "folder_reorder_reset": "Folder order reset to alphabetical",
   "folder_reorder_failed": "Failed to save folder order: {{message}}",
+  "folder_reorder_up": "Move up one",
+  "folder_reorder_down": "Move down one",
+  "folder_reorder_manual_confirm": "Move “{{name}}” to position {{position}} among visible folders and switch this account to manual order.",
+  "folder_reorder_manual_confirm_action": "Switch to manual order and move",
+  "folder_reorder_moved": "Moved “{{name}}” to position {{position}} of {{total}} visible folders",
   "move_to_no_folder": "Move to no folder",
   "drop_to_remove_from_folder": "Drop here to remove from folder",
   "sync_warning_detail": {

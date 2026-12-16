@@ -19,6 +19,13 @@ const meta = {
     onMarkAllRead: fn(),
     onMarkOldUnreadRead: fn(),
     onResetOrder: fn(),
+    movement: {
+      upDisabled: true,
+      downDisabled: false,
+      upLabel: "Move up one",
+      downLabel: "Move down one",
+      onMove: fn(),
+    },
   },
   render: (args) => (
     <div className="min-h-48 bg-background p-16">

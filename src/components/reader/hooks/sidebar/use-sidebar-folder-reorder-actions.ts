@@ -1,13 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FolderDto } from "@/api/tauri-commands";
 import { useReorderFolders, useResetFolderOrder } from "@/hooks/use-folder-reorder";
+import { HIDDEN_PANE_PREVIOUS_TAB_INDEX_ATTRIBUTE } from "@/lib/dom/hidden-pane-focus";
+import { scheduleReaderFocusFrame } from "@/lib/reader-focus";
 import {
   buildFullFolderOrderAfterVisibleMove,
   buildNameOrderedFolderIds,
+  type FolderMoveDirection,
   type FolderOrderMode,
   resolveFolderOrderMode,
+  resolveVisibleFolderNeighbor,
 } from "@/lib/sidebar/folder-order";
+import { hasConfirmedFolderOrder, rememberFolderOrderConfirmation } from "@/lib/sidebar/folder-order-confirmation";
 import { useUiStore } from "@/stores/ui-store";
 
 type UseSidebarFolderReorderActionsParams = {
@@ -16,6 +21,30 @@ type UseSidebarFolderReorderActionsParams = {
   folders: FolderDto[] | undefined;
   visibleOrderedFolderIds: readonly string[];
 };
+
+type FolderMoveTarget = Pick<FolderDto, "id" | "account_id" | "name">;
+
+function isCurrentFolderAccount(accountId: string) {
+  const state = useUiStore.getState();
+  return state.selectedAccountId === accountId && state.subscriptionsWorkspace === null;
+}
+
+function canFocusFolder(trigger: HTMLElement | null): trigger is HTMLElement {
+  return (
+    !!trigger?.isConnected &&
+    trigger.tabIndex >= 0 &&
+    !trigger.hasAttribute(HIDDEN_PANE_PREVIOUS_TAB_INDEX_ATTRIBUTE) &&
+    !trigger.closest("[hidden], [inert]")
+  );
+}
+
+function restoreMovedFolderFocus(trigger: HTMLElement | null, accountId: string) {
+  scheduleReaderFocusFrame(() => {
+    if (!canFocusFolder(trigger) || !isCurrentFolderAccount(accountId)) return;
+    const { activeElement, body } = trigger.ownerDocument;
+    if (activeElement === body || activeElement === trigger) trigger.focus({ preventScroll: true });
+  });
+}
 
 export function useSidebarFolderReorderActions({
   accountId,
@@ -51,9 +80,85 @@ export function useSidebarFolderReorderActions({
         movedFolderId,
         targetVisibleIndex,
       });
-      submitFolderOrder(nextOrder).catch(() => undefined); // surfaced by the mutation's onError toast
+      return submitFolderOrder(nextOrder).then(
+        () => true,
+        () => false,
+      );
     },
     [folderList, resolvedFolderOrderMode, submitFolderOrder, visibleOrderedFolderIds],
+  );
+
+  const isReorderPending = reorderFoldersMutation.isPending || resetFolderOrderMutation.isPending;
+  const moveInFlight = useRef(false);
+  const currentMoveContext = useRef({
+    accountId,
+    visibleOrderedFolderIds,
+    isReorderPending,
+    reorderFolderToVisibleIndex,
+  });
+  useLayoutEffect(() => {
+    currentMoveContext.current = { accountId, visibleOrderedFolderIds, isReorderPending, reorderFolderToVisibleIndex };
+  }, [accountId, visibleOrderedFolderIds, isReorderPending, reorderFolderToVisibleIndex]);
+
+  const moveFolderByDirection = useCallback(
+    (folder: FolderMoveTarget, direction: FolderMoveDirection, trigger: HTMLElement | null) => {
+      const { account_id: account, id, name } = folder;
+      const initial = currentMoveContext.current;
+      if (
+        initial.accountId !== account ||
+        !isCurrentFolderAccount(account) ||
+        initial.isReorderPending ||
+        moveInFlight.current
+      ) {
+        return;
+      }
+      const neighbor = resolveVisibleFolderNeighbor(initial.visibleOrderedFolderIds, id, direction);
+      if (!neighbor) return;
+
+      const needsConfirmation = resolvedFolderOrderMode === "name" && !hasConfirmedFolderOrder(account);
+      const execute = async () => {
+        const current = currentMoveContext.current;
+        const next = resolveVisibleFolderNeighbor(current.visibleOrderedFolderIds, id, direction);
+        if (
+          current.accountId !== account ||
+          !isCurrentFolderAccount(account) ||
+          current.isReorderPending ||
+          moveInFlight.current ||
+          next?.neighborId !== neighbor.neighborId
+        ) {
+          return;
+        }
+
+        moveInFlight.current = true;
+        setLiveRegionMessage(null);
+        try {
+          if (!(await current.reorderFolderToVisibleIndex(id, next.targetVisibleIndex))) return;
+          if (needsConfirmation) rememberFolderOrderConfirmation(account);
+          if (!isCurrentFolderAccount(account)) return;
+          setLiveRegionMessage(
+            t("folder_reorder_moved", {
+              name,
+              position: next.position,
+              total: current.visibleOrderedFolderIds.length,
+            }),
+          );
+          restoreMovedFolderFocus(trigger, account);
+        } finally {
+          moveInFlight.current = false;
+        }
+      };
+
+      if (needsConfirmation) {
+        if (canFocusFolder(trigger)) trigger.focus({ preventScroll: true });
+        showConfirm(t("folder_reorder_manual_confirm", { name, position: neighbor.position }), execute, {
+          actionLabel: t("folder_reorder_manual_confirm_action"),
+          variant: "warning",
+        });
+        return;
+      }
+      void execute();
+    },
+    [resolvedFolderOrderMode, showConfirm, t],
   );
 
   const resetFolderOrder = useCallback(() => {
@@ -92,7 +197,8 @@ export function useSidebarFolderReorderActions({
     liveRegionMessage,
     setLiveRegionMessage,
     reorderFolderToVisibleIndex,
+    moveFolderByDirection,
     resetFolderOrder,
-    isReorderPending: reorderFoldersMutation.isPending || resetFolderOrderMutation.isPending,
+    isReorderPending,
   };
 }
