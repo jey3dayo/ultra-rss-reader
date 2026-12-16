@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { FeedTagTransferView } from "./feed-tag-transfer-view";
 
 const meta = {
   title: "Settings/Section/FeedTagTransferView",
   component: FeedTagTransferView,
+  loaders: [loadSettingsNamespace],
   args: {
     disabled: false,
     pending: undefined,
