@@ -13,6 +13,8 @@ const conflict = {
 const setting = v.union([
   s.strictObject({ action: v.literal("choose") }),
   s.strictObject({ action: v.literal("pause") }),
+  s.strictObject({ action: v.literal("enable_inbox") }),
+  s.strictObject({ action: v.literal("disable_inbox") }),
   s.strictObject({ action: v.literal("resume"), reviewed: v.array(changeId), selected: v.array(changeId) }),
   s.strictObject({ action: v.literal("merge"), ...conflict }),
 ]);
@@ -24,6 +26,7 @@ export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
 export const FeedTagSyncStatusSchema = s.strictObject({
   configured: v.boolean(),
   enabled: v.boolean(),
+  inbox_folder: v.optional(v.nullable(v.string())),
   changes: v.array(
     s.strictObject({
       id: changeId,

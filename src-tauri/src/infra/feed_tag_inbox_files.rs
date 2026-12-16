@@ -1,0 +1,209 @@
+use std::fs::{self, File, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+
+use uuid::Uuid;
+
+use super::feed_tag_sync_files::{directory, group_directory};
+use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::feed_tag::{daily::is_uuid, inbox::MAX_REQUEST_BYTES};
+
+const MAX_ENTRIES: usize = 1024;
+const MAX_CATALOG: usize = 8 * 1024 * 1024;
+
+fn failed() -> DomainError {
+    DomainError::Persistence("Subscription tag inbox unavailable or invalid".into())
+}
+
+pub(crate) struct Inbox {
+    inbox: PathBuf,
+    results: PathBuf,
+    catalog: PathBuf,
+}
+
+pub(crate) struct Pending {
+    pub id: String,
+    path: PathBuf,
+}
+
+pub(crate) fn relative_directory(group: &str, receiver: &str) -> String {
+    format!("urr-feed-tags-v1/{group}/agents/{receiver}")
+}
+
+impl Inbox {
+    pub(crate) fn open(root: &Path, group: &str, receiver: &str) -> DomainResult<Self> {
+        if !is_uuid(receiver) {
+            return Err(failed());
+        }
+        let mut base = group_directory(root, group)?;
+        for part in ["agents", receiver] {
+            base.push(part);
+            directory(&base, true)?;
+        }
+        let inbox = base.join("inbox");
+        let results = base.join("results");
+        directory(&inbox, true)?;
+        directory(&results, true)?;
+        Ok(Self { inbox, results, catalog: base.join("catalog.json") })
+    }
+
+    pub(crate) fn pending(&self) -> DomainResult<Vec<Pending>> {
+        directory(&self.inbox, false)?;
+        let mut pending = Vec::new();
+        for (index, entry) in fs::read_dir(&self.inbox).map_err(|_| failed())?.enumerate() {
+            if index >= MAX_ENTRIES {
+                return Err(failed());
+            }
+            let path = entry.map_err(|_| failed())?.path();
+            let Some(id) = request_name(&path) else { continue };
+            pending.push(Pending { id: id.to_owned(), path });
+        }
+        pending.sort_unstable_by(|left, right| left.id.cmp(&right.id));
+        Ok(pending)
+    }
+
+    pub(crate) fn receipt(&self, id: &str, json: &str) -> DomainResult<()> {
+        if !is_uuid(id) {
+            return Err(failed());
+        }
+        publish(&self.results.join(format!("{id}.json")), json.as_bytes(), false)
+    }
+
+    pub(crate) fn catalog(&self, json: &[u8]) -> DomainResult<()> {
+        if json.len() > MAX_CATALOG {
+            return Err(failed());
+        }
+        if read(&self.catalog, MAX_CATALOG as u64).is_ok_and(|old| old.as_slice() == json) {
+            return Ok(());
+        }
+        publish(&self.catalog, json, true)
+    }
+}
+
+fn request_name(path: &Path) -> Option<&str> {
+    let id = path.file_name()?.to_str()?.strip_suffix(".json")?;
+    is_uuid(id).then_some(id)
+}
+
+impl Pending {
+    pub(crate) fn read(&self) -> DomainResult<Vec<u8>> {
+        read(&self.path, MAX_REQUEST_BYTES)
+    }
+}
+
+fn read(path: &Path, max_bytes: u64) -> DomainResult<Vec<u8>> {
+    let before = fs::symlink_metadata(path).map_err(|_| failed())?;
+    if !before.is_file() || before.len() > max_bytes {
+        return Err(failed());
+    }
+    let file = File::open(path).map_err(|_| failed())?;
+    let opened = file.metadata().map_err(|_| failed())?;
+    if !opened.is_file() || opened.len() > max_bytes {
+        return Err(failed());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if (before.dev(), before.ino()) != (opened.dev(), opened.ino()) {
+            return Err(failed());
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        let after = fs::symlink_metadata(path).map_err(|_| failed())?;
+        if (before.file_attributes() | after.file_attributes()) & 0x400 != 0 {
+            return Err(failed());
+        }
+    }
+    let mut bytes = Vec::new();
+    file.take(max_bytes + 1).read_to_end(&mut bytes).map_err(|_| failed())?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(failed());
+    }
+    Ok(bytes)
+}
+
+fn publish(path: &Path, bytes: &[u8], replace: bool) -> DomainResult<()> {
+    let parent = path.parent().ok_or_else(failed)?;
+    directory(parent, false)?;
+    let temp = parent.join(format!(".{}.tmp", Uuid::new_v4()));
+    let mut file = OpenOptions::new().create_new(true).write(true).open(&temp).map_err(|_| failed())?;
+    let write = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file);
+    let result = write.and_then(|_| {
+        if replace {
+            fs::rename(&temp, path)
+        } else {
+            fs::hard_link(&temp, path)
+        }
+    });
+    let _ = fs::remove_file(&temp);
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) if !replace && error.kind() == ErrorKind::AlreadyExists => {
+            match read(path, MAX_REQUEST_BYTES) {
+                Ok(old) if old.as_slice() == bytes => Ok(()),
+                _ => Err(failed()),
+            }
+        }
+        Err(_) => Err(failed()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_finalized_requests_for_this_receiver_are_visible_and_results_are_immutable() {
+        let temp = tempfile::tempdir().unwrap();
+        let group = "a".repeat(64);
+        let one = Uuid::new_v4().to_string();
+        let two = Uuid::new_v4().to_string();
+        let inbox = Inbox::open(temp.path(), &group, &one).unwrap();
+        let other = Inbox::open(temp.path(), &group, &two).unwrap();
+        let request = Uuid::new_v4().to_string();
+        fs::write(inbox.inbox.join(format!("{request}.tmp")), b"{}").unwrap();
+        fs::write(inbox.inbox.join("fake.json"), b"{}").unwrap();
+        assert!(inbox.pending().unwrap().is_empty());
+        fs::rename(
+            inbox.inbox.join(format!("{request}.tmp")),
+            inbox.inbox.join(format!("{request}.json")),
+        ).unwrap();
+        let pending = inbox.pending().unwrap();
+        assert_eq!(pending[0].id, request);
+        assert_eq!(pending[0].read().unwrap(), b"{}");
+        assert!(other.pending().unwrap().is_empty());
+        assert!(!temp
+            .path()
+            .join("urr-feed-tags-v1")
+            .join(&group)
+            .join("ops")
+            .exists());
+        inbox.receipt(&request, "{}").unwrap();
+        inbox.receipt(&request, "{}").unwrap();
+        assert!(inbox.receipt(&request, "[]").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlinked_requests_and_result_directories() {
+        let temp = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let group = "a".repeat(64);
+        let receiver = Uuid::new_v4().to_string();
+        let inbox = Inbox::open(temp.path(), &group, &receiver).unwrap();
+        fs::write(outside.path().join("private.json"), b"{}").unwrap();
+        let request = Uuid::new_v4().to_string();
+        std::os::unix::fs::symlink(
+            outside.path().join("private.json"),
+            inbox.inbox.join(format!("{request}.json")),
+        ).unwrap();
+        assert!(inbox.pending().unwrap()[0].read().is_err());
+        fs::remove_dir(&inbox.results).unwrap();
+        std::os::unix::fs::symlink(outside.path(), &inbox.results).unwrap();
+        assert!(inbox.receipt(&request, "{}").is_err());
+        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
+    }
+}

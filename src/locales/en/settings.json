@@ -198,6 +198,9 @@
     "copy_link": "Copy link"
   },
   "tag_sync": {
+    "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake.",
+    "inbox_enable": "Accept tag requests from agents",
+    "inbox_path": "Inbox location in the sync folder:",
     "heading": "Subscription tag sync",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. Tag names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",

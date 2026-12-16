@@ -16,7 +16,7 @@ fn unavailable() -> DomainError {
     DomainError::Persistence("Subscription tag sync folder unavailable or invalid".into())
 }
 
-fn directory(path: &Path, create: bool) -> DomainResult<()> {
+pub(crate) fn directory(path: &Path, create: bool) -> DomainResult<()> {
     if create {
         match fs::create_dir(path) {
             Ok(()) => {}
@@ -38,13 +38,13 @@ fn directory(path: &Path, create: bool) -> DomainResult<()> {
     Ok(())
 }
 
-fn operations(root: &Path, group: &str) -> DomainResult<PathBuf> {
+pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf> {
     if !root.is_absolute() || !is_digest(group) {
         return Err(unavailable());
     }
     directory(root, false)?;
     let mut path = root.to_path_buf();
-    for part in ["urr-feed-tags-v1", group, "ops"] {
+    for part in ["urr-feed-tags-v1", group] {
         path.push(part);
         directory(&path, true)?;
     }
@@ -92,6 +92,46 @@ fn publish(dir: &Path, op: &Operation) -> DomainResult<()> {
     result
 }
 
+fn operations(root: &Path, group: &str) -> DomainResult<PathBuf> {
+    let ops = group_directory(root, group)?.join("ops");
+    directory(&ops, true)?;
+    Ok(ops)
+}
+
+pub(crate) fn publish_outbox(
+    root: &Path,
+    group: &str,
+    device: &str,
+    outbox: &[Operation],
+) -> DomainResult<()> {
+    let ops = operations(root, group)?;
+    publish_operations(&ops, group, device, outbox)
+}
+
+fn publish_operations(
+    ops: &Path,
+    group: &str,
+    device: &str,
+    outbox: &[Operation],
+) -> DomainResult<()> {
+    if !is_uuid(device) {
+        return Err(unavailable());
+    }
+    if outbox.is_empty() {
+        return Ok(());
+    }
+    let own = ops.join(device);
+    directory(&own, true)?;
+    for op in outbox {
+        op.validate(group)?;
+        if op.device != device {
+            return Err(unavailable());
+        }
+        publish(&own, op)?;
+    }
+    Ok(())
+}
+
 #[derive(Default)]
 pub(crate) struct Scan {
     pub received: Vec<Operation>,
@@ -104,21 +144,8 @@ pub(crate) fn exchange(
     device: &str,
     outbox: &[Operation],
 ) -> DomainResult<Scan> {
-    if !is_uuid(device) {
-        return Err(unavailable());
-    }
     let ops = operations(root, group)?;
-    if !outbox.is_empty() {
-        let own = ops.join(device);
-        directory(&own, true)?;
-        for op in outbox {
-            op.validate(group)?;
-            if op.device != device {
-                return Err(unavailable());
-            }
-            publish(&own, op)?;
-        }
-    }
+    publish_operations(&ops, group, device, outbox)?;
     let mut result = Scan::default();
     let mut total = 0;
     let mut remaining = MAX_ENTRIES;

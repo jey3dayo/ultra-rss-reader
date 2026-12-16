@@ -1,5 +1,5 @@
 import "@testing-library/react/dont-cleanup-after-each";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, expect, it, vi } from "vitest";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
@@ -40,4 +40,47 @@ it("does not send paused edits by default and drops dependent links when a new t
   fireEvent.click(tag);
   fireEvent.click(submit);
   expect(change).toHaveBeenLastCalledWith({ action: "resume", reviewed, selected: ["3"] });
+});
+
+it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {
+  const change = vi.fn();
+  const props = { change, failed: false, pending: false, retry: vi.fn() };
+  const active = { configured: true, enabled: true, changes: [], report: { conflicts: [], unmatched: 0 } };
+  const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
+  const view = render(<FeedTagSyncView {...props} status={active} />);
+  const toggle = view.getByRole("switch");
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenCalledWith({ action: "enable_inbox" });
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder }} />);
+  expect(view.getByText(inbox_folder)).toBeDefined();
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
+  expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
+  expect(view.queryByText(inbox_folder)).toBeNull();
+});
+
+it.each([
+  ["ja", "エージェントのタグ依頼を受け付ける"],
+  ["en", "Accept tag requests from agents"],
+])("loads the translated inbox control in the %s story", async (language, name) => {
+  const { default: i18n } = await import("@/lib/i18n");
+  const { default: meta, AgentInboxEnabled } = await import("./feed-tag-sync-view.stories");
+  const previous = i18n.language;
+  await act(async () => {
+    await i18n.changeLanguage(language);
+    for (const load of meta.loaders) await load();
+  });
+  const view = render(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} />);
+  try {
+    expect(view.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
+  } finally {
+    view.unmount();
+    await act(async () => {
+      await i18n.changeLanguage(previous);
+    });
+  }
 });

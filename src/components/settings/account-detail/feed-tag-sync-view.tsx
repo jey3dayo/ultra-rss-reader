@@ -106,6 +106,22 @@ export function FeedTagSyncView({ status, failed, pending, change, retry }: Prop
           ))}
         </>
       )}
+      {status && (status.enabled || status.inbox_folder) && (
+        <div className="space-y-2">
+          <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
+          <LabeledSwitchRow
+            label={t("tag_sync.inbox_enable")}
+            checked={Boolean(status.inbox_folder)}
+            disabled={pending}
+            onChange={(on) => change({ action: on ? "enable_inbox" : "disable_inbox" })}
+          />
+          {status.enabled && status.inbox_folder && (
+            <p className="break-all text-sm">
+              {t("tag_sync.inbox_path")} <code>{status.inbox_folder}</code>
+            </p>
+          )}
+        </div>
+      )}
     </SettingsSection>
   );
 }

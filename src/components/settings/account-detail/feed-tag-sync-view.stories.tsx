@@ -51,3 +51,16 @@ export const Conflict: Story = {
     },
   },
 };
+
+export const AgentInboxEnabled: Story = {
+  args: {
+    status: {
+      configured: true,
+      enabled: true,
+      changes: [],
+      inbox_folder:
+        "urr-feed-tags-v1/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/agents/12345678-abcd-4000-8000-000000000002",
+      report: { conflicts: [], unmatched: 0 },
+    },
+  },
+};

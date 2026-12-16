@@ -1,3 +1,5 @@
+mod inbox;
+
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -8,7 +10,9 @@ use super::app_error::{lock_db, AppError};
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
-use crate::infra::feed_tag_sync_files::exchange;
+use crate::infra::db::sqlite_feed_tag::inbox as inbox_db;
+use crate::infra::feed_tag_inbox_files::relative_directory;
+use crate::infra::feed_tag_sync_files::{exchange, publish_outbox};
 
 static IO: Mutex<()> = Mutex::new(());
 
@@ -23,6 +27,7 @@ pub struct Status {
     configured: bool,
     enabled: bool,
     changes: Vec<daily::PausedChange>,
+    inbox_folder: Option<String>,
     report: daily::Report,
 }
 
@@ -39,6 +44,8 @@ pub struct Outcome {
 pub enum Setting {
     Choose,
     Pause,
+    EnableInbox,
+    DisableInbox,
     Resume {
         reviewed: Vec<String>,
         selected: Vec<String>,
@@ -55,10 +62,16 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     let conn = guard.reader();
     let channel = daily::channel(conn, account)?;
     let configured = channel.is_some();
-    let enabled = channel.is_some_and(|ch| ch.folder.is_some());
+    let enabled = channel.as_ref().is_some_and(|ch| ch.folder.is_some());
+    let inbox_folder = match channel {
+        Some(ch) => inbox_db::receiver(conn, account)?
+            .map(|receiver| relative_directory(&ch.group, &receiver)),
+        None => None,
+    };
     Ok(Status {
         configured,
         enabled,
+        inbox_folder,
         changes: if configured && !enabled {
             daily::paused_changes(conn, account)?
         } else {
@@ -85,6 +98,10 @@ pub(crate) fn configure(
     match setting {
         Setting::Choose => daily::join(&tx, account, path.as_deref().ok_or_else(failed)?)?,
         Setting::Pause => daily::pause(&tx, account)?,
+        Setting::EnableInbox | Setting::DisableInbox => {
+            let ch = daily::channel(&tx, account)?.ok_or_else(failed)?;
+            inbox_db::configure(&tx, &ch, matches!(setting, Setting::EnableInbox))?;
+        }
         Setting::Resume { reviewed, selected } => {
             daily::resume(&tx, account, &reviewed, &selected)?
         }
@@ -117,7 +134,7 @@ pub(crate) fn reconcile_subscriptions(
     Ok(())
 }
 
-fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<(usize, bool), AppError> {
+fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<(usize, bool, bool), AppError> {
     let (ch, pending) = {
         let guard = lock_db(db)?;
         let conn = guard.reader();
@@ -127,12 +144,35 @@ fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<(usize, bool), AppErr
     };
     let root = Path::new(ch.folder.as_ref().ok_or_else(failed)?);
     let scan = exchange(root, &ch.group, &ch.device, &pending)?;
-    let guard = lock_db(db)?;
-    let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-        .map_err(DomainError::from)?;
-    let report = daily::reconcile(&tx, &ch, &scan.received, &pending)?;
-    tx.commit().map_err(DomainError::from)?;
-    Ok((scan.rejected, report.changed))
+    let report = {
+        let guard = lock_db(db)?;
+        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+            .map_err(DomainError::from)?;
+        let report = daily::reconcile(&tx, &ch, &scan.received, &pending)?;
+        tx.commit().map_err(DomainError::from)?;
+        report
+    };
+    let (inbox_changed, inbox_failed) = inbox::run(db, &ch);
+    let export_failed = inbox_changed && publish_inbox_changes(db, &ch, root).is_err();
+    Ok((
+        scan.rejected,
+        report.changed || inbox_changed,
+        inbox_failed || export_failed,
+    ))
+}
+
+fn publish_inbox_changes(
+    db: &Mutex<DbManager>,
+    ch: &daily::Channel,
+    root: &Path,
+) -> Result<(), AppError> {
+    let pending = {
+        let guard = lock_db(db)?;
+        let conn = guard.reader();
+        daily::outbox(conn, ch)?
+    };
+    publish_outbox(root, &ch.group, &ch.device, &pending)?;
+    Ok(())
 }
 
 pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {
@@ -145,8 +185,7 @@ pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {
         .into_iter()
         .map(|account_id| {
             let result = run_one(db, &account_id);
-            let failed = result.is_err();
-            let (rejected, changed) = result.unwrap_or_default();
+            let (rejected, changed, failed) = result.unwrap_or((0, false, true));
             Outcome {
                 account_id,
                 failed,
