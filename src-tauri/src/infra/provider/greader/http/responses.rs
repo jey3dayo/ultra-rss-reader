@@ -6,29 +6,41 @@ impl GReaderProvider {
     pub(in crate::infra::provider::greader) fn ensure_success_response(
         response: reqwest::Response,
     ) -> DomainResult<reqwest::Response> {
+        Self::check_response_status(response).map_err(Into::into)
+    }
+
+    pub(in crate::infra::provider::greader) fn check_response_status(
+        response: reqwest::Response,
+    ) -> Result<reqwest::Response, GReaderResponseError> {
         let status = response.status();
         if matches!(status.as_u16(), 401 | 403) {
             log_greader_api_failure(
                 SafeGReaderFailureContext::from_response(&response),
                 SafeGReaderFailureReason::HttpAuth,
             );
-            return Err(DomainError::Auth(format!(
-                "HTTP {status}. Check FreshRSS API credentials and any access gateway settings."
-            )));
+            return Err(GReaderResponseError::HttpAuth(status));
         }
         if status.is_success() {
             return Ok(response);
         }
 
-        Err(DomainError::from_provider_http_response_status(
-            status,
-            response.headers(),
-        ))
+        Err(DomainError::from_provider_http_response_status(status, response.headers()).into())
     }
 
     pub(in crate::infra::provider::greader) async fn read_json_response<T>(
         response: reqwest::Response,
     ) -> DomainResult<T>
+    where
+        T: DeserializeOwned,
+    {
+        Self::read_json_response_with_kind(response)
+            .await
+            .map_err(Into::into)
+    }
+
+    pub(in crate::infra::provider::greader) async fn read_json_response_with_kind<T>(
+        response: reqwest::Response,
+    ) -> Result<T, GReaderResponseError>
     where
         T: DeserializeOwned,
     {
@@ -41,24 +53,32 @@ impl GReaderProvider {
                 .ends_with("/reader/api/0/stream/items/ids")
         {
             log_greader_api_failure(failure_context, SafeGReaderFailureReason::HtmlContentType);
-            return Err(access_html_error());
+            return Err(GReaderResponseError::AccessHtml);
         }
-        let body = Self::read_response_body(response).await?;
+        let body = Self::read_response_body_with_kind(response).await?;
         if is_html && !has_item_ids_response_shape(&body) {
             log_greader_api_failure(failure_context, SafeGReaderFailureReason::HtmlContentType);
-            return Err(access_html_error());
+            return Err(GReaderResponseError::AccessHtml);
         }
         serde_json::from_slice::<T>(&body).map_err(|_| {
             if is_html {
                 log_greader_api_failure(failure_context, SafeGReaderFailureReason::HtmlContentType);
-                access_html_error()
+                GReaderResponseError::AccessHtml
             } else {
-                DomainError::Parse("Invalid GReader JSON response".into())
+                DomainError::Parse("Invalid GReader JSON response".into()).into()
             }
         })
     }
 
     pub(super) async fn read_response_body(response: reqwest::Response) -> DomainResult<Vec<u8>> {
+        Self::read_response_body_with_kind(response)
+            .await
+            .map_err(Into::into)
+    }
+
+    async fn read_response_body_with_kind(
+        response: reqwest::Response,
+    ) -> Result<Vec<u8>, GReaderResponseError> {
         let failure_context = SafeGReaderFailureContext::from_response(&response);
         let body = http_defaults::response_bytes_with_decoded_cap(
             response,
@@ -81,7 +101,7 @@ impl GReaderProvider {
             .to_ascii_lowercase();
         if prefix.starts_with("<!doctype html") || prefix.starts_with("<html") {
             log_greader_api_failure(failure_context, SafeGReaderFailureReason::HtmlBody);
-            return Err(access_html_error());
+            return Err(GReaderResponseError::AccessHtml);
         }
         Ok(body)
     }

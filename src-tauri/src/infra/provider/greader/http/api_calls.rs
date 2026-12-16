@@ -109,24 +109,10 @@ impl GReaderProvider {
     }
 
     pub(crate) async fn verify_api_access(&self) -> DomainResult<()> {
-        self.get_folders()
+        self.get_folders_with_response_error()
             .await
             .map(|_| ())
-            .map_err(|error| match error {
-                DomainError::Auth(message) => {
-                    let context = if message.contains("HTTP 401") {
-                        "tag-list HTTP 401 Unauthorized"
-                    } else if message.contains("HTTP 403") {
-                        "tag-list HTTP 403 Forbidden"
-                    } else if message.contains("HTML page") {
-                        "tag-list returned an HTML page"
-                    } else {
-                        "tag-list access denied"
-                    };
-                    DomainError::Auth(context.into())
-                }
-                error => error,
-            })
+            .map_err(GReaderResponseError::into_api_probe_error)
     }
 
     pub(in crate::infra::provider::greader) async fn push_mutations_impl(
