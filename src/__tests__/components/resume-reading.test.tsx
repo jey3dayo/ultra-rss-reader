@@ -853,3 +853,40 @@ it("leaves the normal selected row visible when the detail query temporarily has
   expect(ids()).toEqual([article.id, next.id]);
   expect(useUiStore.getState().selectedArticleId).toBe(article.id);
 });
+
+it("retains all loaded unread pages when their rebuilt list has no matching read article", async () => {
+  const saved = { ...article, is_read: true };
+  const unread = Array.from({ length: 55 }, (_, index) => ({ ...article, id: `unread-${index}` }));
+  const synced = [{ ...article, id: "new-unread" }, ...unread];
+  const offsets: number[] = [];
+  const key = queryKeys.accountArticles.byAccount(feed.account_id, "unread");
+  setupTauriMocks((cmd, args) => {
+    if (cmd === "get_article") return saved;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_account_articles") {
+      if (!args.unreadOnly) return [saved];
+      const offset = Number(args.offset);
+      offsets.push(offset);
+      return synced.slice(offset, offset + 50);
+    }
+    return undefined;
+  });
+  const { wrapper, queryClient } = createQueryWrapper({
+    queryClientConfig: { defaultOptions: { queries: { staleTime: Infinity } } },
+  });
+  useUiStore.setState({ selection: { type: "all" } });
+  queryClient.setQueryData(key, { pages: [unread.slice(0, 50), unread.slice(50)], pageParams: [0, 50] });
+  await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("other"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await screen.findByText("Private paragraph");
+  expect(offsets).toEqual([0, 50]);
+  expect(queryClient.getQueryData(key)).toEqual({
+    pages: [synced.slice(0, 50), synced.slice(50)],
+    pageParams: [0, 50],
+  });
+  const { result } = renderHook(() => useArticleListSources(useUiStore()), { wrapper });
+  expect(result.current.articles?.map((row) => row.id)).toEqual([saved.id, ...synced.map((row) => row.id)]);
+});

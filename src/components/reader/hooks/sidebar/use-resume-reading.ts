@@ -86,6 +86,7 @@ async function stagePages(
   const cached = Array.isArray(original) ? createInfiniteArticleQueryData<ArticleDto>(original) : original;
   const matches = (row: ArticleDto) => target !== undefined && row.id === target.id && row.feed_id === target.feed_id;
   const loaded = cached?.pages ?? [];
+  const tail = target ? undefined : loaded.at(-1)?.at(-1)?.id;
   const record = client.getQueryCache().find({ queryKey, exact: true });
   let rebuild = Boolean(record?.state.isInvalidated);
   const known = target ? loaded.findIndex((page) => page.some(matches)) : 0;
@@ -121,8 +122,14 @@ async function stagePages(
       index = probe;
       continue;
     }
-    if (!target || pages.some((rows) => rows.some(matches))) return { queryKey, data: { pages, pageParams } };
-    if (page.length < pageSize) return null;
+    const end = page.length < pageSize;
+    const verified = target
+      ? pages.some((rows) => rows.some(matches))
+      : !rebuild ||
+        end ||
+        (pages.length >= loaded.length && (!tail || pages.some((rows) => rows.some((row) => row.id === tail))));
+    if (verified) return { queryKey, data: { pages, pageParams } };
+    if (end) return null;
     index++;
   }
   return rebuild ? "resume_refresh_limit" : "resume_list_limit";
