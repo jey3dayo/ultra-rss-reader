@@ -52,6 +52,7 @@ describe("first-run choices", () => {
     vi.spyOn(sources, "useArticleListSources").mockReturnValue({
       sourcePlan: resolveReaderSourcePlan({ type: "all" }, "all", selectedAccountId),
       feeds: [],
+      searchScopeMetadata: { folders: undefined, tags: undefined, feedTags: undefined, feedTagsUnavailable: false },
       articles,
       isLoadingArticles: articleState === "loading",
       isArticlesError: articleState === "error",
@@ -65,6 +66,7 @@ describe("first-run choices", () => {
       searchInputRef: { current: null },
       trimmedDebouncedQuery: term,
       searchResults: showSearch ? articles : undefined,
+      hasSettledEmptySearch: searchState === "ready" && articles.length === 0,
       isSearching: searchState === "loading",
       isSearchError: searchState === "error",
       searchError: null,

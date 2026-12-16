@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import type { TFunction } from "i18next";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   resolveArticleListSearchScope,
   useArticleListSearch,
@@ -8,10 +9,23 @@ import { useArticleListUiState } from "@/components/reader/hooks/article-list/us
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCancelReaderQueriesOnAccountSwitch } from "@/hooks/use-cancel-reader-queries-on-account-switch";
 import { resolveReaderAccounts } from "@/lib/account/account-selection";
+import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
+import { useUiStore } from "@/stores/ui-store";
+import { buildArticleListSearchScopeCopy } from "./use-article-list-search-scope-copy";
 
-export function useArticleListRuntime() {
+type SearchWorkspace = Pick<ReturnType<typeof useUiStore.getState>, "selectedAccountId" | "selection" | "viewMode">;
+
+function resolveSearchWorkspaceKey(
+  { selectedAccountId, selection, viewMode }: SearchWorkspace,
+  sourceKey = resolveReaderSourcePlan(selection, viewMode, selectedAccountId).sourceKey,
+): string {
+  return JSON.stringify([selectedAccountId, selection.type, sourceKey, viewMode]);
+}
+
+export function useArticleListRuntime(t: TFunction<"reader">) {
   const uiState = useArticleListUiState();
-  const { isFirstRun } = resolveReaderAccounts(useAccounts());
+  const accountsQuery = useAccounts();
+  const { isFirstRun } = resolveReaderAccounts(accountsQuery);
   useCancelReaderQueriesOnAccountSwitch(uiState.selectedAccountId);
   const sources = useArticleListSources({
     selection: uiState.selection,
@@ -44,21 +58,81 @@ export function useArticleListRuntime() {
       uiState.selectedArticleId,
     ],
   );
-  const search = useArticleListSearch({ selectedAccountId: uiState.selectedAccountId, scope: searchScope });
+  const selectedAccountId = uiState.selectedAccountId;
+  const contextKey = resolveSearchWorkspaceKey(uiState, sources.sourcePlan.sourceKey);
+  const [expandedContext, setExpandedContext] = useState<string | null>(null);
+  useEffect(() => {
+    if (expandedContext === null) return;
+    return useUiStore.subscribe((current, previous) => {
+      if (
+        (current.selectedAccountId !== previous.selectedAccountId ||
+          current.viewMode !== previous.viewMode ||
+          current.selection !== previous.selection) &&
+        resolveSearchWorkspaceKey(current) !== expandedContext
+      ) {
+        setExpandedContext(null);
+      }
+    });
+  }, [expandedContext]);
+  const broadened = searchScope != null && expandedContext === contextKey;
+  const actualScope = broadened ? undefined : searchScope;
+  const search = useArticleListSearch({ selectedAccountId, scope: actualScope });
+  const { handleCloseSearch: closeSearch, setSearchQuery } = search;
+  const restoreSearchScope = useCallback(() => setExpandedContext(null), []);
+  const handleCloseSearch = useCallback(() => {
+    restoreSearchScope();
+    closeSearch();
+  }, [closeSearch, restoreSearchScope]);
+  const changeSearchQuery = useCallback(
+    (value: string) => {
+      const clearExpandedSearch = broadened && value.trim().length === 0;
+      if (clearExpandedSearch) restoreSearchScope();
+      setSearchQuery(value, clearExpandedSearch);
+    },
+    [broadened, restoreSearchScope, setSearchQuery],
+  );
+  const broadenSearchScope = useCallback(() => {
+    if (resolveSearchWorkspaceKey(useUiStore.getState()) === contextKey) {
+      setExpandedContext(contextKey);
+    }
+  }, [contextKey]);
+
+  const account = accountsQuery.data?.find((item) => item.id === selectedAccountId);
+  const scopeCopy = search.showSearch
+    ? buildArticleListSearchScopeCopy({
+        selectedAccountId,
+        t,
+        metadata: sources.searchScopeMetadata,
+        accountName: account?.display_name ?? account?.name,
+        scope: actualScope,
+        feeds: sources.feeds,
+      })
+    : undefined;
 
   const taggedFeedIds = sources.taggedFeedIds;
   const searchResults = useMemo(
     () =>
-      taggedFeedIds
+      !broadened && taggedFeedIds
         ? search.searchResults?.filter((article) => taggedFeedIds.has(article.feed_id))
         : search.searchResults,
-    [taggedFeedIds, search.searchResults],
+    [broadened, taggedFeedIds, search.searchResults],
   );
   return {
     ...uiState,
     isFirstRun,
     source: sources,
     ...search,
+    handleCloseSearch,
+    setSearchQuery: changeSearchQuery,
     searchResults,
+    searchScopeControls: {
+      description: scopeCopy?.description ?? "",
+      broadened,
+      onBroaden:
+        !broadened && searchScope != null && scopeCopy?.verified && search.hasSettledEmptySearch
+          ? broadenSearchScope
+          : undefined,
+      onRestore: broadened ? restoreSearchScope : undefined,
+    },
   };
 }

@@ -43,6 +43,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     searchInputRef,
     trimmedDebouncedQuery,
     searchResults,
+    searchScopeControls,
     isSearching,
     isSearchError,
     searchError,
@@ -50,7 +51,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     handleToggleSearch,
     handleCloseSearch,
     setSearchQuery,
-  } = useArticleListRuntime();
+  } = useArticleListRuntime(t);
   const isActivePane = focusedPane === "list";
 
   const {
@@ -65,6 +66,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     selectedArticleId,
     retainedArticleIds,
     searchResults,
+    searchAllAccount: searchScopeControls.broadened,
     showSearch,
     trimmedDebouncedQuery,
     sortUnread,
@@ -96,14 +98,15 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       feedNameMap,
       selectedFeed,
       effectiveViewMode,
-      fetchNextPage,
-      hasNextPage,
-      isFetchingNextPage,
+      fetchNextPage: searchScopeControls.broadened ? undefined : fetchNextPage,
+      hasNextPage: !searchScopeControls.broadened && hasNextPage,
+      isFetchingNextPage: !searchScopeControls.broadened && isFetchingNextPage,
     },
     search: {
       showSearch,
       searchQuery,
       searchInputRef,
+      scopeControls: searchScopeControls,
       trimmedDebouncedQuery,
       isSearching,
       isSearchError,
@@ -129,7 +132,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       toggleSidebar,
       setWebPreviewSessionMode,
       setViewMode,
-      onManageSelectedFeed,
+      onManageSelectedFeed: searchScopeControls.broadened ? null : onManageSelectedFeed,
     },
     viewPrefs: {
       keyboardPrefs,
