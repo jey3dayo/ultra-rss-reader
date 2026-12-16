@@ -335,6 +335,11 @@ export function setupDevMocks(
         parseBrowserMockArgs("export_opml_to_file", rawIpcPayload);
         return null;
 
+      case "export_feed_tags":
+      case "preview_feed_tag_import":
+      case "import_feed_tags":
+        parseBrowserMockArgs(cmd, rawIpcPayload);
+        throw { type: "UserVisible", message: "Subscription tag files require the desktop app." };
       case "list_feed_tags":
         return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));
       case "create_feed_tag":

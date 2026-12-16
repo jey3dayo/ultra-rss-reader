@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import * as s from "@/schemas/validation";
 import { tagNameSchema } from "./commands/shared";
+import { NonnegativeIntegerSchema } from "./common";
 
 const withoutControls = (value: string) => !/\p{Cc}/u.test(value);
 
@@ -24,3 +25,18 @@ export const FeedTagDtoSchema = s.strictObject({
 export const FeedTagDtoListSchema = v.array(FeedTagDtoSchema);
 
 export type FeedTagDto = v.InferOutput<typeof FeedTagDtoSchema>;
+
+export const feedTagRevisionSchema = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/u));
+const count = NonnegativeIntegerSchema;
+const feedTagPreviewRow = s.strictObject({
+  name: feedTagNameSchema,
+  status: v.picklist(["add", "existing", "conflict"]),
+  links: s.strictObject({ add: count, existing: count, unmatched: count, conflict: count }),
+});
+
+export const FeedTagImportPreviewSchema = s.strictObject({
+  revision: feedTagRevisionSchema,
+  rows: v.array(feedTagPreviewRow),
+});
+export type FeedTagImportPreview = v.InferOutput<typeof FeedTagImportPreviewSchema>;
+export const FeedTagExportSummarySchema = v.nullable(s.strictObject({ tags: count, links: count, omitted: count }));

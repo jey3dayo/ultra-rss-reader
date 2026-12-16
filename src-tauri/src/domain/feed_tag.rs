@@ -1,4 +1,8 @@
+pub(crate) mod transfer;
+
 use serde::Serialize;
+
+use crate::domain::error::{DomainError, DomainResult};
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct FeedTag {
@@ -12,4 +16,12 @@ pub struct FeedTag {
 pub enum FeedTagChange {
     Add,
     Remove,
+}
+
+pub(crate) fn validate_name(name: &str) -> DomainResult<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.encode_utf16().count() > 50 || name.chars().any(char::is_control) {
+        return Err(DomainError::Validation("Invalid feed tag name".into()));
+    }
+    Ok(name)
 }
