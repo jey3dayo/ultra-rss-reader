@@ -327,36 +327,21 @@ test("a verified empty PR diff skips heavy checks without bypassing the gate", (
 
 test("an empty three-dot diff with multiple merge bases does not skip CI", (context) => {
   const dir = temporaryDirectory(context);
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: "pipe" }).trim();
   git("init", "-q");
   git("config", "user.name", "CI fixture");
   git("config", "user.email", "ci-fixture@example.invalid");
-  git("commit", "--allow-empty", "-qm", "root");
+  writeFileSync(join(dir, "README.md"), "same tree for either merge base\n");
+  git("add", "README.md");
+  git("commit", "-qm", "root");
   const root = git("rev-parse", "HEAD");
-  writeFileSync(join(dir, "a.txt"), "a\n");
-  git("add", "a.txt");
-  git("commit", "-qm", "a");
-  const a = git("rev-parse", "HEAD");
-  git("checkout", "--detach", "-q", root);
-  writeFileSync(join(dir, "b.txt"), "b\n");
-  git("add", "b.txt");
-  git("commit", "-qm", "b");
-  const b = git("rev-parse", "HEAD");
-
-  const bases = [a, b];
-  const merge = (tree: string, first: string, second: string) =>
-    git("commit-tree", `${tree}^{tree}`, "-p", first, "-p", second, "-m", "cross merge");
-  const base = merge(a, b, a);
-  const initialHead = merge(b, a, b);
-  assert.equal(git("merge-base", "--all", base, initialHead).split("\n").length, 2);
-  const selected = git("merge-base", base, initialHead);
-  const other = bases.find((candidate) => candidate !== selected);
-  assert.ok(other);
-  const checkedBase = merge(other, b, a);
-  const checkedHead = merge(selected, a, b);
-  assert.equal(git("diff", "--name-status", `${checkedBase}...${checkedHead}`, "--"), "");
-  const mergedTree = git("merge-tree", "--write-tree", checkedBase, checkedHead);
-  assert.match(git("diff", "--name-status", checkedBase, mergedTree, "--"), /^D\t[ab]\.txt$/);
+  const tree = git("rev-parse", "HEAD^{tree}");
+  const left = git("commit-tree", tree, "-p", root, "-m", "left");
+  const right = git("commit-tree", tree, "-p", root, "-m", "right");
+  const base = git("commit-tree", tree, "-p", left, "-p", right, "-m", "base");
+  const head = git("commit-tree", tree, "-p", right, "-p", left, "-m", "head");
+  assert.deepEqual(git("merge-base", "--all", base, head).split("\n").sort(), [left, right].sort());
+  assert.equal(git("diff", "--name-status", `${base}...${head}`, "--"), "");
 
   const output = join(dir, "github-output");
   execFileSync(process.execPath, [resolve("scripts/ci/change-plan.ts")], {
@@ -364,8 +349,8 @@ test("an empty three-dot diff with multiple merge bases does not skip CI", (cont
     env: {
       ...process.env,
       GITHUB_EVENT_NAME: "pull_request",
-      PR_BASE_SHA: checkedBase,
-      PR_HEAD_SHA: checkedHead,
+      PR_BASE_SHA: base,
+      PR_HEAD_SHA: head,
       GITHUB_OUTPUT: output,
     },
     stdio: "pipe",
