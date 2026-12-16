@@ -15,9 +15,11 @@ import { buildArticleListSearchScopeCopy } from "./use-article-list-search-scope
 
 type SearchWorkspace = Pick<ReturnType<typeof useUiStore.getState>, "selectedAccountId" | "selection" | "viewMode">;
 
-function resolveSearchWorkspaceKey({ selectedAccountId, selection, viewMode }: SearchWorkspace): string {
-  const { sourceKey } = resolveReaderSourcePlan(selection, viewMode, selectedAccountId);
-  return JSON.stringify([selectedAccountId, sourceKey, viewMode]);
+function resolveSearchWorkspaceKey(
+  { selectedAccountId, selection, viewMode }: SearchWorkspace,
+  sourceKey = resolveReaderSourcePlan(selection, viewMode, selectedAccountId).sourceKey,
+): string {
+  return JSON.stringify([selectedAccountId, selection.type, sourceKey, viewMode]);
 }
 
 export function useArticleListRuntime(t: TFunction<"reader">) {
@@ -57,7 +59,7 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
     ],
   );
   const selectedAccountId = uiState.selectedAccountId;
-  const contextKey = JSON.stringify([selectedAccountId, sources.sourcePlan.sourceKey, uiState.viewMode]);
+  const contextKey = resolveSearchWorkspaceKey(uiState, sources.sourcePlan.sourceKey);
   const [expandedContext, setExpandedContext] = useState<string | null>(null);
   useEffect(() => {
     if (expandedContext === null) return;

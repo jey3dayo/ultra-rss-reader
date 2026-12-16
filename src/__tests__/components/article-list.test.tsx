@@ -597,6 +597,49 @@ describe("ArticleList", () => {
     expect(searchRequests.some(({ accountId }) => accountId === "acc-2")).toBe(false);
   });
 
+  it.each(["unread", "starred"] as const)(
+    "exits expanded search when switching between all articles and the equivalent %s smart view",
+    async (mode) => {
+      useUiStore.setState({ selectedAccountId: "acc-1", selection: { type: "all" }, viewMode: mode });
+      const outsideScope = {
+        ...sampleArticles[0],
+        id: "outside-filter",
+        title: "Read unstarred match",
+        is_read: true,
+        is_starred: false,
+      };
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") return sampleAccounts;
+        if (cmd === "list_feeds") return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+        if (cmd === "search_articles") return args.scope ? [] : [outsideScope];
+        return undefined;
+      });
+
+      const user = userEvent.setup();
+      render(<ArticleList />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: "Search articles" }));
+      const input = screen.getByRole("textbox", { name: "Search articles" });
+      const broadenLabel = "Search all articles in this account";
+      const restoreLabel = "Return to the original search scope";
+      await user.type(input, "Nope");
+
+      for (const navigate of [
+        () => useUiStore.getState().selectSmartView(mode),
+        () => useUiStore.getState().selectAll(),
+      ]) {
+        await user.click(await screen.findByRole("button", { name: broadenLabel }));
+        expect(await screen.findByText(outsideScope.title)).toBeInTheDocument();
+
+        act(navigate);
+
+        expect(screen.queryByRole("button", { name: restoreLabel })).not.toBeInTheDocument();
+        expect(screen.queryByText(outsideScope.title)).not.toBeInTheDocument();
+        expect(input).toHaveValue("Nope");
+        expect(input).toHaveAccessibleDescription(new RegExp(mode, "i"));
+      }
+    },
+  );
+
   it("describes the actual folder and subscription tag used by a search", async () => {
     const selection = { type: "folder", folderId: "folder-tech", feedTagIds: ["work"] } satisfies ReturnType<
       typeof useUiStore.getState
