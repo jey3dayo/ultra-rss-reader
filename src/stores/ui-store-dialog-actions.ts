@@ -41,6 +41,7 @@ export function createUiStoreDialogActions(
       let data = incoming;
       let replacementMatched = true;
       let canReplace = true;
+      let clearMatchingOperation = false;
       let slot: ToastSlot = "toastMessage";
       set((state) => {
         const isRoutineToast = !data.persistent && data.severity !== "warning" && data.severity !== "error";
@@ -58,6 +59,11 @@ export function createUiStoreDialogActions(
           slot = "operationToast";
         }
         canReplace = !!replacement || slot === "operationToast" || !(recovering && isRoutineToast);
+        clearMatchingOperation =
+          !replacement &&
+          keepsRecoveryVisible &&
+          slot === "toastMessage" &&
+          state.operationToast?.variant === incoming.variant;
         const currentToast = state[slot];
         if (canReplace) data = mergeCoalescedToast(currentToast, incoming);
         const preservedToast =
@@ -66,7 +72,7 @@ export function createUiStoreDialogActions(
             : currentToast;
         return {
           [slot]: canReplace ? data : preservedToast,
-          ...(!replacement && keepsRecoveryVisible && slot === "toastMessage" ? { operationToast: null } : {}),
+          ...(clearMatchingOperation ? { operationToast: null } : {}),
           toastAnnouncements:
             replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
               ? state.toastAnnouncements
@@ -78,7 +84,7 @@ export function createUiStoreDialogActions(
       });
       if (!replacementMatched) return;
       toastRuntime.clearToastDismissTimer(slot);
-      if (!replacement && keepsRecoveryVisible && slot === "toastMessage") {
+      if (clearMatchingOperation) {
         toastRuntime.clearToastDismissTimer("operationToast");
       }
       if (canReplace) toastRuntime.scheduleToastDismiss(data, set, slot);

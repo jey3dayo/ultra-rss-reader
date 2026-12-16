@@ -2258,6 +2258,26 @@ describe("useUiStore", () => {
     }
   });
 
+  it.each(["feed", "export"])("preserves the %s follow-up and its lifetime after recovery closes", (first) => {
+    vi.useFakeTimers();
+    const store = useUiStore.getState();
+    const added: ToastData = { message: "Added", variant: "feed-added" };
+    const failed: ToastData = { message: "Reveal failed", variant: "opml-export", severity: "error", persistent: true };
+    const followUp = first === "feed" ? added : failed;
+    const incoming = first === "feed" ? failed : added;
+
+    store.showToast({ message: "Reconnect", variant: "sync-recovery", persistent: true });
+    store.showToast(followUp);
+    store.clearToast();
+    store.showToast(incoming);
+
+    expect(useUiStore.getState().operationToast).toBe(followUp);
+    expect(useUiStore.getState().toastMessage).toBe(incoming);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().operationToast).toBe(first === "feed" ? null : failed);
+    expect(useUiStore.getState().toastMessage).toBe(first === "feed" ? failed : null);
+  });
+
   describe("coalescing toasts", () => {
     const joinLabels = (items: ToastCoalesceItem[]) => items.map((item) => item.label).join("/");
 
