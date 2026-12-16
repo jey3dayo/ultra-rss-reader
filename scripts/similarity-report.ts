@@ -47,6 +47,7 @@ export type SimilarityPair = {
 
 export type SimilarityTypeSummary = {
   similarTypePairs: number;
+  mixedTypePairs: number;
   typeLiteralPairs: number;
   totalTypePairs: number;
   reportedTypePairDrift: number;
@@ -286,7 +287,7 @@ export function buildSimilaritySummary(output: string): string {
     `function pairs: ${pairs.length}`,
     `unparsed similarity blocks: ${diagnostics.skippedSimilarityBlocks}`,
     `scan baseline function pairs: ${similarityScanBaseline.functionPairs}`,
-    `type pairs: ${typeSummary.totalTypePairs} (types: ${typeSummary.similarTypePairs}, type literals: ${typeSummary.typeLiteralPairs})`,
+    `type pairs: ${typeSummary.totalTypePairs} (types: ${typeSummary.similarTypePairs}, mixed: ${typeSummary.mixedTypePairs}, type literals: ${typeSummary.typeLiteralPairs})`,
     `type pair report drift: ${typeSummary.reportedTypePairDrift}`,
     `scan baseline type pairs: ${similarityScanBaseline.similarTypePairs + similarityScanBaseline.typeLiteralPairs} (types: ${similarityScanBaseline.similarTypePairs}, type literals: ${similarityScanBaseline.typeLiteralPairs})`,
     `allowlisted false positives present: ${matchedFalsePositives.length}`,
@@ -373,20 +374,46 @@ export function evaluateSimilarityReportGate(output: string): SimilarityReportGa
 export function parseSimilarityTypeSummary(output: string): SimilarityTypeSummary {
   const namedTypePairTotal = readOptionalCount(output, /Total similar type pairs found: (\d+)/);
   const typeLiteralPairTotal = readOptionalCount(output, /Total similar type literal pairs found: (\d+)/);
-  const totalTypePairs = namedTypePairTotal + typeLiteralPairTotal;
-  const similarTypePairs = countTypePairMarkers(output, "(type)");
-  const typeLiteralPairs = countTypePairMarkers(output, "type-literal:");
+  const mixedTypePairTotal = readOptionalCount(output, /Total type literal pairs found: (\d+)/);
+  const totalTypePairs = namedTypePairTotal + mixedTypePairTotal + typeLiteralPairTotal;
+  let similarTypePairs = 0;
+  let mixedTypePairs = 0;
+  let typeLiteralPairs = 0;
+  const lines = output.split("\n");
+
+  for (let index = 0; index + 1 < lines.length; index += 1) {
+    const first = typePairMarker(lines[index]);
+    if (!first) {
+      continue;
+    }
+    const second = typePairMarker(lines[index + 1]);
+    if (first === "similar-type" && second === "similar-type") {
+      similarTypePairs += 1;
+    } else if (first === "type-literal" && second === "type-literal") {
+      typeLiteralPairs += 1;
+    } else if (
+      (first === "similar-type-literal" && second === "similar-type") ||
+      (first === "similar-type" && second === "similar-type-literal")
+    ) {
+      mixedTypePairs += 1;
+    } else {
+      continue;
+    }
+    index += 1;
+  }
 
   return {
     similarTypePairs,
+    mixedTypePairs,
     typeLiteralPairs,
     totalTypePairs,
-    reportedTypePairDrift: totalTypePairs - similarTypePairs - typeLiteralPairs,
+    reportedTypePairDrift: totalTypePairs - similarTypePairs - mixedTypePairs - typeLiteralPairs,
   };
 }
 
-function countTypePairMarkers(output: string, marker: string): number {
-  return Math.floor(output.split("\n").filter((line) => line.includes(marker)).length / 2);
+function typePairMarker(line: string): string | undefined {
+  const marker = line.match(/\s(similar-type-literal|similar-type|type-literal):\s/)?.[1];
+  return marker ?? (line.trimEnd().endsWith(" (type)") ? "similar-type" : undefined);
 }
 
 function readOptionalCount(output: string, pattern: RegExp): number {
