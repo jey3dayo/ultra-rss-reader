@@ -16,7 +16,6 @@ export const reactDoctorRecordAnchors: Readonly<Record<string, Readonly<Record<s
     "credentials-editor-secrets": "#### `no-secrets-in-client-code` `account-detail-credentials-editor-state.ts:38`",
     "external-store-convergence-effect": "### accepted-risk: 外部 store への収束型補正 effect（8 件）",
     "preference-repair-persist": "### accepted-risk: preference 修復 persist（2 件）",
-    "parent-state-write": "### accepted-risk: 親 state への本物の書き込み（1 件）",
     "derived-data-repair": "### accepted-risk: 派生データの整合修復（1 件）",
     "key-remedy-forbidden-reset": "### accepted-risk: `key` remedy が禁止されている reset（1 件）",
   },

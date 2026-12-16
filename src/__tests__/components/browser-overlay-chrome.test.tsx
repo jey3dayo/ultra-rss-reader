@@ -169,7 +169,7 @@ describe("BrowserOverlayChrome", () => {
     const closeButton = leadingChrome.getByRole("button", {
       name: "Close Web Preview",
     });
-    const backButton = leadingChrome.getByRole("button", { name: "Web back" });
+    const backButton = leadingChrome.getByRole("button", { name: "Previous page" });
     const forwardButton = leadingChrome.getByRole("button", {
       name: "Web forward",
     });
@@ -179,7 +179,7 @@ describe("BrowserOverlayChrome", () => {
 
     expect(getButtonLabels("browser-overlay-chrome")).toEqual([
       "Close Web Preview",
-      "Web back",
+      "Previous page",
       "Web forward",
       "Reload page",
     ]);
@@ -212,23 +212,37 @@ describe("BrowserOverlayChrome", () => {
     expect(controller.handleReload).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the web preview when the back control has no browser history", async () => {
-    const user = userEvent.setup();
-    const controller = createController();
+  it.each([false, true])(
+    "keeps history and article return separate without known history (loading: %s)",
+    async (loading) => {
+      const user = userEvent.setup();
+      const controller = loading ? createController({ browserState: null }) : createController();
 
-    renderWebPreview(controller);
+      render(
+        <BrowserOverlayChrome
+          controller={controller}
+          presentation={createSurfacePresentation()}
+          closeWebPreviewLabel="Close Web Preview"
+          returnToReaderLabel="Back to Reader"
+        />,
+      );
 
-    const backButton = within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", {
-      name: "Back to Reader",
-    });
-    expect(backButton).toBeEnabled();
-    expect(within(screen.getByTestId("browser-overlay-chrome")).queryByRole("button", { name: "Web back" })).toBeNull();
+      const chrome = within(screen.getByTestId("browser-overlay-chrome"));
+      const previousPage = chrome.getByRole("button", { name: "Previous page" });
+      const returnToReader = chrome.getByRole("button", { name: "Back to Reader" });
+      expect(previousPage).toBeDisabled();
+      expect(returnToReader.querySelector(".lucide-book-open")).not.toBeNull();
+      expect(chrome.queryByRole("button", { name: "Close Web Preview" })).not.toBeInTheDocument();
+      await user.click(previousPage);
+      expect(controller.handleGoBack).not.toHaveBeenCalled();
+      expect(controller.handleCloseOverlay).not.toHaveBeenCalled();
 
-    await user.click(backButton);
-
-    expect(controller.handleCloseOverlay).toHaveBeenCalledTimes(1);
-    expect(controller.handleGoBack).not.toHaveBeenCalled();
-  });
+      await user.tab();
+      expect(returnToReader).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(controller.handleCloseOverlay).toHaveBeenCalledOnce();
+    },
+  );
 
   it("keeps browser overlay toolbar controls in deterministic tab order with text labels", () => {
     const controller = createControllerWithBackHistory(true);
@@ -244,7 +258,7 @@ describe("BrowserOverlayChrome", () => {
 
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
       "Close Web Preview",
-      "Web back",
+      "Previous page",
       "Web forward",
       "Reload page",
       "Open in external browser",
@@ -409,7 +423,7 @@ describe("BrowserOverlayChrome", () => {
 
     renderWebPreview(createControllerWithBackHistory(true));
 
-    for (const label of ["Close Web Preview", "Web back", "Web forward", "Reload page"]) {
+    for (const label of ["Close Web Preview", "Previous page", "Web forward", "Reload page"]) {
       const button = screen.getByRole("button", { name: label });
 
       await user.hover(button);
@@ -424,7 +438,7 @@ describe("BrowserOverlayChrome", () => {
 
     renderWebPreview(controller);
 
-    const backButton = screen.getByRole("button", { name: "Web back" });
+    const backButton = screen.getByRole("button", { name: "Previous page" });
     const icon = backButton.querySelector("svg");
 
     expect(icon).not.toHaveClass("animate-spin");
@@ -469,7 +483,7 @@ describe("BrowserOverlayChrome", () => {
 
     renderWebPreview(controller);
 
-    const backButton = screen.getByRole("button", { name: "Web back" });
+    const backButton = screen.getByRole("button", { name: "Previous page" });
     const icon = backButton.querySelector("svg");
 
     fireEvent.click(backButton);
@@ -489,7 +503,7 @@ describe("BrowserOverlayChrome", () => {
 
     const { unmount } = renderWebPreview(controller);
 
-    fireEvent.click(screen.getByRole("button", { name: "Web back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
 
     expect(() => unmount()).not.toThrow();
     expect(clearTimeoutSpy).toHaveBeenCalled();

@@ -14,9 +14,14 @@ import type { UseArticleListDataParams, UseArticleListDataResult } from "./artic
 function buildArticleListScope({
   source: { sourcePlan, feeds, articles },
   searchResults,
+  searchAllAccount,
   showSearch,
   trimmedDebouncedQuery,
-}: Pick<UseArticleListDataParams, "source" | "searchResults" | "showSearch" | "trimmedDebouncedQuery">) {
+}: Pick<
+  UseArticleListDataParams,
+  "source" | "searchResults" | "searchAllAccount" | "showSearch" | "trimmedDebouncedQuery"
+>) {
+  const isAccountSearch = searchAllAccount && showSearch && trimmedDebouncedQuery.length > 0;
   const { feedId, folderId } = sourcePlan;
   const folderFeedIds =
     showSearch && trimmedDebouncedQuery.length === 0 && folderId
@@ -29,9 +34,9 @@ function buildArticleListScope({
   return {
     articles: scopedArticles,
     searchResults,
-    feedId,
-    viewMode: sourcePlan.effectiveViewMode,
-    sourceFilter: sourcePlan.query?.filter ?? null,
+    feedId: isAccountSearch ? null : feedId,
+    viewMode: isAccountSearch ? ("all" as const) : sourcePlan.effectiveViewMode,
+    sourceFilter: isAccountSearch ? ("all" as const) : (sourcePlan.query?.filter ?? null),
     preservesSourceOrder: sourcePlan.preservesRecentOrder,
     showSearch,
     searchQuery: trimmedDebouncedQuery,
@@ -44,17 +49,18 @@ export function buildArticleListData(
   timeZone?: string,
 ): UseArticleListDataResult {
   const {
-    source: { feeds },
+    source: { feeds, sourcePlan },
     retainedArticleIds,
     selectedArticleId,
     sortUnread,
     groupBy,
   } = params;
   const scope = buildArticleListScope(params);
-  const { feedId, viewMode: effectiveViewMode, sourceFilter } = scope;
+  const { feedId, effectiveViewMode } = sourcePlan;
+  const { sourceFilter } = scope;
   const effectiveRetainedArticleIds = resolveEffectiveRetainedArticleIds({
     sourceFilter,
-    effectiveViewMode,
+    effectiveViewMode: scope.viewMode,
     retainedArticleIds,
     selectedArticleId,
   });
@@ -89,6 +95,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
     selectedArticleId,
     retainedArticleIds,
     searchResults,
+    searchAllAccount,
     showSearch,
     trimmedDebouncedQuery,
     sortUnread,
@@ -116,11 +123,12 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
         buildArticleListScope({
           source: { sourcePlan: stableSourcePlan, feeds, articles: stableArticles },
           searchResults,
+          searchAllAccount,
           showSearch,
           trimmedDebouncedQuery,
         }),
       ),
-    [stableSourcePlan, feeds, stableArticles, searchResults, showSearch, trimmedDebouncedQuery],
+    [stableSourcePlan, feeds, stableArticles, searchResults, searchAllAccount, showSearch, trimmedDebouncedQuery],
   );
   const [visibleRetainedIds, setVisibleRetainedIds] = useState(() => new Set<string>());
   const nextVisibleRetainedIds = new Set<string>();
@@ -151,6 +159,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
           selectedArticleId: null,
           retainedArticleIds: retainedIdsForList,
           searchResults,
+          searchAllAccount,
           showSearch,
           trimmedDebouncedQuery,
           sortUnread,
@@ -165,6 +174,7 @@ export function useArticleListData(params: UseArticleListDataParams): UseArticle
       feeds,
       stableArticles,
       searchResults,
+      searchAllAccount,
       showSearch,
       trimmedDebouncedQuery,
       sortUnread,

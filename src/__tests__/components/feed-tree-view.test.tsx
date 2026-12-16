@@ -101,8 +101,14 @@ describe("FeedTreeView", () => {
     expect(onSelectFeed).toHaveBeenNthCalledWith(2, "feed-2");
     expect(onMarkFolderRead).toHaveBeenCalledWith(expect.objectContaining({ id: "folder-1", unreadCount: 4 }));
     expect(onMarkFeedRead).toHaveBeenCalledWith(expect.objectContaining({ id: "feed-1", unreadCount: 4 }));
-    expect(renderFeedContextMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "feed-1", folderId: "folder-1" }));
-    expect(renderFeedContextMenu).toHaveBeenCalledWith(expect.objectContaining({ id: "feed-2", folderId: null }));
+    expect(renderFeedContextMenu).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "feed-1", folderId: "folder-1" }),
+      expect.objectContaining({ current: screen.getByRole("button", { name: /Alpha/ }) }),
+    );
+    expect(renderFeedContextMenu).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "feed-2", folderId: null }),
+      expect.objectContaining({ current: screen.getByRole("button", { name: /Beta/ }) }),
+    );
   });
 
   it("keeps the right-clicked feed as the context menu target when feed data updates while open", () => {

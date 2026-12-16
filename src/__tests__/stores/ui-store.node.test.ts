@@ -257,6 +257,7 @@ describe("useUiStore", () => {
       Pick<
         UiStoreState,
         | "openSettings"
+        | "openSettingsSearchTarget"
         | "closeSettings"
         | "setSettingsCategory"
         | "openSettingsAccount"
@@ -2221,6 +2222,40 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().toastMessage).toBe(failure);
     useUiStore.getState().showToast({ message: "Retry failed", severity: "error" });
     expect(useUiStore.getState().toastMessage?.message).toBe("Retry failed");
+  });
+
+  it.each(["import", "feed"])("keeps both results during sync recovery when %s finishes first", (first) => {
+    vi.useFakeTimers();
+    const store = useUiStore.getState();
+    const retry = { label: "Retry", onClick: vi.fn() };
+    const added: ToastData = {
+      message: "Added",
+      variant: "feed-added",
+      actions: [
+        { label: "Open", onClick: vi.fn() },
+        { label: "Add another", onClick: vi.fn() },
+      ],
+    };
+    store.showToast({ message: "Reconnect", variant: "sync-recovery", persistent: true, actions: [retry] });
+    const completeImport = () => store.showToast("Imported", { keepVisibleDuringSyncRecovery: true });
+    if (first === "import") completeImport();
+    store.showToast(added);
+    if (first === "feed") completeImport();
+
+    const { toastMessage, feedAddedToast } = useUiStore.getState();
+    expect(toastMessage).toMatchObject({ message: "Reconnect", completionMessage: "Imported", actions: [retry] });
+    expect(feedAddedToast).toEqual(added);
+
+    if (first === "feed") {
+      store.clearToast();
+      expect(useUiStore.getState().feedAddedToast).toEqual(added);
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+      expect(useUiStore.getState().feedAddedToast).toBeNull();
+    } else {
+      store.clearFeedAddedToast();
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+      expect(useUiStore.getState().toastMessage).toBe(toastMessage);
+    }
   });
 
   describe("coalescing toasts", () => {

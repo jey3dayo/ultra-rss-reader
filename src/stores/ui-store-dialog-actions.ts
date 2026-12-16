@@ -34,7 +34,7 @@ export function createUiStoreDialogActions(
   return {
     openAddFeedDialog: () => set({ isAddFeedDialogOpen: true }),
     closeAddFeedDialog: () => set({ isAddFeedDialogOpen: false }),
-    showToast: (message) => {
+    showToast: (message, options) => {
       const incoming: ToastData = typeof message === "string" ? { message } : message;
       let data = incoming;
       let canReplace = true;
@@ -44,9 +44,14 @@ export function createUiStoreDialogActions(
         const recovering = state.toastMessage?.variant === "sync-recovery";
         if (incoming.variant === "feed-added" && recovering) slot = "feedAddedToast";
         canReplace = slot === "feedAddedToast" || !(recovering && isRoutineToast);
-        if (canReplace) data = mergeCoalescedToast(state[slot], incoming);
+        const currentToast = state[slot];
+        if (canReplace) data = mergeCoalescedToast(currentToast, incoming);
+        const preservedToast =
+          currentToast && options?.keepVisibleDuringSyncRecovery
+            ? { ...currentToast, completionMessage: incoming.message }
+            : currentToast;
         return {
-          [slot]: canReplace ? data : state[slot],
+          [slot]: canReplace ? data : preservedToast,
           ...(incoming.variant === "feed-added" && slot === "toastMessage" ? { feedAddedToast: null } : {}),
           toastAnnouncements:
             state.toastAnnouncements.at(-1)?.message === incoming.message

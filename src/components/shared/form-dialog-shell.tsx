@@ -19,6 +19,7 @@ type FormDialogShellProps = {
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
+  alternateContent?: ReactNode;
   cancelLabel: string;
   submitLabel: string;
   submittingLabel?: string;
@@ -44,6 +45,7 @@ export function FormDialogShell({
   title,
   description,
   children,
+  alternateContent,
   cancelLabel,
   submitLabel,
   submittingLabel,
@@ -82,29 +84,33 @@ export function FormDialogShell({
           contentClassName,
         )}
       >
-        <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4">
-          <DialogTitle className="text-[1.35rem] font-semibold tracking-tight">{title}</DialogTitle>
-          {description ? (
-            <DialogDescription className="max-w-[46ch] text-[0.82rem] leading-5 text-foreground-soft">
-              {description}
-            </DialogDescription>
-          ) : null}
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4", bodyClassName)}>{children}</div>
-          <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border/70 bg-surface-1/72 px-6 py-3">
-            <FormActionButtons
-              cancelLabel={cancelLabel}
-              submitLabel={submitLabel}
-              submittingLabel={submittingLabel}
-              loading={loading}
-              submitDisabled={submitBlocked}
-              cancelDisabled={cancelDisabled}
-              onCancel={() => onOpenChange(false)}
-              submitType="submit"
-            />
-          </DialogFooter>
-        </form>
+        {alternateContent ?? (
+          <>
+            <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-4">
+              <DialogTitle className="text-[1.35rem] font-semibold tracking-tight">{title}</DialogTitle>
+              {description ? (
+                <DialogDescription className="max-w-[46ch] text-[0.82rem] leading-5 text-foreground-soft">
+                  {description}
+                </DialogDescription>
+              ) : null}
+            </DialogHeader>
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4", bodyClassName)}>{children}</div>
+              <DialogFooter className="mx-0 mb-0 shrink-0 border-t border-border/70 bg-surface-1/72 px-6 py-3">
+                <FormActionButtons
+                  cancelLabel={cancelLabel}
+                  submitLabel={submitLabel}
+                  submittingLabel={submittingLabel}
+                  loading={loading}
+                  submitDisabled={submitBlocked}
+                  cancelDisabled={cancelDisabled}
+                  onCancel={() => onOpenChange(false)}
+                  submitType="submit"
+                />
+              </DialogFooter>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

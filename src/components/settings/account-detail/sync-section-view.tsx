@@ -35,6 +35,7 @@ type AccountSwitchControl = {
 type AccountSyncSectionViewProps = {
   heading: string;
   note?: string;
+  setupProgressNote?: string;
   saveNote?: string;
   syncInterval: AccountSelectControl;
   syncOnStartup: AccountSwitchControl;
@@ -62,11 +63,26 @@ type AccountSelectRowProps = {
 };
 
 export function AccountSyncSectionView(props: AccountSyncSectionViewProps) {
-  const { heading, note, saveNote, syncInterval, syncOnStartup, syncOnWake, keepReadItems, statusRows, errorMessage } =
-    props;
+  const {
+    heading,
+    note,
+    setupProgressNote,
+    saveNote,
+    syncInterval,
+    syncOnStartup,
+    syncOnWake,
+    keepReadItems,
+    statusRows,
+    errorMessage,
+  } = props;
 
   return (
     <SettingsSection heading={heading} note={note} surface="flat" className="mb-6 sm:mb-7">
+      {setupProgressNote && (
+        <p role="status" className="text-sm text-foreground-soft">
+          {setupProgressNote}
+        </p>
+      )}
       {saveNote && <p className="text-sm text-foreground-soft">{saveNote}</p>}
       <AccountSelectRow control={syncInterval} />
       <LabeledSwitchRow

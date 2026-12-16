@@ -32,6 +32,12 @@ describe("BulkUnsubscribeDialog", () => {
     renderDialog([makeTarget("a"), makeTarget("b", true), makeTarget("c")]);
 
     const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveAccessibleDescription(
+      /articles, stars, and subscription tag assignments saved on this device/,
+    );
+    expect(dialog).toHaveAccessibleDescription(
+      /subscriptions that exist on the connected FreshRSS server will also be removed/,
+    );
     const keptHeading = within(dialog).getByRole("heading", { name: "Feeds excluded from review (1)" });
     const keptSection = keptHeading.closest("section");
     if (keptSection === null) {

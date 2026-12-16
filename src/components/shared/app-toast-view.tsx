@@ -153,7 +153,7 @@ export function AppToastView({
   railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
-  const { message, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
+  const { message, completionMessage, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
   const toastPosition = resolveToastPosition({ position, placement, railBounds });
   const { showInBrowserRail } = toastPosition;
@@ -197,11 +197,12 @@ export function AppToastView({
       )}
     >
       {showInBrowserRail ? (
-        <AppToastRailContent {...contentProps} />
+        <AppToastRailContent {...contentProps} message={formatRailMessage(message, completionMessage)} />
       ) : (
         <AppToastStackedContent
           {...contentProps}
           coalesced={coalesce !== undefined}
+          completionMessage={completionMessage}
           sentences={segmentToastMessage(message, i18n.language)}
         />
       )}
@@ -222,8 +223,13 @@ function AppToastStackedContent({
   onClose,
   testId,
   coalesced,
+  completionMessage,
   sentences,
-}: Parameters<typeof AppToastRailContent>[0] & { coalesced: boolean; sentences: ToastMessageSentence[] | null }) {
+}: Parameters<typeof AppToastRailContent>[0] & {
+  coalesced: boolean;
+  completionMessage?: string;
+  sentences: ToastMessageSentence[] | null;
+}) {
   const quietActions = isDecision ? [] : actions;
   return (
     <>
@@ -244,6 +250,7 @@ function AppToastStackedContent({
             )}
           >
             {renderToastMessage(message, sentences)}
+            <ToastCompletionMessage message={completionMessage} />
           </span>
           {showClose && (
             <Button
@@ -317,6 +324,14 @@ function AppToastStackedContent({
       )}
     </>
   );
+}
+
+function formatRailMessage(message: string, completionMessage?: string) {
+  return completionMessage ? `${message} ${completionMessage}` : message;
+}
+
+function ToastCompletionMessage({ message }: { message?: string }) {
+  return message ? <span className="mt-1 block text-foreground-soft">{message}</span> : null;
 }
 
 function ToastLinkAction({ action }: { action: ToastAction }) {

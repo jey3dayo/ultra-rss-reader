@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ArticleDto, FeedDto, FolderDto, TagDto } from "@/api/tauri-commands";
 import type { RuntimeDevScenario } from "@/dev/scenario-runtime";
 import type { AppAction } from "@/lib/app-actions";
+import type { SettingsSearchActionId } from "@/lib/settings/settings-search-catalog";
 
 type CommandPaletteItemKind = "action" | "feed" | "folder" | "tag" | "article" | "scenario";
 
@@ -10,7 +11,7 @@ type CommandPalettePseudoAction =
   "open-shortcuts-help" | "show-smart-unread" | "show-smart-starred" | "show-smart-recent" | "show-smart-all";
 
 export type CommandPaletteActionItem = {
-  id: AppAction | CommandPalettePseudoAction;
+  id: AppAction | CommandPalettePseudoAction | SettingsSearchActionId;
   label: string;
   shortcut?: string;
   icon: LucideIcon;

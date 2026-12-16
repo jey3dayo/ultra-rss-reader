@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
-import { sampleAccounts, type sampleTags } from "@tests/helpers/fixtures";
+import { sampleAccounts } from "@tests/helpers/fixtures";
 import { holdToConfirmRealTime } from "@tests/helpers/hold-to-confirm";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -744,6 +744,127 @@ describe("SettingsModal", () => {
     expect(screen.queryByRole("heading", { name: "Settings" })).not.toBeInTheDocument();
   });
 
+  it.each(["url", "opml"] as const)(
+    "continues to the initial %s choice after retrying the same Local account",
+    async (destination) => {
+      const user = userEvent.setup();
+      const account = { ...sampleAccounts[0], id: "acc-new", kind: "Local", name: "First Local" };
+      let accounts: (typeof account)[] = [];
+      const addAccount = vi.fn();
+      const syncAccount = vi.fn();
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") return accounts;
+        if (cmd === "add_account") {
+          addAccount();
+          accounts = [account];
+          return account;
+        }
+        if (cmd === "trigger_sync_account") {
+          syncAccount(args);
+          if (syncAccount.mock.calls.length === 1) throw { type: "Retryable", message: "fixture sync failure" };
+          return { synced: true, total: 1, succeeded: 1, failed: [], warnings: [] };
+        }
+        return undefined;
+      });
+      useUiStore.getState().openSettingsAddAccount("Local", destination);
+      render(<SettingsModal />, { wrapper: createWrapper() });
+
+      expect(addAccount).not.toHaveBeenCalled();
+      await user.click(await screen.findByRole("button", { name: "Add" }));
+      const retry = await screen.findByRole("button", { name: "Retry setup" });
+      expect(useUiStore.getState().isAddFeedDialogOpen).toBe(false);
+      expect(useUiStore.getState().subscriptionsWorkspace).toBeNull();
+      await user.click(retry);
+
+      expect(addAccount).toHaveBeenCalledOnce();
+      expect(syncAccount.mock.calls).toEqual([
+        [{ accountId: account.id, credentialAccess: "interactive" }],
+        [{ accountId: account.id, credentialAccess: "interactive" }],
+      ]);
+      await waitFor(() => expect(useUiStore.getState().accountSetupSession).toBeNull());
+      if (destination === "url") {
+        expect(useUiStore.getState()).toMatchObject({
+          settingsOpen: false,
+          subscriptionsWorkspace: { accountId: account.id },
+          isAddFeedDialogOpen: true,
+        });
+      } else {
+        expect(useUiStore.getState()).toMatchObject({
+          settingsOpen: true,
+          settingsAccountId: account.id,
+          isAddFeedDialogOpen: false,
+          subscriptionsWorkspace: null,
+        });
+        await waitFor(() => expect(screen.getByRole("button", { name: "Import OPML" })).toHaveFocus());
+      }
+      expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
+    },
+  );
+
+  it.each(["Cancel", "Back to service selection"])(
+    "clears the Local first-run choice when using %s without creating anything",
+    async (name) => {
+      const user = userEvent.setup();
+      const addAccount = vi.fn();
+      setupTauriMocks((cmd) => {
+        if (cmd === "list_accounts") return [];
+        if (cmd === "add_account") addAccount();
+        return undefined;
+      });
+      useUiStore.getState().openSettingsAddAccount("Local", "opml");
+      render(<SettingsModal />, { wrapper: createWrapper() });
+
+      await user.click(await screen.findByRole("button", { name }));
+      expect(addAccount).not.toHaveBeenCalled();
+      expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
+      expect(useUiStore.getState().isAddFeedDialogOpen).toBe(false);
+    },
+  );
+
+  it("does not continue first-run navigation after the reader switches accounts during setup", async () => {
+    const user = userEvent.setup();
+    const local = { ...sampleAccounts[0], id: "acc-new", kind: "Local" };
+    const pendingSync = createDeferred<{
+      synced: boolean;
+      total: number;
+      succeeded: number;
+      failed: [];
+      warnings: [];
+    }>();
+    let accounts: (typeof local)[] = [];
+    const syncStarted = vi.fn();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") return accounts;
+      if (cmd === "add_account") {
+        accounts = [local];
+        return local;
+      }
+      if (cmd === "trigger_sync_account") {
+        syncStarted();
+        return pendingSync.promise;
+      }
+      return undefined;
+    });
+    useUiStore.getState().openSettingsAddAccount("Local", "url");
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: "Add" }));
+    await waitFor(() => expect(syncStarted).toHaveBeenCalledOnce());
+    await act(async () => {
+      useUiStore.getState().selectAccount("acc-other");
+      pendingSync.resolve({ synced: true, total: 1, succeeded: 1, failed: [], warnings: [] });
+    });
+
+    expect(useUiStore.getState()).toMatchObject({
+      selectedAccountId: "acc-other",
+      settingsOpen: true,
+      isAddFeedDialogOpen: false,
+      subscriptionsWorkspace: null,
+      settingsFirstRunIntent: null,
+      accountSetupSession: null,
+    });
+  });
+
   it("locks settings navigation while add-account credential verification is pending", async () => {
     const user = userEvent.setup();
     let resolveAddAccount: ((value: unknown) => void) | undefined;
@@ -832,7 +953,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Tags" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Legacy article tags" })).toBeInTheDocument();
   });
 
   it("renders the shortcuts category with an svg icon", async () => {
@@ -903,50 +1024,18 @@ describe("SettingsModal", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
-  it("switches to tags settings and creates a tag from the add row", async () => {
+  it("guides users to subscription tags when no legacy article tags exist", async () => {
     const user = userEvent.setup();
-    let mockTags: typeof sampleTags = [];
-
-    setupTauriMocks((cmd, args) => {
-      if (cmd === "list_tags") {
-        return mockTags;
-      }
-      if (cmd === "create_tag") {
-        const nextTag = {
-          id: "tag-created",
-          name: "Later",
-          color: typeof args.color === "string" ? args.color : null,
-        };
-        mockTags = [nextTag];
-        return nextTag;
-      }
-      return undefined;
-    });
-
+    setupTauriMocks((cmd) => (cmd === "list_tags" ? [] : undefined));
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
 
-    expect(await screen.findByText("No tags yet.")).toBeInTheDocument();
-    expect(screen.getAllByText("Color")).toHaveLength(1);
-    const nameInput = screen.getByRole("textbox", { name: "Tag name" });
-    const createButton = screen.getByRole("button", { name: "Create" });
-
-    expect(nameInput).toBeInTheDocument();
-    expect(createButton).toBeDisabled();
-
-    await user.type(nameInput, "Later");
-    await user.click(screen.getByRole("radio", { name: "Color #6f8eb8" }));
-
-    expect(createButton).toBeEnabled();
-
-    await user.click(createButton);
-
-    expect(await screen.findByText("Later")).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-row-tag-created")).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-color-dot-tag-created")).toBeInTheDocument();
-    expect(screen.queryByTestId("tags-settings-swatch-tag-created")).toBeNull();
-    expect(nameInput).toHaveValue("");
+    expect(await screen.findByText("No legacy article tags.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Use stars for articles. Add subscription tags from Manage subscriptions."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
 
   it("renames and deletes saved tags while preserving color state", async () => {
@@ -954,7 +1043,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
 
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     expect(screen.getByText("Later")).toBeInTheDocument();
