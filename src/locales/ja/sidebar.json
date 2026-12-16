@@ -80,6 +80,13 @@
   "folder_reset_order_confirm": "フォルダ順序をアルファベット順に戻しますか？",
   "folder_reorder_reset": "フォルダ順序をアルファベット順に戻しました",
   "folder_reorder_failed": "フォルダ順序の保存に失敗しました: {{message}}",
+  "folder_reorder_up": "ひとつ上へ",
+  "folder_reorder_down": "ひとつ下へ",
+  "folder_reorder_manual_confirm_up": "「{{name}}」をひとつ上へ移動し、このアカウントの並び順を手動順に切り替えます。",
+  "folder_reorder_manual_confirm_down": "「{{name}}」をひとつ下へ移動し、このアカウントの並び順を手動順に切り替えます。",
+  "folder_reorder_manual_confirm_action": "手動順に切り替えて移動",
+  "folder_reorder_changed": "並び順が変わったため、フォルダを移動しませんでした。",
+  "folder_reorder_moved": "「{{name}}」を表示中の{{total}}件のうち{{position}}番目へ移動しました",
   "move_to_no_folder": "フォルダなしへ移動",
   "drop_to_remove_from_folder": "ここにドロップしてフォルダから外す",
   "sync_warning_detail": {
