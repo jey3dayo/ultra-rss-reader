@@ -18,7 +18,7 @@ function getSidebarNavigationTargets() {
 }
 
 function focusSidebarNavigationTarget(target: HTMLButtonElement) {
-  target.click();
+  if (target.dataset.sidebarActivation !== "manual") target.click();
   useUiStore.getState().openSidebar();
   requestAnimationFrame(() => {
     const nextTarget = target.isConnected

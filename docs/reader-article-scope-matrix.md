@@ -74,6 +74,10 @@ owner: project-maintainers
 - フィード、フォルダ、タグでは、絞り込み前に account articles の先頭 50 件へ切り詰めない。
 - フォルダは `sourceKind: folder` として扱う。`accountArticles` に混ぜて後段で folder filter しない。
 
+## 読みかけに戻る
+
+未読一覧で読んでいた記事がすでに既読の場合、「読みかけに戻る」で選択した記事だけを一覧の先頭に一時表示する。元の並び位置は復元しない。未読の検索結果やページの取得位置は変えず、別の記事や範囲を選んだら一時表示を解除する。未読のまま復元した記事をその後に既読にした場合は通常の既読保持ルールに従い、同じ未読範囲で次の記事を選んでも一覧に残す。
+
 ## Search と Navigable List
 
 - 記事一覧 pane（`useArticleListController` 系）は `showSearch` が true のとき、`ReaderQuery` による母集合ではなく検索結果（`searchResults` + `trimmedDebouncedQuery`）を優先して navigable list を組み立てる。検索状態（`showSearch` / debounce / フォーカス管理）は一覧 pane にローカルな UI state であり、グローバルには共有しない。

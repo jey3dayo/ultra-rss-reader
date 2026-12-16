@@ -140,7 +140,7 @@ export function useReadingPosition(
     const onTouchMove = () => start();
     const onScroll = () => {
       if (
-        (dragging === null && performance.now() >= intentUntil) ||
+        (dragging === null ? performance.now() >= intentUntil : !pointerMoved) ||
         (direction !== 0 && Math.sign(viewport.scrollTop - previousTop) !== direction) ||
         viewport.scrollTop === previousTop
       )
@@ -161,8 +161,13 @@ export function useReadingPosition(
         startKeyboardScroll(event.key === "Home" || event.key === "PageUp" ? -1 : 1);
       else stop();
     };
+    const area = viewport.closest<HTMLElement>('[data-slot="scroll-area"]') ?? viewport;
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target !== viewport || event.offsetX < viewport.clientWidth || event.button !== 0) return;
+      if (event.button !== 0 || event.pointerType === "touch") return;
+      const target = event.target;
+      const scrollbar =
+        target instanceof Element && target.closest('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]');
+      if (target !== viewport && (!scrollbar || scrollbar.closest('[data-slot="scroll-area"]') !== area)) return;
       dragging = event.pointerId;
       pointerY = event.clientY;
       pointerMoved = false;
@@ -175,6 +180,7 @@ export function useReadingPosition(
     };
     const endDrag = (event: PointerEvent) => {
       if (dragging !== event.pointerId) return;
+      if (event.type === "pointerup") onPointerMove(event);
       onScroll();
       cancelDrag();
     };
@@ -189,7 +195,7 @@ export function useReadingPosition(
     };
     viewport.addEventListener(READER_SCROLL_INTENT, onIntent);
     viewport.addEventListener("touchmove", onTouchMove, { passive: true });
-    viewport.addEventListener("pointerdown", onPointerDown);
+    area.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onPointerMove, true);
     window.addEventListener("pointerup", endDrag, true);
     window.addEventListener("pointercancel", endDrag, true);
@@ -208,7 +214,7 @@ export function useReadingPosition(
       viewport.removeEventListener(READER_SCROLL_INTENT, onIntent);
       viewport.removeEventListener("touchmove", onTouchMove);
       unsubscribe();
-      viewport.removeEventListener("pointerdown", onPointerDown);
+      area.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", endDrag, true);
       window.removeEventListener("pointercancel", endDrag, true);

@@ -1,5 +1,5 @@
 import { Result } from "@praha/byethrow";
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -18,7 +18,7 @@ import {
   getNextArticlePageParam,
   recentArticlesQueryOptions,
 } from "@/hooks/use-articles";
-import { tagArticlesQueryOptions } from "@/hooks/use-tags";
+import { tagArticlesQueryOptions, tagQueryKeys } from "@/hooks/use-tags";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { type ReaderFilter, type ReaderSourcePlan, resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 import { hasReadingAnchor } from "@/lib/reader/reading-anchor";
@@ -70,12 +70,13 @@ function targetQuery(plan: ReaderSourcePlan, accountId: string, mode: ReaderFilt
 const maxPageReads = 4;
 const resumeTimeoutMs = 5000;
 type ArticleListQuery = NonNullable<ReturnType<typeof targetQuery>>;
+type PageBudget = { remaining: number };
 
 async function stagePages(
   client: QueryClient,
   query: ArticleListQuery,
   signal: AbortSignal,
-  remaining: number,
+  budget: PageBudget,
   target?: ArticleDto,
 ) {
   const { queryKey, pageSize } = query;
@@ -83,31 +84,48 @@ async function stagePages(
     queryKey,
   );
   const cached = Array.isArray(original) ? createInfiniteArticleQueryData<ArticleDto>(original) : original;
-  const pages = cached?.pages.slice() ?? [];
-  const pageParams = cached?.pageParams.slice() ?? [];
   const matches = (row: ArticleDto) => target !== undefined && row.id === target.id && row.feed_id === target.feed_id;
-  const known = target ? pages.findIndex((page) => page.some(matches)) : 0;
-  let index = known < 0 ? Math.max(0, pages.length - 1) : known;
-  for (let count = 0; count < remaining && !signal.aborted; count++) {
-    const previous = pages[index];
-    const offset = previous
+  const loaded = cached?.pages ?? [];
+  const tail = loaded.at(-1)?.at(-1)?.id;
+  const record = client.getQueryCache().find({ queryKey, exact: true });
+  let rebuild = !record?.isActive() || record.isStale() || record.state.isInvalidated;
+  const known = target ? loaded.findIndex((page) => page.some(matches)) : 0;
+  const probe = known < 0 ? Math.max(0, loaded.length - 1) : known;
+  const pages = rebuild ? [] : loaded.slice();
+  const pageParams = rebuild ? [] : (cached?.pageParams.slice() ?? []);
+  let index = rebuild ? 0 : probe;
+  while (budget.remaining > 0 && !signal.aborted) {
+    const offset = pages[index]
       ? pageParams[index]
       : index === 0
         ? 0
         : getNextArticlePageParam(pages[index - 1], pages, pageSize);
     if (offset === undefined) return null;
+    budget.remaining--;
     const page = await query.readPage(offset);
     if (signal.aborted) return null;
-    if (previous && (previous.length !== page.length || previous.some((row, i) => row.id !== page[i].id)))
-      return "resume_failed";
-    if (!previous && pages.length) {
+    const old = pages[index];
+    if (old && (old.length !== page.length || old.some((row, i) => row.id !== page[i].id))) {
+      rebuild = true;
+      pages.length = 0;
+      pageParams.length = 0;
+      index = 0;
+      if (offset !== 0) continue;
+    }
+    if (!pages[index] && pages.length) {
       const existing = new Set(pages.flatMap((rows) => rows.map((row) => row.id)));
       if (page.some((row) => existing.has(row.id))) return "resume_failed";
     }
     pages[index] = page;
     pageParams[index] = offset;
-    if (!target || page.some(matches)) return { queryKey, data: { pages, pageParams }, original };
-    if (page.length < pageSize) return null;
+    const end = page.length < pageSize;
+    const ready =
+      !rebuild ||
+      end ||
+      (pages.length >= loaded.length && (!tail || pages.some((rows) => rows.some((row) => row.id === tail))));
+    if (ready && (!target || pages.some((rows) => rows.some(matches))))
+      return { queryKey, data: { pages, pageParams } };
+    if (end) return null;
     index++;
   }
   return "resume_list_limit";
@@ -119,23 +137,24 @@ async function prepareReadingList(
   plan: ReaderSourcePlan,
   signal: AbortSignal,
   client: QueryClient,
+  budget: PageBudget,
 ) {
   if (!plan.query) return null;
   const { accountId } = position;
   const query = targetQuery(plan, accountId, plan.query.filter);
   if (!query) return null;
   const readInPlace = article.is_read && position.retained && plan.query.filter === "unread";
-  if (!readInPlace) return stagePages(client, query, signal, maxPageReads, article);
+  if (!readInPlace) return stagePages(client, query, signal, budget, article);
   if (plan.preservesRecentOrder) return null;
   const lookup = targetQuery(plan, accountId, "all");
   if (!lookup) return null;
-  const visible = await stagePages(client, query, signal, 1);
+  const visible = await stagePages(client, query, signal, budget);
   if (!visible || typeof visible === "string" || signal.aborted) return visible;
-  const verified = await stagePages(client, lookup, signal, maxPageReads - 1, article);
+  const verified = await stagePages(client, lookup, signal, budget, article);
   return verified && typeof verified !== "string" ? visible : verified;
 }
 
-async function checkPosition(position: ReadingPosition, signal: AbortSignal, client: QueryClient) {
+async function checkPosition(position: ReadingPosition, signal: AbortSignal, client: QueryClient, budget: PageBudget) {
   const { accountId, articleId, selection, viewMode } = position;
   const plan = resolveReaderSourcePlan(selection, viewMode, accountId);
   if (!plan.query || !isScopeVisible(position)) return "resume_scope_unavailable";
@@ -184,10 +203,74 @@ async function checkPosition(position: ReadingPosition, signal: AbortSignal, cli
   }
   if (signal.aborted || !hasReadingAnchor(article.content_sanitized, feed.title, position.anchor))
     return "resume_content_changed";
-  const list = await prepareReadingList(position, article, plan, signal, client);
+  const list = await prepareReadingList(position, article, plan, signal, client, budget);
   if (typeof list === "string") return list;
   if (!list) return "resume_scope_unavailable";
   return { article, feeds, feedTags, list, folderId: plan.folderId ?? (plan.feedId ? feed.folder_id : null) };
+}
+
+function resumeKeys(position: ReadingPosition): QueryKey[] {
+  const { accountId, articleId, selection, viewMode } = position;
+  const plan = resolveReaderSourcePlan(selection, viewMode, accountId);
+  const keys: QueryKey[] = [queryKeys.articles.byId(articleId), queryKeys.feeds.byAccount(accountId)];
+  if (plan.folderId) keys.push([...queryKeys.folders.root, accountId]);
+  if (plan.feedTagScope) keys.push(queryKeys.feedTags.byAccount(accountId));
+  if (plan.tagId) keys.push(tagQueryKeys.articleTags.byArticle(articleId));
+  const modes = new Set([plan.query?.filter]);
+  if (position.retained && plan.query?.filter === "unread") modes.add("all");
+  for (const mode of modes) {
+    const query = mode && targetQuery(plan, accountId, mode);
+    if (query) keys.push(query.queryKey);
+  }
+  return keys;
+}
+
+function waitForIdle(client: QueryClient, busy: () => boolean, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const release = () => {
+      untrackQueries();
+      untrackSync();
+      signal.removeEventListener("abort", release);
+      resolve();
+    };
+    const check = () => {
+      if (!busy()) release();
+    };
+    const untrackQueries = client.getQueryCache().subscribe(check);
+    const untrackSync = useUiStore.subscribe(check);
+    signal.addEventListener("abort", release, { once: true });
+    if (signal.aborted) release();
+    else check();
+  });
+}
+
+async function checkStablePosition(position: ReadingPosition, signal: AbortSignal, client: QueryClient) {
+  const keys = resumeKeys(position);
+  const busy = () => {
+    const sync = useUiStore.getState().syncProgress;
+    return (
+      (sync.active && (sync.activeAccountIds.size === 0 || sync.activeAccountIds.has(position.accountId))) ||
+      keys.some((key) => client.getQueryState(key)?.fetchStatus === "fetching")
+    );
+  };
+  const budget = { remaining: maxPageReads };
+  for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
+    if (busy()) await waitForIdle(client, busy, signal);
+    if (signal.aborted) return null;
+    const snapshot = keys.map((key) => client.getQueryState(key));
+    const lastSync = useUiStore.getState().syncProgress.lastSettledSessionId;
+    const checked = await checkPosition(position, signal, client, budget).catch(() => "resume_failed" as const);
+    if (signal.aborted) return null;
+    const changed = keys.some((key, index) => {
+      const latest = client.getQueryState(key);
+      return (
+        snapshot[index]?.data !== latest?.data ||
+        Boolean(snapshot[index]?.isInvalidated) !== Boolean(latest?.isInvalidated)
+      );
+    });
+    if (!busy() && !changed && lastSync === useUiStore.getState().syncProgress.lastSettledSessionId) return checked;
+  }
+  return "resume_failed";
 }
 
 function hasPosition() {
@@ -214,7 +297,7 @@ export function useResumeReading() {
     )
       return;
     if (position.accountId !== before.selectedAccountId) {
-      before.showToast(t("resume_other_account"));
+      before.showToast({ message: t("resume_other_account"), severity: "warning" });
       return;
     }
     const controller = new AbortController();
@@ -240,11 +323,6 @@ export function useResumeReading() {
       )
         cancel();
     });
-    const watched = [
-      queryKeys.articles.byId(position.articleId),
-      queryKeys.feeds.byAccount(position.accountId),
-      queryKeys.feedTags.byAccount(position.accountId),
-    ].map((key) => ({ key, state: client.getQueryState(key) }));
     const timeout = window.setTimeout(() => {
       cancel();
       if (generation === readingPositionGeneration())
@@ -266,7 +344,7 @@ export function useResumeReading() {
       );
     });
     try {
-      const checked = await Promise.race([checkPosition(position, signal, client), cancelled]);
+      const checked = await Promise.race([checkStablePosition(position, signal, client), cancelled]);
       if (!checked || signal.aborted || generation !== readingPositionGeneration()) return;
       if (
         typeof checked === "string" ||
@@ -277,14 +355,6 @@ export function useResumeReading() {
           message: t(typeof checked === "string" ? checked : "resume_scope_unavailable"),
           severity: "warning",
         });
-        return;
-      }
-      if (
-        client.isFetching({ queryKey: checked.list.queryKey, exact: true }) ||
-        client.getQueryData(checked.list.queryKey) !== checked.list.original ||
-        watched.some(({ key, state }) => client.getQueryState(key) !== state || state?.fetchStatus === "fetching")
-      ) {
-        before.showToast({ message: t("resume_failed"), severity: "warning" });
         return;
       }
       cancel();

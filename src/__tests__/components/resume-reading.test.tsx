@@ -156,11 +156,13 @@ it("saves only a deliberate move in an automatically selected preview, including
   fireEvent(window, new Event("pagehide"));
   expect(readReadingPosition()).toBeNull();
   const now = vi.spyOn(performance, "now").mockReturnValue(100);
-  fireEvent.pointerDown(reader, { button: 0, clientX: 10, pointerId: 1 });
+  Object.defineProperty(reader, "clientWidth", { value: 400 });
+  fireEvent.pointerDown(reader, { button: 0, clientX: 395, clientY: 10, pointerId: 1 });
   now.mockReturnValue(1200);
+  fireEvent.pointerMove(window, { pointerId: 1, clientY: 125 });
   reader.scrollTop = 225;
   fireEvent.scroll(reader);
-  fireEvent.pointerUp(window, { pointerId: 1 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientY: 125 });
   fireEvent(window, new Event("pagehide"));
   expect(readReadingPosition()?.anchor).toMatchObject({ block: 1, fraction: 0.125 });
   expect(useUiStore.getState().articleEngagement).toBe("preview");
@@ -205,8 +207,7 @@ it("ignores a malformed save and programmatic movement but commits a keyboard sc
   expect(screen.queryByRole("button", { name: "Resume reading" })).toBeNull();
   scrollArticleContentByViewport(1, "keyboard");
   fireEvent.scroll(reader);
-  const button = await screen.findByRole("button", { name: "Resume reading" });
-  expect(button.hasAttribute("data-sidebar-navigation-target")).toBe(false);
+  await screen.findByRole("button", { name: "Resume reading" });
   expect(readReadingPosition()?.anchor).toMatchObject({ block: 1, fraction: 0.5 });
 });
 
@@ -257,14 +258,11 @@ it("keeps an older resumed article visible after selecting its row again without
   expect(result.current.articles?.filter((row) => row.id === article.id)).toHaveLength(1);
 });
 
-it.each(["missing", "removed tag", "changed content", "unstarred", "muted", "list unavailable"])(
+it.each(["removed tag", "unstarred", "muted", "list unavailable"])(
   "keeps the current selection if unavailable: %s",
   async (scenario) => {
     setupTauriMocks((cmd) => {
-      if (cmd === "get_article") {
-        if (scenario === "missing") throw { type: "UserVisible", message: "Unavailable" };
-        return scenario === "changed content" ? { ...article, content_sanitized: "<p>Updated</p>" } : article;
-      }
+      if (cmd === "get_article") return article;
       if (cmd === "list_feeds") return [feed];
       if (cmd === "list_feed_tags") return scenario === "removed tag" ? [] : [tag];
       if (cmd === "list_feed_tagged_articles") {
@@ -305,7 +303,10 @@ it("never switches accounts and discards an in-flight response after the user na
   fireEvent.click(button);
   expect(calls.some(({ cmd }) => cmd === "get_article")).toBe(false);
   expect(useUiStore.getState().selectedAccountId).toBe("second");
-  expect(useUiStore.getState().toastMessage?.message).toContain("another account");
+  expect(useUiStore.getState().toastMessage).toMatchObject({
+    message: expect.stringContaining("another account"),
+    severity: "warning",
+  });
   act(() => useUiStore.getState().selectAccount(feed.account_id));
   fireEvent.click(button);
   await waitFor(() => expect(calls.some(({ cmd }) => cmd === "get_article")).toBe(true));
@@ -366,6 +367,8 @@ it("refreshes the star on a retained resumed row from live detail and drops it o
   const { result } = renderHook(() => useArticleListSources(useUiStore()), { wrapper });
   const visible = () => result.current.articles?.filter((row) => row.id === article.id);
   await waitFor(() => expect(visible()).toMatchObject([{ is_starred: true }]));
+  act(() => useUiStore.getState().selectArticle(article.id));
+  expect(visible()).toMatchObject([{ is_starred: true }]);
   act(() => {
     queryClient.setQueryData(queryKeys.articles.byId(article.id), { ...saved, is_starred: false });
   });
@@ -449,12 +452,16 @@ it("leaves the current view usable when the request times out and never continue
   vi.useFakeTimers();
   try {
     const button = screen.getByRole("button", { name: "Resume reading" });
+    const status = document.querySelector('[aria-live="polite"]');
+    expect(status).toBeEmptyDOMElement();
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveTextContent("Checking article…");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5100);
     });
     expect(button).toHaveAttribute("aria-busy", "false");
+    expect(status).toBeEmptyDOMElement();
     expect(useUiStore.getState().toastMessage?.severity).toBe("warning");
     await act(async () => deferred.resolve(article));
     expect(useUiStore.getState().selection).toMatchObject({ feedId: "current" });
@@ -526,4 +533,163 @@ it("keeps a resumed unread article marked read in place when selecting the next 
   act(() => useUiStore.getState().selectArticle(next.id));
   expect(useUiStore.getState().retainedArticleIds.has(article.id)).toBe(true);
   expect(visible()).toMatchObject([{ is_read: true }]);
+});
+
+it.each([
+  ["deleted", "The article is unavailable."],
+  ["revised", "The article changed and the saved paragraph could not be found."],
+])("explains a %s article and keeps the current selection and list usable", async (scenario, message) => {
+  setupTauriMocks((cmd) => {
+    if (cmd === "get_article") {
+      if (scenario === "deleted") throw { type: "UserVisible", message: "Unavailable" };
+      return { ...article, content_sanitized: "<p>Unrelated</p>" };
+    }
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_feed_tags") return [tag];
+    return undefined;
+  });
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const position = scrollAndSave();
+  act(() => {
+    useUiStore.getState().selectFeed("current");
+    useUiStore.getState().selectArticle("current-article");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await waitFor(() => expect(useUiStore.getState().toastMessage?.message).toContain(message));
+  expect(useUiStore.getState()).toMatchObject({
+    selection: { type: "feed", feedId: "current" },
+    selectedArticleId: "current-article",
+    readingResume: null,
+  });
+  act(() => useUiStore.getState().selectArticle("next"));
+  expect(useUiStore.getState().selectedArticleId).toBe("next");
+  expect(readReadingPosition()).toEqual(position);
+});
+
+it("rebuilds invalidated pages from zero when sync pushes the saved row onto the next page", async () => {
+  const old = Array.from({ length: 40 }, (_, i) => (i === 39 ? article : { ...article, id: `recent-${i}` }));
+  const synced = [{ ...article, id: "just-in" }, ...old];
+  const offsets: number[] = [];
+  const key = queryKeys.recentArticles.byAccount(feed.account_id, "all");
+  setupTauriMocks((cmd, args) => {
+    if (cmd === "get_article") return article;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_recent_articles") {
+      const offset = Number(args.offset);
+      offsets.push(offset);
+      return synced.slice(offset, offset + 20);
+    }
+    return undefined;
+  });
+  const { wrapper, queryClient } = createQueryWrapper();
+  useUiStore.setState({ selection: { type: "smart", kind: "recent" }, viewMode: "all" });
+  queryClient.setQueryData(key, { pages: [old.slice(0, 20), old.slice(20)], pageParams: [0, 20] });
+  await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("other"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Resume reading" })).toHaveAttribute("aria-busy", "false"),
+  );
+  expect(offsets).toEqual([0, 20, 40]);
+  expect(queryClient.getQueryData(key)).toEqual({
+    pageParams: [0, 20, 40],
+    pages: [synced.slice(0, 20), synced.slice(20, 40), synced.slice(40)],
+  });
+  expect(viewport().scrollTop).toBe(225);
+});
+
+it("waits for an in-flight refresh and retries exactly once if data changes during verification", async () => {
+  const feeds = createDeferred<typeof sampleFeeds>();
+  const lookup = createDeferred<ArticleDto>();
+  const { wrapper, queryClient } = createQueryWrapper();
+  const key = queryKeys.feeds.byAccount(feed.account_id);
+  const inflight = queryClient.fetchQuery({ queryKey: key, queryFn: () => feeds.promise });
+  let reads = 0;
+  setupTauriMocks((cmd) => {
+    if (cmd === "get_article") return ++reads === 1 ? lookup.promise : article;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_feed_tags") return [tag];
+    if (cmd === "list_feed_tagged_articles") return [article];
+    return undefined;
+  });
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("other"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  expect(reads).toBe(0);
+  await act(async () => {
+    feeds.resolve(sampleFeeds);
+    await inflight;
+  });
+  await waitFor(() => expect(reads).toBe(1));
+  await act(async () => {
+    queryClient.setQueryData(key, [{ ...feed, title: "Updated" }]);
+    lookup.resolve(article);
+  });
+  await waitFor(() => expect(reads).toBe(2));
+  await screen.findByText("Private paragraph");
+  expect(viewport().scrollTop).toBe(225);
+});
+
+it("cancels the sync wait on another user input without starting a deferred restore", async () => {
+  const { wrapper } = createQueryWrapper();
+  const { handler, calls } = createTauriMockCallRecorder(() => undefined);
+  setupTauriMocks(handler);
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => {
+    useUiStore.getState().selectFeed("current");
+    useUiStore.setState((state) => ({
+      syncProgress: { ...state.syncProgress, active: true, activeAccountIds: new Set([feed.account_id]) },
+    }));
+  });
+  const button = screen.getByRole("button", { name: "Resume reading" });
+  fireEvent.click(button);
+  fireEvent.input(document.body);
+  await act(async () => {
+    useUiStore.getState().clearSyncProgress();
+  });
+  expect(calls.some(({ cmd }) => cmd === "get_article")).toBe(false);
+  expect(button).toHaveAttribute("aria-busy", "false");
+  expect(useUiStore.getState().selection).toMatchObject({ feedId: "current" });
+});
+
+it("does not mistake a viewport click followed by programmatic scrolling for a drag", () => {
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const reader = viewport();
+  fireEvent.pointerDown(reader, { button: 0, clientX: 25, clientY: 1, pointerId: 3 });
+  reader.scrollTop = 125;
+  fireEvent.scroll(reader);
+  fireEvent.pointerUp(window, { pointerId: 3, clientY: 1 });
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+});
+
+it("does not replace a deep invalidated cache with an incomplete refresh when its tail moves", async () => {
+  const rows = Array.from({ length: 80 }, (_, i) => (i === 0 ? article : { ...article, id: `loaded-${i}` }));
+  const synced = [{ ...article, id: "newer" }, ...rows];
+  const key = queryKeys.recentArticles.byAccount(feed.account_id, "all");
+  const pageParams = [0, 20, 40, 60];
+  const previous = { pages: pageParams.map((offset) => rows.slice(offset, offset + 20)), pageParams };
+  setupTauriMocks((cmd, args) => {
+    if (cmd === "get_article") return article;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_recent_articles") return synced.slice(Number(args.offset), Number(args.offset) + 20);
+    return undefined;
+  });
+  const { wrapper, queryClient } = createQueryWrapper();
+  useUiStore.setState({ selection: { type: "smart", kind: "recent" }, viewMode: "all" });
+  queryClient.setQueryData(key, previous);
+  await queryClient.invalidateQueries({ queryKey: key, refetchType: "none" });
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("current"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await waitFor(() => expect(useUiStore.getState().toastMessage?.message).toContain("farther down"));
+  expect(queryClient.getQueryData(key)).toBe(previous);
+  expect(useUiStore.getState().selection).toMatchObject({ feedId: "current" });
 });
