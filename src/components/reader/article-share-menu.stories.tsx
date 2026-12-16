@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { MouseEvent } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { TooltipProvider } from "@/design-system";
 import enReader from "@/locales/en/reader.json";
 import jaReader from "@/locales/ja/reader.json";
@@ -70,7 +70,8 @@ export const WithReadingList: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: args.labels.share }));
     const page = within(canvasElement.ownerDocument.body);
-    await expect(await page.findByRole("menuitem", { name: args.labels.addToReadingList })).toBeVisible();
+    const item = await page.findByRole("menuitem", { name: args.labels.addToReadingList });
+    await waitFor(() => expect(item).toBeVisible());
   },
 };
 
