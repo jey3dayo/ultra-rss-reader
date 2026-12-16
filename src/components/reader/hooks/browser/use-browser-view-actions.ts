@@ -17,6 +17,8 @@ import { useUiStore } from "@/stores/ui-store";
 import { openUrlInExternalBrowser } from "../../article-browser-actions";
 import type { BrowserViewController } from "../../browser-view.types";
 import { setBrowserStateWithRef } from "../../browser-webview-state";
+import { useCaptureBrowserSession } from "./use-browser-url-effect";
+import type { SyncBrowserWebview } from "./use-browser-webview-sync";
 
 type BrowserWebviewCommand = typeof goBackBrowserWebview;
 
@@ -27,7 +29,7 @@ type UseBrowserViewActionsParams = {
   resetBrowserWebviewSyncState: () => void;
   clearSurfaceIssue: () => void;
   showToast: (message: string | ToastData) => void;
-  syncBrowserWebview: (requestedUrl: string, mode: "create" | "resize") => Promise<void>;
+  syncBrowserWebview: SyncBrowserWebview;
   initialBrowserState: (url: string) => BrowserWebviewState;
   fallbackInFlightRef: MutableRefObject<boolean>;
 };
@@ -49,6 +51,7 @@ export function useBrowserViewActions({
   fallbackInFlightRef,
 }: UseBrowserViewActionsParams): UseBrowserViewActionsResult {
   const browserWebviewCommandGenerationRef = useRef(0);
+  const captureBrowserSession = useCaptureBrowserSession();
   const keepWebPreviewFocus = usePreferencesStore(
     (state) => resolvePreferenceValue(state.prefs, "web_preview_keep_focus") === "true",
   );
@@ -64,7 +67,7 @@ export function useBrowserViewActions({
 
   const recoverMissingEmbeddedBrowserWebview = useCallback(async () => {
     const requestedUrl = browserStateRef.current?.url ?? browserUrl;
-    if (!requestedUrl) {
+    if (!requestedUrl || !browserUrl || useUiStore.getState().browserUrl !== browserUrl) {
       return false;
     }
 
@@ -73,7 +76,7 @@ export function useBrowserViewActions({
     clearSurfaceIssue();
     const nextState = initialBrowserState(requestedUrl);
     setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
-    await syncBrowserWebview(requestedUrl, "create");
+    await syncBrowserWebview(requestedUrl, "create", browserUrl);
     return true;
   }, [
     browserStateRef,
@@ -88,10 +91,11 @@ export function useBrowserViewActions({
 
   const runBrowserWebviewCommand = useCallback(
     async (command: BrowserWebviewCommand, errorLabel: string) => {
+      const isSessionCurrent = captureBrowserSession();
       const commandGeneration = browserWebviewCommandGenerationRef.current + 1;
       browserWebviewCommandGenerationRef.current = commandGeneration;
       const result = await command();
-      if (browserWebviewCommandGenerationRef.current !== commandGeneration) {
+      if (browserWebviewCommandGenerationRef.current !== commandGeneration || !isSessionCurrent()) {
         return;
       }
 
@@ -99,7 +103,7 @@ export function useBrowserViewActions({
         applyBrowserState(Result.unwrap(result));
         if (keepWebPreviewFocus) {
           const focusResult = await focusBrowserWebview();
-          if (browserWebviewCommandGenerationRef.current !== commandGeneration) {
+          if (browserWebviewCommandGenerationRef.current !== commandGeneration || !isSessionCurrent()) {
             return;
           }
           if (Result.isFailure(focusResult)) {
@@ -118,7 +122,7 @@ export function useBrowserViewActions({
       console.error(errorLabel, error);
       showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error" });
     },
-    [applyBrowserState, keepWebPreviewFocus, recoverMissingEmbeddedBrowserWebview, showToast],
+    [applyBrowserState, captureBrowserSession, keepWebPreviewFocus, recoverMissingEmbeddedBrowserWebview, showToast],
   );
 
   const handleGoBack = useCallback(async () => {
@@ -134,12 +138,13 @@ export function useBrowserViewActions({
   }, [browserStateRef, runBrowserWebviewCommand]);
 
   const handleRetry = useCallback(() => {
-    if (!browserUrl) {
+    if (!browserUrl || useUiStore.getState().browserUrl !== browserUrl) {
       return;
     }
 
     browserWebviewCommandGenerationRef.current += 1;
     const retryGeneration = browserWebviewCommandGenerationRef.current;
+    const isSessionCurrent = captureBrowserSession();
     const requestedUrl = browserUrl;
     fallbackInFlightRef.current = false;
     resetBrowserWebviewSyncState();
@@ -147,10 +152,7 @@ export function useBrowserViewActions({
     const nextState = initialBrowserState(requestedUrl);
     setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
     void syncBrowserWebview(requestedUrl, "create").catch((error: unknown) => {
-      if (
-        browserWebviewCommandGenerationRef.current !== retryGeneration ||
-        useUiStore.getState().browserUrl !== requestedUrl
-      ) {
+      if (browserWebviewCommandGenerationRef.current !== retryGeneration || !isSessionCurrent()) {
         return;
       }
 
@@ -163,6 +165,7 @@ export function useBrowserViewActions({
   }, [
     browserStateRef,
     browserUrl,
+    captureBrowserSession,
     clearSurfaceIssue,
     fallbackInFlightRef,
     initialBrowserState,

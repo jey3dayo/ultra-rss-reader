@@ -238,7 +238,18 @@ describe("useBrowserWebviewSync", () => {
     expect(showSurfaceFailure).not.toHaveBeenCalled();
   });
 
-  it("does not show a late create failure from the previously requested page", async () => {
+  it("does not start a recreation in another active session", async () => {
+    const { element } = createHostElement();
+    const { result } = renderBrowserWebviewSync(element);
+
+    await act(async () => {
+      await result.current.syncBrowserWebview("https://example.org/navigated", "create", "https://example.org/old");
+    });
+
+    expect(createOrUpdateBrowserWebviewMock).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("discards a late create failure after leaving its session (reopened: %s)", async (reopen) => {
     const earlierCreate = createDeferred<ReturnType<typeof Result.fail<AppError>>>();
     const showSurfaceFailure = vi.fn();
     createOrUpdateBrowserWebviewMock.mockReturnValueOnce(earlierCreate.promise);
@@ -251,7 +262,9 @@ describe("useBrowserWebviewSync", () => {
 
     await act(async () => {
       useUiStore.getState().openBrowser("https://example.com/next");
-      result.current.resetBrowserWebviewSyncState();
+      if (reopen) {
+        useUiStore.getState().openBrowser(browserUrl);
+      }
       earlierCreate.resolve(Result.fail({ type: "UserVisible", message: "Failed to load the previous page" }));
       await earlierCreate.promise;
     });
@@ -343,6 +356,84 @@ describe("useBrowserWebviewSync", () => {
 
     expect(showSurfaceFailure).toHaveBeenCalledWith(error);
     expect(consoleError).toHaveBeenCalledWith("Failed to sync embedded browser bounds:", error);
+  });
+
+  it.each([false, true])(
+    "drops stale resize failures and releases their lock when the original URL returns (before completion: %s)",
+    async (returnBeforeCompletion) => {
+      const oldResize = createDeferred<ReturnType<typeof Result.fail<AppError>>>();
+      const showSurfaceFailure = vi.fn();
+      setBrowserWebviewBoundsMock.mockReturnValueOnce(oldResize.promise);
+      const { element } = createHostElement();
+      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+
+      await act(async () => {
+        await result.current.syncBrowserWebview(browserUrl, "create");
+      });
+      const oldSync = result.current.syncBrowserWebview(browserUrl, "resize");
+
+      await act(async () => {
+        useUiStore.getState().openBrowser("https://example.com/next");
+        if (returnBeforeCompletion) {
+          useUiStore.getState().openBrowser(browserUrl);
+        }
+        oldResize.resolve(Result.fail({ type: "UserVisible", message: "Old resize failed" }));
+        await oldSync;
+        if (!returnBeforeCompletion) {
+          useUiStore.getState().openBrowser(browserUrl);
+        }
+        await result.current.syncBrowserWebview(browserUrl, "resize");
+      });
+
+      expect(showSurfaceFailure).not.toHaveBeenCalled();
+      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("does not release a newer native resize when an old owner finishes", async () => {
+    const oldResize = createDeferred<ReturnType<typeof Result.fail<AppError>>>();
+    const currentResize = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+    const nextUrl = "https://example.com/next";
+    const showSurfaceFailure = vi.fn();
+    setBrowserWebviewBoundsMock.mockReturnValueOnce(oldResize.promise).mockReturnValueOnce(currentResize.promise);
+    const { element, getBoundingClientRect } = createHostElement();
+    const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+
+    await act(async () => {
+      await result.current.syncBrowserWebview(browserUrl, "create");
+    });
+    const oldSync = result.current.syncBrowserWebview(browserUrl, "resize");
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(nextUrl);
+      result.current.resetBrowserWebviewSyncState();
+      await result.current.syncBrowserWebview(nextUrl, "create");
+      void result.current.syncBrowserWebview(nextUrl, "resize");
+    });
+
+    await act(async () => {
+      oldResize.resolve(Result.fail({ type: "UserVisible", message: "Old resize failed" }));
+      await oldSync;
+      getBoundingClientRect.mockReturnValue(createDomRect({ x: 25, y: 40, width: 640, height: 420 }));
+      await result.current.syncBrowserWebview(nextUrl, "resize");
+    });
+
+    expect(showSurfaceFailure).not.toHaveBeenCalled();
+    expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      currentResize.resolve(Result.succeed(null));
+      await currentResize.promise;
+    });
+
+    expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(3);
+    expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
+      x: 25,
+      y: 40,
+      width: 640,
+      height: 420,
+      unit: "physical",
+    });
   });
 
   it("keeps resize sync latest-only while a native resize command is in flight", async () => {

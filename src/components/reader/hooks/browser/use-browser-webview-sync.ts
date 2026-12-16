@@ -15,7 +15,7 @@ import { resolveBrowserWebviewBounds, shouldApplySyncedBrowserState } from "@/li
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
 import { useUiStore } from "@/stores/ui-store";
 import { setBrowserStateWithRef } from "../../browser-webview-state";
-import { useAsyncCommandLifecycle } from "./use-browser-url-effect";
+import { useAsyncCommandLifecycle, useCaptureBrowserSession } from "./use-browser-url-effect";
 
 const BROWSER_WEBVIEW_OPERATION_FAILED_MESSAGE = "Webプレビューの操作に失敗しました。再試行してください。";
 
@@ -29,9 +29,15 @@ type UseBrowserWebviewSyncParams = {
   showSurfaceFailure: (error: AppError) => void;
 };
 
+export type SyncBrowserWebview = (
+  requestedUrl: string,
+  mode: "create" | "resize",
+  sessionOriginUrl?: string,
+) => Promise<void>;
+
 type UseBrowserWebviewSyncResult = {
   resetBrowserWebviewSyncState: () => void;
-  syncBrowserWebview: (requestedUrl: string, mode: "create" | "resize") => Promise<void>;
+  syncBrowserWebview: SyncBrowserWebview;
 };
 
 type BrowserWebviewOperationFailure = {
@@ -72,67 +78,74 @@ export function useBrowserWebviewSync({
   showSurfaceFailure,
 }: UseBrowserWebviewSyncParams): UseBrowserWebviewSyncResult {
   const webviewCreatedRef = useRef(false);
+  const captureBrowserSession = useCaptureBrowserSession();
   const createLifecycle = useAsyncCommandLifecycle();
-  const resizeInFlightRef = useRef(false);
+  const resizeLifecycle = useAsyncCommandLifecycle();
   const pendingBoundsRef = useRef<BrowserWebviewBounds | null>(null);
 
   const resetBrowserWebviewSyncState = useCallback(() => {
     webviewCreatedRef.current = false;
     createLifecycle.reset();
-    resizeInFlightRef.current = false;
+    resizeLifecycle.reset();
     pendingBoundsRef.current = null;
-  }, [createLifecycle]);
+  }, [createLifecycle, resizeLifecycle]);
 
   const syncBrowserBounds = useCallback(
-    async (requestedUrl: string, bounds: BrowserWebviewBounds) => {
-      if (resizeInFlightRef.current) {
+    async (bounds: BrowserWebviewBounds) => {
+      if (resizeLifecycle.isInFlight()) {
         pendingBoundsRef.current = bounds;
         return;
       }
 
-      resizeInFlightRef.current = true;
-      let nextBounds: BrowserWebviewBounds | null = bounds;
-      while (nextBounds) {
-        const result = await setBrowserWebviewBounds(nextBounds).catch(toBrowserWebviewOperationFailure);
-        if (useUiStore.getState().browserUrl !== requestedUrl) {
-          return;
-        }
-
-        if (isBrowserWebviewOperationFailure(result)) {
-          resizeInFlightRef.current = false;
-          console.error("Failed to sync embedded browser bounds:", result.error);
-          showSurfaceFailure(result.error);
-          return;
-        }
-        if (Result.isFailure(result)) {
-          resizeInFlightRef.current = false;
-          const error = Result.unwrapError(result);
-          console.error("Failed to sync embedded browser bounds:", error);
-          if (isMissingEmbeddedBrowserWebviewError(error)) {
-            resetBrowserWebviewSyncState();
-            onMissingEmbeddedBrowserWebview(error);
+      const isSessionCurrent = captureBrowserSession();
+      const resizeRun = resizeLifecycle.start();
+      try {
+        let nextBounds: BrowserWebviewBounds | null = bounds;
+        while (nextBounds) {
+          const result = await setBrowserWebviewBounds(nextBounds).catch(toBrowserWebviewOperationFailure);
+          if (!resizeRun.isLatest() || !isSessionCurrent()) {
             return;
           }
-          showSurfaceFailure(error);
-          return;
+
+          if (isBrowserWebviewOperationFailure(result)) {
+            console.error("Failed to sync embedded browser bounds:", result.error);
+            showSurfaceFailure(result.error);
+            return;
+          }
+          if (Result.isFailure(result)) {
+            const error = Result.unwrapError(result);
+            console.error("Failed to sync embedded browser bounds:", error);
+            if (isMissingEmbeddedBrowserWebviewError(error)) {
+              resetBrowserWebviewSyncState();
+              onMissingEmbeddedBrowserWebview(error);
+              return;
+            }
+            showSurfaceFailure(error);
+            return;
+          }
+
+          nextBounds = pendingBoundsRef.current;
+          pendingBoundsRef.current = null;
         }
-
-        nextBounds = pendingBoundsRef.current;
-        pendingBoundsRef.current = null;
+      } finally {
+        if (resizeRun.isLatest() && !isSessionCurrent()) {
+          pendingBoundsRef.current = null;
+        }
+        resizeRun.finish();
       }
-
-      resizeInFlightRef.current = false;
     },
-    [onMissingEmbeddedBrowserWebview, resetBrowserWebviewSyncState, showSurfaceFailure],
+    [
+      captureBrowserSession,
+      onMissingEmbeddedBrowserWebview,
+      resetBrowserWebviewSyncState,
+      resizeLifecycle,
+      showSurfaceFailure,
+    ],
   );
 
   const flushPendingBounds = useCallback(
-    async (requestedUrl: string) => {
-      if (
-        createLifecycle.isInFlight() ||
-        !webviewCreatedRef.current ||
-        useUiStore.getState().browserUrl !== requestedUrl
-      ) {
+    async (isSessionCurrent: () => boolean) => {
+      if (createLifecycle.isInFlight() || !webviewCreatedRef.current || !isSessionCurrent()) {
         return;
       }
 
@@ -142,13 +155,17 @@ export function useBrowserWebviewSync({
       }
 
       pendingBoundsRef.current = null;
-      await syncBrowserBounds(requestedUrl, pendingBounds);
+      await syncBrowserBounds(pendingBounds);
     },
     [createLifecycle, syncBrowserBounds],
   );
 
   const syncBrowserWebview = useCallback(
-    async (requestedUrl: string, mode: "create" | "resize") => {
+    async (requestedUrl: string, mode: "create" | "resize", sessionOriginUrl = requestedUrl) => {
+      if (useUiStore.getState().browserUrl !== sessionOriginUrl) {
+        return;
+      }
+
       const bounds = resolveBrowserWebviewBounds(hostRef, platformKind);
       if (!bounds) {
         return;
@@ -162,7 +179,7 @@ export function useBrowserWebviewSync({
           return;
         }
 
-        await syncBrowserBounds(requestedUrl, bounds);
+        await syncBrowserBounds(bounds);
         return;
       }
 
@@ -171,11 +188,12 @@ export function useBrowserWebviewSync({
         return;
       }
 
+      const isSessionCurrent = captureBrowserSession();
       const createRun = createLifecycle.start();
       const result = await createOrUpdateBrowserWebview(requestedUrl, bounds).catch(toBrowserWebviewOperationFailure);
       createRun.finish();
 
-      if (!createRun.isLatest() || useUiStore.getState().browserUrl !== requestedUrl) {
+      if (!createRun.isLatest() || !isSessionCurrent()) {
         return;
       }
 
@@ -200,7 +218,7 @@ export function useBrowserWebviewSync({
       }
 
       const focusResult = await focusBrowserWebview().catch(toBrowserWebviewOperationFailure);
-      if (!createRun.isLatest() || useUiStore.getState().browserUrl !== requestedUrl) {
+      if (!createRun.isLatest() || !isSessionCurrent()) {
         return;
       }
 
@@ -215,10 +233,11 @@ export function useBrowserWebviewSync({
         showSurfaceFailure(error);
       }
 
-      await flushPendingBounds(requestedUrl);
+      await flushPendingBounds(isSessionCurrent);
     },
     [
       browserStateRef,
+      captureBrowserSession,
       captureLayoutDiagnostics,
       createLifecycle,
       flushPendingBounds,

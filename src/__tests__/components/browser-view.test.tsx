@@ -1346,6 +1346,60 @@ describe("BrowserView", () => {
     expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
   });
 
+  it("shows a failure when recreating the navigated page and keeps the original page as the escape", async () => {
+    const original = "https://example.com/article";
+    const navigated = "https://example.org/navigated";
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    useUiStore.getState().openBrowser(original);
+    const readyState = {
+      url: original,
+      can_go_back: false,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 1,
+    };
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        if (args.url === navigated) {
+          throw { type: "UserVisible", message: "Unable to recreate the navigated page" };
+        }
+        return readyState;
+      }
+      if (cmd === "reload_browser_webview") {
+        throw { type: "UserVisible", kind: "browser_webview_not_open", message: "Preview closed" };
+      }
+      return null;
+    });
+
+    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(commands.some(({ cmd }) => cmd === "create_or_update_browser_webview")).toBe(true);
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({ payload: { ...readyState, url: navigated } });
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Reload page" }));
+
+    const issue = within(await screen.findByTestId("browser-surface-state"));
+    expect(issue.getByRole("button", { name: "Retry Web Preview" })).toBeEnabled();
+    expect(useUiStore.getState().browserUrl).toBe(original);
+    expect(
+      commands.filter(({ cmd }) => cmd === "create_or_update_browser_webview").map(({ args }) => args.url),
+    ).toEqual([original, navigated]);
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unable to recreate the navigated page")).not.toBeInTheDocument();
+
+    await user.click(issue.getByRole("button", { name: "Open original page in external browser" }));
+    expect(commands.filter(({ cmd }) => cmd === "open_in_browser")).toEqual([
+      { cmd: "open_in_browser", args: { url: original, background: false } },
+    ]);
+  });
+
   it("opens only the original requested page when the user chooses failure recovery", async () => {
     const original = "https://example.com/article";
     const notOriginal = "https://example.org/redirected";
