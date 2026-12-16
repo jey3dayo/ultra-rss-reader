@@ -44,32 +44,22 @@ pub(crate) fn reorder_folders_in_db(
     account_id: String,
     ordered_folder_ids: Vec<String>,
 ) -> Result<Vec<FolderDto>, AppError> {
-    let account_id = AccountId(account_id);
-    let tx = db
-        .writer()
-        .unchecked_transaction()
-        .map_err(DomainError::from)?;
-    let account_repo = SqliteAccountRepository::new(&tx);
-    if account_repo.find_by_id(&account_id)?.is_none() {
-        return Err(AppError::UserVisible {
-            message: "Account not found".into(),
-        });
-    }
-
-    apply_folder_sort_order_ids(&tx, &account_id, &ordered_folder_ids)?;
-    account_repo.set_folder_order_mode(&account_id, FolderOrderMode::Manual)?;
-
-    tx.commit().map_err(DomainError::from)?;
-
-    let folder_repo = SqliteFolderRepository::new(db.reader());
-    let folders = folder_repo.find_by_account(&account_id)?;
-    Ok(folders.into_iter().map(FolderDto::from).collect())
+    update_folder_order_in_db(db, account_id, ordered_folder_ids, FolderOrderMode::Manual)
 }
 
 pub(crate) fn reset_folder_order_in_db(
     db: &DbManager,
     account_id: String,
     ordered_folder_ids: Vec<String>,
+) -> Result<Vec<FolderDto>, AppError> {
+    update_folder_order_in_db(db, account_id, ordered_folder_ids, FolderOrderMode::Name)
+}
+
+fn update_folder_order_in_db(
+    db: &DbManager,
+    account_id: String,
+    ordered_folder_ids: Vec<String>,
+    mode: FolderOrderMode,
 ) -> Result<Vec<FolderDto>, AppError> {
     let account_id = AccountId(account_id);
     let tx = db
@@ -84,7 +74,7 @@ pub(crate) fn reset_folder_order_in_db(
     }
 
     apply_folder_sort_order_ids(&tx, &account_id, &ordered_folder_ids)?;
-    account_repo.set_folder_order_mode(&account_id, FolderOrderMode::Name)?;
+    account_repo.set_folder_order_mode(&account_id, mode)?;
 
     tx.commit().map_err(DomainError::from)?;
 
