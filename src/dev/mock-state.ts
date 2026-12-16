@@ -4,6 +4,7 @@ import {
   mockArticles,
   mockArticleTags,
   mockFeeds,
+  mockFeedTags,
   mockFolders,
   resetMockDataForDevMocks,
 } from "@/dev/mock-data";
@@ -375,6 +376,9 @@ export function findLatestPublishedAt(articles: readonly ArticleDto[]): string |
 }
 
 export function deleteDevMockAccount(accountId: string) {
+  for (let i = mockFeedTags.length - 1; i >= 0; i -= 1) {
+    if (mockFeedTags[i].account_id === accountId) mockFeedTags.splice(i, 1);
+  }
   const idx = mockAccounts.findIndex((a) => a.id === accountId);
   if (idx >= 0) mockAccounts.splice(idx, 1);
   const removedFeedIds = new Set<string>();

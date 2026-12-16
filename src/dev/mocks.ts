@@ -12,6 +12,7 @@ import * as accountFeedMockCommands from "@/dev/mock-account-feed-commands";
 import * as articleMockCommands from "@/dev/mock-article-commands";
 import type { MockCommandWithArgs, ParsedBrowserMockArgs } from "@/dev/mock-command-types";
 import { mockAccounts } from "@/dev/mock-data";
+import * as feedTagMockCommands from "@/dev/mock-feed-tag-commands";
 import { cloneMockResponse } from "@/dev/mock-response";
 import {
   captureDevMockWindowGlobals,
@@ -322,6 +323,24 @@ export function setupDevMocks(
         parseBrowserMockArgs("export_opml_to_file", rawIpcPayload);
         return null;
 
+      case "list_feed_tags":
+        return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));
+      case "create_feed_tag":
+        return feedTagMockCommands.createMockFeedTag(parseBrowserMockArgs("create_feed_tag", rawIpcPayload));
+      case "rename_feed_tag":
+        return feedTagMockCommands.renameMockFeedTag(parseBrowserMockArgs("rename_feed_tag", rawIpcPayload));
+      case "delete_feed_tag":
+        return feedTagMockCommands.deleteMockFeedTag(parseBrowserMockArgs("delete_feed_tag", rawIpcPayload));
+      case "add_feed_tag_links":
+        return feedTagMockCommands.changeMockFeedTagLinks(
+          parseBrowserMockArgs("add_feed_tag_links", rawIpcPayload),
+          "add",
+        );
+      case "remove_feed_tag_links":
+        return feedTagMockCommands.changeMockFeedTagLinks(
+          parseBrowserMockArgs("remove_feed_tag_links", rawIpcPayload),
+          "remove",
+        );
       case "list_tags":
         return tagMockCommands.listMockTags();
       case "create_tag":

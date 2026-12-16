@@ -66,6 +66,7 @@ const schemaFilesCoveredByAggregateTests = [
 const expectedSchemaFileStems = [
   ...schemaFilesCoveredByAggregateTests,
   "database-info",
+  "feed-tag",
   "feed-integrity",
   "platform-info",
   "sync-result",

@@ -1,0 +1,198 @@
+use std::collections::BTreeSet;
+
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
+
+use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::feed_tag::{FeedTag, FeedTagChange};
+
+pub struct SqliteFeedTagRepository<'a> {
+    conn: &'a Connection,
+    account_id: &'a str,
+}
+
+impl<'a> SqliteFeedTagRepository<'a> {
+    pub fn new(conn: &'a Connection, account_id: &'a str) -> DomainResult<Self> {
+        validate_id(account_id)?;
+        Ok(Self { conn, account_id })
+    }
+
+    pub fn list(&self) -> DomainResult<Vec<FeedTag>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.id, t.name, l.feed_id
+             FROM feed_tags t
+             LEFT JOIN feed_tag_links l ON l.account_id = t.account_id AND l.tag_id = t.id
+             WHERE t.account_id = ?1 ORDER BY t.normalized_name, l.feed_id",
+        )?;
+        let mut rows = stmt.query([self.account_id])?;
+        let mut tags: Vec<FeedTag> = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id: String = row.get(0)?;
+            if tags.last().is_none_or(|tag| tag.id != id) {
+                tags.push(FeedTag {
+                    id,
+                    account_id: self.account_id.to_owned(),
+                    name: row.get(1)?,
+                    feed_ids: Vec::new(),
+                });
+            }
+            if let (Some(tag), Some(feed_id)) = (tags.last_mut(), row.get::<_, Option<String>>(2)?)
+            {
+                tag.feed_ids.push(feed_id);
+            }
+        }
+        Ok(tags)
+    }
+
+    pub fn create(&self, name: &str) -> DomainResult<FeedTag> {
+        let name = validate_name(name)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let inserted = self
+            .conn
+            .execute(
+                "INSERT INTO feed_tags (account_id, id, name)
+                 SELECT id, ?2, ?3 FROM accounts WHERE id = ?1",
+                params![self.account_id, id, name],
+            )
+            .map_err(map_name_error)?;
+        if inserted == 0 {
+            return Err(DomainError::Validation("Account not found".into()));
+        }
+        Ok(FeedTag {
+            id,
+            account_id: self.account_id.to_owned(),
+            name: name.to_owned(),
+            feed_ids: Vec::new(),
+        })
+    }
+
+    pub fn rename(&self, tag_id: &str, name: &str) -> DomainResult<FeedTag> {
+        validate_id(tag_id)?;
+        let name = validate_name(name)?;
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let updated = tx
+            .execute(
+                "UPDATE feed_tags SET name = ?3 WHERE account_id = ?1 AND id = ?2",
+                params![self.account_id, tag_id, name],
+            )
+            .map_err(map_name_error)?;
+        if updated == 0 {
+            return Err(DomainError::Validation("Feed tag not found".into()));
+        }
+        let feed_ids = tx
+            .prepare(
+                "SELECT feed_id FROM feed_tag_links
+                 WHERE account_id = ?1 AND tag_id = ?2 ORDER BY feed_id",
+            )?
+            .query_map([self.account_id, tag_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        tx.commit()?;
+        Ok(FeedTag {
+            id: tag_id.to_owned(),
+            account_id: self.account_id.to_owned(),
+            name: name.to_owned(),
+            feed_ids,
+        })
+    }
+
+    pub fn delete(&self, tag_id: &str) -> DomainResult<()> {
+        validate_id(tag_id)?;
+        if self.conn.execute(
+            "DELETE FROM feed_tags WHERE account_id = ?1 AND id = ?2",
+            [self.account_id, tag_id],
+        )? == 0
+        {
+            return Err(DomainError::Validation("Feed tag not found".into()));
+        }
+        Ok(())
+    }
+
+    pub fn change_links(
+        &self,
+        change: FeedTagChange,
+        tag_ids: &[String],
+        feed_ids: &[String],
+    ) -> DomainResult<()> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let tags = checked_targets(
+            &tx,
+            self.account_id,
+            tag_ids,
+            "SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2",
+        )?;
+        let feeds = checked_targets(
+            &tx,
+            self.account_id,
+            feed_ids,
+            "SELECT 1 FROM feeds WHERE account_id = ?1 AND id = ?2",
+        )?;
+        let sql = match change {
+            FeedTagChange::Add => {
+                "INSERT INTO feed_tag_links (account_id, tag_id, feed_id) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (account_id, feed_id, tag_id) DO NOTHING"
+            }
+            FeedTagChange::Remove => {
+                "DELETE FROM feed_tag_links WHERE account_id = ?1 AND tag_id = ?2 AND feed_id = ?3"
+            }
+        };
+        {
+            let mut stmt = tx.prepare(sql)?;
+            for tag in tags {
+                for feed in &feeds {
+                    stmt.execute([self.account_id, tag, *feed])?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+fn validate_id(id: &str) -> DomainResult<()> {
+    if id.is_empty() || id.trim() != id || id.chars().any(char::is_control) {
+        return Err(DomainError::Validation("Invalid feed tag target ID".into()));
+    }
+    Ok(())
+}
+
+fn validate_name(name: &str) -> DomainResult<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.encode_utf16().count() > 50 || name.chars().any(char::is_control) {
+        return Err(DomainError::Validation("Invalid feed tag name".into()));
+    }
+    Ok(name)
+}
+
+fn map_name_error(error: rusqlite::Error) -> DomainError {
+    if matches!(&error, rusqlite::Error::SqliteFailure(err, _) if err.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE)
+    {
+        return DomainError::Validation("Feed tag name already exists".into());
+    }
+    error.into()
+}
+
+fn checked_targets<'a>(
+    tx: &Transaction<'_>,
+    account_id: &str,
+    ids: &'a [String],
+    sql: &str,
+) -> DomainResult<BTreeSet<&'a str>> {
+    if ids.is_empty() {
+        return Err(DomainError::Validation(
+            "Feed tag selection cannot be empty".into(),
+        ));
+    }
+    let mut stmt = tx.prepare(sql)?;
+    let targets = ids.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    for id in &targets {
+        validate_id(id)?;
+        if !stmt.exists([account_id, *id])? {
+            return Err(DomainError::Validation(
+                "Feed tag or feed not found in account".into(),
+            ));
+        }
+    }
+    Ok(targets)
+}
+
+#[cfg(test)]
+mod tests;

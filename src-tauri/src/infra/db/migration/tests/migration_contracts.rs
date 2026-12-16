@@ -22,6 +22,37 @@ fn already_current_is_noop() {
 }
 
 #[test]
+fn v37_preserves_existing_feeds_and_keeps_article_tags_separate() {
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    for sql in [MIGRATION_V33, MIGRATION_V34, MIGRATION_V35, MIGRATION_V36] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO accounts(id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds(id, account_id, title, url) VALUES ('f', 'a', 'Feed', 'https://example.test');
+         INSERT INTO tags(id, name) VALUES ('legacy', 'News');",
+    ).unwrap();
+
+    run_migrations(&mut conn).unwrap();
+    let tags = crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    assert!(tags.list().unwrap().is_empty());
+    let tag = tags.create("News").unwrap();
+    tags.change_links(
+        crate::domain::feed_tag::FeedTagChange::Add,
+        &[tag.id],
+        &["f".into()],
+    )
+    .unwrap();
+    assert_eq!(tags.list().unwrap()[0].feed_ids, ["f"]);
+    assert!(conn
+        .prepare("SELECT 1 FROM tags WHERE id = 'legacy' AND name = 'News'")
+        .unwrap()
+        .exists([])
+        .unwrap());
+}
+
+#[test]
 fn v36_preserves_legacy_sync_settings_without_inventing_an_export_snapshot() {
     let mut conn = open_in_memory();
     migrate_to_v32(&conn);

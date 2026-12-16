@@ -338,6 +338,8 @@ function createDefaultHandler(): MockHandler {
         return structuredClone(paginate([], args));
       case "list_mute_keywords":
         return createSampleMuteKeywords();
+      case "list_feed_tags":
+        return [];
       case "list_tags":
         return structuredClone(mockTags);
       case "create_tag": {

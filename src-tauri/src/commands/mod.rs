@@ -5,6 +5,7 @@ pub mod credential_storage_commands;
 pub mod database_commands;
 pub mod dto;
 pub mod feed_commands;
+pub mod feed_tag_commands;
 pub mod local_account_sync_commands;
 pub mod log_commands;
 pub mod mute_keyword_commands;
@@ -131,6 +132,12 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "import_local_account_sync_operations"
         | "get_preferences"
         | "set_preference"
+        | "list_feed_tags"
+        | "create_feed_tag"
+        | "rename_feed_tag"
+        | "delete_feed_tag"
+        | "add_feed_tag_links"
+        | "remove_feed_tag_links"
         | "list_tags"
         | "create_tag"
         | "rename_tag"
