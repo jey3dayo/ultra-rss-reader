@@ -75,6 +75,7 @@
   "folder_reorder_manual_confirm_up": "Move “{{name}}” up one position and switch this account to manual order.",
   "folder_reorder_manual_confirm_down": "Move “{{name}}” down one position and switch this account to manual order.",
   "folder_reorder_manual_confirm_action": "Switch to manual order and move",
+  "folder_reorder_changed": "The folder order changed, so this folder was not moved.",
   "folder_reorder_moved": "Moved “{{name}}” to position {{position}} of {{total}} visible folders",
   "move_to_no_folder": "Move to no folder",
   "drop_to_remove_from_folder": "Drop here to remove from folder",

@@ -1,14 +1,17 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, renderHook, waitFor, within } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
+import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, FolderDto } from "@/api/tauri-commands";
 import { useSidebarFolderReorderActions } from "@/components/reader/hooks/sidebar/use-sidebar-folder-reorder-actions";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { queryKeys } from "@/lib/query/query-keys";
-import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
+import { type FolderOrderMode, sortSidebarFolders } from "@/lib/sidebar/folder-order";
 import { hasConfirmedFolderOrder } from "@/lib/sidebar/folder-order-confirmation";
 import { useUiStore } from "@/stores/ui-store";
 import type { UiStoreState } from "@/stores/ui-store.types";
@@ -20,7 +23,7 @@ const folders: FolderDto[] = [
   { id: "folder-b", account_id: "acc-1", name: "Bravo", sort_order: 1 },
 ];
 
-describe("useSidebarFolderReorderActions reset confirmation", () => {
+describe("useSidebarFolderReorderActions", () => {
   const showConfirm = vi.fn<UiStoreState["showConfirm"]>();
 
   beforeEach(() => {
@@ -99,6 +102,7 @@ describe("useSidebarFolderReorderActions reset confirmation", () => {
     expect(queryClient.getQueryData(queryKey)).toEqual(all);
     expect(queryClient.getQueryData(queryKeys.accounts.root)).toEqual(accounts);
     expect(hasConfirmedFolderOrder("acc-1")).toBe(false);
+    expect(result.current.liveRegionMessage).toBeNull();
 
     act(() => result.current.moveFolderByDirection(folder, "down", null));
     const [confirmation, confirm] = showConfirm.mock.lastCall ?? [];
@@ -133,6 +137,125 @@ describe("useSidebarFolderReorderActions reset confirmation", () => {
     rerender({ accountId: "acc-2", folderOrderMode: "name" });
     act(() => result.current.moveFolderByDirection({ ...folder, account_id: "acc-2" }, "down", null));
     expect(showConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["success", "failure", "focus moved away"] as const)(
+    "keeps the folder focused during a save and honors the final focus after %s",
+    async (outcome) => {
+      if (outcome === "failure") suppressConsoleError();
+      const save = createDeferred<FolderDto[]>();
+      setupTauriMocks((command) => (command === "reorder_folders" ? save.promise : undefined));
+      const { queryClient, wrapper } = createQueryWrapper();
+      const queryKey = [...queryKeys.folders.root, "acc-1"] as const;
+      queryClient.setQueryData(queryKey, folders);
+
+      function FolderMoveHarness() {
+        const { data } = useQuery<FolderDto[]>({ queryKey, queryFn: () => folders, enabled: false });
+        const ordered = sortSidebarFolders(data ?? [], "manual");
+        const trigger = useRef<HTMLButtonElement>(null);
+        const { isReorderPending, liveRegionMessage, moveFolderByDirection } = useSidebarFolderReorderActions({
+          accountId: "acc-1",
+          folderOrderMode: "manual",
+          folders: data,
+          visibleOrderedFolderIds: ordered.map((folder) => folder.id),
+        });
+
+        return (
+          <>
+            <section aria-label="Folders">
+              {ordered.map((folder) => (
+                <button key={folder.id} ref={folder.id === folders[1].id ? trigger : undefined} type="button">
+                  {folder.name}
+                </button>
+              ))}
+            </section>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.blur();
+                moveFolderByDirection(folders[1], "up", trigger.current);
+              }}
+            >
+              Move up one
+            </button>
+            <button type="button">Other pane</button>
+            <span>{isReorderPending ? "Saving" : "Idle"}</span>
+            <div role="status">{liveRegionMessage}</div>
+          </>
+        );
+      }
+
+      const view = render(<FolderMoveHarness />, { wrapper });
+      const sidebar = within(view.getByRole("region", { name: "Folders" }));
+      const folder = sidebar.getByRole("button", { name: "Bravo" });
+      const otherPane = view.getByRole("button", { name: "Other pane" });
+      const move = view.getByRole("button", { name: "Move up one" });
+      move.focus();
+      fireEvent.click(move);
+
+      await waitFor(() => {
+        expect(view.queryByText("Saving")).not.toBeNull();
+        expect(sidebar.getAllByRole("button")[0]).toBe(folder);
+        expect(document.activeElement).toBe(folder);
+      });
+
+      if (outcome === "focus moved away") otherPane.focus();
+      await act(async () => {
+        if (outcome === "failure") {
+          const error: AppError = { type: "UserVisible", message: "Folder list is out of date." };
+          save.reject(error);
+        } else {
+          save.resolve([
+            { ...folders[1], sort_order: 0 },
+            { ...folders[0], sort_order: 1 },
+          ]);
+        }
+      });
+
+      await waitFor(() => {
+        expect(view.queryByText("Idle")).not.toBeNull();
+        expect(sidebar.getAllByRole("button")[outcome === "failure" ? 1 : 0]).toBe(folder);
+      });
+      await act(async () => {
+        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      });
+      expect(document.activeElement).toBe(outcome === "focus moved away" ? otherPane : folder);
+
+      const announcement = view.getByRole("status");
+      if (outcome === "failure") {
+        expect(announcement.textContent).toBe("");
+      } else {
+        expect(announcement.textContent).toBe("Moved “Bravo” to position 1 of 2 visible folders");
+      }
+    },
+  );
+
+  it("announces a skipped move when its confirmed neighbor is no longer adjacent", async () => {
+    const tauri = vi.fn();
+    setupTauriMocks(tauri);
+    const inserted = { ...folders[0], id: "folder-c", name: "Between" };
+    const { wrapper } = createQueryWrapper();
+    const { result, rerender } = renderHook(
+      ({ visibleFolders }: { visibleFolders: FolderDto[] }) =>
+        useSidebarFolderReorderActions({
+          accountId: "acc-1",
+          folderOrderMode: "name",
+          folders: visibleFolders,
+          visibleOrderedFolderIds: visibleFolders.map((folder) => folder.id),
+        }),
+      { initialProps: { visibleFolders: folders }, wrapper },
+    );
+
+    act(() => result.current.moveFolderByDirection(folders[0], "down", null));
+    const confirm = showConfirm.mock.lastCall?.[1];
+    rerender({ visibleFolders: [folders[0], inserted, folders[1]] });
+    await act(async () => {
+      await confirm?.();
+    });
+
+    expect(tauri).not.toHaveBeenCalledWith("reorder_folders", expect.anything());
+    expect(hasConfirmedFolderOrder("acc-1")).toBe(false);
+    expect(result.current.liveRegionMessage).toBe("The folder order changed, so this folder was not moved.");
   });
 
   it("does not remember a failed move or replay a confirmation after switching accounts", async () => {
