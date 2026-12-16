@@ -1,5 +1,6 @@
 import { hashKey, QueryObserver } from "@tanstack/react-query";
 import { createTestQueryClient } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { resetDiagnosticsReporterModuleGlobalsForTests } from "@tests/helpers/diagnostics-reporters";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUERY_CACHE_KEY_VERSION } from "@/api/schemas/runtime-contracts";
@@ -18,6 +19,7 @@ import {
   invalidateFeedRetryQueries,
   invalidateFeedRootQueries,
   invalidateLocalAccountSyncImportArticleQueries,
+  invalidateQueryKeysLogOnly,
   invalidateSyncCompletedQueries,
   normalizeQueryAccountId,
   QUERY_KEY_ROOTS,
@@ -996,6 +998,38 @@ describe("query-invalidation", () => {
       { queryKey: queryKeys.articles.byFeed("feed-1", "all") },
       { queryKey: queryKeys.feedTagged.root },
     ]);
+  });
+
+  it.each([
+    { root: queryKeys.feedTags.root, key: queryKeys.feedTags.byAccount("acc-1") },
+    {
+      root: queryKeys.feedTagged.root,
+      key: queryKeys.feedTagged.list({ kind: "account", accountId: "acc-1", tagIds: ["work"] }, "all"),
+    },
+  ])("refreshes $root after a delayed cancellation of its initial fetch", async ({ root, key }) => {
+    const queryClient = createTestQueryClient();
+    const initial = createDeferred<string>();
+    const gate = createDeferred<void>();
+    const cancel = queryClient.cancelQueries.bind(queryClient);
+    vi.spyOn(queryClient, "cancelQueries").mockImplementationOnce(async (filters) => {
+      await gate.promise;
+      await cancel(filters);
+    });
+    const observer = new QueryObserver(queryClient, {
+      queryKey: key,
+      queryFn: vi.fn().mockReturnValueOnce(initial.promise).mockResolvedValue("fresh"),
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    try {
+      const refreshed = invalidateQueryKeysLogOnly(queryClient, [root]);
+      gate.resolve();
+      await expect(refreshed).resolves.toBe(true);
+      expect(queryClient.getQueryData(key)).toBe("fresh");
+    } finally {
+      unsubscribe();
+      initial.cleanup();
+    }
   });
 
   it("returns false when an active retry query fails to refresh", async () => {
