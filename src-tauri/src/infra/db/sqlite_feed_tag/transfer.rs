@@ -111,5 +111,6 @@ pub(crate) fn apply_additions(
             return Err(invalid_target());
         }
     }
+    super::daily::record_additions(tx, account_id, &added)?;
     Ok(added)
 }

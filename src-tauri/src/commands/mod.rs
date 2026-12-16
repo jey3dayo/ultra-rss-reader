@@ -6,6 +6,7 @@ pub mod database_commands;
 pub mod dto;
 pub mod feed_commands;
 pub mod feed_tag_commands;
+pub mod feed_tag_sync;
 pub mod feed_tag_transfer_commands;
 pub mod local_account_sync_commands;
 pub mod log_commands;
@@ -164,6 +165,9 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "update_feed_url"
         | "rename_folder"
         | "update_feed_folder"
+        | "get_feed_tag_sync"
+        | "configure_feed_tag_sync"
+        | "run_feed_tag_sync"
         | "trigger_sync"
         | "trigger_startup_sync"
         | "trigger_wake_sync"

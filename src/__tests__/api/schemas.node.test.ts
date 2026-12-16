@@ -168,6 +168,7 @@ function readRustCommandSources() {
     "credential_storage_commands.rs",
     "database_commands/mod.rs",
     ...RUST_FEED_COMMAND_MODULE_FILES.map((file) => `feed_commands/${file}`),
+    "feed_tag_sync.rs",
     "feed_tag_transfer_commands.rs",
     "log_commands.rs",
     "local_account_sync_commands.rs",

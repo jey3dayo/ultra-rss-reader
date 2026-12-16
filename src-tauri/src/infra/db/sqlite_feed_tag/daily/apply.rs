@@ -1,0 +1,178 @@
+use std::collections::BTreeSet;
+
+use serde::Serialize;
+
+use super::*;
+
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct Report {
+    #[serde(skip)]
+    pub changed: bool,
+    pub conflicts: Vec<Conflict>,
+    pub unmatched: usize,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Conflict {
+    pub name: String,
+    pub first: String,
+    pub second: String,
+}
+
+fn conflicts(view: &Projection) -> Vec<Conflict> {
+    let mut ids = BTreeMap::new();
+    let mut pending = Vec::new();
+    for (id, name) in &view.names {
+        let first = ids.entry(name.to_ascii_lowercase()).or_insert(id);
+        if *first != id {
+            pending.push(Conflict {
+                name: name.clone(),
+                first: (*first).clone(),
+                second: id.clone(),
+            });
+        }
+    }
+    pending
+}
+
+pub(crate) fn inspect(conn: &Connection, account: &str) -> DomainResult<Report> {
+    let view = projection(conn, account)?;
+    let keys: BTreeSet<_> = feed_keys(conn, account)?.into_values().collect();
+    Ok(Report {
+        changed: false,
+        conflicts: conflicts(&view),
+        unmatched: view
+            .links
+            .iter()
+            .filter(|((_, remote), assigned)| **assigned && !keys.contains(remote))
+            .count(),
+    })
+}
+
+pub(crate) fn confirm_merge(
+    tx: &Transaction<'_>,
+    account: &str,
+    first: String,
+    second: String,
+    name: String,
+) -> DomainResult<Report> {
+    let ch = channel(tx, account)?.ok_or_else(invalid)?;
+    ch.check(tx)?;
+    let selected = Conflict { name, first, second };
+    if ch.folder.is_none() || !conflicts(&projection(tx, account)?).contains(&selected) {
+        return Err(invalid());
+    }
+    let change = Change::Merge {
+        keep: selected.first,
+        other: selected.second,
+    };
+    enqueue(tx, &ch, vec![change], false)?;
+    apply(tx, account, projection(tx, account)?)
+}
+
+pub(crate) fn reconcile(
+    tx: &Transaction<'_>,
+    ch: &Channel,
+    received: &[Operation],
+    written: &[Operation],
+) -> DomainResult<Report> {
+    ch.check(tx)?;
+    if ch.folder.is_none() {
+        return Err(invalid());
+    }
+    for op in received {
+        store(tx, ch, op, "shared")?;
+    }
+    for op in written {
+        tx.execute(
+            "UPDATE feed_tag_sync_events SET state='shared'
+             WHERE account_id=?1 AND device_id=?2 AND sequence=?3 AND state='outbox' AND payload=?4",
+            params![ch.account, ch.device, op.sequence, encode(op)?],
+        )?;
+    }
+    apply(tx, &ch.account, projection(tx, &ch.account)?)
+}
+
+fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<Report> {
+    let before = tx.total_changes();
+    let mut report = Report {
+        changed: false,
+        conflicts: conflicts(&view),
+        unmatched: 0,
+    };
+    let pending: BTreeSet<_> = report
+        .conflicts
+        .iter()
+        .flat_map(|pair| [&pair.first, &pair.second])
+        .collect();
+    let mut retained: Vec<(String, String)> = Vec::new();
+    for (old, keep) in &view.aliases {
+        if !pending.contains(keep) {
+            let mut stmt = tx.prepare(
+                "SELECT feed_id FROM feed_tag_links WHERE account_id=?1 AND tag_id=?2",
+            )?;
+            for row in stmt.query_map(params![account, old], |row| row.get(0))? {
+                retained.push((keep.clone(), row?));
+            }
+            tx.execute("DELETE FROM feed_tags WHERE account_id=?1 AND id=?2", params![account, old])?;
+        }
+    }
+    for id in &view.removed {
+        tx.execute("DELETE FROM feed_tags WHERE account_id=?1 AND id=?2", params![account, id])?;
+    }
+    for (id, name) in &view.names {
+        if !pending.contains(id) {
+            tx.execute(
+                "UPDATE feed_tags SET name=?4 WHERE account_id=?1 AND id=?2 AND name<>?3",
+                params![account, id, name, Uuid::new_v4().to_string()],
+            )?;
+        }
+    }
+    for (id, name) in &view.names {
+        if !pending.contains(id) {
+            tx.execute(
+                "INSERT INTO feed_tags (account_id,id,name) VALUES (?1,?2,?3)
+                 ON CONFLICT(account_id,id) DO UPDATE SET name=excluded.name WHERE name<>excluded.name",
+                params![account, id, name],
+            )?;
+        }
+    }
+    for (keep, feed) in retained {
+        if view.names.contains_key(&keep) {
+            assign(tx, account, &keep, &feed, true)?;
+        }
+    }
+    let by_remote: BTreeMap<_, _> = feed_keys(tx, account)?
+        .into_iter()
+        .map(|(local, remote)| (remote, local))
+        .collect();
+    for ((id, remote), assigned) in view.links {
+        if pending.contains(&id) {
+            continue;
+        }
+        if let Some(feed) = by_remote.get(&remote) {
+            assign(tx, account, &id, feed, assigned)?;
+        } else if assigned {
+            report.unmatched += 1;
+        }
+    }
+    report.changed = tx.total_changes() != before;
+    Ok(report)
+}
+
+fn assign(
+    tx: &Transaction<'_>,
+    account: &str,
+    tag: &str,
+    feed: &str,
+    assigned: bool,
+) -> DomainResult<()> {
+    let sql = if assigned {
+        "INSERT INTO feed_tag_links (account_id,tag_id,feed_id) VALUES (?1,?2,?3)
+         ON CONFLICT(account_id,feed_id,tag_id) DO NOTHING"
+    } else {
+        "DELETE FROM feed_tag_links WHERE account_id=?1 AND tag_id=?2 AND feed_id=?3"
+    };
+    tx.execute(sql, params![account, tag, feed])?;
+    Ok(())
+}

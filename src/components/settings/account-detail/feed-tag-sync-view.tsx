@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas/feed-tag-sync";
+import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
+import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { LabeledSwitchRow } from "@/design-system";
+
+type ResumeProps = {
+  changes: FeedTagSyncStatus["changes"];
+  disabled: boolean;
+  change: (setting: FeedTagSyncSetting) => void;
+};
+
+function Resume({ changes, disabled, change }: ResumeProps) {
+  const { t } = useTranslation("settings");
+  const [selected, setSelected] = useState<string[]>([]);
+  const reviewed = changes.map((item) => item.id);
+  const selectedIds = new Set(selected);
+  const choose = (id: string, on: boolean) => {
+    setSelected((current) => {
+      if (on) return [...current, id];
+      const linked = new Set(changes.filter((item) => item.requires === id).map((item) => item.id));
+      return current.filter((value) => value !== id && !linked.has(value));
+    });
+  };
+  return (
+    <>
+      {changes.length > 0 && (
+        <>
+          <p className="text-sm text-foreground-soft">{t("tag_sync.review")}</p>
+          {changes.map((item) => (
+            <LabeledSwitchRow
+              key={item.id}
+              label={t(`tag_sync.edit_${item.action}`, {
+                name: item.name,
+                feed: item.feed ?? t("tag_sync.unknown"),
+              })}
+              disabled={disabled || (item.requires !== null && !selectedIds.has(item.requires))}
+              checked={selectedIds.has(item.id)}
+              onChange={(on) => choose(item.id, on)}
+            />
+          ))}
+        </>
+      )}
+      <SettingsActionButton disabled={disabled} onClick={() => change({ action: "resume", reviewed, selected })}>
+        {selected.length ? t("tag_sync.resume_send", { total: selected.length }) : t("tag_sync.resume")}
+      </SettingsActionButton>
+    </>
+  );
+}
+
+type Props = {
+  status?: FeedTagSyncStatus;
+  pending: boolean;
+  failed: boolean;
+  change: (setting: FeedTagSyncSetting) => void;
+  retry: () => void;
+};
+
+export function FeedTagSyncView({ status, failed, pending, change, retry }: Props) {
+  const { t } = useTranslation("settings");
+  return (
+    <SettingsSection
+      heading={t("tag_sync.heading")}
+      note={t("tag_sync.privacy")}
+      surface="flat"
+      className="mb-6 sm:mb-7"
+    >
+      {failed && <SettingsErrorCard message={t("tag_sync.failed")} />}
+      {status && !status.configured && (
+        <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
+          {t("tag_sync.choose")}
+        </SettingsActionButton>
+      )}
+      {status?.configured && !status.enabled && (
+        <Resume
+          key={status.changes.map((item) => item.id).join(",")}
+          changes={status.changes}
+          disabled={pending}
+          change={change}
+        />
+      )}
+      {status?.enabled && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <SettingsActionButton disabled={pending} onClick={() => void retry()}>
+              {t("tag_sync.sync_now")}
+            </SettingsActionButton>
+            <SettingsActionButton disabled={pending} onClick={() => change({ action: "pause" })}>
+              {t("tag_sync.pause")}
+            </SettingsActionButton>
+          </div>
+          {status.report.unmatched > 0 && (
+            <p role="status" className="text-sm text-foreground-soft">
+              {t("tag_sync.unmatched", { total: status.report.unmatched })}
+            </p>
+          )}
+          {status.report.conflicts.map((pair) => (
+            <div key={`${pair.first}:${pair.second}`} className="space-y-2">
+              <p className="break-words text-sm">{t("tag_sync.conflict", { name: pair.name })}</p>
+              <SettingsActionButton disabled={pending} onClick={() => change({ action: "merge", ...pair })}>
+                {t("tag_sync.merge", { name: pair.name })}
+              </SettingsActionButton>
+            </div>
+          ))}
+        </>
+      )}
+    </SettingsSection>
+  );
+}

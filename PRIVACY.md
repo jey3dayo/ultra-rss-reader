@@ -9,7 +9,8 @@ Ultra RSS Reader is a local-first desktop RSS reader. This policy describes what
 - Articles, feeds, and reading state (read/starred status, search index) are stored in a local SQLite database on your machine. They are never uploaded to us.
 - Account credentials for RSS sync services (such as a FreshRSS server you configure) are stored in your operating system's credential manager (macOS Keychain / Windows Credential Manager) by default. Optional Cloudflare Access Service Token credentials for FreshRSS are stored in the same place, separately from SQLite, and are sent only to the account's configured HTTPS origin. When Access is enabled, redirects to another origin are rejected. If you opt in to the "Local file" credential storage setting, these credentials are instead stored unencrypted in a `credentials.json` file in the app data folder on your device (readable only by your user on Unix-like systems), and the OS credential manager is not used.
 - Preferences (theme, layout, shortcuts) are stored locally.
-- If you enable the "Local sync folder" setting, account data is exported to the local folder you choose, and can be imported back from it. The folder is on your own machine; nothing is uploaded.
+- If you enable the "Local sync folder" setting, account data is exported to the local folder you choose, and can be imported back from it. The app does not upload these files.
+- If you separately enable subscription tag sync for a FreshRSS account, the folder you choose receives unencrypted tag names, tag identifiers, assignment changes, and digests that match your account and subscriptions. They contain no credentials, article content, account username or raw feed URLs. If you choose a folder managed by a cloud sync service, that service may copy the files; use a private folder. Pausing subscription tag sync stops folder access.
 
 ## Network access
 

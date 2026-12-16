@@ -8,6 +8,7 @@ import { triggerStartupSync } from "./api/tauri-commands";
 import { AgentationMount } from "./components/app/agentation-mount";
 import { AppShell } from "./components/app-shell";
 import { BulkUnsubscribeRunner } from "./components/subscriptions-index/bulk-unsubscribe-runner";
+import { syncFeedTags, useAutomaticFeedTagSync } from "./hooks/use-feed-tag-sync";
 import { useSyncOnWake } from "./hooks/use-sync-on-wake";
 import { queryClient } from "./lib/query/query-client";
 import { invalidateSyncCompletedQueries } from "./lib/query/query-invalidation";
@@ -81,12 +82,14 @@ function AppInner() {
   }, [activeDevIntent, devIntentReady, preferencesLoaded, selectedAccountId]);
 
   useSyncOnWake();
+  useAutomaticFeedTagSync(devIntentReady && preferencesLoaded && activeDevIntent === null);
 
   // Keep background sync invalidation scoped to data that can change during sync.
   useEffect(() => {
     return attachTauriListeners([
       listenTauriEvent("sync-completed", () => {
         invalidateSyncCompletedQueries(queryClient);
+        void syncFeedTags(queryClient);
       }),
     ]);
   }, []);
