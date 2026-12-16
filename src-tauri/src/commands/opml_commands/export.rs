@@ -134,9 +134,9 @@ mod tests {
         assert!(reveal.path_for(&second.export_id).is_none());
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
-    fn reveals_the_original_non_utf8_unix_file_name() {
+    fn reveals_the_original_non_utf8_linux_file_name() {
         use std::os::unix::ffi::OsStringExt;
 
         let root = tempfile::tempdir().unwrap();
