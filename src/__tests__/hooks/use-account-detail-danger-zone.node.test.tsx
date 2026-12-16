@@ -205,6 +205,79 @@ describe("useAccountDetailDangerZone", () => {
     });
   });
 
+  it.each(["unsaved folder", "saving folder", "account confirmation", "sync recovery"])(
+    "keeps OPML results on the account screen during %s",
+    async (blocker) => {
+      const folder = {
+        account_id: "acc-1",
+        sync_folder_path: "/fixture/saved",
+        sync_account_id: "fixture-sync",
+        device_id: "fixture-device",
+        enabled: true,
+      };
+      const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const pendingImport = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
+      const pendingSave = createDeferred<ReturnType<typeof Result.succeed<typeof folder>>>();
+      const account = { ...sampleAccounts[0], kind: "Local" };
+      const queryClient = createTestQueryClient();
+      getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(folder));
+      setLocalAccountSyncSettingsMock.mockReturnValue(pendingSave.promise);
+      importOpmlMock.mockReturnValue(pendingImport.promise);
+      useUiStore.getState().openSettingsAccount(account.id);
+
+      const { result } = renderHook(() =>
+        useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }),
+      );
+      await waitFor(() => expect(result.current.localSyncFolderPath).toBe(folder.sync_folder_path));
+
+      let importPromise: Promise<void> | undefined;
+      let savePromise: Promise<void> | undefined;
+      act(() => {
+        importPromise = result.current.handleImportOpml(new File(["<opml />"], "feeds.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
+
+      act(() => {
+        switch (blocker) {
+          case "unsaved folder":
+            result.current.setLocalSyncFolderPath("/fixture/draft");
+            break;
+          case "saving folder":
+            savePromise = result.current.handleSaveLocalSyncFolder();
+            break;
+          case "account confirmation":
+            result.current.handleRequestDelete();
+            break;
+          case "sync recovery":
+            useUiStore.getState().showToast({ message: "Recover sync", variant: "sync-recovery", persistent: true });
+            break;
+        }
+      });
+
+      await act(async () => {
+        pendingImport.resolve(Result.succeed(report));
+        await importPromise;
+      });
+      expect(result.current.opmlImportSummary).toBe("OPML imported: 1 added, 2 duplicates skipped.");
+      expect(useUiStore.getState()).toMatchObject({
+        settingsOpen: true,
+        settingsAccountId: account.id,
+        subscriptionsWorkspace: null,
+      });
+
+      if (blocker === "unsaved folder") expect(result.current.localSyncFolderPath).toBe("/fixture/draft");
+      if (blocker === "saving folder") {
+        expect(result.current.savingLocalSyncSettings).toBe(true);
+        await act(async () => {
+          pendingSave.resolve(Result.succeed(folder));
+          await savePromise;
+        });
+      }
+      if (blocker === "account confirmation") expect(useUiStore.getState().confirmDialog.open).toBe(true);
+      if (blocker === "sync recovery") expect(useUiStore.getState().toastMessage?.message).toBe("Recover sync");
+    },
+  );
+
   it("uses the account snapshot from export start for the suggested filename and command", async () => {
     const dialogResult = createDeferred<string | null>();
     showSaveDialogMock.mockReturnValue(dialogResult.promise);

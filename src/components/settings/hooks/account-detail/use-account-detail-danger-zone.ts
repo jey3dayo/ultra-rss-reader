@@ -41,6 +41,9 @@ const TAGS_QUERY_KEY = ["tags"] as const;
 const ARTICLE_TAGS_QUERY_KEY = ["articleTags"] as const;
 const MUTE_KEYWORD_QUERY_KEY = ["muteKeywords"] as const;
 
+type LocalSyncDraft = { folderPath: string; enabled: boolean };
+const EMPTY_LOCAL_SYNC_DRAFT: LocalSyncDraft = { folderPath: "", enabled: true };
+
 export type AccountDetailDangerZoneResult = {
   handleImportOpml: (file: File) => Promise<void>;
   handleExportOpml: () => Promise<void>;
@@ -59,6 +62,7 @@ export type AccountDetailDangerZoneResult = {
   exportingLocalSyncOperations: boolean;
   importingLocalSyncOperations: boolean;
   dataSectionErrorMessage: string | null;
+  opmlImportSummary: string | null;
 };
 
 export function buildOpmlExportFilename(accountName: string): string {
@@ -149,13 +153,23 @@ export function useAccountDetailDangerZone({
   const exportInFlightRef = useRef(false);
   const [importingOpml, setImportingOpml] = useState(false);
   const [exportingOpml, setExportingOpml] = useState(false);
-  const [localSyncFolderPath, setLocalSyncFolderPath] = useState("");
-  const [localSyncEnabled, setLocalSyncEnabled] = useState(true);
+  const [localSyncDraft, setLocalSyncDraft] = useState(EMPTY_LOCAL_SYNC_DRAFT);
+  const localSyncDraftRef = useRef(EMPTY_LOCAL_SYNC_DRAFT);
+  const savedLocalSyncDraftRef = useRef(EMPTY_LOCAL_SYNC_DRAFT);
+  const pendingLocalSyncOperations = useRef(new Set<"settings" | "export" | "import">());
+  const applyLocalSyncDraft = useCallback((draft: LocalSyncDraft, saved = false) => {
+    if (saved) savedLocalSyncDraftRef.current = draft;
+    localSyncDraftRef.current = draft;
+    setLocalSyncDraft(draft);
+  }, []);
+  const setLocalSyncFolderPath = (folderPath: string) =>
+    applyLocalSyncDraft({ ...localSyncDraftRef.current, folderPath });
   const [loadingLocalSyncSettings, setLoadingLocalSyncSettings] = useState(false);
   const [savingLocalSyncSettings, setSavingLocalSyncSettings] = useState(false);
   const [exportingLocalSyncOperations, setExportingLocalSyncOperations] = useState(false);
   const [importingLocalSyncOperations, setImportingLocalSyncOperations] = useState(false);
   const [dataSectionErrorMessage, setDataSectionErrorMessage] = useState<string | null>(null);
+  const [opmlImportSummary, setOpmlImportSummary] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const { t: tc } = useTranslation("common");
   const showConfirm = useUiStore((state) => state.showConfirm);
@@ -199,9 +213,9 @@ export function useAccountDetailDangerZone({
 
   useEffect(() => {
     setDataSectionErrorMessage(null);
+    setOpmlImportSummary(null);
     if (account.kind !== "Local") {
-      setLocalSyncFolderPath("");
-      setLocalSyncEnabled(true);
+      applyLocalSyncDraft(EMPTY_LOCAL_SYNC_DRAFT, true);
       return;
     }
 
@@ -214,8 +228,10 @@ export function useAccountDetailDangerZone({
           result,
           Result.inspectError(showLocalSyncSettingsError),
           Result.inspect((settings) => {
-            setLocalSyncFolderPath(settings?.sync_folder_path ?? "");
-            setLocalSyncEnabled(settings?.enabled ?? true);
+            applyLocalSyncDraft(
+              { folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true },
+              true,
+            );
           }),
         );
       })
@@ -228,7 +244,7 @@ export function useAccountDetailDangerZone({
     return () => {
       cancelled = true;
     };
-  }, [account.id, account.kind, showLocalSyncSettingsError]);
+  }, [account.id, account.kind, applyLocalSyncDraft, showLocalSyncSettingsError]);
 
   const handleImportOpml = async (file: File) => {
     if (importInFlightRef.current) {
@@ -238,6 +254,7 @@ export function useAccountDetailDangerZone({
     const importAccountId = account.id;
     importInFlightRef.current = true;
     setImportingOpml(true);
+    setOpmlImportSummary(null);
     try {
       const opmlContent = await file.text();
       const importResult = await importOpml(importAccountId, opmlContent);
@@ -257,22 +274,34 @@ export function useAccountDetailDangerZone({
             return;
           }
 
-          ui.showToast(t("account.import_opml_summary", { added: feeds.length, duplicates: duplicate_count }));
+          const summary = t("account.import_opml_summary", { added: feeds.length, duplicates: duplicate_count });
           const { dirty, pending } = getSettingsDirtyStateSnapshot();
+          const currentDraft = localSyncDraftRef.current;
+          const savedDraft = savedLocalSyncDraftRef.current;
+          const localSyncDirty =
+            currentDraft.folderPath !== savedDraft.folderPath || currentDraft.enabled !== savedDraft.enabled;
           if (
             !ui.settingsOpen ||
             ui.settingsCategory !== "accounts" ||
             ui.settingsAccountId !== importAccountId ||
             dirty ||
-            pending
+            pending ||
+            localSyncDirty ||
+            pendingLocalSyncOperations.current.size > 0 ||
+            ui.confirmDialog.open ||
+            ui.toastMessage?.variant === "sync-recovery"
           ) {
+            setOpmlImportSummary(summary);
             return;
           }
 
           ui.closeSettings();
-          if (!useUiStore.getState().settingsOpen) {
-            ui.openSubscriptionsIndex(undefined, { accountId: importAccountId, summaryFilter: "all" });
+          if (useUiStore.getState().settingsOpen) {
+            setOpmlImportSummary(summary);
+            return;
           }
+          ui.showToast(summary);
+          ui.openSubscriptionsIndex(undefined, { accountId: importAccountId, summaryFilter: "all" });
         }),
       );
     } catch (error) {
@@ -332,20 +361,22 @@ export function useAccountDetailDangerZone({
   };
 
   const handleSaveLocalSyncFolder = async () => {
-    if (account.kind !== "Local" || savingLocalSyncSettings) return;
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("settings")) return;
+    const { folderPath, enabled } = localSyncDraftRef.current;
+    pendingLocalSyncOperations.current.add("settings");
     setSavingLocalSyncSettings(true);
     try {
       Result.pipe(
-        await setLocalAccountSyncSettings(account.id, localSyncFolderPath, localSyncEnabled),
+        await setLocalAccountSyncSettings(account.id, folderPath, enabled),
         Result.inspectError(showLocalSyncSettingsError),
         Result.inspect((settings) => {
           setDataSectionErrorMessage(null);
-          setLocalSyncFolderPath(settings.sync_folder_path);
-          setLocalSyncEnabled(settings.enabled);
+          applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled }, true);
           useUiStore.getState().showToast(t("account.local_sync_settings_saved"));
         }),
       );
     } finally {
+      pendingLocalSyncOperations.current.delete("settings");
       if (mountedRef.current) {
         setSavingLocalSyncSettings(false);
       }
@@ -359,13 +390,15 @@ export function useAccountDetailDangerZone({
     // which never reverts localSyncFolderPath/localSyncEnabled on failure
     // either. The error toast is the user-visible signal; see the
     // "keeps the toggled value" failure-path test below.
-    setLocalSyncEnabled(next);
-    if (localSyncFolderPath.trim().length === 0 || savingLocalSyncSettings) {
+    const { folderPath } = localSyncDraftRef.current;
+    applyLocalSyncDraft({ folderPath, enabled: next });
+    if (folderPath.trim().length === 0 || pendingLocalSyncOperations.current.has("settings")) {
       return;
     }
 
+    pendingLocalSyncOperations.current.add("settings");
     setSavingLocalSyncSettings(true);
-    void setLocalAccountSyncSettings(account.id, localSyncFolderPath, next)
+    void setLocalAccountSyncSettings(account.id, folderPath, next)
       .then((result) => {
         if (!mountedRef.current) return;
         Result.pipe(
@@ -373,8 +406,7 @@ export function useAccountDetailDangerZone({
           Result.inspectError(showLocalSyncSettingsError),
           Result.inspect((settings) => {
             setDataSectionErrorMessage(null);
-            setLocalSyncFolderPath(settings.sync_folder_path);
-            setLocalSyncEnabled(settings.enabled);
+            applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled }, true);
             useUiStore
               .getState()
               .showToast(
@@ -384,6 +416,7 @@ export function useAccountDetailDangerZone({
         );
       })
       .finally(() => {
+        pendingLocalSyncOperations.current.delete("settings");
         if (mountedRef.current) {
           setSavingLocalSyncSettings(false);
         }
@@ -391,7 +424,8 @@ export function useAccountDetailDangerZone({
   };
 
   const handleExportLocalSyncOperations = async () => {
-    if (account.kind !== "Local" || exportingLocalSyncOperations) return;
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("export")) return;
+    pendingLocalSyncOperations.current.add("export");
     setExportingLocalSyncOperations(true);
     try {
       Result.pipe(
@@ -403,6 +437,7 @@ export function useAccountDetailDangerZone({
         }),
       );
     } finally {
+      pendingLocalSyncOperations.current.delete("export");
       if (mountedRef.current) {
         setExportingLocalSyncOperations(false);
       }
@@ -410,7 +445,8 @@ export function useAccountDetailDangerZone({
   };
 
   const handleImportLocalSyncOperations = async () => {
-    if (account.kind !== "Local" || importingLocalSyncOperations) return;
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("import")) return;
+    pendingLocalSyncOperations.current.add("import");
     setImportingLocalSyncOperations(true);
     try {
       Result.pipe(
@@ -435,6 +471,7 @@ export function useAccountDetailDangerZone({
         }),
       );
     } finally {
+      pendingLocalSyncOperations.current.delete("import");
       if (mountedRef.current) {
         setImportingLocalSyncOperations(false);
       }
@@ -480,9 +517,9 @@ export function useAccountDetailDangerZone({
   return {
     handleImportOpml,
     handleExportOpml,
-    localSyncFolderPath,
+    localSyncFolderPath: localSyncDraft.folderPath,
     setLocalSyncFolderPath,
-    localSyncEnabled,
+    localSyncEnabled: localSyncDraft.enabled,
     handleToggleLocalSyncEnabled,
     handleSaveLocalSyncFolder,
     handleExportLocalSyncOperations,
@@ -495,5 +532,6 @@ export function useAccountDetailDangerZone({
     exportingLocalSyncOperations,
     importingLocalSyncOperations,
     dataSectionErrorMessage,
+    opmlImportSummary,
   };
 }

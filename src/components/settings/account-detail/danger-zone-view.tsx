@@ -46,6 +46,7 @@ type AccountDangerZoneViewProps = {
   disabled?: boolean;
   disabledReason?: string;
   dataSectionErrorMessage?: string | null;
+  opmlImportSummary?: string | null;
 };
 
 export function AccountDangerZoneView({
@@ -91,6 +92,7 @@ export function AccountDangerZoneView({
   disabled = false,
   disabledReason,
   dataSectionErrorMessage,
+  opmlImportSummary,
 }: AccountDangerZoneViewProps) {
   const disabledReasonId = useId();
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -204,6 +206,11 @@ export function AccountDangerZoneView({
               </SettingsLoadingActionButton>
             </div>
           </div>
+        ) : null}
+        {opmlImportSummary ? (
+          <p role="status" className="mb-3 text-sm text-foreground-soft">
+            {opmlImportSummary}
+          </p>
         ) : null}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <input
