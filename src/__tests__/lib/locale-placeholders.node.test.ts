@@ -418,7 +418,7 @@ describe("locale interpolation placeholders", () => {
     expect(enReading.cmd_click_browser).toContain("{{modifier}}-click");
     expect(enReading.cmd_click_browser).toContain("Web Preview");
 
-    expect(jaReader.back_to_reader).toContain("記事");
+    expect(jaReader.back_to_reader).toContain("本文");
     expect(jaReader.view_in_browser).toContain("Webプレビュー");
     expect(jaReader.open_in_external_browser).toContain("外部ブラウザ");
     expect(jaReader.browser_view).toBe(jaReading.in_app_browser);
