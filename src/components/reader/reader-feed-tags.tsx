@@ -104,9 +104,10 @@ function FeedTagOptions({
 }) {
   const { t } = useTranslation("reader");
   if (!tags && !retry) return <LoadingStatus />;
-  const names = unavailable
+  const selectedIds = unavailable ? new Set(ids) : undefined;
+  const names = selectedIds
     ? tags
-        ?.filter((tag) => ids.includes(tag.id))
+        ?.filter((tag) => selectedIds.has(tag.id))
         .map((tag) => tag.name)
         .join(", ")
     : undefined;
