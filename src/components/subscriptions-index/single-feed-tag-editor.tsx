@@ -78,7 +78,7 @@ function TagAssignmentList({ tags, feedId, pending, confirmedWhileStale, onToggl
 }
 
 export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleFeedTagEditorProps) {
-  const { t } = useTranslation("common");
+  const { t: tc } = useTranslation("common");
   const busy = useRef(false);
   return (
     <Dialog
@@ -92,7 +92,7 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
         finalFocus={() => getReturnFocus() ?? true}
         className="flex max-h-[90dvh] flex-col sm:max-w-lg"
       >
-        <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={t("close")} />
+        <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={tc("close")} />
       </DialogContent>
     </Dialog>
   );

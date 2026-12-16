@@ -113,7 +113,7 @@ function FeedEditTagRow({ accountId, feedId, disabled, buttonRef, edit }: FeedEd
     ? names.join(", ")
     : query.isError
       ? t("feed_tags.unavailable")
-      : query.isPending || query.isFetching || query.isPaused
+      : names === undefined
         ? t("feed_tags.loading")
         : t("feed_tags.unassigned");
   return (
