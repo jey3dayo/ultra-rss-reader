@@ -330,6 +330,69 @@ describe("useAccountDetailDangerZone", () => {
     expect(consoleError).toHaveBeenCalledWith("Could not open the OPML save location.");
   });
 
+  it("keeps the export confirmation and its reveal failure separate from sync recovery", async () => {
+    const recovery = { message: "Recover sync", variant: "sync-recovery", persistent: true } as const;
+    useUiStore.getState().showToast(recovery);
+    revealExportedOpmlMock.mockResolvedValue(Result.fail({ type: "UserVisible", message: "/tmp/private" }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() =>
+      useAccountDetailDangerZone({
+        account: sampleAccounts[0],
+        queryClient: createTestQueryClient(),
+        t,
+        onAccountDeleted: vi.fn(),
+      }),
+    );
+
+    await act(async () => result.current.handleExportOpml());
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+    const operation = useUiStore.getState().operationToast;
+    expect(operation?.message).toBe("Saved to Local-feeds.opml");
+    const [action] = operation?.actions ?? [];
+    await act(async () => action?.onClick());
+
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+    expect(useUiStore.getState().operationToast).toMatchObject({
+      severity: "error",
+      message: "Couldn't open the save location. Check the folder you chose when saving.",
+    });
+  });
+
+  it.each(["export", "toast"] as const)("leaves a newer %s in place when reveal fails late", async (kind) => {
+    const reveal = createDeferred<ReturnType<typeof Result.fail<{ type: "UserVisible"; message: string }>>>();
+    revealExportedOpmlMock.mockReturnValue(reveal.promise);
+    const { result } = renderHook(() =>
+      useAccountDetailDangerZone({
+        account: sampleAccounts[0],
+        queryClient: createTestQueryClient(),
+        t,
+        onAccountDeleted: vi.fn(),
+      }),
+    );
+    await act(async () => result.current.handleExportOpml());
+    const [action] = useUiStore.getState().toastMessage?.actions ?? [];
+    act(() => {
+      action?.onClick();
+    });
+    expect(revealExportedOpmlMock).toHaveBeenCalledWith(savedOpml.export_id);
+
+    const nextReceipt = { file_name: "new.opml", export_id: "de305d54-75b4-431b-adb2-eb6b9e546015" };
+    if (kind === "export") {
+      exportOpmlToFileMock.mockResolvedValue(Result.succeed(nextReceipt));
+      await act(async () => result.current.handleExportOpml());
+    } else {
+      act(() => useUiStore.getState().showToast("Newer notification"));
+    }
+    await act(async () => {
+      reveal.resolve(Result.fail({ type: "UserVisible", message: "/tmp/private" }));
+      await reveal.promise;
+    });
+
+    expect(useUiStore.getState().toastMessage?.message).toBe(
+      kind === "export" ? "Saved to new.opml" : "Newer notification",
+    );
+  });
+
   it("shows the export error toast when the native save dialog is unavailable", async () => {
     showSaveDialogMock.mockRejectedValue(new Error("dialog unavailable"));
 

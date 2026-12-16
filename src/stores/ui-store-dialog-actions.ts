@@ -10,10 +10,12 @@ type UiStoreDialogSliceActions = Pick<
 > &
   UiStoreToastActions;
 
+export type ToastSlot = "toastMessage" | "operationToast";
+
 export type UiStoreDialogToastRuntime = {
-  clearToastDismissTimer: () => void;
+  clearToastDismissTimer: (slot?: ToastSlot) => void;
   nextToastAnnouncementId: () => number;
-  scheduleToastDismiss: (data: ToastData, set: UiStoreSet) => void;
+  scheduleToastDismiss: (data: ToastData, set: UiStoreSet, slot?: ToastSlot) => void;
 };
 
 function mergeCoalescedToast(current: ToastData | null, incoming: ToastData): ToastData {
@@ -33,16 +35,20 @@ export function createUiStoreDialogActions(
     openAddFeedDialog: () => set({ isAddFeedDialogOpen: true }),
     closeAddFeedDialog: () => set({ isAddFeedDialogOpen: false }),
     showToast: (message) => {
-      toastRuntime.clearToastDismissTimer();
       const incoming: ToastData = typeof message === "string" ? { message } : message;
       let data = incoming;
+      const keepsRecoveryVisible = incoming.variant === "feed-added" || incoming.variant === "opml-export";
       let canReplace = true;
+      let slot: ToastSlot = "toastMessage";
       set((state) => {
         const isRoutineToast = !data.persistent && data.severity !== "warning" && data.severity !== "error";
-        canReplace = !(state.toastMessage?.variant === "sync-recovery" && isRoutineToast);
-        if (canReplace) data = mergeCoalescedToast(state.toastMessage, incoming);
+        const recovering = state.toastMessage?.variant === "sync-recovery";
+        if (keepsRecoveryVisible && recovering) slot = "operationToast";
+        canReplace = slot === "operationToast" || !(recovering && isRoutineToast);
+        if (canReplace) data = mergeCoalescedToast(state[slot], incoming);
         return {
-          toastMessage: canReplace ? data : state.toastMessage,
+          [slot]: canReplace ? data : state[slot],
+          ...(keepsRecoveryVisible && slot === "toastMessage" ? { operationToast: null } : {}),
           toastAnnouncements:
             state.toastAnnouncements.at(-1)?.message === incoming.message
               ? state.toastAnnouncements
@@ -52,11 +58,19 @@ export function createUiStoreDialogActions(
                 ],
         };
       });
-      if (canReplace) toastRuntime.scheduleToastDismiss(data, set);
+      toastRuntime.clearToastDismissTimer(slot);
+      if (keepsRecoveryVisible && slot === "toastMessage") {
+        toastRuntime.clearToastDismissTimer("operationToast");
+      }
+      if (canReplace) toastRuntime.scheduleToastDismiss(data, set, slot);
     },
     clearToast: () => {
       toastRuntime.clearToastDismissTimer();
       set({ toastMessage: null });
+    },
+    clearOperationToast: () => {
+      toastRuntime.clearToastDismissTimer("operationToast");
+      set({ operationToast: null });
     },
     clearToastAnnouncement: (id) =>
       set((state) => ({

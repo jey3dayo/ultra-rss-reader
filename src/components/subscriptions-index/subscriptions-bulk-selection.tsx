@@ -15,6 +15,8 @@ export type SubscriptionsBulkSelection = {
   checkedCount: number;
   hiddenCheckedCount: number;
   allVisibleCheckState: "none" | "some" | "all";
+  visibleSelectableCount: number;
+  matchingSelectableCount: number;
   skippedKeptCount: number;
   toggleButtonRef: RefObject<HTMLButtonElement | null>;
   labels: {
@@ -22,6 +24,7 @@ export type SubscriptionsBulkSelection = {
     end: string;
     selectAllVisible: (count: number) => string;
     selectAllVisibleAria: string;
+    selectAllMatching: (count: number) => string;
     skippedKept: (count: number) => string;
     rowSelectAria: (title: string) => string;
     selectedCount: (count: number) => string;
@@ -32,12 +35,12 @@ export type SubscriptionsBulkSelection = {
   onEnd: () => void;
   onToggleFeed: (feedId: string) => void;
   onToggleAllVisible: () => void;
+  onSelectAllMatching: () => void;
   onRequestUnsubscribe: () => void;
 };
 
 type SubscriptionsBulkSelectAllRowProps = {
   bulkSelection: SubscriptionsBulkSelection;
-  visibleRowCount: number;
 };
 
 // The checkbox shares a column with the feed rows' checkboxes: pl-9 mirrors the group rows' indent,
@@ -65,8 +68,9 @@ function SubscriptionsBulkDisclosure({ open, className, testId, children }: Subs
   );
 }
 
-export function SubscriptionsBulkSelectAllRow({ bulkSelection, visibleRowCount }: SubscriptionsBulkSelectAllRowProps) {
-  const { allVisibleCheckState, skippedKeptCount, labels } = bulkSelection;
+export function SubscriptionsBulkSelectAllRow({ bulkSelection }: SubscriptionsBulkSelectAllRowProps) {
+  const { allVisibleCheckState, visibleSelectableCount, matchingSelectableCount, skippedKeptCount, labels } =
+    bulkSelection;
   const checkboxId = useId();
 
   return (
@@ -87,6 +91,7 @@ export function SubscriptionsBulkSelectAllRow({ bulkSelection, visibleRowCount }
                 id={checkboxId}
                 checked={allVisibleCheckState === "all"}
                 indeterminate={allVisibleCheckState === "some"}
+                disabled={visibleSelectableCount === 0}
                 aria-label={labels.selectAllVisibleAria}
                 onCheckedChange={bulkSelection.onToggleAllVisible}
                 className={cn(
@@ -98,8 +103,13 @@ export function SubscriptionsBulkSelectAllRow({ bulkSelection, visibleRowCount }
                 {allVisibleCheckState === "some" ? <Minus className="size-3.5" strokeWidth={2.4} /> : undefined}
               </Checkbox>
             </span>
-            <span className="min-w-0 tabular-nums">{labels.selectAllVisible(visibleRowCount)}</span>
+            <span className="min-w-0 tabular-nums">{labels.selectAllVisible(visibleSelectableCount)}</span>
           </label>
+          {matchingSelectableCount > visibleSelectableCount ? (
+            <Button type="button" variant="outline" size="multiline" onClick={bulkSelection.onSelectAllMatching}>
+              {labels.selectAllMatching(matchingSelectableCount)}
+            </Button>
+          ) : null}
           {skippedKeptCount > 0 ? (
             <span className="ml-auto text-[0.72rem] text-foreground-soft">{labels.skippedKept(skippedKeptCount)}</span>
           ) : null}

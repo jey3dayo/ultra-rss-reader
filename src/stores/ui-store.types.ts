@@ -101,6 +101,7 @@ export type UiState = {
   shortcutsHelpOpen: boolean;
   isAddFeedDialogOpen: boolean;
   toastMessage: ToastData | null;
+  operationToast: ToastData | null;
   toastAnnouncements: ToastAnnouncement[];
   recentlyReadIds: Set<string>;
   retainedArticleIds: Set<string>;
@@ -130,6 +131,7 @@ export type UiActions = {
   restoreAccountSelection: (id: string, options?: { focusedPane?: FocusedPane }) => void;
   clearSelectedAccount: () => void;
   selectFeed: (feedId: string) => void;
+  openAddedFeed: (accountId: string, feedId: string) => void;
   selectFeedFromCurrentContext: (feedId: string) => void;
   selectFolder: (folderId: string) => void;
   selectFolderFromCurrentContext: (folderId: string) => void;
@@ -203,6 +205,7 @@ export type UiActions = {
   closeShortcutsHelp: () => void;
   showToast: (message: string | ToastData) => void;
   clearToast: () => void;
+  clearOperationToast: () => void;
   clearToastAnnouncement: (id: number) => void;
   addRecentlyRead: (id: string) => void;
   removeRecentlyRead: (id: string) => void;
@@ -280,7 +283,7 @@ export type UiStoreDialogState = Pick<
   "isAddFeedDialogOpen" | "toastMessage" | "confirmDialog" | "accountSetupSession"
 >;
 
-export type UiStoreToastState = Pick<UiStoreState, "toastMessage" | "toastAnnouncements">;
+export type UiStoreToastState = Pick<UiStoreState, "toastMessage" | "operationToast" | "toastAnnouncements">;
 
 export type UiStoreSyncProgressState = Pick<UiStoreState, "syncProgress">;
 
@@ -312,6 +315,7 @@ export type UiStoreReaderActions = Pick<
   | "restoreAccountSelection"
   | "clearSelectedAccount"
   | "selectFeed"
+  | "openAddedFeed"
   | "selectFeedFromCurrentContext"
   | "selectFolder"
   | "selectFolderFromCurrentContext"
@@ -420,7 +424,10 @@ export type UiStoreDialogActions = Pick<
   | "closeConfirm"
 >;
 
-export type UiStoreToastActions = Pick<UiStoreState, "showToast" | "clearToast" | "clearToastAnnouncement">;
+export type UiStoreToastActions = Pick<
+  UiStoreState,
+  "showToast" | "clearToast" | "clearOperationToast" | "clearToastAnnouncement"
+>;
 
 export type UiStoreSyncProgressActions = Pick<UiStoreState, "applySyncProgress" | "clearSyncProgress">;
 

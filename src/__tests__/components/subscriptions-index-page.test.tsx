@@ -8,6 +8,8 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
+import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
+import { BulkUnsubscribeRunner } from "@/components/subscriptions-index/bulk-unsubscribe-runner";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import type { SubscriptionsIndexPageView } from "@/components/subscriptions-index/subscriptions-index-page-view";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
@@ -225,6 +227,73 @@ describe("SubscriptionsIndexPage", () => {
   afterEach(() => {
     vi.useRealTimers();
     setDocumentVisibilityState("visible");
+  });
+
+  it("selects expanded rows by default and includes collapsed search results only on explicit selection", async () => {
+    const [sample] = feedRows;
+    if (!sample) throw new Error("Expected synthetic feed fixture");
+    const cases = [
+      ["a-1", "folder-1", "Match A1"],
+      ["a-2", "folder-1", "Match A2"],
+      ["b-1", "folder-2", "Match B1"],
+      ["b-2", "folder-2", "Match B2"],
+      ["b-3", "folder-2", "Match B3"],
+      ["other", null, "Outside results"],
+    ] as const;
+    feedRows = cases.map(([id, folderId, title]) => ({
+      ...sample,
+      id,
+      folder_id: folderId,
+      title,
+      url: `https://feeds.example.test/${id}.xml`,
+    }));
+
+    const user = userEvent.setup();
+    render(
+      <>
+        <BulkUnsubscribeRunner />
+        <SubscriptionsIndexPage />
+      </>,
+      { wrapper: createWrapper() },
+    );
+    const groupA = await screen.findByTestId("subscriptions-folder-row-folder-1");
+    const groupB = screen.getByTestId("subscriptions-folder-row-folder-2");
+    await user.click(groupB);
+    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    expect(screen.getByRole("button", { name: "絞り込み結果をすべて選択（6件）" })).toBeInTheDocument();
+
+    await user.type(screen.getByRole("searchbox"), "Match");
+    expect(screen.getByText("展開中をすべて選択（2件）")).toBeInTheDocument();
+    const selectExpanded = screen.getByRole("checkbox", { name: "展開中のフィードをすべて選択" });
+    await user.click(selectExpanded);
+    expect(screen.getByText("2件を選択中")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "購読解除…" }));
+    const expandedDialog = await screen.findByRole("dialog", { name: "2件の購読を解除" });
+    expect(within(expandedDialog).getByText("Match A1")).toBeInTheDocument();
+    expect(within(expandedDialog).getByText("Match A2")).toBeInTheDocument();
+    expect(within(expandedDialog).queryByText("Match B1")).not.toBeInTheDocument();
+    await user.click(within(expandedDialog).getByRole("button", { name: "キャンセル" }));
+    expect(deleteFeedCalls).toEqual([]);
+
+    await user.click(groupA);
+    expect(selectExpanded).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("2件を選択中（うち2件は非表示）")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "検索結果をすべて選択（5件）" }));
+    expect(screen.getByText("5件を選択中（うち5件は非表示）")).toBeInTheDocument();
+    expect(groupB).toHaveAttribute("aria-expanded", "false");
+    await user.click(groupA);
+    expect(screen.getByText("5件を選択中（うち3件は非表示）")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "購読解除…" }));
+    const fullDialog = await screen.findByRole("dialog", { name: "5件の購読を解除" });
+    expect(within(fullDialog).getByText("Match B3")).toBeInTheDocument();
+    expect(within(fullDialog).queryByText("Outside results")).not.toBeInTheDocument();
+    const confirm = within(fullDialog).getByRole("button", { name: /5件のフィードの購読を解除します/ });
+    await waitFor(() => expect(confirm).toHaveFocus());
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect([...deleteFeedCalls].sort()).toEqual(["a-1", "a-2", "b-1", "b-2", "b-3"]));
   });
 
   it("renders the filter bar and selects the first feed by default", async () => {
@@ -1756,6 +1825,43 @@ describe("SubscriptionsIndexPage", () => {
     expect(await screen.findByTestId("subscriptions-folder-row-folder-1")).toHaveAttribute("aria-expanded", "false");
     const detailPane = screen.getByTestId("subscriptions-detail-pane");
     expect(await within(detailPane).findByRole("heading", { name: "Example Feed" })).toBeInTheDocument();
+  });
+
+  it("opens the added feed using the current subscriptions owner after the old index unmounts", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await screen.findByRole("searchbox");
+
+    const toast = createAddedFeedToast({
+      accountId: "acc-1",
+      feedId: "feed-1",
+      folderWarning: null,
+      fromSubscriptionsWorkspace: true,
+      t: i18n.getFixedT("ja", "reader"),
+    });
+    act(() => useUiStore.getState().showToast(toast));
+    unmount();
+    act(() => toast.actions?.[0]?.onClick());
+    expect(useUiStore.getState().subscriptionsWorkspace?.accountId).toBe("acc-1");
+    expect(useUiStore.getState().toastMessage).toBe(toast);
+
+    act(() => {
+      useUiStore.getState().setLayoutMode("compact");
+      useUiStore.setState({ selectedAccountId: "acc-2" });
+    });
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+    await user.type(await screen.findByRole("searchbox"), "Example");
+
+    act(() => toast.actions?.[0]?.onClick());
+
+    expect(useUiStore.getState().subscriptionsIndexReturnStates.get("acc-1")?.searchQuery).toBe("Example");
+    expect(useUiStore.getState()).toMatchObject({
+      subscriptionsWorkspace: null,
+      selectedAccountId: "acc-1",
+      selection: { type: "feed", feedId: "feed-1" },
+      viewMode: "all",
+      toastMessage: null,
+    });
   });
 
   it("opens a fresh subscriptions list for a different account", async () => {

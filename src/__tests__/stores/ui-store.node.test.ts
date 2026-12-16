@@ -34,6 +34,7 @@ import { useUiStore } from "../../stores/ui-store";
 type ExpectedUiStoreReaderActions = UiStoreReaderSelectionActions &
   Pick<
     UiStoreState,
+    | "openAddedFeed"
     | "openSubscriptionsIndex"
     | "closeSubscriptionsWorkspace"
     | "switchSubscriptionsAccount"
@@ -129,6 +130,7 @@ function expectInitialUiStateDefaults() {
     shortcutsHelpOpen: false,
     isAddFeedDialogOpen: false,
     toastMessage: null,
+    operationToast: null,
     toastAnnouncements: [],
     recentlyReadIds: new Set(),
     retainedArticleIds: new Set(),

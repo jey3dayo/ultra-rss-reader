@@ -1,4 +1,7 @@
 {
+  "build": {
+    "beforeBuildCommand": "pnpm run build:store"
+  },
   "bundle": {
     "createUpdaterArtifacts": false
   },

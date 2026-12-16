@@ -5,6 +5,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalFeed, createFolder, discoverFeeds, updateFeedFolder } from "@/api/tauri-commands";
+import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import {
   getAddFeedDialogRestartBlockerSnapshot,
   resolveAddFeedDiscoveryAction,
@@ -13,6 +14,7 @@ import {
 import i18n from "@/lib/i18n";
 import { resolveAddFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
+import { useUiStore } from "@/stores/ui-store";
 
 vi.mock("@/api/tauri-commands", () => ({
   addLocalFeed: vi.fn(),
@@ -28,6 +30,7 @@ const localizedApiHtmlAuthErrorMessage =
   "認証エラー: サーバーから想定外の応答が返されました。サーバーURLとアクセス認証の設定を確認してください。";
 
 setupBrowserTestDom();
+const initialUiState = useUiStore.getState();
 
 describe("useAddFeedDialogActions", () => {
   beforeEach(() => {
@@ -38,6 +41,8 @@ describe("useAddFeedDialogActions", () => {
   });
 
   afterEach(async () => {
+    useUiStore.getState().clearToast();
+    useUiStore.setState(initialUiState, true);
     vi.restoreAllMocks();
     await i18n.changeLanguage("en");
   });
@@ -448,7 +453,7 @@ describe("useAddFeedDialogActions", () => {
     });
   });
 
-  it("adds the selected discovered feed and assigns the selected folder", async () => {
+  it("adds the chosen feed and opens its All list only on the success action, even with no unread articles", async () => {
     vi.mocked(addLocalFeed).mockResolvedValue(
       Result.succeed({
         id: "feed-new",
@@ -468,7 +473,11 @@ describe("useAddFeedDialogActions", () => {
     vi.mocked(updateFeedFolder).mockResolvedValue(Result.succeed(null));
 
     const dispatch = vi.fn();
-    const onOpenChange = vi.fn();
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    store.selectSmartView("unread");
+    store.openAddFeedDialog();
+    const onOpenChange = vi.fn(store.closeAddFeedDialog);
     const queryClient = new QueryClient();
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
 
@@ -509,7 +518,7 @@ describe("useAddFeedDialogActions", () => {
         },
         queryClient,
         onOpenChange,
-        showToast: vi.fn(),
+        showToast: store.showToast,
         t,
       }),
     );
@@ -524,6 +533,93 @@ describe("useAddFeedDialogActions", () => {
       resolveAddFeedInvalidationQueryKeys({ accountId: "account-1" }).map((queryKey) => ({ queryKey })),
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(useUiStore.getState()).toMatchObject({
+      selection: { type: "smart", kind: "unread" },
+      viewMode: "unread",
+      isAddFeedDialogOpen: false,
+      toastMessage: { message: t("feed_added"), severity: "success" },
+    });
+
+    const actions = useUiStore.getState().toastMessage?.actions;
+    expect(actions?.map(({ label }) => label)).toEqual([t("feed_added_open"), t("feed_added_add_another")]);
+    actions?.[0]?.onClick();
+    expect(useUiStore.getState()).toMatchObject({
+      selectedAccountId: "account-1",
+      selection: { type: "feed", feedId: "feed-new" },
+      viewMode: "all",
+      toastMessage: null,
+    });
+  });
+
+  it("opens the Add Feed dialog again without changing the current selection", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    store.selectFeed("feed-existing");
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
+    store.showToast(toast);
+
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState()).toMatchObject({
+      selectedAccountId: "account-1",
+      selection: { type: "feed", feedId: "feed-existing" },
+      viewMode: "unread",
+      isAddFeedDialogOpen: true,
+      toastMessage: null,
+    });
+  });
+
+  it("does not run a success action in an account that was selected later", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
+    store.showToast(toast);
+    store.selectAccount("account-2");
+    store.selectFeed("feed-other-account");
+
+    toast.actions?.[0]?.onClick();
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState()).toMatchObject({
+      selectedAccountId: "account-2",
+      selection: { type: "feed", feedId: "feed-other-account" },
+      viewMode: "unread",
+      isAddFeedDialogOpen: false,
+    });
+  });
+
+  it("leaves the success actions usable after another overlay blocks the first click", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
+    store.showToast(toast);
+    store.showConfirm("Confirm", vi.fn());
+
+    toast.actions?.[0]?.onClick();
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState().toastMessage).toBe(toast);
+    expect(useUiStore.getState().selection).toEqual({ type: "all" });
+    expect(useUiStore.getState().isAddFeedDialogOpen).toBe(false);
+
+    store.closeConfirm();
+    toast.actions?.[0]?.onClick();
+    expect(useUiStore.getState().toastMessage).toBeNull();
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+  });
+
+  it("keeps the added-feed actions independent of an actionable sync recovery notice", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("account-1");
+    const recovery = { message: "Reconnect this account", variant: "sync-recovery", persistent: true } as const;
+    const toast = createAddedFeedToast({ accountId: "account-1", feedId: "feed-new", folderWarning: null, t });
+    store.showToast(recovery);
+    store.showToast(toast);
+    store.showToast("Routine update");
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+    expect(useUiStore.getState().operationToast).toBe(toast);
+
+    toast.actions?.[1]?.onClick();
+    expect(useUiStore.getState().isAddFeedDialogOpen).toBe(true);
+    expect(useUiStore.getState().operationToast).toBeNull();
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
   });
 
   it("keeps add feed successful when selected folder assignment fails", async () => {
@@ -597,10 +693,16 @@ describe("useAddFeedDialogActions", () => {
 
     expect(addLocalFeed).toHaveBeenCalledWith("account-1", "https://example.com/feed.xml");
     expect(updateFeedFolder).toHaveBeenCalledWith("feed-new", "folder-1");
-    expect(showToast).toHaveBeenCalledWith({
-      message: t("feed_added_folder_failed", { message: "folder was deleted" }),
-      severity: "warning",
-    });
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: t("feed_added_folder_failed", { message: "folder was deleted" }),
+        severity: "warning",
+        actions: [
+          expect.objectContaining({ label: t("feed_added_open") }),
+          expect.objectContaining({ label: t("feed_added_add_another") }),
+        ],
+      }),
+    );
     expect(consoleError).toHaveBeenCalledWith("Failed to assign folder:", "UserVisible");
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

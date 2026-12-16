@@ -17,10 +17,12 @@ import {
   resetSettingsModalPreloadSession,
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
+import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { APP_EVENTS } from "@/constants/events";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/design-system";
 import { setBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
+import i18n from "@/lib/i18n";
 import { TAURI_EVENT_LISTENER_FAILURE_EVENT } from "@/lib/runtime/tauri-event-listeners";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -981,6 +983,38 @@ describe("AppShell", () => {
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage?.message).toBeTruthy();
     });
+  });
+
+  it("shows feed-added actions without replacing the sync recovery card", async () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const recovery = within(screen.getByTestId("app-toast"));
+    expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
+    fireEvent.click(recovery.getByRole("button", { name: "Retry sync" }));
+    expect(retrySync).toHaveBeenCalledOnce();
+
+    const followup = within(screen.getByTestId("feed-added-toast"));
+    fireEvent.click(followup.getByRole("button", { name: "Open" }));
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+    expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+    expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
   });
 
   it("moves the bottom-right debug HUD away while an undo toast is visible", async () => {

@@ -10,7 +10,6 @@ import {
   getLocalAccountSyncSettings,
   importLocalAccountSyncOperations,
   importOpml,
-  revealExportedOpml,
   setLocalAccountSyncSettings,
 } from "@/api/tauri-commands";
 import { showSaveDialog } from "@/lib/platform/save-dialog";
@@ -29,6 +28,7 @@ import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../../account-detail/toast";
 import type { AccountDetailAccount } from "../../account-detail/types";
+import { announceOpmlExport } from "./opml-export-feedback";
 
 type AccountDetailDangerZoneParams = {
   account: AccountDetailAccount;
@@ -294,28 +294,9 @@ export function useAccountDetailDangerZone({
       Result.pipe(
         exportResult,
         Result.inspectError(showExportError),
-        Result.inspect(({ export_id, file_name }) => {
+        Result.inspect((receipt) => {
           setDataSectionErrorMessage(null);
-          const { showToast } = useUiStore.getState();
-          showToast({
-            message: t("account.export_opml_saved", { fileName: file_name }),
-            severity: "success",
-            actions: [
-              {
-                label: t("account.export_opml_open_location"),
-                onClick: async () => {
-                  Result.pipe(
-                    await revealExportedOpml(export_id),
-                    Result.inspectError(() => {
-                      console.error("Could not open the OPML save location.");
-                      const message = t("account.export_opml_open_location_failed");
-                      showToast({ message, persistent: true, severity: "error" });
-                    }),
-                  );
-                },
-              },
-            ],
-          });
+          announceOpmlExport(t, receipt);
         }),
       );
     } catch (error) {
