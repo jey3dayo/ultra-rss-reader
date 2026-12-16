@@ -169,10 +169,7 @@ export function AppToastView({
       )}
     >
       {showInBrowserRail ? (
-        <AppToastRailContent
-          {...contentProps}
-          message={completionMessage ? `${message} ${completionMessage}` : message}
-        />
+        <AppToastRailContent {...contentProps} message={formatRailMessage(message, completionMessage)} />
       ) : (
         <AppToastStackedContent
           {...contentProps}
@@ -225,7 +222,7 @@ function AppToastStackedContent({
             )}
           >
             {renderToastMessage(message, sentences)}
-            {completionMessage ? <span className="mt-1 block text-foreground-soft">{completionMessage}</span> : null}
+            <ToastCompletionMessage message={completionMessage} />
           </span>
           {showClose && (
             <Button
@@ -299,6 +296,14 @@ function AppToastStackedContent({
       )}
     </>
   );
+}
+
+function formatRailMessage(message: string, completionMessage?: string) {
+  return completionMessage ? `${message} ${completionMessage}` : message;
+}
+
+function ToastCompletionMessage({ message }: { message?: string }) {
+  return message ? <span className="mt-1 block text-foreground-soft">{message}</span> : null;
 }
 
 function ToastLinkAction({ action }: { action: ToastAction }) {

@@ -29,6 +29,7 @@ import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../../account-detail/toast";
 import type { AccountDetailAccount } from "../../account-detail/types";
+import { startOpmlImportReceipt } from "./opml-import-receipt";
 
 type AccountDetailDangerZoneParams = {
   account: AccountDetailAccount;
@@ -254,6 +255,7 @@ export function useAccountDetailDangerZone({
     const importAccountId = account.id;
     const importAccountName = account.name;
     const isLocalImport = account.kind === "Local";
+    const receipt = isLocalImport ? startOpmlImportReceipt(queryClient, importAccountId) : null;
     importInFlightRef.current = true;
     setImportingOpml(true);
     setOpmlImportSummary(null);
@@ -261,14 +263,16 @@ export function useAccountDetailDangerZone({
       const opmlContent = await file.text();
       const importResult = await importOpml(importAccountId, opmlContent);
       if (!mountedRef.current && !isLocalImport) return;
+      const shouldReport = receipt?.settle() ?? true;
 
       Result.pipe(
         importResult,
         Result.inspectError((error) => {
-          if (mountedRef.current) showImportError(error);
+          if (mountedRef.current && shouldReport) showImportError(error);
         }),
         Result.inspect(({ feeds, duplicate_count }) => {
           invalidateOpmlImportQueries(queryClient);
+          if (!shouldReport) return;
           const ui = useUiStore.getState();
           if (!isLocalImport) {
             setDataSectionErrorMessage(null);
@@ -318,10 +322,12 @@ export function useAccountDetailDangerZone({
         }),
       );
     } catch (error) {
-      if (mountedRef.current) {
+      const shouldReport = receipt?.settle() ?? true;
+      if (mountedRef.current && shouldReport) {
         showImportError({ message: getErrorMessage(error) });
       }
     } finally {
+      receipt?.release();
       importInFlightRef.current = false;
       if (mountedRef.current) {
         setImportingOpml(false);

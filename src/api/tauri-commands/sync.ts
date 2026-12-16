@@ -3,13 +3,13 @@ import {
   exportOpmlToFileArgs,
   importOpmlArgs,
   NullResponseSchema,
+  OpmlImportResultSchema,
   SyncResultSchema,
   startupSyncArgs,
   syncAccountArgs,
   syncFeedArgs,
   WakeSyncResultSchema,
 } from "@/api/schemas";
-import { OpmlImportResultSchema } from "@/api/schemas/feed";
 import { safeInvoke } from "./runtime";
 
 export const getSyncState = () => safeInvoke("get_sync_state", { response: BooleanResponseSchema });
