@@ -129,6 +129,22 @@ function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
   );
 }
 
+function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inboxFailed" | "reason">) {
+  const { t } = useTranslation("settings");
+  const message =
+    reason === "limit"
+      ? "tag_sync.limit"
+      : reason === "unsupported_folder"
+        ? "tag_sync.unsupported_folder"
+        : "tag_sync.failed";
+  return (
+    <>
+      {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
+      {failed && <SettingsErrorCard message={t(message)} />}
+    </>
+  );
+}
+
 export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, change, retry }: Props) {
   const { t } = useTranslation("settings");
   return (
@@ -138,18 +154,7 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, 
       surface="flat"
       className="mb-6 sm:mb-7"
     >
-      {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
-      {failed && (
-        <SettingsErrorCard
-          message={t(
-            reason === "limit"
-              ? "tag_sync.limit"
-              : reason === "unsupported_folder"
-                ? "tag_sync.unsupported_folder"
-                : "tag_sync.failed",
-          )}
-        />
-      )}
+      <SyncErrors failed={failed} inboxFailed={inboxFailed} reason={reason} />
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void retry()}>
           {t("tag_sync.retry_status")}
