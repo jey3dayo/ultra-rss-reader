@@ -206,6 +206,7 @@
     "heading": "Subscription tag sync",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. Tag names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",
+    "retry_status": "Reload sync settings",
     "change_folder": "Change folder",
     "disconnect": "Disconnect sync",
     "disconnect_confirm": "Disconnect this device",

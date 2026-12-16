@@ -1,3 +1,4 @@
+-- destructive-migration: only a later sync folder change removes the old intake registration; migration leaves existing data untouched.
 CREATE TABLE feed_tag_inbox (
     account_id TEXT PRIMARY KEY REFERENCES feed_tag_sync(account_id) ON DELETE CASCADE,
     receiver_id TEXT NOT NULL UNIQUE
