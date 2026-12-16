@@ -15,6 +15,7 @@ export const checkJobs = [
 ] as const;
 
 export type Plan = {
+  empty?: true;
   full: boolean;
   frontend: boolean;
   native: boolean;
@@ -127,7 +128,7 @@ function applyPathToPlan(plan: Plan, path: string, kind: PathKind): void {
 }
 
 export function planChanges(event: string, paths: readonly string[]): Plan {
-  if (event !== "pull_request" || paths.length === 0) return fullPlan();
+  if (event !== "pull_request") return fullPlan();
   const plan: Plan = {
     full: false,
     frontend: false,
@@ -136,6 +137,7 @@ export function planChanges(event: string, paths: readonly string[]): Plan {
     windows: false,
     storybook: false,
   };
+  if (paths.length === 0) return { ...plan, empty: true };
   for (const path of paths) {
     if (unsafePath(path) || sharedOrPlatformPath(path)) return fullPlan();
     const kind = classifyPath(path);
@@ -147,8 +149,8 @@ export function planChanges(event: string, paths: readonly string[]): Plan {
 
 export function requiredJobs(plan: Plan, event = "pull_request"): Record<string, boolean> {
   return {
-    toolchain: true,
-    format: true,
+    toolchain: !plan.empty,
+    format: !plan.empty,
     lint: plan.frontend,
     "react-doctor-diff": event === "pull_request" && plan.frontend,
     "rust-clippy": plan.native,
@@ -185,9 +187,11 @@ export function parseChangedPaths(diff: string): ChangedPaths {
   return { paths, unclassifiable };
 }
 
-export function detectPlan(event: string, readDiff: () => string): Plan {
+export function detectPlan(event: string, readDiff: () => string | null): Plan {
   if (event !== "pull_request") return fullPlan();
   // Detection errors fail the planner; they must never turn an incomplete diff into a smaller plan.
-  const { paths, unclassifiable } = parseChangedPaths(readDiff());
+  const diff = readDiff();
+  if (diff === null) return fullPlan();
+  const { paths, unclassifiable } = parseChangedPaths(diff);
   return unclassifiable ? fullPlan() : planChanges(event, paths);
 }
