@@ -1,10 +1,39 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { type ReactNode, useLayoutEffect } from "react";
 import { useArgs } from "storybook/preview-api";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import { ShortcutsHelpModal } from "./shortcuts-help-modal";
+
+type ShortcutStoreFixtureProps = {
+  children: ReactNode;
+  platformKind: "macos" | "windows";
+};
+
+function ShortcutStoreFixture({ children, platformKind }: ShortcutStoreFixtureProps) {
+  useLayoutEffect(() => {
+    const { platform } = usePlatformStore.getState();
+    const { prefs } = usePreferencesStore.getState();
+    const { openSettings } = useUiStore.getState();
+    const storyPlatform = { ...platform, kind: platformKind };
+    const storyPrefs = {};
+    const storyOpenSettings = fn();
+
+    usePlatformStore.setState({ platform: storyPlatform });
+    usePreferencesStore.setState({ prefs: storyPrefs });
+    useUiStore.setState({ openSettings: storyOpenSettings });
+
+    return () => {
+      if (usePlatformStore.getState().platform === storyPlatform) usePlatformStore.setState({ platform });
+      if (usePreferencesStore.getState().prefs === storyPrefs) usePreferencesStore.setState({ prefs });
+      if (useUiStore.getState().openSettings === storyOpenSettings) useUiStore.setState({ openSettings });
+    };
+  }, [platformKind]);
+
+  return children;
+}
 
 const meta = {
   title: "Reader/Dialog/ShortcutsHelpModal",
@@ -14,22 +43,13 @@ const meta = {
     docs: { story: { inline: false, height: "800px" } },
   },
   args: { open: true, onOpenChange: fn() },
-  beforeEach: ({ parameters }) => {
-    const { platform } = usePlatformStore.getState();
-    const { prefs } = usePreferencesStore.getState();
-    const { openSettings } = useUiStore.getState();
-    usePlatformStore.setState({
-      platform: { ...platform, kind: parameters.platform === "windows" ? "windows" : "macos" },
-    });
-    usePreferencesStore.setState({ prefs: {} });
-    useUiStore.setState({ openSettings: fn() });
-
-    return () => {
-      usePlatformStore.setState({ platform });
-      usePreferencesStore.setState({ prefs });
-      useUiStore.setState({ openSettings });
-    };
-  },
+  decorators: [
+    (Story, { parameters }) => (
+      <ShortcutStoreFixture platformKind={parameters.platform === "windows" ? "windows" : "macos"}>
+        <Story />
+      </ShortcutStoreFixture>
+    ),
+  ],
   render: function HelpDialog(args) {
     const [, updateArgs] = useArgs();
     return (
@@ -57,6 +77,7 @@ export const NoMatches: Story = {
   play: async ({ canvasElement }) => {
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
     await userEvent.type(dialog.getByRole("searchbox"), "no-such-shortcut");
-    await expect(await dialog.findByRole("status")).toBeVisible();
+    const status = await dialog.findByRole("status");
+    await waitFor(() => expect(status).toBeVisible());
   },
 };
