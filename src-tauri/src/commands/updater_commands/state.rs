@@ -6,6 +6,7 @@ use tokio::sync::Mutex;
 
 use super::super::database_maintenance_busy_error;
 use super::super::dto::AppError;
+use super::db_policy::{VerifiedDbUpdate, VerifiedPackage};
 
 pub(crate) static DOWNLOADING: AtomicBool = AtomicBool::new(false);
 pub(crate) static DOWNLOAD_SESSION_ID: AtomicU64 = AtomicU64::new(0);
@@ -15,11 +16,14 @@ pub(crate) struct PendingUpdateHandle {
     pub(crate) update: Update,
     pub(crate) version: String,
     pub(crate) source: String,
+    pub(super) candidate_id: String,
+    pub(super) db_policy: VerifiedDbUpdate,
+    pub(super) consent_schema: Option<i32>,
     /// Bytes downloaded but not yet installed. Populated when install is
     /// deferred until the user requests a restart: always on non-macOS
     /// platforms, and on macOS when the sync/maintenance guard was busy at
     /// download completion. `None` after a macOS immediate install.
-    pub(crate) downloaded_bytes: Option<Vec<u8>>,
+    pub(super) downloaded_bytes: Option<VerifiedPackage>,
 }
 
 /// Cached update handle from the last successful check. The version/source
@@ -60,6 +64,7 @@ impl<T> PendingUpdateSlot<T> {
         self.generation = self.generation.wrapping_add(1);
     }
 
+    #[cfg(test)]
     pub(crate) fn clear(&mut self) {
         self.replace(None);
     }
@@ -67,6 +72,14 @@ impl<T> PendingUpdateSlot<T> {
     pub(crate) fn replace(&mut self, value: Option<T>) {
         self.advance_generation();
         self.value = value;
+    }
+
+    pub(super) fn current(&self) -> Option<&T> {
+        self.value.as_ref()
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub(crate) fn take(&mut self) -> (u64, Option<T>) {

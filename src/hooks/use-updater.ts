@@ -68,11 +68,12 @@ function getErrorMessage(error: unknown): string {
  * The ready toast fires exactly once regardless of trigger.
  */
 async function startDownload(
-  version: string,
-  options: { silent: boolean; isPending?: () => boolean },
+  info: UpdateInfo,
+  options: { silent: boolean; review?: boolean; isPending?: () => boolean },
 ): Promise<boolean> {
   if (updaterState.downloadInFlight || updaterState.checkInFlight) return true;
 
+  const { version } = info;
   pendingDownloadIsActive = options.isPending;
   updaterState.downloadInFlight = true;
   updaterState.activeDownloadSessionId = null;
@@ -85,7 +86,7 @@ async function startDownload(
 
   // Retries from the pending state skip the initial 0% toast; progress events
   // still surface the progress toast once the transfer actually starts.
-  if (!options.silent && !options.isPending) {
+  if (!options.silent && !options.isPending && !info.requires_confirmation) {
     useUiStore.getState().showToast({
       message: i18n.t("updater.downloading_percent", { percent: 0 }),
       persistent: true,
@@ -97,12 +98,16 @@ async function startDownload(
 
   let failure: Pick<AppError, "kind" | "message">;
   try {
-    const result = await downloadUpdate();
+    const language = i18n.resolvedLanguage === "ja" ? "ja" : "en";
+    const result = await downloadUpdate(info.candidate_id, options.review ?? false, language);
     if (updaterState.activeDownloadRequestId !== downloadRequestId) return false;
     if (Result.isFailure(result)) failure = result.error;
     else {
-      if (!options.isPending || options.isPending()) completeActiveDownloadAsReady(downloadRequestId);
-      else clearActiveDownload();
+      if (Result.unwrap(result) && (!options.isPending || options.isPending())) {
+        completeActiveDownloadAsReady(downloadRequestId);
+      } else {
+        clearActiveDownload();
+      }
       return false;
     }
   } catch (error: unknown) {
@@ -124,7 +129,7 @@ async function startDownload(
           version,
           onRetry: onUpdateFailureCheckAgain,
           run: async (isCurrent) => {
-            const busy = await startDownload(version, { silent: false, isPending: isCurrent });
+            const busy = await startDownload(info, { silent: false, review: options.review, isPending: isCurrent });
             return busy ? { type: "busy" } : { type: "done" };
           },
         },
@@ -251,6 +256,25 @@ export async function performUpdateCheck(): Promise<UpdateInfo | null> {
   return Result.unwrap(result);
 }
 
+function handleAvailableUpdate(info: UpdateInfo, silent: boolean): void {
+  if (!info.requires_confirmation) {
+    void startDownload(info, { silent });
+    return;
+  }
+  useUiStore.getState().showToast({
+    message: i18n.t("updater.database_update_available", { version: info.version }),
+    variant: "update",
+    actions: [
+      {
+        label: i18n.t("updater.review_database_update"),
+        onClick: () => {
+          void startDownload(info, { silent: false, review: true });
+        },
+      },
+    ],
+  });
+}
+
 export async function runManualUpdateCheck(): Promise<void> {
   if (isUpdaterRuntimeUnavailable()) {
     return;
@@ -276,7 +300,7 @@ export async function runManualUpdateCheck(): Promise<void> {
 
     const info = Result.unwrap(result);
     if (info) {
-      void startDownload(info.version, { silent: false });
+      handleAvailableUpdate(info, false);
       return;
     }
     store.showToast({
@@ -318,7 +342,7 @@ export function useUpdater(): void {
                 result,
                 Result.inspect((info) => {
                   if (info) {
-                    void startDownload(info.version, { silent: true });
+                    handleAvailableUpdate(info, true);
                   }
                 }),
                 Result.inspectError((error) => {

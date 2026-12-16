@@ -476,7 +476,8 @@ export function setupDevMocks(
           body: "## 🚀 Features\n- Read release notes in the app.\n\n## 🐛 Bug Fixes\n- Keep update feedback visible while downloading.",
         };
       case "download_update":
-        return null;
+        parseBrowserMockArgs("download_update", rawIpcPayload);
+        return false;
       case "restart_app":
         return null;
 

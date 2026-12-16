@@ -1,3 +1,5 @@
+import { dbUpdatePolicyAssetNames } from "./db-update-policy.ts";
+
 const fail = (message: string): never => {
   throw new Error(message);
 };
@@ -11,7 +13,7 @@ export const releaseVersion = (tag: string): string => {
 
 export const macUpdaterAssetName = (version: string): string => `Ultra.RSS.Reader_${version}_aarch64.app.tar.gz`;
 
-export const expectedReleaseAssetNames = (tag: string): string[] => {
+export const expectedReleaseAssetNames = (tag: string, requiresDbPolicy = false): string[] => {
   const version = releaseVersion(tag);
   const macArchive = macUpdaterAssetName(version);
   return [
@@ -31,6 +33,7 @@ export const expectedReleaseAssetNames = (tag: string): string[] => {
     "cargo-licenses-windows-x86_64.json",
     "pnpm-licenses-windows-x86_64.json",
     "release-provenance-windows-x86_64.json",
+    ...(requiresDbPolicy ? dbUpdatePolicyAssetNames() : []),
   ];
 };
 
@@ -47,8 +50,12 @@ export const optionalLinuxReleaseAssetNames = (tag: string): string[] => [
   LINUX_PROVENANCE_ASSET_NAME,
 ];
 
-export const validateReleaseAssetInventory = (tag: string, observedNames: readonly string[]): string[] => {
-  const coreNames = expectedReleaseAssetNames(tag);
+export const validateReleaseAssetInventory = (
+  tag: string,
+  observedNames: readonly string[],
+  requiresDbPolicy = false,
+): string[] => {
+  const coreNames = expectedReleaseAssetNames(tag, requiresDbPolicy);
   const linuxNames = optionalLinuxReleaseAssetNames(tag);
   const observed = new Set(observedNames);
   if (observed.size !== observedNames.length) {
@@ -66,7 +73,7 @@ export const validateReleaseAssetInventory = (tag: string, observedNames: readon
     observedNames.some((name) => !expected.has(name))
   ) {
     fail(
-      "release asset inventory must contain the 16 core assets and either the complete optional Linux family or none",
+      `release asset inventory must contain the ${coreNames.length} core assets and either the complete optional Linux family or none`,
     );
   }
   return expectedNames;

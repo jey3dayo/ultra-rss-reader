@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildDbUpdatePolicy, dbUpdatePolicyName } from "../scripts/release/db-update-policy.ts";
 import { decodeConfiguredUpdaterPublicKey, verifyMinisignSignature } from "../scripts/release/minisign-verification.ts";
 import {
   LINUX_PROVENANCE_ASSET_NAME,
@@ -29,7 +30,7 @@ import {
   writeLatest,
 } from "./helpers/release-verification-fixture.ts";
 
-const verify = (fixture: Fixture) =>
+const verify = (fixture: Fixture, expectedDbSchema?: number) =>
   verifyReleaseEvidence({
     files: fixture.files,
     identity: fixture.identity,
@@ -37,9 +38,46 @@ const verify = (fixture: Fixture) =>
     run: fixture.run,
     tagTargetSha: SOURCE_SHA,
     updaterPublicKey: fixture.updaterPublicKey,
+    expectedDbSchema,
   });
 
+const BRIDGE_DB_SCHEMA = 37;
+
+function bridgeRelease(): Fixture {
+  const fixture = createFixture();
+  for (const platform of ["darwin-aarch64", "windows-x86_64"] as const) {
+    const name = dbUpdatePolicyName(platform);
+    const policy = buildDbUpdatePolicy(VERSION, platform, BRIDGE_DB_SCHEMA, (name) => bytesOf(fixture.files, name));
+    const bytes = Buffer.from(JSON.stringify(policy));
+    fixture.files.set(name, bytes);
+    fixture.files.set(`${name}.sig`, Buffer.from(minisign(bytes, "ED", VERSION)));
+  }
+  refreshRelease(fixture);
+  return fixture;
+}
+
 describe("release artifact verification", () => {
+  it("requires signed database policies only for source that declares the bridge contract", () => {
+    expect(verify(createFixture()).assetCount).toBe(16);
+    expect(() => verify(createFixture(), BRIDGE_DB_SCHEMA)).toThrow("20 core assets");
+    expect(verify(bridgeRelease(), BRIDGE_DB_SCHEMA)).toEqual({ assetCount: 20, signatureCount: 5, version: VERSION });
+  });
+
+  it("rejects modified policy bytes and a valid signed policy for the wrong database schema or tag", () => {
+    const fixture = bridgeRelease();
+    const name = dbUpdatePolicyName("windows-x86_64");
+    const original = bytesOf(fixture.files, name);
+    fixture.files.set(`${name}.sig`, Buffer.from(minisign(original, "ED", "0.60.0")));
+    refreshRelease(fixture);
+    expect(() => verify(fixture, BRIDGE_DB_SCHEMA)).toThrow("not bound to version");
+    fixture.files.set(`${name}.sig`, Buffer.from(minisign(original, "ED", VERSION)));
+    refreshRelease(fixture);
+    expect(() => verify(fixture, BRIDGE_DB_SCHEMA + 1)).toThrow("does not describe verified release assets");
+    fixture.files.set(name, Buffer.from(Buffer.from(original).toString().replace('"db_schema":37', '"db_schema":38')));
+    refreshRelease(fixture);
+    expect(() => verify(fixture, BRIDGE_DB_SCHEMA)).toThrow("signature is invalid");
+  });
+
   it("accepts the 16 core assets including the versioned macOS updater archive and signature", () => {
     const fixture = createFixture();
     expect(Buffer.from(bytesOf(fixture.files, "Ultra.RSS.Reader.app.tar.gz.sha256")).toString()).toContain(

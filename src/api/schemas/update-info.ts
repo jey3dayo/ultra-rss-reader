@@ -2,12 +2,22 @@ import * as v from "valibot";
 import { StableVersionSchema } from "@/schemas/stable-version";
 import * as s from "@/schemas/validation";
 
+const candidateId = v.pipe(v.string(), v.regex(/^\d{1,20}$/));
+
+export const downloadUpdateArgs = s.strictObject({
+  candidateId,
+  review: v.boolean(),
+  language: v.picklist(["ja", "en"]),
+});
+
 export const UpdateInfoDtoSchema = s.strictObject({
   version: StableVersionSchema,
   body: v.nullable(v.string()),
   channel: v.literal("stable"),
   prerelease: v.literal(false),
   source: v.pipe(v.string(), v.trim(), v.minLength(1)),
+  candidate_id: candidateId,
+  requires_confirmation: v.boolean(),
 });
 
 const releaseVersion = v.pipe(StableVersionSchema, v.maxLength(128));

@@ -16,6 +16,7 @@ import {
   setCredentialStorageArgs,
   UpdateInfoDtoSchema,
 } from "@/api/schemas";
+import { downloadUpdateArgs } from "@/api/schemas/update-info";
 import { safeInvoke } from "./runtime";
 
 export const getPlatformInfo = () => safeInvoke("get_platform_info", { response: PlatformInfoSchema });
@@ -40,7 +41,12 @@ export const getReleaseHistory = (page: number) =>
 export const getReleaseNotes = (version: string) =>
   safeInvoke("get_release_notes", { response: ReleaseNotesDtoSchema, args: getReleaseNotesArgs }, { version });
 
-export const downloadUpdate = () => safeInvoke("download_update", { response: NullResponseSchema });
+export const downloadUpdate = (candidateId: string, review: boolean, language: "ja" | "en") =>
+  safeInvoke(
+    "download_update",
+    { response: BooleanResponseSchema, args: downloadUpdateArgs },
+    { candidateId, review, language },
+  );
 
 export const restartApp = () => safeInvoke("restart_app", { response: NullResponseSchema });
 

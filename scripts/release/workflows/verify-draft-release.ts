@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import { DB_SCHEMA_SOURCE_PATH, dbSchemaFromSource, sourceRequiresDbUpdatePolicy } from "../db-update-policy.ts";
 import {
   type DraftVerificationArguments,
   draftFingerprint,
@@ -43,7 +44,7 @@ export type DraftVerificationDependencies = {
   resolveOutputRoot: (requestedRoot: string) => string;
   createOutputRoot: (requestedRoot: string) => string;
   downloadRelease: (tag: string, outputRoot: string) => void;
-  downloadFiles: (outputRoot: string, tag: string) => Map<string, Uint8Array>;
+  downloadFiles: (outputRoot: string, tag: string, requiresDbPolicy: boolean) => Map<string, Uint8Array>;
 };
 
 export type DraftVerificationSuccess = {
@@ -118,8 +119,15 @@ const verifyMetadataAndArtifacts = (
 ): Result.Result<DraftVerificationSuccess, DraftVerificationStageError> =>
   Result.pipe(
     captureStage("release identity", () => {
-      verifyReleaseIdentity(metadata.identity, metadata.tagTargetSha, metadata.release, metadata.run);
-      return metadata;
+      const source = metadata.args.sourceSha;
+      const requiresDbPolicy = sourceRequiresDbUpdatePolicy(
+        dependencies.readGitShow(["show", `${source}:package.json`]),
+      );
+      verifyReleaseIdentity(metadata.identity, metadata.tagTargetSha, metadata.release, metadata.run, requiresDbPolicy);
+      const expectedDbSchema = requiresDbPolicy
+        ? dbSchemaFromSource(dependencies.readGitShow(["show", `${source}:${DB_SCHEMA_SOURCE_PATH}`]))
+        : undefined;
+      return { ...metadata, expectedDbSchema };
     }),
     Result.andThen((verifiedMetadata) =>
       captureStage("source updater key", () => ({
@@ -131,7 +139,11 @@ const verifyMetadataAndArtifacts = (
       captureStage("download", () => {
         const downloadRoot = dependencies.createOutputRoot(verifiedSource.outputRoot);
         dependencies.downloadRelease(verifiedSource.args.tag, downloadRoot);
-        const files = dependencies.downloadFiles(downloadRoot, verifiedSource.args.tag);
+        const files = dependencies.downloadFiles(
+          downloadRoot,
+          verifiedSource.args.tag,
+          verifiedSource.expectedDbSchema !== undefined,
+        );
         return { ...verifiedSource, files };
       }),
     ),
@@ -146,6 +158,7 @@ const verifyMetadataAndArtifacts = (
           run: downloaded.run,
           tagTargetSha: downloaded.tagTargetSha,
           updaterPublicKey: downloaded.updaterPublicKey,
+          expectedDbSchema: downloaded.expectedDbSchema,
         }),
       })),
     ),

@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::Update;
 use tracing::warn;
 
+use super::db_policy::VerifiedDbUpdate;
 use super::state::PendingUpdateHandle;
 
 const UPDATE_CHANNEL_STABLE: &str = "stable";
@@ -40,6 +41,8 @@ pub struct UpdateInfo {
     pub channel: String,
     pub prerelease: bool,
     pub source: String,
+    pub candidate_id: String,
+    pub requires_confirmation: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -182,20 +185,33 @@ pub(crate) fn update_policy_error_parts(
     None
 }
 
-pub(crate) fn make_update_info(update: &Update) -> UpdateInfo {
+pub(super) fn make_update_info(
+    update: &Update,
+    candidate_id: String,
+    requires_confirmation: bool,
+) -> UpdateInfo {
     UpdateInfo {
         version: update.version.clone(),
         body: update.body.clone(),
         channel: update_channel(update),
         prerelease: update_prerelease(update),
         source: update_source(update),
+        candidate_id,
+        requires_confirmation,
     }
 }
 
-pub(crate) fn make_pending_update_handle(update: Update) -> PendingUpdateHandle {
+pub(super) fn make_pending_update_handle(
+    update: Update,
+    candidate_id: String,
+    db_policy: VerifiedDbUpdate,
+) -> PendingUpdateHandle {
     PendingUpdateHandle {
         version: update.version.clone(),
         source: update_source(&update),
+        candidate_id,
+        db_policy,
+        consent_schema: None,
         update,
         downloaded_bytes: None,
     }

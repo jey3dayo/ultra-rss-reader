@@ -269,7 +269,15 @@ describe("ReleaseNotesDialog", () => {
   it("keeps both pending download actions quiet and retains the close button", async () => {
     setupTauriMocks((cmd) => {
       if (cmd === "check_for_update") {
-        return { version: updateVersion, body: "", channel: "stable", prerelease: false, source: "github-latest-json" };
+        return {
+          version: updateVersion,
+          body: "",
+          channel: "stable",
+          prerelease: false,
+          source: "github-latest-json",
+          candidate_id: "3",
+          requires_confirmation: false,
+        };
       }
       if (cmd === "download_update") throw maintenanceBusy;
       return cmd === "get_release_notes" ? { body: "- An update" } : null;
@@ -343,7 +351,15 @@ describe("ReleaseNotesDialog", () => {
         switch (cmd) {
           case "check_for_update":
             return updateVersion
-              ? { version: updateVersion, body: "", channel: "stable", prerelease: false, source: "github-latest-json" }
+              ? {
+                  version: updateVersion,
+                  body: "",
+                  channel: "stable",
+                  prerelease: false,
+                  source: "github-latest-json",
+                  candidate_id: "3",
+                  requires_confirmation: false,
+                }
               : null;
           case "download_update":
             return download.promise;
