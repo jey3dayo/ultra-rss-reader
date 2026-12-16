@@ -16,8 +16,9 @@ describe("resolveBrowserRailToastBounds", () => {
     });
   });
 
-  it("keeps room for the action and close button when the rail is crowded", () => {
-    expect(resolveBrowserRailToastBounds(edges(672, 176), edges(900, 96), 1000)?.maxWidthPx).toBe(192);
+  it("reports the actual gap even when it cannot fit an action", () => {
+    expect(resolveBrowserRailToastBounds(edges(672, 176), edges(900, 96), 1000)?.maxWidthPx).toBe(36);
+    expect(resolveBrowserRailToastBounds(edges(672, 176), edges(844, 96), 1000)?.maxWidthPx).toBe(0);
   });
 
   it("falls back to the default placement when a control group has no layout box or the viewport is unknown", () => {

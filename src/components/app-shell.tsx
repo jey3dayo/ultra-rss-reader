@@ -7,6 +7,7 @@ import {
   type ReactNode,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -19,6 +20,7 @@ import {
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
 import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
+import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME, APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
@@ -189,16 +191,23 @@ function NotificationToasts() {
     };
   }, [renderedToast, toastMessage]);
 
-  const primaryInRail = Boolean(browserUrl && renderedToast && renderedToast.variant !== "update");
-  const addedInRail = Boolean(browserUrl && feedAddedToast);
-  const shareBrowserRail = primaryInRail && addedInRail;
+  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || feedAddedToast));
+  const paired = Boolean(inRail && renderedToast && feedAddedToast);
+  const fitActions =
+    Boolean(browserUrl && feedAddedToast) ||
+    (inRail &&
+      Boolean(
+        renderedToast?.variant === "sync-recovery" ||
+          renderedToast?.variant === "feed-added" ||
+          (railBounds && railBounds.maxWidthPx < 192),
+      ));
   const primary = (
     <NotificationToastSlot
       key="primary"
       toastMessage={renderedToast}
       onClose={clearToast}
-      browserRail={primaryInRail}
-      paired={shareBrowserRail}
+      browserRail={inRail}
+      grouped={fitActions}
       railBounds={railBounds}
       ending={isExiting}
     />
@@ -208,16 +217,16 @@ function NotificationToasts() {
       key="added"
       toastMessage={feedAddedToast}
       onClose={clearFeedAddedToast}
-      browserRail={addedInRail}
-      paired={shareBrowserRail}
+      browserRail={inRail}
+      grouped={fitActions}
       railBounds={railBounds}
       testId="feed-added-toast"
     />
   );
 
   return (
-    <NotificationToastLayout paired={shareBrowserRail} railBounds={railBounds}>
-      {shareBrowserRail ? [primary, added] : [added, primary]}
+    <NotificationToastLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
+      {paired ? [primary, added] : [added, primary]}
     </NotificationToastLayout>
   );
 }
@@ -226,7 +235,7 @@ type NotificationToastSlotProps = {
   toastMessage: ToastData | null;
   onClose: () => void;
   browserRail: boolean;
-  paired: boolean;
+  grouped: boolean;
   railBounds: BrowserRailToastBounds | null;
   ending?: boolean;
   testId?: string;
@@ -236,7 +245,7 @@ function NotificationToastSlot({
   toastMessage,
   onClose,
   browserRail,
-  paired,
+  grouped,
   railBounds,
   ending,
   testId,
@@ -244,12 +253,12 @@ function NotificationToastSlot({
   if (!toastMessage) return null;
 
   return (
-    <div className={cn("pointer-events-auto", paired && "min-w-0 overflow-x-auto [scrollbar-width:none]")}>
+    <div className={cn("pointer-events-auto", grouped && "min-w-0 max-w-full")}>
       <AppToastView
         railBounds={railBounds}
         toastMessage={toastMessage}
         onClose={onClose}
-        position={browserRail && !paired ? "fixed" : "static"}
+        position={browserRail && !grouped ? "fixed" : "static"}
         placement={browserRail ? APP_TOAST_PLACEMENTS.browserRail : APP_TOAST_PLACEMENTS.bottomRight}
         ending={ending}
         testId={testId}
@@ -259,31 +268,53 @@ function NotificationToastSlot({
 }
 
 function NotificationToastLayout({
-  paired,
+  grouped,
   railBounds,
   children,
 }: {
-  paired: boolean;
+  grouped: boolean;
   railBounds: BrowserRailToastBounds | null;
   children: ReactNode;
 }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!grouped || !group) return;
+    const root = group.ownerDocument.documentElement;
+    const placeToasts = () => {
+      const { width, height } = group.getBoundingClientRect();
+      const dock = !railBounds || width > railBounds.maxWidthPx || height > READER_CHROME_HEIGHT_PX - 8;
+      group.toggleAttribute("data-docked", dock);
+      if (dock) {
+        const inset = `${Math.ceil(root.clientHeight - group.getBoundingClientRect().top)}px`;
+        if (root.style.getPropertyValue("--browser-toast-inset") !== inset) {
+          root.style.setProperty("--browser-toast-inset", inset);
+        }
+      } else {
+        root.style.removeProperty("--browser-toast-inset");
+      }
+    };
+    placeToasts();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(placeToasts) : null;
+    observer?.observe(group);
+    return () => {
+      observer?.disconnect();
+      group.removeAttribute("data-docked");
+      root.style.removeProperty("--browser-toast-inset");
+    };
+  }, [grouped, railBounds]);
+
   return (
     <div
-      data-testid={paired ? "browser-rail-toast-pair" : undefined}
-      style={
-        paired && railBounds
-          ? {
-              right: railBounds.rightInsetPx,
-              maxWidth: `min(max(${railBounds.maxWidthPx}px, 25rem), calc(100vw - ${railBounds.rightInsetPx + 8}px))`,
-            }
-          : undefined
-      }
+      ref={groupRef}
+      data-testid={grouped ? "browser-rail-toasts" : undefined}
+      style={grouped && railBounds ? { right: railBounds.rightInsetPx } : undefined}
       className={
-        paired
+        grouped
           ? cn(
               APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
               APP_STACKING_CLASS_NAMES.toast,
-              "grid w-max max-w-[min(max(25rem,calc(100vw-25rem)),calc(100vw-8.5rem))] grid-cols-2 items-center gap-2",
+              "flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 data-docked:static touch:gap-y-3.5",
             )
           : "contents"
       }

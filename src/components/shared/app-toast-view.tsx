@@ -121,7 +121,12 @@ function resolveToastPosition({
 } {
   const showInBrowserRail = placement === APP_TOAST_PLACEMENTS.browserRail;
   if (position === "static") {
-    return { showInBrowserRail, className: showInBrowserRail ? "relative min-w-min" : "relative" };
+    return {
+      showInBrowserRail,
+      className: showInBrowserRail
+        ? "relative min-w-0 max-w-[min(22rem,calc(100vw-2rem))] flex-wrap touch:gap-y-3.5 [&>span]:min-w-12"
+        : "relative",
+    };
   }
   if (!showInBrowserRail) {
     return { showInBrowserRail, className: cn("fixed right-4 bottom-4", APP_STACKING_CLASS_NAMES.toast) };
