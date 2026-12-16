@@ -123,6 +123,15 @@ export function buildSubscriptionsIndexDetailViewProps({
       lastSuccess: t("detail_fetch_error_last_success"),
       errorCount: (count: number) => t("detail_fetch_error_consecutive_failures", { count }),
       copyDiagnosticId: t("detail_fetch_error_copy_diagnostic_id"),
+      recovery: {
+        details: t("detail_fetch_error_details"),
+        hideDetails: t("detail_fetch_error_hide_details"),
+        later: t("detail_fetch_error_later"),
+        resume: t("detail_fetch_error_resume"),
+        supportCode: t("detail_fetch_error_support_code"),
+        articlesUnchanged: t("detail_fetch_error_articles_unchanged"),
+        changeUnknown: t("detail_fetch_error_change_unknown"),
+      },
       retry: t("detail_fetch_error_retry"),
       retrying: t("detail_fetch_error_retrying"),
       retryOutcome: (kind: FeedRetryOutcomeKind) => {

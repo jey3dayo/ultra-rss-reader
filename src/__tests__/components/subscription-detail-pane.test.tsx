@@ -1,10 +1,21 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { FeedDto } from "@/api/tauri-commands";
+import type { FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
+import type { FetchErrorLabels } from "@/components/subscriptions-index/subscription-detail-fetch-status-card";
 import { SubscriptionDetailPane } from "@/components/subscriptions-index/subscription-detail-pane";
 import { WorkspaceManagementActionButton } from "@/design-system";
 import type { SubscriptionActionRail } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionDetailMetrics, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
+
+const recoveryLabels: FetchErrorLabels["recovery"] = {
+  details: "Details",
+  hideDetails: "Hide details",
+  later: "Later",
+  resume: "Show recovery options",
+  supportCode: "Support code",
+  articlesUnchanged: "Saved articles and subscriptions were unchanged",
+  changeUnknown: "Could not confirm changes",
+};
 
 function buildFeed(overrides: Partial<FeedDto> = {}): FeedDto {
   return {
@@ -105,6 +116,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "Fetch error",
           lastAttempt: "Last failed",
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Check feed settings",
@@ -125,13 +137,26 @@ describe("SubscriptionDetailPane", () => {
       "The feed URL can't be changed in the app. Unsubscribe below, then add it again.",
     );
     expect(screen.getByText(/Last failed: Apr 4, \d{2}:\d{2}/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByText(recoveryLabels.articlesUnchanged)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Copy diagnostic number" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: recoveryLabels.details }));
+    expect(screen.getByText("URR-FEED-ADDRESS")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Copy diagnostic number" }));
     fireEvent.click(screen.getByRole("button", { name: "Check feed settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 
+    expect(onEditFeed).toHaveBeenCalledOnce();
     expect(onRetryFeed).toHaveBeenCalledWith("feed-1");
     expect(onCopyDiagnosticId).toHaveBeenCalledWith("b52e8e15-b8c0-46d3-9949-44a6e5aab0b1");
-    expect(onEditFeed).toHaveBeenCalledOnce();
+
+    const later = screen.getByRole("button", { name: recoveryLabels.later });
+    later.focus();
+    fireEvent.click(later);
+    expect(later).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Fetch error" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: recoveryLabels.resume }));
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   });
 
   it("omits the URL change guidance and settings action for other fetch errors", () => {
@@ -150,6 +175,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "Fetch error",
           lastAttempt: "Last failed",
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Check feed settings",
@@ -162,6 +188,70 @@ describe("SubscriptionDetailPane", () => {
 
     expect(screen.queryByTestId("subscriptions-fetch-error-url-guidance")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check feed settings" })).not.toBeInTheDocument();
+  });
+
+  it("does not present an older diagnostic number as proof of a later retry", () => {
+    const fetchError = {
+      feed_id: "feed-1",
+      last_attempt_at: "2026-04-04T12:00:00Z",
+      last_success_at: null,
+      error_kind: "network",
+      error_count: 2,
+      diagnostic_id: "b52e8e15-b8c0-46d3-9949-44a6e5aab0b1",
+    } satisfies LocalFeedSyncStatusDto;
+    const onCopyDiagnosticId = vi.fn();
+    const { rerender } = render(
+      <SubscriptionDetailPane {...baseProps} fetchError={fetchError} onCopyDiagnosticId={onCopyDiagnosticId} />,
+    );
+    const card = screen.getByTestId("subscriptions-fetch-error-detail");
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    expect(within(card).getByText("URR-FEED-NETWORK")).toBeVisible();
+    expect(
+      within(card).getByText("The failed attempt shown here did not change saved articles or subscription settings."),
+    ).toBeVisible();
+
+    for (const retryOutcome of ["refresh-failed", "incomplete"] as const) {
+      rerender(
+        <SubscriptionDetailPane
+          {...baseProps}
+          fetchError={fetchError}
+          retryOutcome={retryOutcome}
+          onCopyDiagnosticId={onCopyDiagnosticId}
+        />,
+      );
+      expect(within(card).queryByRole("button", { name: "Copy diagnostic number" })).not.toBeInTheDocument();
+      expect(within(card).getByText("We couldn’t confirm whether this attempt changed any data.")).toBeVisible();
+      expect(within(card).getByText("URR-FEED-UNKNOWN")).toBeVisible();
+    }
+    expect(onCopyDiagnosticId).not.toHaveBeenCalled();
+  });
+
+  it("does not infer unchanged data from a storage failure or missing attempt record", () => {
+    const fetchError = {
+      feed_id: "feed-1",
+      last_attempt_at: "2026-04-04T12:00:00Z",
+      last_success_at: null,
+      error_kind: "persistence",
+      error_count: 1,
+      diagnostic_id: "b52e8e15-b8c0-46d3-9949-44a6e5aab0b1",
+    } satisfies LocalFeedSyncStatusDto;
+    const { rerender } = render(<SubscriptionDetailPane {...baseProps} fetchError={fetchError} />);
+    const card = screen.getByTestId("subscriptions-fetch-error-detail");
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    expect(within(card).getByText("URR-FEED-STORAGE")).toBeVisible();
+    expect(within(card).getByText("We couldn’t confirm whether this attempt changed any data.")).toBeVisible();
+
+    rerender(
+      <SubscriptionDetailPane
+        {...baseProps}
+        fetchError={{ ...fetchError, error_kind: "other", last_attempt_at: null, diagnostic_id: null }}
+      />,
+    );
+    const legacyCard = screen.getByTestId("subscriptions-fetch-error-detail");
+    fireEvent.click(within(legacyCard).getByRole("button", { name: "Details" }));
+    expect(within(legacyCard).getByText("URR-FEED-UNKNOWN")).toBeVisible();
+    expect(within(legacyCard).getByText("We couldn’t confirm whether this attempt changed any data.")).toBeVisible();
+    expect(within(legacyCard).queryByRole("button", { name: "Copy diagnostic number" })).not.toBeInTheDocument();
   });
 
   it("omits an invalid last-attempt timestamp instead of rendering it as raw text", () => {
@@ -180,6 +270,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "Fetch error",
           lastAttempt: "Last failed",
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Check feed settings",
@@ -215,6 +306,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "取得エラー",
           lastAttempt: "失敗日時",
           copyDiagnosticId: "診断番号をコピー",
+          recovery: recoveryLabels,
           retry: "再取得",
           retrying: "再取得中",
           editFeedUrl: "フィード設定を確認",
@@ -251,6 +343,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "取得エラー",
           lastAttempt: "失敗日時",
           copyDiagnosticId: "診断番号をコピー",
+          recovery: recoveryLabels,
           retry: "再取得",
           retrying: "再取得中",
           editFeedUrl: "フィード設定を確認",
@@ -287,6 +380,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "取得エラー",
           lastAttempt: "失敗日時",
           copyDiagnosticId: "診断番号をコピー",
+          recovery: recoveryLabels,
           retry: "再取得",
           retrying: "再取得中",
           editFeedUrl: "フィード設定を確認",
@@ -348,6 +442,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "Fetch error",
           lastAttempt: "Last failed",
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Edit feed URL",
@@ -381,6 +476,7 @@ describe("SubscriptionDetailPane", () => {
           heading: "Fetch error",
           lastAttempt: "Last failed",
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Edit feed URL",
@@ -540,6 +636,7 @@ describe("SubscriptionDetailPane", () => {
           lastSuccess: "Last succeeded",
           errorCount: (count) => `${count} consecutive failures`,
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Check feed settings",
@@ -573,6 +670,7 @@ describe("SubscriptionDetailPane", () => {
           lastSuccess: "Last succeeded",
           errorCount: (count) => `${count} consecutive failures`,
           copyDiagnosticId: "Copy diagnostic number",
+          recovery: recoveryLabels,
           retry: "Retry",
           retrying: "Retrying",
           editFeedUrl: "Check feed settings",
@@ -598,6 +696,7 @@ describe("SubscriptionDetailPane", () => {
       heading: "取得エラー",
       lastAttempt: "失敗日時",
       copyDiagnosticId: "診断番号をコピー",
+      recovery: recoveryLabels,
       retry: "再取得",
       retrying: "再取得中",
       editFeedUrl: "フィード設定を確認",

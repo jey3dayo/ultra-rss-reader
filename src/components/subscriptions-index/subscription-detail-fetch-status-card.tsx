@@ -1,11 +1,22 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { Copy, Pencil, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { Button, SurfaceCard } from "@/design-system";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
 import { formatShortDateTime } from "@/lib/datetime";
+
+type LocalFeedErrorKind = NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
+
+const FETCH_SUPPORT_CODES = {
+  private_address_blocked: "URR-FEED-ADDRESS",
+  validation: "URR-FEED-SETTINGS",
+  network: "URR-FEED-NETWORK",
+  parse: "URR-FEED-FORMAT",
+  persistence: "URR-FEED-STORAGE",
+  other: "URR-FEED-UNKNOWN",
+} as const satisfies Record<LocalFeedErrorKind, string>;
 
 export type FetchErrorLabels = {
   heading: string;
@@ -13,11 +24,20 @@ export type FetchErrorLabels = {
   lastSuccess?: string;
   errorCount?: (count: number) => string;
   copyDiagnosticId: string;
+  recovery: {
+    details: string;
+    hideDetails: string;
+    later: string;
+    resume: string;
+    supportCode: string;
+    articlesUnchanged: string;
+    changeUnknown: string;
+  };
   retry: string;
   retrying: string;
   editFeedUrl: string;
   urlChangeGuidance?: string;
-  reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => string;
+  reason: (kind: LocalFeedErrorKind) => string;
   retryOutcome: (kind: FeedRetryOutcomeKind) => string;
 };
 
@@ -118,19 +138,96 @@ function FetchFailureCardFrame({ testId, children }: { testId: string; children:
 }
 
 type FetchErrorDetailCardProps = {
-  errorKind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
+  errorKind: LocalFeedErrorKind;
   labels: FetchErrorLabels;
   retryOutcome: FeedRetryOutcomeKind | null;
   formattedLastAttempt: string | null;
   formattedLastSuccess: string | null;
   errorCount: number;
-  diagnosticId: string | null | undefined;
+  diagnosticId: string | null;
   feedId: string;
   onRetryFeed: (feedId: string) => void;
   onEditFeed: () => void;
   isRetryingFeed: (feedId: string) => boolean;
   onCopyDiagnosticId: (diagnosticId: string) => void;
 };
+
+function FetchErrorContext({
+  errorKind,
+  labels,
+  formattedLastAttempt,
+  formattedLastSuccess,
+  errorCount,
+}: Pick<
+  FetchErrorDetailCardProps,
+  "errorKind" | "labels" | "formattedLastAttempt" | "formattedLastSuccess" | "errorCount"
+>) {
+  return (
+    <>
+      <p className="text-sm leading-relaxed text-foreground">{labels.reason(errorKind)}</p>
+      {errorKind === "private_address_blocked" && labels.urlChangeGuidance ? (
+        <p data-testid="subscriptions-fetch-error-url-guidance" className="mt-1 text-sm text-foreground-soft">
+          {labels.urlChangeGuidance}
+        </p>
+      ) : null}
+      {formattedLastAttempt ? (
+        <p className="mt-1 text-xs text-foreground-soft">
+          {labels.lastAttempt}: {formattedLastAttempt}
+        </p>
+      ) : null}
+      {formattedLastSuccess && labels.lastSuccess ? (
+        <p className="mt-1 text-xs text-foreground-soft">
+          {labels.lastSuccess}: {formattedLastSuccess}
+        </p>
+      ) : null}
+      {errorCount >= 2 && labels.errorCount ? (
+        <p className="mt-1 text-xs text-foreground-soft">{labels.errorCount(errorCount)}</p>
+      ) : null}
+    </>
+  );
+}
+
+type FetchErrorActionRowProps = Pick<
+  FetchErrorDetailCardProps,
+  "errorKind" | "labels" | "feedId" | "onRetryFeed" | "onEditFeed"
+> & {
+  isRetrying: boolean;
+  showingPriorFailure: boolean;
+};
+
+function FetchErrorActionRow({
+  errorKind,
+  labels,
+  feedId,
+  onRetryFeed,
+  onEditFeed,
+  isRetrying,
+  showingPriorFailure,
+}: FetchErrorActionRowProps) {
+  const showEdit = errorKind === "private_address_blocked";
+  const nextActionIsEdit = showEdit && !showingPriorFailure;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {showEdit ? (
+        <Button type="button" size="sm" variant={nextActionIsEdit ? "outline" : "ghost"} onClick={onEditFeed}>
+          <Pencil className="size-4" />
+          {labels.editFeedUrl}
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        size="sm"
+        variant={nextActionIsEdit ? "ghost" : "outline"}
+        disabled={isRetrying}
+        aria-busy={isRetrying}
+        onClick={() => onRetryFeed(feedId)}
+      >
+        <RefreshCw className="size-4" />
+        {isRetrying ? labels.retrying : labels.retry}
+      </Button>
+    </div>
+  );
+}
 
 function FetchErrorDetailCard({
   errorKind,
@@ -146,34 +243,29 @@ function FetchErrorDetailCard({
   isRetryingFeed,
   onCopyDiagnosticId,
 }: FetchErrorDetailCardProps) {
+  const panelId = useId();
+  const detailsId = useId();
+  const [panel, setPanel] = useState<"summary" | "details" | "later">("summary");
   const isRetrying = isRetryingFeed(feedId);
+  const showingPriorFailure = isRetrying || (retryOutcome !== null && retryOutcome !== "busy");
+  const currentDiagnosticId = !showingPriorFailure && formattedLastAttempt ? diagnosticId : null;
+  const articlesUnchanged = currentDiagnosticId !== null && errorKind !== "persistence" && errorKind !== "other";
+  const supportCode = FETCH_SUPPORT_CODES[showingPriorFailure ? "other" : errorKind];
 
   return (
     <FetchFailureCardFrame testId="subscriptions-fetch-error-detail">
-      <div className="min-w-0">
-        <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
-        <p className="mt-1 text-sm leading-relaxed text-foreground">{labels.reason(errorKind)}</p>
-        {errorKind === "private_address_blocked" && labels.urlChangeGuidance ? (
-          <p
-            data-testid="subscriptions-fetch-error-url-guidance"
-            className="mt-1 text-sm leading-relaxed text-foreground-soft"
-          >
-            {labels.urlChangeGuidance}
-          </p>
-        ) : null}
-        {formattedLastAttempt ? (
-          <p className="mt-1 text-xs text-foreground-soft">
-            {labels.lastAttempt}: {formattedLastAttempt}
-          </p>
-        ) : null}
-        {formattedLastSuccess && labels.lastSuccess ? (
-          <p className="mt-1 text-xs text-foreground-soft">
-            {labels.lastSuccess}: {formattedLastSuccess}
-          </p>
-        ) : null}
-        {errorCount >= 2 && labels.errorCount ? (
-          <p className="mt-1 text-xs text-foreground-soft">{labels.errorCount(errorCount)}</p>
-        ) : null}
+      <h3 className="text-sm font-semibold text-state-danger-foreground">{labels.heading}</h3>
+      <div id={panelId} hidden={panel === "later"}>
+        <FetchErrorContext
+          errorKind={errorKind}
+          labels={labels}
+          formattedLastAttempt={formattedLastAttempt}
+          formattedLastSuccess={formattedLastSuccess}
+          errorCount={errorCount}
+        />
+        <p className="mt-2 text-sm text-foreground">
+          {articlesUnchanged ? labels.recovery.articlesUnchanged : labels.recovery.changeUnknown}
+        </p>
         {retryOutcome ? (
           <FeedRetryOutcomeMessage
             outcome={retryOutcome}
@@ -181,27 +273,46 @@ function FetchErrorDetailCard({
             className="mt-2"
           />
         ) : null}
+        <FetchErrorActionRow
+          errorKind={errorKind}
+          labels={labels}
+          feedId={feedId}
+          onRetryFeed={onRetryFeed}
+          onEditFeed={onEditFeed}
+          isRetrying={isRetrying}
+          showingPriorFailure={showingPriorFailure}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {errorKind === "private_address_blocked" ? (
-          <Button type="button" size="sm" variant="ghost" onClick={onEditFeed}>
-            <Pencil className="size-4" />
-            {labels.editFeedUrl}
+        {panel !== "later" ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-controls={detailsId}
+            aria-expanded={panel === "details"}
+            onClick={() => setPanel(panel === "details" ? "summary" : "details")}
+          >
+            {panel === "details" ? labels.recovery.hideDetails : labels.recovery.details}
           </Button>
         ) : null}
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          disabled={isRetrying}
-          aria-busy={isRetrying}
-          onClick={() => onRetryFeed(feedId)}
+          variant="ghost"
+          aria-controls={panelId}
+          aria-expanded={panel !== "later"}
+          onClick={() => setPanel(panel === "later" ? "summary" : "later")}
         >
-          <RefreshCw className="size-4" />
-          {isRetrying ? labels.retrying : labels.retry}
+          {panel === "later" ? labels.recovery.resume : labels.recovery.later}
         </Button>
-        {diagnosticId ? (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onCopyDiagnosticId(diagnosticId)}>
+      </div>
+      <div id={detailsId} hidden={panel !== "details"}>
+        <p className="text-xs text-foreground-soft">
+          {labels.recovery.supportCode}: <code>{supportCode}</code>
+        </p>
+        {currentDiagnosticId !== null ? (
+          <Button type="button" size="sm" variant="ghost" onClick={() => onCopyDiagnosticId(currentDiagnosticId)}>
             <Copy className="size-4" />
             {labels.copyDiagnosticId}
           </Button>
@@ -267,6 +378,7 @@ export function SubscriptionFetchStatusCard({
   if (fetchError?.error_kind) {
     return (
       <FetchErrorDetailCard
+        key={JSON.stringify([feedId, fetchError.last_attempt_at, fetchError.diagnostic_id])}
         errorKind={fetchError.error_kind}
         labels={fetchErrorLabels}
         retryOutcome={retryOutcome ?? null}
