@@ -29,7 +29,7 @@ type SingleFeedTagEditorProps = {
   query: FeedTagQuery;
   isTargetActive: () => boolean;
   close: () => void;
-  getReturnFocus: () => HTMLElement | null;
+  getReturnFocus: () => HTMLElement | null | false;
 };
 
 type SingleFeedTagPanelProps = Omit<SingleFeedTagEditorProps, "getReturnFocus"> & {

@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { SingleFeedTagEditor } from "@/components/subscriptions-index/single-feed-tag-editor";
 import { useFeedTags } from "@/hooks/use-feed-tags";
+import { isPaneVisible, resolveLayout, resolveVisiblePane } from "@/hooks/use-layout";
+import { HIDDEN_PANE_PREVIOUS_TAB_INDEX_ATTRIBUTE } from "@/lib/dom/hidden-pane-focus";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import {
   getReaderFocusBooleanSelector,
@@ -20,24 +22,33 @@ function canRestoreFocus(target: HTMLElement) {
   return (
     target.isConnected &&
     !target.hasAttribute(SIDEBAR_ROW_LEAVING_ATTRIBUTE) &&
+    !target.hasAttribute(HIDDEN_PANE_PREVIOUS_TAB_INDEX_ATTRIBUTE) &&
     !isReaderFocusTargetDisabled(target) &&
     !target.matches(":disabled") &&
-    !target.closest("[hidden]")
+    !target.closest('[hidden],[data-state="closed"][inert]')
   );
 }
 
+function isSidebarPaneVisible(state: UiStoreState) {
+  const { layoutMode, focusedPane, contentMode, sidebarOpen, selectedAccountId, subscriptionsWorkspace } = state;
+  if (subscriptionsWorkspace) return false;
+  if (layoutMode === "wide")
+    return sidebarOpen && resolveLayout(layoutMode, focusedPane, contentMode).includes("sidebar");
+  return isPaneVisible(layoutMode, resolveVisiblePane(layoutMode, focusedPane, selectedAccountId), "sidebar");
+}
+
 function returnFocus({ feed, trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
-  const sameScope = isSidebarScopeActive(useUiStore.getState(), feed.account_id);
-  if (sameScope && canReturnToTrigger && canRestoreFocus(trigger)) return trigger;
-  if (!sidebar?.isConnected) return null;
+  const state = useUiStore.getState();
+  if (!sidebar?.isConnected || !isSidebarPaneVisible(state)) return false;
+  const sameScope = isSidebarScopeActive(state, feed.account_id);
+  if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;
   const selected = sameScope
     ? Array.from(
         sidebar.querySelectorAll<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_SELECTED_TARGET_ATTRIBUTE)),
       ).find(canRestoreFocus)
     : undefined;
-  return (
-    selected ?? sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE))
-  );
+  const fallback = sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE));
+  return selected ?? (fallback && canRestoreFocus(fallback) ? fallback : false);
 }
 
 function isSidebarScopeActive(state: UiStoreState, accountId: string) {

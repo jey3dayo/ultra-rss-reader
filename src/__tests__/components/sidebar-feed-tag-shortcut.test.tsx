@@ -11,6 +11,7 @@ import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import type { FeedTreePresenceFeedViewModel } from "@/components/reader/feed-tree.types";
 import { FeedTreeRow } from "@/components/reader/feed-tree-row";
 import { useSidebarContextMenuRenderers } from "@/components/reader/hooks/sidebar/use-sidebar-context-menu-renderers";
+import { disableHiddenPaneFocus } from "@/lib/dom/hidden-pane-focus";
 import * as i18nResources from "@/lib/i18n-resources";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { SIDEBAR_FALLBACK_TARGET_ATTRIBUTE, SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
@@ -213,4 +214,30 @@ it("returns to the current sidebar selection when the target row is gone", async
   await vi.waitFor(() =>
     expect(document.activeElement === screen.getByRole("button", { name: "Selected smart view" })).toBe(true),
   );
+});
+
+it("does not restore focus inside a sidebar pane hidden while the tag editor is open", async () => {
+  const user = userEvent.setup();
+  const { props, wrapper, target } = createSidebarFixture();
+  useUiStore.setState({ layoutMode: "compact", focusedPane: "sidebar" });
+  render(<SidebarFixture {...props} showSelection />, { wrapper });
+  const sidebar = screen.getByRole("navigation", { name: "Sidebar" });
+  const trigger = screen.getByRole("button", { name: target.title });
+  const selected = screen.getByRole("button", { name: "Selected smart view" });
+  const fallback = screen.getByRole("button", { name: "Sidebar account" });
+  await openTagEditor(user, trigger);
+  const dialog = await screen.findByRole("dialog", { name: /Target Feed/ });
+  within(dialog).getByRole("button", { name: "Close" }).focus();
+  const hiddenFocusTargets = [trigger, selected, fallback].map((element) => vi.spyOn(element, "focus"));
+
+  act(() => {
+    useUiStore.setState({ focusedPane: "content" });
+    sidebar.setAttribute("aria-hidden", "true");
+    sidebar.setAttribute("inert", "");
+    disableHiddenPaneFocus(sidebar);
+  });
+
+  await user.keyboard("{Escape}");
+  await vi.waitFor(() => expect(screen.queryByRole("dialog", { name: /Target Feed/ })).toBeNull());
+  expect(hiddenFocusTargets.some((focus) => focus.mock.calls.length > 0)).toBe(false);
 });
