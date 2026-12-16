@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 
 const meta = {
   title: "Settings/Section/FeedTagSyncView",
   component: FeedTagSyncView,
+  loaders: [loadSettingsNamespace],
   args: {
     status: { configured: false, enabled: false, changes: [], report: { conflicts: [], unmatched: 0 } },
     pending: false,
