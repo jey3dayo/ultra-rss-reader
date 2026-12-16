@@ -1,8 +1,7 @@
 import { cn } from "cn";
-import { Check, ChevronLeft, ExternalLink, Plus, RefreshCw, Save, Share, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ExternalLink, RefreshCw, Save, Share, Trash2, X } from "lucide-react";
 import { type CSSProperties, useEffect, useReducer, useState } from "react";
 import { AccountSwitcherTriggerButton } from "@/components/reader/account-switcher-view";
-import { TagOptionRowButton, TagPickerTriggerButton } from "@/components/reader/article-tag-picker-buttons";
 import { ArticleToolbarActionStrip } from "@/components/reader/article-toolbar-view";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -534,12 +533,11 @@ export function ReaderHeaderActionStripSpecimen() {
 
 export function SpecializedButtonPatternsSpecimen() {
   const [tagColor, setTagColor] = useState<string | null>(TAG_COLOR_PRESETS[2]);
-  const [tagPickerExpanded, setTagPickerExpanded] = useState(false);
 
   return (
     <SurfaceCard variant="section">
       <SectionHeading className="mb-2">Specialized button patterns</SectionHeading>
-      <div data-testid="reference-specialized-button-patterns" className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div data-testid="reference-specialized-button-patterns" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-md border border-border/60 bg-surface-1/70 p-3">
           <div className="mb-2 text-foreground-soft system-micro">Tag chip action</div>
           <div className="flex flex-wrap items-center gap-2">
@@ -550,27 +548,6 @@ export function SpecializedButtonPatternsSpecimen() {
               removeLabel="Remove design"
             />
             <TagChip label="reader" onRemove={() => undefined} removeLabel="Remove reader" />
-          </div>
-        </div>
-        <div className="rounded-md border border-border/60 bg-surface-1/70 p-3">
-          <div className="mb-2 text-foreground-soft system-micro">Tag picker trigger</div>
-          <div className="flex flex-col items-start gap-2">
-            <TagPickerTriggerButton
-              expanded={tagPickerExpanded}
-              aria-expanded={tagPickerExpanded}
-              aria-label="Add tag"
-              onClick={() => setTagPickerExpanded((current) => !current)}
-            >
-              <Plus className="size-3" aria-hidden="true" />
-              <span>Add tag</span>
-            </TagPickerTriggerButton>
-            <TagPickerTriggerButton compact aria-label="Add compact tag">
-              <Plus className="size-3" aria-hidden="true" />
-            </TagPickerTriggerButton>
-            <div className="w-full rounded-md border border-border/60 bg-surface-2 p-1.5">
-              <TagOptionRowButton swatchColor={TAG_COLOR_PRESETS[2]}>design</TagOptionRowButton>
-              <TagOptionRowButton>reader</TagOptionRowButton>
-            </div>
           </div>
         </div>
         <div className="rounded-md border border-border/60 bg-surface-1/70 p-3">
