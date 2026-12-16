@@ -709,3 +709,25 @@ it("does not replace a deep invalidated cache with an incomplete refresh when it
   expect(queryClient.getQueryData(key)).toBe(previous);
   expect(useUiStore.getState().selection).toMatchObject({ feedId: "current" });
 });
+
+it("saves the last page jump while holding a real scrollbar gutter without moving the pointer", () => {
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const reader = viewport();
+  Object.defineProperties(reader, {
+    clientWidth: { value: 385 },
+    offsetWidth: { value: 400 },
+    scrollHeight: { value: 1200 },
+    clientHeight: { value: 500 },
+  });
+  const now = vi.spyOn(performance, "now").mockReturnValue(100);
+  fireEvent.pointerDown(reader, { button: 0, clientX: 395, clientY: 450, pointerId: 4 });
+  reader.scrollTop = 125;
+  fireEvent.scroll(reader);
+  now.mockReturnValue(1200);
+  reader.scrollTop = 225;
+  fireEvent.scroll(reader);
+  fireEvent.pointerUp(window, { pointerId: 4, clientX: 395, clientY: 450 });
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()?.anchor).toMatchObject({ block: 1, fraction: 0.125 });
+});

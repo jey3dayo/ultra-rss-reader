@@ -113,6 +113,7 @@ export function useReadingPosition(
     let dragging: number | null = null;
     let pointerY = 0;
     let pointerMoved = false;
+    let trackPressed = false;
     let intentUntil = 0;
     let direction = 0;
     let previousTop = viewport.scrollTop;
@@ -140,7 +141,7 @@ export function useReadingPosition(
     const onTouchMove = () => start();
     const onScroll = () => {
       if (
-        (dragging === null ? performance.now() >= intentUntil : !pointerMoved) ||
+        (dragging === null ? performance.now() >= intentUntil : !pointerMoved && !trackPressed) ||
         (direction !== 0 && Math.sign(viewport.scrollTop - previousTop) !== direction) ||
         viewport.scrollTop === previousTop
       )
@@ -168,6 +169,13 @@ export function useReadingPosition(
       const scrollbar =
         target instanceof Element && target.closest('[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]');
       if (target !== viewport && (!scrollbar || scrollbar.closest('[data-slot="scroll-area"]') !== area)) return;
+      const x = event.clientX - viewport.getBoundingClientRect().left;
+      trackPressed =
+        Boolean(scrollbar) ||
+        (viewport.scrollHeight > viewport.clientHeight &&
+          x >= 0 &&
+          x < viewport.offsetWidth &&
+          (x < viewport.clientLeft || x >= viewport.clientLeft + viewport.clientWidth));
       dragging = event.pointerId;
       pointerY = event.clientY;
       pointerMoved = false;
