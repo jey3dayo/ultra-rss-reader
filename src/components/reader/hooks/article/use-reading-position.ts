@@ -13,7 +13,6 @@ function isReaderActive(state: ReturnType<typeof useUiStore.getState>, articleId
   return (
     state.selectedArticleId === articleId &&
     state.selectedAccountId === accountId &&
-    state.articleEngagement === "reading" &&
     state.contentMode === "reader" &&
     !state.settingsOpen &&
     !state.subscriptionsWorkspace &&
@@ -50,13 +49,29 @@ export function useReadingPosition(
     }
 
     let timer: number | undefined;
-    let pending: (() => void) | null = null;
-    const flush = () => {
+    let pending: ((owner: typeof state) => void) | null = null;
+    const commitPending = (owner: typeof state) => {
       window.clearTimeout(timer);
       const commit = pending;
       pending = null;
-      commit?.();
+      commit?.(owner);
     };
+    const flush = () => commitPending(useUiStore.getState());
+    const unsubscribe = useUiStore.subscribe((current, previous) => {
+      if (
+        pending &&
+        previous.selectedArticleId === articleId &&
+        current.selectedArticleId !== articleId &&
+        current.selectedAccountId === accountId &&
+        current.selection === previous.selection &&
+        current.viewMode === previous.viewMode &&
+        !current.readingResume &&
+        !current.subscriptionsWorkspace &&
+        !current.settingsOpen &&
+        (current.contentMode === "reader" || current.contentMode === "empty")
+      )
+        commitPending(previous);
+    });
     const releaseAnchor = () => {
       stopAligning?.();
       stopAligning = undefined;
@@ -65,12 +80,12 @@ export function useReadingPosition(
       const owner = useUiStore.getState();
       if (!isReaderActive(owner, articleId, accountId)) return;
       releaseAnchor();
+      const anchor = captureReadingAnchor(viewport);
+      if (!anchor) return;
       window.clearTimeout(timer);
       const generation = readingPositionGeneration();
-      const { scrollTop, scrollHeight, clientWidth } = viewport;
       const { selection, viewMode } = owner;
-      pending = () => {
-        const current = useUiStore.getState();
+      pending = (current) => {
         if (
           generation !== readingPositionGeneration() ||
           !isReaderActive(current, articleId, accountId) ||
@@ -78,14 +93,9 @@ export function useReadingPosition(
           current.viewMode !== viewMode ||
           current.readingResume !== owner.readingResume ||
           !viewport.isConnected ||
-          viewport.closest('[inert], [aria-hidden="true"]') ||
-          scrollTop !== viewport.scrollTop ||
-          scrollHeight !== viewport.scrollHeight ||
-          clientWidth !== viewport.clientWidth
+          viewport.closest('[inert], [aria-hidden="true"]')
         )
           return;
-        const anchor = captureReadingAnchor(viewport);
-        if (!anchor) return;
         saveReadingPosition({
           version: READING_POSITION_VERSION,
           accountId,
@@ -100,26 +110,43 @@ export function useReadingPosition(
     };
     queue.current = schedule;
 
+    let dragging: number | null = null;
     let intentUntil = 0;
+    let direction = 0;
     let previousTop = viewport.scrollTop;
     let previousHeight = viewport.scrollHeight;
-    const start = () => {
-      releaseAnchor();
+    const start = (delta = 0) => {
+      direction = delta;
       intentUntil = performance.now() + gestureWindow;
       previousTop = viewport.scrollTop;
       previousHeight = viewport.scrollHeight;
     };
     const stop = () => {
       intentUntil = 0;
+      direction = 0;
     };
+    const startKeyboardScroll = (delta: number) => {
+      if (delta < 0 ? viewport.scrollTop > 0 : viewport.scrollTop + viewport.clientHeight < viewport.scrollHeight) {
+        start(delta);
+      } else stop();
+    };
+    const onIntent = (event: Event) => {
+      if (event instanceof CustomEvent && (event.detail === 1 || event.detail === -1))
+        startKeyboardScroll(event.detail);
+    };
+    const onTouchMove = () => start();
     const onScroll = () => {
       if (
-        performance.now() >= intentUntil ||
-        viewport.scrollHeight !== previousHeight ||
+        (dragging === null && performance.now() >= intentUntil) ||
+        (direction !== 0 && Math.sign(viewport.scrollTop - previousTop) !== direction) ||
         viewport.scrollTop === previousTop
       )
         return;
       previousTop = viewport.scrollTop;
+      if (previousHeight !== viewport.scrollHeight) {
+        previousHeight = viewport.scrollHeight;
+        return;
+      }
       schedule();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -129,15 +156,31 @@ export function useReadingPosition(
         !event.metaKey &&
         ["PageUp", "PageDown", "Home", "End"].includes(event.key)
       )
-        start();
+        startKeyboardScroll(event.key === "Home" || event.key === "PageUp" ? -1 : 1);
+      else stop();
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target === viewport && event.offsetX >= viewport.clientWidth) start();
+      if (event.target !== viewport || event.offsetX < viewport.clientWidth || event.button !== 0) return;
+      dragging = event.pointerId;
+      start();
+    };
+    const endDrag = (event: PointerEvent) => {
+      if (dragging !== event.pointerId) return;
+      onScroll();
+      cancelDrag();
+    };
+    const cancelDrag = () => {
+      dragging = null;
+      stop();
     };
 
-    viewport.addEventListener(READER_SCROLL_INTENT, start);
-    viewport.addEventListener("touchmove", start, { passive: true });
+    viewport.addEventListener(READER_SCROLL_INTENT, onIntent);
+    viewport.addEventListener("touchmove", onTouchMove, { passive: true });
     viewport.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerup", endDrag, true);
+    window.addEventListener("pointercancel", endDrag, true);
+    window.addEventListener("blur", cancelDrag);
+    document.addEventListener("focusin", stop, true);
     viewport.addEventListener("keydown", onKeyDown);
     viewport.addEventListener("scroll", onScroll, { passive: true });
     viewport.addEventListener("scrollend", stop);
@@ -146,9 +189,14 @@ export function useReadingPosition(
       releaseAnchor();
       window.clearTimeout(timer);
       queue.current = null;
-      viewport.removeEventListener(READER_SCROLL_INTENT, start);
-      viewport.removeEventListener("touchmove", start);
+      viewport.removeEventListener(READER_SCROLL_INTENT, onIntent);
+      viewport.removeEventListener("touchmove", onTouchMove);
+      unsubscribe();
       viewport.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", endDrag, true);
+      window.removeEventListener("pointercancel", endDrag, true);
+      window.removeEventListener("blur", cancelDrag);
+      document.removeEventListener("focusin", stop, true);
       viewport.removeEventListener("keydown", onKeyDown);
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("scrollend", stop);

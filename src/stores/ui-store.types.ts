@@ -153,7 +153,7 @@ export type UiActions = {
   handleTagDeleted: (deletedTagId: string) => void;
   selectAll: () => void;
   restoreSelectionFromHistory: (index: number, options?: { expandFolderId?: string | null }) => void;
-  resumeReading: (position: ReadingPosition, folderId: string | null) => void;
+  resumeReading: (position: ReadingPosition, folderId: string | null, retain?: boolean) => void;
   selectArticle: (
     id: string,
     options?: {

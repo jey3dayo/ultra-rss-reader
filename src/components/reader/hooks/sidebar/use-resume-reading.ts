@@ -2,21 +2,25 @@ import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { MAX_IPC_PAGINATION_LIMIT, MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
+import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
 import {
   type ArticleDto,
   getArticle,
   getArticleTags,
-  listArticles,
   listFeeds,
   listFeedTags,
   listFolders,
-  listMuteKeywords,
-  listRecentArticles,
 } from "@/api/tauri-commands";
-import { isAccountKnownDeleted } from "@/hooks/article-cache-projection";
+import { createInfiniteArticleQueryData, isAccountKnownDeleted } from "@/hooks/article-cache-projection";
+import {
+  accountArticlesQueryOptions,
+  feedArticlesQueryOptions,
+  folderArticlesQueryOptions,
+  recentArticlesQueryOptions,
+} from "@/hooks/use-articles";
+import { tagArticlesQueryOptions } from "@/hooks/use-tags";
 import { queryKeys } from "@/lib/query/query-invalidation";
-import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
+import { type ReaderFilter, type ReaderSourcePlan, resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 import { hasReadingAnchor } from "@/lib/reader/reading-anchor";
 import {
   beginReadingResume,
@@ -46,19 +50,49 @@ function isScopeVisible({ selection, viewMode }: ReadingPosition) {
   );
 }
 
-async function isListed(position: ReadingPosition, article: ArticleDto, signal: AbortSignal) {
-  const { selection, accountId } = position;
-  const recent = selection.type === "smart" && selection.kind === "recent";
-  if (!recent && !(await listMuteKeywords().then(Result.unwrap())).length) return true;
-  for (let offset = 0; offset <= MAX_IPC_PAGINATION_OFFSET && !signal.aborted; offset += MAX_IPC_PAGINATION_LIMIT) {
-    const articles = await (recent
-      ? listRecentArticles(accountId, offset, MAX_IPC_PAGINATION_LIMIT, "all")
-      : listArticles(article.feed_id, false, offset, MAX_IPC_PAGINATION_LIMIT)
-    ).then(Result.unwrap());
-    if (articles.some((row) => row.id === article.id && row.feed_id === article.feed_id)) return true;
-    if (articles.length < MAX_IPC_PAGINATION_LIMIT) break;
+function targetQuery(plan: ReaderSourcePlan, accountId: string, mode: ReaderFilter) {
+  switch (plan.sourceKind) {
+    case "feed":
+      return feedArticlesQueryOptions(plan.feedId, mode);
+    case "folder":
+      return folderArticlesQueryOptions(plan.folderId, { mode, feedTagScope: plan.feedTagScope });
+    case "recent":
+      return recentArticlesQueryOptions(accountId, { mode });
+    case "tag":
+      return tagArticlesQueryOptions(plan.tagId, accountId, mode);
+    case "account":
+      return accountArticlesQueryOptions(accountId, { mode, feedTagScope: plan.feedTagScope });
+    default:
+      return null;
   }
-  return false;
+}
+
+async function prepareReadingList(
+  position: ReadingPosition,
+  article: ArticleDto,
+  plan: ReaderSourcePlan,
+  signal: AbortSignal,
+) {
+  if (!plan.query) return null;
+  const { accountId } = position;
+  const query = targetQuery(plan, accountId, plan.query.filter);
+  if (!query) return null;
+  const first = await query.readPage(0);
+  const matches = (row: ArticleDto) => row.id === article.id && row.feed_id === article.feed_id;
+  const prepared = { queryKey: query.queryKey, data: createInfiniteArticleQueryData(first) };
+  if (first.some(matches)) return { ...prepared, retain: false };
+  const readInPlace = article.is_read && position.retained && plan.query.filter === "unread";
+  if (!readInPlace && first.length < query.pageSize) return null;
+  const lookup = readInPlace ? targetQuery(plan, accountId, "all") : query;
+  if (!lookup) return null;
+  let offset = readInPlace ? 0 : first.length;
+  while (!signal.aborted && offset <= MAX_IPC_PAGINATION_OFFSET) {
+    const page = await lookup.readPage(offset);
+    if (page.some(matches)) return { ...prepared, retain: true };
+    if (page.length < lookup.pageSize) break;
+    offset += page.length;
+  }
+  return null;
 }
 
 async function checkPosition(position: ReadingPosition, signal: AbortSignal) {
@@ -98,7 +132,8 @@ async function checkPosition(position: ReadingPosition, signal: AbortSignal) {
   }
   const requested = plan.feedTagScope?.tagIds;
   if (requested) {
-    const selected = feedTags?.filter((tag) => tag.account_id === accountId && requested.includes(tag.id));
+    const requestedIds = new Set(requested);
+    const selected = feedTags?.filter((tag) => tag.account_id === accountId && requestedIds.has(tag.id));
     if (
       !selected ||
       new Set(selected.map((tag) => tag.id)).size !== requested.length ||
@@ -107,10 +142,11 @@ async function checkPosition(position: ReadingPosition, signal: AbortSignal) {
       return "resume_scope_unavailable";
     }
   }
-  if (signal.aborted || !(await isListed(position, article, signal)) || signal.aborted)
-    return "resume_scope_unavailable";
-  if (!hasReadingAnchor(article.content_sanitized, feed.title, position.anchor)) return "resume_content_changed";
-  return { article, feeds, feedTags, folderId: plan.folderId ?? (plan.feedId ? feed.folder_id : null) };
+  if (signal.aborted || !hasReadingAnchor(article.content_sanitized, feed.title, position.anchor))
+    return "resume_content_changed";
+  const list = await prepareReadingList(position, article, plan, signal);
+  if (!list) return "resume_scope_unavailable";
+  return { article, feeds, feedTags, list, folderId: plan.folderId ?? (plan.feedId ? feed.folder_id : null) };
 }
 
 function hasPosition() {
@@ -176,7 +212,12 @@ export function useResumeReading() {
         });
         return;
       }
+      if (client.isFetching({ queryKey: checked.list.queryKey, exact: true })) {
+        before.showToast({ message: t("resume_failed"), severity: "warning" });
+        return;
+      }
       cancel();
+      client.setQueryData(checked.list.queryKey, checked.list.data);
       client.setQueryData(
         queryKeys.feeds.byAccount(position.accountId),
         checked.feeds.filter((feed) => feed.account_id === position.accountId),
@@ -187,7 +228,7 @@ export function useResumeReading() {
           checked.feedTags.filter((tag) => tag.account_id === position.accountId),
         );
       client.setQueryData(queryKeys.articles.byId(position.articleId), checked.article);
-      before.resumeReading(position, checked.folderId);
+      before.resumeReading(position, checked.folderId, checked.list.retain);
     } catch {
       if (!signal.aborted && generation === readingPositionGeneration()) {
         before.showToast({ message: t("resume_failed"), severity: "warning" });

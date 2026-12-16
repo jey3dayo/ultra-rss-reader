@@ -77,11 +77,11 @@ afterEach(() => {
 
 it("restores the same paragraph in the saved unread and tag scope once, without losing focus or persisting content", async () => {
   const changed = { ...article, content_sanitized: `<p>Inserted</p>${article.content_sanitized}`, is_read: true };
-  setupTauriMocks((cmd) => {
+  setupTauriMocks((cmd, args) => {
     if (cmd === "get_article") return changed;
     if (cmd === "list_feeds") return [feed];
     if (cmd === "list_feed_tags") return [tag];
-    if (cmd === "list_feed_tagged_articles" || cmd === "list_mute_keywords") return [];
+    if (cmd === "list_feed_tagged_articles") return args.mode === "all" ? [changed] : [];
     return undefined;
   });
   const { queryClient, wrapper } = createQueryWrapper();
@@ -131,9 +131,11 @@ it("does not save automatic movement, a no-op, a layout shift, or a queued scrol
   expect(readReadingPosition()).toBeNull();
   fireEvent.wheel(reader, { deltaY: 35 });
   reader.scrollTop += 10;
+  imageHeight = 25;
+  fireEvent.load(reader);
   fireEvent.scroll(reader);
   fireEvent(window, new Event("pagehide"));
-  expect(readReadingPosition()).toBeNull();
+  expect(readReadingPosition()?.anchor).toMatchObject({ block: 0, fraction: 135 / 200 });
   const position = scrollAndSave(100);
   fireEvent.keyDown(reader, { key: "ArrowDown" });
   act(() => useUiStore.getState().selectAccount("second"));
@@ -143,12 +145,56 @@ it("does not save automatic movement, a no-op, a layout shift, or a queued scrol
   expect(screen.queryByRole("button", { name: "Resume reading" })).toBeNull();
 });
 
+it("saves only a deliberate move in an automatically selected preview, including the end of a long drag", () => {
+  useUiStore.getState().selectArticle(article.id, { engagement: "preview" });
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  const reader = viewport();
+  reader.scrollTop = 100;
+  fireEvent.scroll(reader);
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+  const now = vi.spyOn(performance, "now").mockReturnValue(100);
+  fireEvent.pointerDown(reader, { button: 0, clientX: 10, pointerId: 1 });
+  now.mockReturnValue(1200);
+  reader.scrollTop = 225;
+  fireEvent.scroll(reader);
+  fireEvent.pointerUp(window, { pointerId: 1 });
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()?.anchor).toMatchObject({ block: 1, fraction: 0.125 });
+  expect(useUiStore.getState().articleEngagement).toBe("preview");
+});
+
+it("keeps the last manual position when opening the next article in the same view immediately", () => {
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  fireEvent.wheel(viewport(), { deltaY: 225 });
+  act(() => useUiStore.getState().selectArticle("next-article"));
+  expect(readReadingPosition()).toMatchObject({
+    articleId: article.id,
+    anchor: { block: 1, fraction: 0.125 },
+  });
+});
+
 it("ignores a malformed save and programmatic movement but commits a keyboard scroll when it settles", async () => {
   window.localStorage.setItem(STORAGE_KEYS.readingPosition, '{"version":0}');
   const { wrapper } = createQueryWrapper();
   render(<Reader current={article} />, { wrapper });
   const reader = viewport();
   Object.defineProperties(reader, { clientHeight: { value: 200 }, scrollHeight: { value: 1400 } });
+  reader.scrollBy = vi.fn();
+  scrollArticleContentByViewport(-1, "keyboard");
+  reader.scrollTop = 20;
+  fireEvent.scroll(reader);
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+  scrollArticleContentByViewport(1, "keyboard");
+  fireEvent.focusIn(reader);
+  reader.scrollTop = 65;
+  fireEvent.scroll(reader);
+  fireEvent(window, new Event("pagehide"));
+  expect(readReadingPosition()).toBeNull();
+  reader.scrollTop = 0;
   reader.scrollBy = () => {
     reader.scrollTop += 150;
   };
@@ -182,7 +228,35 @@ it("does not let the previous browser overlay steal focus back from a resumed ar
   expect(document.activeElement).toBe(viewport().closest("section"));
 });
 
-it.each(["missing", "removed tag", "changed content", "unstarred", "muted"])(
+it("keeps an older resumed article visible after selecting its row again without distorting page offsets", async () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({ ...article, id: `newer-${i}` }));
+  setupTauriMocks((cmd, args) => {
+    if (cmd === "get_article") return article;
+    if (cmd === "list_feeds") return [feed];
+    if (cmd === "list_feed_tags") return [tag];
+    if (cmd === "list_feed_tagged_articles") return args.offset === 0 ? rows : [article];
+    return undefined;
+  });
+  const { wrapper } = createQueryWrapper();
+  render(<Reader current={article} />, { wrapper });
+  scrollAndSave();
+  act(() => useUiStore.getState().selectFeed("current"));
+  fireEvent.click(screen.getByRole("button", { name: "Resume reading" }));
+  await screen.findByText("Private paragraph");
+  const { result, rerender } = renderHook(() => useArticleListSources(useUiStore.getState()), { wrapper });
+  await waitFor(() => expect(result.current.articles).toHaveLength(51));
+  act(() => useUiStore.getState().selectArticle(article.id));
+  rerender();
+  expect(useUiStore.getState().readingResume).toBeNull();
+  expect(result.current.articles?.filter((row) => row.id === article.id)).toHaveLength(1);
+  await act(async () => {
+    await result.current.fetchNextPage?.();
+  });
+  await waitFor(() => expect(result.current.hasNextPage).toBe(false));
+  expect(result.current.articles?.filter((row) => row.id === article.id)).toHaveLength(1);
+});
+
+it.each(["missing", "removed tag", "changed content", "unstarred", "muted", "list unavailable"])(
   "keeps the current selection if unavailable: %s",
   async (scenario) => {
     setupTauriMocks((cmd) => {
@@ -192,8 +266,10 @@ it.each(["missing", "removed tag", "changed content", "unstarred", "muted"])(
       }
       if (cmd === "list_feeds") return [feed];
       if (cmd === "list_feed_tags") return scenario === "removed tag" ? [] : [tag];
-      if (cmd === "list_mute_keywords" && scenario !== "muted") return [];
-      if (cmd === "list_articles") return [];
+      if (cmd === "list_feed_tagged_articles") {
+        if (scenario === "list unavailable") throw { type: "UserVisible", message: "Cannot list" };
+        return [];
+      }
       return undefined;
     });
     const { wrapper } = createQueryWrapper();

@@ -294,9 +294,31 @@ export function useArticleListSources({
   const adoptedPrimarySourceSnapshot = scope
     ? null
     : adoptSnapshotByKey(primarySourceSnapshot, "contextKey", sourcePlan.sourceKey);
-  const resolvedPrimarySourceArticles = adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles;
+  const queryClient = useQueryClient();
+  const resume = useUiStore((state) => state.readingResume);
+  const resumedArticle = useMemo(() => {
+    if (
+      !resume ||
+      resume.selection !== selection ||
+      resume.accountId !== selectedAccountId ||
+      resume.viewMode !== viewMode
+    )
+      return undefined;
+    const item = queryClient.getQueryData<ArticleDto>(queryKeys.articles.byId(resume.articleId));
+    if (
+      !item ||
+      !latestFeeds?.some(
+        (feed) => feed.id === item.feed_id && (!sourcePlan.folderId || feed.folder_id === sourcePlan.folderId),
+      )
+    )
+      return undefined;
+    return item;
+  }, [resume, selection, selectedAccountId, viewMode, queryClient, latestFeeds, sourcePlan.folderId]);
+  const resolvedPrimarySourceArticles = resumedArticle
+    ? primarySourceArticles
+    : (adoptedPrimarySourceSnapshot?.articles ?? primarySourceArticles);
   const currentRetainedArticles = useMemo(() => {
-    return collectRetainedArticlesFromSources({
+    const candidates = collectRetainedArticlesFromSources({
       retainedArticleIds,
       sources: scope
         ? [primarySourceArticles, scope.kind === "account" ? latestAllAccountArticles : latestAllFolderArticles]
@@ -312,7 +334,16 @@ export function useArticleListSources({
             tagArticles,
           ],
     });
+    if (
+      resumedArticle &&
+      retainedArticleIds.has(resumedArticle.id) &&
+      !candidates.some((row) => row.id === resumedArticle.id)
+    ) {
+      candidates.push(resumedArticle);
+    }
+    return candidates;
   }, [
+    resumedArticle,
     scope,
     latestAccountArticles,
     latestFeedArticles,
@@ -327,7 +358,6 @@ export function useArticleListSources({
   ]);
   const [retainedArticlesSnapshot, setRetainedArticlesSnapshot] = useState<RetainedArticlesSnapshot | null>(null);
 
-  const queryClient = useQueryClient();
   useEffect(() => {
     if (!scope || viewMode === "all") return;
     return subscribeToArticleProjection(queryClient, (id, project) => {
@@ -368,11 +398,25 @@ export function useArticleListSources({
   const resolvedPrimarySourceArticlesWithRetained = useMemo(() => {
     return mergeResolvedArticlesWithRetained({
       resolvedPrimarySourceArticles,
-      retainedArticlesSnapshot,
+      retainedArticlesSnapshot: resumedArticle
+        ? mergeRetainedArticlesSnapshot({
+            previous: retainedArticlesSnapshot,
+            contextKey: sourcePlan.sourceKey,
+            retainedArticleIds,
+            currentRetainedArticles,
+          })
+        : retainedArticlesSnapshot,
       retainedArticleIds,
       contextKey: sourcePlan.sourceKey,
     });
-  }, [resolvedPrimarySourceArticles, retainedArticleIds, retainedArticlesSnapshot, sourcePlan.sourceKey]);
+  }, [
+    resolvedPrimarySourceArticles,
+    retainedArticleIds,
+    retainedArticlesSnapshot,
+    sourcePlan.sourceKey,
+    resumedArticle,
+    currentRetainedArticles,
+  ]);
   const taggedFeedIds = useMemo(() => {
     if (!scope) return undefined;
     if (!feedTags.data) return new Set<string>();
@@ -386,46 +430,11 @@ export function useArticleListSources({
         .map((feed) => feed.id),
     );
   }, [scope, feedTags.data, latestFeeds]);
-  const resume = useUiStore((state) => state.readingResume);
-  const resumedArticle =
-    resume && resume.selection === selection && resume.accountId === selectedAccountId && resume.viewMode === viewMode
-      ? queryClient.getQueryData<ArticleDto>(queryKeys.articles.byId(resume.articleId))
-      : undefined;
   const scopedArticles = useMemo(() => {
-    if (taggedFeedIds && primaryArticleQuery.isError) return undefined;
-    const rows = resolvedPrimarySourceArticlesWithRetained;
-    const visible = taggedFeedIds ? rows?.filter((article) => taggedFeedIds.has(article.feed_id)) : rows;
-    if (
-      !resumedArticle ||
-      !visible ||
-      primaryArticleQuery.isError ||
-      visible.some((article) => article.id === resumedArticle.id) ||
-      (taggedFeedIds && !taggedFeedIds.has(resumedArticle.feed_id)) ||
-      !latestFeeds?.some(
-        (feed) =>
-          feed.id === resumedArticle.feed_id && (!sourcePlan.folderId || feed.folder_id === sourcePlan.folderId),
-      )
-    )
-      return visible;
-    if (
-      primaryArticleQuery.hasNextPage ||
-      primaryArticleQuery.isFetching ||
-      (resumedArticle.is_read && retainedArticleIds.has(resumedArticle.id))
-    ) {
-      return [resumedArticle, ...visible];
-    }
-    return visible;
-  }, [
-    taggedFeedIds,
-    primaryArticleQuery.isError,
-    primaryArticleQuery.hasNextPage,
-    primaryArticleQuery.isFetching,
-    resolvedPrimarySourceArticlesWithRetained,
-    resumedArticle,
-    latestFeeds,
-    sourcePlan.folderId,
-    retainedArticleIds,
-  ]);
+    if (!taggedFeedIds) return resolvedPrimarySourceArticlesWithRetained;
+    if (primaryArticleQuery.isError) return undefined;
+    return resolvedPrimarySourceArticlesWithRetained?.filter((article) => taggedFeedIds.has(article.feed_id));
+  }, [taggedFeedIds, primaryArticleQuery.isError, resolvedPrimarySourceArticlesWithRetained]);
   const isPrimarySourceLoading = primarySourceLoading && adoptedPrimarySourceSnapshot === null;
   const isArticlesError = sourcePlan.query !== null && primaryArticleQuery.isError === true;
 

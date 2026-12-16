@@ -105,10 +105,9 @@ export function Sidebar() {
       ) : (
         <>
           <SidebarAccountSection {...accountSectionProps} />
-          <SmartViewsView
-            {...smartViewsProps}
-            afterViews={<ResumeReadingButton density={smartViewsProps.sidebarDensity} />}
-          />
+          <SmartViewsView {...smartViewsProps}>
+            <ResumeReadingButton density={smartViewsProps.sidebarDensity} />
+          </SmartViewsView>
 
           <div className="px-4 py-2">
             <div className="h-px bg-[var(--sidebar-divider-strong)]" />

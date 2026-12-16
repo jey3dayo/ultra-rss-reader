@@ -289,6 +289,7 @@ describe("useUiStore", () => {
         | "isTagsSectionOpen"
         | "recentlyReadIds"
         | "retainedArticleIds"
+        | "readingResume"
         | "articleReaderScrollPositions"
       >
     >();
@@ -311,6 +312,7 @@ describe("useUiStore", () => {
         | "handleTagDeleted"
         | "selectAll"
         | "restoreSelectionFromHistory"
+        | "resumeReading"
         | "selectArticle"
         | "clearArticle"
         | "openBrowser"

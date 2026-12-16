@@ -33,10 +33,11 @@ export function hasReadingAnchor(html: string, feedName: string, anchor: Anchor)
 export function captureReadingAnchor(viewport: HTMLElement): Anchor | null {
   const root = viewport.querySelector(articleRoot);
   if (!root) return null;
-  const top = viewport.getBoundingClientRect().top;
+  const { top, left, width } = viewport.getBoundingClientRect();
   const candidates = root.querySelectorAll(blocks);
-  let block = -1;
-  for (let index = 0; index < candidates.length; index++) {
+  const hit = viewport.ownerDocument.elementFromPoint?.(left + width / 2, top + 1)?.closest(blocks);
+  let block = hit && root.contains(hit) ? Array.prototype.indexOf.call(candidates, hit) : -1;
+  for (let index = 0; block === -1 && index < candidates.length; index++) {
     const rect = candidates[index].getBoundingClientRect();
     if (rect.height > 0 && rect.bottom > top) {
       block = index;

@@ -334,7 +334,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
         };
       }),
-    resumeReading: (position, folderId) =>
+    resumeReading: (position, folderId, retain = false) =>
       set((state) => {
         if (
           state.selectedAccountId !== position.accountId ||
@@ -361,7 +361,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
           retainedArticleIds: getRetainedArticleIdsAfterSelectingArticle({
             articleId,
             viewMode,
-            currentRetainedArticleIds: new Set(),
+            currentRetainedArticleIds: retain ? new Set([articleId]) : new Set(),
           }),
         };
       }),

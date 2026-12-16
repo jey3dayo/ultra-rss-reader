@@ -53,7 +53,9 @@ export function scrollArticleContentByViewport(
   }
 
   const scrollAmount = Math.max(1, Math.round(container.clientHeight * ARTICLE_CONTENT_SCROLL_VIEWPORT_RATIO));
-  if (origin === "keyboard") container.dispatchEvent(new Event(READER_SCROLL_INTENT));
+  if (origin === "keyboard" && (direction === 1 || container.scrollTop > 0)) {
+    container.dispatchEvent(new CustomEvent(READER_SCROLL_INTENT, { detail: direction }));
+  }
   const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
   try {
     container.scrollBy({ top: direction * scrollAmount, behavior });

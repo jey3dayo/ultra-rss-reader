@@ -1,6 +1,5 @@
-import { safeParse } from "valibot";
 import { MAX_READING_POSITION_LENGTH, STORAGE_KEYS } from "@/constants/storage";
-import { parseJsonWithSchemaOrNull } from "@/schemas/parse";
+import { parseJsonWithSchemaOrNull, parseWithSchema } from "@/schemas/parse";
 import { type ReadingPosition, ReadingPositionSchema } from "@/schemas/reading-position";
 
 const listeners = new Set<() => void>();
@@ -44,11 +43,10 @@ export function readReadingPosition() {
 }
 
 export function saveReadingPosition(position: ReadingPosition) {
-  const checked = safeParse(ReadingPositionSchema, position);
-  if (!checked.success || typeof window === "undefined") return;
-  const raw = JSON.stringify(checked.output);
-  if (raw.length > MAX_READING_POSITION_LENGTH) return;
+  if (typeof window === "undefined") return;
   try {
+    const raw = JSON.stringify(parseWithSchema(ReadingPositionSchema, position));
+    if (raw.length > MAX_READING_POSITION_LENGTH) return;
     window.localStorage.setItem(STORAGE_KEYS.readingPosition, raw);
   } catch {
     return;
