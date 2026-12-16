@@ -14,6 +14,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
   const {
     selection,
     isFirstRun,
+    browseScope,
     selectedAccountId,
     focusedPane,
     selectedArticleId,
@@ -147,6 +148,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
 
   return {
     ...viewProps,
+    headerProps: { ...viewProps.headerProps, browseScope },
     feedEditDialogProps: feedEditState
       ? {
           feed: feedEditState.feedSnapshot,

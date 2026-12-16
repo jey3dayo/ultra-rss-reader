@@ -284,6 +284,7 @@ export type UseArticleListSourcesResult = {
   searchScopeMetadata: {
     folders: FolderDto[] | undefined;
     tags: TagDto[] | undefined;
+    articleTagsUnavailable: boolean;
     feedTags: FeedTagDto[] | undefined;
     feedTagsUnavailable: boolean;
   };
