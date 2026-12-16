@@ -1,4 +1,5 @@
 use super::super::normalizer::normalize_provider_metadata_url;
+use super::http::GReaderResponseError;
 use super::stream_types::{
     normalize_label_remote_id, quickadd_fallback_subscription, quickadd_match_keys,
     subscription_matches_quickadd_keys, SubscriptionListResponse, TagListResponse,
@@ -44,15 +45,23 @@ impl GReaderProvider {
     }
 
     pub(super) async fn get_folders_impl(&self) -> DomainResult<Vec<RemoteFolder>> {
+        self.get_folders_with_response_error()
+            .await
+            .map_err(Into::into)
+    }
+
+    pub(super) async fn get_folders_with_response_error(
+        &self,
+    ) -> Result<Vec<RemoteFolder>, GReaderResponseError> {
         let url = self.api_url("/reader/api/0/tag/list?output=json");
         let resp = self
             .request(reqwest::Method::GET, &url)?
             .header("Authorization", self.auth_header()?)
             .send()
             .await
-            .map_err(|error| self.map_request_error(error))
-            .and_then(Self::ensure_success_response)?;
-        let resp: TagListResponse = Self::read_json_response(resp).await?;
+            .map_err(|error| self.map_request_error(error))?;
+        let resp = Self::check_response_status(resp)?;
+        let resp: TagListResponse = Self::read_json_response_with_kind(resp).await?;
 
         let mut folders = Vec::with_capacity(resp.tags.len());
         for tag in resp.tags {

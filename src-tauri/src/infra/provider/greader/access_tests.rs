@@ -854,35 +854,38 @@ async fn api_access_probe_reports_only_endpoint_class_and_status_for_auth_failur
 
 #[tokio::test]
 async fn api_access_probe_rejects_html_without_echoing_body() {
-    let mut server = mockito::Server::new_async().await;
-    server
-        .mock("POST", "/api/greader.php/accounts/ClientLogin")
-        .match_header(CLIENT_ID_HEADER, "dummy-id")
-        .match_header(CLIENT_SECRET_HEADER, "cfast_dummy_secret")
-        .with_body("Auth=dummy-auth\n")
-        .create_async()
-        .await;
-    let tag_list = authenticated_mock(server.mock("GET", "/api/greader.php/reader/api/0/tag/list"))
-        .match_query("output=json")
-        .with_header("content-type", "text/html")
-        .with_body("<html>alice dummy-auth cfast_dummy_secret private page</html>")
-        .create_async()
-        .await;
-    let mut provider = access_provider(&server).await;
+    for content_type in ["text/html", "application/json"] {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("POST", "/api/greader.php/accounts/ClientLogin")
+            .match_header(CLIENT_ID_HEADER, "dummy-id")
+            .match_header(CLIENT_SECRET_HEADER, "cfast_dummy_secret")
+            .with_body("Auth=dummy-auth\n")
+            .create_async()
+            .await;
+        let tag_list =
+            authenticated_mock(server.mock("GET", "/api/greader.php/reader/api/0/tag/list"))
+                .match_query("output=json")
+                .with_header("content-type", content_type)
+                .with_body("<html>alice dummy-auth cfast_dummy_secret private page</html>")
+                .create_async()
+                .await;
+        let mut provider = access_provider(&server).await;
 
-    authenticate_access_provider(&mut provider).await;
-    let error = provider
-        .verify_api_access()
-        .await
-        .expect_err("HTML response must fail verification");
-    assert!(matches!(error, DomainError::Auth(_)));
-    assert_eq!(
-        error.to_string(),
-        "Auth error: tag-list returned an HTML page"
-    );
-    assert!(!error.to_string().contains("alice"));
-    assert!(!error.to_string().contains("dummy-auth"));
-    tag_list.assert_async().await;
+        authenticate_access_provider(&mut provider).await;
+        let error = provider
+            .verify_api_access()
+            .await
+            .expect_err("HTML response must fail verification");
+        assert!(matches!(error, DomainError::Auth(_)));
+        assert_eq!(
+            error.to_string(),
+            "Auth error: tag-list returned an HTML page"
+        );
+        assert!(!error.to_string().contains("alice"));
+        assert!(!error.to_string().contains("dummy-auth"));
+        tag_list.assert_async().await;
+    }
 }
 
 #[tokio::test]

@@ -13,7 +13,7 @@ use crate::infra::feed_discovery::{
 };
 
 use super::super::http_defaults::{self, http_client_builder};
-use super::super::traits::{Credentials as ProviderCredentials, FeedProvider};
+use super::super::traits::Credentials as ProviderCredentials;
 use super::{
     urlencoded, GReaderProvider, EDIT_TAG_BATCH_SIZE, LABEL_PREFIX, STATE_READ, STATE_STARRED,
 };
@@ -30,6 +30,43 @@ use diagnostics::{log_greader_api_failure, SafeGReaderEndpoint, SafeGReaderFailu
 use response_shape::{
     has_html_content_type, has_item_ids_response_shape, html_mime_mutation_success,
 };
+
+pub(super) enum GReaderResponseError {
+    HttpAuth(reqwest::StatusCode),
+    AccessHtml,
+    Other(DomainError),
+}
+
+impl From<DomainError> for GReaderResponseError {
+    fn from(error: DomainError) -> Self {
+        Self::Other(error)
+    }
+}
+
+impl From<GReaderResponseError> for DomainError {
+    fn from(error: GReaderResponseError) -> Self {
+        match error {
+            GReaderResponseError::HttpAuth(status) => Self::Auth(format!(
+                "HTTP {status}. Check FreshRSS API credentials and any access gateway settings."
+            )),
+            GReaderResponseError::AccessHtml => access_html_error(),
+            GReaderResponseError::Other(error) => error,
+        }
+    }
+}
+
+impl GReaderResponseError {
+    fn into_api_probe_error(self) -> DomainError {
+        let context = match self {
+            Self::HttpAuth(reqwest::StatusCode::UNAUTHORIZED) => "tag-list HTTP 401 Unauthorized",
+            Self::HttpAuth(reqwest::StatusCode::FORBIDDEN) => "tag-list HTTP 403 Forbidden",
+            Self::AccessHtml => "tag-list returned an HTML page",
+            Self::Other(DomainError::Auth(_)) | Self::HttpAuth(_) => "tag-list access denied",
+            Self::Other(error) => return error,
+        };
+        DomainError::Auth(context.into())
+    }
+}
 
 pub(super) fn freshrss_api_base(server_url: &str) -> String {
     let normalized_url = match reqwest::Url::parse(server_url.trim()) {
