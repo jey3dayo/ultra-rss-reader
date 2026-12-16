@@ -14,6 +14,7 @@ type BrowserOverlaySurfaceProps = {
   onCloseOverlay: () => void;
   onBrowserWebviewClosed?: () => void;
   showBrowserView?: boolean;
+  returnToReader?: boolean;
   scope?: BrowserViewScope;
   toolbarActions?: BrowserOverlayToolbarAction[];
 };
@@ -38,6 +39,7 @@ export function BrowserOverlaySurface({
   onCloseOverlay,
   onBrowserWebviewClosed,
   showBrowserView = true,
+  returnToReader = false,
   scope = "content-pane",
   toolbarActions,
 }: BrowserOverlaySurfaceProps) {
@@ -54,6 +56,7 @@ export function BrowserOverlaySurface({
             onBrowserWebviewClosed={onBrowserWebviewClosed}
             labels={{
               closeWebPreview: t("close_browser_overlay"),
+              returnToReader: returnToReader ? t("back_to_reader") : undefined,
             }}
             toolbarActions={toolbarActions}
           />

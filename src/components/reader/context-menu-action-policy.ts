@@ -37,7 +37,6 @@ export const CONTEXT_MENU_ACTION_IDS = {
   smartUnreadMarkOldUnreadReadDays: "smart-unread-mark-old-unread-read-days",
   subscriptionsCollapseAllFolders: "subscriptions-collapse-all-folders",
   subscriptionsExpandAllFolders: "subscriptions-expand-all-folders",
-  tagAdd: "tag-add",
   tagDelete: "tag-delete",
   tagEdit: "tag-edit",
   tagManage: "tag-manage",

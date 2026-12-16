@@ -99,6 +99,7 @@ const initialState: UiState = {
   settingsAccountId: null,
   settingsAddAccount: false,
   settingsAddAccountInitialKind: null,
+  settingsFirstRunIntent: null,
   settingsLoading: false,
   subscriptionsWorkspace: null,
   subscriptionsIndexReturnStates: new Map(),

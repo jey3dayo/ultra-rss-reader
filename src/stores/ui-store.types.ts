@@ -26,6 +26,13 @@ export type UiStoreReaderSelection = ReaderQuerySelection;
 
 export type ArticleEngagement = "preview" | "reading";
 
+type SettingsFirstRunDestination = "url" | "opml";
+
+export type SettingsFirstRunIntent =
+  | { phase: "create"; destination: SettingsFirstRunDestination }
+  | { phase: "sync"; destination: SettingsFirstRunDestination; accountId: string }
+  | { phase: "focus-opml"; accountId: string };
+
 type ToastAnnouncement = {
   id: number;
   message: string;
@@ -94,6 +101,7 @@ export type UiState = {
   settingsAccountId: string | null;
   settingsAddAccount: boolean;
   settingsAddAccountInitialKind: AddAccountProviderKind | null;
+  settingsFirstRunIntent: SettingsFirstRunIntent | null;
   settingsLoading: boolean;
   subscriptionsWorkspace: SubscriptionsWorkspace | null;
   subscriptionsIndexReturnStates: Map<string | null, SubscriptionsWorkspaceReturnState>;
@@ -170,7 +178,7 @@ export type UiActions = {
   closeAddFeedDialog: () => void;
   setSettingsCategory: (cat: SettingsCategory) => void;
   openSettingsAccount: (id: string) => void;
-  openSettingsAddAccount: (initialKind?: AddAccountProviderKind) => void;
+  openSettingsAddAccount: (initialKind?: AddAccountProviderKind, destination?: SettingsFirstRunDestination) => void;
   setSettingsAccountId: (id: string | null) => void;
   setSettingsAddAccount: (show: boolean, initialKind?: AddAccountProviderKind) => void;
   setSettingsAccountsView: (

@@ -13,7 +13,7 @@ describe("BrowserOverlayStage stories", () => {
     renderStory(browserOverlayStageMeta, Loading);
 
     expect(screen.getByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Web back" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
     expect(screen.getByTestId("browser-loading-state")).toBeInTheDocument();
     expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
   });
@@ -22,7 +22,7 @@ describe("BrowserOverlayStage stories", () => {
     renderStory(browserOverlayStageMeta, Loaded);
 
     expect(screen.getByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Web back" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
     expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
   });

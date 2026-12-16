@@ -466,8 +466,19 @@ test("dependency-free Node CLIs emit a full dispatch plan and enforce gate failu
     /Command failed/,
   );
   const gateEnv = { ...env, CI_PLAN: JSON.stringify(fullPlan()), CI_NEEDS: JSON.stringify(results(fullPlan())) };
-  execFileSync(process.execPath, [gate], { cwd: dir, env: gateEnv });
+  const emptyPlan = planChanges("pull_request", []);
+  execFileSync(process.execPath, [gate], {
+    cwd: dir,
+    env: {
+      ...env,
+      GITHUB_EVENT_NAME: "pull_request",
+      CI_ACTIONS_TOKEN: "",
+      CI_PLAN: JSON.stringify(emptyPlan),
+      CI_NEEDS: JSON.stringify(results(emptyPlan)),
+    },
+  });
   assert.ok(readFileSync(summary, "utf8").includes("Quality Gate: PASSED"));
+  assert.ok(readFileSync(summary, "utf8").includes("Matrix verification skipped: no matrix jobs were planned."));
   assert.throws(
     () =>
       execFileSync(process.execPath, [gate], {

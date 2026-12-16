@@ -30,7 +30,8 @@ const SETTINGS_MODAL_PRELOAD_FAILURE_TOAST = "設定画面の読み込みに失�
 
 const settingsModalState = vi.hoisted(() => ({ shouldThrow: false }));
 const commandPaletteState = vi.hoisted(() => ({ shouldThrow: false }));
-const { startDraggingMock } = vi.hoisted(() => ({
+const { appLayoutRender, startDraggingMock } = vi.hoisted(() => ({
+  appLayoutRender: vi.fn(),
   startDraggingMock: vi.fn(() => Promise.resolve()),
 }));
 
@@ -55,7 +56,10 @@ vi.mock("@/hooks/use-window-always-on-top", () => ({
 }));
 
 vi.mock("@/components/app-layout", () => ({
-  AppLayout: () => <div>App Layout</div>,
+  AppLayout: () => {
+    appLayoutRender();
+    return <div>App Layout</div>;
+  },
 }));
 
 vi.mock("@/components/app-confirm-dialog", () => ({
@@ -1075,6 +1079,40 @@ describe("AppShell", () => {
     const toast = screen.getByTestId("app-toast");
     expect(toast.closest(".bottom-4")).not.toBeNull();
     expect(toast.className).not.toContain("top-1");
+  });
+
+  it("updates download progress and keeps its action usable without rendering the main layout again", async () => {
+    const openChanges = vi.fn();
+    const user = userEvent.setup();
+    render(<AppShell />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(usePlatformStore.getState().loaded).toBe(true);
+    });
+
+    function showDownloadProgress(progress: number) {
+      act(() => {
+        useUiStore.getState().showToast({
+          message: `Downloading ${progress}%`,
+          persistent: true,
+          progress,
+          variant: "update",
+          actions: [{ label: "View changes", onClick: openChanges }],
+        });
+      });
+    }
+
+    showDownloadProgress(0);
+    const rendersAfterOpeningToast = appLayoutRender.mock.calls.length;
+    for (const progress of [15, 43, 91]) {
+      showDownloadProgress(progress);
+      expect(screen.getByTestId("app-toast")).toHaveTextContent(`Downloading ${progress}%`);
+    }
+
+    expect(appLayoutRender.mock.calls.length - rendersAfterOpeningToast).toBe(0);
+    const changes = within(screen.getByTestId("app-toast")).getByRole("button", { name: "View changes" });
+    changes.focus();
+    await user.keyboard("{Enter}");
+    expect(openChanges).toHaveBeenCalledOnce();
   });
 
   it("keeps a dismissed toast mounted through its exit transition", async () => {

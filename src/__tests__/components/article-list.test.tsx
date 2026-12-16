@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts, sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
@@ -14,6 +15,7 @@ import { APP_EVENTS } from "@/constants/events";
 import * as articleHooks from "@/hooks/use-articles";
 import * as tagHooks from "@/hooks/use-tags";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -506,15 +508,32 @@ describe("ArticleList", () => {
     });
   });
 
-  it("shows search failures before no matches and lets the user clear a successful empty search", async () => {
+  it("only broadens a settled empty search, keeps the query, and restores the original unread feed scope", async () => {
     useUiStore.getState().selectAccount("acc-1");
+    useUiStore.getState().selectFeed("feed-1");
 
     const user = userEvent.setup();
     const { wrapper, queryClient } = createQueryWrapper();
-    let searchError: AppError | null = { type: "Retryable", message: "Network offline" };
-    setupTauriMocks((cmd) => {
+    const available = createDeferred<never[]>();
+    const refetch = createDeferred<never[]>();
+    const otherMatch = {
+      ...sampleArticles[0],
+      id: "match-other-feed",
+      feed_id: "feed-2",
+      title: "Read match from another feed",
+      is_read: true,
+    };
+    const searchRequests: { accountId: unknown; query: unknown; scope: unknown }[] = [];
+    let stage: "pending" | "failure" | "empty" | "refetch" = "pending";
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_accounts") return sampleAccounts;
+      if (cmd === "list_feeds") return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
       if (cmd === "search_articles") {
-        if (searchError) throw searchError;
+        searchRequests.push({ accountId: args.accountId, query: args.query, scope: args.scope });
+        if (!args.scope) return [otherMatch];
+        if (stage === "pending") return available.promise;
+        if (stage === "refetch") return refetch.promise;
+        if (stage === "failure") throw { type: "Retryable", message: "Network offline" } satisfies AppError;
         return [];
       }
       return undefined;
@@ -522,16 +541,141 @@ describe("ArticleList", () => {
     render(<ArticleList />, { wrapper });
 
     await user.click(await screen.findByRole("button", { name: "Search articles" }));
-    await user.type(screen.getByRole("textbox", { name: "Search articles" }), "Nope");
+    const input = screen.getByRole("textbox", { name: "Search articles" });
+    const broadenLabel = "Search all articles in this account";
+    await user.type(input, "Nope");
+    await waitFor(() => expect(searchRequests).toHaveLength(1));
+    expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
+    expect(screen.queryByRole("button", { name: broadenLabel })).not.toBeInTheDocument();
 
+    stage = "failure";
+    await act(async () => {
+      available.reject({ type: "Retryable", message: "Network offline" } satisfies AppError);
+    });
     expect(await screen.findByText("Cannot refresh articles")).toBeInTheDocument();
-    expect(screen.queryByText('No matches for "Nope"')).not.toBeInTheDocument();
-    searchError = null;
-    await queryClient.invalidateQueries();
+    expect(screen.queryByRole("button", { name: broadenLabel })).not.toBeInTheDocument();
+    stage = "empty";
+    await act(async () => queryClient.invalidateQueries());
 
-    await screen.findByText('No matches for "Nope"');
-    await user.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(await screen.findByText(sampleArticles[0].title)).toBeInTheDocument();
+    const beforeRefetch = searchRequests.length;
+    stage = "refetch";
+    act(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.search.root });
+    });
+    await waitFor(() => expect(searchRequests).toHaveLength(beforeRefetch + 1));
+    await user.click(screen.getByRole("button", { name: broadenLabel }));
+    stage = "empty";
+    await act(async () => refetch.resolve([]));
+    expect(await screen.findByText(otherMatch.title)).toBeInTheDocument();
+    expect(input).toHaveValue("Nope");
+    expect(input).toHaveAccessibleDescription(/Search scope:.*All articles.*All/i);
+    expect(searchRequests).toContainEqual({ accountId: "acc-1", query: "Nope", scope: undefined });
+    expect(useUiStore.getState()).toMatchObject({ selection: { type: "feed", feedId: "feed-1" }, viewMode: "unread" });
+
+    act(() => useUiStore.getState().selectFeed("feed-1"));
+    expect(screen.getByText(otherMatch.title)).toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(/Search scope:.*All articles.*All/i);
+
+    await user.click(screen.getByRole("button", { name: "Return to the original search scope" }));
+    expect(await screen.findByRole("button", { name: broadenLabel })).toBeInTheDocument();
+    expect(input).toHaveValue("Nope");
+    expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
+
+    await user.click(screen.getByRole("button", { name: broadenLabel }));
+    expect(
+      screen.getByRole("button", { name: "Mark all as read is unavailable during account-wide search" }),
+    ).toBeDisabled();
+    await user.clear(input);
+    expect(screen.getByRole("button", { name: "UNREAD" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Return to the original search scope" })).not.toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
+    await user.type(input, "Nope");
+    await user.click(await screen.findByRole("button", { name: broadenLabel }));
+    act(() => useUiStore.getState().selectAccount("acc-2"));
+    expect(screen.queryByRole("textbox", { name: "Search articles" })).not.toBeInTheDocument();
+    expect(searchRequests.some(({ accountId }) => accountId === "acc-2")).toBe(false);
+  });
+
+  it.each(["unread", "starred"] as const)(
+    "exits expanded search when switching between all articles and the equivalent %s smart view",
+    async (mode) => {
+      useUiStore.setState({ selectedAccountId: "acc-1", selection: { type: "all" }, viewMode: mode });
+      const outsideScope = {
+        ...sampleArticles[0],
+        id: "outside-filter",
+        title: "Read unstarred match",
+        is_read: true,
+        is_starred: false,
+      };
+      setupTauriMocks((cmd, args) => {
+        if (cmd === "list_accounts") return sampleAccounts;
+        if (cmd === "list_feeds") return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+        if (cmd === "search_articles") return args.scope ? [] : [outsideScope];
+        return undefined;
+      });
+
+      const user = userEvent.setup();
+      render(<ArticleList />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: "Search articles" }));
+      const input = screen.getByRole("textbox", { name: "Search articles" });
+      const broadenLabel = "Search all articles in this account";
+      const restoreLabel = "Return to the original search scope";
+      await user.type(input, "Nope");
+
+      for (const navigate of [
+        () => useUiStore.getState().selectSmartView(mode),
+        () => useUiStore.getState().selectAll(),
+      ]) {
+        await user.click(await screen.findByRole("button", { name: broadenLabel }));
+        expect(await screen.findByText(outsideScope.title)).toBeInTheDocument();
+
+        act(navigate);
+
+        expect(screen.queryByRole("button", { name: restoreLabel })).not.toBeInTheDocument();
+        expect(screen.queryByText(outsideScope.title)).not.toBeInTheDocument();
+        expect(input).toHaveValue("Nope");
+        expect(input).toHaveAccessibleDescription(new RegExp(mode, "i"));
+      }
+    },
+  );
+
+  it("describes the actual folder and subscription tag used by a search", async () => {
+    const selection = { type: "folder", folderId: "folder-tech", feedTagIds: ["work"] } satisfies ReturnType<
+      typeof useUiStore.getState
+    >["selection"];
+    useUiStore.setState({ selectedAccountId: "acc-1", selection, viewMode: "starred" });
+    const taggedSearch = vi.fn((_args: Record<string, unknown>) => []);
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_accounts") return sampleAccounts;
+      if (cmd === "list_feeds") return [{ ...sampleFeeds[0], folder_id: "folder-tech" }];
+      if (cmd === "list_folders") return [{ id: "folder-tech", account_id: "acc-1", name: "Tech", sort_order: 1 }];
+      if (cmd === "list_feed_tags")
+        return [{ id: "work", account_id: "acc-1", name: "Work tag", feed_ids: ["feed-1"] }];
+      if (cmd === "list_feed_tagged_articles") return [];
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      if (cmd === "search_feed_tagged_articles") return taggedSearch(args);
+      return undefined;
+    });
+
+    render(<ArticleList />, { wrapper: createWrapper() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Search articles" }));
+    const input = screen.getByRole("textbox", { name: "Search articles" });
+    await user.type(input, "term");
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("button", { name: "Search all articles in this account" })).toBeInTheDocument();
+    expect(input).toHaveValue("term");
+    expect(input).toHaveFocus();
+    expect(input).toHaveAccessibleDescription(/Search scope: Local › Tech › Feed tags: Work tag \| Starred/i);
+    expect(taggedSearch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        scope: { kind: "folder", accountId: "acc-1", folderId: "folder-tech", tagIds: ["work"] },
+        mode: "starred",
+        query: "term",
+      }),
+    );
   });
 
   // The next-article control must follow the list that navigation actually walks. While search is

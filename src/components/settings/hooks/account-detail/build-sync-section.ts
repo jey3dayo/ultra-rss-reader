@@ -6,6 +6,7 @@ import type {
   AccountSyncStatusRow,
 } from "@/components/settings/account-detail/sync-section-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
+import { isFreshRssAccount } from "./account-kind";
 import type { AccountDetailControllerResult } from "./use-account-detail-controller";
 
 type SyncSectionProps = ComponentProps<typeof AccountSyncSectionView>;
@@ -171,6 +172,13 @@ function resolveSyncNote(
   return noteKey && t(noteKey);
 }
 
+function resolveSetupProgressNote(account: AccountDetailAccount, phase: SyncPhase, t: TFunction<"settings">) {
+  if (!isFreshRssAccount(account)) return undefined;
+  if (phase === "setup-syncing") return t("account.setup_freshrss_fetching");
+  if (phase === "setup-failed") return t("account.setup_freshrss_saved_after_failure");
+  return undefined;
+}
+
 export function buildSyncSection({
   account,
   controller,
@@ -193,6 +201,7 @@ export function buildSyncSection({
   return {
     heading: t(SYNC_HEADING_KEYS[phase]),
     note: resolveSyncNote(phase, accountSetupErrorMessage, t),
+    setupProgressNote: resolveSetupProgressNote(account, phase, t),
     saveNote: t("account.sync_settings_auto_save"),
     ...buildSyncSettingControls(
       account,

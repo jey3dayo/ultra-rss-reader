@@ -32,7 +32,7 @@ describe("ArticleListScreenView", () => {
 
   it("offers both start choices in a standalone list", () => {
     renderEmpty("first-run");
-    expect(screen.getByRole("button", { name: "Start on this device" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a URL" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect to FreshRSS" })).toBeInTheDocument();
   });
 
