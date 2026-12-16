@@ -14,6 +14,7 @@ import {
   Input,
 } from "@/design-system";
 import { useChangeFeedTags, type useFeedTags } from "@/hooks/use-feed-tags";
+import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 type FeedTagQuery = Pick<
@@ -79,6 +80,8 @@ function TagAssignmentList({ tags, feedId, pending, confirmedWhileStale, onToggl
 
 export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleFeedTagEditorProps) {
   const { t } = useTranslation("common");
+  const { t: tr } = useTranslation("reader");
+  const tagsLocaleReady = useI18nResourceNamespace("subscriptions");
   const busy = useRef(false);
   return (
     <Dialog
@@ -92,7 +95,21 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
         finalFocus={() => getReturnFocus() ?? true}
         className="flex max-h-[90dvh] flex-col sm:max-w-lg"
       >
-        <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={t("close")} />
+        {tagsLocaleReady ? (
+          <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={t("close")} />
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="wrap-anywhere">{tr("feed_tags.title")}</DialogTitle>
+              <DialogDescription>{tr("feed_tags.loading")}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={close}>
+                {t("close")}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

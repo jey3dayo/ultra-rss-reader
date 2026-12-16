@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef, useState } from "react";
+import { type RefObject, useCallback, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useOldUnreadReadAction } from "@/components/reader/hooks/feed-actions/use-old-unread-read-action";
@@ -18,10 +18,12 @@ import { openFeedSiteInBrowser } from "./feed-context-menu-actions";
 import { FeedContextMenuView } from "./feed-context-menu-view";
 import { FeedEditDialog } from "./feed-edit-dialog";
 import { buildFeedMarkAllReadConfirmation } from "./feed-mark-all-read";
+import { type FeedTagShortcutTarget, SidebarFeedTagShortcut } from "./sidebar-feed-tag-shortcut";
 import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
 type FeedContextMenuContentProps = {
   feed: FeedDto;
+  tagShortcutTrigger?: RefObject<HTMLElement | null>;
   allFeeds: FeedDto[] | undefined;
   sameSiteFeedIndex: ReadonlyMap<string, SameSiteFeedStats>;
 };
@@ -50,11 +52,18 @@ function feedContextMenuReducer(state: FeedContextMenuState, action: FeedContext
   }
 }
 
-export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: FeedContextMenuContentProps) {
+export function FeedContextMenuContent({
+  feed,
+  tagShortcutTrigger,
+  allFeeds,
+  sameSiteFeedIndex,
+}: FeedContextMenuContentProps) {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const [state, dispatch] = useReducer(feedContextMenuReducer, initialFeedContextMenuState);
   const { showFeedEditDialog, showUnsubscribeDialog } = state;
+  const [tagTarget, setTagTarget] = useState<FeedTagShortcutTarget | null>(null);
+  const closeTagEditor = useCallback(() => setTagTarget(null), []);
   const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const markFeedRead = useMarkFeedRead();
@@ -178,6 +187,14 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
     dispatch({ type: "set-rename-dialog", value: true });
   }, []);
 
+  function openTagEditor() {
+    const trigger = tagShortcutTrigger?.current;
+    const current = useUiStore.getState();
+    if (!trigger?.isConnected || current.selectedAccountId !== feed.account_id || current.subscriptionsWorkspace)
+      return;
+    setTagTarget({ feed, trigger });
+  }
+
   const handleConfirmUnsubscribe = async () => {
     if (unsubscribePendingRef.current) {
       return;
@@ -215,6 +232,12 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
+        editTagsLabel={tagShortcutTrigger ? t("feed_tags.edit_menu") : undefined}
+        onEditTags={
+          tagShortcutTrigger
+            ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedEditTags, openTagEditor, { showToast })
+            : undefined
+        }
         hasUnreadArticles={feed.unread_count > 0}
         onOpenSite={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedOpenSite, handleOpenSite, { showToast })}
         onOpenInSubscriptions={createMenuActionHandler(
@@ -245,6 +268,7 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
         onEdit={handleOpenFeedEditDialog}
       />
 
+      {tagTarget ? <SidebarFeedTagShortcut target={tagTarget} close={closeTagEditor} /> : null}
       <FeedEditDialog
         feed={feed}
         open={showFeedEditDialog}

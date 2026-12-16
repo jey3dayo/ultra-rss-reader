@@ -9,6 +9,7 @@
     "any": "Subscription tags (match any)",
     "clear": "Clear",
     "edit": "Edit subscription tags",
+    "edit_menu": "Edit subscription tags…",
     "loading": "Loading…",
     "unassigned": "No tags assigned",
     "unread": "{{total, count}} unread",

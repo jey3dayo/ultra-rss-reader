@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { type RefObject, useCallback } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useSameSiteFeedIndex } from "@/hooks/use-same-site-feed-index";
 import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
@@ -79,9 +79,10 @@ export function useSidebarContextMenuRenderers({
 
   const sameSiteFeedIndex = useSameSiteFeedIndex(feeds);
   const renderFeedContextMenu = useCallback(
-    (feed: FeedTreeFeedViewModel) => (
+    (feed: FeedTreeFeedViewModel, trigger: RefObject<HTMLElement | null>) => (
       <FeedContextMenuContent
         feed={toFeedContextMenuFeed(feed)}
+        tagShortcutTrigger={trigger}
         allFeeds={feeds}
         sameSiteFeedIndex={sameSiteFeedIndex}
       />

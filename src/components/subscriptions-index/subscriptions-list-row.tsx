@@ -1,15 +1,20 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
-import { type ReactElement, useId } from "react";
+import { type KeyboardEvent, type ReactElement, useEffect, useId, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { CONTEXT_MENU_ACTION_IDS } from "@/components/reader/context-menu-action-policy";
+import { contextMenuStyles } from "@/components/reader/context-menu-styles";
+import { useContextMenuTargetSnapshot } from "@/components/reader/context-menu-target";
 import {
   MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
   MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
   MOTION_PRESSABLE_SURFACE_CLASS_NAME,
 } from "@/constants";
 import { AppTooltip, Checkbox, FeedFavicon, LabelChip, TooltipProvider } from "@/design-system";
+import { ContextMenu } from "@/design-system/context-menu";
 import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
-import { SubscriptionRowTags } from "./subscription-tags";
+import { SubscriptionRowTags, useSubscriptionRowTagEditor } from "./subscription-tags";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 
 export type SubscriptionsKeptMarker = {
@@ -154,6 +159,22 @@ function RowTooltip({ label, children }: { label: string | null; children: React
 
 // The row wrapper is always rendered so the button keeps its parent across selection-mode toggles.
 // In selection mode the checkbox overlays the favicon slot; the strip mirrors the button's border + px-3.5 so the two stay aligned.
+function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
+  event.preventDefault();
+  const anchor = event.currentTarget;
+  const rect = anchor.getBoundingClientRect();
+  anchor.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX: rect.left + 12,
+      clientY: rect.bottom,
+    }),
+  );
+}
+
 export function SubscriptionsListRow({
   row,
   selected,
@@ -169,7 +190,17 @@ export function SubscriptionsListRow({
   onSelectFeed,
 }: SubscriptionsListRowProps) {
   const selecting = bulkSelection?.mode === true;
+  const { t } = useTranslation("reader");
+  const editTags = useSubscriptionRowTagEditor();
+  const tagMenuDisabled = selecting || !editTags;
+  const tagMenuOpen = useRef(false);
+  const tagMenuActions = useRef<ContextMenu.Root.Actions>(null);
+  const rowTrigger = useRef<HTMLDivElement>(null);
+  const { contextMenuTarget, captureTarget, clearTarget } = useContextMenuTargetSnapshot(row);
   const checkboxId = useId();
+  useEffect(() => {
+    if (tagMenuDisabled && tagMenuOpen.current) tagMenuActions.current?.close();
+  }, [tagMenuDisabled]);
   const statusChip = resolveStatusChip(row, statusLabels, fetchErrorLabel, remoteFetchFailureLabel);
   const rowButton = (
     <button
@@ -238,7 +269,42 @@ export function SubscriptionsListRow({
           </span>
         </label>
       ) : null}
-      <RowTooltip label={reasonTooltipLabel}>{rowButton}</RowTooltip>
+      <ContextMenu.Root
+        actionsRef={tagMenuActions}
+        disabled={tagMenuDisabled}
+        onOpenChange={(open) => {
+          tagMenuOpen.current = open;
+          if (!open) clearTarget();
+        }}
+      >
+        <RowTooltip label={reasonTooltipLabel}>
+          <ContextMenu.Trigger
+            ref={rowTrigger}
+            render={rowButton}
+            style={tagMenuDisabled ? { WebkitTouchCallout: "default" } : undefined}
+            onContextMenu={tagMenuDisabled ? undefined : captureTarget}
+            onKeyDownCapture={tagMenuDisabled ? undefined : openContextMenuFromKeyboard}
+            onClickCapture={(event) => {
+              if (!tagMenuDisabled && (tagMenuOpen.current || event.ctrlKey)) event.stopPropagation();
+            }}
+          />
+        </RowTooltip>
+        {editTags && !tagMenuDisabled ? (
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+              <ContextMenu.Popup className={contextMenuStyles.popup}>
+                <ContextMenu.Item
+                  className={contextMenuStyles.item}
+                  data-action-id={CONTEXT_MENU_ACTION_IDS.feedEditTags}
+                  onClick={() => editTags(contextMenuTarget, rowTrigger.current ?? undefined)}
+                >
+                  {t("feed_tags.edit_menu")}
+                </ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        ) : null}
+      </ContextMenu.Root>
       <SubscriptionRowTags row={row} />
     </div>
   );

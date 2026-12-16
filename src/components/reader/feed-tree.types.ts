@@ -35,6 +35,8 @@ export type FeedTreeEmptyState =
   | { kind: "loading"; label: string; text?: never; message?: never }
   | { kind: "action"; label: string; onAction: () => void; text?: never; message?: never };
 
+type FeedTreeMenuRenderer = (feed: FeedTreeFeedViewModel, trigger: RefObject<HTMLElement | null>) => ReactNode;
+
 export type FeedTreeViewProps = {
   isOpen: boolean;
   sidebarDensity?: SidebarDensity;
@@ -58,7 +60,7 @@ export type FeedTreeViewProps = {
   displayFavicons: boolean;
   emptyState: FeedTreeEmptyState;
   renderFolderContextMenu?: (folder: FeedTreeFolderViewModel) => ReactNode;
-  renderFeedContextMenu?: (feed: FeedTreeFeedViewModel) => ReactNode;
+  renderFeedContextMenu?: FeedTreeMenuRenderer;
   canDragFeeds?: boolean;
   draggedFeedId?: string | null;
   activeDropTarget?: ActiveDropTarget;
@@ -83,7 +85,7 @@ export type FeedTreeRowProps = {
   displayFavicons: boolean;
   onSelectFeed: (feedId: string) => void;
   onMarkFeedRead?: FeedTreeViewProps["onMarkFeedRead"];
-  renderFeedContextMenu?: (feed: FeedTreeFeedViewModel) => ReactNode;
+  renderFeedContextMenu?: FeedTreeMenuRenderer;
   canDragFeeds?: boolean;
   isDragged?: boolean;
   onDragStartFeed?: (feed: FeedTreeFeedViewModel) => void;
