@@ -451,6 +451,10 @@ fn merge_preserves_each_tags_assignments_at_the_merge_point_and_honors_later_unl
     let merged = repo.list().unwrap();
     assert_eq!(merged.len(), 1);
     assert_eq!(merged[0].feed_ids, ["extra", "local"]);
+    let mut concurrent = remote(&ch, 3, vec![link(OTHER, false)]);
+    concurrent.device = TABLET.into();
+    receive(&conn, &ch, &[concurrent]);
+    assert_eq!(repo.list().unwrap()[0].feed_ids, ["extra", "local"]);
     receive(&conn, &ch, &[remote(&ch, 4, vec![link(OTHER, false)])]);
     assert_eq!(repo.list().unwrap()[0].feed_ids, ["extra"]);
 }
@@ -524,4 +528,83 @@ fn a_pending_name_conflict_keeps_receipt_and_defers_only_tags_blocked_by_retaine
     assert_eq!(stored[BLOCKED], "Old");
     assert_eq!(stored[CHAINED], "Backup");
     assert_eq!(stored[UNRELATED], "Independent");
+}
+
+#[test]
+fn a_restored_database_rejoins_without_reviving_deleted_tags_or_leaking_private_changes() {
+    let conn = fixture();
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let deleted = repo.create("Removed").unwrap();
+    let kept = repo.create("Kept").unwrap();
+    let ch = start(&conn);
+    let written = outbox(&conn, &ch).unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    acknowledge(&tx, &ch, &written).unwrap();
+    tx.commit().unwrap();
+    set_paused(&conn);
+    repo.create("Only here").unwrap();
+    resume_with(&conn, &[]);
+    let mut later = remote(&ch, 7, vec![Change::Delete { tag: deleted.id }]);
+    later.device = ch.device.clone();
+    assert!(unseen(&conn, &ch, written).unwrap().is_empty());
+    assert!(unseen(&conn, &ch, Vec::new()).unwrap().is_empty());
+    let fresh = unseen(&conn, &ch, vec![later.clone()]).unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    let (next, changed) = receive_batch(&tx, &ch, &fresh).unwrap();
+    tx.commit().unwrap();
+    assert!(changed);
+    assert_ne!(ch.device, next.device);
+    let pending = outbox(&conn, &next).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].device, next.device);
+    assert_eq!(pending[0].clock, 0);
+    assert_eq!(pending[0].changes, [name(&kept.id, "Kept")]);
+    assert!(unseen(&conn, &next, vec![later]).unwrap().is_empty());
+    assert_eq!(repo.list().unwrap().len(), 2);
+}
+
+#[test]
+fn a_cloned_writer_rekeys_a_collision_and_preserves_both_devices_edits() {
+    let conn = fixture();
+    let ch = start(&conn);
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let own = repo.create("Mac").unwrap();
+    let mut clone = outbox(&conn, &ch).unwrap().remove(0);
+    clone.changes = vec![name(TAG, "Windows")];
+    let fresh = unseen(&conn, &ch, vec![clone.clone()]).unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    let (next, _) = receive_batch(&tx, &ch, &fresh).unwrap();
+    tx.commit().unwrap();
+    let pending = outbox(&conn, &next).unwrap();
+    assert_ne!(ch.device, next.device);
+    assert!(pending.iter().all(|op| op.device == next.device));
+    assert!(pending
+        .iter()
+        .any(|op| op.clock > 0 && op.changes == [name(&own.id, "Mac")]));
+    assert!(unseen(&conn, &next, vec![clone]).unwrap().is_empty());
+    assert_eq!(repo.list().unwrap().len(), 2);
+}
+
+#[test]
+fn changing_folders_preserves_pause_and_disconnect_leaves_local_tags_intact() {
+    let conn = fixture();
+    let ch = start(&conn);
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    repo.create("Local").unwrap();
+    set_paused(&conn);
+    let tx = conn.unchecked_transaction().unwrap();
+    change_folder(&tx, "a", "new").unwrap();
+    tx.commit().unwrap();
+    assert!(active_accounts(&conn).unwrap().is_empty());
+    resume_with(&conn, &[]);
+    let moved = channel(&conn, "a").unwrap().unwrap();
+    assert_eq!(moved.device, ch.device);
+    assert_eq!(moved.folder.as_deref(), Some("new"));
+    let tx = conn.unchecked_transaction().unwrap();
+    disconnect(&tx, "a").unwrap();
+    tx.commit().unwrap();
+    assert!(channel(&conn, "a").unwrap().is_none());
+    assert!(ordered(&conn, "a", false).unwrap().is_empty());
+    assert_eq!(repo.list().unwrap().len(), 1);
+    assert_ne!(start(&conn).device, ch.device);
 }

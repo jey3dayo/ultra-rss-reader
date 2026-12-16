@@ -14,6 +14,13 @@ CREATE TABLE feed_tag_inbox_requests (
     PRIMARY KEY (account_id, request_id)
 );
 
+CREATE TRIGGER feed_tag_inbox_reset_on_folder_change
+AFTER UPDATE OF folder ON feed_tag_sync
+WHEN NEW.folder <> OLD.folder
+BEGIN
+    DELETE FROM feed_tag_inbox WHERE account_id = OLD.account_id;
+END;
+
 CREATE TRIGGER feed_tag_inbox_retire_receipts
 AFTER DELETE ON feed_tag_inbox
 BEGIN

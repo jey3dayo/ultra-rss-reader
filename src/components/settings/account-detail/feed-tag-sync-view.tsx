@@ -14,8 +14,12 @@ type ResumeProps = {
 
 function Resume({ changes, disabled, change }: ResumeProps) {
   const { t } = useTranslation("settings");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selection, setSelected] = useState<string[]>([]);
   const reviewed = changes.map((item) => item.id);
+  const chosen = new Set(selection);
+  const selected = changes
+    .filter((item) => chosen.has(item.id) && (item.requires === null || chosen.has(item.requires)))
+    .map((item) => item.id);
   const selectedIds = new Set(selected);
   const choose = (id: string, on: boolean) => {
     setSelected((current) => {
@@ -55,6 +59,7 @@ type Props = {
   pending: boolean;
   failed: boolean;
   inboxFailed?: boolean;
+  reason?: "limit" | "unsupported_folder" | "unavailable" | null;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };
@@ -93,7 +98,38 @@ function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
   );
 }
 
-export function FeedTagSyncView({ status, failed, inboxFailed, pending, change, retry }: Props) {
+function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
+  const { t } = useTranslation("settings");
+  const [confirming, setConfirming] = useState(false);
+  if (confirming)
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-foreground-soft" role="alert">
+          {t("tag_sync.disconnect_note")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <SettingsActionButton disabled={pending} onClick={() => setConfirming(false)}>
+            {t("tag_sync.cancel")}
+          </SettingsActionButton>
+          <SettingsActionButton tone="danger" disabled={pending} onClick={() => change({ action: "disconnect" })}>
+            {t("tag_sync.disconnect_confirm")}
+          </SettingsActionButton>
+        </div>
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap gap-2">
+      <SettingsActionButton disabled={pending} onClick={() => change({ action: "change_folder" })}>
+        {t("tag_sync.change_folder")}
+      </SettingsActionButton>
+      <SettingsActionButton tone="danger" disabled={pending} onClick={() => setConfirming(true)}>
+        {t("tag_sync.disconnect")}
+      </SettingsActionButton>
+    </div>
+  );
+}
+
+export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, change, retry }: Props) {
   const { t } = useTranslation("settings");
   return (
     <SettingsSection
@@ -103,20 +139,23 @@ export function FeedTagSyncView({ status, failed, inboxFailed, pending, change, 
       className="mb-6 sm:mb-7"
     >
       {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
-      {failed && <SettingsErrorCard message={t("tag_sync.failed")} />}
+      {failed && (
+        <SettingsErrorCard
+          message={t(
+            reason === "limit"
+              ? "tag_sync.limit"
+              : reason === "unsupported_folder"
+                ? "tag_sync.unsupported_folder"
+                : "tag_sync.failed",
+          )}
+        />
+      )}
       {status && !status.configured && (
         <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
           {t("tag_sync.choose")}
         </SettingsActionButton>
       )}
-      {status?.configured && !status.enabled && (
-        <Resume
-          key={status.changes.map((item) => item.id).join(",")}
-          changes={status.changes}
-          disabled={pending}
-          change={change}
-        />
-      )}
+      {status?.configured && !status.enabled && <Resume changes={status.changes} disabled={pending} change={change} />}
       {status?.enabled && (
         <>
           <div className="flex flex-wrap gap-2">
@@ -147,6 +186,7 @@ export function FeedTagSyncView({ status, failed, inboxFailed, pending, change, 
           ))}
         </>
       )}
+      {status?.configured && <FolderActions pending={pending} change={change} />}
       {status && <AgentInboxControls status={status} pending={pending} change={change} />}
     </SettingsSection>
   );

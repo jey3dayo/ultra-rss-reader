@@ -25,7 +25,7 @@ pub async fn configure_feed_tag_sync(
 ) -> Result<bool, AppError> {
     let db = state.db.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let path = if matches!(setting, Setting::Choose) {
+        let path = if matches!(setting, Setting::Choose | Setting::ChangeFolder) {
             let Some(file) = app.dialog().file().blocking_pick_folder() else {
                 return Ok(false);
             };

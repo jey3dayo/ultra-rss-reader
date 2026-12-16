@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
-import { syncFeedTags } from "./use-feed-tag-sync";
+import { scheduleFeedTagSync, syncFeedTags } from "./use-feed-tag-sync";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({ runFeedTagSync: vi.fn() }));
 
@@ -22,4 +22,24 @@ it("rechecks an edit that arrived during a failed folder read without touching n
   expect(client.getQueryState(other)?.isInvalidated).toBe(false);
   expect(client.getQueryState(feeds)?.isInvalidated).toBe(false);
   client.clear();
+});
+
+it("coalesces automatic refreshes and does not queue a second scan after a manual sync", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const run = vi.mocked(runFeedTagSync).mockClear().mockResolvedValue(Result.succeed([]));
+  try {
+    scheduleFeedTagSync(client);
+    scheduleFeedTagSync(client);
+    expect(run).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(run).toHaveBeenCalledTimes(1);
+    scheduleFeedTagSync(client);
+    await syncFeedTags(client);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(run).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+    client.clear();
+  }
 });

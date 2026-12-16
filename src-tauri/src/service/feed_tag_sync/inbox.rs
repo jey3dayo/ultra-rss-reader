@@ -60,7 +60,7 @@ mod tests {
     use std::{fs, path::PathBuf};
     use uuid::Uuid;
 
-    use super::super::{configure, run_one, status, Setting};
+    use super::super::{configure, status, Outcome, Setting};
     use super::*;
     use crate::infra::db::test_fixtures::AccountFixture;
 
@@ -82,9 +82,15 @@ mod tests {
         db
     }
 
+    fn run_account(db: &Mutex<DbManager>) -> Outcome {
+        let mut outcomes = super::super::run(db).unwrap();
+        assert_eq!(outcomes.len(), 1);
+        outcomes.pop().unwrap()
+    }
+
     fn enable(db: &Mutex<DbManager>, root: &Path) -> PathBuf {
         configure(db, "a", Setting::EnableInbox, None).unwrap();
-        let outcome = run_one(db, "a").unwrap();
+        let outcome = run_account(db);
         assert!(!outcome.failed && !outcome.inbox_failed);
         root.join(status(db, "a").unwrap().inbox_folder.unwrap())
     }
@@ -117,7 +123,7 @@ mod tests {
         let folder = enable(&db, temp.path());
         let id = Uuid::new_v4().to_string();
         submit(&folder, &id, "Comic");
-        let outcome = run_one(&db, "a").unwrap();
+        let outcome = run_account(&db);
         assert!(outcome.changed && !outcome.failed && !outcome.inbox_failed);
         assert_eq!(result(&folder, &id)["status"], "applied");
         let group = folder.parent().unwrap().parent().unwrap();
@@ -131,7 +137,7 @@ mod tests {
 
         fs::remove_file(folder.join("results").join(format!("{id}.json"))).unwrap();
         submit(&folder, &id, "Replacement");
-        let skipped = run_one(&db, "a").unwrap();
+        let skipped = run_account(&db);
         assert!(!skipped.changed && !skipped.failed && !skipped.inbox_failed);
         assert!(!folder.join("results").join(format!("{id}.json")).exists());
 
@@ -139,7 +145,7 @@ mod tests {
         let next = enable(&db, temp.path());
         assert_ne!(folder, next);
         submit(&next, &id, "Reused");
-        let refused = run_one(&db, "a").unwrap();
+        let refused = run_account(&db);
         assert!(!refused.changed && !refused.failed && !refused.inbox_failed);
         let receipt = result(&next, &id);
         assert_eq!(receipt["status"], "invalid");
@@ -147,6 +153,27 @@ mod tests {
             receipt["receiver_id"],
             next.file_name().unwrap().to_str().unwrap()
         );
+    }
+
+    #[test]
+    fn changing_the_folder_requires_a_new_opt_in_before_exporting_the_catalog() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        let old = enable(&db, temp.path());
+        let next = tempfile::tempdir().unwrap();
+        configure(
+            &db,
+            "a",
+            Setting::ChangeFolder,
+            Some(next.path().to_str().unwrap().into()),
+        )
+        .unwrap();
+        assert!(!run_account(&db).failed);
+        assert!(status(&db, "a").unwrap().inbox_folder.is_none());
+        assert!(!next
+            .path()
+            .join(old.strip_prefix(temp.path()).unwrap())
+            .exists());
     }
 
     #[test]
@@ -161,7 +188,7 @@ mod tests {
         }
         let id = Uuid::new_v4().to_string();
         submit(&folder, &id, "Comic");
-        let outcome = run_one(&db, "a").unwrap();
+        let outcome = run_account(&db);
         assert!(outcome.changed && !outcome.failed && !outcome.inbox_failed);
         assert_eq!(result(&folder, &id)["status"], "applied");
         let count: i64 = db
@@ -176,7 +203,7 @@ mod tests {
 
         fs::rename(folder.join("results"), folder.join("previous")).unwrap();
         fs::write(folder.join("results"), b"not a directory").unwrap();
-        let failed = run_one(&db, "a").unwrap();
+        let failed = run_account(&db);
         assert!(!failed.failed && failed.inbox_failed);
     }
 }

@@ -24,12 +24,15 @@ function Transfer({ accountId }: { accountId: string }) {
   return <FeedTagTransferView {...props} />;
 }
 
-function fixture(applied: boolean | Promise<boolean>) {
+function fixture(
+  applied: boolean | Promise<boolean>,
+  exported: () => unknown = () => ({ tags: 3, links: 2, omitted: 1 }),
+) {
   const user = userEvent.setup();
   const recorder = createTauriMockCallRecorder((cmd) => {
     if (cmd === "preview_feed_tag_import") return preview;
     if (cmd === "import_feed_tags") return applied;
-    if (cmd === "export_feed_tags") return { tags: 3, links: 2, omitted: 1 };
+    if (cmd === "export_feed_tags") return exported();
     return undefined;
   });
   setupTauriMocks(recorder.handler);
@@ -90,10 +93,31 @@ describe("subscription tag files", () => {
     await select();
     await user.click(await screen.findByRole("button", { name: "Apply additions only" }));
     pending.reject({ type: "Retryable", kind: "database_locked", message: "private tag or URL" });
-    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("settings:feed_tag_file.apply_failed"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("common:errors.database_locked"));
     expect(log.mock.calls).toEqual([
       ["Subscription tag transfer failed", { operation: "apply", type: "Retryable", kind: "database_locked" }],
     ]);
+  });
+
+  it.each([
+    ["invalid_feed_tag_file_extension", "Save the file with a name ending in .json."],
+    ["invalid_feed_tag_transfer_target", "Check the account settings."],
+  ])("explains export failure %s without logging private details", async (kind, message) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user } = fixture(true, () => Promise.reject({ type: "UserVisible", kind, message: "private path" }));
+    await user.click(screen.getByRole("button", { name: "Export JSON…" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(log.mock.calls).toEqual([
+      ["Subscription tag transfer failed", { operation: "export", type: "UserVisible", kind }],
+    ]);
+  });
+
+  it("inflects each export count independently", async () => {
+    const { user } = fixture(true, () => ({ tags: 1, links: 1, omitted: 2 }));
+    await user.click(screen.getByRole("button", { name: "Export JSON…" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Exported 1 tag and 1 assignment. Skipped 2 assignments",
+    );
   });
 
   it("requires another preview after a stale response instead of reporting success", async () => {
@@ -113,6 +137,8 @@ describe("subscription tag files", () => {
     expect(screen.queryByText("Review additions")).not.toBeInTheDocument();
     expect(writes()).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Export JSON…" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Skipped 1");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Exported 3 tags and 2 assignments. Skipped 1 assignment without",
+    );
   });
 });

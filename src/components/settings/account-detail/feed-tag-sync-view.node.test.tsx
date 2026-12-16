@@ -28,7 +28,7 @@ it("does not send paused edits by default and drops dependent links when a new t
     />,
   );
   const [tag, link, other] = view.getAllByRole("switch");
-  const submit = view.getByRole("button");
+  const [submit] = view.getAllByRole("button");
   const reviewed = ["1", "2", "3"];
   fireEvent.click(submit);
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed, selected: [] });
@@ -59,7 +59,38 @@ it("reports a device-only conflict without presenting a merge action", () => {
     />,
   );
   expect(view.getByRole("status")).toBeDefined();
-  expect(view.getAllByRole("button")).toHaveLength(2);
+  const buttons = view.getAllByRole("button");
+  expect(buttons).toHaveLength(4);
+  fireEvent.click(buttons[2]);
+  expect(change).toHaveBeenLastCalledWith({ action: "change_folder" });
+  fireEvent.click(buttons[3]);
+  expect(change).toHaveBeenCalledTimes(1);
+  fireEvent.click(view.getAllByRole("button")[3]);
+  expect(change).toHaveBeenLastCalledWith({ action: "disconnect" });
+});
+
+it("keeps only reviewed IDs still present after paused edits refresh", () => {
+  const change = vi.fn();
+  const retry = vi.fn();
+  const page = (ids: string[]) => (
+    <FeedTagSyncView
+      change={change}
+      retry={retry}
+      pending={false}
+      failed={false}
+      status={{
+        configured: true,
+        enabled: false,
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        changes: ids.map((id) => ({ id, name: id, action: "name", feed: null, requires: null })),
+      }}
+    />
+  );
+  const view = render(page(["1", "2"]));
+  for (const item of view.getAllByRole("switch")) fireEvent.click(item);
+  view.rerender(page(["2", "3"]));
+  fireEvent.click(view.getAllByRole("button")[0]);
+  expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
 });
 
 it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {

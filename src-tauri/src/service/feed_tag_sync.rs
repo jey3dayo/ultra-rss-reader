@@ -12,7 +12,7 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
 use crate::infra::db::sqlite_feed_tag::inbox as inbox_db;
 use crate::infra::feed_tag_inbox_files::relative_directory;
-use crate::infra::feed_tag_sync_files::{exchange, publish_outbox};
+use crate::infra::feed_tag_sync_files::{publish_outbox, scan, FolderIssue};
 
 static IO: Mutex<()> = Mutex::new(());
 
@@ -32,11 +32,13 @@ pub struct Status {
     report: daily::Report,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Default)]
 pub struct Outcome {
     account_id: String,
     failed: bool,
     inbox_failed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<FolderIssue>,
     rejected: usize,
     changed: bool,
 }
@@ -45,6 +47,8 @@ pub struct Outcome {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Setting {
     Choose,
+    ChangeFolder,
+    Disconnect,
     Pause,
     EnableInbox,
     DisableInbox,
@@ -102,6 +106,10 @@ pub(crate) fn configure(
         .map_err(DomainError::from)?;
     match setting {
         Setting::Choose => daily::join(&tx, account, path.as_deref().ok_or_else(failed)?)?,
+        Setting::ChangeFolder => {
+            daily::change_folder(&tx, account, path.as_deref().ok_or_else(failed)?)?
+        }
+        Setting::Disconnect => daily::disconnect(&tx, account)?,
         Setting::Pause => daily::pause(&tx, account)?,
         Setting::EnableInbox | Setting::DisableInbox => {
             let ch = daily::channel(&tx, account)?.ok_or_else(failed)?;
@@ -139,46 +147,61 @@ pub(crate) fn reconcile_subscriptions(
     Ok(())
 }
 
-fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<Outcome, AppError> {
-    let (ch, pending) = {
-        let guard = lock_db(db)?;
-        let conn = guard.reader();
-        let ch = daily::channel(conn, account)?.ok_or_else(failed)?;
-        let pending = daily::outbox(conn, &ch)?;
-        (ch, pending)
-    };
-    let root = Path::new(ch.folder.as_ref().ok_or_else(failed)?);
-    let scan = exchange(root, &ch.group, &ch.device, &pending)?;
-    let report = {
-        let guard = lock_db(db)?;
-        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-            .map_err(DomainError::from)?;
-        let report = daily::reconcile(&tx, &ch, &scan.received, &pending)?;
-        tx.commit().map_err(DomainError::from)?;
-        report
-    };
-    let (inbox_changed, inbox_failed) = inbox::run(db, &ch);
-    let export_failed = inbox_changed && publish_inbox_changes(db, &ch, root).is_err();
-    Ok(Outcome {
-        account_id: account.to_owned(),
-        failed: false,
-        inbox_failed: inbox_failed || export_failed,
-        rejected: scan.rejected,
-        changed: report.changed || inbox_changed,
-    })
+impl From<AppError> for FolderIssue {
+    fn from(_: AppError) -> Self {
+        Self::Unavailable
+    }
 }
 
-fn publish_inbox_changes(
+fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Result<(), FolderIssue> {
+    let original = {
+        let guard = lock_db(db)?;
+        let ch = daily::channel(guard.reader(), account)?.ok_or_else(failed)?;
+        ch.check(guard.reader())?;
+        ch
+    };
+    let root = Path::new(original.folder.as_ref().ok_or_else(failed)?);
+    let scan = scan(root, &original.group)?;
+    outcome.rejected = scan.rejected;
+    let ch = {
+        let guard = lock_db(db)?;
+        let incoming = daily::unseen(guard.reader(), &original, scan.received)?;
+        if incoming.is_empty() {
+            original.clone()
+        } else {
+            let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+                .map_err(DomainError::from)?;
+            let (active, changed) = daily::receive_batch(&tx, &original, &incoming)?;
+            tx.commit().map_err(DomainError::from)?;
+            outcome.changed = changed;
+            active
+        }
+    };
+    flush_outbox(db, &ch, root)?;
+    let (changed, failed) = inbox::run(db, &ch);
+    let export_failed = changed && flush_outbox(db, &ch, root).is_err();
+    outcome.changed |= changed;
+    outcome.inbox_failed = failed || export_failed;
+    Ok(())
+}
+
+fn flush_outbox(
     db: &Mutex<DbManager>,
     ch: &daily::Channel,
     root: &Path,
-) -> Result<(), AppError> {
+) -> Result<(), FolderIssue> {
     let pending = {
         let guard = lock_db(db)?;
-        let conn = guard.reader();
-        daily::outbox(conn, ch)?
+        daily::outbox(guard.reader(), ch)?
     };
-    publish_outbox(root, &ch.group, &ch.device, &pending)?;
+    if !pending.is_empty() {
+        publish_outbox(root, &ch.group, &ch.device, &pending)?;
+        let guard = lock_db(db)?;
+        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+            .map_err(DomainError::from)?;
+        daily::acknowledge(&tx, ch, &pending)?;
+        tx.commit().map_err(DomainError::from)?;
+    }
     Ok(())
 }
 
@@ -191,13 +214,11 @@ pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {
     Ok(accounts
         .into_iter()
         .map(|account_id| {
-            run_one(db, &account_id).unwrap_or(Outcome {
-                account_id,
-                failed: true,
-                inbox_failed: false,
-                rejected: 0,
-                changed: false,
-            })
+            let mut outcome = Outcome::default();
+            outcome.reason = run_one(db, &account_id, &mut outcome).err();
+            outcome.failed = outcome.reason.is_some();
+            outcome.account_id = account_id;
+            outcome
         })
         .collect())
 }

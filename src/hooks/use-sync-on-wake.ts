@@ -17,7 +17,6 @@ export function useSyncOnWake(onVisible?: () => void): void {
         hiddenAt ??= getCurrentTimeMs();
         return;
       }
-      notifyVisible();
       const hiddenSince = hiddenAt;
       hiddenAt = undefined;
       if (
@@ -27,6 +26,7 @@ export function useSyncOnWake(onVisible?: () => void): void {
       ) {
         return;
       }
+      notifyVisible();
       inFlight = true;
       void triggerWakeSync()
         .then((result) => {

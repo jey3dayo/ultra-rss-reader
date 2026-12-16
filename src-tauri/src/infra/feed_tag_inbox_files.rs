@@ -115,6 +115,8 @@ fn read(path: &Path, max_bytes: u64) -> DomainResult<Vec<u8>> {
     if !before.is_file() || before.len() > max_bytes {
         return Err(failed());
     }
+    #[cfg(windows)]
+    super::feed_tag_sync_files::check_reparse(path, &before)?;
     let file = File::open(path).map_err(|_| failed())?;
     let opened = file.metadata().map_err(|_| failed())?;
     if !opened.is_file() || opened.len() > max_bytes {
@@ -128,13 +130,10 @@ fn read(path: &Path, max_bytes: u64) -> DomainResult<Vec<u8>> {
         }
     }
     #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        let after = fs::symlink_metadata(path).map_err(|_| failed())?;
-        if (before.file_attributes() | after.file_attributes()) & 0x400 != 0 {
-            return Err(failed());
-        }
-    }
+    super::feed_tag_sync_files::check_reparse(
+        path,
+        &fs::symlink_metadata(path).map_err(|_| failed())?,
+    )?;
     let mut bytes = Vec::new();
     file.take(max_bytes + 1)
         .read_to_end(&mut bytes)

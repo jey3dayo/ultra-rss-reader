@@ -111,6 +111,16 @@ pub(crate) fn reconcile(
     for op in received {
         store(tx, ch, op, "shared")?;
     }
+    acknowledge(tx, ch, written)?;
+    apply(tx, &ch.account, projection(tx, &ch.account)?)
+}
+
+pub(crate) fn acknowledge(
+    tx: &Transaction<'_>,
+    ch: &Channel,
+    written: &[Operation],
+) -> DomainResult<()> {
+    ch.check(tx)?;
     for op in written {
         tx.execute(
             "UPDATE feed_tag_sync_events SET state='shared'
@@ -118,7 +128,7 @@ pub(crate) fn reconcile(
             params![ch.account, ch.device, op.sequence, encode(op)?],
         )?;
     }
-    apply(tx, &ch.account, projection(tx, &ch.account)?)
+    Ok(())
 }
 
 fn held_tags(

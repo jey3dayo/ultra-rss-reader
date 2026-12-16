@@ -16,6 +16,62 @@ fn unavailable() -> DomainError {
     DomainError::Persistence("Subscription tag sync folder unavailable or invalid".into())
 }
 
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum FolderIssue {
+    Limit,
+    UnsupportedFolder,
+    Unavailable,
+}
+
+impl From<DomainError> for FolderIssue {
+    fn from(_: DomainError) -> Self {
+        Self::Unavailable
+    }
+}
+
+#[cfg(any(windows, test))]
+fn cloud_tag(tag: u32) -> bool {
+    tag & !0x0000_f000 == 0x9000_001a
+}
+
+#[cfg(windows)]
+pub(crate) fn check_reparse(path: &Path, meta: &fs::Metadata) -> DomainResult<()> {
+    use std::os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    };
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{
+            FileAttributeTagInfo, GetFileInformationByHandleEx, FILE_ATTRIBUTE_REPARSE_POINT,
+            FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+        },
+    };
+    if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0 {
+        return Ok(());
+    }
+    let handle = OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(path)
+        .map_err(|_| unavailable())?;
+    let mut info = FILE_ATTRIBUTE_TAG_INFO::default();
+    unsafe {
+        GetFileInformationByHandleEx(
+            HANDLE(handle.as_raw_handle()),
+            FileAttributeTagInfo,
+            std::ptr::from_mut(&mut info).cast(),
+            std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+        )
+        .map_err(|_| unavailable())?;
+    }
+    if !cloud_tag(info.ReparseTag) {
+        return Err(unavailable());
+    }
+    Ok(())
+}
+
 pub(crate) fn directory(path: &Path, create: bool) -> DomainResult<()> {
     if create {
         match fs::create_dir(path) {
@@ -29,12 +85,7 @@ pub(crate) fn directory(path: &Path, create: bool) -> DomainResult<()> {
         return Err(unavailable());
     }
     #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if metadata.file_attributes() & 0x400 != 0 {
-            return Err(unavailable());
-        }
-    }
+    check_reparse(path, &metadata)?;
     Ok(())
 }
 
@@ -51,11 +102,19 @@ pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf>
     Ok(path)
 }
 
+fn operations(root: &Path, group: &str) -> DomainResult<PathBuf> {
+    let ops = group_directory(root, group)?.join("ops");
+    directory(&ops, true)?;
+    Ok(ops)
+}
+
 fn read(path: &Path) -> DomainResult<Vec<u8>> {
     let meta = fs::symlink_metadata(path).map_err(|_| unavailable())?;
     if !meta.is_file() || meta.is_symlink() || meta.len() > MAX_FILE {
         return Err(unavailable());
     }
+    #[cfg(windows)]
+    check_reparse(path, &meta)?;
     let mut bytes = Vec::new();
     File::open(path)
         .and_then(|file| file.take(MAX_FILE + 1).read_to_end(&mut bytes))
@@ -66,11 +125,11 @@ fn read(path: &Path) -> DomainResult<Vec<u8>> {
     Ok(bytes)
 }
 
-fn publish(dir: &Path, op: &Operation) -> DomainResult<()> {
+fn publish(dir: &Path, op: &Operation) -> Result<(), FolderIssue> {
     let path = dir.join(format!("{:08}.json", op.sequence));
     let bytes = serde_json::to_vec(op).map_err(|_| unavailable())?;
     if bytes.len() as u64 > MAX_FILE {
-        return Err(unavailable());
+        return Err(FolderIssue::Unavailable);
     }
     let temp = dir.join(format!(".{}.tmp", Uuid::new_v4()));
     let mut file = OpenOptions::new()
@@ -80,56 +139,27 @@ fn publish(dir: &Path, op: &Operation) -> DomainResult<()> {
         .map_err(|_| unavailable())?;
     let write = file.write_all(&bytes).and_then(|_| file.sync_all());
     drop(file);
-    let result = match write.and_then(|_| fs::hard_link(&temp, &path)) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => match read(&path) {
-            Ok(old) if old == bytes => Ok(()),
-            _ => Err(unavailable()),
-        },
-        Err(_) => Err(unavailable()),
-    };
+    let result = write.map_err(|_| FolderIssue::Unavailable).and_then(|()| {
+        match fs::hard_link(&temp, &path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => match read(&path) {
+                Ok(old) if old == bytes => Ok(()),
+                _ => Err(FolderIssue::Unavailable),
+            },
+            Err(error)
+                if error.kind() == ErrorKind::Unsupported
+                    || error.kind() == ErrorKind::PermissionDenied =>
+            {
+                Err(FolderIssue::UnsupportedFolder)
+            }
+            Err(error) if matches!(error.raw_os_error(), Some(1 | 50)) => {
+                Err(FolderIssue::UnsupportedFolder)
+            }
+            Err(_) => Err(FolderIssue::Unavailable),
+        }
+    });
     let _ = fs::remove_file(&temp);
     result
-}
-
-fn operations(root: &Path, group: &str) -> DomainResult<PathBuf> {
-    let ops = group_directory(root, group)?.join("ops");
-    directory(&ops, true)?;
-    Ok(ops)
-}
-
-pub(crate) fn publish_outbox(
-    root: &Path,
-    group: &str,
-    device: &str,
-    outbox: &[Operation],
-) -> DomainResult<()> {
-    let ops = operations(root, group)?;
-    publish_operations(&ops, group, device, outbox)
-}
-
-fn publish_operations(
-    ops: &Path,
-    group: &str,
-    device: &str,
-    outbox: &[Operation],
-) -> DomainResult<()> {
-    if !is_uuid(device) {
-        return Err(unavailable());
-    }
-    if outbox.is_empty() {
-        return Ok(());
-    }
-    let own = ops.join(device);
-    directory(&own, true)?;
-    for op in outbox {
-        op.validate(group)?;
-        if op.device != device {
-            return Err(unavailable());
-        }
-        publish(&own, op)?;
-    }
-    Ok(())
 }
 
 #[derive(Default)]
@@ -138,20 +168,46 @@ pub(crate) struct Scan {
     pub rejected: usize,
 }
 
-pub(crate) fn exchange(
+pub(crate) fn publish_outbox(
     root: &Path,
     group: &str,
     device: &str,
     outbox: &[Operation],
-) -> DomainResult<Scan> {
+) -> Result<(), FolderIssue> {
+    if !is_uuid(device) {
+        return Err(FolderIssue::Unavailable);
+    }
     let ops = operations(root, group)?;
-    publish_operations(&ops, group, device, outbox)?;
+    if !outbox.is_empty() {
+        let own = ops.join(device);
+        directory(&own, true)?;
+        for op in outbox {
+            op.validate(group)?;
+            if op.device != device {
+                return Err(FolderIssue::Unavailable);
+            }
+            publish(&own, op)?;
+        }
+    }
+    Ok(())
+}
+
+fn hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
+}
+
+pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
+    let ops = operations(root, group)?;
     let mut result = Scan::default();
     let mut total = 0;
     let mut remaining = MAX_ENTRIES;
     for entry in fs::read_dir(&ops).map_err(|_| unavailable())? {
-        remaining = remaining.checked_sub(1).ok_or_else(unavailable)?;
         let dir = entry.map_err(|_| unavailable())?.path();
+        if hidden(&dir) {
+            continue;
+        }
+        remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
         let Some(source) = dir.file_name().and_then(|name| name.to_str()) else {
             result.rejected += 1;
             continue;
@@ -160,12 +216,12 @@ pub(crate) fn exchange(
             result.rejected += 1;
             continue;
         }
-        if source == device {
-            continue;
-        }
         for item in fs::read_dir(&dir).map_err(|_| unavailable())? {
-            remaining = remaining.checked_sub(1).ok_or_else(unavailable)?;
             let path = item.map_err(|_| unavailable())?.path();
+            if hidden(&path) {
+                continue;
+            }
+            remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
             if path.extension().is_none_or(|ext| ext != "json") {
                 continue;
             }
@@ -175,7 +231,7 @@ pub(crate) fn exchange(
             };
             total += bytes.len() as u64;
             if total > MAX_TOTAL {
-                return Err(unavailable());
+                return Err(FolderIssue::Limit);
             }
             let Ok(op) = serde_json::from_slice::<Operation>(&bytes) else {
                 result.rejected += 1;
@@ -204,7 +260,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let group = "a".repeat(64);
         let device = Uuid::new_v4().to_string();
-        let observer = Uuid::new_v4().to_string();
+
         let mut op = Operation {
             version: 1,
             group: group.clone(),
@@ -218,17 +274,28 @@ mod tests {
         };
         let original = op.clone();
         for _ in 0..2 {
-            exchange(temp.path(), &group, &device, std::slice::from_ref(&op)).unwrap();
+            publish_outbox(temp.path(), &group, &device, std::slice::from_ref(&op)).unwrap();
         }
         op.clock = 2;
-        assert!(exchange(temp.path(), &group, &device, &[op]).is_err());
+        assert!(publish_outbox(temp.path(), &group, &device, &[op]).is_err());
         let dir = operations(temp.path(), &group).unwrap().join(&device);
         fs::write(dir.join("00000002.json"), "[").unwrap();
         fs::write(dir.join("pending.tmp"), "[").unwrap();
         fs::copy(dir.join("00000001.json"), dir.join("00000003.json")).unwrap();
-        let report = exchange(temp.path(), &group, &observer, &[]).unwrap();
+        fs::write(dir.parent().unwrap().join(".DS_Store"), "[").unwrap();
+        fs::write(dir.join(".pending.json"), "[").unwrap();
+        let report = scan(temp.path(), &group).unwrap();
         assert_eq!(report.received, [original]);
         assert_eq!(report.rejected, 2);
+    }
+
+    #[test]
+    fn only_cloud_placeholder_reparse_points_are_allowed() {
+        assert!(cloud_tag(0x9000_001a));
+        assert!(cloud_tag(0x9000_f01a));
+        assert!(!cloud_tag(0xa000_0003));
+        assert!(!cloud_tag(0xa000_000c));
+        assert!(!cloud_tag(0x9000_001b));
     }
 
     #[cfg(unix)]

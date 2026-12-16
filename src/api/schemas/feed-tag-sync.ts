@@ -12,6 +12,8 @@ const conflict = {
 };
 const setting = v.union([
   s.strictObject({ action: v.literal("choose") }),
+  s.strictObject({ action: v.literal("change_folder") }),
+  s.strictObject({ action: v.literal("disconnect") }),
   s.strictObject({ action: v.literal("pause") }),
   s.strictObject({ action: v.literal("enable_inbox") }),
   s.strictObject({ action: v.literal("disable_inbox") }),
@@ -50,6 +52,7 @@ export const FeedTagSyncOutcomesSchema = v.array(
     account_id: accountId,
     failed: v.boolean(),
     inbox_failed: v.optional(v.boolean()),
+    reason: v.optional(v.picklist(["limit", "unsupported_folder", "unavailable"])),
     rejected: count,
     changed: v.boolean(),
   }),

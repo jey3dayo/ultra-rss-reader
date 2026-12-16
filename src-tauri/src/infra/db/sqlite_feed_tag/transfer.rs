@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use rusqlite::{params, Connection, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use super::{map_name_error, validate_id, SqliteFeedTagRepository};
 use crate::domain::error::{DomainError, DomainResult};
@@ -12,11 +12,14 @@ use crate::domain::feed_tag::transfer::{
 
 fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<String>> {
     validate_id(account_id)?;
-    let (kind, server, user): (String, Option<String>, Option<String>) = conn.query_row(
-        "SELECT kind, server_url, username FROM accounts WHERE id = ?1",
-        [account_id],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-    )?;
+    let (kind, server, user): (String, Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT kind, server_url, username FROM accounts WHERE id = ?1",
+            [account_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?
+        .ok_or_else(invalid_target)?;
     match (kind.as_str(), server, user) {
         ("Local", _, _) => Ok(None),
         ("FreshRss", Some(url), Some(name)) => group_digest(&url, &name)
