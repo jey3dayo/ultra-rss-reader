@@ -1,4 +1,4 @@
-import { notifyManager, useQuery } from "@tanstack/react-query";
+import { defaultScheduler, notifyManager, useQuery } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, waitFor, within } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
@@ -34,6 +34,106 @@ function LoseFocusWhenOriginalOrderRenders({
     if (isOriginalOrder) trigger.current?.blur();
   }, [isOriginalOrder, trigger]);
   return null;
+}
+
+async function startFolderMove({ loseFocusOnRollback = false } = {}) {
+  const save = createDeferred<FolderDto[]>();
+  setupTauriMocks((command) => (command === "reorder_folders" ? save.promise : undefined));
+  const { queryClient, wrapper } = createQueryWrapper();
+  const queryKey = [...queryKeys.folders.root, "acc-1"] as const;
+  queryClient.setQueryData(queryKey, folders);
+
+  function FolderMoveHarness() {
+    const { data } = useQuery<FolderDto[]>({ queryKey, queryFn: () => folders, enabled: false });
+    const ordered = sortSidebarFolders(data ?? [], "manual");
+    const trigger = useRef<HTMLButtonElement>(null);
+    const { isReorderPending, liveRegionMessage, moveFolderByDirection } = useSidebarFolderReorderActions({
+      accountId: "acc-1",
+      folderOrderMode: "manual",
+      folders: data,
+      visibleOrderedFolderIds: ordered.map((folder) => folder.id),
+    });
+
+    return (
+      <>
+        <section aria-label="Folders">
+          {ordered.map((folder) => (
+            <button key={folder.id} ref={folder.id === folders[1].id ? trigger : undefined} type="button">
+              {folder.name}
+            </button>
+          ))}
+        </section>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.blur();
+            moveFolderByDirection(folders[1], "up", trigger.current);
+          }}
+        >
+          Move up one
+        </button>
+        <button type="button">Other pane</button>
+        <span>{isReorderPending ? "Saving" : "Idle"}</span>
+        <div role="status">{liveRegionMessage}</div>
+        {loseFocusOnRollback && (
+          <LoseFocusWhenOriginalOrderRenders trigger={trigger} isOriginalOrder={ordered[0]?.id === folders[0].id} />
+        )}
+      </>
+    );
+  }
+
+  const view = render(<FolderMoveHarness />, { wrapper });
+  const sidebar = within(view.getByRole("region", { name: "Folders" }));
+  const folder = sidebar.getByRole("button", { name: "Bravo" });
+  const otherPane = view.getByRole("button", { name: "Other pane" });
+  const move = view.getByRole("button", { name: "Move up one" });
+  move.focus();
+  fireEvent.click(move);
+
+  await waitFor(() => {
+    expect(view.queryByText("Saving")).not.toBeNull();
+    expect(sidebar.getAllByRole("button")[0]).toBe(folder);
+    expect(document.activeElement).toBe(folder);
+  });
+  return { save, queryClient, queryKey, view, sidebar, folder, otherPane };
+}
+
+async function waitForFocusFrame() {
+  await act(async () => {
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+  });
+}
+
+async function rejectFolderMoveBeforeRender(
+  { save, queryClient, sidebar, folder }: Awaited<ReturnType<typeof startFolderMove>>,
+  beforeRender?: () => void,
+) {
+  const frames: FrameRequestCallback[] = [];
+  const notifications: Array<() => void> = [];
+  const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    return frames.push(callback);
+  });
+  notifyManager.setScheduler((callback) => {
+    notifications.push(callback);
+  });
+  try {
+    await act(async () => {
+      const error: AppError = { type: "UserVisible", message: "Folder list is out of date." };
+      save.reject(error);
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(sidebar.getAllByRole("button")[0]).toBe(folder);
+    act(() => {
+      for (const frame of frames.splice(0)) frame(0);
+      beforeRender?.();
+    });
+    await act(async () => {
+      for (const notify of notifications.splice(0)) notify();
+    });
+  } finally {
+    notifyManager.setScheduler(defaultScheduler);
+    requestFrame.mockRestore();
+  }
 }
 
 describe("useSidebarFolderReorderActions", () => {
@@ -152,161 +252,84 @@ describe("useSidebarFolderReorderActions", () => {
     expect(showConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    "success",
-    "failure",
-    "superseded rollback",
-    "focus moved away",
-    "body during an unrelated update",
-  ] as const)("keeps the folder focused during a save and honors the final focus after %s", async (outcome) => {
-    const fails = outcome === "failure" || outcome === "superseded rollback";
-    if (fails) suppressConsoleError();
-    const save = createDeferred<FolderDto[]>();
-    setupTauriMocks((command) => (command === "reorder_folders" ? save.promise : undefined));
-    const { queryClient, wrapper } = createQueryWrapper();
-    const queryKey = [...queryKeys.folders.root, "acc-1"] as const;
-    queryClient.setQueryData(queryKey, folders);
+  it.each(["success", "focus moved away", "body during an unrelated update"] as const)(
+    "keeps the folder focused during a save and honors the final focus after %s",
+    async (outcome) => {
+      const { save, queryClient, queryKey, view, sidebar, folder, otherPane } = await startFolderMove();
 
-    function FolderMoveHarness() {
-      const { data } = useQuery<FolderDto[]>({ queryKey, queryFn: () => folders, enabled: false });
-      const ordered = sortSidebarFolders(data ?? [], "manual");
-      const trigger = useRef<HTMLButtonElement>(null);
-      const { isReorderPending, liveRegionMessage, moveFolderByDirection } = useSidebarFolderReorderActions({
-        accountId: "acc-1",
-        folderOrderMode: "manual",
-        folders: data,
-        visibleOrderedFolderIds: ordered.map((folder) => folder.id),
-      });
-
-      return (
-        <>
-          <section aria-label="Folders">
-            {ordered.map((folder) => (
-              <button key={folder.id} ref={folder.id === folders[1].id ? trigger : undefined} type="button">
-                {folder.name}
-              </button>
-            ))}
-          </section>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.currentTarget.blur();
-              moveFolderByDirection(folders[1], "up", trigger.current);
-            }}
-          >
-            Move up one
-          </button>
-          <button type="button">Other pane</button>
-          <span>{isReorderPending ? "Saving" : "Idle"}</span>
-          <div role="status">{liveRegionMessage}</div>
-          {outcome === "failure" && (
-            <LoseFocusWhenOriginalOrderRenders trigger={trigger} isOriginalOrder={ordered[0]?.id === folders[0].id} />
-          )}
-        </>
-      );
-    }
-
-    const view = render(<FolderMoveHarness />, { wrapper });
-    const sidebar = within(view.getByRole("region", { name: "Folders" }));
-    const folder = sidebar.getByRole("button", { name: "Bravo" });
-    const otherPane = view.getByRole("button", { name: "Other pane" });
-    const move = view.getByRole("button", { name: "Move up one" });
-    move.focus();
-    fireEvent.click(move);
-
-    await waitFor(() => {
-      expect(view.queryByText("Saving")).not.toBeNull();
-      expect(sidebar.getAllByRole("button")[0]).toBe(folder);
-      expect(document.activeElement).toBe(folder);
-    });
-
-    if (outcome === "focus moved away") otherPane.focus();
-    if (outcome === "body during an unrelated update") {
-      folder.blur();
-      expect(document.activeElement).toBe(document.body);
-      await act(async () => {
-        queryClient.setQueryData(queryKey, [
-          { ...folders[0], id: "folder-c", name: "Charlie", sort_order: 0 },
-          { ...folders[1], sort_order: 1 },
-          { ...folders[0], sort_order: 2 },
-        ]);
-      });
-      await waitFor(() => expect(sidebar.getAllByRole("button")[1]).toBe(folder));
-      await act(async () => {
-        await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-      });
-      expect(view.queryByText("Saving")).not.toBeNull();
-      expect(document.activeElement).toBe(document.body);
-    }
-    if (fails) {
-      const frames: FrameRequestCallback[] = [];
-      const notifications: Array<() => void> = [];
-      const requestFrame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-        return frames.push(callback);
-      });
-      notifyManager.setScheduler((callback) => {
-        notifications.push(callback);
-      });
-      try {
+      if (outcome === "focus moved away") otherPane.focus();
+      if (outcome === "body during an unrelated update") {
+        folder.blur();
+        expect(document.activeElement).toBe(document.body);
         await act(async () => {
-          const error: AppError = { type: "UserVisible", message: "Folder list is out of date." };
-          save.reject(error);
-        });
-        await waitFor(() => expect(queryClient.isMutating()).toBe(0));
-        expect(sidebar.getAllByRole("button")[0]).toBe(folder);
-        act(() => {
-          for (const frame of frames.splice(0)) frame(0);
-        });
-        if (outcome === "superseded rollback") {
-          folder.blur();
           queryClient.setQueryData(queryKey, [
-            { ...folders[0], id: "folder-c", name: "Charlie", sort_order: -1 },
-            ...folders,
+            { ...folders[0], id: "folder-c", name: "Charlie", sort_order: 0 },
+            { ...folders[1], sort_order: 1 },
+            { ...folders[0], sort_order: 2 },
           ]);
-        }
-        await act(async () => {
-          for (const notify of notifications.splice(0)) notify();
         });
-        if (outcome === "failure") {
-          expect(sidebar.getAllByRole("button")[1]).toBe(folder);
-          expect(document.activeElement).toBe(folder);
-        }
-      } finally {
-        notifyManager.setScheduler((callback) => setTimeout(callback, 0));
-        requestFrame.mockRestore();
+        await waitFor(() => expect(sidebar.getAllByRole("button")[1]).toBe(folder));
+        await waitForFocusFrame();
+        expect(view.queryByText("Saving")).not.toBeNull();
+        expect(document.activeElement).toBe(document.body);
       }
-      if (outcome === "superseded rollback") {
-        expect(sidebar.getAllByRole("button")[0].textContent).toBe("Charlie");
-        await act(async () => {
-          queryClient.setQueryData(queryKey, folders);
-        });
-      }
-    } else {
+
       await act(async () => {
         save.resolve([
           { ...folders[1], sort_order: 0 },
           { ...folders[0], sort_order: 1 },
         ]);
       });
-    }
 
+      await waitFor(() => {
+        expect(view.queryByText("Idle")).not.toBeNull();
+        expect(sidebar.getAllByRole("button")[0]).toBe(folder);
+      });
+      await waitForFocusFrame();
+      expect(document.activeElement).toBe(outcome === "focus moved away" ? otherPane : folder);
+      expect(view.getByRole("status").textContent).toBe("Moved “Bravo” to position 1 of 2 visible folders");
+    },
+  );
+
+  it("restores folder focus after a failed save renders the rollback, even after an earlier frame", async () => {
+    suppressConsoleError();
+    const move = await startFolderMove({ loseFocusOnRollback: true });
+    const { view, sidebar, folder } = move;
+
+    await rejectFolderMoveBeforeRender(move);
+
+    expect(sidebar.getAllByRole("button")[1]).toBe(folder);
+    expect(document.activeElement).toBe(folder);
+    await waitFor(() => expect(view.queryByText("Idle")).not.toBeNull());
+    await waitForFocusFrame();
+    expect(document.activeElement).toBe(folder);
+    expect(view.getByRole("status").textContent).toBe("");
+  });
+
+  it("does not restore focus when a newer folder update supersedes the rollback", async () => {
+    suppressConsoleError();
+    const move = await startFolderMove();
+    const { queryClient, queryKey, view, sidebar, folder } = move;
+
+    await rejectFolderMoveBeforeRender(move, () => {
+      folder.blur();
+      queryClient.setQueryData(queryKey, [
+        { ...folders[0], id: "folder-c", name: "Charlie", sort_order: -1 },
+        ...folders,
+      ]);
+    });
+    expect(sidebar.getAllByRole("button")[0].textContent).toBe("Charlie");
+
+    await act(async () => {
+      queryClient.setQueryData(queryKey, folders);
+    });
     await waitFor(() => {
       expect(view.queryByText("Idle")).not.toBeNull();
-      expect(sidebar.getAllByRole("button")[fails ? 1 : 0]).toBe(folder);
+      expect(sidebar.getAllByRole("button")[1]).toBe(folder);
     });
-    await act(async () => {
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
-    });
-    expect(document.activeElement).toBe(
-      outcome === "focus moved away" ? otherPane : outcome === "superseded rollback" ? document.body : folder,
-    );
-
-    const announcement = view.getByRole("status");
-    if (fails) {
-      expect(announcement.textContent).toBe("");
-    } else {
-      expect(announcement.textContent).toBe("Moved “Bravo” to position 1 of 2 visible folders");
-    }
+    await waitForFocusFrame();
+    expect(document.activeElement).toBe(document.body);
+    expect(view.getByRole("status").textContent).toBe("");
   });
 
   it("announces a skipped move when its confirmed neighbor is no longer adjacent", async () => {
