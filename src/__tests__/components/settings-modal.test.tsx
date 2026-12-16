@@ -452,9 +452,9 @@ describe("SettingsModal", () => {
       expect(await screen.findByRole("button", { name: "Checking…" })).toBeDisabled();
       expect(screen.getByRole("textbox", { name: "Name" })).toBeDisabled();
       expect(screen.getByRole("textbox", { name: "Server URL" })).toBeDisabled();
-      expect(screen.getByRole("combobox", { name: "Sync" })).toBeDisabled();
+      expect(screen.getByRole("combobox", { name: "Sync interval" })).toBeDisabled();
       expect(screen.getByRole("switch", { name: "Sync on startup" })).toHaveAttribute("aria-disabled", "true");
-      expect(screen.getByRole("switch", { name: "Sync on wake up from sleep" })).toHaveAttribute(
+      expect(screen.getByRole("switch", { name: "Sync when waking from sleep" })).toHaveAttribute(
         "aria-disabled",
         "true",
       );
