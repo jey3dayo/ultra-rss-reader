@@ -1040,7 +1040,7 @@ describe("AppShell", () => {
         t: i18n.getFixedT("en", "reader"),
       }),
     );
-    const followup = useUiStore.getState().feedAddedToast;
+    const followup = useUiStore.getState().operationToast;
     const user = userEvent.setup();
     render(<AppShell />, { wrapper: createWrapper() });
 
@@ -1095,7 +1095,7 @@ describe("AppShell", () => {
       expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
       expect(recoveryCard).toHaveAttribute("data-side", "top");
       expect(feedCard).toHaveAttribute("data-side", "top");
-      expect(useUiStore.getState().feedAddedToast).toBe(followup);
+      expect(useUiStore.getState().operationToast).toBe(followup);
       act(() => useUiStore.setState({ browserUrl }));
 
       await user.click(within(feedCard).getByRole("button", { name: "Open" }));

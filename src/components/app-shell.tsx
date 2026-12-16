@@ -64,6 +64,7 @@ import { AppConfirmDialog } from "./app-confirm-dialog";
 import { AppLayout } from "./app-layout";
 
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
+const browserRailActionToastVariants = new Set<ToastData["variant"]>(["sync-recovery", "feed-added", "opml-export"]);
 const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
   variants: {
     aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
@@ -162,8 +163,8 @@ class AppShellErrorBoundary extends Component<AppShellErrorBoundaryProps, AppShe
 function NotificationToasts() {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const clearToast = useUiStore((state) => state.clearToast);
-  const feedAddedToast = useUiStore((state) => state.feedAddedToast);
-  const clearFeedAddedToast = useUiStore((state) => state.clearFeedAddedToast);
+  const operationToast = useUiStore((state) => state.operationToast);
+  const clearOperationToast = useUiStore((state) => state.clearOperationToast);
   const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
   const [renderedToast, setRenderedToast] = useState(toastMessage);
@@ -191,15 +192,13 @@ function NotificationToasts() {
     };
   }, [renderedToast, toastMessage]);
 
-  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || feedAddedToast));
-  const paired = Boolean(inRail && renderedToast && feedAddedToast);
+  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || operationToast));
+  const paired = Boolean(inRail && renderedToast && operationToast);
   const fitActions =
-    Boolean(browserUrl && feedAddedToast) ||
+    Boolean(browserUrl && operationToast) ||
     (inRail &&
       Boolean(
-        renderedToast?.variant === "sync-recovery" ||
-          renderedToast?.variant === "feed-added" ||
-          (railBounds && railBounds.maxWidthPx < 192),
+        browserRailActionToastVariants.has(renderedToast?.variant) || (railBounds && railBounds.maxWidthPx < 192),
       ));
   const primary = (
     <NotificationToastSlot
@@ -212,21 +211,21 @@ function NotificationToasts() {
       ending={isExiting}
     />
   );
-  const added = (
+  const operation = (
     <NotificationToastSlot
-      key="added"
-      toastMessage={feedAddedToast}
-      onClose={clearFeedAddedToast}
+      key="operation"
+      toastMessage={operationToast}
+      onClose={clearOperationToast}
       browserRail={inRail}
       grouped={fitActions}
       railBounds={railBounds}
-      testId="feed-added-toast"
+      testId={operationToast?.variant === "opml-export" ? "opml-export-toast" : "feed-added-toast"}
     />
   );
 
   return (
     <NotificationToastLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {paired ? [primary, added] : [added, primary]}
+      {paired ? [primary, operation] : [operation, primary]}
     </NotificationToastLayout>
   );
 }
@@ -407,7 +406,7 @@ function AppShellContent() {
   const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
-  const toastVisible = useUiStore((state) => state.toastMessage !== null || state.feedAddedToast !== null);
+  const toastVisible = useUiStore((state) => state.toastMessage !== null || state.operationToast !== null);
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);
   const appContentRef = useRef<HTMLDivElement>(null);

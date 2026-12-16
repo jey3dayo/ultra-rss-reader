@@ -109,7 +109,7 @@ const initialState: UiState = {
   shortcutsHelpOpen: false,
   isAddFeedDialogOpen: false,
   toastMessage: null,
-  feedAddedToast: null,
+  operationToast: null,
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
@@ -203,7 +203,7 @@ function setUiStoreStateWithToastCleanup(
       ) {
         clearToastDismissTimer();
       }
-      if (nextState.feedAddedToast === null) clearToastDismissTimer("feedAddedToast");
+      if (nextState.operationToast === null) clearToastDismissTimer("operationToast");
       return nextState;
     };
     if (replace === true) {
@@ -217,7 +217,7 @@ function setUiStoreStateWithToastCleanup(
   if (typeof partial === "object" && partial !== null && "toastMessage" in partial && partial.toastMessage === null) {
     clearToastDismissTimer();
   }
-  if (partial.feedAddedToast === null) clearToastDismissTimer("feedAddedToast");
+  if (partial.operationToast === null) clearToastDismissTimer("operationToast");
   if (replace === true) {
     setUiStoreState(partial as UiStoreState | ((state: UiStoreState) => UiStoreState), true);
     return;

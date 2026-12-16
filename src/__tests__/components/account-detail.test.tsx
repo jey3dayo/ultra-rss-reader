@@ -1745,10 +1745,10 @@ describe("AccountDetail", () => {
     },
   );
 
-  it("exports OPML through the native save dialog and the export_opml_to_file command", async () => {
+  it("reports the actual OPML filename and opens the save location only when requested", async () => {
     const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
     showSaveDialogMock.mockReset();
-    showSaveDialogMock.mockResolvedValue("/tmp/FreshRSS-feeds.opml");
+    showSaveDialogMock.mockResolvedValue("/tmp/private/FreshRSS-feeds.txt");
 
     setupTauriMocks((cmd, args) => {
       calls.push({ cmd, args });
@@ -1769,6 +1769,8 @@ describe("AccountDetail", () => {
             },
           ];
         case "export_opml_to_file":
+          return { file_name: "FreshRSS-feeds.txt.opml", export_id: "de305d54-75b4-431b-adb2-eb6b9e546014" };
+        case "reveal_exported_opml":
           return null;
         default:
           return undefined;
@@ -1786,7 +1788,7 @@ describe("AccountDetail", () => {
       expect(calls).toContainEqual(
         expect.objectContaining({
           cmd: "export_opml_to_file",
-          args: expect.objectContaining({ accountId: "acc-1", path: "/tmp/FreshRSS-feeds.opml" }),
+          args: expect.objectContaining({ accountId: "acc-1", path: "/tmp/private/FreshRSS-feeds.txt" }),
         }),
       );
     });
@@ -1794,6 +1796,17 @@ describe("AccountDetail", () => {
       defaultPath: "FreshRSS-feeds.opml",
       filters: [{ name: "OPML", extensions: ["opml"] }],
     });
+    await waitFor(() => expect(useUiStore.getState().toastMessage?.message).toBe("Saved to FreshRSS-feeds.txt.opml"));
+    expect(calls.some(({ cmd }) => cmd === "reveal_exported_opml")).toBe(false);
+    const [action] = useUiStore.getState().toastMessage?.actions ?? [];
+    expect(action?.label).toBe("Open save location");
+    await act(async () => action?.onClick());
+    expect(calls).toContainEqual(
+      expect.objectContaining({
+        cmd: "reveal_exported_opml",
+        args: { exportId: "de305d54-75b4-431b-adb2-eb6b9e546014" },
+      }),
+    );
   });
 
   it("summarizes OPML results and opens subscriptions for the importing Local account", async () => {

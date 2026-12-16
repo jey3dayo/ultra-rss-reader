@@ -10,7 +10,7 @@ type UiStoreDialogSliceActions = Pick<
 > &
   UiStoreToastActions;
 
-export type ToastSlot = "toastMessage" | "feedAddedToast";
+export type ToastSlot = "toastMessage" | "operationToast";
 
 export type UiStoreDialogToastRuntime = {
   clearToastDismissTimer: (slot?: ToastSlot) => void;
@@ -36,14 +36,28 @@ export function createUiStoreDialogActions(
     closeAddFeedDialog: () => set({ isAddFeedDialogOpen: false }),
     showToast: (message, options) => {
       const incoming: ToastData = typeof message === "string" ? { message } : message;
+      const replacement = options?.replaceCurrent;
+      const keepsRecoveryVisible = incoming.variant === "feed-added" || incoming.variant === "opml-export";
       let data = incoming;
+      let replacementMatched = true;
       let canReplace = true;
       let slot: ToastSlot = "toastMessage";
       set((state) => {
         const isRoutineToast = !data.persistent && data.severity !== "warning" && data.severity !== "error";
         const recovering = state.toastMessage?.variant === "sync-recovery";
-        if (incoming.variant === "feed-added" && recovering) slot = "feedAddedToast";
-        canReplace = slot === "feedAddedToast" || !(recovering && isRoutineToast);
+        if (replacement) {
+          if (state.toastMessage === replacement) {
+            slot = "toastMessage";
+          } else if (state.operationToast === replacement) {
+            slot = "operationToast";
+          } else {
+            replacementMatched = false;
+            return state;
+          }
+        } else if (keepsRecoveryVisible && recovering) {
+          slot = "operationToast";
+        }
+        canReplace = !!replacement || slot === "operationToast" || !(recovering && isRoutineToast);
         const currentToast = state[slot];
         if (canReplace) data = mergeCoalescedToast(currentToast, incoming);
         const preservedToast =
@@ -52,9 +66,9 @@ export function createUiStoreDialogActions(
             : currentToast;
         return {
           [slot]: canReplace ? data : preservedToast,
-          ...(incoming.variant === "feed-added" && slot === "toastMessage" ? { feedAddedToast: null } : {}),
+          ...(!replacement && keepsRecoveryVisible && slot === "toastMessage" ? { operationToast: null } : {}),
           toastAnnouncements:
-            state.toastAnnouncements.at(-1)?.message === incoming.message
+            replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
               ? state.toastAnnouncements
               : [
                   ...state.toastAnnouncements,
@@ -62,9 +76,10 @@ export function createUiStoreDialogActions(
                 ],
         };
       });
+      if (!replacementMatched) return;
       toastRuntime.clearToastDismissTimer(slot);
-      if (incoming.variant === "feed-added" && slot === "toastMessage") {
-        toastRuntime.clearToastDismissTimer("feedAddedToast");
+      if (!replacement && keepsRecoveryVisible && slot === "toastMessage") {
+        toastRuntime.clearToastDismissTimer("operationToast");
       }
       if (canReplace) toastRuntime.scheduleToastDismiss(data, set, slot);
     },
@@ -72,9 +87,9 @@ export function createUiStoreDialogActions(
       toastRuntime.clearToastDismissTimer();
       set({ toastMessage: null });
     },
-    clearFeedAddedToast: () => {
-      toastRuntime.clearToastDismissTimer("feedAddedToast");
-      set({ feedAddedToast: null });
+    clearOperationToast: () => {
+      toastRuntime.clearToastDismissTimer("operationToast");
+      set({ operationToast: null });
     },
     clearToastAnnouncement: (id) =>
       set((state) => ({

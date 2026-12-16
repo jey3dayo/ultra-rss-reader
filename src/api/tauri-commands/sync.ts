@@ -3,7 +3,9 @@ import {
   exportOpmlToFileArgs,
   importOpmlArgs,
   NullResponseSchema,
+  OpmlExportReceiptSchema,
   OpmlImportResultSchema,
+  revealExportedOpmlArgs,
   SyncResultSchema,
   startupSyncArgs,
   syncAccountArgs,
@@ -38,7 +40,14 @@ export const syncFeed = (feedId: string) =>
   safeInvoke("trigger_sync_feed", { response: SyncResultSchema, args: syncFeedArgs }, { feedId });
 
 export const exportOpmlToFile = (accountId: string, path: string) =>
-  safeInvoke("export_opml_to_file", { response: NullResponseSchema, args: exportOpmlToFileArgs }, { accountId, path });
+  safeInvoke(
+    "export_opml_to_file",
+    { response: OpmlExportReceiptSchema, args: exportOpmlToFileArgs },
+    { accountId, path },
+  );
+
+export const revealExportedOpml = (exportId: string) =>
+  safeInvoke("reveal_exported_opml", { response: NullResponseSchema, args: revealExportedOpmlArgs }, { exportId });
 
 export const importOpml = (accountId: string, opmlContent: string) =>
   safeInvoke("import_opml", { response: OpmlImportResultSchema, args: importOpmlArgs }, { accountId, opmlContent });

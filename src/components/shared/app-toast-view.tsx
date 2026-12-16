@@ -309,6 +309,7 @@ function AppToastStackedContent({
                     type="button"
                     onClick={action.onClick}
                     disabled={resolveActionDisabled(action.disabled)}
+                    focusableWhenDisabled={action.focusableWhenDisabled}
                     variant={isPrimary ? "default" : "outline"}
                     size="multiline"
                     data-action-role={isPrimary ? "primary" : "secondary"}
@@ -334,12 +335,17 @@ function ToastCompletionMessage({ message }: { message?: string }) {
   return message ? <span className="mt-1 block text-foreground-soft">{message}</span> : null;
 }
 
-function ToastLinkAction({ action }: { action: ToastAction }) {
+type ToastLinkActionProps = {
+  action: ToastAction;
+};
+
+function ToastLinkAction({ action }: ToastLinkActionProps) {
   return (
     <Button
       type="button"
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
+      focusableWhenDisabled={action.focusableWhenDisabled}
       variant="ghost"
       size="multiline"
       className={cn(

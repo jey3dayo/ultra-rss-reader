@@ -614,11 +614,11 @@ describe("useAddFeedDialogActions", () => {
     store.showToast(toast);
     store.showToast("Routine update");
     expect(useUiStore.getState().toastMessage).toBe(recovery);
-    expect(useUiStore.getState().feedAddedToast).toBe(toast);
+    expect(useUiStore.getState().operationToast).toBe(toast);
 
     toast.actions?.[1]?.onClick();
     expect(useUiStore.getState().isAddFeedDialogOpen).toBe(true);
-    expect(useUiStore.getState().feedAddedToast).toBeNull();
+    expect(useUiStore.getState().operationToast).toBeNull();
     expect(useUiStore.getState().toastMessage).toBe(recovery);
   });
 

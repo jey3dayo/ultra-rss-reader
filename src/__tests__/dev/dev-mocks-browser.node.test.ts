@@ -95,6 +95,7 @@ import {
   reloadBrowserWebview,
   removeFeedTagLinks,
   renameFeedTag,
+  revealExportedOpml,
   searchArticles,
   searchFeedTaggedArticles,
   setPreference,
@@ -554,7 +555,9 @@ describe("setupDevMocks", () => {
     expect(parse(SyncResultSchema, Result.unwrap(await syncAccount("acc-freshrss")))).toBeDefined();
     expect(parse(SyncResultSchema, Result.unwrap(await syncFeed("feed-automaton")))).toBeDefined();
     expect(parse(SyncResultSchema, Result.unwrap(await triggerAutomaticSync()))).toBeDefined();
-    expect(Result.unwrap(await exportOpmlToFile("acc-freshrss", "/tmp/acc-freshrss-feeds.opml"))).toBeNull();
+    const receipt = Result.unwrap(await exportOpmlToFile("acc-freshrss", "/tmp/acc-freshrss-feeds.opml"));
+    expect(receipt).toMatchObject({ file_name: "feeds.opml", export_id: expect.any(String) });
+    expect(Result.unwrap(await revealExportedOpml(receipt.export_id))).toBeNull();
     expect(parse(SettingsProfileSchema, JSON.parse(Result.unwrap(await exportSettingsProfile())))).toMatchObject({
       version: 1,
       content_type: "application/vnd.ultra-rss-reader.settings-profile+json",

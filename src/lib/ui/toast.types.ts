@@ -16,7 +16,7 @@ type ToastCoalesce = {
   compose: (items: ToastCoalesceItem[]) => Pick<ToastData, "message" | "actions">;
 };
 
-export type ShowToastOptions = { keepVisibleDuringSyncRecovery?: boolean };
+export type ShowToastOptions = { keepVisibleDuringSyncRecovery?: boolean; replaceCurrent?: ToastData };
 
 export type ToastData = {
   message: string;
@@ -25,7 +25,7 @@ export type ToastData = {
   progress?: number | null;
   actions?: ToastAction[];
   linkAction?: ToastAction;
-  variant?: "update" | "sync-recovery" | "feed-added";
+  variant?: "update" | "sync-recovery" | "feed-added" | "opml-export";
   severity?: ToastSeverity;
   coalesce?: ToastCoalesce;
 };

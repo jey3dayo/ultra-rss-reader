@@ -29,7 +29,7 @@ export function createAddedFeedToast({
       label,
       onClick: () => {
         const store = useUiStore.getState();
-        const secondary = store.feedAddedToast?.actions?.includes(action);
+        const secondary = store.operationToast?.actions?.includes(action);
         if (!secondary && !store.toastMessage?.actions?.includes(action)) return;
 
         const activeAccountId = fromSubscriptionsWorkspace
@@ -51,7 +51,7 @@ export function createAddedFeedToast({
 
         if (!run(store, workspace)) return;
         const current = useUiStore.getState();
-        if (current.feedAddedToast?.actions?.includes(action)) current.clearFeedAddedToast();
+        if (current.operationToast?.actions?.includes(action)) current.clearOperationToast();
         if (current.toastMessage?.actions?.includes(action)) current.clearToast();
       },
     };

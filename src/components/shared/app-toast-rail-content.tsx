@@ -123,12 +123,18 @@ export function AppToastRailContent({
   );
 }
 
-function RailActionButton({ action, role }: { action: ToastAction; role: RailActionRole }) {
+type RailActionButtonProps = {
+  action: ToastAction;
+  role: RailActionRole;
+};
+
+function RailActionButton({ action, role }: RailActionButtonProps) {
   return (
     <Button
       type="button"
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
+      focusableWhenDisabled={action.focusableWhenDisabled}
       variant={RAIL_ACTION_BUTTON_VARIANTS[role]}
       size="multiline"
       data-action-role={role === "link" ? undefined : role}

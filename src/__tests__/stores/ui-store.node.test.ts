@@ -130,7 +130,7 @@ function expectInitialUiStateDefaults() {
     shortcutsHelpOpen: false,
     isAddFeedDialogOpen: false,
     toastMessage: null,
-    feedAddedToast: null,
+    operationToast: null,
     toastAnnouncements: [],
     recentlyReadIds: new Set(),
     retainedArticleIds: new Set(),
@@ -2242,17 +2242,17 @@ describe("useUiStore", () => {
     store.showToast(added);
     if (first === "feed") completeImport();
 
-    const { toastMessage, feedAddedToast } = useUiStore.getState();
+    const { toastMessage, operationToast } = useUiStore.getState();
     expect(toastMessage).toMatchObject({ message: "Reconnect", completionMessage: "Imported", actions: [retry] });
-    expect(feedAddedToast).toEqual(added);
+    expect(operationToast).toEqual(added);
 
     if (first === "feed") {
       store.clearToast();
-      expect(useUiStore.getState().feedAddedToast).toEqual(added);
+      expect(useUiStore.getState().operationToast).toEqual(added);
       vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
-      expect(useUiStore.getState().feedAddedToast).toBeNull();
+      expect(useUiStore.getState().operationToast).toBeNull();
     } else {
-      store.clearFeedAddedToast();
+      store.clearOperationToast();
       vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
       expect(useUiStore.getState().toastMessage).toBe(toastMessage);
     }
