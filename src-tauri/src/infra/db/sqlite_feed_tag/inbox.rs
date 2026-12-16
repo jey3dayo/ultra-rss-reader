@@ -6,8 +6,9 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::{
-    daily::{feed_keys, projection, shared_projection, Channel},
+    daily::{feed_keys, projection, retired_ids, shared_projection, Channel},
     transfer::apply_additions,
+    SqliteFeedTagRepository,
 };
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed_tag::{
@@ -222,6 +223,41 @@ pub(crate) fn process(
     Ok(Processed { receipt, changed })
 }
 
+fn unavailable_tag_targets(
+    tx: &Transaction<'_>,
+    account: &str,
+    shared: &BTreeMap<String, String>,
+    request: &Request,
+) -> DomainResult<bool> {
+    let retired = retired_ids(tx, account)?;
+    let local = SqliteFeedTagRepository::new(tx, account)?.list()?;
+    let by_id: BTreeMap<_, _> = local
+        .iter()
+        .map(|tag| (tag.id.as_str(), tag.name.as_str()))
+        .collect();
+    let targets = request
+        .tags
+        .iter()
+        .map(|tag| &tag.id)
+        .chain(request.assignments.iter().map(|assignment| &assignment.tag_id));
+    for id in targets {
+        if retired.contains(id)
+            || shared.get(id).map(String::as_str) != by_id.get(id.as_str()).copied()
+        {
+            return Ok(true);
+        }
+    }
+    let local_labels: BTreeSet<_> = local
+        .iter()
+        .filter(|tag| shared.get(&tag.id) != Some(&tag.name))
+        .map(|tag| tag.name.to_ascii_lowercase())
+        .collect();
+    Ok(request
+        .tags
+        .iter()
+        .any(|tag| local_labels.contains(&tag.name.to_ascii_lowercase())))
+}
+
 fn apply_request(
     tx: &Transaction<'_>,
     channel: &Channel,
@@ -230,6 +266,10 @@ fn apply_request(
 ) -> DomainResult<()> {
     let account = &channel.account;
     let view = shared_projection(tx, account)?;
+    if unavailable_tag_targets(tx, account, &view.names, &request)? {
+        receipt.status = Decision::Unavailable;
+        return Ok(());
+    }
     let mut tags = view.names;
     let names: BTreeSet<_> = tags
         .values()

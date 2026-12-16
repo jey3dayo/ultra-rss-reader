@@ -1,7 +1,11 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::domain::feed_tag::{transfer::remote_digest, FeedTagChange};
+use crate::domain::feed_tag::{
+    daily::{Change, Operation},
+    transfer::remote_digest,
+    FeedTagChange,
+};
 use crate::infra::db::{
     migration::run_migrations,
     sqlite_feed_tag::{daily, SqliteFeedTagRepository},
@@ -274,4 +278,80 @@ fn unselected_paused_changes_stay_private_in_agent_catalog_and_results() {
         assert!(!processed.receipt.contains("Device only"));
     }
     assert_eq!(repo.list().unwrap().len(), 2);
+}
+
+fn assert_persistently_unavailable(
+    conn: &Connection,
+    channel: &Channel,
+    receiver: &str,
+    payload: &Value,
+) {
+    let id = payload["request_id"].as_str().unwrap();
+    let original = receive(conn, channel, receiver, payload).unwrap();
+    assert!(!original.changed);
+    let public: Value = serde_json::from_str(&original.receipt).unwrap();
+    assert_eq!(
+        public,
+        json!({
+            "version": VERSION,
+            "receiver_id": receiver,
+            "request_id": id,
+            "status": "unavailable"
+        })
+    );
+    let stored: String = conn
+        .query_row(
+            "SELECT receipt FROM feed_tag_inbox_requests WHERE account_id=?1 AND request_id=?2",
+            params![channel.account, id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(stored, original.receipt);
+    let retry = receive(conn, channel, receiver, payload).unwrap();
+    assert!(!retry.changed);
+    assert_eq!(retry.receipt, stored);
+}
+
+#[test]
+fn retired_tag_id_is_persistently_unavailable_without_recreating_deleted_tag() {
+    let (conn, channel, receiver_id) = fixture();
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let deleted = repo.create("Comic").unwrap().id;
+    repo.delete(&deleted).unwrap();
+    let outbox_before = daily::outbox(&conn, &channel).unwrap();
+
+    let create_and_attach = request(&channel, &receiver_id, "apply", &deleted);
+    assert_persistently_unavailable(&conn, &channel, &receiver_id, &create_and_attach);
+    assert!(repo.list().unwrap().is_empty());
+    assert_eq!(daily::outbox(&conn, &channel).unwrap(), outbox_before);
+}
+
+#[test]
+fn shared_tag_with_unresolved_local_name_conflict_returns_durable_unavailable() {
+    let (conn, channel, receiver_id) = fixture();
+    let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let existing = repo.create("Comic").unwrap();
+    let other = Operation {
+        version: 1,
+        group: channel.group.clone(),
+        device: Uuid::new_v4().to_string(),
+        clock: 2,
+        sequence: 1,
+        changes: vec![Change::Name {
+            tag: OTHER.into(),
+            name: "comic".into(),
+        }],
+    };
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::reconcile(&tx, &channel, &[other], &[]).unwrap();
+    tx.commit().unwrap();
+    assert!(shared_projection(&conn, "a").unwrap().names.contains_key(OTHER));
+    assert!(!repo.list().unwrap().iter().any(|tag| tag.id == OTHER));
+    let outbox_before = daily::outbox(&conn, &channel).unwrap();
+
+    let mut attach = request(&channel, &receiver_id, "apply", OTHER);
+    attach["tags"] = json!([]);
+    assert_persistently_unavailable(&conn, &channel, &receiver_id, &attach);
+    assert_eq!(repo.list().unwrap(), [existing]);
+    assert_eq!(daily::outbox(&conn, &channel).unwrap(), outbox_before);
 }
