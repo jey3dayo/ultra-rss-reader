@@ -127,11 +127,12 @@ describe("reader subscription tags", () => {
     expect(store().selectionHistory.entries).toHaveLength(1);
   });
 
-  it("keeps folder search and count tagged, blocks global mark-all, and never broadens a deleted tag", async () => {
-    let tags = [tag, other];
+  it("keeps folder results scoped across a tag refetch failure and hides them after tag deletion", async () => {
+    let tags: (typeof tag)[] | null = [tag, other];
     const recorder = createTauriMockCallRecorder((cmd) => {
       switch (cmd) {
         case "list_feed_tags":
+          if (!tags) throw new Error("Tag refresh failed");
           return tags;
         case "list_feeds":
           return [{ ...sampleFeeds[0], folder_id: "inbox", unread_count: 5 }];
@@ -154,6 +155,12 @@ describe("reader subscription tags", () => {
     expect(await screen.findByText("Selected post")).toBeInTheDocument();
     expect(await screen.findByText("1 unread")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Clear the subscription tag filter/ })).toBeDisabled();
+    tags = null;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    expect(await screen.findByRole("button", { name: "Reload subscription tags" })).toBeInTheDocument();
+    expect(screen.getByText("Selected post")).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(new CustomEvent(keyboardEvents.markAllRead));
     });
