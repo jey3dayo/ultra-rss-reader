@@ -97,7 +97,7 @@ impl Projection {
 
     pub(crate) fn replay(ordered: impl IntoIterator<Item = Change>) -> Self {
         let mut state = Self::default();
-        let mut assignments = Vec::new();
+        let mut assignments = BTreeMap::<String, BTreeMap<String, bool>>::new();
         for change in ordered {
             match change {
                 Change::Name { tag, name } => {
@@ -117,7 +117,12 @@ impl Projection {
                     tag,
                     remote,
                     assigned,
-                } => assignments.push((tag, remote, assigned)),
+                } => {
+                    assignments
+                        .entry(state.resolve(tag))
+                        .or_default()
+                        .insert(remote, assigned);
+                }
                 Change::Merge { keep, other } => {
                     let keep = state.resolve(keep);
                     let other = state.resolve(other);
@@ -130,6 +135,14 @@ impl Projection {
                     if let Some(name) = state.names.remove(&other) {
                         state.names.entry(keep.clone()).or_insert(name);
                     }
+                    if let Some(other_links) = assignments.remove(&other) {
+                        let kept = assignments.entry(keep.clone()).or_default();
+                        for (remote, assigned) in other_links {
+                            kept.entry(remote)
+                                .and_modify(|current| *current |= assigned)
+                                .or_insert(assigned);
+                        }
+                    }
                     for target in state.aliases.values_mut() {
                         if *target == other {
                             target.clone_from(&keep);
@@ -139,10 +152,13 @@ impl Projection {
                 }
             }
         }
-        for (tag, remote, assigned) in assignments {
-            let tag = state.resolve(tag);
+        for (tag, links) in assignments {
             if state.names.contains_key(&tag) {
-                state.links.insert((tag, remote), assigned);
+                state.links.extend(
+                    links
+                        .into_iter()
+                        .map(|(remote, assigned)| ((tag.clone(), remote), assigned)),
+                );
             }
         }
         state
