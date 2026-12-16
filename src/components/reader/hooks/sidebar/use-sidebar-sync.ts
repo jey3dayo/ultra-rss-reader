@@ -433,7 +433,7 @@ export function useSidebarSync({
       onError: (error) => {
         invalidateAccountSyncStatuses("manual-sync-completed");
         console.error("Sync failed:", error);
-        showToast(buildManualSyncFailureToast(error.message, selectedAccountId));
+        showToast(buildManualSyncFailureToast(error, selectedAccountId));
       },
     });
   }, [invalidateAccountSyncStatuses, selectedAccountId, showToast, t]);

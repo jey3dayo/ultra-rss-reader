@@ -24,6 +24,7 @@ import {
   subscribeManualSyncCooldown,
   triggerManualSyncWithCooldown,
 } from "@/lib/sync/manual-sync";
+import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { useUiStore } from "@/stores/ui-store";
 
 setupBrowserTestDom();
@@ -188,10 +189,13 @@ describe("resolveSidebarLastSyncedLabel", () => {
     });
   });
 
-  it("keeps a manual sync failure with a safe cause and an account settings action", async () => {
+  it.each([
+    [{ type: "UserVisible", message: "Connection refused token=secret-token" }, "Connection refused token=<redacted>"],
+    [{ ...createSchemaParseAppError("response", ""), message: "Changed" }, i18n.t("errors.response_validation")],
+  ] as const)("keeps a safe manual sync failure and account settings action: %s", async (error, expected) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(triggerManualSyncWithCooldown).mockImplementation(async (params) => {
-      params.onError({ type: "UserVisible", message: "Connection refused token=secret-token" });
+      params.onError(error);
     });
     const showToast = vi.fn();
 
@@ -204,7 +208,7 @@ describe("resolveSidebarLastSyncedLabel", () => {
     });
 
     expect(showToast).toHaveBeenCalledWith({
-      message: i18n.t("sidebar:sync_failed_with_message", { message: "Connection refused token=<redacted>" }),
+      message: i18n.t("sidebar:sync_failed_with_message", { message: expected }),
       severity: "error",
       persistent: true,
       variant: "sync-recovery",
