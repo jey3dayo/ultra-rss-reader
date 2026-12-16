@@ -62,6 +62,35 @@ describe("useBrowserWebviewLoadTimeout", () => {
     expect(onLoadTimeout).not.toHaveBeenCalled();
   });
 
+  it("does not apply an earlier timeout to a new request for the same URL", () => {
+    const url = "https://example.com/article";
+    const onLoadTimeout = vi.fn();
+    const store = useUiStore.getState();
+    store.openBrowser(url);
+    renderHook(() => {
+      useBrowserWebviewLoadTimeout({
+        browserUrl: url,
+        isLoading: true,
+        isStillLoading: () => true,
+        onLoadTimeout,
+      });
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_WINDOW_LOAD_TIMEOUT_MS - 1);
+      store.openBrowser(url);
+    });
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onLoadTimeout).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_WINDOW_LOAD_TIMEOUT_MS - 1);
+    });
+    expect(onLoadTimeout).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps timeout handling local without exposing the requested URL", () => {
     const requestedUrl = "https://example.com/private-token";
     const onLoadTimeout = vi.fn();

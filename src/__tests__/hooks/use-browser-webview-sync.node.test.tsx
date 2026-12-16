@@ -6,6 +6,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
+import { getActiveBrowserPreviewRequest } from "@/components/reader/hooks/browser/use-browser-url-effect";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
 import { useBrowserWebviewBoundsSync } from "@/components/reader/hooks/browser/use-browser-webview-bounds-sync";
 import { useBrowserWebviewSync } from "@/components/reader/hooks/browser/use-browser-webview-sync";
@@ -67,11 +68,7 @@ function createHostElement(initialRect = createDomRect({ x: 12, y: 34, width: 60
   return { element, getBoundingClientRect };
 }
 
-function renderBrowserWebviewSync(
-  hostElement: HTMLDivElement,
-  showSurfaceFailure = vi.fn(),
-  onMissingEmbeddedBrowserWebview = vi.fn<(error: AppError) => void>(),
-) {
+function renderBrowserWebviewSync(hostElement: HTMLDivElement, showSurfaceFailure = vi.fn()) {
   return renderHook(() => {
     const hostRef = useRef<HTMLDivElement | null>(hostElement);
     const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(null);
@@ -84,7 +81,7 @@ function renderBrowserWebviewSync(
       browserStateRef,
       captureLayoutDiagnostics: vi.fn(),
       setBrowserState,
-      onMissingEmbeddedBrowserWebview,
+      onMissingEmbeddedBrowserWebview: vi.fn(),
       showSurfaceFailure,
     });
 
@@ -101,7 +98,16 @@ function renderBrowserWebviewSync(
       fallbackInFlightRef: useRef(false),
     });
 
-    return { ...webviewSync, ...actions, browserState };
+    const syncBrowserWebview = (requestedUrl: string, mode: "create" | "resize") => {
+      const request = getActiveBrowserPreviewRequest();
+      if (!request) {
+        throw new Error("Expected an open browser preview for the test");
+      }
+
+      return webviewSync.syncBrowserWebview(requestedUrl, mode, request);
+    };
+
+    return { ...webviewSync, ...actions, syncBrowserWebview, browserState };
   });
 }
 
@@ -355,28 +361,6 @@ describe("useBrowserWebviewSync", () => {
     expect(consoleError).toHaveBeenCalledWith("Failed to sync embedded browser bounds:", error);
   });
 
-  it("keeps a pending create for the same preview URL when the article changes", async () => {
-    const pendingCreate = createDeferred<ReturnType<typeof Result.succeed<BrowserWebviewState>>>();
-    const readyState = createBrowserState();
-    createOrUpdateBrowserWebviewMock.mockReturnValueOnce(pendingCreate.promise);
-    useUiStore.setState({ selectedArticleId: "article-a" });
-    useUiStore.getState().openBrowser(browserUrl);
-    const { element } = createHostElement();
-    const { result } = renderBrowserWebviewSync(element);
-
-    await act(async () => {
-      const create = result.current.syncBrowserWebview(browserUrl, "create");
-      useUiStore.setState({ selectedArticleId: "article-b" });
-      useUiStore.getState().openBrowser(browserUrl);
-      pendingCreate.resolve(Result.succeed(readyState));
-      await create;
-    });
-
-    expect(useUiStore.getState().browserArticleId).toBe("article-b");
-    expect(result.current.browserState).toEqual(readyState);
-    expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
-  });
-
   it.each(["result", "rejection"])(
     "leaves the new URL and queued bounds alone after an old recovery %s",
     async (failure) => {
@@ -429,168 +413,6 @@ describe("useBrowserWebviewSync", () => {
     },
   );
 
-  it.each(["ready", "failed", "redirected", "left", "between selection and open"])(
-    "hands off an in-flight same-URL recovery without old side effects: %s",
-    async (outcome) => {
-      const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
-      createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRecovery.promise);
-      const store = useUiStore.getState();
-      store.selectArticle("article-a");
-      store.openBrowser(browserUrl);
-      const { element, getBoundingClientRect } = createHostElement();
-      const showSurfaceFailure = vi.fn();
-      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
-
-      await act(async () => {
-        void result.current.handleReload();
-        await vi.waitFor(() => expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1));
-      });
-      await act(async () => {
-        store.selectArticle("article-b");
-        if (outcome !== "between selection and open") {
-          store.openBrowser(browserUrl);
-        }
-        getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 50, width: 700, height: 460 }));
-        await result.current.syncBrowserWebview(browserUrl, "resize");
-        if (outcome === "left") {
-          store.closeBrowser();
-        }
-      });
-
-      await act(async () => {
-        if (outcome === "failed" || outcome === "left" || outcome === "between selection and open") {
-          delayedRecovery.resolve(Result.fail({ type: "UserVisible", message: "Old recovery failed" }));
-        } else {
-          const url = outcome === "ready" ? browserUrl : "https://example.org/redirected";
-          delayedRecovery.resolve(Result.succeed(createBrowserState({ url, can_go_back: true })));
-        }
-      });
-
-      expect(showSurfaceFailure).not.toHaveBeenCalled();
-      if (outcome === "between selection and open") {
-        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
-        await act(async () => {
-          store.openBrowser(browserUrl);
-        });
-      }
-      expect(result.current.browserState?.can_go_back).toBe(false);
-      if (outcome === "ready") {
-        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
-        expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
-        expect(setBrowserWebviewBoundsMock).toHaveBeenCalledExactlyOnceWith({
-          x: 30,
-          y: 50,
-          width: 700,
-          height: 460,
-          unit: "physical",
-        });
-      } else if (outcome === "left") {
-        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
-        expect(setBrowserWebviewBoundsMock).not.toHaveBeenCalled();
-        expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
-      } else {
-        expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(2);
-        expect(createOrUpdateBrowserWebviewMock).toHaveBeenLastCalledWith(browserUrl, {
-          x: 30,
-          y: 50,
-          width: 700,
-          height: 460,
-          unit: "physical",
-        });
-        expect(focusBrowserWebviewMock).toHaveBeenCalledTimes(1);
-      }
-    },
-  );
-
-  it.each(["current-missing", "stale-missing", "stale-rejection", "stale-success"] as const)(
-    "only applies a handoff bounds result to its owner: %s",
-    async (outcome) => {
-      const delayedRecovery = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
-      const handoffBounds = createDeferred<Result.Result<null, AppError>>();
-      const newBounds = createDeferred<Result.Result<null, AppError>>();
-      createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRecovery.promise);
-      setBrowserWebviewBoundsMock.mockReturnValueOnce(handoffBounds.promise).mockReturnValueOnce(newBounds.promise);
-      const store = useUiStore.getState();
-      store.selectArticle("article-a");
-      store.openBrowser(browserUrl);
-      const { element, getBoundingClientRect } = createHostElement();
-      const showSurfaceFailure = vi.fn();
-      const onMissing = vi.fn(() => useUiStore.getState().closeBrowser());
-      const { result } = renderBrowserWebviewSync(element, showSurfaceFailure, onMissing);
-
-      await act(async () => {
-        void result.current.handleReload();
-        await vi.waitFor(() => expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1));
-      });
-
-      await act(async () => {
-        store.selectArticle("article-b");
-        store.openBrowser(browserUrl);
-        getBoundingClientRect.mockReturnValue(createDomRect({ x: 21, y: 31, width: 620, height: 410 }));
-        await result.current.syncBrowserWebview(browserUrl, "resize");
-        delayedRecovery.resolve(Result.succeed(createBrowserState()));
-      });
-      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(1);
-
-      if (outcome !== "current-missing") {
-        await act(async () => {
-          store.selectArticle("article-c");
-          store.openBrowser(browserUrl);
-          getBoundingClientRect.mockReturnValue(createDomRect({ x: 30, y: 40, width: 700, height: 430 }));
-          void result.current.syncBrowserWebview(browserUrl, "resize");
-          getBoundingClientRect.mockReturnValue(createDomRect({ x: 40, y: 50, width: 800, height: 500 }));
-          void result.current.syncBrowserWebview(browserUrl, "resize");
-        });
-      }
-
-      await act(async () => {
-        if (outcome === "stale-rejection") {
-          handoffBounds.reject({ type: "UserVisible", message: "Old bounds failure" });
-        } else if (outcome === "stale-success") {
-          handoffBounds.resolve(Result.succeed(null));
-        } else {
-          handoffBounds.resolve(
-            Result.fail({
-              type: "UserVisible",
-              kind: "browser_webview_not_open",
-              message: "Preview missing",
-            }),
-          );
-        }
-      });
-
-      expect(showSurfaceFailure).not.toHaveBeenCalled();
-      if (outcome === "current-missing") {
-        expect(onMissing).toHaveBeenCalledTimes(1);
-        expect(useUiStore.getState().browserUrl).toBeNull();
-        return;
-      }
-
-      expect(onMissing).not.toHaveBeenCalled();
-      expect(useUiStore.getState().browserArticleId).toBe("article-c");
-      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(2);
-      expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
-        x: 30,
-        y: 40,
-        width: 700,
-        height: 430,
-        unit: "physical",
-      });
-
-      await act(async () => {
-        newBounds.resolve(Result.succeed(null));
-      });
-      expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(3);
-      expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
-        x: 40,
-        y: 50,
-        width: 800,
-        height: 500,
-        unit: "physical",
-      });
-    },
-  );
-
   it.each(["current", "switched"] as const)("only shows a retry failure for its own preview: %s", async (owner) => {
     const delayedRetry = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
     createOrUpdateBrowserWebviewMock.mockReturnValueOnce(delayedRetry.promise);
@@ -617,42 +439,9 @@ describe("useBrowserWebviewSync", () => {
       expect(showSurfaceFailure).toHaveBeenCalledExactlyOnceWith(error);
     } else {
       expect(showSurfaceFailure).not.toHaveBeenCalled();
-      expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(2);
+      expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(1);
       expect(useUiStore.getState().browserArticleId).toBe("article-b");
     }
-  });
-
-  it("applies queued bounds after switching articles that use the same preview URL", async () => {
-    const pendingResize = createDeferred<ReturnType<typeof Result.succeed<null>>>();
-    setBrowserWebviewBoundsMock.mockReturnValueOnce(pendingResize.promise);
-    useUiStore.setState({ selectedArticleId: "article-a" });
-    useUiStore.getState().openBrowser(browserUrl);
-    const { element, getBoundingClientRect } = createHostElement();
-    const { result } = renderBrowserWebviewSync(element);
-
-    await act(async () => {
-      await result.current.syncBrowserWebview(browserUrl, "create");
-    });
-    const resize = result.current.syncBrowserWebview(browserUrl, "resize");
-
-    await act(async () => {
-      useUiStore.setState({ selectedArticleId: "article-b" });
-      useUiStore.getState().openBrowser(browserUrl);
-      getBoundingClientRect.mockReturnValue(createDomRect({ x: 25, y: 40, width: 640, height: 420 }));
-      await result.current.syncBrowserWebview(browserUrl, "resize");
-      pendingResize.resolve(Result.succeed(null));
-      await resize;
-    });
-
-    expect(useUiStore.getState().browserArticleId).toBe("article-b");
-    expect(setBrowserWebviewBoundsMock).toHaveBeenCalledTimes(2);
-    expect(setBrowserWebviewBoundsMock).toHaveBeenLastCalledWith({
-      x: 25,
-      y: 40,
-      width: 640,
-      height: 420,
-      unit: "physical",
-    });
   });
 
   it("keeps resize sync latest-only while a native resize command is in flight", async () => {
@@ -884,8 +673,8 @@ describe("useBrowserWebviewSync", () => {
       expect(syncBrowserWebview).toHaveBeenCalledTimes(2);
     });
     expect(syncBrowserWebview.mock.calls).toEqual([
-      [browserUrl, "create"],
-      [browserUrl, "resize"],
+      [browserUrl, "create", expect.objectContaining({ url: browserUrl })],
+      [browserUrl, "resize", expect.objectContaining({ url: browserUrl })],
     ]);
     expect(showSurfaceFailure).not.toHaveBeenCalled();
   });

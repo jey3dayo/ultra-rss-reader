@@ -21,10 +21,9 @@ type AsyncCommandLifecycle = {
 
 export type BrowserPreviewRequest = Readonly<{ url: string; id: number }>;
 
-export function getActiveBrowserPreviewRequest(state = useUiStore.getState()): BrowserPreviewRequest | null {
-  return state.browserUrl && state.browserArticleId === state.selectedArticleId && !state.browserCloseInFlight
-    ? { url: state.browserUrl, id: state.browserRequestId }
-    : null;
+export function getActiveBrowserPreviewRequest(): BrowserPreviewRequest | null {
+  const state = useUiStore.getState();
+  return state.browserUrl && !state.browserCloseInFlight ? { url: state.browserUrl, id: state.browserRequestId } : null;
 }
 
 export function isActiveBrowserPreviewRequest(request: BrowserPreviewRequest): boolean {

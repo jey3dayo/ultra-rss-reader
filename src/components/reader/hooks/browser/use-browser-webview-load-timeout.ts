@@ -1,8 +1,12 @@
-import { useBrowserUrlEffect } from "@/components/reader/hooks/browser/use-browser-url-effect";
+import {
+  getActiveBrowserPreviewRequest,
+  useBrowserUrlEffect,
+} from "@/components/reader/hooks/browser/use-browser-url-effect";
 import {
   clearBrowserWebviewLoadTimeout,
   scheduleBrowserWebviewLoadTimeout,
 } from "@/lib/browser/browser-webview-load-timeout";
+import { useUiStore } from "@/stores/ui-store";
 
 type UseBrowserWebviewLoadTimeoutParams = {
   browserUrl: string | null;
@@ -17,6 +21,7 @@ export function useBrowserWebviewLoadTimeout({
   isStillLoading,
   onLoadTimeout,
 }: UseBrowserWebviewLoadTimeoutParams) {
+  const browserRequestId = useUiStore((state) => state.browserRequestId);
   // Keep this separate from the similar lifecycle hooks: it owns only the
   // requested-URL timeout window and stale-loading guard.
   useBrowserUrlEffect(
@@ -27,7 +32,7 @@ export function useBrowserWebviewLoadTimeout({
       }
 
       const timeoutId = scheduleBrowserWebviewLoadTimeout(() => {
-        if (!isCurrent() || !isStillLoading()) {
+        if (!isCurrent() || getActiveBrowserPreviewRequest()?.id !== browserRequestId || !isStillLoading()) {
           return;
         }
 
@@ -38,6 +43,6 @@ export function useBrowserWebviewLoadTimeout({
         clearBrowserWebviewLoadTimeout(timeoutId);
       };
     },
-    [isLoading, isStillLoading, onLoadTimeout],
+    [browserRequestId, isLoading, isStillLoading, onLoadTimeout],
   );
 }

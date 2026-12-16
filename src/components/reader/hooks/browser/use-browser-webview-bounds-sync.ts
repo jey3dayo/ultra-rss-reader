@@ -1,8 +1,13 @@
-import type { RefObject } from "react";
+import { type RefObject, useRef } from "react";
 import type { AppError } from "@/api/tauri-commands";
-import { useBrowserUrlLayoutEffect } from "@/components/reader/hooks/browser/use-browser-url-effect";
+import {
+  getActiveBrowserPreviewRequest,
+  useBrowserUrlLayoutEffect,
+} from "@/components/reader/hooks/browser/use-browser-url-effect";
+import type { SyncBrowserWebview } from "@/components/reader/hooks/browser/use-browser-webview-sync";
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
 import { bindWindowEvents } from "@/lib/window/window-events";
+import { useUiStore } from "@/stores/ui-store";
 
 const BROWSER_WEBVIEW_BOUNDS_SYNC_FAILED_MESSAGE =
   "Webプレビューの表示位置を更新できませんでした。再試行してください。";
@@ -14,7 +19,7 @@ type UseBrowserWebviewBoundsSyncParams = {
   browserUrl: string | null;
   hostRef: RefObject<HTMLDivElement | null>;
   waitForBrowserWebviewListeners: () => Promise<void>;
-  syncBrowserWebview: (requestedUrl: string, mode: "create" | "resize") => Promise<void>;
+  syncBrowserWebview: SyncBrowserWebview;
   showSurfaceFailure: (error: AppError) => void;
 };
 
@@ -58,15 +63,22 @@ export function useBrowserWebviewBoundsSync({
   syncBrowserWebview,
   showSurfaceFailure,
 }: UseBrowserWebviewBoundsSyncParams) {
+  const browserRequestId = useUiStore((state) => state.browserRequestId);
+  const startedRequestRef = useRef<number | null>(null);
+
   // Keep this separate from the similar lifecycle hooks: it owns layout reads,
   // ResizeObserver cleanup, and native webview create/resize sync ordering.
   useBrowserUrlLayoutEffect(
     browserUrl,
-    ({ browserUrl: activeBrowserUrl, isCurrent }) => {
+    ({ browserUrl: activeBrowserUrl }) => {
       if (!hostRef.current) {
         return undefined;
       }
 
+      const getCurrentRequest = () => {
+        const request = getActiveBrowserPreviewRequest();
+        return request?.url === activeBrowserUrl && request.id === browserRequestId ? request : null;
+      };
       let cancelled = false;
       let latestResizeRequestId = 0;
 
@@ -81,16 +93,23 @@ export function useBrowserWebviewBoundsSync({
           if (resizeRequestId !== null && latestResizeRequestId !== resizeRequestId) {
             return;
           }
-          if (cancelled || !isCurrent()) {
+          const request = getCurrentRequest();
+          if (cancelled || !request) {
             return;
           }
+          if (mode === "create") {
+            if (startedRequestRef.current === request.id) {
+              return;
+            }
+            startedRequestRef.current = request.id;
+          }
 
-          await syncBrowserWebview(activeBrowserUrl, mode);
+          await syncBrowserWebview(activeBrowserUrl, mode, request);
         })().catch((caughtError: unknown) => {
           if (resizeRequestId !== null && latestResizeRequestId !== resizeRequestId) {
             return;
           }
-          if (cancelled || !isCurrent()) {
+          if (cancelled || !getCurrentRequest()) {
             return;
           }
 
@@ -121,6 +140,6 @@ export function useBrowserWebviewBoundsSync({
         removeWindowEvents();
       };
     },
-    [hostRef, showSurfaceFailure, syncBrowserWebview, waitForBrowserWebviewListeners],
+    [browserRequestId, hostRef, showSurfaceFailure, syncBrowserWebview, waitForBrowserWebviewListeners],
   );
 }

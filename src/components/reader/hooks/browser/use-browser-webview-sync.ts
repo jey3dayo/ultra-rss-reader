@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import type { PlatformInfo } from "@/api/schemas";
 import {
   type AppError,
@@ -13,11 +13,9 @@ import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
 import { isMissingEmbeddedBrowserWebviewError } from "@/lib/browser/browser-webview-state";
 import { resolveBrowserWebviewBounds, shouldApplySyncedBrowserState } from "@/lib/browser/browser-webview-sync";
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
-import { useUiStore } from "@/stores/ui-store";
 import { setBrowserStateWithRef } from "../../browser-webview-state";
 import {
   type BrowserPreviewRequest,
-  getActiveBrowserPreviewRequest,
   isActiveBrowserPreviewRequest,
   useAsyncCommandLifecycle,
 } from "./use-browser-url-effect";
@@ -37,30 +35,13 @@ type UseBrowserWebviewSyncParams = {
 export type SyncBrowserWebview = (
   requestedUrl: string,
   mode: "create" | "resize",
-  recoveryRequest?: BrowserPreviewRequest,
+  request: BrowserPreviewRequest,
 ) => Promise<void>;
 
 type UseBrowserWebviewSyncResult = {
   resetBrowserWebviewSyncState: () => void;
   syncBrowserWebview: SyncBrowserWebview;
 };
-
-type BrowserBoundsRequest = { isCurrent: (() => boolean) | undefined };
-
-type BrowserWebviewRecovery = {
-  request: BrowserPreviewRequest;
-  successor: BrowserPreviewRequest | null;
-  continuousUrl: boolean;
-  resumeAfterSelection: (() => void) | null;
-};
-
-function releaseRecoverySelection(recovery: BrowserWebviewRecovery | null) {
-  if (recovery?.resumeAfterSelection) {
-    const resume = recovery.resumeAfterSelection;
-    recovery.resumeAfterSelection = null;
-    resume();
-  }
-}
 
 type BrowserWebviewOperationFailure = {
   kind: "browser-webview-operation-failure";
@@ -101,62 +82,31 @@ export function useBrowserWebviewSync({
 }: UseBrowserWebviewSyncParams): UseBrowserWebviewSyncResult {
   const webviewCreatedRef = useRef(false);
   const createLifecycle = useAsyncCommandLifecycle();
-  const resizeInFlightRef = useRef<BrowserBoundsRequest | null>(null);
+  const resizeInFlightRef = useRef<symbol | null>(null);
   const pendingBoundsRef = useRef<BrowserWebviewBounds | null>(null);
-  const recoveryRef = useRef<BrowserWebviewRecovery | null>(null);
-
-  useLayoutEffect(() => {
-    const unsubscribe = useUiStore.subscribe((state) => {
-      const recovery = recoveryRef.current;
-      if (!recovery) return;
-
-      if (state.browserUrl !== recovery.request.url || state.browserCloseInFlight) {
-        recovery.continuousUrl = false;
-        recovery.successor = null;
-        releaseRecoverySelection(recovery);
-        return;
-      }
-
-      const request = getActiveBrowserPreviewRequest(state);
-      recovery.successor = request && request.id !== recovery.request.id ? request : null;
-      if (request) releaseRecoverySelection(recovery);
-    });
-
-    return () => {
-      unsubscribe();
-      releaseRecoverySelection(recoveryRef.current);
-      recoveryRef.current = null;
-    };
-  }, []);
 
   const resetBrowserWebviewSyncState = useCallback(() => {
     webviewCreatedRef.current = false;
     createLifecycle.reset();
-    releaseRecoverySelection(recoveryRef.current);
-    recoveryRef.current = null;
     resizeInFlightRef.current = null;
     pendingBoundsRef.current = null;
   }, [createLifecycle]);
 
   const syncBrowserBounds = useCallback(
-    async (bounds: BrowserWebviewBounds, isCurrent?: () => boolean) => {
-      if (isCurrent?.() === false) return;
+    async (bounds: BrowserWebviewBounds, isCurrent: () => boolean) => {
+      if (!isCurrent()) return;
 
-      const inFlight = resizeInFlightRef.current;
-      if (inFlight && inFlight.isCurrent?.() !== false) {
+      if (resizeInFlightRef.current) {
         pendingBoundsRef.current = bounds;
         return;
       }
-      if (inFlight) {
-        pendingBoundsRef.current = null;
-      }
 
-      const boundsRequest: BrowserBoundsRequest = { isCurrent };
+      const boundsRequest = Symbol();
       resizeInFlightRef.current = boundsRequest;
       let nextBounds: BrowserWebviewBounds | null = bounds;
       while (nextBounds) {
         const result = await setBrowserWebviewBounds(nextBounds).catch(toBrowserWebviewOperationFailure);
-        if (isCurrent && (resizeInFlightRef.current !== boundsRequest || !isCurrent())) return;
+        if (resizeInFlightRef.current !== boundsRequest || !isCurrent()) return;
 
         if (isBrowserWebviewOperationFailure(result)) {
           resizeInFlightRef.current = null;
@@ -187,13 +137,8 @@ export function useBrowserWebviewSync({
   );
 
   const flushPendingBounds = useCallback(
-    async (requestedUrl: string, isCurrent?: () => boolean) => {
-      if (
-        isCurrent?.() === false ||
-        createLifecycle.isInFlight() ||
-        !webviewCreatedRef.current ||
-        useUiStore.getState().browserUrl !== requestedUrl
-      ) {
+    async (isCurrent: () => boolean) => {
+      if (!isCurrent() || createLifecycle.isInFlight() || !webviewCreatedRef.current) {
         return;
       }
 
@@ -208,140 +153,10 @@ export function useBrowserWebviewSync({
     [createLifecycle, syncBrowserBounds],
   );
 
-  const syncCreatedWebview = useCallback(
-    async function createWebview(
-      requestedUrl: string,
-      bounds: BrowserWebviewBounds,
-      recoveryRequest?: BrowserPreviewRequest,
-    ): Promise<void> {
-      const createRun = createLifecycle.start();
-      const recovery: BrowserWebviewRecovery | null = recoveryRequest
-        ? { request: recoveryRequest, successor: null, continuousUrl: true, resumeAfterSelection: null }
-        : null;
-      releaseRecoverySelection(recoveryRef.current);
-      recoveryRef.current = recovery;
-      const ownsRecovery = () => recoveryRef.current === recovery && createRun.isLatest();
-      const isCurrent = () => !recovery || (ownsRecovery() && isActiveBrowserPreviewRequest(recovery.request));
-      const waitForArticleSelection = () => {
-        const state = useUiStore.getState();
-        if (
-          !recovery ||
-          !ownsRecovery() ||
-          state.browserUrl !== recovery.request.url ||
-          state.browserArticleId === state.selectedArticleId ||
-          state.browserCloseInFlight
-        )
-          return null;
-
-        return new Promise<void>((resolve) => {
-          recovery.resumeAfterSelection = resolve;
-        });
-      };
-
-      try {
-        const result = await createOrUpdateBrowserWebview(requestedUrl, bounds).catch(toBrowserWebviewOperationFailure);
-        createRun.finish();
-
-        const finishHandoff = async () => {
-          const successor = recovery?.successor;
-          if (!successor || !ownsRecovery() || !isActiveBrowserPreviewRequest(successor)) return;
-
-          if (
-            recovery.continuousUrl &&
-            requestedUrl === successor.url &&
-            !isBrowserWebviewOperationFailure(result) &&
-            Result.isSuccess(result) &&
-            Result.unwrap(result).url === successor.url
-          ) {
-            webviewCreatedRef.current = true;
-            if (pendingBoundsRef.current) {
-              const latestBounds = resolveBrowserWebviewBounds(hostRef, platformKind);
-              if (latestBounds) {
-                pendingBoundsRef.current = latestBounds;
-                await flushPendingBounds(
-                  successor.url,
-                  () => ownsRecovery() && isActiveBrowserPreviewRequest(successor),
-                );
-              }
-            }
-            return;
-          }
-
-          const latestBounds = resolveBrowserWebviewBounds(hostRef, platformKind);
-          if (latestBounds) {
-            pendingBoundsRef.current = null;
-            await createWebview(successor.url, latestBounds, successor);
-          }
-        };
-
-        const beforeCreateResult = waitForArticleSelection();
-        if (beforeCreateResult) await beforeCreateResult;
-        if (!isCurrent()) {
-          await finishHandoff();
-          return;
-        }
-        if (isBrowserWebviewOperationFailure(result)) {
-          pendingBoundsRef.current = null;
-          console.error("Failed to create embedded browser webview:", result.error);
-          showSurfaceFailure(result.error);
-          return;
-        }
-
-        if (Result.isFailure(result)) {
-          pendingBoundsRef.current = null;
-          showSurfaceFailure(Result.unwrapError(result));
-          return;
-        }
-
-        if (!createRun.isLatest() || useUiStore.getState().browserUrl !== requestedUrl) {
-          pendingBoundsRef.current = null;
-          return;
-        }
-
-        webviewCreatedRef.current = true;
-        const state = Result.unwrap(result);
-        const previousState = browserStateRef.current;
-        if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
-          setBrowserStateWithRef(browserStateRef, setBrowserState, state);
-        }
-
-        if (!isCurrent()) {
-          await finishHandoff();
-          return;
-        }
-        const focusResult = await focusBrowserWebview().catch(toBrowserWebviewOperationFailure);
-        const beforeFocusResult = waitForArticleSelection();
-        if (beforeFocusResult) await beforeFocusResult;
-        if (!isCurrent()) {
-          await finishHandoff();
-          return;
-        }
-        if (isBrowserWebviewOperationFailure(focusResult)) {
-          console.error("Failed to focus embedded browser after create:", focusResult.error);
-          showSurfaceFailure(focusResult.error);
-          return;
-        }
-        if (Result.isFailure(focusResult)) {
-          const error = Result.unwrapError(focusResult);
-          console.error("Failed to focus embedded browser after create:", error);
-          showSurfaceFailure(error);
-        }
-
-        await flushPendingBounds(requestedUrl, recovery ? isCurrent : undefined);
-      } finally {
-        if (recoveryRef.current === recovery) {
-          recoveryRef.current = null;
-        }
-      }
-    },
-    [browserStateRef, createLifecycle, flushPendingBounds, hostRef, platformKind, setBrowserState, showSurfaceFailure],
-  );
-
   const syncBrowserWebview = useCallback<SyncBrowserWebview>(
-    async (requestedUrl, mode, recoveryRequest) => {
-      if (recoveryRequest && !isActiveBrowserPreviewRequest(recoveryRequest)) {
-        return;
-      }
+    async (requestedUrl, mode, request) => {
+      const isActive = () => isActiveBrowserPreviewRequest(request);
+      if (!isActive()) return;
 
       const bounds = resolveBrowserWebviewBounds(hostRef, platformKind);
       if (!bounds) {
@@ -356,7 +171,7 @@ export function useBrowserWebviewSync({
           return;
         }
 
-        await syncBrowserBounds(bounds);
+        await syncBrowserBounds(bounds, isActive);
         return;
       }
 
@@ -365,9 +180,64 @@ export function useBrowserWebviewSync({
         return;
       }
 
-      await syncCreatedWebview(requestedUrl, bounds, recoveryRequest);
+      const createRun = createLifecycle.start();
+      const isCurrent = () => createRun.isLatest() && isActive();
+      const result = await createOrUpdateBrowserWebview(requestedUrl, bounds).catch(toBrowserWebviewOperationFailure);
+      createRun.finish();
+      if (!isCurrent()) return;
+
+      if (isBrowserWebviewOperationFailure(result)) {
+        pendingBoundsRef.current = null;
+        console.error("Failed to create embedded browser webview:", result.error);
+        showSurfaceFailure(result.error);
+        return;
+      }
+
+      if (Result.isFailure(result)) {
+        pendingBoundsRef.current = null;
+        showSurfaceFailure(Result.unwrapError(result));
+        return;
+      }
+
+      if (request.url !== requestedUrl) {
+        pendingBoundsRef.current = null;
+        return;
+      }
+
+      webviewCreatedRef.current = true;
+      const state = Result.unwrap(result);
+      const previousState = browserStateRef.current;
+      if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
+        setBrowserStateWithRef(browserStateRef, setBrowserState, state);
+      }
+
+      if (!isCurrent()) return;
+      const focusResult = await focusBrowserWebview().catch(toBrowserWebviewOperationFailure);
+      if (!isCurrent()) return;
+      if (isBrowserWebviewOperationFailure(focusResult)) {
+        console.error("Failed to focus embedded browser after create:", focusResult.error);
+        showSurfaceFailure(focusResult.error);
+        return;
+      }
+      if (Result.isFailure(focusResult)) {
+        const error = Result.unwrapError(focusResult);
+        console.error("Failed to focus embedded browser after create:", error);
+        showSurfaceFailure(error);
+      }
+
+      await flushPendingBounds(isCurrent);
     },
-    [captureLayoutDiagnostics, createLifecycle, hostRef, platformKind, syncBrowserBounds, syncCreatedWebview],
+    [
+      browserStateRef,
+      captureLayoutDiagnostics,
+      createLifecycle,
+      flushPendingBounds,
+      hostRef,
+      platformKind,
+      setBrowserState,
+      showSurfaceFailure,
+      syncBrowserBounds,
+    ],
   );
 
   return {

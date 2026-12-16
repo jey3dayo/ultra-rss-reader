@@ -109,10 +109,13 @@ export function useBrowserViewActions({
         return;
       }
 
+      const selectedArticleId = useUiStore.getState().selectedArticleId;
       const commandGeneration = browserWebviewCommandGenerationRef.current + 1;
       browserWebviewCommandGenerationRef.current = commandGeneration;
       const isCurrent = () =>
-        browserWebviewCommandGenerationRef.current === commandGeneration && isActiveBrowserPreviewRequest(request);
+        browserWebviewCommandGenerationRef.current === commandGeneration &&
+        isActiveBrowserPreviewRequest(request) &&
+        useUiStore.getState().selectedArticleId === selectedArticleId;
 
       const result = await command();
       if (!isCurrent()) {

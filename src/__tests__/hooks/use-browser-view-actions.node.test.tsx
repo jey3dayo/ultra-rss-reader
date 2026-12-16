@@ -447,6 +447,12 @@ describe("useBrowserViewActions", () => {
     {
       handler: "handleReload",
       command: reloadBrowserWebviewMock,
+      transition: "selection before opening the next preview",
+      missing: true,
+    },
+    {
+      handler: "handleReload",
+      command: reloadBrowserWebviewMock,
       transition: "same URL in another article",
       missing: true,
     },
@@ -498,6 +504,9 @@ describe("useBrowserViewActions", () => {
         case "close and reopen":
           store.closeBrowser();
           store.openBrowser(original);
+          break;
+        case "selection before opening the next preview":
+          store.selectArticle("article-b");
           break;
         case "same URL in another article":
           store.selectArticle("article-b");
@@ -647,6 +656,48 @@ describe("useBrowserViewActions", () => {
     });
 
     expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps controls usable for the displayed preview while article selection differs", async () => {
+    const original = "https://example.com/article";
+    const currentState = createBrowserState({ can_go_forward: true });
+    goBackBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    goForwardBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    reloadBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    const store = useUiStore.getState();
+    store.selectArticle("displayed");
+    store.openBrowser(original);
+    store.selectArticle("selected-but-not-opened");
+
+    const syncBrowserWebview = vi.fn(async () => {});
+    const { result } = renderHook(() =>
+      useBrowserViewActions({
+        browserUrl: original,
+        browserStateRef: useRef<BrowserWebviewState | null>(currentState),
+        setBrowserState: vi.fn(),
+        resetBrowserWebviewSyncState: vi.fn(),
+        clearSurfaceIssue: vi.fn(),
+        showToast: vi.fn(),
+        syncBrowserWebview,
+        initialBrowserState: createInitialBrowserState,
+        fallbackInFlightRef: useRef(false),
+      }),
+    );
+
+    await act(async () => {
+      await result.current.handleGoBack();
+      await result.current.handleGoForward();
+      await result.current.handleReload();
+      await result.current.handleOpenOriginal();
+      result.current.handleRetry();
+    });
+
+    expect(goBackBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(goForwardBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(reloadBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(openUrlInExternalBrowserMock).toHaveBeenCalledWith(original, expect.anything());
+    expect(syncBrowserWebview).toHaveBeenCalledWith(original, "create", expect.objectContaining({ url: original }));
+    expect(useUiStore.getState().browserArticleId).toBe("displayed");
   });
 
   it("does not retry the embedded webview without a browser URL", () => {
