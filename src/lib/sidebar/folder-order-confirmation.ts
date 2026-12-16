@@ -1,6 +1,8 @@
-import { safeParse } from "valibot";
 import { STORAGE_KEYS } from "@/constants/storage";
-import { FolderOrderConfirmationsSchema } from "@/schemas/folder-order-confirmations";
+import {
+  FolderOrderConfirmationsSchema,
+  serializeFolderOrderConfirmations,
+} from "@/schemas/folder-order-confirmations";
 import { parseJsonWithSchema } from "@/schemas/parse";
 
 function readConfirmations(storage: Storage): string[] {
@@ -25,9 +27,8 @@ export function rememberFolderOrderConfirmation(accountId: string): void {
   try {
     const storage = window.localStorage;
     const accountIds = [...new Set([accountId, ...readConfirmations(storage)])].slice(0, 128);
-    const confirmation = safeParse(FolderOrderConfirmationsSchema, { version: 1, accountIds });
-    if (confirmation.success)
-      storage.setItem(STORAGE_KEYS.folderOrderConfirmations, JSON.stringify(confirmation.output));
+    const confirmation = serializeFolderOrderConfirmations(accountIds);
+    if (confirmation !== null) storage.setItem(STORAGE_KEYS.folderOrderConfirmations, confirmation);
   } catch {
     return;
   }

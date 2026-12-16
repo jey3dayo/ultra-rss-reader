@@ -8,6 +8,10 @@ import {
   STORAGE_CLEANUP_POLICY_CONNECTIONS,
   STORAGE_KEYS,
 } from "@/constants/storage";
+import {
+  FolderOrderConfirmationsSchema,
+  serializeFolderOrderConfirmations,
+} from "@/schemas/folder-order-confirmations";
 import { parseJsonWithSchemaOrNull } from "@/schemas/parse";
 import {
   CommandHistoryStorageSchema,
@@ -176,6 +180,15 @@ describe("storage schemas", () => {
     );
     expect(parseJsonWithSchemaOrNull('["folder-1"]', StoredSidebarExpandedFoldersSchema) ?? {}).toEqual({});
     expect(parseJsonWithSchemaOrNull("not-json", StoredSidebarExpandedFoldersSchema) ?? {}).toEqual({});
+  });
+
+  it("only retains valid account confirmations written in the supported storage version", () => {
+    const saved = serializeFolderOrderConfirmations(["account-1"]);
+    expect(parseJsonWithSchemaOrNull(saved ?? "", FolderOrderConfirmationsSchema)?.accountIds).toEqual(["account-1"]);
+    expect(
+      parseJsonWithSchemaOrNull('{"version":2,"accountIds":["account-1"]}', FolderOrderConfirmationsSchema),
+    ).toBeNull();
+    expect(serializeFolderOrderConfirmations(["account-1", ""])).toBeNull();
   });
 
   it("validates storage cleanup policy connections for settings reset and private export", () => {
