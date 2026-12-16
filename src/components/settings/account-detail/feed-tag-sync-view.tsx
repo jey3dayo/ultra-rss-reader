@@ -54,6 +54,7 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
+  inboxFailed?: boolean;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };
@@ -65,7 +66,7 @@ type AgentInboxProps = Pick<Props, "pending" | "change"> & {
 function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
   const { t } = useTranslation("settings");
   const { enabled, inbox_folder, inbox_held } = status;
-  if (!enabled && !inbox_folder) return null;
+  if (!status.configured) return null;
 
   return (
     <div className="space-y-2">
@@ -73,8 +74,10 @@ function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
       <LabeledSwitchRow
         label={t("tag_sync.inbox_enable")}
         checked={Boolean(inbox_folder)}
-        disabled={pending}
-        onChange={(on) => change({ action: on ? "enable_inbox" : "disable_inbox" })}
+        disabled={pending || (!enabled && !inbox_folder)}
+        onChange={(on) => {
+          if (!on || enabled) change({ action: on ? "enable_inbox" : "disable_inbox" });
+        }}
       />
       {enabled && inbox_held && (
         <p role="status" className="text-sm text-foreground-soft">
@@ -90,7 +93,7 @@ function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
   );
 }
 
-export function FeedTagSyncView({ status, failed, pending, change, retry }: Props) {
+export function FeedTagSyncView({ status, failed, inboxFailed, pending, change, retry }: Props) {
   const { t } = useTranslation("settings");
   return (
     <SettingsSection
@@ -99,6 +102,7 @@ export function FeedTagSyncView({ status, failed, pending, change, retry }: Prop
       surface="flat"
       className="mb-6 sm:mb-7"
     >
+      {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
       {failed && <SettingsErrorCard message={t("tag_sync.failed")} />}
       {status && !status.configured && (
         <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>

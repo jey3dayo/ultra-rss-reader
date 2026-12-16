@@ -98,6 +98,20 @@ fn subscription_id(group: &str, remote: &str) -> String {
     )))
 }
 
+fn subscription_index<'a>(
+    keys: &'a BTreeMap<String, String>,
+    group: &str,
+) -> BTreeMap<String, Option<(&'a String, &'a String)>> {
+    let mut by_key: BTreeMap<String, Option<(&String, &String)>> = BTreeMap::new();
+    for (local, opaque) in keys {
+        by_key
+            .entry(subscription_id(group, opaque))
+            .and_modify(|id| *id = None)
+            .or_insert(Some((local, opaque)));
+    }
+    by_key
+}
+
 fn label(text: String) -> String {
     if text.contains("://") {
         return String::new();
@@ -114,6 +128,7 @@ pub(crate) fn catalog(
     receiver: &str,
 ) -> DomainResult<Catalog> {
     let keys = feed_keys(conn, &channel.account)?;
+    let index = subscription_index(&keys, &channel.group);
     let view = shared_projection(conn, &channel.account)?;
     let mut feed_tags = BTreeMap::<&str, Vec<String>>::new();
     for ((tag, remote), assigned) in &view.links {
@@ -132,8 +147,12 @@ pub(crate) fn catalog(
     while let Some(row) = rows.next()? {
         let local: String = row.get(0)?;
         if let Some(id) = keys.get(&local) {
+            let key = subscription_id(&channel.group, id);
+            if !matches!(index.get(&key), Some(Some(_))) {
+                continue;
+            }
             subscriptions.push(Subscription {
-                id: subscription_id(&channel.group, id),
+                id: key,
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
                 tag_ids: feed_tags.remove(id.as_str()).unwrap_or_default(),
@@ -176,7 +195,7 @@ pub(crate) fn process(
     receiver_id: &str,
     request_id: &str,
     bytes: &[u8],
-) -> DomainResult<Processed> {
+) -> DomainResult<Option<Processed>> {
     channel.check(tx)?;
     if channel.folder.is_none() || receiver(tx, &channel.account)?.as_deref() != Some(receiver_id) {
         return Err(invalid());
@@ -189,21 +208,25 @@ pub(crate) fn process(
             params![channel.account, request_id],
             |row| {
                 Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<String>>(2)?,
                 ))
             },
         )
         .optional()?;
     if let Some((destination, recorded, receipt)) = previous {
-        if destination != receiver_id || recorded != digest {
-            return Err(invalid());
-        }
-        return Ok(Processed {
+        let receipt = if destination.as_deref() != Some(receiver_id) {
+            encode(&Receipt::new(request_id, receiver_id, Decision::Invalid))?
+        } else if recorded.as_deref() != Some(digest.as_str()) {
+            return Ok(None);
+        } else {
+            receipt.ok_or_else(invalid)?
+        };
+        return Ok(Some(Processed {
             receipt,
             changed: false,
-        });
+        }));
     }
 
     let mut receipt = Receipt::new(request_id, receiver_id, Decision::Invalid);
@@ -220,7 +243,7 @@ pub(crate) fn process(
          VALUES(?1,?2,?3,?4,?5)",
         params![channel.account, receiver_id, request_id, digest, receipt],
     )?;
-    Ok(Processed { receipt, changed })
+    Ok(Some(Processed { receipt, changed }))
 }
 
 fn unavailable_tag_targets(
@@ -292,13 +315,7 @@ fn apply_request(
     }
 
     let feeds = feed_keys(tx, account)?;
-    let mut by_key: BTreeMap<String, Option<(&String, &String)>> = BTreeMap::new();
-    for (local, opaque) in &feeds {
-        by_key
-            .entry(subscription_id(&channel.group, opaque))
-            .and_modify(|id| *id = None)
-            .or_insert(Some((local, opaque)));
-    }
+    let by_key = subscription_index(&feeds, &channel.group);
     let mut added_links = Vec::new();
     for item in request.assignments {
         let local = by_key.get(item.subscription_id.as_str()).copied().flatten();

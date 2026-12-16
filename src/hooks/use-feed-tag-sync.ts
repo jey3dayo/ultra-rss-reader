@@ -8,6 +8,7 @@ import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
+const inboxNoticeKey = (accountId: string) => [...root, "inboxNotice", accountId] as const;
 const noticeKey = (accountId: string) => [...root, "notice", accountId] as const;
 
 async function refreshTags(client: QueryClient, accountId: string) {
@@ -24,7 +25,8 @@ async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
-    outcomes.map(async ({ account_id: id, failed, rejected, changed }) => {
+    outcomes.map(async ({ account_id: id, failed, inbox_failed, rejected, changed }) => {
+      client.setQueryData(inboxNoticeKey(id), Boolean(inbox_failed));
       client.setQueryData(noticeKey(id), failed || rejected > 0);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
@@ -98,6 +100,7 @@ export function useFeedTagSync(accountId: string) {
     queryKey: statusKey(accountId),
     queryFn: () => getFeedTagSync(accountId).then(Result.unwrap()),
   });
+  const inboxNotice = useQuery<boolean>({ queryKey: inboxNoticeKey(accountId), queryFn: skipToken });
   const notice = useQuery<boolean>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
@@ -112,6 +115,7 @@ export function useFeedTagSync(accountId: string) {
   return {
     status: status.data,
     pending: status.isPending || configure.isPending,
+    inboxFailed: Boolean(status.data?.enabled && status.data.inbox_folder && inboxNotice.data),
     failed: status.isError || configure.isError || Boolean(status.data?.enabled && (notice.data || unavailable.data)),
     change: configure.mutate,
     retry: () => syncFeedTags(client),

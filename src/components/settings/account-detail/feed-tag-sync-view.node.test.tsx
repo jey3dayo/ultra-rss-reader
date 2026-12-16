@@ -88,6 +88,10 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
   fireEvent.click(view.getByRole("switch"));
   expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
   expect(view.queryByText(inbox_folder)).toBeNull();
+  change.mockClear();
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false }} />);
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -110,6 +114,9 @@ it.each([
       <FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
     );
     expect(view.getByRole("status").textContent).toContain(notice);
+    view.rerender(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} inboxFailed />);
+    expect(view.getByText(i18n.t("settings:tag_sync.inbox_failed"))).toBeDefined();
+    expect(view.queryByText(i18n.t("settings:tag_sync.failed"))).toBeNull();
   } finally {
     view.unmount();
     await act(async () => {

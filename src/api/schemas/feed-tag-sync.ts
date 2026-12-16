@@ -46,5 +46,11 @@ export const FeedTagSyncStatusSchema = s.strictObject({
 export type FeedTagSyncStatus = v.InferOutput<typeof FeedTagSyncStatusSchema>;
 
 export const FeedTagSyncOutcomesSchema = v.array(
-  s.strictObject({ account_id: accountId, failed: v.boolean(), rejected: count, changed: v.boolean() }),
+  s.strictObject({
+    account_id: accountId,
+    failed: v.boolean(),
+    inbox_failed: v.optional(v.boolean()),
+    rejected: count,
+    changed: v.boolean(),
+  }),
 );

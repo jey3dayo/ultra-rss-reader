@@ -198,6 +198,7 @@
     "copy_link": "Copy link"
   },
   "tag_sync": {
+    "inbox_failed": "Could not process agent tag requests. Check read and write access to the intake folder and sync again.",
     "inbox_held": "This device has unshared tag changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
     "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake.",
     "inbox_enable": "Accept tag requests from agents",

@@ -38,7 +38,8 @@ fn receive(db: &Mutex<DbManager>, channel: &Channel, changed: &mut bool) -> Resu
             Ok::<_, AppError>(result)
         })();
         match processed {
-            Ok(processed) => {
+            Ok(None) => continue,
+            Ok(Some(processed)) => {
                 *changed |= processed.changed;
                 failed_items |= folders.receipt(&item.id, &processed.receipt).is_err();
             }
@@ -51,4 +52,131 @@ fn receive(db: &Mutex<DbManager>, channel: &Channel, changed: &mut bool) -> Resu
     };
     folders.catalog(&serde_json::to_vec(&catalog).map_err(|_| failed())?)?;
     Ok(failed_items)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+    use std::{fs, path::PathBuf};
+    use uuid::Uuid;
+
+    use super::super::{configure, run_one, status, Setting};
+    use super::*;
+    use crate::infra::db::test_fixtures::AccountFixture;
+
+    fn fixture(root: &Path) -> Mutex<DbManager> {
+        let manager = DbManager::new_in_memory().unwrap();
+        AccountFixture::local("a").insert(manager.writer());
+        manager.writer().execute(
+            "UPDATE accounts SET kind='FreshRss',server_url='https://example.test',username='fixture'",
+            [],
+        ).unwrap();
+        let db = Mutex::new(manager);
+        configure(
+            &db,
+            "a",
+            Setting::Choose,
+            Some(root.to_str().unwrap().into()),
+        )
+        .unwrap();
+        db
+    }
+
+    fn enable(db: &Mutex<DbManager>, root: &Path) -> PathBuf {
+        configure(db, "a", Setting::EnableInbox, None).unwrap();
+        let outcome = run_one(db, "a").unwrap();
+        assert!(!outcome.failed && !outcome.inbox_failed);
+        root.join(status(db, "a").unwrap().inbox_folder.unwrap())
+    }
+
+    fn submit(folder: &Path, id: &str, name: &str) {
+        let request = json!({
+            "version": 1,
+            "receiver_id": folder.file_name().unwrap().to_str().unwrap(),
+            "request_id": id,
+            "mode": "apply",
+            "tags": [{"id": Uuid::new_v4().to_string(), "name": name}],
+            "assignments": [],
+        });
+        fs::write(
+            folder.join("inbox").join(format!("{id}.json")),
+            request.to_string(),
+        )
+        .unwrap();
+    }
+
+    fn result(folder: &Path, id: &str) -> Value {
+        let bytes = fs::read(folder.join("results").join(format!("{id}.json"))).unwrap();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    #[test]
+    fn run_one_publishes_additions_but_never_replays_an_id_at_a_new_receiver() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        let folder = enable(&db, temp.path());
+        let id = Uuid::new_v4().to_string();
+        submit(&folder, &id, "Comic");
+        let outcome = run_one(&db, "a").unwrap();
+        assert!(outcome.changed && !outcome.failed && !outcome.inbox_failed);
+        assert_eq!(result(&folder, &id)["status"], "applied");
+        let group = folder.parent().unwrap().parent().unwrap();
+        let device = fs::read_dir(group.join("ops"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert!(device.join("00000001.json").is_file());
+
+        fs::remove_file(folder.join("results").join(format!("{id}.json"))).unwrap();
+        submit(&folder, &id, "Replacement");
+        let skipped = run_one(&db, "a").unwrap();
+        assert!(!skipped.changed && !skipped.failed && !skipped.inbox_failed);
+        assert!(!folder.join("results").join(format!("{id}.json")).exists());
+
+        configure(&db, "a", Setting::DisableInbox, None).unwrap();
+        let next = enable(&db, temp.path());
+        assert_ne!(folder, next);
+        submit(&next, &id, "Reused");
+        let refused = run_one(&db, "a").unwrap();
+        assert!(!refused.changed && !refused.failed && !refused.inbox_failed);
+        let receipt = result(&next, &id);
+        assert_eq!(receipt["status"], "invalid");
+        assert_eq!(
+            receipt["receiver_id"],
+            next.file_name().unwrap().to_str().unwrap()
+        );
+    }
+
+    #[test]
+    fn run_one_skips_a_full_batch_of_existing_receipts_and_isolates_inbox_errors() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        let folder = enable(&db, temp.path());
+        for _ in 0..1024 {
+            let name = format!("{}.json", Uuid::new_v4());
+            fs::write(folder.join("inbox").join(&name), b"{}").unwrap();
+            fs::write(folder.join("results").join(&name), b"{}").unwrap();
+        }
+        let id = Uuid::new_v4().to_string();
+        submit(&folder, &id, "Comic");
+        let outcome = run_one(&db, "a").unwrap();
+        assert!(outcome.changed && !outcome.failed && !outcome.inbox_failed);
+        assert_eq!(result(&folder, &id)["status"], "applied");
+        let count: i64 = db
+            .lock()
+            .unwrap()
+            .reader()
+            .query_row("SELECT count(*) FROM feed_tag_inbox_requests", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(count, 1);
+
+        fs::rename(folder.join("results"), folder.join("previous")).unwrap();
+        fs::write(folder.join("results"), b"not a directory").unwrap();
+        let failed = run_one(&db, "a").unwrap();
+        assert!(!failed.failed && failed.inbox_failed);
+    }
 }

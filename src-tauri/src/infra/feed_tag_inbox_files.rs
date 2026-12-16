@@ -53,19 +53,25 @@ impl Inbox {
 
     pub(crate) fn pending(&self) -> DomainResult<Vec<Pending>> {
         directory(&self.inbox, false)?;
+        directory(&self.results, false)?;
         let mut pending = Vec::new();
-        for (index, entry) in fs::read_dir(&self.inbox).map_err(|_| failed())?.enumerate() {
-            if index >= MAX_ENTRIES {
-                return Err(failed());
-            }
+        for entry in fs::read_dir(&self.inbox).map_err(|_| failed())? {
             let path = entry.map_err(|_| failed())?.path();
             let Some(id) = request_name(&path) else {
                 continue;
             };
+            match fs::symlink_metadata(self.results.join(format!("{id}.json"))) {
+                Ok(meta) if meta.is_file() => continue,
+                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                _ => return Err(failed()),
+            }
             pending.push(Pending {
                 id: id.to_owned(),
                 path,
             });
+            if pending.len() == MAX_ENTRIES {
+                break;
+            }
         }
         pending.sort_unstable_by(|left, right| left.id.cmp(&right.id));
         Ok(pending)
@@ -204,6 +210,24 @@ mod tests {
         inbox.receipt(&request, "{}").unwrap();
         inbox.receipt(&request, "{}").unwrap();
         assert!(inbox.receipt(&request, "[]").is_err());
+        assert!(inbox.pending().unwrap().is_empty());
+    }
+
+    #[test]
+    fn unfinished_requests_are_processed_in_batches_without_failing_the_scan() {
+        let temp = tempfile::tempdir().unwrap();
+        let inbox = Inbox::open(temp.path(), &"a".repeat(64), &Uuid::new_v4().to_string()).unwrap();
+        for _ in 0..=MAX_ENTRIES {
+            fs::write(inbox.inbox.join(format!("{}.json", Uuid::new_v4())), b"{}").unwrap();
+        }
+        let first = inbox.pending().unwrap();
+        assert_eq!(first.len(), MAX_ENTRIES);
+        for item in &first {
+            fs::write(inbox.results.join(format!("{}.json", item.id)), b"{}").unwrap();
+        }
+        let next = inbox.pending().unwrap();
+        assert_eq!(next.len(), 1);
+        assert!(!first.iter().any(|item| item.id == next[0].id));
     }
 
     #[cfg(unix)]

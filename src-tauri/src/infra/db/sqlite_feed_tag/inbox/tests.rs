@@ -63,7 +63,7 @@ fn receive(
     let tx = conn.unchecked_transaction()?;
     let processed = process(&tx, channel, receiver, id, &bytes)?;
     tx.commit()?;
-    Ok(processed)
+    processed.ok_or_else(invalid)
 }
 
 #[test]
@@ -125,7 +125,17 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     assert_eq!(tags[0].feed_ids, ["local"]);
 
     payload["tags"][0]["name"] = json!("Other");
-    assert!(receive(&conn, &channel, &receiver_id, &payload).is_err());
+    let tx = conn.unchecked_transaction().unwrap();
+    assert!(process(
+        &tx,
+        &channel,
+        &receiver_id,
+        payload["request_id"].as_str().unwrap(),
+        &serde_json::to_vec(&payload).unwrap()
+    )
+    .unwrap()
+    .is_none());
+    tx.commit().unwrap();
     let conflict = request(&channel, &receiver_id, "apply", OTHER);
     let blocked = receive(&conn, &channel, &receiver_id, &conflict).unwrap();
     let receipt: Value = serde_json::from_str(&blocked.receipt).unwrap();
@@ -146,10 +156,21 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     tx.commit().unwrap();
 
     assert_ne!(new_receiver, receiver_id);
-    assert!(receive(&conn, &channel, &new_receiver, &original).is_err());
+    let retained: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM feed_tag_inbox_requests WHERE account_id='a' AND receiver_id IS NULL AND request_digest IS NULL AND receipt IS NULL",
+        [], |row| row.get(0)
+    ).unwrap();
+    assert_eq!(retained, 2);
     payload["tags"][0]["name"] = json!("Comic");
     payload["receiver_id"] = json!(&new_receiver);
-    assert!(receive(&conn, &channel, &new_receiver, &payload).is_err());
+    for replay in [original, payload] {
+        let outcome = receive(&conn, &channel, &new_receiver, &replay).unwrap();
+        let result: Value = serde_json::from_str(&outcome.receipt).unwrap();
+        assert!(!outcome.changed);
+        assert_eq!(result["status"], "invalid");
+        assert_eq!(result["receiver_id"], new_receiver);
+        assert!(!outcome.receipt.contains(&receiver_id));
+    }
     assert_eq!(daily::outbox(&conn, &channel).unwrap().len(), 1);
 }
 
@@ -357,4 +378,19 @@ fn shared_tag_with_unresolved_local_name_conflict_returns_durable_unavailable() 
     assert_persistently_unavailable(&conn, &channel, &receiver_id, &attach);
     assert_eq!(repo.list().unwrap(), [existing]);
     assert_eq!(daily::outbox(&conn, &channel).unwrap(), outbox_before);
+}
+
+#[test]
+fn ambiguous_subscriptions_are_not_valid_catalog_or_assignment_targets() {
+    let keys = BTreeMap::from([
+        ("one".to_owned(), "duplicate".to_owned()),
+        ("two".to_owned(), "duplicate".to_owned()),
+        ("three".to_owned(), "unique".to_owned()),
+    ]);
+    let index = subscription_index(&keys, "group");
+    assert!(index[&subscription_id("group", "duplicate")].is_none());
+    assert_eq!(
+        index[&subscription_id("group", "unique")].unwrap().0,
+        "three"
+    );
 }

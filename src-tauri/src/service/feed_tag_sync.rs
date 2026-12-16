@@ -36,6 +36,7 @@ pub struct Status {
 pub struct Outcome {
     account_id: String,
     failed: bool,
+    inbox_failed: bool,
     rejected: usize,
     changed: bool,
 }
@@ -138,7 +139,7 @@ pub(crate) fn reconcile_subscriptions(
     Ok(())
 }
 
-fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<(usize, bool, bool), AppError> {
+fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<Outcome, AppError> {
     let (ch, pending) = {
         let guard = lock_db(db)?;
         let conn = guard.reader();
@@ -158,11 +159,13 @@ fn run_one(db: &Mutex<DbManager>, account: &str) -> Result<(usize, bool, bool), 
     };
     let (inbox_changed, inbox_failed) = inbox::run(db, &ch);
     let export_failed = inbox_changed && publish_inbox_changes(db, &ch, root).is_err();
-    Ok((
-        scan.rejected,
-        report.changed || inbox_changed,
-        inbox_failed || export_failed,
-    ))
+    Ok(Outcome {
+        account_id: account.to_owned(),
+        failed: false,
+        inbox_failed: inbox_failed || export_failed,
+        rejected: scan.rejected,
+        changed: report.changed || inbox_changed,
+    })
 }
 
 fn publish_inbox_changes(
@@ -188,14 +191,13 @@ pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {
     Ok(accounts
         .into_iter()
         .map(|account_id| {
-            let result = run_one(db, &account_id);
-            let (rejected, changed, failed) = result.unwrap_or((0, false, true));
-            Outcome {
+            run_one(db, &account_id).unwrap_or(Outcome {
                 account_id,
-                failed,
-                rejected,
-                changed,
-            }
+                failed: true,
+                inbox_failed: false,
+                rejected: 0,
+                changed: false,
+            })
         })
         .collect())
 }
