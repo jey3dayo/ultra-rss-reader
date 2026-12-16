@@ -45,6 +45,7 @@ import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import {
   getActiveSetupAccountId,
+  getFirstRunOpmlAccountId,
   getHasSelectedVisibleAccount,
   getIsSetupLocked,
   getPendingSaveLockReason,
@@ -224,6 +225,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
   const setSettingsAccountsView = useUiStore((s) => s.setSettingsAccountsView);
   const settingsLoading = useUiStore((s) => s.settingsLoading);
   const accountSetupSession = useUiStore((s) => s.accountSetupSession);
+  const firstRunOpmlAccountId = useUiStore(getFirstRunOpmlAccountId);
   const pendingPreferenceSaves = usePreferencesStore((s) => s.pendingPreferenceSaves);
   const hasFailedPreferenceSaves = usePreferencesStore((s) => s.failedPreferenceSaveKeys.length > 0);
   const retryFailedPreferenceSaves = usePreferencesStore((s) => s.retryFailedPreferenceSaves);
@@ -237,7 +239,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     accountsSnapshotCandidate !== null,
   );
   const visibleAccounts = getVisibleAccounts(accounts, accountsSnapshot, deletedAccountIds);
-  const activeSetupAccountId = getActiveSetupAccountId(accountSetupSession);
+  const activeSetupAccountId = getActiveSetupAccountId(accountSetupSession) ?? firstRunOpmlAccountId;
   const setupVisibleAccount = getSetupVisibleAccount(activeSetupAccountId, visibleAccounts);
   const hasSelectedVisibleAccount = getHasSelectedVisibleAccount(settingsAccountId, visibleAccounts);
   const resolvedSettingsAccountId = getResolvedSettingsAccountId({
@@ -246,6 +248,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     visibleAccounts,
     activeSetupAccountId,
     setupVisibleAccount,
+    firstRunOpmlAccountId,
     hasSelectedVisibleAccount,
     settingsAccountId,
     savedAccountId,

@@ -25,7 +25,7 @@ export type UiStoreReaderSelection = ReaderQuerySelection;
 
 export type ArticleEngagement = "preview" | "reading";
 
-export type SettingsFirstRunDestination = "url" | "opml";
+type SettingsFirstRunDestination = "url" | "opml";
 
 export type SettingsFirstRunIntent =
   | { phase: "create"; destination: SettingsFirstRunDestination }
