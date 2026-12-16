@@ -59,17 +59,12 @@ pub async fn restart_app(app: AppHandle) -> Result<(), AppError> {
     };
     if let Some(pending_update) = pending_update {
         if let Some(bytes) = pending_update.downloaded_bytes.as_ref() {
-            let mut installer_started = false;
-            let install_result =
-                install_verified_update(&state, &pending_update, bytes, &mut installer_started);
-            if let Err(error) = install_result {
-                if !installer_started || pending_update.consent_schema.is_none() {
-                    pending
-                        .0
-                        .lock()
-                        .await
-                        .restore_if_unchanged(take_generation, pending_update);
-                }
+            if let Err(error) = install_verified_update(&state, &pending_update, bytes) {
+                pending
+                    .0
+                    .lock()
+                    .await
+                    .restore_if_unchanged(take_generation, pending_update);
                 return Err(error);
             }
         }
@@ -91,12 +86,11 @@ pub async fn check_for_update(app: AppHandle) -> Result<Option<UpdateInfo>, AppE
     let pending = app.state::<PendingUpdate>();
     let (generation, previous) = {
         let mut slot = pending.0.lock().await;
-        if state::is_update_download_in_flight()
-            || slot
-                .current()
-                .is_some_and(|handle| handle.downloaded_bytes.is_some())
-        {
+        if state::is_update_download_in_flight() {
             return Err(super::database_maintenance_busy_error());
+        }
+        if let Some(handle) = slot.current().filter(|h| h.downloaded_bytes.is_some()) {
+            return Ok(Some(make_update_info(handle, false)));
         }
         slot.take()
     };
@@ -118,8 +112,7 @@ pub async fn check_for_update(app: AppHandle) -> Result<Option<UpdateInfo>, AppE
     let policy = db_policy::fetch_verified_policy(&update).await?;
     let current_schema = db_policy::current_schema(&app.state::<AppState>())?;
     let requires_confirmation = policy.requires_confirmation(current_schema)?;
-    let candidate_id = generation.to_string();
-    let mut handle = make_pending_update_handle(update, candidate_id.clone(), policy);
+    let mut handle = make_pending_update_handle(update, generation.to_string(), policy);
     if let Some(previous) = previous.filter(|previous| {
         previous.version == handle.version
             && previous.update.signature == handle.update.signature
@@ -129,11 +122,7 @@ pub async fn check_for_update(app: AppHandle) -> Result<Option<UpdateInfo>, AppE
     }) {
         handle.consent_schema = previous.consent_schema;
     }
-    let info = make_update_info(
-        &handle.update,
-        candidate_id,
-        requires_confirmation && handle.consent_schema.is_none(),
-    );
+    let info = make_update_info(&handle, requires_confirmation);
     if !pending
         .0
         .lock()
@@ -289,9 +278,8 @@ async fn finish_update_download(
             resolve_post_download_install(SyncInstallGuard::acquire(state.syncing.as_ref()))
         {
             drop(slot);
-            let mut installer_started = false;
-            return install_verified_update(&state, &handle, &bytes, &mut installer_started);
-        }
+            return install_verified_update(&state, &handle, &bytes);
+        };
     }
 
     handle.downloaded_bytes = Some(bytes);
@@ -313,13 +301,11 @@ fn install_verified_update(
     state: &AppState,
     handle: &PendingUpdateHandle,
     bytes: &db_policy::VerifiedPackage,
-    installer_started: &mut bool,
 ) -> Result<(), AppError> {
     validate_pending_handle(handle)?;
     handle
         .db_policy
         .authorize_install(db_policy::current_schema(state)?, handle.consent_schema)?;
-    *installer_started = true;
     handle
         .update
         .install(bytes)

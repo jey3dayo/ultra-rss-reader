@@ -35,6 +35,7 @@ type UpdateInfo = {
   source: string;
   candidate_id: string;
   requires_confirmation: boolean;
+  prepared: boolean;
 } | null;
 
 const sharedOperationBusyMessage = "Database maintenance is unavailable while syncing. Try again after sync completes.";
@@ -54,6 +55,7 @@ function updateInfo(version: string): NonNullable<UpdateInfo> {
     source: "github-latest-json",
     candidate_id: "3",
     requires_confirmation: false,
+    prepared: false,
   };
 }
 
@@ -184,6 +186,7 @@ describe("use-updater background download flow", () => {
 
         expect(mockDownloadUpdate).not.toHaveBeenCalled();
         const action = useUiStore.getState().toastMessage?.actions?.[0];
+        expect(useUiStore.getState().toastMessage?.persistent).toBe(true);
         expect(action?.label).toBe("更新前の注意を確認");
         action?.onClick();
         await vi.advanceTimersByTimeAsync(0);
@@ -1244,6 +1247,25 @@ describe("use-updater background download flow", () => {
       });
 
       deferredDownload.resolve(Result.succeed(true));
+    });
+
+    it("restores the restart action after Later without downloading the prepared package again", async () => {
+      const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
+      useUiStore.setState(useUiStore.getInitialState());
+      updaterModule.showRestartToast("1.2.3");
+      useUiStore.getState().toastMessage?.actions?.[1]?.onClick();
+      expect(useUiStore.getState().toastMessage).toBeNull();
+      mockCheckForUpdate.mockResolvedValueOnce(Result.succeed({ ...updateInfo("1.2.3"), prepared: true }));
+      mockRestartApp.mockResolvedValueOnce(Result.succeed(null));
+
+      await updaterModule.runManualUpdateCheck();
+
+      expect(mockDownloadUpdate).not.toHaveBeenCalled();
+      const restart = useUiStore.getState().toastMessage?.actions?.[0];
+      expect(restart?.label).toBe("今すぐ再起動");
+      restart?.onClick();
+      expect(mockRestartApp).toHaveBeenCalledTimes(1);
+      await flushMicrotasksAndRealTimer();
     });
 
     it("recovers the ready-to-restart session when the ready event is not delivered", async () => {

@@ -258,11 +258,13 @@ export async function performUpdateCheck(): Promise<UpdateInfo | null> {
 
 function handleAvailableUpdate(info: UpdateInfo, silent: boolean): void {
   if (!info.requires_confirmation) {
-    void startDownload(info, { silent });
+    if (info.prepared) showRestartToast(info.version, !silent);
+    else void startDownload(info, { silent });
     return;
   }
   useUiStore.getState().showToast({
     message: i18n.t("updater.database_update_available", { version: info.version }),
+    persistent: true,
     variant: "update",
     actions: [
       {
@@ -285,8 +287,6 @@ export async function runManualUpdateCheck(): Promise<void> {
   }
 
   useManualUpdateCheckStore.setState({ checking: true });
-  // A new check replaces a failed pending request; its pending update handle on
-  // the native side is reset by the check anyway.
   try {
     cancelPendingUpdate();
 

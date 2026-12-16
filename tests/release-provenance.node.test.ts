@@ -19,6 +19,8 @@ const SCRATCH_ROOT = resolve("tmp/provenance-fixture-1009");
 const RELEASE_PROVENANCE_DIR = "src-tauri/target/release-provenance";
 const CLI_MODULES = [
   "scripts/release/artifacts.ts",
+  "scripts/release/db-update-policy.ts",
+  "scripts/release/minisign-verification.ts",
   "scripts/release/lib/artifact-contract.ts",
   "scripts/release/lib/artifact-inventory.ts",
   "scripts/release/lib/release-provenance.ts",

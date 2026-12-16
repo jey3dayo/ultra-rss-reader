@@ -415,7 +415,6 @@ describe("setupTauriMocks fixture isolation", () => {
     const unhandledCommands = createCommandIndex(INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS);
 
     expect(orderedCommandDifference(unhandledCommands, schemaCommands)).toEqual([
-      "download_update",
       "export_settings_profile",
       "restart_app",
       "vacuum_database",

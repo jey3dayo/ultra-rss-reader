@@ -35,7 +35,7 @@ export const dbUpdatePolicyAssetNames = (): string[] =>
     return [name, `${name}.sig`];
   });
 
-export const dbUpdateInstallerNames = (version: string, platform: DbUpdatePlatform): string[] =>
+const dbUpdateInstallerNames = (version: string, platform: DbUpdatePlatform): string[] =>
   platform === "darwin-aarch64"
     ? [`Ultra.RSS.Reader_${version}_aarch64.app.tar.gz`]
     : [`Ultra.RSS.Reader_${version}_x64_en-US.msi`, `Ultra.RSS.Reader_${version}_x64-setup.exe`];

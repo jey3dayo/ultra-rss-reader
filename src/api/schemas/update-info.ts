@@ -18,6 +18,7 @@ export const UpdateInfoDtoSchema = s.strictObject({
   source: v.pipe(v.string(), v.trim(), v.minLength(1)),
   candidate_id: candidateId,
   requires_confirmation: v.boolean(),
+  prepared: v.boolean(),
 });
 
 const releaseVersion = v.pipe(StableVersionSchema, v.maxLength(128));

@@ -240,6 +240,7 @@ export {
   TagDtoSchema,
 } from "./tag";
 export {
+  downloadUpdateArgs,
   getReleaseHistoryArgs,
   getReleaseNotesArgs,
   ReleaseHistoryDtoSchema,

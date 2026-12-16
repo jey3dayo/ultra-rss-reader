@@ -1183,6 +1183,7 @@ describe("DTO schemas", () => {
         source: " github-latest-json ",
         candidate_id: "3",
         requires_confirmation: false,
+        prepared: false,
       }),
     ).toEqual({
       version: "1.0.0+build.7",
@@ -1192,6 +1193,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     });
   });
   it("keeps UpdateInfoDto body null or empty for updater UI compatibility", () => {
@@ -1204,6 +1206,7 @@ describe("DTO schemas", () => {
         source: "github-latest-json",
         candidate_id: "3",
         requires_confirmation: false,
+        prepared: false,
       }),
     ).toEqual({
       version: "1.0.0",
@@ -1213,6 +1216,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     });
     expect(
       parse(UpdateInfoDtoSchema, {
@@ -1223,6 +1227,7 @@ describe("DTO schemas", () => {
         source: "github-latest-json",
         candidate_id: "3",
         requires_confirmation: false,
+        prepared: false,
       }),
     ).toEqual({
       version: "1.0.0",
@@ -1232,6 +1237,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     });
   });
   it("rejects UpdateInfoDto with blank version", () => {
@@ -1242,6 +1248,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     };
     expect(() => parse(UpdateInfoDtoSchema, { ...stableUpdate, version: "" })).toThrow();
     expect(() => parse(UpdateInfoDtoSchema, { ...stableUpdate, version: "   " })).toThrow();
@@ -1254,6 +1261,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     };
     for (const version of ["v1.2.3", "1.2", "1.2.3.4", "01.2.3", "1.02.3", "1.2.03", "1.2.3+", "1.2.3-"]) {
       expect(() => parse(UpdateInfoDtoSchema, { ...stableUpdate, version })).toThrow();
@@ -1267,6 +1275,7 @@ describe("DTO schemas", () => {
       prerelease: false,
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     };
     expect(() => parse(UpdateInfoDtoSchema, { ...stableUpdate, source: "" })).toThrow();
     expect(() => parse(UpdateInfoDtoSchema, { ...stableUpdate, source: "   " })).toThrow();
@@ -1278,6 +1287,7 @@ describe("DTO schemas", () => {
       source: "github-latest-json",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     };
     expect(() =>
       parse(UpdateInfoDtoSchema, {

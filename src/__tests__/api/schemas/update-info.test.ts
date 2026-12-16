@@ -16,6 +16,7 @@ describe("updater event payload schemas", () => {
       source: "github",
       candidate_id: "3",
       requires_confirmation: false,
+      prepared: false,
     };
 
     expect(parse(UpdateInfoDtoSchema, updateInfo)).toEqual(updateInfo);

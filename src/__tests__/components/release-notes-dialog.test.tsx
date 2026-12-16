@@ -301,6 +301,7 @@ describe("ReleaseNotesDialog", () => {
           source: "github-latest-json",
           candidate_id: "3",
           requires_confirmation: false,
+          prepared: false,
         };
       }
       if (cmd === "download_update") throw maintenanceBusy;
@@ -383,6 +384,7 @@ describe("ReleaseNotesDialog", () => {
                   source: "github-latest-json",
                   candidate_id: "3",
                   requires_confirmation: false,
+                  prepared: false,
                 }
               : null;
           case "download_update":
