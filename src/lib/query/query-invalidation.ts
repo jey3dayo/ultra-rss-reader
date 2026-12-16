@@ -20,7 +20,7 @@ import {
   QUERY_INVALIDATION_INTENT_MATRIX,
 } from "./query-invalidation-matrix";
 import type { QueryInvalidationKey } from "./query-keys";
-import { accountSyncStatusQueryKey, getArticleDetailQueryId, queryKeys } from "./query-keys";
+import { accountSyncStatusQueryKey, getArticleDetailQueryId, QUERY_KEY_ROOTS, queryKeys } from "./query-keys";
 
 export {
   ARTICLE_CACHE_QUERY_ROOTS,
@@ -101,6 +101,7 @@ function resolveFeedMutationInvalidationQueryKeys(
     invalidationQueryKeys.push(queryKeys.feedArticleSummaries.subscriptionsIndex(options.accountId));
   }
 
+  if (actionOwner === "delete-feed") invalidationQueryKeys.push(queryKeys.feedTags.root);
   return invalidationQueryKeys;
 }
 
@@ -143,6 +144,8 @@ export function invalidateQueryKeysLogOnly(
 
   return Promise.all(
     queryKeys.map((queryKey) => {
+      if (queryKey === QUERY_KEY_ROOTS.feedTagged || queryKey === QUERY_KEY_ROOTS.feedTags)
+        void queryClient.cancelQueries({ queryKey });
       const filters = predicate ? { queryKey, predicate } : { queryKey };
       return (
         options.throwOnError
@@ -177,6 +180,7 @@ export function invalidateFeedRetryQueries(queryClient: QueryClient, accountId: 
       queryKeys.accountStarredCount.byFeed(accountId),
       queryKeys.accountArticles.byAccountPrefix(accountId),
       queryKeys.articles.byFeed(feedId, "all"),
+      queryKeys.feedTagged.root,
     ],
     { actionOwner: "feed-sync-retry", throwOnError: true },
   );
@@ -210,7 +214,11 @@ export function invalidateFeedRootQueries(
 ) {
   const matrixEntry = QUERY_INVALIDATION_INTENT_MATRIX["feed-root-updated"];
 
-  invalidateQueryKeysLogOnly(queryClient, matrixEntry.queryKeys, { actionOwner });
+  invalidateQueryKeysLogOnly(
+    queryClient,
+    actionOwner === "feed-folder-move" ? [...matrixEntry.queryKeys, queryKeys.feedTagged.root] : matrixEntry.queryKeys,
+    { actionOwner },
+  );
 }
 
 export function invalidateFeedEditQueries(queryClient: QueryClient, feedsChanged: boolean) {
@@ -270,6 +278,7 @@ export function invalidateSyncCompletedQueries(
     includeLocalFeedSyncStatuses: true,
     includeRemoteFeedSyncStatuses: true,
     includeAccounts: true,
+    includeFeedTags: true,
   });
   invalidateArticleQueries(queryClient, {
     actionOwner,

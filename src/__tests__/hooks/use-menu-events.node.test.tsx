@@ -344,6 +344,17 @@ describe("useMenuEvents rejection feedback", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
+  it("blocks a native bulk command while the selected folder is tag-filtered", async () => {
+    const dispatch = await mountMenuHandler();
+    useUiStore.setState({
+      selectedAccountId: "acc-1",
+      selection: { type: "folder", folderId: "inbox", feedTagIds: ["work"] },
+    });
+    dispatch("mark-all-read");
+    expect(executeActionMock).not.toHaveBeenCalled();
+    expect(useUiStore.getState().toastMessage?.message).toBe("translated:reader:feed_tags.bulk_disabled");
+  });
+
   it("lets mark-all-read through without an account so the list owns the feedback", async () => {
     useUiStore.setState({ selectedAccountId: null, selectedArticleId: null });
     const dispatch = await mountMenuHandler();

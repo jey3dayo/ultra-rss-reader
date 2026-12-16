@@ -9,6 +9,7 @@ import { useMarkSameSiteFeedsRead } from "@/hooks/use-mark-same-site-feeds-read"
 import type { SameSiteFeedStats } from "@/hooks/use-same-site-feed-index";
 import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
 import { normalizeSiteHost, resolveSiteHostLabel } from "@/lib/feed/feed";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -54,6 +55,7 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
   const { t: tc } = useTranslation("common");
   const [state, dispatch] = useReducer(feedContextMenuReducer, initialFeedContextMenuState);
   const { showFeedEditDialog, showUnsubscribeDialog } = state;
+  const bulkDisabled = useUiStore((s) => hasFeedTagFilter(s.selection));
   const confirmMarkAllRead = useConfirmMarkAllRead();
   const markFeedRead = useMarkFeedRead();
   const markOldUnreadRead = useOldUnreadReadAction("feed", feed.id);
@@ -100,11 +102,13 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
   }, [confirmMarkAllRead, feed.id, feed.unread_count, markFeedRead]);
 
   const handleMarkSameSiteFeedsRead = useCallback(() => {
-    if (!allFeeds || sameSiteFeedsCount === 0) {
+    const owner = useUiStore.getState().selection;
+    if (hasFeedTagFilter(owner) || !allFeeds || sameSiteFeedsCount === 0) {
       return;
     }
 
     const executeMarkRead = async () => {
+      if (owner !== useUiStore.getState().selection) return;
       const result = await markSameSiteFeedsRead({ targetFeed: feed, allAccountFeeds: allFeeds });
       const succeededCount = result.succeededFeedIds.length;
       const failedCount = result.failedFeedIds.length;
@@ -128,6 +132,10 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
       if (browserUrl) {
         setBrowserCloseInFlight(true);
         void closeBrowserWebviewBeforeReaderMode().finally(() => {
+          if (owner !== useUiStore.getState().selection) {
+            setBrowserCloseInFlight(false);
+            return;
+          }
           closeBrowser();
           showConfirm(confirmMessage, executeMarkRead, {
             actionLabel: tc("mark_as_read_action"),
@@ -197,6 +205,7 @@ export function FeedContextMenuContent({ feed, allFeeds, sameSiteFeedIndex }: Fe
       <FeedContextMenuView
         openSiteLabel={t("open_site", { host: siteHost })}
         openInSubscriptionsLabel={t("open_in_subscriptions_index")}
+        bulkDisabled={bulkDisabled}
         markAllReadLabel={t("mark_all_as_read")}
         markOldUnreadReadLabel={t("mark_old_unread_read")}
         oldUnreadDayLabel={(days) => t("old_unread_older_than_days", { count: days })}

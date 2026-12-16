@@ -6,6 +6,7 @@ import { OldUnreadContextMenuItems, type OldUnreadDayPreset } from "./old-unread
 type FeedContextMenuViewProps = {
   openSiteLabel: string;
   openInSubscriptionsLabel: string;
+  bulkDisabled?: boolean;
   markAllReadLabel: string;
   markOldUnreadReadLabel: string;
   oldUnreadDayLabel: (days: OldUnreadDayPreset) => string;
@@ -26,6 +27,7 @@ type FeedContextMenuViewProps = {
 export function FeedContextMenuView({
   openSiteLabel,
   openInSubscriptionsLabel,
+  bulkDisabled,
   markAllReadLabel,
   markOldUnreadReadLabel,
   oldUnreadDayLabel,
@@ -71,12 +73,14 @@ export function FeedContextMenuView({
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.feedMarkAllRead}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={onMarkAllRead}
             >
               {markAllReadLabel}
             </ContextMenu.Item>
           )}
           <OldUnreadContextMenuItems
+            disabled={bulkDisabled}
             actionId={CONTEXT_MENU_ACTION_IDS.feedMarkOldUnreadRead}
             dayActionId={CONTEXT_MENU_ACTION_IDS.feedMarkOldUnreadReadDays}
             label={markOldUnreadReadLabel}
@@ -87,6 +91,7 @@ export function FeedContextMenuView({
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.feedMarkSameSiteFeedsRead}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={onMarkSameSiteFeedsRead}
             >
               {markSameSiteFeedsReadLabel}

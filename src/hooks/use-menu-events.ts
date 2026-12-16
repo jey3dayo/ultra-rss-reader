@@ -4,12 +4,14 @@ import { executeAction } from "@/lib/actions";
 import { type AppAction, getAppActionUnavailableReason, isAppAction } from "@/lib/app-actions";
 import { emitDebugInputTrace } from "@/lib/debug/debug-input-trace";
 import i18n from "@/lib/i18n";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { formatRuntimeDiagnosticPayload, logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 import { useUiStore } from "@/stores/ui-store";
 
 function resolveMenuActionRejectionMessage(action: AppAction): string | null {
   const state = useUiStore.getState();
+  if (action === "mark-all-read" && hasFeedTagFilter(state.selection)) return i18n.t("reader:feed_tags.bulk_disabled");
   const reason = getAppActionUnavailableReason(action, "nativeMenu", {
     selectedAccountId: state.selectedAccountId,
     selectedArticleId: state.selectedArticleId,

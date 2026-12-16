@@ -5,6 +5,7 @@ import { ArticleListBody } from "./article-list-body";
 import { ArticleListFooter } from "./article-list-footer";
 import { ArticleListHeader } from "./article-list-header";
 import { FeedEditDialog } from "./feed-edit-dialog";
+import { ReaderFeedTagFilter } from "./reader-feed-tags";
 
 export function ArticleList() {
   const { layoutMode, headerProps, bodyProps, footerProps, feedEditDialogProps } = useArticleListController();
@@ -19,6 +20,7 @@ export function ArticleList() {
       style={layoutMode === "mobile" ? undefined : { width: `${ARTICLE_LIST_PANE_WIDTH_PX}px` }}
     >
       <ArticleListHeader {...headerProps} />
+      <ReaderFeedTagFilter />
       <ArticleListBody {...bodyProps} />
       <ArticleListFooter {...footerProps} />
       {feedEditDialogProps ? <FeedEditDialog key={feedEditDialogProps.feed.id} {...feedEditDialogProps} /> : null}

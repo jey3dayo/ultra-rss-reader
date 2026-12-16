@@ -32,6 +32,7 @@ export type ArticleListBodyProps = {
   selectionStyle: string;
   onSelectArticle: (articleId: string) => void;
   markAllReadLabel: string;
+  markAllReadDisabled?: boolean;
   onMarkAllRead: () => void;
   manageSelectedFeedLabel?: string;
   onManageSelectedFeed?: () => void;
@@ -61,12 +62,13 @@ export function ArticleListBody({
   selectionStyle,
   onSelectArticle,
   markAllReadLabel,
+  markAllReadDisabled,
   onMarkAllRead,
   manageSelectedFeedLabel,
   onManageSelectedFeed,
 }: ArticleListBodyProps) {
   const hasArticles = groups.some((group) => group.items.length > 0);
-  const showBodyContextMenu = !isLoading && hasArticles;
+  const showBodyContextMenu = !isLoading && hasArticles && !markAllReadDisabled;
   const feedsById = useMemo(() => new Map(feeds?.map((feed) => [feed.id, feed])), [feeds]);
 
   return (

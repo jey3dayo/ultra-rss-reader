@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AppError } from "@/api/schemas/error";
 import {
   clearArticleViewHistory,
   markAccountRead,
@@ -34,11 +35,13 @@ import {
 } from "@/hooks/article-cache-projection";
 import { createMutation } from "@/hooks/create-mutation";
 import { shouldRetainBulkMarkedRead } from "@/lib/articles/article-read-projection";
+import i18n from "@/lib/i18n";
 import {
   invalidateArticleMutationQueries,
   invalidateQueryKeysLogOnly,
   invalidateSingleArticleMutationQueries,
 } from "@/lib/query/query-invalidation";
+import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 import type {
@@ -149,21 +152,31 @@ export function useSetRead() {
   });
 }
 
-export const useMarkAccountRead = createMutation(markAccountRead, (qc) =>
+function guardBulkRead<TArgs, TData>(action: (args: TArgs) => Result.ResultAsync<TData, AppError>) {
+  return (args: TArgs) =>
+    hasFeedTagFilter(useUiStore.getState().selection)
+      ? Promise.resolve(
+          Result.fail({ message: i18n.t("reader:feed_tags.bulk_disabled"), type: "UserVisible" as const }),
+        )
+      : action(args);
+}
+
+export const useMarkAccountRead = createMutation(guardBulkRead(markAccountRead), (qc) =>
   invalidateArticleMutationQueries(qc, "article-read"),
 );
 
-export const useMarkAccountStarredRead = createMutation(markAccountStarredRead, (qc) =>
+export const useMarkAccountStarredRead = createMutation(guardBulkRead(markAccountStarredRead), (qc) =>
   invalidateArticleMutationQueries(qc, "article-read"),
 );
 
 export const useMarkOldUnreadRead = createMutation(
-  ({ scopeKind, targetId, olderThanDays }: MarkOldUnreadReadMutationInput) =>
+  guardBulkRead(({ scopeKind, targetId, olderThanDays }: MarkOldUnreadReadMutationInput) =>
     markOldUnreadRead(scopeKind, targetId, olderThanDays),
+  ),
   (qc) => invalidateArticleMutationQueries(qc, "article-read"),
 );
 
-export const useUnstarAccountArticles = createMutation(unstarAccountArticles, (qc) =>
+export const useUnstarAccountArticles = createMutation(guardBulkRead(unstarAccountArticles), (qc) =>
   invalidateArticleMutationQueries(qc, "article-star"),
 );
 
@@ -262,7 +275,7 @@ export function useClearArticleViewHistory() {
 function patchMarkedArticlesReadAndInvalidate(qc: QueryClient, markedArticleIds: readonly string[]) {
   // Bulk mark-read retention policy contract: see article-read-projection.ts.
   const { viewMode, retainArticles } = useUiStore.getState();
-  if (shouldRetainBulkMarkedRead(viewMode)) {
+  if (!hasFeedTagFilter(useUiStore.getState().selection) && shouldRetainBulkMarkedRead(viewMode)) {
     retainArticles(markedArticleIds);
   }
 
@@ -272,11 +285,11 @@ function patchMarkedArticlesReadAndInvalidate(qc: QueryClient, markedArticleIds:
   invalidateArticleMutationQueries(qc, "article-read");
 }
 
-export const useMarkFeedRead = createMutation(markFeedRead, (qc, _feedId, markedArticleIds) =>
+export const useMarkFeedRead = createMutation(guardBulkRead(markFeedRead), (qc, _feedId, markedArticleIds) =>
   patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds),
 );
 
-export const useMarkFolderRead = createMutation(markFolderRead, (qc, _folderId, markedArticleIds) =>
+export const useMarkFolderRead = createMutation(guardBulkRead(markFolderRead), (qc, _folderId, markedArticleIds) =>
   patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds),
 );
 export function useToggleStar() {

@@ -8,6 +8,8 @@ export const ACCOUNT_SWITCH_MEMORY_BUDGET_BYTES = 8 * 1024 * 1024;
 
 const ACCOUNT_SWITCH_QUERY_ROOTS = [
   queryKeys.feeds.root,
+  queryKeys.feedTags.root,
+  queryKeys.feedTagged.root,
   queryKeys.folders.root,
   queryKeys.accountArticles.root,
   queryKeys.starredArticles.root,

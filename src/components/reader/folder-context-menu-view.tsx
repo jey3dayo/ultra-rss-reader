@@ -5,6 +5,7 @@ import { contextMenuStyles } from "./context-menu-styles";
 import { OldUnreadContextMenuItems, type OldUnreadDayPreset } from "./old-unread-context-menu-items";
 
 type FolderContextMenuViewProps = {
+  bulkDisabled?: boolean;
   markAllReadLabel: string;
   markOldUnreadReadLabel: string;
   oldUnreadDayLabel: (days: OldUnreadDayPreset) => string;
@@ -19,6 +20,7 @@ type FolderContextMenuViewProps = {
 };
 
 export function FolderContextMenuView({
+  bulkDisabled,
   markAllReadLabel,
   markOldUnreadReadLabel,
   oldUnreadDayLabel,
@@ -47,12 +49,14 @@ export function FolderContextMenuView({
             <ContextMenu.Item
               data-action-id={CONTEXT_MENU_ACTION_IDS.folderMarkAllRead}
               className={contextMenuStyles.item}
+              disabled={bulkDisabled}
               onClick={onMarkAllRead}
             >
               {markAllReadLabel}
             </ContextMenu.Item>
           )}
           <OldUnreadContextMenuItems
+            disabled={bulkDisabled}
             actionId={CONTEXT_MENU_ACTION_IDS.folderMarkOldUnreadRead}
             dayActionId={CONTEXT_MENU_ACTION_IDS.folderMarkOldUnreadReadDays}
             label={markOldUnreadReadLabel}

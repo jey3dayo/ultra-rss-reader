@@ -60,6 +60,7 @@ describe("article mutation cache contract", () => {
       queryKeys.articles.root,
       queryKeys.accountArticles.root,
       queryKeys.folderArticles.root,
+      queryKeys.feedTagged.root,
       queryKeys.starredArticles.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.accountStarredCount.root,

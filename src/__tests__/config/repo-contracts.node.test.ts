@@ -759,6 +759,8 @@ describe("repository static contracts", () => {
       "articlesByTag",
       "feedArticleSummaries",
       "feedIntegrityReport",
+      "feedTagged",
+      "feedTags",
       "feeds",
       "folderArticles",
       "folders",

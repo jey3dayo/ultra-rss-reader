@@ -88,7 +88,10 @@ export function useArticleListEffects({
     const activeElement = document.activeElement;
     if (
       activeElement instanceof HTMLElement &&
-      (activeElement.tagName === "INPUT" || activeElement.tagName === "TEXTAREA" || activeElement.isContentEditable)
+      (activeElement.closest("[data-reader-tag-filter]") ||
+        activeElement.tagName === "INPUT" ||
+        activeElement.tagName === "TEXTAREA" ||
+        activeElement.isContentEditable)
     ) {
       return;
     }

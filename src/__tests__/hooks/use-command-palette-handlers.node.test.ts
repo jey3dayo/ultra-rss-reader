@@ -196,6 +196,14 @@ describe("useCommandPaletteHandlers", () => {
     expect(closePalette).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects an already-open bulk command after a subscription filter change", () => {
+    const handlers = createHandlers();
+    useUiStore.setState({ selection: { type: "all", feedTagIds: ["work"] } });
+    handlers.handleActionSelect("mark-all-read");
+    expect(executeActionMock).not.toHaveBeenCalled();
+    expect(addToHistoryMock).not.toHaveBeenCalled();
+  });
+
   it("does not dispatch modal-blocked actions while another modal is already open", () => {
     useUiStore.setState({ settingsOpen: true });
     const handlers = createHandlers();

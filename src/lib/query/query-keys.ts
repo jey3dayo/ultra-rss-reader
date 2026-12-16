@@ -1,12 +1,13 @@
 // Query key roots, scoped key factories, and query-key inspection helpers.
 import type { QueryKey } from "@tanstack/react-query";
-import type { ArticleSearchScope } from "@/api/schemas";
+import type { ArticleSearchMode, ArticleSearchScope } from "@/api/schemas";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
+import type { FeedTaggedArticleScope } from "@/api/tauri-commands";
 import type { ReaderFilter } from "@/lib/reader/reader-query";
 
 export type QueryInvalidationKey = ReturnType<typeof createSchemaVersionedQueryKey<string>>;
-export type ReaderArticleModeOptions = Readonly<{ mode: ReaderFilter }>;
-function readerArticleModeOptions(mode: ReaderFilter): ReaderArticleModeOptions {
+export type ReaderArticleModeOptions<T extends ArticleSearchMode = ReaderFilter> = Readonly<{ mode: T }>;
+function readerArticleModeOptions<T extends ArticleSearchMode>(mode: T): ReaderArticleModeOptions<T> {
   return { mode };
 }
 
@@ -68,6 +69,20 @@ export const queryKeys = {
   },
   feedTagged: {
     root: QUERY_KEY_ROOTS.feedTagged,
+    list: (scope: FeedTaggedArticleScope, mode: ReaderFilter) =>
+      [...QUERY_KEY_ROOTS.feedTagged, scope.accountId, "list", scope, readerArticleModeOptions(mode)] as const,
+    search: (scope: FeedTaggedArticleScope, query: string, mode: ArticleSearchMode, retainedArticleIds?: string[]) =>
+      [
+        ...QUERY_KEY_ROOTS.feedTagged,
+        scope.accountId,
+        "search",
+        scope,
+        query,
+        retainedArticleIds ?? [],
+        readerArticleModeOptions(mode),
+      ] as const,
+    unread: (scope: FeedTaggedArticleScope) =>
+      [...QUERY_KEY_ROOTS.feedTagged, scope.accountId, "unread", scope] as const,
   },
   folders: {
     root: QUERY_KEY_ROOTS.folders,
@@ -192,17 +207,18 @@ export const ARTICLE_CACHE_QUERY_ROOTS = [
   queryKeys.articles.root,
   queryKeys.accountArticles.root,
   queryKeys.folderArticles.root,
+  queryKeys.feedTagged.root,
   queryKeys.articlesByTag.root,
   queryKeys.search.root,
   queryKeys.starredArticles.root,
   queryKeys.recentArticles.root,
 ] as const satisfies ReadonlyArray<QueryInvalidationKey>;
 
-export function getReaderArticleQueryMode(queryKey: QueryKey): ReaderFilter | null {
+export function getReaderArticleQueryMode(queryKey: QueryKey): ArticleSearchMode | null {
   for (const item of queryKey) {
     if (item && typeof item === "object" && "mode" in item) {
       const mode = Reflect.get(item, "mode");
-      if (mode === "all" || mode === "unread" || mode === "starred") {
+      if (mode === "all" || mode === "unread" || mode === "starred" || mode === "unreadStarred") {
         return mode;
       }
     }

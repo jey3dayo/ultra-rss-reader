@@ -1,9 +1,12 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { Result } from "@praha/byethrow";
+import { type QueryClient, type QueryKey, useQuery } from "@tanstack/react-query";
 import {
   addFeedTagLinks,
+  countFeedTaggedUnreadArticles,
   createFeedTag,
   deleteFeedTag,
   type FeedTagDto,
+  type FeedTaggedArticleScope,
   listFeedTags,
   removeFeedTagLinks,
   renameFeedTag,
@@ -13,6 +16,13 @@ import { createQuery } from "@/hooks/create-query";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 export const useFeedTags = createQuery(queryKeys.feedTags.root, (accountId) => listFeedTags(accountId));
+
+export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope) {
+  return useQuery({
+    queryKey: queryKeys.feedTagged.unread(scope),
+    queryFn: () => countFeedTaggedUnreadArticles({ scope }).then(Result.unwrap()),
+  });
+}
 
 type FeedTagChange = { accountId: string } & (
   | { kind: "create"; name: string }

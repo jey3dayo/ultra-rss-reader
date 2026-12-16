@@ -1,4 +1,4 @@
-import type { ReaderQuerySelection } from "@/lib/reader/reader-query";
+import { canonicalFeedTagIds, type ReaderQuerySelection } from "@/lib/reader/reader-query";
 
 const MAX_SELECTION_HISTORY_ENTRIES = 50;
 
@@ -14,6 +14,11 @@ export function createSelectionHistory(selection: ReaderQuerySelection): Selecti
 }
 
 function isSameSelection(a: ReaderQuerySelection, b: ReaderQuerySelection): boolean {
+  if ((a.type === "all" || a.type === "folder") && (b.type === "all" || b.type === "folder")) {
+    const left = canonicalFeedTagIds(a.feedTagIds ?? []);
+    const right = canonicalFeedTagIds(b.feedTagIds ?? []);
+    if (left.length !== right.length || left.some((id, i) => id !== right[i])) return false;
+  }
   switch (a.type) {
     case "feed":
       return b.type === "feed" && a.feedId === b.feedId;

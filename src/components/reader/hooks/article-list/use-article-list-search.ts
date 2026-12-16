@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { ArticleSearchMode, ArticleSearchScope } from "@/api/schemas";
+import type { ArticleSearchMode } from "@/api/schemas";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { MAX_RETAINED_ARTICLE_IDS } from "@/constants/article";
 import { ARTICLE_SEARCH_DEBOUNCE_MS } from "@/constants/reader";
-import { resolveArticleSearchQueryOwner, useSearchArticles } from "@/hooks/use-articles";
+import { type ReaderSearchScope, resolveArticleSearchQueryOwner, useSearchArticles } from "@/hooks/use-articles";
 import { resolveEffectiveRetainedArticleIds } from "@/lib/articles/article-list";
 import type { ReaderSourcePlan } from "@/lib/reader/reader-query";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
@@ -34,6 +34,7 @@ type ResolveArticleListSearchScopeParams = {
   feedId: string | null;
   folderId: string | null;
   tagId: string | null;
+  feedTagScope?: ReaderSourcePlan["feedTagScope"];
   sourceFilter: ViewMode | null;
   effectiveViewMode: ViewMode;
   retainedArticleIds: ReadonlySet<string>;
@@ -45,11 +46,12 @@ export function resolveArticleListSearchScope({
   feedId,
   folderId,
   tagId,
+  feedTagScope,
   sourceFilter,
   effectiveViewMode,
   retainedArticleIds,
   selectedArticleId,
-}: ResolveArticleListSearchScopeParams): ArticleSearchScope | null | undefined {
+}: ResolveArticleListSearchScopeParams): ReaderSearchScope | null | undefined {
   if (sourceFilter === null) {
     return null;
   }
@@ -73,6 +75,8 @@ export function resolveArticleListSearchScope({
           }),
         ].slice(-MAX_RETAINED_ARTICLE_IDS);
   const retainedFields = effectiveRetainedIds.length > 0 ? { retainedArticleIds: effectiveRetainedIds } : {};
+
+  if (feedTagScope) return { kind: "feedTagged", scope: feedTagScope, mode, ...retainedFields };
 
   switch (sourceKind) {
     case "account":

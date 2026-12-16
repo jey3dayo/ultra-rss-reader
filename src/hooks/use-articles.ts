@@ -2,19 +2,21 @@ import { Result } from "@praha/byethrow";
 import type { QueryKey } from "@tanstack/react-query";
 import { infiniteQueryOptions, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import type { ArticleSearchScope } from "@/api/schemas";
+import type { ArticleSearchMode, ArticleSearchScope } from "@/api/schemas";
 import { MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands/shared";
-import type { ArticleDto } from "@/api/tauri-commands";
+import type { ArticleDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import {
   countAccountStarredArticles,
   getArticle,
   listAccountArticles,
   listArticles,
   listFeedStarredArticles,
+  listFeedTaggedArticles,
   listFolderArticles,
   listRecentArticles,
   listStarredArticles,
   searchArticles,
+  searchFeedTaggedArticles,
 } from "@/api/tauri-commands";
 import {
   createInfiniteArticleQueryData,
@@ -40,6 +42,21 @@ export {
   useToggleStar,
   useUnstarAccountArticles,
 } from "./use-article-mutations";
+
+export type ReaderSearchScope =
+  | ArticleSearchScope
+  | {
+      kind: "feedTagged";
+      scope: FeedTaggedArticleScope;
+      mode: ArticleSearchMode;
+      retainedArticleIds?: string[];
+    };
+
+function searchKey(accountId: string | null, query: string, scope?: ReaderSearchScope | null) {
+  return scope?.kind === "feedTagged"
+    ? queryKeys.feedTagged.search(scope.scope, query, scope.mode, scope.retainedArticleIds)
+    : queryKeys.search.byAccountAndQuery(accountId, query, scope);
+}
 
 type ArticleQueryOptions = {
   mode?: ReaderFilter;
@@ -96,19 +113,24 @@ export function normalizeArticleSearchQuery(query: string): string {
 export function resolveArticleSearchQueryOwner(
   accountId: string | null,
   query: string,
-  scope?: ArticleSearchScope | null,
+  scope?: ReaderSearchScope | null,
 ): ArticleSearchQueryOwner | null {
   const normalizedAccountId = normalizeQueryAccountId(accountId);
   const normalizedQuery = normalizeArticleSearchQuery(query);
 
-  if (normalizedAccountId === null || normalizedQuery.length === 0 || scope === null) {
+  if (
+    normalizedAccountId === null ||
+    normalizedQuery.length === 0 ||
+    scope === null ||
+    (scope?.kind === "feedTagged" && scope.scope.accountId !== normalizedAccountId)
+  ) {
     return null;
   }
 
   return {
     accountId: normalizedAccountId,
     query: normalizedQuery,
-    key: JSON.stringify(queryKeys.search.byAccountAndQuery(normalizedAccountId, normalizedQuery, scope)),
+    key: JSON.stringify(searchKey(normalizedAccountId, normalizedQuery, scope)),
   };
 }
 
@@ -177,14 +199,23 @@ export function useArticle(articleId: string | null) {
   });
 }
 
-export function useAccountArticles(accountId: string | null, options?: ArticleQueryOptions) {
+function fetchTaggedPage(scope: FeedTaggedArticleScope, mode: ReaderFilter, offset: number) {
+  return listFeedTaggedArticles({ scope, mode, offset, limit: READER_ARTICLE_PAGE_SIZE }).then(Result.unwrap());
+}
+
+export function useAccountArticles(
+  accountId: string | null,
+  options?: ArticleQueryOptions & { feedTagScope?: FeedTaggedArticleScope },
+) {
+  const scope = options?.feedTagScope;
   const mode = resolveArticleQueryMode(options);
   const normalizedAccountId = normalizeManualArticleQueryId(accountId);
 
   const query = articleQueryOptions(
-    queryKeys.accountArticles.byAccount(normalizedAccountId, mode),
+    scope ? queryKeys.feedTagged.list(scope, mode) : queryKeys.accountArticles.byAccount(normalizedAccountId, mode),
     (pageParam) => {
       const resolvedAccountId = requireEnabledQueryValue(normalizedAccountId, "accountId");
+      if (scope) return fetchTaggedPage(scope, mode, pageParam);
       return (
         mode === "starred"
           ? listStarredArticles(resolvedAccountId, pageParam, READER_ARTICLE_PAGE_SIZE)
@@ -192,26 +223,32 @@ export function useAccountArticles(accountId: string | null, options?: ArticleQu
       ).then(Result.unwrap());
     },
     READER_ARTICLE_PAGE_SIZE,
-    !!normalizedAccountId,
+    !!normalizedAccountId && (!scope || (scope.kind === "account" && scope.accountId === normalizedAccountId)),
   );
   return useInfiniteArticleQuery(query);
 }
 
-export function useFolderArticles(folderId: string | null, options?: { mode?: ReaderFilter }) {
+export function useFolderArticles(
+  folderId: string | null,
+  options?: { mode?: ReaderFilter; feedTagScope?: FeedTaggedArticleScope },
+) {
+  const scope = options?.feedTagScope;
   const mode = options?.mode ?? "all";
   const normalizedFolderId = normalizeManualArticleQueryId(folderId);
 
   const query = articleQueryOptions(
-    queryKeys.folderArticles.byFolder(normalizedFolderId, mode),
+    scope ? queryKeys.feedTagged.list(scope, mode) : queryKeys.folderArticles.byFolder(normalizedFolderId, mode),
     (pageParam) =>
-      listFolderArticles(
-        requireEnabledQueryValue(normalizedFolderId, "folderId"),
-        mode,
-        pageParam,
-        READER_ARTICLE_PAGE_SIZE,
-      ).then(Result.unwrap()),
+      scope
+        ? fetchTaggedPage(scope, mode, pageParam)
+        : listFolderArticles(
+            requireEnabledQueryValue(normalizedFolderId, "folderId"),
+            mode,
+            pageParam,
+            READER_ARTICLE_PAGE_SIZE,
+          ).then(Result.unwrap()),
     READER_ARTICLE_PAGE_SIZE,
-    !!normalizedFolderId,
+    !!normalizedFolderId && (!scope || (scope.kind === "folder" && scope.folderId === normalizedFolderId)),
   );
   return useInfiniteArticleQuery(query);
 }
@@ -246,7 +283,7 @@ export function useAccountStarredCount(accountId: string | null) {
   });
 }
 
-export function useSearchArticles(accountId: string | null, query: string, scope?: ArticleSearchScope | null) {
+export function useSearchArticles(accountId: string | null, query: string, scope?: ReaderSearchScope | null) {
   const normalizedAccountId = normalizeQueryAccountId(accountId);
   const normalizedQuery = normalizeArticleSearchQuery(query);
   const searchOwner = resolveArticleSearchQueryOwner(accountId, query, scope);
@@ -255,7 +292,7 @@ export function useSearchArticles(accountId: string | null, query: string, scope
   const retainedArticleIdsKey = useMemo(() => retainedArticleIds?.join("\0") ?? "", [retainedArticleIds]);
   const previousRetainedArticleIdsKey = useRef(retainedArticleIdsKey);
   const queryKey = useMemo(
-    () => queryKeys.search.byAccountAndQuery(normalizedAccountId, normalizedQuery, scope),
+    () => searchKey(normalizedAccountId, normalizedQuery, scope),
     [normalizedAccountId, normalizedQuery, scope],
   );
   const queryResult = useQuery({
@@ -263,6 +300,14 @@ export function useSearchArticles(accountId: string | null, query: string, scope
     queryFn: () => {
       const resolvedAccountId = requireEnabledQueryValue(searchOwner?.accountId ?? null, "accountId");
       const resolvedQuery = requireEnabledQueryValue(searchOwner?.query ?? null, "query");
+      if (scope?.kind === "feedTagged") {
+        return searchFeedTaggedArticles({
+          scope: scope.scope,
+          mode: scope.mode,
+          query: resolvedQuery,
+          retainedArticleIds: scope.retainedArticleIds,
+        }).then(Result.unwrap());
+      }
       return (
         scope === undefined
           ? searchArticles(resolvedAccountId, resolvedQuery)
@@ -278,18 +323,21 @@ export function useSearchArticles(accountId: string | null, query: string, scope
       return;
     }
     previousRetainedArticleIdsKey.current = retainedArticleIdsKey;
-    if (searchOwner?.key === undefined) {
+    if (scope?.kind === "feedTagged" || searchOwner?.key === undefined) {
       return;
     }
 
     void queryClient
       .cancelQueries({ queryKey, exact: true })
       .then(() => queryClient.refetchQueries({ queryKey, exact: true, type: "active" }));
-  }, [queryClient, queryKey, retainedArticleIdsKey, searchOwner?.key]);
+  }, [queryClient, queryKey, retainedArticleIdsKey, searchOwner?.key, scope?.kind]);
 
   return {
     ...queryResult,
-    data: queryResult.isPlaceholderData ? undefined : queryResult.data,
+    data:
+      queryResult.isPlaceholderData || (scope?.kind === "feedTagged" && queryResult.isError)
+        ? undefined
+        : queryResult.data,
     searchOwner,
   };
 }
