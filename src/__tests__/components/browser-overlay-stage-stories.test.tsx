@@ -32,10 +32,10 @@ describe("BrowserOverlayStage stories", () => {
 
     const stateCard = within(screen.getByTestId("browser-surface-state"));
 
-    expect(screen.getByText("Web Preview could not load.")).toBeInTheDocument();
+    expect(screen.getByText("Web Preview couldn't display this page.")).toBeInTheDocument();
     expect(screen.getByText("Technical detail")).toBeInTheDocument();
     expect(stateCard.getByRole("button", { name: "Retry Web Preview" })).toBeInTheDocument();
-    expect(stateCard.getByRole("button", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(stateCard.getByRole("button", { name: "Open original page in external browser" })).toBeInTheDocument();
   });
 
   it("renders the runtime unavailable issue story with external action only", () => {
@@ -43,9 +43,9 @@ describe("BrowserOverlayStage stories", () => {
 
     const stateCard = within(screen.getByTestId("browser-surface-state"));
 
-    expect(screen.getByText("Embedded Web Preview is unavailable in this runtime.")).toBeInTheDocument();
+    expect(screen.getByText("Web Preview isn't available in this environment.")).toBeInTheDocument();
     expect(screen.queryByText("Technical detail")).not.toBeInTheDocument();
     expect(stateCard.queryByRole("button", { name: "Retry Web Preview" })).not.toBeInTheDocument();
-    expect(stateCard.getByRole("button", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(stateCard.getByRole("button", { name: "Open original page in external browser" })).toBeInTheDocument();
   });
 });

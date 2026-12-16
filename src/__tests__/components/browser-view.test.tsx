@@ -1340,11 +1340,81 @@ describe("BrowserView", () => {
 
     render(<BrowserViewHarness />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("Embedded preview isn't available in browser mode.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Use the desktop app for the native preview, or open this page in your external browser."),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Open in external browser" })).toHaveLength(2);
+    expect(await screen.findByText("Web Preview isn't available in this environment.")).toBeInTheDocument();
+    expect(screen.getByText("The embedded preview requires the desktop app.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
+  });
+
+  it("opens only the original requested page when the user chooses failure recovery", async () => {
+    const original = "https://example.com/article";
+    const notOriginal = "https://example.org/redirected";
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    useUiStore.getState().openBrowser(original);
+
+    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(registeredHandlers.has(BROWSER_WINDOW_EVENTS.fallback)).toBe(true);
+    });
+
+    await act(async () => {
+      const stateListener = registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged);
+      const readyState = {
+        url: original,
+        can_go_back: false,
+        can_go_forward: false,
+        is_loading: false,
+        load_generation: 1,
+      };
+      stateListener?.({ payload: readyState });
+      stateListener?.({ payload: { ...readyState, url: notOriginal } });
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.fallback)?.({
+        payload: { url: notOriginal, opened_external: false, error_message: null },
+      });
+    });
+
+    expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.fallback)?.({
+        payload: { url: original, opened_external: false, error_message: null },
+      });
+    });
+
+    const issue = within(await screen.findByTestId("browser-surface-state"));
+    expect(issue.queryByRole("button", { name: "Retry Web Preview" })).not.toBeInTheDocument();
+    expect(commands.filter(({ cmd }) => cmd === "open_in_browser")).toHaveLength(0);
+
+    await userEvent.setup().click(issue.getByRole("button", { name: "Open original page in external browser" }));
+
+    expect(commands.filter(({ cmd }) => cmd === "open_in_browser")).toEqual([
+      { cmd: "open_in_browser", args: { url: original, background: false } },
+    ]);
+  });
+
+  it("does not pass a credential-bearing recovery URL to the external browser command", async () => {
+    const original = "https://demo:demo@example.com/article";
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    useUiStore.getState().openBrowser(original);
+
+    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(registeredHandlers.has(BROWSER_WINDOW_EVENTS.fallback)).toBe(true);
+    });
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.fallback)?.({
+        payload: { url: original, opened_external: false, error_message: null },
+      });
+    });
+
+    const issue = within(await screen.findByTestId("browser-surface-state"));
+    await userEvent.setup().click(issue.getByRole("button", { name: "Open original page in external browser" }));
+
+    expect(commands.some(({ cmd }) => cmd === "open_in_browser")).toBe(false);
+    expect(useUiStore.getState().toastMessage?.severity).toBe("error");
   });
 
   it("hides technical browser failure details unless debug hud is enabled", async () => {
@@ -1376,7 +1446,7 @@ describe("BrowserView", () => {
       });
     });
 
-    expect(await screen.findByText("Web Preview couldn't load.")).toBeInTheDocument();
+    expect(await screen.findByText("Web Preview couldn't display this page.")).toBeInTheDocument();
     expect(screen.queryByText("Technical detail")).not.toBeInTheDocument();
     expect(screen.queryByText("Timed out waiting for the embedded browser to load.")).not.toBeInTheDocument();
   });

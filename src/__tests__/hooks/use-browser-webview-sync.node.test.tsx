@@ -238,6 +238,27 @@ describe("useBrowserWebviewSync", () => {
     expect(showSurfaceFailure).not.toHaveBeenCalled();
   });
 
+  it("does not show a late create failure from the previously requested page", async () => {
+    const earlierCreate = createDeferred<ReturnType<typeof Result.fail<AppError>>>();
+    const showSurfaceFailure = vi.fn();
+    createOrUpdateBrowserWebviewMock.mockReturnValueOnce(earlierCreate.promise);
+    const { element } = createHostElement();
+    const { result } = renderBrowserWebviewSync(element, showSurfaceFailure);
+
+    await act(async () => {
+      void result.current.syncBrowserWebview(browserUrl, "create");
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser("https://example.com/next");
+      result.current.resetBrowserWebviewSyncState();
+      earlierCreate.resolve(Result.fail({ type: "UserVisible", message: "Failed to load the previous page" }));
+      await earlierCreate.promise;
+    });
+
+    expect(showSurfaceFailure).not.toHaveBeenCalled();
+  });
+
   it("queues resize bounds while create is in flight and flushes only the latest bounds after create succeeds", async () => {
     const createDeferredResult = createDeferred<ReturnType<typeof Result.succeed<BrowserWebviewState>>>();
     createOrUpdateBrowserWebviewMock.mockReturnValue(createDeferredResult.promise);

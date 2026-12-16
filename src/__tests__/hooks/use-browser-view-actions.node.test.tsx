@@ -527,6 +527,32 @@ describe("useBrowserViewActions", () => {
     });
   });
 
+  it("ignores original-page recovery from a stale or closing overlay", async () => {
+    const original = "https://example.com/article";
+    useUiStore.getState().openBrowser(original);
+    const { result } = renderHook(() =>
+      useBrowserViewActions({
+        browserUrl: original,
+        browserStateRef: useRef<BrowserWebviewState | null>(null),
+        setBrowserState: vi.fn(),
+        resetBrowserWebviewSyncState: vi.fn(),
+        clearSurfaceIssue: vi.fn(),
+        showToast: vi.fn(),
+        syncBrowserWebview: vi.fn(async () => {}),
+        initialBrowserState: createInitialBrowserState,
+        fallbackInFlightRef: useRef(false),
+      }),
+    );
+
+    useUiStore.getState().setBrowserCloseInFlight(true);
+    await result.current.handleOpenOriginal();
+
+    useUiStore.getState().openBrowser("https://example.com/next");
+    await result.current.handleOpenOriginal();
+
+    expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
+  });
+
   it("does not retry the embedded webview without a browser URL", () => {
     const resetBrowserWebviewSyncState = vi.fn();
     const clearSurfaceIssue = vi.fn();

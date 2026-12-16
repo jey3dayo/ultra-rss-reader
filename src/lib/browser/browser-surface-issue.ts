@@ -40,12 +40,16 @@ export function createBrowserSurfaceFallback(
   errorMessage: string | null,
   labels: Pick<BrowserSurfaceIssueLabels, "failed" | "failedHint" | "blocked" | "blockedHint">,
 ): BrowserSurfaceIssue {
+  if (errorMessage !== null) {
+    return createBrowserSurfaceFailure(errorMessage, labels);
+  }
+
   return {
-    kind: errorMessage ? "failed" : "unsupported",
-    title: errorMessage ? labels.failed : labels.blocked,
-    description: errorMessage ? labels.failedHint : labels.blockedHint,
-    detail: errorMessage,
-    canRetry: Boolean(errorMessage),
+    kind: "unsupported",
+    title: labels.blocked,
+    description: labels.blockedHint,
+    detail: null,
+    canRetry: false,
   };
 }
 
@@ -59,7 +63,7 @@ export function resolveRuntimeUnavailableSurfaceIssue({
   }
 
   return {
-    kind: "unsupported",
+    kind: "runtime_unavailable",
     title: labels.browserMode,
     description: labels.browserModeHint,
     detail: null,

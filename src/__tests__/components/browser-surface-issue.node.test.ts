@@ -43,6 +43,10 @@ describe("browser-surface-issue", () => {
     });
   });
 
+  it("keeps fallback retry available without depending on the failure text", () => {
+    expect(createBrowserSurfaceFallback("", labels)).toMatchObject({ kind: "failed", canRetry: true });
+  });
+
   it("only shows the browser-mode issue when runtime is unavailable and loading is done", () => {
     expect(
       resolveRuntimeUnavailableSurfaceIssue({
@@ -51,7 +55,7 @@ describe("browser-surface-issue", () => {
         labels,
       }),
     ).toEqual({
-      kind: "unsupported",
+      kind: "runtime_unavailable",
       title: labels.browserMode,
       description: labels.browserModeHint,
       detail: null,

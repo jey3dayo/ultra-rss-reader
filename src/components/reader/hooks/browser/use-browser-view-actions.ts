@@ -34,7 +34,7 @@ type UseBrowserViewActionsParams = {
 
 type UseBrowserViewActionsResult = Pick<
   BrowserViewController,
-  "handleGoBack" | "handleGoForward" | "handleRetry" | "handleReload" | "handleOpenExternal"
+  "handleGoBack" | "handleGoForward" | "handleRetry" | "handleReload" | "handleOpenExternal" | "handleOpenOriginal"
 >;
 
 export function useBrowserViewActions({
@@ -193,11 +193,25 @@ export function useBrowserViewActions({
     });
   }, [browserStateRef, browserUrl, showToast]);
 
+  const handleOpenOriginal = useCallback(async () => {
+    const currentSession = useUiStore.getState();
+    if (!browserUrl || currentSession.browserUrl !== browserUrl || currentSession.browserCloseInFlight) {
+      return;
+    }
+
+    await openUrlInExternalBrowser(browserUrl, {
+      background: false,
+      showToast,
+      errorLabel: "Failed to open preview in external browser",
+    });
+  }, [browserUrl, showToast]);
+
   return {
     handleGoBack,
     handleGoForward,
     handleRetry,
     handleReload,
     handleOpenExternal,
+    handleOpenOriginal,
   };
 }
