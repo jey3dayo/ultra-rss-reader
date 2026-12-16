@@ -28,7 +28,7 @@ const config: StorybookConfig = {
         "Reader",
         ["Article List", "Article", "Sidebar", "Dialog", "Menu", "Browser"],
         "Subscriptions",
-        ["Summary", "List", "Detail"],
+        ["Summary", "List", "Detail", "Dialogs"],
         "Internal",
         ["Debug", "Review"],
       ],
