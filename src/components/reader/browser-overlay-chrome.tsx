@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cloneElement, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ type BrowserOverlayChromeProps =
       controller: BrowserOverlayChromeController;
       presentation: Pick<BrowserViewSurfacePresentation, "leadingActionSurface" | "actionButtonSurface">;
       closeWebPreviewLabel: string;
+      returnToReaderLabel?: string;
       toolbarActions?: BrowserOverlayToolbarAction[];
     }
   | {
@@ -120,8 +121,8 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
     return <BrowserOverlayCloseOnlyChrome {...props} />;
   }
 
-  const { controller, presentation, closeWebPreviewLabel, toolbarActions } = props;
-  const browserBackLabel = controller.browserState?.can_go_back ? t("web_back") : t("back_to_reader");
+  const { controller, presentation, closeWebPreviewLabel, returnToReaderLabel, toolbarActions } = props;
+  const CloseIcon = returnToReaderLabel ? BookOpen : X;
 
   const startAcceptedFeedback = (actionKey: string) => {
     setActiveFeedbackAction(actionKey);
@@ -157,22 +158,22 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           <BrowserOverlayIconAction
             actionKey="close-web-preview"
             compact={presentation.leadingActionSurface.compact}
-            label={closeWebPreviewLabel}
+            label={returnToReaderLabel ?? closeWebPreviewLabel}
             tooltipSide="right"
             onClick={controller.handleCloseOverlay}
           >
-            <X aria-hidden="true" className="size-4" />
+            <CloseIcon aria-hidden="true" className="size-4" />
           </BrowserOverlayIconAction>
           <BrowserOverlayIconAction
             actionKey="browser-back"
             compact={presentation.leadingActionSurface.compact}
-            label={browserBackLabel}
+            label={t("web_back")}
             tooltipSide="right"
             onClick={() => {
               startAcceptedFeedback("browser-back");
-              return controller.browserState?.can_go_back ? controller.handleGoBack() : controller.handleCloseOverlay();
+              return controller.handleGoBack();
             }}
-            disabled={!controller.browserState}
+            disabled={!controller.browserState?.can_go_back}
             spinning={activeFeedbackAction === "browser-back"}
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
