@@ -45,6 +45,8 @@ pub enum AppErrorKind {
     DatabaseLocked,
     InvalidClipboardText,
     InvalidReadingListUrl,
+    InvalidFeedTagTransferTarget,
+    InvalidFeedTagFileExtension,
     DatabasePermissionDenied,
     DatabaseFileMoved,
     DatabaseDiskFull,
