@@ -44,6 +44,7 @@ import {
   clearArticleViewHistory,
   countAccountStarredArticles,
   countAccountUnreadArticles,
+  countFeedTaggedUnreadArticles,
   countOldUnreadArticles,
   createFeedTag,
   createFolder,
@@ -57,6 +58,7 @@ import {
   discoverFeeds,
   exportOpmlToFile,
   exportSettingsProfile,
+  type FeedTaggedArticleScope,
   getAccountCloudflareAccess,
   getAccountSyncStatus,
   getArticleTags,
@@ -77,6 +79,7 @@ import {
   listArticlesByTag,
   listFeedArticleSummaries,
   listFeeds,
+  listFeedTaggedArticles,
   listFeedTags,
   listFolders,
   listMuteKeywords,
@@ -93,6 +96,7 @@ import {
   removeFeedTagLinks,
   renameFeedTag,
   searchArticles,
+  searchFeedTaggedArticles,
   setPreference,
   syncAccount,
   syncFeed,
@@ -1094,6 +1098,25 @@ describe("setupDevMocks", () => {
     Result.unwrap(await deleteFeedTag(accountId, tag.id));
     expect(Result.unwrap(await listFeedTags(accountId))).toEqual([]);
     expect(Result.unwrap(await listTags())).toEqual(articleTags);
+  });
+
+  it("limits tagged list, unread count and search to linked feeds even after membership changes", async () => {
+    setupDevMocks();
+    const accountId = "acc-freshrss";
+    const [article] = Result.unwrap(await listAccountArticles({ accountId, unreadOnly: true }));
+    const tag = Result.unwrap(await createFeedTag(accountId, "Daily"));
+    const scope: FeedTaggedArticleScope = { kind: "account", accountId, tagIds: [tag.id] };
+    Result.unwrap(await addFeedTagLinks(accountId, [tag.id], [article.feed_id]));
+    const unread = Result.unwrap(await listFeedTaggedArticles({ scope, mode: "unread" }));
+    expect(unread).toContainEqual(article);
+    expect(unread.every((item) => item.feed_id === article.feed_id)).toBe(true);
+    expect(Result.unwrap(await countFeedTaggedUnreadArticles({ scope }))).toBe(unread.length);
+    const search = () =>
+      searchFeedTaggedArticles({ scope, mode: "unread", query: article.title, retainedArticleIds: [article.id] });
+    expect(Result.unwrap(await search())).toContainEqual(article);
+    Result.unwrap(await removeFeedTagLinks(accountId, [tag.id], [article.feed_id]));
+    expect(Result.unwrap(await search())).toEqual([]);
+    expect(Result.unwrap(await countFeedTaggedUnreadArticles({ scope }))).toBe(0);
   });
 
   it("cascades feed deletion across browser-only article tags and recent history", async () => {

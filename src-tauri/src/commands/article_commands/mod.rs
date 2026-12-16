@@ -1,4 +1,5 @@
 mod browser;
+mod feed_tagged;
 mod integrity;
 mod mutations;
 mod queries;
@@ -10,6 +11,13 @@ pub use browser::{
     __cmd__check_browser_embed_support, __cmd__open_in_browser,
     __tauri_command_name_check_browser_embed_support, __tauri_command_name_open_in_browser,
     check_browser_embed_support, open_in_browser,
+};
+pub use feed_tagged::{
+    __cmd__count_feed_tagged_unread_articles, __cmd__list_feed_tagged_articles,
+    __cmd__search_feed_tagged_articles, __tauri_command_name_count_feed_tagged_unread_articles,
+    __tauri_command_name_list_feed_tagged_articles,
+    __tauri_command_name_search_feed_tagged_articles, count_feed_tagged_unread_articles,
+    list_feed_tagged_articles, search_feed_tagged_articles,
 };
 pub use integrity::{
     __cmd__cleanup_feed_integrity_orphans, __cmd__get_feed_integrity_report,

@@ -147,7 +147,7 @@ impl<'a> SqliteFeedTagRepository<'a> {
     }
 }
 
-fn validate_id(id: &str) -> DomainResult<()> {
+pub(super) fn validate_id(id: &str) -> DomainResult<()> {
     if id.is_empty() || id.trim() != id || id.chars().any(char::is_control) {
         return Err(DomainError::Validation("Invalid feed tag target ID".into()));
     }

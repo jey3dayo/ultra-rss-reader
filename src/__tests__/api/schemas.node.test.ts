@@ -116,6 +116,7 @@ const RUST_COMMAND_DTO_MODULE_FILES = ["mod.rs", "../../service/app_error.rs", "
 const RUST_ARTICLE_COMMAND_MODULE_FILES = [
   "mod.rs",
   "browser.rs",
+  "feed_tagged.rs",
   "integrity.rs",
   "mutations/mod.rs",
   "mutations/bulk.rs",

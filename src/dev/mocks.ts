@@ -177,6 +177,18 @@ export function setupDevMocks(
         return articleMockCommands.listMockFeedStarredCounts(
           parseBrowserMockArgs("list_feed_starred_counts", rawIpcPayload),
         );
+      case "list_feed_tagged_articles":
+        return articleMockCommands.listMockFeedTaggedArticles(
+          parseBrowserMockArgs("list_feed_tagged_articles", rawIpcPayload),
+        );
+      case "search_feed_tagged_articles":
+        return articleMockCommands.searchMockFeedTaggedArticles(
+          parseBrowserMockArgs("search_feed_tagged_articles", rawIpcPayload),
+        );
+      case "count_feed_tagged_unread_articles":
+        return articleMockCommands.countMockFeedTaggedUnreadArticles(
+          parseBrowserMockArgs("count_feed_tagged_unread_articles", rawIpcPayload),
+        );
       case "list_folder_articles":
         return articleMockCommands.listMockFolderArticles(parseBrowserMockArgs("list_folder_articles", rawIpcPayload));
       case "count_account_unread_articles":

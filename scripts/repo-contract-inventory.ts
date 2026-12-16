@@ -103,6 +103,7 @@ const DYNAMIC_SQL_ALLOWLIST = [
   "backup_probe",
   "idx_folders_account_name_nocase_unique",
   "idx_folders_account_sort_order_unique",
+  "json_each",
   "pragma",
   "probe",
   "sqlite_master",

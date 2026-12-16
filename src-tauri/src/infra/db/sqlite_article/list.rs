@@ -228,7 +228,7 @@ impl SqliteArticleRepository<'_> {
             account_id,
             query,
             pagination,
-            scope,
+            search::SearchSqlScope::from_scope(scope)?,
             &select_cols_prefixed,
             row_to_article_list_item,
         )
