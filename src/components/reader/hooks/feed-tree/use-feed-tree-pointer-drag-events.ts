@@ -7,7 +7,7 @@ import {
 } from "@/lib/sidebar/feed-tree-drag-outcome";
 import { getFeedDropTargetAtPoint, isSameFeedDropTarget } from "@/lib/sidebar/feed-tree-drop-target";
 import {
-  getTreeDragSessionForPointer,
+  getMatchingTreePointerDragSession,
   shouldStartTreePointerDrag,
   updateTreePointerDragSessionPosition,
 } from "@/lib/sidebar/tree-pointer-drag-session";
@@ -78,7 +78,7 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -125,7 +125,7 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerUp = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
@@ -133,7 +133,7 @@ export function useFeedTreePointerDragEvents({
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
-      const session = getTreeDragSessionForPointer(pointerDragRef.current, event.pointerId);
+      const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
       if (!session) {
         return;
       }
