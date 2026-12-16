@@ -572,6 +572,10 @@ describe("ArticleList", () => {
     expect(searchRequests).toContainEqual({ accountId: "acc-1", query: "Nope", scope: undefined });
     expect(useUiStore.getState()).toMatchObject({ selection: { type: "feed", feedId: "feed-1" }, viewMode: "unread" });
 
+    act(() => useUiStore.getState().selectFeed("feed-1"));
+    expect(screen.getByText(otherMatch.title)).toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(/Search scope:.*All articles.*All/i);
+
     await user.click(screen.getByRole("button", { name: "Return to the original search scope" }));
     expect(await screen.findByRole("button", { name: broadenLabel })).toBeInTheDocument();
     expect(input).toHaveValue("Nope");

@@ -92,7 +92,7 @@ export type UseArticleListViewPropsParams = {
   handleMarkAllRead: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
-  setSearchQuery: (value: string, clearDebouncedQuery?: boolean) => void;
+  setSearchQuery: (value: string) => void;
   listRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<HTMLDivElement | null>;
   handleListKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -145,7 +145,7 @@ type ArticleListPresentationSource = {
   isFetchingNextPage?: boolean;
 };
 
-export type ArticleListSearchScopeControls = {
+type ArticleListSearchScopeControls = {
   description: string;
   broadened: boolean;
   onBroaden?: () => void;
@@ -268,7 +268,7 @@ export type UseArticleListSearchResult = {
   openSearch: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
-  setSearchQuery: (query: string) => void;
+  setSearchQuery: (query: string, clearDebouncedQuery?: boolean) => void;
 };
 
 export type UseArticleListSourcesParams = {

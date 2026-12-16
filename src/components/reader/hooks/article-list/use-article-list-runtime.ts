@@ -13,6 +13,13 @@ import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 import { useUiStore } from "@/stores/ui-store";
 import { buildArticleListSearchScopeCopy } from "./use-article-list-search-scope-copy";
 
+type SearchWorkspace = Pick<ReturnType<typeof useUiStore.getState>, "selectedAccountId" | "selection" | "viewMode">;
+
+function resolveSearchWorkspaceKey({ selectedAccountId, selection, viewMode }: SearchWorkspace): string {
+  const { sourceKey } = resolveReaderSourcePlan(selection, viewMode, selectedAccountId);
+  return JSON.stringify([selectedAccountId, sourceKey, viewMode]);
+}
+
 export function useArticleListRuntime(t: TFunction<"reader">) {
   const uiState = useArticleListUiState();
   const accountsQuery = useAccounts();
@@ -56,9 +63,10 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
     if (expandedContext === null) return;
     return useUiStore.subscribe((current, previous) => {
       if (
-        current.selectedAccountId !== previous.selectedAccountId ||
-        current.viewMode !== previous.viewMode ||
-        current.selection !== previous.selection
+        (current.selectedAccountId !== previous.selectedAccountId ||
+          current.viewMode !== previous.viewMode ||
+          current.selection !== previous.selection) &&
+        resolveSearchWorkspaceKey(current) !== expandedContext
       ) {
         setExpandedContext(null);
       }
@@ -82,9 +90,7 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
     [broadened, restoreSearchScope, setSearchQuery],
   );
   const broadenSearchScope = useCallback(() => {
-    const current = useUiStore.getState();
-    const currentPlan = resolveReaderSourcePlan(current.selection, current.viewMode, current.selectedAccountId);
-    if (JSON.stringify([current.selectedAccountId, currentPlan.sourceKey, current.viewMode]) === contextKey) {
+    if (resolveSearchWorkspaceKey(useUiStore.getState()) === contextKey) {
       setExpandedContext(contextKey);
     }
   }, [contextKey]);
