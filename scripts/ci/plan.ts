@@ -24,6 +24,10 @@ export type Plan = {
   storybook: boolean;
 };
 
+export function frontendMatrixOperatingSystems(plan: Plan): string[] {
+  return plan.windows ? ["ubuntu-latest", "windows-latest"] : ["ubuntu-latest"];
+}
+
 export function fullPlan(): Plan {
   return { full: true, frontend: true, native: true, credentials: true, windows: true, storybook: true };
 }

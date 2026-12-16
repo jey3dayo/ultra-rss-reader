@@ -618,6 +618,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [change-plan, toolchain, format, lint, react-doctor-diff, rust-clippy, macos-native, test-node, test-rust, test-jsdom, build, storybook-a11y, native-smoke, audit]
     if: always()
+    permissions:
+      actions: read
+      contents: read
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -630,4 +633,5 @@ jobs:
         env:
           CI_PLAN: ${{ needs.change-plan.outputs.plan }}
           CI_NEEDS: ${{ toJSON(needs) }}
+          CI_ACTIONS_TOKEN: ${{ github.token }}
         run: node scripts/ci/quality-gate.ts

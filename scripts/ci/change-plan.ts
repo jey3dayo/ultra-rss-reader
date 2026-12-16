@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { detectPlan } from "./plan.ts";
+import { detectPlan, frontendMatrixOperatingSystems } from "./plan.ts";
 
 const plan = detectPlan(process.env.GITHUB_EVENT_NAME ?? "", () => {
   const base = process.env.PR_BASE_SHA;
@@ -33,7 +33,7 @@ const outputs = {
   credentials: String(plan.credentials),
   full: String(plan.full),
   empty: String(plan.empty === true),
-  frontend_os: JSON.stringify(plan.windows ? ["ubuntu-latest", "windows-latest"] : ["ubuntu-latest"]),
+  frontend_os: JSON.stringify(frontendMatrixOperatingSystems(plan)),
 };
 if (!process.env.GITHUB_OUTPUT) throw new Error("GITHUB_OUTPUT is required");
 appendFileSync(
