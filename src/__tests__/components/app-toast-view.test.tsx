@@ -296,6 +296,46 @@ describe("AppToastView", () => {
     expect(onAccountSettings).toHaveBeenCalledTimes(1);
   });
 
+  it.each([APP_TOAST_PLACEMENTS.bottomRight, APP_TOAST_PLACEMENTS.browserRail])(
+    "keeps the pending toast action in place and focusable in %s",
+    async (placement) => {
+      const user = userEvent.setup();
+      const onOpen = vi.fn();
+      const onClose = vi.fn();
+      const action = { label: "Open save location", onClick: onOpen };
+      const toastMessage = { message: "Saved to feeds.opml", variant: "opml-export" as const, actions: [action] };
+      const { rerender } = render(<AppToastView toastMessage={toastMessage} onClose={onClose} placement={placement} />);
+
+      const button = screen.getByRole("button", { name: action.label });
+      button.focus();
+      rerender(
+        <AppToastView
+          toastMessage={{
+            ...toastMessage,
+            message: "Opening save location…",
+            actions: [{ ...action, disabled: true }],
+          }}
+          onClose={onClose}
+          placement={placement}
+        />,
+      );
+
+      expect(screen.getByRole("button", { name: action.label })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).not.toBeDisabled();
+      expect(screen.getByText("Opening save location…")).toBeVisible();
+      await user.keyboard("{Enter} ");
+      await user.click(button);
+      expect(onOpen).not.toHaveBeenCalled();
+
+      rerender(<AppToastView toastMessage={toastMessage} onClose={onClose} placement={placement} />);
+      expect(button).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("renders disabled toast actions as disabled buttons", async () => {
     const user = userEvent.setup();
     const onUpdate = vi.fn();

@@ -290,6 +290,7 @@
     "export_opml": "OPMLをエクスポート",
     "export_opml_saved": "{{fileName}} に保存しました",
     "export_opml_open_location": "保存先を開く",
+    "export_opml_opening_location": "保存先を開いています…",
     "export_opml_open_location_failed": "保存先を開けませんでした。保存時に選んだフォルダを確認してください。",
     "exporting_opml": "OPMLをエクスポート中…",
     "local_sync_heading": "ローカル同期フォルダ",

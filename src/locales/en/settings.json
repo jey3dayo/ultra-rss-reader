@@ -290,6 +290,7 @@
     "export_opml": "Export OPML",
     "export_opml_saved": "Saved to {{fileName}}",
     "export_opml_open_location": "Open save location",
+    "export_opml_opening_location": "Opening save location…",
     "export_opml_open_location_failed": "Couldn't open the save location. Check the folder you chose when saving.",
     "exporting_opml": "Exporting OPML…",
     "local_sync_heading": "Local sync folder",

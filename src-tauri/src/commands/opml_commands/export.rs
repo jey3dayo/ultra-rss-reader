@@ -32,7 +32,11 @@ struct SavedOpmlExport {
 pub(crate) struct OpmlExportReveal(Mutex<Option<SavedOpmlExport>>);
 
 impl OpmlExportReveal {
-    fn remember(&self, path: PathBuf, file_name: String) -> OpmlExportReceipt {
+    fn remember(&self, path: PathBuf) -> OpmlExportReceipt {
+        let file_name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let id = Uuid::new_v4();
         let mut saved = self
             .0
@@ -51,7 +55,10 @@ impl OpmlExportReveal {
 
     fn path_for(&self, export_id: &str) -> Option<PathBuf> {
         let id = Uuid::parse_str(export_id).ok()?;
-        let saved = self.0.lock().ok()?;
+        let saved = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let export = saved.as_ref()?;
         (export.id == id && Instant::now() < export.expires_at).then(|| export.path.clone())
     }
@@ -70,16 +77,9 @@ pub fn export_opml_to_file(
     path: String,
 ) -> Result<OpmlExportReceipt, AppError> {
     let path = validate_opml_export_path(path)?;
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or_else(|| AppError::UserVisible {
-            message: "OPML export needs a valid file name.".to_owned(),
-        })?
-        .to_owned();
     let db = crate::commands::lock_db(&state.db)?;
     export_opml_to_file_in_db(&db, account_id, &path)?;
-    Ok(state.opml_export_reveal.remember(path, file_name))
+    Ok(state.opml_export_reveal.remember(path))
 }
 
 #[tauri::command]
@@ -119,10 +119,10 @@ mod tests {
         let reveal = OpmlExportReveal::default();
         let first_path = Path::new("first").join("feeds.opml");
         let second_path = Path::new("second").join("feeds.txt.opml");
-        let first = reveal.remember(first_path.clone(), "feeds.opml".to_owned());
+        let first = reveal.remember(first_path.clone());
         assert_eq!(reveal.path_for(&first.export_id), Some(first_path));
 
-        let second = reveal.remember(second_path.clone(), "feeds.txt.opml".to_owned());
+        let second = reveal.remember(second_path.clone());
         assert_eq!(second.file_name, "feeds.txt.opml");
         assert!(reveal.path_for(&first.export_id).is_none());
         assert!(reveal.path_for("second/feeds.txt.opml").is_none());
@@ -132,5 +132,38 @@ mod tests {
             saved.expires_at = Instant::now();
         }
         assert!(reveal.path_for(&second.export_id).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reveals_the_original_non_utf8_unix_file_name() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root
+            .path()
+            .join(std::ffi::OsString::from_vec(b"feeds-\xff.opml".to_vec()));
+        write_opml_export_atomic(&path, "<opml />").unwrap();
+
+        let reveal = OpmlExportReveal::default();
+        let receipt = reveal.remember(path.clone());
+        assert_eq!(receipt.file_name, "feeds-�.opml");
+        let revealed = reveal.path_for(&receipt.export_id).unwrap();
+        assert_eq!(revealed, path);
+        assert_eq!(std::fs::read_to_string(revealed).unwrap(), "<opml />");
+    }
+
+    #[test]
+    fn reveals_the_saved_path_after_lock_poisoning() {
+        let reveal = OpmlExportReveal::default();
+        let path = PathBuf::from("feeds.opml");
+        let receipt = reveal.remember(path.clone());
+        let result = std::panic::catch_unwind(|| {
+            let _saved = reveal.0.lock().unwrap();
+            panic!("synthetic poisoned receipt");
+        });
+
+        assert!(result.is_err());
+        assert_eq!(reveal.path_for(&receipt.export_id), Some(path));
     }
 }

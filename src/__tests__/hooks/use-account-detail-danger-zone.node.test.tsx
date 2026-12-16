@@ -552,7 +552,15 @@ describe("useAccountDetailDangerZone", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(TOAST_AUTO_DISMISS_TIMEOUT_MS + 1);
       });
-      expect(useUiStore.getState()[slot]).toMatchObject({ message: "Saved to Local-feeds.opml" });
+      const pendingToast = useUiStore.getState()[slot];
+      expect(pendingToast).toMatchObject({
+        message: "Opening save location…",
+        actions: [{ label: "Open save location", disabled: true }],
+      });
+      act(() => {
+        pendingToast?.actions?.[0]?.onClick();
+      });
+      expect(revealExportedOpmlMock).toHaveBeenCalledTimes(1);
 
       const anotherToast = { message: "Newer warning", severity: "warning", persistent: true } as const;
       if (kind === "new primary") act(() => useUiStore.getState().showToast(anotherToast));
@@ -565,6 +573,10 @@ describe("useAccountDetailDangerZone", () => {
         severity: "error",
         message: "Couldn't open the save location. Check the folder you chose when saving.",
       });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TOAST_AUTO_DISMISS_TIMEOUT_MS + 1);
+      });
+      expect(useUiStore.getState()[slot]).toBeNull();
       if (kind !== "primary") {
         expect(useUiStore.getState().toastMessage).toBe(kind === "recovery" ? recovery : anotherToast);
       }

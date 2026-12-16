@@ -336,7 +336,7 @@ export function setupDevMocks(
         return { file_name: "feeds.opml", export_id: "de305d54-75b4-431b-adb2-eb6b9e546014" };
       case "reveal_exported_opml":
         parseBrowserMockArgs("reveal_exported_opml", rawIpcPayload);
-        throw { type: "UserVisible", message: "Could not open the OPML save location." } satisfies AppError;
+        return null;
 
       case "list_feed_tags":
         return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));

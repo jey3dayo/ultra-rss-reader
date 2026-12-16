@@ -44,6 +44,7 @@ type AppToastRailContentProps = {
   SeverityIcon?: LucideIcon;
   progress?: number | null;
   actions: ToastAction[];
+  focusableWhenDisabled: boolean;
   linkAction?: ToastAction;
   isDecision: boolean;
   showClose: boolean;
@@ -58,6 +59,7 @@ export function AppToastRailContent({
   SeverityIcon,
   progress,
   actions,
+  focusableWhenDisabled,
   linkAction,
   isDecision,
   showClose,
@@ -77,7 +79,7 @@ export function AppToastRailContent({
       <span className="min-w-0 flex-1 truncate leading-snug" title={message}>
         {message}
       </span>
-      {linkAction && <RailActionButton action={linkAction} role="link" />}
+      {linkAction && <RailActionButton action={linkAction} role="link" focusableWhenDisabled={focusableWhenDisabled} />}
       {actions.length > 0 && (
         <div
           className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 touch:gap-y-3.5"
@@ -87,6 +89,7 @@ export function AppToastRailContent({
             <RailActionButton
               key={action.label}
               action={action}
+              focusableWhenDisabled={focusableWhenDisabled}
               role={resolveRailActionRole(isDecision, index === actions.length - 1)}
             />
           ))}
@@ -123,12 +126,19 @@ export function AppToastRailContent({
   );
 }
 
-function RailActionButton({ action, role }: { action: ToastAction; role: RailActionRole }) {
+type RailActionButtonProps = {
+  action: ToastAction;
+  role: RailActionRole;
+  focusableWhenDisabled: boolean;
+};
+
+function RailActionButton({ action, role, focusableWhenDisabled }: RailActionButtonProps) {
   return (
     <Button
       type="button"
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
+      focusableWhenDisabled={focusableWhenDisabled}
       variant={RAIL_ACTION_BUTTON_VARIANTS[role]}
       size="multiline"
       data-action-role={role === "link" ? undefined : role}
