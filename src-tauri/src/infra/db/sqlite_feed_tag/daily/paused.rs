@@ -74,7 +74,8 @@ pub(crate) fn paused_changes(conn: &Connection, account: &str) -> DomainResult<V
         .collect();
     for tag in prerequisites {
         if let Some(id) = creates.get(&tag) {
-            held.entry((tag, None)).or_insert_with(|| (id.clone(), "name"));
+            held.entry((tag, None))
+                .or_insert_with(|| (id.clone(), "name"));
         }
     }
     let mut result = Vec::new();

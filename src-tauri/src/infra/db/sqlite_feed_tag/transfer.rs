@@ -49,7 +49,12 @@ pub(crate) fn snapshot(conn: &Connection, account_id: &str) -> DomainResult<Snap
         feeds.insert(row.get(0)?, key);
     }
     let retired = super::daily::retired_ids(conn, account_id)?;
-    Ok(Snapshot { group, tags, feeds, retired })
+    Ok(Snapshot {
+        group,
+        tags,
+        feeds,
+        retired,
+    })
 }
 
 pub(crate) fn import(

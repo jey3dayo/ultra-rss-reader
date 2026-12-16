@@ -59,7 +59,7 @@ pub(crate) fn configure(
 pub(crate) fn held_for_private(conn: &Connection, account: &str) -> DomainResult<bool> {
     let has_private = conn.query_row(
         "SELECT EXISTS(
-             SELECT 1 FROM feed_tag_sync_events WHERE account_id=?1 AND state='private'
+             SELECT 1 FROM feed_tag_sync_events WHERE account_id=?1 AND state IN ('paused','private')
          )",
         [account],
         |row| row.get::<_, bool>(0),
@@ -199,7 +199,10 @@ pub(crate) fn process(
         if destination != receiver_id || recorded != digest {
             return Err(invalid());
         }
-        return Ok(Processed { receipt, changed: false });
+        return Ok(Processed {
+            receipt,
+            changed: false,
+        });
     }
 
     let mut receipt = Receipt::new(request_id, receiver_id, Decision::Invalid);
@@ -228,7 +231,10 @@ fn apply_request(
     let account = &channel.account;
     let view = shared_projection(tx, account)?;
     let mut tags = view.names;
-    let names: BTreeSet<_> = tags.values().map(|name| name.to_ascii_lowercase()).collect();
+    let names: BTreeSet<_> = tags
+        .values()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
 
     let mut added_tags = Vec::new();
     for tag in &request.tags {

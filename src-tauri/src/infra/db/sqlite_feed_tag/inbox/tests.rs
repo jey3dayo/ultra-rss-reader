@@ -241,6 +241,7 @@ fn unselected_paused_changes_stay_private_in_agent_catalog_and_results() {
         &["local".into()],
     )
     .unwrap();
+    assert!(held_for_private(&conn, "a").unwrap());
     let reviewed: Vec<_> = daily::paused_changes(&conn, "a")
         .unwrap()
         .into_iter()
