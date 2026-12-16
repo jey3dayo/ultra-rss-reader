@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FolderDto } from "@/api/tauri-commands";
 import { useReorderFolders, useResetFolderOrder } from "@/hooks/use-folder-reorder";
@@ -27,7 +27,7 @@ type FolderMoveTarget = Pick<FolderDto, "id" | "account_id" | "name">;
 type FolderMoveFocus = {
   accountId: string;
   trigger: HTMLElement | null;
-  folderId: string;
+  optimisticVisibleOrder: readonly string[] | null;
   pending: boolean;
 };
 
@@ -45,15 +45,10 @@ function canFocusFolder(trigger: HTMLElement | null): trigger is HTMLElement {
   );
 }
 
-function restoreMovedFolderFocus(focusRef: RefObject<FolderMoveFocus | null>, move: FolderMoveFocus) {
-  scheduleReaderFocusFrame(() => {
-    if (focusRef.current !== move) return;
-    if (!move.pending) focusRef.current = null;
-    const { trigger, accountId } = move;
-    if (!canFocusFolder(trigger) || !isCurrentFolderAccount(accountId)) return;
-    const { activeElement, body } = trigger.ownerDocument;
-    if (activeElement === body || activeElement === trigger) trigger.focus({ preventScroll: true });
-  });
+function restoreMovedFolderFocus({ trigger, accountId }: FolderMoveFocus) {
+  if (!canFocusFolder(trigger) || !isCurrentFolderAccount(accountId)) return;
+  const { activeElement, body } = trigger.ownerDocument;
+  if (activeElement === body || activeElement === trigger) trigger.focus({ preventScroll: true });
 }
 
 export function useSidebarFolderReorderActions({
@@ -112,8 +107,15 @@ export function useSidebarFolderReorderActions({
 
   useLayoutEffect(() => {
     const move = moveFocusRef.current;
-    if (move?.accountId === accountId && visibleOrderedFolderIds.includes(move.folderId)) {
-      restoreMovedFolderFocus(moveFocusRef, move);
+    const expectedOrder = move?.optimisticVisibleOrder;
+    if (
+      move?.pending &&
+      move.accountId === accountId &&
+      expectedOrder?.length === visibleOrderedFolderIds.length &&
+      expectedOrder.every((id, index) => visibleOrderedFolderIds[index] === id)
+    ) {
+      move.optimisticVisibleOrder = null;
+      restoreMovedFolderFocus(move);
     }
   }, [accountId, visibleOrderedFolderIds]);
 
@@ -146,19 +148,16 @@ export function useSidebarFolderReorderActions({
         }
 
         const next = resolveVisibleFolderNeighbor(current.visibleOrderedFolderIds, id, direction);
-        const move = { accountId: account, trigger, folderId: id, pending: false };
         if (next?.neighborId !== neighbor.neighborId) {
-          if (needsConfirmation) {
-            moveFocusRef.current = move;
-            setLiveRegionMessage(t("folder_reorder_changed"));
-            restoreMovedFolderFocus(moveFocusRef, move);
-          }
+          if (needsConfirmation) setLiveRegionMessage(t("folder_reorder_changed"));
           return;
         }
 
-        move.pending = true;
+        const optimisticVisibleOrder = [...current.visibleOrderedFolderIds];
+        optimisticVisibleOrder[optimisticVisibleOrder.indexOf(id)] = next.neighborId;
+        optimisticVisibleOrder[next.position - 1] = id;
+        const move: FolderMoveFocus = { accountId: account, trigger, optimisticVisibleOrder, pending: true };
         moveFocusRef.current = move;
-        restoreMovedFolderFocus(moveFocusRef, move);
         try {
           if (!(await current.reorderFolderToVisibleIndex(id, next.targetVisibleIndex))) return;
           if (needsConfirmation) rememberFolderOrderConfirmation(account);
@@ -172,7 +171,11 @@ export function useSidebarFolderReorderActions({
           );
         } finally {
           move.pending = false;
-          restoreMovedFolderFocus(moveFocusRef, move);
+          scheduleReaderFocusFrame(() => {
+            if (moveFocusRef.current !== move) return;
+            moveFocusRef.current = null;
+            restoreMovedFolderFocus(move);
+          });
         }
       };
 

@@ -139,7 +139,7 @@ describe("useSidebarFolderReorderActions", () => {
     expect(showConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["success", "failure", "focus moved away"] as const)(
+  it.each(["success", "failure", "focus moved away", "body during an unrelated update"] as const)(
     "keeps the folder focused during a save and honors the final focus after %s",
     async (outcome) => {
       if (outcome === "failure") suppressConsoleError();
@@ -200,6 +200,23 @@ describe("useSidebarFolderReorderActions", () => {
       });
 
       if (outcome === "focus moved away") otherPane.focus();
+      if (outcome === "body during an unrelated update") {
+        folder.blur();
+        expect(document.activeElement).toBe(document.body);
+        await act(async () => {
+          queryClient.setQueryData(queryKey, [
+            { ...folders[0], id: "folder-c", name: "Charlie", sort_order: 0 },
+            { ...folders[1], sort_order: 1 },
+            { ...folders[0], sort_order: 2 },
+          ]);
+        });
+        await waitFor(() => expect(sidebar.getAllByRole("button")[1]).toBe(folder));
+        await act(async () => {
+          await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+        });
+        expect(view.queryByText("Saving")).not.toBeNull();
+        expect(document.activeElement).toBe(document.body);
+      }
       await act(async () => {
         if (outcome === "failure") {
           const error: AppError = { type: "UserVisible", message: "Folder list is out of date." };
