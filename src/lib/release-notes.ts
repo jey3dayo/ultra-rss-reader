@@ -62,7 +62,8 @@ export function parseReleaseNotes(body: string): ReleaseNoteSection[] {
 const TRACKER_URL = String.raw`https://github\.com/jey3dayo/ultra-rss-reader/(?:pull|issues)/[1-9]\d*(?:#[\w-]+)?`;
 const TRACKER_NUMBER = String.raw`(?:PR\s+|Issue\s+)?#[1-9]\d*`;
 const TRACKER_NUMBER_LINK = String.raw`\[${TRACKER_NUMBER}\]\(${TRACKER_URL}\)`;
-const TRACKER_REFERENCE = `(?:${TRACKER_NUMBER_LINK}|${TRACKER_NUMBER}|<${TRACKER_URL}>|${TRACKER_URL})`;
+const TRACKER_RANGE = String.raw`${TRACKER_NUMBER}\s*[-–—〜～~]\s*${TRACKER_NUMBER}`;
+const TRACKER_REFERENCE = `(?:${TRACKER_NUMBER_LINK}|${TRACKER_RANGE}|${TRACKER_NUMBER}|<${TRACKER_URL}>|${TRACKER_URL})`;
 const TRACKER_LIST = String.raw`\s*${TRACKER_REFERENCE}(?:\s*[,，、]\s*${TRACKER_REFERENCE})*\s*`;
 const TRACKER_SUFFIX = new RegExp(
   String.raw`(?:\s*（${TRACKER_LIST}）|(?:^|\s+|(?<=[。.!?]))\(${TRACKER_LIST}\)|(?:^|\s+)${TRACKER_NUMBER_LINK})\s*$`,

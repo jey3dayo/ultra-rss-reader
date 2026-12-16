@@ -50,6 +50,24 @@ describe("parseReleaseNotes", () => {
   });
 });
 describe("formatStoreReleaseNotes", () => {
+  it("removes trailing tracker ranges without stripping ranges in prose", () => {
+    const body = [
+      "- 内部処理を整理しました。(#365–#371、#374、#376–#382、#385)",
+      "- 既存の挙動を維持しました。(#365–#371)",
+      "- Fixed loading. （#100 - #102, #104）",
+      "- GitHub Issues（#51〜#56）へ移行しました。",
+    ].join("\n");
+
+    expect(formatStoreReleaseNotes(body)).toBe(
+      [
+        "- 内部処理を整理しました。",
+        "- 既存の挙動を維持しました。",
+        "- Fixed loading.",
+        "- GitHub Issues（#51〜#56）へ移行しました。",
+      ].join("\n"),
+    );
+  });
+
   it("strips only tracker annotations and keeps the DB warning and real help", () => {
     const tracker = "https://github.com/jey3dayo/ultra-rss-reader";
     const warning =
