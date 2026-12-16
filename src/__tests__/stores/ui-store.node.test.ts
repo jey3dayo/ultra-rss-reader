@@ -34,6 +34,7 @@ import { useUiStore } from "../../stores/ui-store";
 type ExpectedUiStoreReaderActions = UiStoreReaderSelectionActions &
   Pick<
     UiStoreState,
+    | "openAddedFeed"
     | "openSubscriptionsIndex"
     | "closeSubscriptionsWorkspace"
     | "switchSubscriptionsAccount"
@@ -300,7 +301,6 @@ describe("useUiStore", () => {
         | "restoreAccountSelection"
         | "clearSelectedAccount"
         | "selectFeed"
-        | "openAddedFeed"
         | "selectFeedFromCurrentContext"
         | "selectFolder"
         | "selectFolderFromCurrentContext"
