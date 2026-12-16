@@ -339,11 +339,8 @@ describe("BrowserView", () => {
       return null;
     });
 
-    useUiStore.setState({
-      selectedArticleId: "art-1",
-      contentMode: "browser",
-      browserUrl: "https://example.com/article",
-    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser("https://example.com/article");
 
     render(<BrowserViewHarness />, { wrapper: createWrapper() });
 
@@ -1341,7 +1338,11 @@ describe("BrowserView", () => {
     render(<BrowserViewHarness />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Web Preview isn't available in this environment.")).toBeInTheDocument();
-    expect(screen.getByText("The embedded preview requires the desktop app.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The embedded preview requires the desktop app. You can still open the original page in your external browser.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open in external browser" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
   });

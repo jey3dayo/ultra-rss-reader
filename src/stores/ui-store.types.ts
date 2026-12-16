@@ -74,6 +74,7 @@ export type UiState = {
   articleEngagement: ArticleEngagement;
   viewMode: ViewMode;
   browserUrl: string | null;
+  browserRequestId: number;
   browserArticleId: string | null;
   webPreviewSessionMode: WebPreviewSessionMode;
   browserNavigationState: BrowserNavigationState | null;

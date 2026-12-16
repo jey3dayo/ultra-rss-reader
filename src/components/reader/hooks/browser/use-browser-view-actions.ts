@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { useCallback, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import {
   type BrowserWebviewState,
   focusBrowserWebview,
@@ -37,6 +37,16 @@ type UseBrowserViewActionsResult = Pick<
   "handleGoBack" | "handleGoForward" | "handleRetry" | "handleReload" | "handleOpenExternal" | "handleOpenOriginal"
 >;
 
+function isCurrentBrowserRequest(browserUrl: string, browserRequestId: number) {
+  const state = useUiStore.getState();
+  return (
+    state.browserUrl === browserUrl &&
+    state.browserRequestId === browserRequestId &&
+    state.browserArticleId === state.selectedArticleId &&
+    !state.browserCloseInFlight
+  );
+}
+
 export function useBrowserViewActions({
   browserUrl,
   browserStateRef,
@@ -49,8 +59,16 @@ export function useBrowserViewActions({
   fallbackInFlightRef,
 }: UseBrowserViewActionsParams): UseBrowserViewActionsResult {
   const browserWebviewCommandGenerationRef = useRef(0);
+  const browserRequestId = useUiStore((state) => state.browserRequestId);
   const keepWebPreviewFocus = usePreferencesStore(
     (state) => resolvePreferenceValue(state.prefs, "web_preview_keep_focus") === "true",
+  );
+
+  useLayoutEffect(
+    () => () => {
+      browserWebviewCommandGenerationRef.current += 1;
+    },
+    [],
   );
 
   const applyBrowserState = useCallback(
@@ -88,10 +106,18 @@ export function useBrowserViewActions({
 
   const runBrowserWebviewCommand = useCallback(
     async (command: BrowserWebviewCommand, errorLabel: string) => {
+      if (!browserUrl || !isCurrentBrowserRequest(browserUrl, browserRequestId)) {
+        return;
+      }
+
       const commandGeneration = browserWebviewCommandGenerationRef.current + 1;
       browserWebviewCommandGenerationRef.current = commandGeneration;
+      const isCurrent = () =>
+        browserWebviewCommandGenerationRef.current === commandGeneration &&
+        isCurrentBrowserRequest(browserUrl, browserRequestId);
+
       const result = await command();
-      if (browserWebviewCommandGenerationRef.current !== commandGeneration) {
+      if (!isCurrent()) {
         return;
       }
 
@@ -99,7 +125,7 @@ export function useBrowserViewActions({
         applyBrowserState(Result.unwrap(result));
         if (keepWebPreviewFocus) {
           const focusResult = await focusBrowserWebview();
-          if (browserWebviewCommandGenerationRef.current !== commandGeneration) {
+          if (!isCurrent()) {
             return;
           }
           if (Result.isFailure(focusResult)) {
@@ -118,7 +144,14 @@ export function useBrowserViewActions({
       console.error(errorLabel, error);
       showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error" });
     },
-    [applyBrowserState, keepWebPreviewFocus, recoverMissingEmbeddedBrowserWebview, showToast],
+    [
+      applyBrowserState,
+      browserRequestId,
+      browserUrl,
+      keepWebPreviewFocus,
+      recoverMissingEmbeddedBrowserWebview,
+      showToast,
+    ],
   );
 
   const handleGoBack = useCallback(async () => {
@@ -134,7 +167,7 @@ export function useBrowserViewActions({
   }, [browserStateRef, runBrowserWebviewCommand]);
 
   const handleRetry = useCallback(() => {
-    if (!browserUrl) {
+    if (!browserUrl || !isCurrentBrowserRequest(browserUrl, browserRequestId)) {
       return;
     }
 
@@ -149,7 +182,7 @@ export function useBrowserViewActions({
     void syncBrowserWebview(requestedUrl, "create").catch((error: unknown) => {
       if (
         browserWebviewCommandGenerationRef.current !== retryGeneration ||
-        useUiStore.getState().browserUrl !== requestedUrl
+        !isCurrentBrowserRequest(requestedUrl, browserRequestId)
       ) {
         return;
       }
@@ -161,6 +194,7 @@ export function useBrowserViewActions({
       });
     });
   }, [
+    browserRequestId,
     browserStateRef,
     browserUrl,
     clearSurfaceIssue,
@@ -194,8 +228,7 @@ export function useBrowserViewActions({
   }, [browserStateRef, browserUrl, showToast]);
 
   const handleOpenOriginal = useCallback(async () => {
-    const currentSession = useUiStore.getState();
-    if (!browserUrl || currentSession.browserUrl !== browserUrl || currentSession.browserCloseInFlight) {
+    if (!browserUrl || !isCurrentBrowserRequest(browserUrl, browserRequestId)) {
       return;
     }
 
@@ -204,7 +237,7 @@ export function useBrowserViewActions({
       showToast,
       errorLabel: "Failed to open preview in external browser",
     });
-  }, [browserUrl, showToast]);
+  }, [browserRequestId, browserUrl, showToast]);
 
   return {
     handleGoBack,

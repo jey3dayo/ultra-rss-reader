@@ -43,8 +43,14 @@ describe("browser-surface-issue", () => {
     });
   });
 
-  it("keeps fallback retry available without depending on the failure text", () => {
-    expect(createBrowserSurfaceFallback("", labels)).toMatchObject({ kind: "failed", canRetry: true });
+  it.each(["", " \t\n "])("treats a blank fallback error as unsupported: %j", (errorMessage) => {
+    expect(createBrowserSurfaceFallback(errorMessage, labels)).toEqual({
+      kind: "unsupported",
+      title: labels.blocked,
+      description: labels.blockedHint,
+      detail: null,
+      canRetry: false,
+    });
   });
 
   it("only shows the browser-mode issue when runtime is unavailable and loading is done", () => {

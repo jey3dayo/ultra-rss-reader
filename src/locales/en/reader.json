@@ -149,7 +149,7 @@
   "browser_embed_failed_hint": "Try again or open the original page in your browser.",
   "browser_embed_technical_detail": "Technical detail",
   "browser_embed_browser_mode": "Web Preview isn't available in this environment.",
-  "browser_embed_browser_mode_hint": "The embedded preview requires the desktop app.",
+  "browser_embed_browser_mode_hint": "The embedded preview requires the desktop app. You can still open the original page in your external browser.",
   "retry_web_preview": "Retry Web Preview",
   "debug_hud_title": "Debug HUD",
   "show_debug_hud": "Show debug HUD",

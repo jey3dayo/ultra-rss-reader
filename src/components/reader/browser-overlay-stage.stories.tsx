@@ -82,7 +82,8 @@ const retryableSurfaceIssue: BrowserSurfaceIssue = {
 const runtimeUnavailableSurfaceIssue: BrowserSurfaceIssue = {
   kind: "runtime_unavailable",
   title: "Web Preview isn't available in this environment.",
-  description: "The embedded preview requires the desktop app.",
+  description:
+    "The embedded preview requires the desktop app. You can still open the original page in your external browser.",
   detail: null,
   canRetry: false,
 };

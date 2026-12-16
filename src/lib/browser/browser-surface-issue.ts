@@ -40,7 +40,7 @@ export function createBrowserSurfaceFallback(
   errorMessage: string | null,
   labels: Pick<BrowserSurfaceIssueLabels, "failed" | "failedHint" | "blocked" | "blockedHint">,
 ): BrowserSurfaceIssue {
-  if (errorMessage !== null) {
+  if (errorMessage?.trim()) {
     return createBrowserSurfaceFailure(errorMessage, labels);
   }
 
