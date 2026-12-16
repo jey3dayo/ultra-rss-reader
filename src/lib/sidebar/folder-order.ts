@@ -1,6 +1,7 @@
 import type { FolderDto } from "@/api/tauri-commands";
 
 export type FolderOrderMode = "name" | "manual";
+export type FolderMoveDirection = "up" | "down";
 
 export function resolveFolderOrderMode(folderOrderMode: FolderOrderMode | undefined): FolderOrderMode {
   return folderOrderMode === "manual" ? "manual" : "name";
@@ -54,6 +55,22 @@ function buildFullFolderOrderAfterVisibleReorder(params: {
   const { folders, folderOrderMode, visibleOrderBefore, visibleOrderAfter } = params;
   const fullOrder = sortSidebarFolders(folders, folderOrderMode).map((folder) => folder.id);
   return applyVisibleReorderToFullOrder(fullOrder, visibleOrderBefore, visibleOrderAfter);
+}
+
+export function resolveVisibleFolderNeighbor(
+  visibleOrder: readonly string[],
+  folderId: string,
+  direction: FolderMoveDirection,
+) {
+  const index = visibleOrder.indexOf(folderId);
+  const neighborIndex = index + (direction === "up" ? -1 : 1);
+  const neighborId = visibleOrder[neighborIndex];
+  if (index === -1 || neighborId === undefined) return null;
+  return {
+    neighborId,
+    targetVisibleIndex: neighborIndex + (direction === "down" ? 1 : 0),
+    position: neighborIndex + 1,
+  };
 }
 
 export function buildFullFolderOrderAfterVisibleMove(params: {

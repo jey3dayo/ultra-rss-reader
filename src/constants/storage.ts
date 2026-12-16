@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   sidebarExpandedFolders: "ultra-rss:sidebar-expanded-folders",
   startupSyncLastTriggeredAt: "ultra-rss:startup-sync-last-triggered-at",
   subscriptionReviewDecisions: "ultra-rss:subscription-review-decisions",
+  folderOrderConfirmations: "ultra-rss:folder-order-confirmations",
 } as const;
 export type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
@@ -15,7 +16,8 @@ export type StorageKeySchemaPolicy =
   | "command-history-json"
   | "sidebar-expanded-folders-json"
   | "startup-sync-timestamp"
-  | "subscription-review-decisions-json";
+  | "subscription-review-decisions-json"
+  | "folder-order-confirmations-json";
 export type StorageKeyCleanupPolicy = "mirror-retained" | "user-clearable" | "startup-window-expiring";
 export type StorageKeyOwner =
   | "preferences-store"
@@ -23,7 +25,8 @@ export type StorageKeyOwner =
   | "command-palette-history"
   | "sidebar-startup-folder-expansion"
   | "startup-sync-storage"
-  | "subscription-review-store";
+  | "subscription-review-store"
+  | "folder-order-confirmation";
 
 export const STORAGE_KEY_POLICIES = {
   theme: {
@@ -54,6 +57,11 @@ export const STORAGE_KEY_POLICIES = {
   subscriptionReviewDecisions: {
     owner: "subscription-review-store",
     schema: "subscription-review-decisions-json",
+    cleanup: "user-clearable",
+  },
+  folderOrderConfirmations: {
+    owner: "folder-order-confirmation",
+    schema: "folder-order-confirmations-json",
     cleanup: "user-clearable",
   },
 } as const satisfies Record<
@@ -109,3 +117,5 @@ export const MAX_STORED_SUBSCRIPTION_REVIEW_ACCOUNTS = 100;
 export const MAX_STORED_SUBSCRIPTION_REVIEW_FEEDS_PER_ACCOUNT = 500;
 export const MAX_STORED_SUBSCRIPTION_REVIEW_STORAGE_LENGTH = 2_000_000;
 export const SUBSCRIPTION_REVIEW_DECISIONS_STORAGE_VERSION = 1;
+export const MAX_STORED_FOLDER_ORDER_CONFIRMATION_ACCOUNTS = 128;
+export const MAX_STORED_FOLDER_ORDER_CONFIRMATIONS_LENGTH = 65_536;

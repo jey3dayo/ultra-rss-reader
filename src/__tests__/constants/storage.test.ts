@@ -60,6 +60,11 @@ describe("storage constants", () => {
         schema: "subscription-review-decisions-json",
         cleanup: "user-clearable",
       },
+      {
+        owner: "folder-order-confirmation",
+        schema: "folder-order-confirmations-json",
+        cleanup: "user-clearable",
+      },
     ]);
   });
 
@@ -76,6 +81,7 @@ describe("storage constants", () => {
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,
         STORAGE_KEYS.subscriptionReviewDecisions,
+        STORAGE_KEYS.folderOrderConfirmations,
       ],
       privateDataExportKeys: [
         STORAGE_KEYS.theme,
@@ -84,6 +90,7 @@ describe("storage constants", () => {
         STORAGE_KEYS.sidebarExpandedFolders,
         STORAGE_KEYS.startupSyncLastTriggeredAt,
         STORAGE_KEYS.subscriptionReviewDecisions,
+        STORAGE_KEYS.folderOrderConfirmations,
       ],
     });
   });

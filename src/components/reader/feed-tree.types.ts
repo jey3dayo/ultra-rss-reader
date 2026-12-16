@@ -59,7 +59,7 @@ export type FeedTreeViewProps = {
   onMarkFolderRead?: (folder: FeedTreeFolderViewModel) => void;
   displayFavicons: boolean;
   emptyState: FeedTreeEmptyState;
-  renderFolderContextMenu?: (folder: FeedTreeFolderViewModel) => ReactNode;
+  renderFolderContextMenu?: (folder: FeedTreeFolderViewModel, trigger: RefObject<HTMLElement | null>) => ReactNode;
   renderFeedContextMenu?: FeedTreeMenuRenderer;
   canDragFeeds?: boolean;
   draggedFeedId?: string | null;
