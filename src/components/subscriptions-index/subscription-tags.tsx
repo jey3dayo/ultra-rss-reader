@@ -1,21 +1,28 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Tags } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedTagDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { Button, Checkbox, FormDialogShell, StackedSelectField } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { buildSubscriptionListGroups, resolveSubscriptionListGroupKey } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
+import { useUiStore } from "@/stores/ui-store";
+import { SingleFeedTagEditor } from "./single-feed-tag-editor";
 import { SubscriptionTagEditor } from "./subscription-tag-editor";
 
 type Filters = NonNullable<SubscriptionsWorkspaceReturnState["tagFilters"]>;
 const emptyFilters: Filters = { folder: "", host: "", tagIds: [] };
 const noTags: FeedTagDto[] = [];
 
-type Panel = { kind: "filter" } | { kind: "edit"; rows: SubscriptionListRow[]; single: boolean };
+type Panel =
+  | { kind: "filter" }
+  | { kind: "single"; feed: Pick<FeedDto, "account_id" | "id" | "title"> }
+  | { kind: "bulk"; rows: SubscriptionListRow[] };
 
 function indexTags(tags: FeedTagDto[]) {
   const byFeed = new Map<string, FeedTagDto[]>();
@@ -42,6 +49,13 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   );
   const groups = useMemo(() => buildSubscriptionListGroups(rows, t("meta_folder_none")), [rows, t]);
   const unavailable = query.isError && query.data === undefined;
+  const loadStatus: "cached" | "paused" | "unavailable" | null = !query.isError
+    ? null
+    : !unavailable
+      ? "cached"
+      : filters.tagIds.length
+        ? "paused"
+        : "unavailable";
   const selected = useMemo(() => new Set(unavailable ? [] : filters.tagIds), [filters.tagIds, unavailable]);
   const scopedRows = useMemo(
     () =>
@@ -67,7 +81,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   const tagNames = new Map(tags.map((tag) => [tag.id, tag.name]));
   const { refetch } = query;
   const retry = useCallback(() => void refetch(), [refetch]);
-  const open = useCallback((next: Panel) => setPanel({ ...next, trigger: getRestorableActiveElement() }), []);
+  const open = useCallback((next: Panel, trigger = getRestorableActiveElement()) => setPanel({ ...next, trigger }), []);
   const clear = useCallback(() => setFilters(emptyFilters), []);
   const label = [
     filters.folder && (folderLabel ?? t("feed_tags.missing")),
@@ -78,6 +92,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     .join(" · ");
   return {
     scopedRows,
+    query,
     panel,
     tags,
     byFeed,
@@ -87,13 +102,15 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     setFilters,
     label,
     unavailable,
-    failed: query.isError,
+    loadStatus,
     loading: query.isPending,
     retry,
     open,
     close: (fallback: HTMLElement | null) => {
       setPanel(null);
-      restoreFocusOnMicrotask(panel?.trigger?.isConnected ? panel.trigger : fallback);
+      if (panel?.kind !== "single") {
+        restoreFocusOnMicrotask(panel?.trigger?.isConnected ? panel.trigger : fallback);
+      }
     },
     clear,
   };
@@ -114,6 +131,7 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
     <FormDialogShell
       open
       title={t("feed_tags.filter")}
+      description={t("feed_tags.combination")}
       cancelLabel={tc("cancel")}
       submitLabel={t("feed_tags.apply")}
       onOpenChange={(open) => {
@@ -162,8 +180,8 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
   );
 }
 
-type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "failed" | "unavailable" | "retry"> & {
-  edit: (row?: SubscriptionListRow) => void;
+type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "loadStatus" | "unavailable" | "retry"> & {
+  edit: (row?: SubscriptionListRow, trigger?: HTMLElement) => void;
   filter: () => void;
   clear: () => void;
 };
@@ -185,19 +203,20 @@ export function SubscriptionTags({
   endSelection: () => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { panel, byFeed, label, loading, failed, unavailable, retry, open, clear } = state;
+  const client = useQueryClient();
+  const { panel, byFeed, label, loading, loadStatus, unavailable, retry, open, clear } = state;
   const close = () => state.close(heading.current);
   const controls = useMemo<TagControls>(
     () => ({
       byFeed,
       label,
       loading,
-      failed,
+      loadStatus,
       unavailable,
       retry,
-      edit: (row) => {
+      edit: (row, trigger) => {
         endSelection();
-        open({ kind: "edit", rows: row ? [row] : visibleRows, single: !!row });
+        open(row ? { kind: "single", feed: row.feed } : { kind: "bulk", rows: visibleRows }, trigger);
       },
       filter: () => {
         endSelection();
@@ -208,18 +227,34 @@ export function SubscriptionTags({
         clear();
       },
     }),
-    [byFeed, label, loading, failed, unavailable, retry, endSelection, open, visibleRows, clear],
+    [byFeed, label, loading, loadStatus, unavailable, retry, endSelection, open, visibleRows, clear],
   );
   if (!accountId) return children;
   return (
     <TagContext value={controls}>
       {children}
       {panel?.kind === "filter" ? <TagFilterDialog state={state} close={close} /> : null}
-      {panel?.kind === "edit" ? (
+      {panel?.kind === "single" && panel.feed.account_id === accountId ? (
+        <SingleFeedTagEditor
+          feed={panel.feed}
+          query={state.query}
+          close={close}
+          getReturnFocus={() => (panel.trigger?.isConnected ? panel.trigger : heading.current)}
+          isTargetActive={() => {
+            const workspace = useUiStore.getState().subscriptionsWorkspace;
+            const feeds = client.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount(accountId));
+            return (
+              workspace?.kind === "index" &&
+              workspace.accountId === accountId &&
+              !!feeds?.some((feed) => feed.id === panel.feed.id && feed.account_id === accountId)
+            );
+          }}
+        />
+      ) : null}
+      {panel?.kind === "bulk" ? (
         <SubscriptionTagEditor
           accountId={accountId}
           rows={panel.rows}
-          single={panel.single}
           visibleRows={visibleRows}
           tags={state.tags}
           unavailable={unavailable}
@@ -232,6 +267,10 @@ export function SubscriptionTags({
       ) : null}
     </TagContext>
   );
+}
+
+export function useSubscriptionRowTagEditor() {
+  return use(TagContext)?.edit;
 }
 
 export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
@@ -258,10 +297,15 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
           <span className="truncate">{t("feed_tags.clear", { label: controls.label })}</span>
         </Button>
       ) : null}
-      {controls.failed ? (
+      {controls.loadStatus ? (
         <Button type="button" variant="ghost" size="sm" onClick={controls.retry}>
           {t("feed_tags.retry")}
         </Button>
+      ) : null}
+      {controls.loadStatus ? (
+        <p role="status" className="basis-full text-xs text-foreground-soft">
+          {t(`feed_tags.${controls.loadStatus}`)}
+        </p>
       ) : null}
     </div>
   );
@@ -285,7 +329,7 @@ export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
       aria-label={t("feed_tags.row")}
       aria-description={names ? [label, names].join(": ") : label}
       title={names ? [label, names].join(": ") : label}
-      onClick={() => controls.edit(row)}
+      onClick={(event) => controls.edit(row, event.currentTarget)}
     >
       <Tags aria-hidden="true" />
       {names ? <span className="truncate">{names}</span> : null}

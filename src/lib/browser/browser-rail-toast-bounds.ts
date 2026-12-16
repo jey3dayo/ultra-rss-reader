@@ -6,8 +6,6 @@ export type BrowserRailToastBounds = {
 };
 
 const RAIL_TOAST_GAP_PX = 8;
-// Below this a toast cannot show its action and close button, so it may overlap the leading controls instead.
-const RAIL_TOAST_MIN_WIDTH_PX = 192;
 
 let currentBounds: BrowserRailToastBounds | null = null;
 const listeners = new Set<() => void>();
@@ -52,6 +50,6 @@ export function resolveBrowserRailToastBounds(
   }
   return {
     rightInsetPx: Math.max(0, Math.round(viewportWidth - trailing.left + RAIL_TOAST_GAP_PX)),
-    maxWidthPx: Math.round(Math.max(RAIL_TOAST_MIN_WIDTH_PX, trailing.left - leading.right - RAIL_TOAST_GAP_PX * 2)),
+    maxWidthPx: Math.max(0, Math.floor(trailing.left - leading.right - RAIL_TOAST_GAP_PX * 2)),
   };
 }

@@ -16,14 +16,22 @@ import type { ReaderQuerySelection } from "@/lib/reader/reader-query";
 import type { SelectionHistory } from "@/lib/reader/selection-history";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
+import type { SettingsControlFocusRequest, SettingsSearchTarget } from "@/lib/settings/settings-search-catalog";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
-import type { ToastData } from "@/lib/ui/toast.types";
+import type { ShowToastOptions, ToastData } from "@/lib/ui/toast.types";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 
 export type UiStoreReaderSelection = ReaderQuerySelection;
 
 export type ArticleEngagement = "preview" | "reading";
+
+type SettingsFirstRunDestination = "url" | "opml";
+
+export type SettingsFirstRunIntent =
+  | { phase: "create"; destination: SettingsFirstRunDestination }
+  | { phase: "sync"; destination: SettingsFirstRunDestination; accountId: string }
+  | { phase: "focus-opml"; accountId: string };
 
 type ToastAnnouncement = {
   id: number;
@@ -88,10 +96,12 @@ export type UiState = {
   isFeedsSectionOpen: boolean;
   isTagsSectionOpen: boolean;
   settingsOpen: boolean;
+  settingsSearchRequest: SettingsControlFocusRequest | null;
   settingsCategory: SettingsCategory;
   settingsAccountId: string | null;
   settingsAddAccount: boolean;
   settingsAddAccountInitialKind: AddAccountProviderKind | null;
+  settingsFirstRunIntent: SettingsFirstRunIntent | null;
   settingsLoading: boolean;
   subscriptionsWorkspace: SubscriptionsWorkspace | null;
   subscriptionsIndexReturnStates: Map<string | null, SubscriptionsWorkspaceReturnState>;
@@ -164,12 +174,13 @@ export type UiActions = {
   setIsFeedsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   openSettings: (tab?: SettingsCategory) => void;
+  openSettingsSearchTarget: (target: SettingsSearchTarget) => void;
   closeSettings: () => void;
   openAddFeedDialog: () => void;
   closeAddFeedDialog: () => void;
   setSettingsCategory: (cat: SettingsCategory) => void;
   openSettingsAccount: (id: string) => void;
-  openSettingsAddAccount: (initialKind?: AddAccountProviderKind) => void;
+  openSettingsAddAccount: (initialKind?: AddAccountProviderKind, destination?: SettingsFirstRunDestination) => void;
   setSettingsAccountId: (id: string | null) => void;
   setSettingsAddAccount: (show: boolean, initialKind?: AddAccountProviderKind) => void;
   setSettingsAccountsView: (
@@ -203,7 +214,7 @@ export type UiActions = {
   toggleCommandPalette: () => void;
   openShortcutsHelp: () => void;
   closeShortcutsHelp: () => void;
-  showToast: (message: string | ToastData) => void;
+  showToast: (message: string | ToastData, options?: ShowToastOptions) => void;
   clearToast: () => void;
   clearOperationToast: () => void;
   clearToastAnnouncement: (id: number) => void;
@@ -397,6 +408,7 @@ export type UiStoreReaderSelectionActions = Pick<
 export type UiStoreSettingsActions = Pick<
   UiStoreState,
   | "openSettings"
+  | "openSettingsSearchTarget"
   | "closeSettings"
   | "setSettingsCategory"
   | "openSettingsAccount"

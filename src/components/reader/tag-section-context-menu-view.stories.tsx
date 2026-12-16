@@ -9,15 +9,13 @@ const meta = {
   component: TagSectionContextMenuView,
   tags: ["autodocs"],
   args: {
-    addTagLabel: "Add tag",
-    manageTagsLabel: "Manage tags",
-    onAddTag: fn(),
+    manageTagsLabel: "Manage legacy article tags",
     onManageTags: fn(),
   },
   render: (args) => (
     <div className="min-h-48 bg-background p-16">
       <ContextMenu.Root open>
-        <ContextMenu.Trigger className={CONTEXT_MENU_STORY_TRIGGER_CLASS}>Tags</ContextMenu.Trigger>
+        <ContextMenu.Trigger className={CONTEXT_MENU_STORY_TRIGGER_CLASS}>Legacy article tags</ContextMenu.Trigger>
         <TagSectionContextMenuView {...args} />
       </ContextMenu.Root>
     </div>

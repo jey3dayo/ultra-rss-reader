@@ -4,6 +4,7 @@ import { getPreferredAccountId } from "@/lib/account/account-selection";
 import type { AccountSetupSession } from "@/lib/account/account-setup-session.types";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 import type { SettingsDirtyStateSnapshot } from "@/lib/settings/settings-dirty-state-registry";
+import type { UiStoreState } from "@/stores/ui-store.types";
 
 type SettingsAccountsTransitionParams = {
   activeSetupAccountId: string | null;
@@ -76,6 +77,27 @@ export function getVisibleAccounts(
   return (accountsSnapshot ?? accounts)?.filter((account) => !hiddenAccountIds.has(account.id));
 }
 
+type FirstRunOpmlHandoffScope = Pick<
+  UiStoreState,
+  "settingsOpen" | "settingsCategory" | "settingsAddAccount" | "settingsAccountId" | "settingsFirstRunIntent"
+>;
+
+export function getFirstRunOpmlAccountId({
+  settingsOpen,
+  settingsCategory,
+  settingsAddAccount,
+  settingsAccountId,
+  settingsFirstRunIntent,
+}: FirstRunOpmlHandoffScope): string | null {
+  return settingsOpen &&
+    settingsCategory === "accounts" &&
+    !settingsAddAccount &&
+    settingsFirstRunIntent?.phase === "focus-opml" &&
+    settingsFirstRunIntent.accountId === settingsAccountId
+    ? settingsFirstRunIntent.accountId
+    : null;
+}
+
 export function getActiveSetupAccountId(accountSetupSession: AccountSetupSession | null): string | null {
   if (accountSetupSession?.state === "syncing" || accountSetupSession?.state === "failed") {
     return accountSetupSession.accountId;
@@ -112,6 +134,7 @@ type ResolveSettingsAccountIdParams = {
   visibleAccounts: AccountDto[] | undefined;
   activeSetupAccountId: string | null;
   setupVisibleAccount: AccountDto | undefined;
+  firstRunOpmlAccountId: string | null;
   hasSelectedVisibleAccount: boolean;
   settingsAccountId: string | null;
   savedAccountId: string;
@@ -123,6 +146,7 @@ export function getResolvedSettingsAccountId({
   visibleAccounts,
   activeSetupAccountId,
   setupVisibleAccount,
+  firstRunOpmlAccountId,
   hasSelectedVisibleAccount,
   settingsAccountId,
   savedAccountId,
@@ -132,6 +156,9 @@ export function getResolvedSettingsAccountId({
   }
   if (activeSetupAccountId && setupVisibleAccount) {
     return activeSetupAccountId;
+  }
+  if (firstRunOpmlAccountId !== null) {
+    return firstRunOpmlAccountId;
   }
   if (hasSelectedVisibleAccount) {
     return settingsAccountId;

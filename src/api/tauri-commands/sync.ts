@@ -1,10 +1,10 @@
 import {
   BooleanResponseSchema,
   exportOpmlToFileArgs,
-  FeedDtoListSchema,
   importOpmlArgs,
   NullResponseSchema,
   OpmlExportReceiptSchema,
+  OpmlImportResultSchema,
   revealExportedOpmlArgs,
   SyncResultSchema,
   startupSyncArgs,
@@ -50,4 +50,4 @@ export const revealExportedOpml = (exportId: string) =>
   safeInvoke("reveal_exported_opml", { response: NullResponseSchema, args: revealExportedOpmlArgs }, { exportId });
 
 export const importOpml = (accountId: string, opmlContent: string) =>
-  safeInvoke("import_opml", { response: FeedDtoListSchema, args: importOpmlArgs }, { accountId, opmlContent });
+  safeInvoke("import_opml", { response: OpmlImportResultSchema, args: importOpmlArgs }, { accountId, opmlContent });

@@ -1,3 +1,4 @@
+import { getSettingControlCopy } from "@/lib/settings/settings-search-catalog";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import type { AppearanceSettingsViewProps } from "../appearance-settings-view";
 import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
@@ -15,10 +16,9 @@ export function useAppearanceSettingsViewProps({
         heading: t("appearance.theme"),
         controls: [
           {
-            id: "theme",
+            ...getSettingControlCopy("theme", t),
             type: "select",
             name: "theme",
-            label: t("appearance.theme"),
             value: resolvePreferenceValue(prefs, "theme"),
             options: [
               { value: "light", label: t("appearance.light") },
@@ -34,10 +34,9 @@ export function useAppearanceSettingsViewProps({
         heading: t("appearance.layout"),
         controls: [
           {
-            id: "layout",
+            ...getSettingControlCopy("layout", t),
             type: "select",
             name: "layout",
-            label: t("appearance.layout"),
             value: resolvePreferenceValue(prefs, "layout"),
             options: [
               { value: "automatic", label: t("appearance.automatic") },
@@ -53,10 +52,9 @@ export function useAppearanceSettingsViewProps({
         heading: t("appearance.text"),
         controls: [
           {
-            id: "font-style",
+            ...getSettingControlCopy("font-style", t),
             type: "select",
             name: "font_style",
-            label: t("appearance.app_font_style"),
             value: resolvePreferenceValue(prefs, "font_style"),
             options: [
               { value: "sans_serif", label: t("appearance.sans_serif") },
@@ -65,10 +63,9 @@ export function useAppearanceSettingsViewProps({
             onChange: (value) => setPref("font_style", value),
           },
           {
-            id: "font-size",
+            ...getSettingControlCopy("font-size", t),
             type: "select",
             name: "font_size",
-            label: t("appearance.font_size"),
             value: resolvePreferenceValue(prefs, "font_size"),
             options: [
               { value: "small", label: t("appearance.size_s") },
@@ -84,10 +81,9 @@ export function useAppearanceSettingsViewProps({
         heading: t("appearance.sidebar"),
         controls: [
           {
-            id: "sidebar-density",
+            ...getSettingControlCopy("sidebar-density", t),
             type: "select",
             name: "sidebar_density",
-            label: t("appearance.sidebar_density"),
             value: resolvePreferenceValue(prefs, "sidebar_density"),
             options: [
               { value: "compact", label: t("appearance.compact_density") },
@@ -97,37 +93,32 @@ export function useAppearanceSettingsViewProps({
             onChange: (value) => setPref("sidebar_density", value),
           },
           {
-            id: "opaque-sidebars",
+            ...getSettingControlCopy("opaque-sidebars", t),
             type: "switch",
-            label: t("appearance.opaque_sidebars"),
             checked: resolvePreferenceValue(prefs, "opaque_sidebars") === "true",
             onChange: (checked) => setPref("opaque_sidebars", String(checked)),
           },
           {
-            id: "display-favicons",
+            ...getSettingControlCopy("display-favicons", t),
             type: "switch",
-            label: t("appearance.display_favicons"),
             checked: resolvePreferenceValue(prefs, "display_favicons") === "true",
             onChange: (checked) => setPref("display_favicons", String(checked)),
           },
           {
-            id: "grayscale-favicons",
+            ...getSettingControlCopy("grayscale-favicons", t),
             type: "switch",
-            label: t("appearance.grayscale_favicons"),
             checked: resolvePreferenceValue(prefs, "grayscale_favicons") === "true",
             onChange: (checked) => setPref("grayscale_favicons", String(checked)),
           },
           {
-            id: "show-unread-count",
+            ...getSettingControlCopy("show-unread-count", t),
             type: "switch",
-            label: t("appearance.unread_list"),
             checked: resolvePreferenceValue(prefs, "show_unread_count") === "true",
             onChange: (checked) => setPref("show_unread_count", String(checked)),
           },
           {
-            id: "show-starred-count",
+            ...getSettingControlCopy("show-starred-count", t),
             type: "switch",
-            label: t("appearance.starred_list"),
             checked: resolvePreferenceValue(prefs, "show_starred_count") === "true",
             onChange: (checked) => setPref("show_starred_count", String(checked)),
           },
@@ -138,10 +129,9 @@ export function useAppearanceSettingsViewProps({
         heading: t("appearance.article_list"),
         controls: [
           {
-            id: "list-selection-style",
+            ...getSettingControlCopy("list-selection-style", t),
             type: "select",
             name: "list_selection_style",
-            label: t("appearance.list_selection_style"),
             value: resolvePreferenceValue(prefs, "list_selection_style"),
             options: [
               { value: "modern", label: t("appearance.modern") },
@@ -150,10 +140,9 @@ export function useAppearanceSettingsViewProps({
             onChange: (value) => setPref("list_selection_style", value),
           },
           {
-            id: "image-previews",
+            ...getSettingControlCopy("image-previews", t),
             type: "select",
             name: "image_previews",
-            label: t("appearance.image_previews"),
             value: resolvePreferenceValue(prefs, "image_previews"),
             options: [
               { value: "off", label: t("appearance.off") },
@@ -164,16 +153,14 @@ export function useAppearanceSettingsViewProps({
             onChange: (value) => setPref("image_previews", value),
           },
           {
-            id: "text-preview",
+            ...getSettingControlCopy("text-preview", t),
             type: "switch",
-            label: t("appearance.text_preview"),
             checked: resolvePreferenceValue(prefs, "text_preview") === "true",
             onChange: (checked) => setPref("text_preview", String(checked)),
           },
           {
-            id: "dim-archived",
+            ...getSettingControlCopy("dim-archived", t),
             type: "switch",
-            label: t("appearance.dim_archived_articles"),
             checked: resolvePreferenceValue(prefs, "dim_archived") === "true",
             onChange: (checked) => setPref("dim_archived", String(checked)),
           },

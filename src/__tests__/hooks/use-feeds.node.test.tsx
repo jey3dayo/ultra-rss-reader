@@ -46,13 +46,14 @@ describe("useImportOpml", () => {
         created_at: null,
       },
     ];
+    const imported = { feeds: importedFeeds, duplicate_count: 2 };
     const failures: QueryInvalidationFailure[][] = [];
     restoreInvalidationFailureReporter = setQueryInvalidationFailureReporterForDiagnostics((reportedFailures) => {
       failures.push([...reportedFailures]);
     });
     const invalidationError = new Error("invalidate failed");
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries").mockRejectedValue(invalidationError);
-    const importOpmlSpy = vi.spyOn(tauriCommands, "importOpml").mockResolvedValue(Result.succeed(importedFeeds));
+    const importOpmlSpy = vi.spyOn(tauriCommands, "importOpml").mockResolvedValue(Result.succeed(imported));
 
     const { result } = renderHook(() => useImportOpml(), { wrapper });
 
@@ -61,7 +62,7 @@ describe("useImportOpml", () => {
         accountId: "acc-1",
         opmlContent: "<opml><body /></opml>",
       }),
-    ).resolves.toEqual(importedFeeds);
+    ).resolves.toEqual(imported);
 
     expect(importOpmlSpy).toHaveBeenCalledWith("acc-1", "<opml><body /></opml>");
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: queryKeys.feeds.root });

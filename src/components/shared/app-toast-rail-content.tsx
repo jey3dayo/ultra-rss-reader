@@ -21,7 +21,7 @@ const RAIL_ACTION_BUTTON_VARIANTS = {
 } as const satisfies Record<RailActionRole, string>;
 
 const railActionVariants = cva(
-  "relative min-h-8 whitespace-nowrap touch:h-8 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
+  "relative touch:min-h-8 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
   {
     variants: {
       role: {
@@ -52,8 +52,6 @@ type AppToastRailContentProps = {
   testId: string;
 };
 
-// The native web preview paints over everything below the rail, so this layout must stay one row tall:
-// the message truncates and every action sits beside it instead of on a row of its own.
 export function AppToastRailContent({
   message,
   severity,
@@ -82,7 +80,7 @@ export function AppToastRailContent({
       {linkAction && <RailActionButton action={linkAction} role="link" />}
       {actions.length > 0 && (
         <div
-          className="flex shrink-0 flex-nowrap items-center gap-1.5"
+          className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5 touch:gap-y-3.5"
           data-testid={isDecision ? `${testId}-action-pair` : undefined}
         >
           {actions.map((action, index) => (
@@ -132,7 +130,7 @@ function RailActionButton({ action, role }: { action: ToastAction; role: RailAct
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
       variant={RAIL_ACTION_BUTTON_VARIANTS[role]}
-      size="sm"
+      size="multiline"
       data-action-role={role === "link" ? undefined : role}
       className={railActionVariants({ role })}
     >

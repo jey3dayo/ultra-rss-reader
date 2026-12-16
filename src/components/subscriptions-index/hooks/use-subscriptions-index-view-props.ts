@@ -9,7 +9,7 @@ import type {
   LocalFeedSyncStatusDto,
   RemoteFeedSyncStatusDto,
 } from "@/api/tauri-commands";
-import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
+import type { FeedRetryOutcomeFor } from "@/hooks/use-local-feed-sync-statuses";
 import {
   buildFolderNameByIdMap,
   buildSubscriptionReviewCandidates,
@@ -64,7 +64,7 @@ type UseSubscriptionsIndexViewPropsParams = {
   summaryLoad: QueryLoadState;
   rowsPending: boolean;
   onRetryFeed: (feedId: string) => void;
-  retryOutcomeFor: (feedId: string) => FeedRetryOutcomeKind | null;
+  retryOutcomeFor: FeedRetryOutcomeFor;
   onEditFeed: (feedId: string) => void;
   isRetryingFeed: (feedId: string) => boolean;
   onCopyDiagnosticId: (diagnosticId: string) => void;

@@ -53,6 +53,7 @@ export const OpmlExportReceiptSchema = s.object({
   file_name: v.pipe(v.string(), v.minLength(1)),
   export_id: opmlExportIdSchema,
 });
+export type OpmlExportReceipt = v.InferOutput<typeof OpmlExportReceiptSchema>;
 export const revealExportedOpmlArgs = s.object({ exportId: opmlExportIdSchema });
 
 export const importOpmlArgs = s.object({

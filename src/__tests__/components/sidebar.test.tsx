@@ -2890,7 +2890,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Subscriptions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Unread/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Starred/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Legacy article tags" })).not.toBeInTheDocument();
   });
 
   it("keeps the feeds and tags section controls alongside the feed scroll area", async () => {
@@ -2915,7 +2915,7 @@ describe("Sidebar", () => {
 
     const [feedsButton, tagsButton] = await Promise.all([
       screen.findByRole("button", { name: "Subscriptions" }),
-      screen.findByRole("button", { name: "Tags" }),
+      screen.findByRole("button", { name: "Legacy article tags" }),
     ]);
     const scrollArea = screen.getByTestId("sidebar-feed-scroll-area");
 
@@ -3080,53 +3080,13 @@ describe("Sidebar", () => {
     expect(useUiStore.getState().expandedFolderIds).toEqual(new Set());
   });
 
-  it("opens the create tag dialog from the tags section add action", async () => {
-    const user = userEvent.setup();
-
-    render(<Sidebar />, { wrapper: createWrapper() });
-
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Tags" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Add tag" }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Create tag" });
-    expect(within(dialog).getByRole("textbox", { name: "Name" })).toBeInTheDocument();
-  });
-
-  it("keeps the create tag dialog open and preserves input when tag creation fails", async () => {
-    const user = userEvent.setup();
-
-    setupTauriMocks((cmd) => {
-      if (cmd === "create_tag") {
-        throw new Error("boom");
-      }
-      return undefined;
-    });
-
-    render(<Sidebar />, { wrapper: createWrapper() });
-
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Tags" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Add tag" }));
-
-    const dialog = await screen.findByRole("dialog", { name: "Create tag" });
-    const nameInput = within(dialog).getByRole("textbox", { name: "Name" });
-    fireEvent.change(nameInput, { target: { value: "Later" } });
-    await user.click(within(dialog).getByRole("button", { name: "Create tag" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("dialog", { name: "Create tag" })).toBeInTheDocument();
-      expect(
-        within(screen.getByRole("dialog", { name: "Create tag" })).getByRole("textbox", { name: "Name" }),
-      ).toHaveValue("Later");
-    });
-  });
-
   it("opens tag settings from the tags section manage action", async () => {
     const user = userEvent.setup();
 
     render(<Sidebar />, { wrapper: createWrapper() });
 
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Tags" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Manage tags" }));
+    fireEvent.contextMenu(await screen.findByRole("button", { name: "Legacy article tags" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Manage legacy article tags" }));
 
     expect(useUiStore.getState().settingsOpen).toBe(true);
     expect(useUiStore.getState().settingsCategory).toBe("tags");

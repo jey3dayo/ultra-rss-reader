@@ -32,18 +32,13 @@ type UseArticleListBodyPropsParams = {
   selectionStyle: ArticleListBodyProps["selectionStyle"];
   selectArticle: ArticleListBodyProps["onSelectArticle"];
   onManageSelectedFeed?: (() => void) | null;
-  handleCloseSearch: () => void;
+  onBroadenSearch?: () => void;
   handleMarkAllRead: () => void;
 };
 
 type BuildArticleListBodyEmptyStateParams = Pick<
   UseArticleListBodyPropsParams,
-  | "t"
-  | "isSearchEmptyState"
-  | "setupEmptyState"
-  | "trimmedDebouncedQuery"
-  | "handleCloseSearch"
-  | "onManageSelectedFeed"
+  "t" | "isSearchEmptyState" | "setupEmptyState" | "trimmedDebouncedQuery" | "onBroadenSearch" | "onManageSelectedFeed"
 > & {
   onAddFeed?: () => void;
   showStartChoices?: boolean;
@@ -54,7 +49,7 @@ export function buildArticleListBodyEmptyState({
   isSearchEmptyState,
   setupEmptyState,
   trimmedDebouncedQuery,
-  handleCloseSearch,
+  onBroadenSearch,
   onManageSelectedFeed = null,
   onAddFeed,
   showStartChoices = false,
@@ -67,8 +62,8 @@ export function buildArticleListBodyEmptyState({
         emptyStateVariant: "default",
         emptyMessage: t("search_no_results_title", { query: trimmedDebouncedQuery }),
         emptyDescription: t("search_no_results_description"),
-        emptyActionLabel: t("clear_search_action"),
-        onEmptyAction: handleCloseSearch,
+        emptyActionLabel: onBroadenSearch ? t("search_broaden_account") : undefined,
+        onEmptyAction: onBroadenSearch,
       };
     case "no-accounts":
       return {
@@ -137,7 +132,7 @@ export function useArticleListBodyProps({
   selectionStyle,
   selectArticle,
   onManageSelectedFeed = null,
-  handleCloseSearch,
+  onBroadenSearch,
   handleMarkAllRead,
 }: UseArticleListBodyPropsParams): ArticleListBodyProps {
   const showStartChoices = useUiStore(selectShowListStartChoices);
@@ -147,7 +142,7 @@ export function useArticleListBodyProps({
     isSearchEmptyState,
     setupEmptyState,
     trimmedDebouncedQuery,
-    handleCloseSearch,
+    onBroadenSearch,
     onManageSelectedFeed,
     onAddFeed: openAddFeedDialog,
     showStartChoices,

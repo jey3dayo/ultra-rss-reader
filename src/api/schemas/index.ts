@@ -91,6 +91,7 @@ export {
   markFolderReadArgs,
   type OldUnreadDays,
   type OldUnreadScopeKind,
+  type OpmlExportReceipt,
   OpmlExportReceiptSchema,
   oldUnreadArticlesArgs,
   openExternalUrlArgs,
@@ -149,7 +150,7 @@ export {
   DiscoveredFeedDtoSchema,
 } from "./discovered-feed";
 export { APP_ERROR_MESSAGE_MAX_CHARS, type AppError, AppErrorSchema, type CredentialFailure } from "./error";
-export { type FeedDto, FeedDtoListSchema, FeedDtoSchema } from "./feed";
+export { type FeedDto, FeedDtoListSchema, FeedDtoSchema, OpmlImportResultSchema } from "./feed";
 export {
   type FeedArticleSummaryDto,
   FeedArticleSummaryDtoListSchema,

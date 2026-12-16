@@ -30,6 +30,7 @@ vi.mock("react-i18next", async () => {
     en: {
       "account.heading": "Add account",
       "account.category_local": "Local",
+      "account.setup_freshrss_saving": en.account.setup_freshrss_saving,
       "account.category_self_hosted": "Self-Hosted",
       "account.local_feeds": "Local Feeds",
       "account.local_desc": "On this device",
@@ -112,7 +113,6 @@ vi.mock("react-i18next", async () => {
     cancel: "Cancel",
     add: "Add",
     adding: "Adding…",
-    connection_testing: "Testing connection…",
   };
 
   return {
@@ -335,7 +335,7 @@ describe("AddAccountForm", () => {
     expect(screen.getByLabelText("Server URL")).toHaveValue("https://freshrss.example.com");
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
     expect(screen.getByLabelText("API password")).toHaveValue("secret");
-    expect(screen.getByRole("button", { name: "Testing connection…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
@@ -669,7 +669,7 @@ describe("AddAccountForm", () => {
     });
   });
 
-  it("shows 'Testing connection…' button text while submitting FreshRSS account", async () => {
+  it("reports saving rather than connecting while FreshRSS credentials are being stored", async () => {
     const addAccount = setupPendingAddAccount();
 
     const user = userEvent.setup();
@@ -687,7 +687,8 @@ describe("AddAccountForm", () => {
         state: "verifying",
       });
     });
-    expect(screen.getByRole("button", { name: "Testing connection…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Adding…" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 2: Saving credentials…");
 
     addAccount.resolve({
       ...sampleAccounts[1],
@@ -853,7 +854,7 @@ describe("AddAccountForm", () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Testing connection…" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Adding…" })).not.toBeInTheDocument();
     });
     expect(useUiStore.getState().selectedAccountId).not.toBe("acc-stale");
     expect(useUiStore.getState().settingsAccountId).toBe("acc-existing");

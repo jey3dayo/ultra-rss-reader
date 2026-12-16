@@ -18,7 +18,11 @@ import {
   TOAST_SEVERITY_ICONS,
   toastSeverityIconVariants,
 } from "./app-toast-parts";
-import { APP_TOAST_PLACEMENTS, type AppToastPlacement } from "./app-toast-placement";
+import {
+  APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
+  APP_TOAST_PLACEMENTS,
+  type AppToastPlacement,
+} from "./app-toast-placement";
 import { AppToastRailContent } from "./app-toast-rail-content";
 
 type AppToastViewProps = {
@@ -52,10 +56,7 @@ const toastSurfaceVariants = cva("flex rounded-md border bg-card text-foreground
   variants: {
     rail: {
       false: "max-w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 px-3 py-2 text-sm shadow-elevation-2 touch:gap-y-3.5",
-      true: [
-        "fixed top-1 right-32 max-w-[max(12rem,min(32rem,calc(100vw-25rem)))]",
-        "items-center gap-2 py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
-      ],
+      true: "items-center gap-2 py-0.5 pr-0.5 pl-3 text-xs shadow-elevation-1",
     },
   },
 });
@@ -109,6 +110,38 @@ function renderToastMessage(message: string, sentences: ToastMessageSentence[] |
   });
 }
 
+function resolveToastPosition({
+  position,
+  placement,
+  railBounds,
+}: Pick<AppToastViewProps, "position" | "placement" | "railBounds">): {
+  showInBrowserRail: boolean;
+  className: string;
+  style?: { right: number; maxWidth: number };
+} {
+  const showInBrowserRail = placement === APP_TOAST_PLACEMENTS.browserRail;
+  if (position === "static") {
+    return {
+      showInBrowserRail,
+      className: showInBrowserRail
+        ? "relative min-w-0 max-w-[min(22rem,calc(100vw-2rem))] flex-wrap touch:gap-y-3.5 [&>span]:min-w-12"
+        : "relative",
+    };
+  }
+  if (!showInBrowserRail) {
+    return { showInBrowserRail, className: cn("fixed right-4 bottom-4", APP_STACKING_CLASS_NAMES.toast) };
+  }
+  return {
+    showInBrowserRail,
+    className: cn(
+      APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
+      APP_STACKING_CLASS_NAMES.toast,
+      "max-w-[max(12rem,min(32rem,calc(100vw-25rem)))]",
+    ),
+    style: railBounds ? { right: railBounds.rightInsetPx, maxWidth: railBounds.maxWidthPx } : undefined,
+  };
+}
+
 export function AppToastView({
   toastMessage,
   onClose,
@@ -120,9 +153,10 @@ export function AppToastView({
   railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
-  const { message, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
+  const { message, completionMessage, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
-  const showInBrowserRail = position === "fixed" && placement === APP_TOAST_PLACEMENTS.browserRail;
+  const toastPosition = resolveToastPosition({ position, placement, railBounds });
+  const { showInBrowserRail } = toastPosition;
   // A decision toast (primary + trailing dismiss action) uses the form action-pair pattern:
   // right-aligned, quiet secondary first, primary-filled CTA last, and no duplicate corner ×.
   const isDecision = (actions?.length ?? 0) >= 2 && variant !== "sync-recovery";
@@ -150,16 +184,10 @@ export function AppToastView({
       data-testid={testId}
       aria-hidden={ending || undefined}
       inert={ending || undefined}
-      style={
-        showInBrowserRail && railBounds
-          ? { right: railBounds.rightInsetPx, maxWidth: railBounds.maxWidthPx }
-          : undefined
-      }
+      style={toastPosition.style}
       className={cn(
         MOTION_POPUP_SURFACE_CLASS_NAME,
-        position === "fixed" && placement === APP_TOAST_PLACEMENTS.bottomRight && "fixed right-4 bottom-4",
-        position === "fixed" && APP_STACKING_CLASS_NAMES.toast,
-        position === "static" && "relative",
+        toastPosition.className,
         toastSurfaceVariants({ rail: showInBrowserRail }),
         toastBorderVariants({ severity }),
         "[--toast-accent:color-mix(in_srgb,var(--primary)_68%,var(--foreground))]",
@@ -169,11 +197,12 @@ export function AppToastView({
       )}
     >
       {showInBrowserRail ? (
-        <AppToastRailContent {...contentProps} />
+        <AppToastRailContent {...contentProps} message={formatRailMessage(message, completionMessage)} />
       ) : (
         <AppToastStackedContent
           {...contentProps}
           coalesced={coalesce !== undefined}
+          completionMessage={completionMessage}
           sentences={segmentToastMessage(message, i18n.language)}
         />
       )}
@@ -194,8 +223,13 @@ function AppToastStackedContent({
   onClose,
   testId,
   coalesced,
+  completionMessage,
   sentences,
-}: Parameters<typeof AppToastRailContent>[0] & { coalesced: boolean; sentences: ToastMessageSentence[] | null }) {
+}: Parameters<typeof AppToastRailContent>[0] & {
+  coalesced: boolean;
+  completionMessage?: string;
+  sentences: ToastMessageSentence[] | null;
+}) {
   const quietActions = isDecision ? [] : actions;
   return (
     <>
@@ -216,6 +250,7 @@ function AppToastStackedContent({
             )}
           >
             {renderToastMessage(message, sentences)}
+            <ToastCompletionMessage message={completionMessage} />
           </span>
           {showClose && (
             <Button
@@ -289,6 +324,14 @@ function AppToastStackedContent({
       )}
     </>
   );
+}
+
+function formatRailMessage(message: string, completionMessage?: string) {
+  return completionMessage ? `${message} ${completionMessage}` : message;
+}
+
+function ToastCompletionMessage({ message }: { message?: string }) {
+  return message ? <span className="mt-1 block text-foreground-soft">{message}</span> : null;
 }
 
 function ToastLinkAction({ action }: { action: ToastAction }) {

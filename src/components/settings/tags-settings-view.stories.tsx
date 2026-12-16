@@ -8,23 +8,10 @@ const meta = {
   component: TagsSettingsView,
   tags: ["autodocs"],
   args: {
-    title: "Tags",
-    addHeading: "Add tag",
-    nameLabel: "Tag name",
-    nameValue: "To read",
-    namePlaceholder: "Unread later",
-    colorLabel: "Color",
-    colorValue: TAG_COLOR_PRESETS[0],
-    colorOptions: TAG_COLOR_PRESETS,
-    noColorLabel: "No color",
-    colorOptionAriaLabel: (color: string) => `Color ${color}`,
-    createLabel: "Create",
-    onNameChange: fn(),
-    onColorChange: fn(),
-    onCreate: fn(),
-    createDisabled: false,
+    title: "Legacy article tags",
+    feedTagsHint: "Use stars for articles. Add subscription tags from Manage subscriptions.",
     savedHeading: "Saved tags",
-    emptyState: "No tags yet.",
+    emptyState: "No legacy article tags.",
     tags: [
       {
         id: "tag-1",
@@ -37,9 +24,7 @@ const meta = {
         color: null,
       },
     ],
-    editLabel: "Edit",
     editAriaLabel: (name: string) => `Edit ${name}`,
-    deleteLabel: "Delete",
     deleteAriaLabel: (name: string) => `Delete ${name}`,
     onEdit: fn(),
     onDelete: fn(),
@@ -60,9 +45,6 @@ export const Default: Story = {};
 
 export const Empty: Story = {
   args: {
-    nameValue: "",
-    colorValue: null,
-    createDisabled: true,
     tags: [],
   },
 };
@@ -72,8 +54,4 @@ export const TagsUnavailable: Story = {
     ...Empty.args,
     loadFailureState: "Tags unavailable.",
   },
-};
-
-export const CreateFailed: Story = {
-  args: { createErrorMessage: "Failed to create tag: Database is unavailable." },
 };

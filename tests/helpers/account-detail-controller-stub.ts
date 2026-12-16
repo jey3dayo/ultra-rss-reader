@@ -96,6 +96,7 @@ export function createAccountDetailControllerStub(
     exportingLocalSyncOperations: false,
     importingLocalSyncOperations: false,
     dataSectionErrorMessage: null,
+    opmlImportSummary: null,
     ...overrides,
   };
 }

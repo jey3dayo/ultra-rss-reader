@@ -22,6 +22,7 @@ type AccountConfigFormViewProps = {
   cancelLabel: string;
   submitLabel: string;
   submittingLabel: string;
+  setupProgressNote?: string;
   submitting: boolean;
   submitDisabled?: boolean;
   onBack: () => void;
@@ -41,6 +42,7 @@ export function AccountConfigFormView({
   cancelLabel,
   submitLabel,
   submittingLabel,
+  setupProgressNote,
   submitting,
   submitDisabled = false,
   onBack,
@@ -128,6 +130,12 @@ export function AccountConfigFormView({
         {errorMessage ? (
           <SettingsErrorCard key={errorMessage} message={errorMessage} ariaLive="assertive" animate />
         ) : null}
+
+        {setupProgressNote && (
+          <p role="status" className="text-sm text-foreground-soft">
+            {setupProgressNote}
+          </p>
+        )}
 
         <FormActionButtons
           cancelLabel={cancelLabel}

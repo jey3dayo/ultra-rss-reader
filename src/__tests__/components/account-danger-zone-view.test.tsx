@@ -26,6 +26,7 @@ describe("AccountDangerZoneView", () => {
         onImport={onImport}
         onExport={onExport}
         onRequestDelete={onRequestDelete}
+        opmlImportSummary="OPML imported: 1 added, 2 duplicates skipped."
       />,
     );
 
@@ -34,6 +35,7 @@ describe("AccountDangerZoneView", () => {
     await user.click(screen.getByRole("button", { name: "Delete account" }));
 
     expect(screen.getByRole("heading", { level: 3, name: "Data" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("OPML imported: 1 added, 2 duplicates skipped.");
     expect(screen.getByRole("heading", { level: 3, name: "Danger Zone" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Danger Zone" })).toHaveClass("text-state-danger-foreground");
     expectStandardSettingsActionButton(screen.getByRole("button", { name: "Import OPML" }));

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
+import { useUiStore } from "@/stores/ui-store";
 import { AccountConfigForm, type AccountConfigFormProps } from "./account-config-form";
 import { ServicePicker } from "./service-picker";
 import { buildServicePickerCategories } from "./service-picker-categories";
@@ -24,6 +25,8 @@ export function AddAccountForm({ initialKind, debugState }: AddAccountFormProps 
   }, []);
 
   const handleBack = useCallback(() => {
+    const ui = useUiStore.getState();
+    if (ui.settingsFirstRunIntent?.phase === "create") useUiStore.setState({ settingsFirstRunIntent: null });
     setStep({ type: "pick" });
   }, []);
 

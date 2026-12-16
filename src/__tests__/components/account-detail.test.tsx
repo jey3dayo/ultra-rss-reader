@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
-import { sampleAccounts } from "@tests/helpers/fixtures";
+import { sampleAccounts, sampleFeeds } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
@@ -37,6 +37,7 @@ type AccountDetailViewMockProps = {
   syncSection: {
     heading: string;
     note?: string;
+    setupProgressNote?: string;
     errorMessage?: string | null;
     isSyncing?: boolean;
     actionsDisabled?: boolean;
@@ -130,6 +131,7 @@ vi.mock("@/components/settings/account-detail/view", () => ({
         {props.footer}
         <div>{props.syncSection.heading}</div>
         {props.syncSection.note ? <p>{props.syncSection.note}</p> : null}
+        {props.syncSection.setupProgressNote && <p role="status">{props.syncSection.setupProgressNote}</p>}
         {props.syncSection.errorMessage ? <p role="alert">{props.syncSection.errorMessage}</p> : null}
         <button type="button" onClick={() => props.syncSection.syncOnStartup.onChange(true)}>
           Enable startup sync
@@ -849,6 +851,7 @@ describe("AccountDetail", () => {
     render(<AccountDetail />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("Initial setup in progress")).toBeInTheDocument();
+    expect(screen.getByText("2 of 2: Credentials saved. Connecting and fetching subscriptions…")).toBeInTheDocument();
     expect(
       screen.getByText(
         "We are finishing the first sync so this account is ready for the unread view. This screen cannot be closed until sync finishes.",
@@ -891,6 +894,7 @@ describe("AccountDetail", () => {
 
     expect(await screen.findByText("Could not finish setup")).toBeInTheDocument();
     expect(screen.getByText("Sync failed: Authentication failed")).toBeInTheDocument();
+    expect(screen.getByText(/Credentials were saved when you added this account/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry setup" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit credentials" })).toBeInTheDocument();
   });
@@ -1805,7 +1809,8 @@ describe("AccountDetail", () => {
     );
   });
 
-  it("imports the selected OPML file into the current account and shows a success toast", async () => {
+  it("summarizes OPML results and opens subscriptions for the importing Local account", async () => {
+    useUiStore.setState({ settingsOpen: true, settingsCategory: "accounts", selectedAccountId: "acc-2" });
     const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
 
     setupTauriMocks((cmd, args) => {
@@ -1828,7 +1833,7 @@ describe("AccountDetail", () => {
             },
           ];
         case "import_opml":
-          return [];
+          return { feeds: [sampleFeeds[0]], duplicate_count: 2 };
         default:
           return undefined;
       }
@@ -1851,7 +1856,11 @@ describe("AccountDetail", () => {
       });
     });
     expect(useUiStore.getState().toastMessage).toEqual({
-      message: "OPML imported",
+      message: "OPML imported: 1 added, 2 duplicates skipped.",
+    });
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: false,
+      subscriptionsWorkspace: { accountId: "acc-1", kind: "index" },
     });
   });
 

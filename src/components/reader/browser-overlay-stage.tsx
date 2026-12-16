@@ -97,6 +97,7 @@ export function BrowserOverlayStage({ controller }: BrowserOverlayStageProps) {
             top: `${controller.geometry.host.top}px`,
             right: `${controller.geometry.host.right}px`,
             bottom: `${controller.geometry.host.bottom}px`,
+            marginBottom: "var(--browser-toast-inset, 0px)",
           }}
         />
         {controller.isLoading ? (

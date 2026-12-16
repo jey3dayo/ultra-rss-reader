@@ -18,6 +18,7 @@ import type {
   FeedTreeFeedViewModel,
   FeedTreeFolderViewModel,
   FeedTreePresenceFolderViewModel,
+  FeedTreeRowProps,
 } from "./feed-tree.types";
 import { FeedTreeFolderInsertionLine } from "./feed-tree-folder-insertion-line";
 import { handleMiddleMouseMarkRead } from "./feed-tree-middle-click";
@@ -45,7 +46,7 @@ type FeedTreeFolderSectionProps = {
   onMarkFolderRead?: (folder: FeedTreeFolderViewModel) => void;
   displayFavicons: boolean;
   renderFolderContextMenu?: (folder: FeedTreeFolderViewModel) => ReactNode;
-  renderFeedContextMenu?: (feed: FeedTreeFeedViewModel) => ReactNode;
+  renderFeedContextMenu?: FeedTreeRowProps["renderFeedContextMenu"];
   canDragFeeds?: boolean;
   canDragFolders?: boolean;
   onDragStartFeed?: (feed: FeedTreeFeedViewModel) => void;

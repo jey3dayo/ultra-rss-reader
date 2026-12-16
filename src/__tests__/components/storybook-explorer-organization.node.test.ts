@@ -351,7 +351,6 @@ describe("Storybook Explorer organization", () => {
     expect(titles).toContain(
       storybookExplorerTitle(STORYBOOK_EXPLORER_GROUPS.reader, "Menu", "TagSectionContextMenuView"),
     );
-    expect(titles).toContain(storybookExplorerTitle(STORYBOOK_EXPLORER_GROUPS.reader, "Dialog", "CreateTagDialogView"));
   });
 
   it("isolates internal stories under debug or review only", () => {

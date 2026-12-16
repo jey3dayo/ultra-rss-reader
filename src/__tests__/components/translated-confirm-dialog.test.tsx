@@ -35,8 +35,9 @@ describe("translated destructive confirmation descriptions", () => {
     };
     render(<UnsubscribeDialog open feed={feed} onOpenChange={vi.fn()} onConfirm={vi.fn()} />);
 
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
-      "A & B の購読を解除しますか？このフィードのすべての記事が削除されます。元に戻せません。",
-    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAccessibleDescription(/A & B の購読を解除しますか/);
+    expect(dialog).toHaveAccessibleDescription(/この端末に保存した記事とスター、購読タグの割り当てが削除されます/);
+    expect(dialog).toHaveAccessibleDescription(/接続先の FreshRSS にこの購読がある場合は、そちらでも解除されます/);
   });
 });

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 import { useScrollOverflowState } from "@/components/settings/hooks/use-scroll-overflow-state";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentScrollBehaviorProvider } from "@/components/settings/shared/settings-content-layout";
@@ -17,6 +17,7 @@ import {
   MOTION_SETTINGS_MODAL_CLASS_NAME,
 } from "@/constants/motion";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, IndeterminateProgress, ScrollArea } from "@/design-system";
+import type { SettingsControlFocusRequest } from "@/lib/settings/settings-search-catalog";
 
 type SettingsModalContentScrollBehavior = "auto" | "always" | "never";
 type SettingsModalOpenChangeHandler = (open: boolean) => void;
@@ -40,7 +41,22 @@ export type SettingsModalViewProps = {
   lockMessage?: string;
   onClose: () => void;
   onOpenChange: SettingsModalOpenChangeHandler;
+  focusRequest?: SettingsControlFocusRequest | null;
+  onFocusResult?: (request: SettingsControlFocusRequest, focused: boolean) => void;
 };
+
+function findRequestedControl(root: HTMLElement | null, id: string): HTMLElement | null {
+  const control = root?.querySelector<HTMLElement>(`[data-settings-control="${id}"]`);
+  if (
+    control == null ||
+    control.matches(":disabled,[aria-disabled=true],[data-disabled]") ||
+    control.closest("[hidden],[inert]") ||
+    control.checkVisibility?.({ checkVisibilityCSS: true }) === false
+  ) {
+    return null;
+  }
+  return control;
+}
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
 
@@ -63,8 +79,29 @@ export function SettingsModalView({
   lockMessage,
   onClose,
   onOpenChange,
+  focusRequest,
+  onFocusResult,
 }: SettingsModalViewProps) {
   const navigationOverflow = useScrollOverflowState(navigation);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const focusExistingControl = useEffectEvent((request: SettingsControlFocusRequest) => {
+    const control = findRequestedControl(contentRef.current, request.id);
+    control?.focus();
+    if (control === null) contentRef.current?.focus();
+    onFocusResult?.(request, control !== null && document.activeElement === control);
+  });
+
+  useEffect(() => {
+    if (open && focusRequest && !focusRequest.initial) focusExistingControl(focusRequest);
+  }, [open, focusRequest]);
+
+  const initialFocus = focusRequest?.initial
+    ? () => {
+        const control = findRequestedControl(contentRef.current, focusRequest.id);
+        onFocusResult?.(focusRequest, control !== null);
+        return control ?? true;
+      }
+    : undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -78,6 +115,7 @@ export function SettingsModalView({
         )}
         overlayPreset="readable"
         showCloseButton={false}
+        initialFocus={initialFocus}
       >
         {isLoading && <IndeterminateProgress className="absolute inset-x-0 top-0 z-10" />}
         <div
@@ -194,6 +232,8 @@ export function SettingsModalView({
           {statusBanner}
           <div
             key={contentResetKey}
+            ref={contentRef}
+            tabIndex={-1}
             data-testid="settings-content-motion"
             {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
             className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", MOTION_CONTENT_SWAP_CLASS_NAME)}

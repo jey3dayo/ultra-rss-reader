@@ -9,10 +9,11 @@ export { translateCommandPaletteFallbackMessage } from "@/components/reader/hook
 import { type RuntimeDevScenario, runRuntimeDevScenario } from "@/dev/scenario-runtime";
 import type { FeedLandingResult } from "@/hooks/use-feed-landing";
 import { executeAction } from "@/lib/actions";
-import { isAppActionAvailable } from "@/lib/app-actions";
+import { isAppAction, isAppActionAvailable } from "@/lib/app-actions";
 import { createCommandPaletteHistoryValue } from "@/lib/command-palette/command-history";
 import { addToHistory } from "@/lib/command-palette/command-history-storage";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { useUiStore } from "@/stores/ui-store";
@@ -146,7 +147,21 @@ export function useCommandPaletteHandlers({
       return;
     }
     const uiState = useUiStore.getState();
+    const setting = getSettingsSearchActionTarget(action);
+    if (setting !== null) {
+      if (
+        uiState.shortcutsHelpOpen ||
+        uiState.isAddFeedDialogOpen ||
+        uiState.confirmDialog.open ||
+        !tryClaimPaletteSubmit(`action:${action}`)
+      )
+        return;
+      uiState.openSettingsSearchTarget(setting);
+      closePalette();
+      return;
+    }
     if (
+      !isAppAction(action) ||
       (action === "mark-all-read" && hasFeedTagFilter(uiState.selection)) ||
       (action === "check-for-updates" && manualUpdateCheckAvailable === false) ||
       !isAppActionAvailable(action, "commandPalette", {

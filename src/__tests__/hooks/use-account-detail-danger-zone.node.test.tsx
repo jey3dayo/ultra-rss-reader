@@ -10,6 +10,7 @@ import {
   buildOpmlExportFilename,
   useAccountDetailDangerZone,
 } from "@/components/settings/hooks/account-detail/use-account-detail-danger-zone";
+import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -174,7 +175,7 @@ describe("useAccountDetailDangerZone", () => {
   });
 
   it("exposes import pending state and guards repeated OPML imports while in flight", async () => {
-    const importResult = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+    const importResult = createDeferred<ReturnType<typeof Result.succeed<{ feeds: []; duplicate_count: number }>>>();
     importOpmlMock.mockReturnValue(importResult.promise);
     const queryClient = createTestQueryClient();
     const account = { ...sampleAccounts[0], id: "acc-1" };
@@ -202,7 +203,7 @@ describe("useAccountDetailDangerZone", () => {
     });
     expect(importOpmlMock).toHaveBeenCalledWith("acc-1", "<opml />");
 
-    importResult.resolve(Result.succeed(null));
+    importResult.resolve(Result.succeed({ feeds: [], duplicate_count: 1 }));
     await firstImport;
     await secondImport;
 
@@ -210,6 +211,199 @@ describe("useAccountDetailDangerZone", () => {
       expect(result.current.importingOpml).toBe(false);
     });
   });
+
+  it.each(["unsaved folder", "saving folder", "account confirmation", "sync recovery"])(
+    "keeps OPML results on the account screen during %s",
+    async (blocker) => {
+      const folder = {
+        account_id: "acc-1",
+        sync_folder_path: "/fixture/saved",
+        sync_account_id: "fixture-sync",
+        device_id: "fixture-device",
+        enabled: true,
+      };
+      const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const pendingImport = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
+      const pendingSave = createDeferred<ReturnType<typeof Result.succeed<typeof folder>>>();
+      const account = { ...sampleAccounts[0], kind: "Local" };
+      const queryClient = createTestQueryClient();
+      getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(folder));
+      setLocalAccountSyncSettingsMock.mockReturnValue(pendingSave.promise);
+      importOpmlMock.mockReturnValue(pendingImport.promise);
+      useUiStore.getState().openSettingsAccount(account.id);
+
+      const { result } = renderHook(() =>
+        useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }),
+      );
+      await waitFor(() => expect(result.current.localSyncFolderPath).toBe(folder.sync_folder_path));
+
+      let importPromise: Promise<void> | undefined;
+      let savePromise: Promise<void> | undefined;
+      act(() => {
+        importPromise = result.current.handleImportOpml(new File(["<opml />"], "feeds.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
+
+      act(() => {
+        switch (blocker) {
+          case "unsaved folder":
+            result.current.setLocalSyncFolderPath("/fixture/draft");
+            break;
+          case "saving folder":
+            savePromise = result.current.handleSaveLocalSyncFolder();
+            break;
+          case "account confirmation":
+            result.current.handleRequestDelete();
+            break;
+          case "sync recovery":
+            useUiStore.getState().showToast({ message: "Recover sync", variant: "sync-recovery", persistent: true });
+            break;
+        }
+      });
+
+      await act(async () => {
+        pendingImport.resolve(Result.succeed(report));
+        await importPromise;
+      });
+      expect(result.current.opmlImportSummary).toBe("OPML imported: 1 added, 2 duplicates skipped.");
+      expect(useUiStore.getState()).toMatchObject({
+        settingsOpen: true,
+        settingsAccountId: account.id,
+        subscriptionsWorkspace: null,
+      });
+
+      if (blocker === "unsaved folder") expect(result.current.localSyncFolderPath).toBe("/fixture/draft");
+      if (blocker === "saving folder") {
+        expect(result.current.savingLocalSyncSettings).toBe(true);
+        await act(async () => {
+          pendingSave.resolve(Result.succeed(folder));
+          await savePromise;
+        });
+      }
+      if (blocker === "account confirmation") expect(useUiStore.getState().confirmDialog.open).toBe(true);
+      if (blocker === "sync recovery") expect(useUiStore.getState().toastMessage?.message).toBe("Recover sync");
+    },
+  );
+
+  it.each(["settings closed", "account switched under sync recovery"])(
+    "reports the originating Local import after %s",
+    async (context) => {
+      const first = { ...sampleAccounts[0], name: "Original account ".repeat(12).trim(), kind: "Local" };
+      const next = { ...first, id: "acc-other", name: "Current account" };
+      const queryClient = createTestQueryClient();
+      const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const firstResult = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
+      importOpmlMock
+        .mockReturnValueOnce(firstResult.promise)
+        .mockResolvedValueOnce(Result.succeed({ feeds: [], duplicate_count: 4 }));
+      useUiStore.getState().openSettingsAccount(first.id);
+      const initialView = renderHook(() =>
+        useAccountDetailDangerZone({ account: first, queryClient, t, onAccountDeleted: vi.fn() }),
+      );
+
+      let firstImport: Promise<void> | undefined;
+      act(() => {
+        firstImport = initialView.result.current.handleImportOpml(new File(["<opml />"], "private-file.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledWith(first.id, "<opml />"));
+      initialView.unmount();
+
+      const recoveryAction = vi.fn();
+      if (context === "settings closed") {
+        useUiStore.getState().closeSettings();
+      } else {
+        useUiStore.getState().openSettingsAccount(next.id);
+        useUiStore.getState().showToast({
+          message: "Recover sync",
+          variant: "sync-recovery",
+          persistent: true,
+          actions: [{ label: "Recover", onClick: recoveryAction }],
+        });
+        const currentView = renderHook(() =>
+          useAccountDetailDangerZone({ account: next, queryClient, t, onAccountDeleted: vi.fn() }),
+        );
+        await act(async () => currentView.result.current.handleImportOpml(new File(["<opml />"], "newer.opml")));
+        expect(currentView.result.current.opmlImportSummary).toBe("OPML imported: 0 added, 4 duplicates skipped.");
+      }
+
+      await act(async () => {
+        firstResult.resolve(Result.succeed(report));
+        await firstImport;
+      });
+
+      const summary = `OPML imported: 1 added, 2 duplicates skipped. Account: ${first.name}.`;
+      const after = useUiStore.getState();
+      expect(after.subscriptionsWorkspace).toBeNull();
+      expect(after.toastAnnouncements.at(-1)?.message).toBe(summary);
+      if (context === "settings closed") {
+        expect(after.settingsOpen).toBe(false);
+        expect(after.toastMessage?.message).toBe(summary);
+      } else {
+        expect(after.settingsAccountId).toBe(next.id);
+        expect(after.toastMessage).toMatchObject({
+          message: "Recover sync",
+          variant: "sync-recovery",
+          persistent: true,
+          completionMessage: summary,
+        });
+        after.toastMessage?.actions?.[0]?.onClick();
+        expect(recoveryAction).toHaveBeenCalledOnce();
+      }
+    },
+  );
+
+  it.each(["success", "failure", "rejection"])(
+    "keeps the latest successful import after a newer %s on the same Local account",
+    async (outcome) => {
+      const account = { ...sampleAccounts[0], kind: "Local" };
+      const queryClient = createTestQueryClient();
+      const oldReport = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const oldResult = createDeferred<ReturnType<typeof Result.succeed<typeof oldReport>>>();
+      importOpmlMock.mockReturnValueOnce(oldResult.promise);
+      if (outcome === "success") {
+        importOpmlMock.mockResolvedValueOnce(Result.succeed({ feeds: [sampleFeeds[0]], duplicate_count: 4 }));
+      } else if (outcome === "failure") {
+        importOpmlMock.mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "Invalid XML" }));
+      } else {
+        importOpmlMock.mockRejectedValueOnce(new Error("Invalid XML"));
+      }
+      const renderImport = () =>
+        renderHook(() => useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }));
+      useUiStore.getState().openSettingsAccount(account.id);
+      const first = renderImport();
+      let oldImport: Promise<void> | undefined;
+      act(() => {
+        oldImport = first.result.current.handleImportOpml(new File(["<opml />"], "first.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
+      first.unmount();
+      useUiStore.getState().closeSettings();
+      useUiStore.getState().openSettingsAccount(account.id);
+
+      const newer = renderImport();
+      await act(async () => newer.result.current.handleImportOpml(new File(["<opml />"], "second.opml")));
+      const newerSummary = "OPML imported: 1 added, 4 duplicates skipped.";
+      const failure = "Failed to import OPML: Invalid XML";
+      expect(useUiStore.getState().toastMessage?.message).toBe(outcome === "success" ? newerSummary : failure);
+
+      await act(async () => {
+        oldResult.resolve(Result.succeed(oldReport));
+        await oldImport;
+      });
+      const ui = useUiStore.getState();
+      const expected =
+        outcome === "success"
+          ? newerSummary
+          : `OPML imported: 1 added, 2 duplicates skipped. Account: ${account.name}.`;
+      expect(ui.toastMessage?.message).toBe(expected);
+      expect(ui.toastAnnouncements.at(-1)?.message).toBe(expected);
+      if (outcome !== "success") {
+        expect(newer.result.current.dataSectionErrorMessage).toBe(failure);
+        expect(ui.settingsOpen).toBe(true);
+        expect(ui.subscriptionsWorkspace).toBeNull();
+      }
+    },
+  );
 
   it("uses the account snapshot from export start for the suggested filename and command", async () => {
     const dialogResult = createDeferred<string | null>();
@@ -330,33 +524,52 @@ describe("useAccountDetailDangerZone", () => {
     expect(consoleError).toHaveBeenCalledWith("Could not open the OPML save location.");
   });
 
-  it("keeps the export confirmation and its reveal failure separate from sync recovery", async () => {
-    const recovery = { message: "Recover sync", variant: "sync-recovery", persistent: true } as const;
-    useUiStore.getState().showToast(recovery);
-    revealExportedOpmlMock.mockResolvedValue(Result.fail({ type: "UserVisible", message: "/tmp/private" }));
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: sampleAccounts[0],
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
+  it.each(["primary", "recovery", "new primary"] as const)(
+    "reports a reveal failure beyond toast timeout without replacing the %s slot",
+    async (kind) => {
+      vi.useFakeTimers();
+      const recovery = { message: "Recover sync", variant: "sync-recovery", persistent: true } as const;
+      if (kind !== "primary") useUiStore.getState().showToast(recovery);
+      const reveal = createDeferred<ReturnType<typeof Result.fail<{ type: "UserVisible"; message: string }>>>();
+      revealExportedOpmlMock.mockReturnValue(reveal.promise);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { result } = renderHook(() =>
+        useAccountDetailDangerZone({
+          account: sampleAccounts[0],
+          queryClient: createTestQueryClient(),
+          t,
+          onAccountDeleted: vi.fn(),
+        }),
+      );
 
-    await act(async () => result.current.handleExportOpml());
-    expect(useUiStore.getState().toastMessage).toBe(recovery);
-    const operation = useUiStore.getState().operationToast;
-    expect(operation?.message).toBe("Saved to Local-feeds.opml");
-    const [action] = operation?.actions ?? [];
-    await act(async () => action?.onClick());
+      await act(async () => result.current.handleExportOpml());
+      const slot = kind === "primary" ? "toastMessage" : "operationToast";
+      const [action] = useUiStore.getState()[slot]?.actions ?? [];
+      expect(action?.label).toBe("Open save location");
+      act(() => {
+        action?.onClick();
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TOAST_AUTO_DISMISS_TIMEOUT_MS + 1);
+      });
+      expect(useUiStore.getState()[slot]).toMatchObject({ message: "Saved to Local-feeds.opml" });
 
-    expect(useUiStore.getState().toastMessage).toBe(recovery);
-    expect(useUiStore.getState().operationToast).toMatchObject({
-      severity: "error",
-      message: "Couldn't open the save location. Check the folder you chose when saving.",
-    });
-  });
+      const anotherToast = { message: "Newer warning", severity: "warning", persistent: true } as const;
+      if (kind === "new primary") act(() => useUiStore.getState().showToast(anotherToast));
+      await act(async () => {
+        reveal.resolve(Result.fail({ type: "UserVisible", message: "/tmp/private" }));
+        await reveal.promise;
+      });
+
+      expect(useUiStore.getState()[slot]).toMatchObject({
+        severity: "error",
+        message: "Couldn't open the save location. Check the folder you chose when saving.",
+      });
+      if (kind !== "primary") {
+        expect(useUiStore.getState().toastMessage).toBe(kind === "recovery" ? recovery : anotherToast);
+      }
+    },
+  );
 
   it.each(["export", "toast"] as const)("leaves a newer %s in place when reveal fails late", async (kind) => {
     const reveal = createDeferred<ReturnType<typeof Result.fail<{ type: "UserVisible"; message: string }>>>();
@@ -463,8 +676,9 @@ describe("useAccountDetailDangerZone", () => {
 
     expect(useUiStore.getState().confirmDialog).toEqual(
       expect.objectContaining({
-        message:
-          'Delete "Local"? This cannot be undone. Related feeds, local articles, and account settings will be removed.',
+        message: expect.stringMatching(
+          /Remove "Local" from this app\?.+unsynced changes.+subscriptions, and synced state on the server will not change/,
+        ),
         actionAccessibleLabel: 'Delete account "Local". This cannot be undone.',
         variant: "destructive",
       }),

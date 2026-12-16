@@ -87,6 +87,7 @@ export function useSidebarControllerSections({
   });
   const {
     renderFeedContextMenu,
+    feedTagShortcut,
     renderTagContextMenu,
     renderTagSectionContextMenu,
     renderSubscriptionsSectionContextMenu,
@@ -226,6 +227,7 @@ export function useSidebarControllerSections({
     accountSectionProps,
     smartViewsProps,
     contentSectionsProps,
+    feedTagShortcut,
     folderReorderKeyboard,
   };
 }

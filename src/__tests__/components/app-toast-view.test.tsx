@@ -198,6 +198,32 @@ describe("AppToastView", () => {
     expect(toast.querySelector(".absolute.bottom-0.h-0\\.5")).toBeInTheDocument();
   });
 
+  it("shows a completed import inside the actionable recovery toast without removing its action", async () => {
+    const user = userEvent.setup();
+    const recover = vi.fn();
+    const completionMessage = `OPML imported: 1 added, 2 duplicates skipped. Account: ${"Long account name ".repeat(12).trim()}.`;
+    const message = "Some feeds need attention";
+    const toastMessage = {
+      message,
+      completionMessage,
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Fix sync", onClick: recover }],
+    };
+    const onClose = vi.fn();
+    const { rerender } = render(<AppToastView toastMessage={toastMessage} onClose={onClose} position="static" />);
+
+    expect(screen.getByText(completionMessage)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Fix sync" }));
+    expect(recover).toHaveBeenCalledOnce();
+
+    rerender(
+      <AppToastView toastMessage={toastMessage} onClose={onClose} placement={APP_TOAST_PLACEMENTS.browserRail} />,
+    );
+    expect(screen.getByTitle(`${message} ${completionMessage}`)).toHaveClass("truncate");
+    expect(screen.getByRole("button", { name: "Fix sync" })).toBeVisible();
+  });
+
   it("focuses the progress dismiss button with Tab and dismisses with Enter, Space, or pointer without canceling", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

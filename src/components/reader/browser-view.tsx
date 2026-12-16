@@ -17,6 +17,7 @@ type BrowserViewProps = {
   onBrowserWebviewClosed?: () => void;
   labels: {
     closeWebPreview: string;
+    returnToReader?: string;
   };
   toolbarActions?: BrowserOverlayToolbarAction[];
 };
@@ -271,6 +272,7 @@ function BrowserOverlayShell({
         controller={controller}
         presentation={controller.presentation}
         closeWebPreviewLabel={labels.closeWebPreview}
+        returnToReaderLabel={labels.returnToReader}
         toolbarActions={toolbarActions}
       />
       <BrowserOverlayStage controller={controller} />

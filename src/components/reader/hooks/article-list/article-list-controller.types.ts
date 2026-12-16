@@ -1,7 +1,8 @@
 import type { TFunction } from "i18next";
 import type { KeyboardEvent, RefObject } from "react";
+import type { FolderDto, TagDto } from "@/api/schemas";
 import type { AppError } from "@/api/schemas/error";
-import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
+import type { ArticleDto, FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import type { ReaderSearchScope } from "@/hooks/use-articles";
 import type { WebPreviewSessionMode } from "@/lib/articles/article-display";
 import type { KeyboardShortcutPrefs } from "@/lib/keyboard/keyboard-shortcuts";
@@ -87,6 +88,7 @@ export type UseArticleListViewPropsParams = {
   showSearch: boolean;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
+  searchScopeControls?: ArticleListSearchScopeControls;
   handleMarkAllRead: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
@@ -143,7 +145,16 @@ type ArticleListPresentationSource = {
   isFetchingNextPage?: boolean;
 };
 
-type ArticleListPresentationSearch = Omit<UseArticleListSearchResult, "searchResults">;
+type ArticleListSearchScopeControls = {
+  description: string;
+  broadened: boolean;
+  onBroaden?: () => void;
+  onRestore?: () => void;
+};
+
+type ArticleListPresentationSearch = Omit<UseArticleListSearchResult, "searchResults" | "hasSettledEmptySearch"> & {
+  scopeControls?: ArticleListSearchScopeControls;
+};
 
 type ArticleListPresentationSelectionState = {
   selectedArticleId: string | null;
@@ -250,13 +261,14 @@ export type UseArticleListSearchResult = {
   searchInputRef: RefObject<HTMLInputElement | null>;
   trimmedDebouncedQuery: string;
   searchResults: ArticleDto[] | undefined;
+  hasSettledEmptySearch: boolean;
   isSearching: boolean;
   isSearchError: boolean;
   searchError: AppError | null;
   openSearch: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
-  setSearchQuery: (query: string) => void;
+  setSearchQuery: (query: string, clearDebouncedQuery?: boolean) => void;
 };
 
 export type UseArticleListSourcesParams = {
@@ -269,6 +281,14 @@ export type UseArticleListSourcesParams = {
 export type UseArticleListSourcesResult = {
   sourcePlan: ReaderSourcePlan;
   taggedFeedIds?: ReadonlySet<string>;
+  searchScopeMetadata: {
+    folders: FolderDto[] | undefined;
+    tags: TagDto[] | undefined;
+    articleTagsUnavailable: boolean;
+    feedTags: FeedTagDto[] | undefined;
+    feedTagsUnavailable: boolean;
+    selectedTagMetadataPending: boolean;
+  };
   feeds: FeedDto[] | undefined;
   articles: ArticleDto[] | undefined;
   isLoadingArticles: boolean;
@@ -284,6 +304,7 @@ export type UseArticleListDataParams = {
   selectedArticleId: string | null;
   retainedArticleIds: Set<string>;
   searchResults: ArticleDto[] | undefined;
+  searchAllAccount?: boolean;
   showSearch: boolean;
   trimmedDebouncedQuery: string;
   sortUnread: string;

@@ -34,6 +34,7 @@ function SettingsPageSelectRow({ control }: SettingsPageControlRowProps<Settings
   return (
     <LabeledSelectRow
       label={control.label}
+      settingsControlId={control.id}
       name={control.name}
       value={control.value}
       options={control.options}
@@ -50,6 +51,7 @@ function SettingsPageSwitchRow({ control }: SettingsPageControlRowProps<Settings
   return (
     <LabeledSwitchRow
       label={control.label}
+      settingsControlId={control.id}
       checked={control.checked}
       onChange={control.onChange}
       disabled={control.disabled}

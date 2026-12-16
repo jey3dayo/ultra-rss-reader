@@ -1,6 +1,6 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useId } from "react";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
-import { Input } from "@/design-system";
+import { Button, Input } from "@/design-system";
 import { isImeCommitKeyEvent } from "@/lib/keyboard/ime-key-event";
 
 type ArticleListHeaderSearchProps = {
@@ -9,6 +9,9 @@ type ArticleListHeaderSearchProps = {
   searchArticlesLabel: string;
   searchArticlesPlaceholder: string;
   searchArticlesDescription: string;
+  searchScopeDescription?: string;
+  restoreSearchScopeLabel?: string;
+  onRestoreSearchScope?: () => void;
   onSearchQueryChange: (query: string) => void;
   onCloseSearch: () => void;
   onRestoreSearchToggleFocus: () => void;
@@ -20,10 +23,15 @@ export function ArticleListHeaderSearch({
   searchArticlesLabel,
   searchArticlesPlaceholder,
   searchArticlesDescription,
+  searchScopeDescription,
+  restoreSearchScopeLabel,
+  onRestoreSearchScope,
   onSearchQueryChange,
   onCloseSearch,
   onRestoreSearchToggleFocus,
 }: ArticleListHeaderSearchProps) {
+  const scopeId = useId();
+  const syntaxId = `${scopeId}-syntax`;
   useEffect(() => {
     const focus = () => searchInputRef.current?.focus({ preventScroll: true });
     focus();
@@ -65,8 +73,30 @@ export function ArticleListHeaderSearch({
         }}
         aria-label={searchArticlesLabel}
         aria-description={searchArticlesDescription}
+        aria-describedby={
+          searchScopeDescription
+            ? [scopeId, searchArticlesDescription ? syntaxId : ""].filter(Boolean).join(" ")
+            : undefined
+        }
         placeholder={searchArticlesPlaceholder}
       />
+      {searchScopeDescription ? (
+        <>
+          <p id={scopeId} className="mt-1.5 break-words text-xs leading-5 text-foreground-soft" dir="auto">
+            {searchScopeDescription}
+          </p>
+          {searchArticlesDescription ? (
+            <span className="sr-only" id={syntaxId}>
+              {searchArticlesDescription}
+            </span>
+          ) : null}
+        </>
+      ) : null}
+      {restoreSearchScopeLabel && onRestoreSearchScope ? (
+        <Button size="xs" variant="ghost" type="button" onClick={onRestoreSearchScope}>
+          {restoreSearchScopeLabel}
+        </Button>
+      ) : null}
     </div>
   );
 }

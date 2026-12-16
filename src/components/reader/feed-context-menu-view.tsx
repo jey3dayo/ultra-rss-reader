@@ -15,6 +15,8 @@ type FeedContextMenuViewProps = {
   hasSameSiteUnread?: boolean;
   unsubscribeLabel: string;
   editLabel: string;
+  editTagsLabel?: string;
+  onEditTags?: () => void;
   onOpenSite: () => void;
   onOpenInSubscriptions: () => void;
   onMarkAllRead: () => void;
@@ -36,6 +38,8 @@ export function FeedContextMenuView({
   hasSameSiteUnread = false,
   unsubscribeLabel,
   editLabel,
+  editTagsLabel,
+  onEditTags,
   onOpenSite,
   onOpenInSubscriptions,
   onMarkAllRead,
@@ -55,6 +59,15 @@ export function FeedContextMenuView({
           >
             {editLabel}
           </ContextMenu.Item>
+          {editTagsLabel && onEditTags ? (
+            <ContextMenu.Item
+              data-action-id={CONTEXT_MENU_ACTION_IDS.feedEditTags}
+              className={contextMenuStyles.item}
+              onClick={onEditTags}
+            >
+              {editTagsLabel}
+            </ContextMenu.Item>
+          ) : null}
           <ContextMenu.Item
             data-action-id={CONTEXT_MENU_ACTION_IDS.feedOpenInSubscriptionsIndex}
             className={contextMenuStyles.item}

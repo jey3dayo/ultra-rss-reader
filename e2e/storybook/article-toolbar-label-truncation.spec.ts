@@ -7,6 +7,7 @@ import {
 } from "../helpers/runtime-error-guard";
 import { getStorybookIframeUrl } from "./storybook-index-payload";
 
+const desktopToolbarStoryId = "reader-article-articletoolbarview--desktop-interactive";
 const mobileToolbarStoryId = "reader-article-articletoolbarview--mobile-default";
 const mobileMinimumViewport = { width: 520, height: 220 };
 
@@ -42,5 +43,21 @@ test.describe("Storybook article toolbar labels", () => {
     for (const { text, clientWidth, scrollWidth } of labels) {
       expect(scrollWidth, `${text} label is truncated`).toBeLessThanOrEqual(clientWidth);
     }
+  });
+  test("desktop star keeps the same control when the article toolbar narrows", async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 220 });
+    await page.goto(getStorybookIframeUrl(desktopToolbarStoryId), { waitUntil: "domcontentloaded", timeout: 15000 });
+    const star = page.getByRole("button", { name: "Toggle star" });
+    const label = star.getByText("Star", { exact: true });
+    await expect(label).toBeVisible();
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+
+    await page.locator("#storybook-root").evaluate((root) => {
+      root.style.maxWidth = "450px";
+    });
+    await expect(star).toBeVisible();
+    await expect(label).toBeHidden();
+    await star.press("Enter");
+    await expect(star).toHaveAttribute("aria-pressed", "true");
   });
 });
