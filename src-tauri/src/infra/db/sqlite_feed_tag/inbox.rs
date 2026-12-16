@@ -33,7 +33,11 @@ pub(crate) fn receiver(conn: &Connection, account: &str) -> DomainResult<Option<
         .optional()?)
 }
 
-pub(crate) fn configure(tx: &Transaction<'_>, channel: &Channel, enabled: bool) -> DomainResult<()> {
+pub(crate) fn configure(
+    tx: &Transaction<'_>,
+    channel: &Channel,
+    enabled: bool,
+) -> DomainResult<()> {
     if enabled {
         channel.check(tx)?;
         if channel.folder.is_none() {
@@ -45,7 +49,10 @@ pub(crate) fn configure(tx: &Transaction<'_>, channel: &Channel, enabled: bool) 
             params![channel.account, Uuid::new_v4().to_string()],
         )?;
     } else {
-        tx.execute("DELETE FROM feed_tag_inbox WHERE account_id=?1", [&channel.account])?;
+        tx.execute(
+            "DELETE FROM feed_tag_inbox WHERE account_id=?1",
+            [&channel.account],
+        )?;
     }
     Ok(())
 }
@@ -67,17 +74,26 @@ struct Subscription {
 }
 
 fn subscription_id(group: &str, remote: &str) -> String {
-    hex::encode(Sha256::digest(format!("urr:feed-tag-inbox:v1:{group}\0{remote}")))
+    hex::encode(Sha256::digest(format!(
+        "urr:feed-tag-inbox:v1:{group}\0{remote}"
+    )))
 }
 
 fn label(text: String) -> String {
     if text.contains("://") {
         return String::new();
     }
-    text.chars().filter(|ch| !ch.is_control()).take(512).collect()
+    text.chars()
+        .filter(|ch| !ch.is_control())
+        .take(512)
+        .collect()
 }
 
-pub(crate) fn catalog(conn: &Connection, channel: &Channel, receiver: &str) -> DomainResult<Catalog> {
+pub(crate) fn catalog(
+    conn: &Connection,
+    channel: &Channel,
+    receiver: &str,
+) -> DomainResult<Catalog> {
     let keys = feed_keys(conn, &channel.account)?;
     let tags = SqliteFeedTagRepository::new(conn, &channel.account)?.list()?;
     let mut feed_tags = BTreeMap::<&str, Vec<String>>::new();
@@ -108,10 +124,13 @@ pub(crate) fn catalog(conn: &Connection, channel: &Channel, receiver: &str) -> D
     Ok(Catalog {
         version: VERSION,
         receiver_id: receiver.to_owned(),
-        tags: tags.into_iter().map(|tag| TagDefinition {
-            id: tag.id,
-            name: tag.name,
-        }).collect(),
+        tags: tags
+            .into_iter()
+            .map(|tag| TagDefinition {
+                id: tag.id,
+                name: tag.name,
+            })
+            .collect(),
         subscriptions,
     })
 }
@@ -137,17 +156,22 @@ pub(crate) fn process(
         return Err(invalid());
     }
     let digest = hex::encode(Sha256::digest(bytes));
-    let previous = tx.query_row(
-        "SELECT request_digest, receipt FROM feed_tag_inbox_requests
-         WHERE account_id=?1 AND receiver_id=?2 AND request_id=?3",
-        params![channel.account, receiver_id, request_id],
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-    ).optional()?;
+    let previous = tx
+        .query_row(
+            "SELECT request_digest, receipt FROM feed_tag_inbox_requests
+         WHERE account_id=?1 AND request_id=?2",
+            params![channel.account, request_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .optional()?;
     if let Some((recorded, receipt)) = previous {
         if recorded != digest {
             return Err(invalid());
         }
-        return Ok(Processed { receipt, changed: false });
+        return Ok(Processed {
+            receipt,
+            changed: false,
+        });
     }
 
     let mut receipt = Receipt::new(request_id, receiver_id, Decision::Invalid);
@@ -208,7 +232,9 @@ fn apply_request(
     for item in request.assignments {
         let local = by_key.get(item.subscription_id.as_str()).copied().flatten();
         if local.is_none() {
-            receipt.unknown_subscription_ids.insert(item.subscription_id);
+            receipt
+                .unknown_subscription_ids
+                .insert(item.subscription_id);
         }
         let known_tag = tags.contains_key(item.tag_id.as_str());
         if !known_tag && !receipt.conflicting_tag_ids.contains(&item.tag_id) {
@@ -216,7 +242,10 @@ fn apply_request(
         }
         if let (Some(feed_id), true) = (local, known_tag) {
             if !links.contains(&(item.tag_id.as_str(), feed_id.as_str())) {
-                added_links.push(TagAssignment { tag_id: item.tag_id, feed_id: feed_id.clone() });
+                added_links.push(TagAssignment {
+                    tag_id: item.tag_id,
+                    feed_id: feed_id.clone(),
+                });
             }
         }
     }

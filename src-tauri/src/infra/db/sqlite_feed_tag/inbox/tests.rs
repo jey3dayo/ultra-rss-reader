@@ -91,7 +91,11 @@ fn preview_and_unknown_ids_do_not_modify_any_tag_or_link() {
     let result = receive(&conn, &channel, &receiver_id, &forbidden).unwrap();
     let receipt: Value = serde_json::from_str(&result.receipt).unwrap();
     assert_eq!(receipt["status"], "invalid");
-    assert!(SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap().is_empty());
+    assert!(SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list()
+        .unwrap()
+        .is_empty());
     assert!(daily::outbox(&conn, &channel).unwrap().is_empty());
 }
 
@@ -109,7 +113,10 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     assert!(!twice.changed);
     assert_eq!(once.receipt, twice.receipt);
     assert_eq!(daily::outbox(&conn, &channel).unwrap().len(), 1);
-    let tags = SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap();
+    let tags = SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list()
+        .unwrap();
     assert_eq!(tags[0].feed_ids, ["local"]);
 
     payload["tags"][0]["name"] = json!("Other");
@@ -119,13 +126,36 @@ fn retried_request_republishes_its_original_receipt_without_new_operations() {
     let receipt: Value = serde_json::from_str(&blocked.receipt).unwrap();
     assert_eq!(receipt["status"], "blocked");
     assert_eq!(receipt["conflicting_tag_ids"], json!([OTHER]));
-    assert_eq!(SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap(), tags);
+    assert_eq!(
+        SqliteFeedTagRepository::new(&conn, "a")
+            .unwrap()
+            .list()
+            .unwrap(),
+        tags
+    );
+
+    let tx = conn.unchecked_transaction().unwrap();
+    configure(&tx, &channel, false).unwrap();
+    configure(&tx, &channel, true).unwrap();
+    let new_receiver = receiver(&tx, "a").unwrap().unwrap();
+    tx.commit().unwrap();
+
+    assert_ne!(new_receiver, receiver_id);
+    payload["tags"][0]["name"] = json!("Comic");
+    payload["receiver_id"] = json!(&new_receiver);
+    assert!(receive(&conn, &channel, &new_receiver, &payload).is_err());
+    assert_eq!(daily::outbox(&conn, &channel).unwrap().len(), 1);
 }
 
 #[test]
 fn disabled_paused_and_other_receiver_requests_never_land() {
     let (conn, channel, receiver_id) = fixture();
-    let mismatched = request(&channel, "00000000-0000-0000-0000-000000000001", "apply", ID);
+    let mismatched = request(
+        &channel,
+        "00000000-0000-0000-0000-000000000001",
+        "apply",
+        ID,
+    );
     let result = receive(&conn, &channel, &receiver_id, &mismatched).unwrap();
     let receipt: Value = serde_json::from_str(&result.receipt).unwrap();
     assert_eq!(receipt["status"], "invalid");
@@ -133,13 +163,23 @@ fn disabled_paused_and_other_receiver_requests_never_land() {
     daily::pause(&tx, "a").unwrap();
     tx.commit().unwrap();
     let paused = daily::channel(&conn, "a").unwrap().unwrap();
-    assert!(receive(&conn, &paused, &receiver_id, &request(&channel, &receiver_id, "apply", ID)).is_err());
+    assert!(receive(
+        &conn,
+        &paused,
+        &receiver_id,
+        &request(&channel, &receiver_id, "apply", ID)
+    )
+    .is_err());
 
     let tx = conn.unchecked_transaction().unwrap();
     configure(&tx, &paused, false).unwrap();
     tx.commit().unwrap();
     assert!(receiver(&conn, "a").unwrap().is_none());
-    assert!(SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap().is_empty());
+    assert!(SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list()
+        .unwrap()
+        .is_empty());
 }
 
 #[test]
@@ -152,7 +192,11 @@ fn a_receipt_write_failure_rolls_back_the_tags_and_sync_operation() {
     .unwrap();
     let payload = request(&channel, &receiver_id, "apply", ID);
     assert!(receive(&conn, &channel, &receiver_id, &payload).is_err());
-    assert!(SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap().is_empty());
+    assert!(SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list()
+        .unwrap()
+        .is_empty());
     assert!(daily::outbox(&conn, &channel).unwrap().is_empty());
 }
 
@@ -170,7 +214,10 @@ fn catalog_excludes_feed_urls_and_uses_account_scoped_subscription_ids() {
     let remote = remote_digest("feed/7").unwrap();
     assert_eq!(subscription["id"], subscription_id(&channel.group, &remote));
     assert_ne!(subscription["id"], remote);
-    assert_ne!(subscription["id"], subscription_id(&"b".repeat(64), &remote));
+    assert_ne!(
+        subscription["id"],
+        subscription_id(&"b".repeat(64), &remote)
+    );
     assert_eq!(subscription["name"], "");
     assert!(!value.to_string().contains("example.test"));
     assert!(!value.to_string().contains("fixture"));

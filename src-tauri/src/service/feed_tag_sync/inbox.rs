@@ -14,13 +14,17 @@ pub(super) fn run(db: &Mutex<DbManager>, channel: &Channel) -> (bool, bool) {
 }
 
 fn receive(db: &Mutex<DbManager>, channel: &Channel, changed: &mut bool) -> Result<bool, AppError> {
-    let Some(folder) = channel.folder.as_ref() else { return Ok(false) };
+    let Some(folder) = channel.folder.as_ref() else {
+        return Ok(false);
+    };
     let receiver = {
         let guard = lock_db(db)?;
         channel.check(guard.reader())?;
         inbox::receiver(guard.reader(), &channel.account)?
     };
-    let Some(receiver) = receiver else { return Ok(false) };
+    let Some(receiver) = receiver else {
+        return Ok(false);
+    };
     let folders = Inbox::open(Path::new(folder), &channel.group, &receiver)?;
     let mut failed_items = false;
     for item in folders.pending()? {

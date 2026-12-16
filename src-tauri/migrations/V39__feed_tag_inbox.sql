@@ -9,7 +9,7 @@ CREATE TABLE feed_tag_inbox_requests (
     request_id TEXT NOT NULL,
     request_digest TEXT NOT NULL,
     receipt TEXT NOT NULL,
-    PRIMARY KEY (account_id, receiver_id, request_id)
+    PRIMARY KEY (account_id, request_id)
 );
 
 DELETE FROM schema_version;

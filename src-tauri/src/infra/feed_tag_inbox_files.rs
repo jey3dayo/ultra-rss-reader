@@ -44,7 +44,11 @@ impl Inbox {
         let results = base.join("results");
         directory(&inbox, true)?;
         directory(&results, true)?;
-        Ok(Self { inbox, results, catalog: base.join("catalog.json") })
+        Ok(Self {
+            inbox,
+            results,
+            catalog: base.join("catalog.json"),
+        })
     }
 
     pub(crate) fn pending(&self) -> DomainResult<Vec<Pending>> {
@@ -55,8 +59,13 @@ impl Inbox {
                 return Err(failed());
             }
             let path = entry.map_err(|_| failed())?.path();
-            let Some(id) = request_name(&path) else { continue };
-            pending.push(Pending { id: id.to_owned(), path });
+            let Some(id) = request_name(&path) else {
+                continue;
+            };
+            pending.push(Pending {
+                id: id.to_owned(),
+                path,
+            });
         }
         pending.sort_unstable_by(|left, right| left.id.cmp(&right.id));
         Ok(pending)
@@ -66,7 +75,11 @@ impl Inbox {
         if !is_uuid(id) {
             return Err(failed());
         }
-        publish(&self.results.join(format!("{id}.json")), json.as_bytes(), false)
+        publish(
+            &self.results.join(format!("{id}.json")),
+            json.as_bytes(),
+            false,
+        )
     }
 
     pub(crate) fn catalog(&self, json: &[u8]) -> DomainResult<()> {
@@ -117,7 +130,9 @@ fn read(path: &Path, max_bytes: u64) -> DomainResult<Vec<u8>> {
         }
     }
     let mut bytes = Vec::new();
-    file.take(max_bytes + 1).read_to_end(&mut bytes).map_err(|_| failed())?;
+    file.take(max_bytes + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| failed())?;
     if bytes.len() as u64 > max_bytes {
         return Err(failed());
     }
@@ -128,7 +143,11 @@ fn publish(path: &Path, bytes: &[u8], replace: bool) -> DomainResult<()> {
     let parent = path.parent().ok_or_else(failed)?;
     directory(parent, false)?;
     let temp = parent.join(format!(".{}.tmp", Uuid::new_v4()));
-    let mut file = OpenOptions::new().create_new(true).write(true).open(&temp).map_err(|_| failed())?;
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temp)
+        .map_err(|_| failed())?;
     let write = file.write_all(bytes).and_then(|_| file.sync_all());
     drop(file);
     let result = write.and_then(|_| {
@@ -170,7 +189,8 @@ mod tests {
         fs::rename(
             inbox.inbox.join(format!("{request}.tmp")),
             inbox.inbox.join(format!("{request}.json")),
-        ).unwrap();
+        )
+        .unwrap();
         let pending = inbox.pending().unwrap();
         assert_eq!(pending[0].id, request);
         assert_eq!(pending[0].read().unwrap(), b"{}");
@@ -199,7 +219,8 @@ mod tests {
         std::os::unix::fs::symlink(
             outside.path().join("private.json"),
             inbox.inbox.join(format!("{request}.json")),
-        ).unwrap();
+        )
+        .unwrap();
         assert!(inbox.pending().unwrap()[0].read().is_err());
         fs::remove_dir(&inbox.results).unwrap();
         std::os::unix::fs::symlink(outside.path(), &inbox.results).unwrap();
