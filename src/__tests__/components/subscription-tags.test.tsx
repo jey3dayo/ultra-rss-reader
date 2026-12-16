@@ -171,12 +171,28 @@ describe("Subscription tags", () => {
     expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(1);
   });
 
-  it("keeps row and bulk editing available after a failed refetch but not an initial failure", async () => {
+  it("suspends only the tag filter and editing until tag data is available, including cached data", async () => {
+    useUiStore.setState({
+      subscriptionsWorkspace: {
+        kind: "index",
+        accountId: "acc-1",
+        returnState: {
+          accountId: "acc-1",
+          activeSummaryFilter: "all",
+          selectedFeedId: "Alpha",
+          expandedGroups: {},
+          listScrollTop: { scrollTop: 0, layoutGeneration: "", viewportHeight: window.innerHeight },
+          tagFilters: { folder: "subscription-list:1-folder:f1", host: "site.example", tagIds: ["a"] },
+        },
+      },
+    });
     const { queryClient } = setup("local", () => {
       throw { type: "UserVisible", message: "offline" };
     });
     const retry = await screen.findByRole("button", { name: "購読タグを再読み込み" });
     const bulk = screen.getByRole("button", { name: "タグをまとめて編集" });
+    expect(await screen.findByRole("button", { name: /Beta/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Other|Hidden/ })).toBeNull();
     expect(bulk).toBeDisabled();
     expect(screen.queryByRole("button", { name: "購読タグを編集" })).toBeNull();
 
@@ -190,6 +206,7 @@ describe("Subscription tags", () => {
     });
     expect(await screen.findByRole("button", { name: "購読タグを再読み込み" })).toBeVisible();
     expect(screen.getByRole("button", { name: "購読タグを編集", description: /Web/ })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Beta/ })).toBeNull();
     expect(bulk).toBeEnabled();
   });
 

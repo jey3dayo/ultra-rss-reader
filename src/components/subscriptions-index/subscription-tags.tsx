@@ -41,16 +41,17 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     [rows],
   );
   const groups = useMemo(() => buildSubscriptionListGroups(rows, t("meta_folder_none")), [rows, t]);
-  const selected = useMemo(() => new Set(filters.tagIds), [filters.tagIds]);
+  const unavailable = query.isError && query.data === undefined;
+  const selected = useMemo(() => new Set(unavailable ? [] : filters.tagIds), [filters.tagIds, unavailable]);
   const scopedRows = useMemo(
     () =>
-      !filters.folder && !filters.host && !filters.tagIds.length
+      !filters.folder && !filters.host && !selected.size
         ? rows
         : rows.filter(
             ({ feed, folderId }) =>
               (!filters.folder || resolveSubscriptionListGroupKey(folderId) === filters.folder) &&
               (!filters.host || hosts.get(feed.id) === filters.host) &&
-              (!filters.tagIds.length || byFeed.get(feed.id)?.some((tag) => selected.has(tag.id))),
+              (!selected.size || byFeed.get(feed.id)?.some((tag) => selected.has(tag.id))),
           ),
     [rows, filters, hosts, byFeed, selected],
   );
@@ -85,7 +86,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     filters,
     setFilters,
     label,
-    unavailable: query.isError && query.data === undefined,
+    unavailable,
     failed: query.isError,
     loading: query.isPending,
     retry,
