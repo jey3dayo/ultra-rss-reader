@@ -16,7 +16,7 @@ mod publication;
 mod tests;
 
 pub(crate) use apply::{acknowledge, confirm_merge, inspect, reconcile, Report};
-pub(crate) use exchange::{change_folder, disconnect, receive_batch, unseen};
+pub(crate) use exchange::{change_folder, compare_folder, disconnect, receive_batch};
 pub(crate) use paused::{paused_changes, resume, PausedChange};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

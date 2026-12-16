@@ -8,16 +8,10 @@ pub(crate) fn disconnect(tx: &Transaction<'_>, account: &str) -> DomainResult<()
 pub(crate) fn change_folder(tx: &Transaction<'_>, account: &str, folder: &str) -> DomainResult<()> {
     let ch = channel(tx, account)?.ok_or_else(invalid)?;
     ch.check(tx)?;
-    if tx.execute(
+    tx.execute(
         "UPDATE feed_tag_sync SET folder=?2 WHERE account_id=?1 AND folder<>?2",
         params![account, folder],
-    )? != 0
-    {
-        tx.execute(
-            "UPDATE feed_tag_sync_events SET state='outbox' WHERE account_id=?1 AND state='shared'",
-            [account],
-        )?;
-    }
+    )?;
     Ok(())
 }
 
@@ -40,28 +34,40 @@ fn seed_shared(tx: &Transaction<'_>, ch: &Channel) -> DomainResult<()> {
     enqueue(tx, ch, names.chain(links).collect(), true, false)
 }
 
-pub(crate) fn unseen(
+#[derive(Default)]
+pub(crate) struct FolderDelta {
+    pub incoming: Vec<Operation>,
+    pub missing: Vec<Operation>,
+}
+
+pub(crate) fn compare_folder(
     conn: &Connection,
     ch: &Channel,
     ops: Vec<Operation>,
-) -> DomainResult<Vec<Operation>> {
+) -> DomainResult<FolderDelta> {
     ch.check(conn)?;
+    let mut files: BTreeMap<_, _> = ops
+        .into_iter()
+        .map(|op| ((op.device.clone(), op.sequence), op))
+        .collect();
+    let mut delta = FolderDelta::default();
     let mut stmt = conn.prepare(
-        "SELECT payload FROM feed_tag_sync_events
-         WHERE account_id=?1 AND device_id=?2 AND sequence=?3 AND state IN ('shared','outbox')",
+        "SELECT device_id,sequence,state='shared',payload FROM feed_tag_sync_events
+         WHERE account_id=?1 AND state IN ('shared','outbox') ORDER BY device_id,sequence",
     )?;
-    let mut incoming = Vec::new();
-    for op in ops {
-        let known: Option<String> = stmt
-            .query_row(params![ch.account, op.device, op.sequence], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        if known.as_deref() != Some(encode(&op)?.as_str()) {
-            incoming.push(op);
+    let mut rows = stmt.query([&ch.account])?;
+    while let Some(row) = rows.next()? {
+        let key = (row.get::<_, String>(0)?, row.get::<_, i64>(1)?);
+        if let Some(op) = files.remove(&key) {
+            if row.get_ref(3)?.as_str().map_err(|_| invalid())? != encode(&op)? {
+                delta.incoming.push(op);
+            }
+        } else if row.get::<_, bool>(2)? {
+            delta.missing.push(decode(row.get(3)?)?);
         }
     }
-    Ok(incoming)
+    delta.incoming.extend(files.into_values());
+    Ok(delta)
 }
 
 fn rotate(tx: &Transaction<'_>, ch: &Channel, collisions: &BTreeSet<i64>) -> DomainResult<Channel> {

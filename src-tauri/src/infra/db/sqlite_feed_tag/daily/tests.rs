@@ -546,9 +546,17 @@ fn a_restored_database_rejoins_without_reviving_deleted_tags_or_leaking_private_
     resume_with(&conn, &[]);
     let mut later = remote(&ch, 7, vec![Change::Delete { tag: deleted.id }]);
     later.device = ch.device.clone();
-    assert!(unseen(&conn, &ch, written).unwrap().is_empty());
-    assert!(unseen(&conn, &ch, Vec::new()).unwrap().is_empty());
-    let fresh = unseen(&conn, &ch, vec![later.clone()]).unwrap();
+    assert!(compare_folder(&conn, &ch, written)
+        .unwrap()
+        .incoming
+        .is_empty());
+    assert!(compare_folder(&conn, &ch, Vec::new())
+        .unwrap()
+        .incoming
+        .is_empty());
+    let fresh = compare_folder(&conn, &ch, vec![later.clone()])
+        .unwrap()
+        .incoming;
     let tx = conn.unchecked_transaction().unwrap();
     let (next, changed) = receive_batch(&tx, &ch, &fresh).unwrap();
     tx.commit().unwrap();
@@ -559,7 +567,10 @@ fn a_restored_database_rejoins_without_reviving_deleted_tags_or_leaking_private_
     assert_eq!(pending[0].device, next.device);
     assert_eq!(pending[0].clock, 0);
     assert_eq!(pending[0].changes, [name(&kept.id, "Kept")]);
-    assert!(unseen(&conn, &next, vec![later]).unwrap().is_empty());
+    assert!(compare_folder(&conn, &next, vec![later])
+        .unwrap()
+        .incoming
+        .is_empty());
     assert_eq!(repo.list().unwrap().len(), 2);
 }
 
@@ -571,7 +582,9 @@ fn a_cloned_writer_rekeys_a_collision_and_preserves_both_devices_edits() {
     let own = repo.create("Mac").unwrap();
     let mut clone = outbox(&conn, &ch).unwrap().remove(0);
     clone.changes = vec![name(TAG, "Windows")];
-    let fresh = unseen(&conn, &ch, vec![clone.clone()]).unwrap();
+    let fresh = compare_folder(&conn, &ch, vec![clone.clone()])
+        .unwrap()
+        .incoming;
     let tx = conn.unchecked_transaction().unwrap();
     let (next, _) = receive_batch(&tx, &ch, &fresh).unwrap();
     tx.commit().unwrap();
@@ -581,7 +594,10 @@ fn a_cloned_writer_rekeys_a_collision_and_preserves_both_devices_edits() {
     assert!(pending
         .iter()
         .any(|op| op.clock > 0 && op.changes == [name(&own.id, "Mac")]));
-    assert!(unseen(&conn, &next, vec![clone]).unwrap().is_empty());
+    assert!(compare_folder(&conn, &next, vec![clone])
+        .unwrap()
+        .incoming
+        .is_empty());
     assert_eq!(repo.list().unwrap().len(), 2);
 }
 

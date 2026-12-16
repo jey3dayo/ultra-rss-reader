@@ -208,3 +208,45 @@ fn changing_an_active_folder_also_copies_files_not_yet_seen_by_this_device() {
     sync(&c);
     assert!(names(&c).is_empty());
 }
+
+#[test]
+fn changing_to_a_clones_folder_keeps_already_shared_operation_identities() {
+    let old = tempfile::tempdir().unwrap();
+    let new = tempfile::tempdir().unwrap();
+    let first = old.path().join("first.db");
+    let second = new.path().join("second.db");
+    let db = member(&first, old.path());
+    tags(&db, |repo| repo.create("Shared").unwrap());
+    sync(&db);
+    let original = channel(&db);
+    let published = scan(old.path(), &original.group)
+        .unwrap()
+        .received
+        .remove(0);
+    drop(db);
+    std::fs::copy(&first, &second).unwrap();
+    let db = Mutex::new(DbManager::new(&first).unwrap());
+    let clone = Mutex::new(DbManager::new(&second).unwrap());
+    let change = |db| {
+        configure(
+            db,
+            "a",
+            Setting::ChangeFolder,
+            Some(new.path().to_str().unwrap().into()),
+        )
+        .unwrap()
+    };
+    change(&clone);
+    tags(&clone, |repo| repo.create("Second").unwrap());
+    sync(&clone);
+    change(&db);
+    assert!(sync(&db));
+    assert_ne!(channel(&db).device, original.device);
+    assert_eq!(names(&db), names(&clone));
+    let files = scan(new.path(), &original.group).unwrap().received;
+    let copies = files
+        .iter()
+        .filter(|op| op.clock > 0 && op.changes == published.changes)
+        .collect::<Vec<_>>();
+    assert_eq!(copies, [&published]);
+}

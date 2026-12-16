@@ -96,7 +96,7 @@ fn carry_unseen_files(
     let scanned = scan(Path::new(source), &channel.group).map_err(|_| failed())?;
     let pending = {
         let guard = lock_db(db)?;
-        daily::unseen(guard.reader(), &channel, scanned.received)?
+        daily::compare_folder(guard.reader(), &channel, scanned.received)?.incoming
     };
     if !pending.is_empty() {
         publish_outbox(Path::new(destination), &channel.group, &pending).map_err(|_| failed())?;
@@ -160,20 +160,27 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         }
         Err(issue) => (Vec::new(), Some(issue)),
     };
-    let (ch, pending) = {
+    let (ch, missing, pending) = {
         let guard = lock_db(db)?;
-        let incoming = daily::unseen(guard.reader(), &original, received)?;
+        let delta = if issue.is_none() {
+            daily::compare_folder(guard.reader(), &original, received)?
+        } else {
+            Default::default()
+        };
         let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
             .map_err(DomainError::from)?;
-        let (ch, changed) = daily::receive_batch(&tx, &original, &incoming)?;
+        let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
         tx.commit().map_err(DomainError::from)?;
         outcome.changed = changed;
         if let Some(issue) = issue {
             return Err(issue);
         }
         let pending = daily::outbox(guard.reader(), &ch)?;
-        (ch, pending)
+        (ch, delta.missing, pending)
     };
+    if !missing.is_empty() {
+        publish_outbox(root, &ch.group, &missing)?;
+    }
     if !pending.is_empty() {
         publish_outbox(root, &ch.group, &pending)?;
         let guard = lock_db(db)?;
