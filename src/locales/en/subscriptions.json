@@ -1,5 +1,9 @@
 {
   "feed_tags": {
+    "combination": "Feeds must match all specified filter types. For subscription tags, a match with any selected tag is enough.",
+    "cached": "Using previously loaded subscription tags.",
+    "paused": "Subscription tags are unavailable. Showing feeds that match your other filters.",
+    "unavailable": "Couldn’t load subscription tags. You can still filter by folder or hostname.",
     "row": "Edit subscription tags",
     "filter": "Folder, host and tags",
     "folder": "Folder",

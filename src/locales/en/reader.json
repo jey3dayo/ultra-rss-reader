@@ -1,5 +1,10 @@
 {
   "feed_tags": {
+    "clear_filter": "Clear subscription tag filters",
+    "cached": "Using previously loaded subscription tags.",
+    "unverified": "Articles can’t be shown until the subscription tag filters can be verified.",
+    "unavailable": "Couldn’t load subscription tags.",
+    "selected": "Selected tags: {{names}}",
     "title": "Subscription tags",
     "any": "Subscription tags (match any)",
     "clear": "Clear",

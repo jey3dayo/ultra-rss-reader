@@ -47,11 +47,13 @@ function LoadingStatus() {
   return <span role="status">{tCommon("loading")}</span>;
 }
 
-function TaggedUnreadCount({ scope }: { scope: FeedTaggedArticleScope }) {
+function TaggedUnreadCount({ scope, cachedOnly }: { scope: FeedTaggedArticleScope; cachedOnly: boolean }) {
   const { t } = useTranslation("reader");
-  const { data, isError, isPending } = useFeedTaggedUnreadCount(scope);
-  if (isPending) return <LoadingStatus />;
-  return isError ? null : <span className="shrink-0 tabular-nums">{t("feed_tags.unread", { total: data })}</span>;
+  const { data, isError, isPending } = useFeedTaggedUnreadCount(scope, !cachedOnly);
+  if (isPending && !cachedOnly) return <LoadingStatus />;
+  return data === undefined || (isError && !cachedOnly) ? null : (
+    <span className="shrink-0 tabular-nums">{t("feed_tags.unread", { total: data })}</span>
+  );
 }
 
 function FeedTagChips({
@@ -101,15 +103,31 @@ function FeedTagOptions({
   retry?: () => void;
 }) {
   const { t } = useTranslation("reader");
-  if (retry)
-    return (
-      <Button size="xs" variant="ghost" onClick={retry}>
-        {t("feed_tags.retry")}
-      </Button>
-    );
-  if (!tags) return <LoadingStatus />;
-  if (unavailable) return <p role="status">{t("feed_tags.missing")}</p>;
-  return <FeedTagChips tags={tags} ids={ids} onChange={onChange} />;
+  if (!tags && !retry) return <LoadingStatus />;
+  const names = unavailable
+    ? tags
+        ?.filter((tag) => ids.includes(tag.id))
+        .map((tag) => tag.name)
+        .join(", ")
+    : undefined;
+  let status: string | undefined;
+  if (retry) {
+    status = t(unavailable ? "feed_tags.unverified" : tags ? "feed_tags.cached" : "feed_tags.unavailable");
+  } else if (unavailable) {
+    status = t("feed_tags.missing");
+  }
+  return (
+    <>
+      {names && <p dir="auto">{t("feed_tags.selected", { names })}</p>}
+      {status && <p role="status">{status}</p>}
+      {retry && (
+        <Button size="xs" variant="ghost" onClick={retry}>
+          {t("feed_tags.retry")}
+        </Button>
+      )}
+      {tags && !unavailable && <FeedTagChips tags={tags} ids={ids} onChange={onChange} />}
+    </>
+  );
 }
 
 export function ReaderFeedTagFilter() {
@@ -138,9 +156,9 @@ export function ReaderFeedTagFilter() {
         <span className="min-w-0 flex-1 truncate" title={label}>
           {label}
         </span>
-        {scope && !unavailable && !isError && <TaggedUnreadCount scope={scope} />}
+        {scope && !unavailable && <TaggedUnreadCount scope={scope} cachedOnly={isError} />}
         {ids.length > 0 && (
-          <Button size="xs" variant="ghost" onClick={() => change([])}>
+          <Button size="xs" variant="ghost" aria-label={t("feed_tags.clear_filter")} onClick={() => change([])}>
             {t("feed_tags.clear")}
           </Button>
         )}

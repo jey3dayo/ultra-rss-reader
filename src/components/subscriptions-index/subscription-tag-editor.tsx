@@ -148,18 +148,21 @@ function TagChoices({
       {tags.map((tag) => {
         const count = tag.feed_ids.filter((id) => targets.has(id)).length;
         const mixed = count > 0 && count < targets.size;
+        const choiceId = `${prefix}-choice-${tag.id}`;
+        const assignmentId = `${prefix}-assignment-${tag.id}`;
         return (
           <div key={tag.id} className="flex items-center gap-1">
-            <label htmlFor={prefix + tag.id} className="flex min-w-0 flex-1 items-center gap-2">
+            <label htmlFor={choiceId} className="flex min-w-0 flex-1 items-center gap-2">
               <Checkbox
-                id={prefix + tag.id}
+                id={choiceId}
                 aria-label={tag.name}
+                aria-describedby={targets.size > 0 ? assignmentId : undefined}
                 checked={checked.has(tag.id)}
                 onCheckedChange={() => change(toggle(tagIds, tag.id))}
               />
               <span className="min-w-0 break-words">{tag.name}</span>
               {targets.size ? (
-                <span className="ml-auto text-xs text-foreground-soft tabular-nums">
+                <span id={assignmentId} className="ml-auto text-xs text-foreground-soft tabular-nums">
                   {mixed
                     ? t("feed_tags.mixed", { count, total: targets.size })
                     : count
