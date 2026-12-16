@@ -96,7 +96,10 @@ fn optional_dev_password_keeps_empty_entries_and_rejects_malformed_stores() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("credentials.json");
 
-    assert_eq!(super::get_optional_dev_password(&path, "acc").unwrap(), None);
+    assert_eq!(
+        super::get_optional_dev_password(&path, "acc").unwrap(),
+        None
+    );
     std::fs::write(&path, r#"{"other":"dummy-password","acc":""}"#).unwrap();
     assert_eq!(
         super::get_optional_dev_password(&path, "acc").unwrap(),
