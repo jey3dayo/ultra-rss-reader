@@ -4,7 +4,7 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import i18n from "@tests/helpers/i18n-setup";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FeedTagTransferView } from "@/components/settings/account-detail/feed-tag-transfer-view";
 import { useFeedTagTransfer } from "@/components/settings/hooks/account-detail/use-feed-tag-transfer";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -38,11 +38,14 @@ function fixture(applied: boolean | Promise<boolean>) {
   const file = new File([json], "tags.json", { type: "application/json" });
   const select = () => user.upload(screen.getByLabelText(i18n.t("settings:feed_tag_file.select")), file);
   const writes = () => recorder.calls.filter(({ cmd }) => cmd === "import_feed_tags");
-  return { user, mounted, select, writes, queryClient };
+  return { user, mounted, select, writes, queryClient, recorder };
 }
 
 describe("subscription tag files", () => {
-  afterEach(teardownTauriMocks);
+  afterEach(() => {
+    teardownTauriMocks();
+    vi.restoreAllMocks();
+  });
 
   it("previews all four outcomes, supports cancel, and applies only the reviewed account and revision", async () => {
     const pending = createDeferred<boolean>();
@@ -66,6 +69,31 @@ describe("subscription tag files", () => {
     pending.resolve(true);
     expect(await screen.findByText("Additions applied.")).toBeVisible();
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it("rejects empty and malformed UTF-8 files before they reach the native commands", async () => {
+    const { user, recorder } = fixture(true);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const bytes of [new Uint8Array(), new Uint8Array([0xff])]) {
+      const file = new File([bytes], "bad.json", { type: "application/json" });
+      await user.upload(screen.getByLabelText(i18n.t("settings:feed_tag_file.select")), file);
+      expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("settings:feed_tag_file.preview_failed"));
+    }
+    expect(recorder.calls).toEqual([]);
+    expect(log.mock.calls).toEqual([["Subscription tag transfer failed", { operation: "preview", type: "exception" }]]);
+  });
+
+  it("reports the native failure inline but logs only the operation and error category", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const pending = createDeferred<boolean>();
+    const { user, select } = fixture(pending.promise);
+    await select();
+    await user.click(await screen.findByRole("button", { name: "Apply additions only" }));
+    pending.reject({ type: "Retryable", kind: "database_locked", message: "private tag or URL" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("settings:feed_tag_file.apply_failed"));
+    expect(log.mock.calls).toEqual([
+      ["Subscription tag transfer failed", { operation: "apply", type: "Retryable", kind: "database_locked" }],
+    ]);
   });
 
   it("requires another preview after a stale response instead of reporting success", async () => {

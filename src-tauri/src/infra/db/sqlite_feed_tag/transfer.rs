@@ -79,9 +79,8 @@ pub(crate) fn apply_additions(
         "INSERT INTO feed_tags (account_id, id, name) VALUES (?1, ?2, ?3)
          ON CONFLICT (account_id, id) DO NOTHING",
     )?;
-    let mut identical = tx.prepare(
-        "SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2 AND name = ?3",
-    )?;
+    let mut identical =
+        tx.prepare("SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2 AND name = ?3")?;
     for tag in tags {
         validate_definition(tag)?;
         let values = params![account_id, tag.id, tag.name];

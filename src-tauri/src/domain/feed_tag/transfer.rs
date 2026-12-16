@@ -157,9 +157,16 @@ pub(crate) fn feed_digest(raw_url: &str) -> Option<String> {
     if url.query_pairs().any(|(key, _)| {
         let key = key.to_ascii_lowercase();
         matches!(key.as_str(), "key" | "pwd" | "pass" | "sig" | "session")
-            || ["auth", "token", "password", "secret", "signature", "passkey"]
-                .iter()
-                .any(|&part| key.contains(part))
+            || [
+                "auth",
+                "token",
+                "password",
+                "secret",
+                "signature",
+                "passkey",
+            ]
+            .iter()
+            .any(|&part| key.contains(part))
             || key.ends_with("api_key")
             || key.ends_with("apikey")
     }) {

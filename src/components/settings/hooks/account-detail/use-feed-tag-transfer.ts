@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedTagImportPreview } from "@/api/schemas";
+import type { AppError, FeedTagImportPreview } from "@/api/schemas";
 import { MAX_FEED_TAG_FILE_BYTES } from "@/api/schemas/commands/feed-tag";
 import { exportFeedTags, importFeedTags, previewFeedTagImport } from "@/api/tauri-commands";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
@@ -16,6 +16,16 @@ type State = {
   message?: string;
   error?: string;
 };
+
+function transferValue<T>(operation: Pending, result: Result.Result<T, AppError>): T | undefined {
+  const checked = Result.pipe(
+    result,
+    Result.inspectError(({ type, kind }) => {
+      console.error("Subscription tag transfer failed", { operation, type, kind });
+    }),
+  );
+  return Result.isSuccess(checked) ? checked.value : undefined;
+}
 
 export function useFeedTagTransfer(accountId: string, disabled: boolean) {
   const { t } = useTranslation("settings");
@@ -44,6 +54,7 @@ export function useFeedTagTransfer(accountId: string, disabled: boolean) {
       const next = await task();
       if (available.current) setState(next);
     } catch {
+      console.error("Subscription tag transfer failed", { operation: pending, type: "exception" });
       if (available.current) setState({ error: t(`feed_tag_file.${pending}_failed`) });
     } finally {
       busy.current = false;
@@ -52,7 +63,8 @@ export function useFeedTagTransfer(accountId: string, disabled: boolean) {
 
   function onExport() {
     void run("export", async () => {
-      const stats = Result.unwrap(await exportFeedTags(accountId));
+      const stats = transferValue("export", await exportFeedTags(accountId));
+      if (stats === undefined) return { error: t("feed_tag_file.export_failed") };
       if (!stats) return {};
       const message = t("feed_tag_file.exported", stats);
       return { message: stats.omitted ? message + t("feed_tag_file.omitted", stats) : message };
@@ -63,8 +75,9 @@ export function useFeedTagTransfer(accountId: string, disabled: boolean) {
     void run("preview", async () => {
       if (file.size > MAX_FEED_TAG_FILE_BYTES) return { error: t("feed_tag_file.too_large") };
       const json = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      if (!available.current) return {};
-      const preview = Result.unwrap(await previewFeedTagImport(accountId, json));
+      if (!json || !available.current) return { error: t("feed_tag_file.preview_failed") };
+      const preview = transferValue("preview", await previewFeedTagImport(accountId, json));
+      if (!preview) return { error: t("feed_tag_file.preview_failed") };
       return { review: { preview, json } };
     });
   }
@@ -73,7 +86,8 @@ export function useFeedTagTransfer(accountId: string, disabled: boolean) {
     const review = state.review;
     if (!review) return;
     void run("apply", async () => {
-      const applied = Result.unwrap(await importFeedTags(accountId, review.json, review.preview.revision));
+      const applied = transferValue("apply", await importFeedTags(accountId, review.json, review.preview.revision));
+      if (applied === undefined) return { error: t("feed_tag_file.apply_failed") };
       if (!applied) return { error: t("feed_tag_file.stale") };
       const refreshed = await invalidateQueryKeysLogOnly(client, [queryKeys.feedTags.root, queryKeys.feedTagged.root], {
         throwOnError: true,

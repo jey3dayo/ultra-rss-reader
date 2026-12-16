@@ -29,7 +29,9 @@ fn save_json(path: &Path, json: &str) -> Result<(), AppError> {
         .write(true)
         .open(&temp)
         .map_err(|_| export_error())?;
-    let written = file.write_all(json.as_bytes()).and_then(|_| file.sync_all());
+    let written = file
+        .write_all(json.as_bytes())
+        .and_then(|_| file.sync_all());
     drop(file);
     written.and_then(|_| fs::rename(&temp, path)).map_err(|_| {
         let _ = fs::remove_file(&temp);
