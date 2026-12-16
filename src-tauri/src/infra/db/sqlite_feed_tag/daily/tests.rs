@@ -428,10 +428,23 @@ fn merge_preserves_each_tags_assignments_at_the_merge_point_and_honors_later_unl
             remote(
                 &ch,
                 1,
-                vec![name(TAG, "One"), name(OTHER, "Two"), link(TAG, true), link(OTHER, true), other_feed],
+                vec![
+                    name(TAG, "One"),
+                    name(OTHER, "Two"),
+                    link(TAG, true),
+                    link(OTHER, true),
+                    other_feed,
+                ],
             ),
             remote(&ch, 2, vec![link(OTHER, false)]),
-            remote(&ch, 3, vec![Change::Merge { keep: TAG.into(), other: OTHER.into() }]),
+            remote(
+                &ch,
+                3,
+                vec![Change::Merge {
+                    keep: TAG.into(),
+                    other: OTHER.into(),
+                }],
+            ),
         ],
     );
     let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
@@ -453,7 +466,11 @@ fn a_pending_name_conflict_keeps_receipt_and_defers_only_tags_blocked_by_retaine
     receive(
         &conn,
         &ch,
-        &[remote(&ch, 1, vec![name(TAG, "Old"), name(BLOCKED, "Backup")])],
+        &[remote(
+            &ch,
+            1,
+            vec![name(TAG, "Old"), name(BLOCKED, "Backup")],
+        )],
     );
 
     let report = receive(
@@ -473,19 +490,36 @@ fn a_pending_name_conflict_keeps_receipt_and_defers_only_tags_blocked_by_retaine
     );
     assert_eq!(report.conflicts.len(), 1);
     assert_eq!(report.local_conflicts, 0);
-    assert_eq!(shared_projection(&conn, "a").unwrap().names[CHAINED], "Backup");
+    assert_eq!(
+        shared_projection(&conn, "a").unwrap().names[CHAINED],
+        "Backup"
+    );
     let visible = repo.list().unwrap();
-    assert!(visible.iter().any(|tag| tag.id == UNRELATED && tag.name == "Independent"));
+    assert!(visible
+        .iter()
+        .any(|tag| tag.id == UNRELATED && tag.name == "Independent"));
     assert!(visible.iter().any(|tag| tag.id == TAG && tag.name == "Old"));
-    assert!(visible.iter().any(|tag| tag.id == BLOCKED && tag.name == "Backup"));
+    assert!(visible
+        .iter()
+        .any(|tag| tag.id == BLOCKED && tag.name == "Backup"));
     assert!(visible.iter().all(|tag| tag.id != CHAINED));
 
-    let conflict = inspect(&conn, "a").unwrap().conflicts.into_iter().next().unwrap();
+    let conflict = inspect(&conn, "a")
+        .unwrap()
+        .conflicts
+        .into_iter()
+        .next()
+        .unwrap();
     let tx = conn.unchecked_transaction().unwrap();
     let resolved = confirm_merge(&tx, "a", conflict.first, conflict.second, conflict.name).unwrap();
     tx.commit().unwrap();
     assert!(resolved.conflicts.is_empty());
-    let stored: BTreeMap<_, _> = repo.list().unwrap().into_iter().map(|tag| (tag.id, tag.name)).collect();
+    let stored: BTreeMap<_, _> = repo
+        .list()
+        .unwrap()
+        .into_iter()
+        .map(|tag| (tag.id, tag.name))
+        .collect();
     assert_eq!(stored[TAG], "Duplicate");
     assert_eq!(stored[BLOCKED], "Old");
     assert_eq!(stored[CHAINED], "Backup");

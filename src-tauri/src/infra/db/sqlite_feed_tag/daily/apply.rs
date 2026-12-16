@@ -131,8 +131,7 @@ fn held_tags(
         .iter()
         .flat_map(|pair| [pair.first.clone(), pair.second.clone()])
         .collect();
-    let mut stmt =
-        tx.prepare("SELECT id,normalized_name FROM feed_tags WHERE account_id=?1")?;
+    let mut stmt = tx.prepare("SELECT id,normalized_name FROM feed_tags WHERE account_id=?1")?;
     let current = stmt
         .query_map([account], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
