@@ -23,6 +23,7 @@ import { useSubscriptionsIndexEscape } from "./hooks/use-subscriptions-index-esc
 import { useSubscriptionsIndexViewProps } from "./hooks/use-subscriptions-index-view-props";
 import { useSubscriptionsReviewClock } from "./hooks/use-subscriptions-review-clock";
 import { ResetKeptDialog } from "./reset-kept-dialog";
+import { SubscriptionTags } from "./subscription-tags";
 import { SubscriptionsIndexPageView } from "./subscriptions-index-page-view";
 
 function getViewportHeight(): number {
@@ -324,12 +325,14 @@ function SubscriptionsIndexPageForAccount({
     });
   }, [selectedAccountId]);
 
-  const hasOpenDialog =
-    editTargetFeed !== null ||
-    deleteTargetFeed !== null ||
-    bulkDialogOpen ||
-    resetKeptDialog.open ||
-    isAddFeedDialogOpen;
+  const hasOpenDialog = [
+    viewProps.tags.panel !== null,
+    editTargetFeed !== null,
+    deleteTargetFeed !== null,
+    bulkDialogOpen,
+    resetKeptDialog.open,
+    isAddFeedDialogOpen,
+  ].some(Boolean);
 
   useEffect(() => {
     if (!bulkDialogOpen && focusBulkToggleAfterCloseRef.current) {
@@ -361,7 +364,15 @@ function SubscriptionsIndexPageForAccount({
 
   return (
     <>
-      <SubscriptionsIndexPageView {...viewProps.viewProps} />
+      <SubscriptionTags
+        state={viewProps.tags}
+        accountId={selectedAccountId}
+        visibleRows={viewProps.visibleTagRows}
+        endSelection={viewProps.bulk.endSelection}
+        heading={listHeadingRef}
+      >
+        <SubscriptionsIndexPageView {...viewProps.viewProps} />
+      </SubscriptionTags>
 
       {selectedAccountId ? (
         <AddFeedDialog
