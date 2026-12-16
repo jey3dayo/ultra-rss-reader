@@ -246,11 +246,31 @@ Total similar type literal pairs found: 1
 
     expect(parseSimilarityTypeSummary(report)).toEqual({
       similarTypePairs: 1,
+      mixedTypePairs: 0,
       typeLiteralPairs: 1,
       totalTypePairs: 2,
       reportedTypePairDrift: 0,
     });
     expect(evaluateSimilarityReportGate(report)).toBeNull();
+  });
+
+  it("counts mixed pairs once without borrowing their rows for the named or literal totals", () => {
+    const report = [
+      "=== Type Similarity ===",
+      "Type literals similar to type definitions:",
+      "Similarity: 93.81% (structural: 100.00%, naming: 84.52%)",
+      "  src/a.ts:8 | L8 similar-type-literal: createDomRect (parameter: rect)",
+      "  src/b.ts:34 | L34-39 similar-type: MockHostRect (type)",
+      "",
+      "Similarity: 93.45% (structural: 100.00%, naming: 83.64%)",
+      "  src/c.ts:74 | L74 similar-type-literal: isRepeatNavigationAction (parameter: action)",
+      "  src/d.ts:1 | L1-3 similar-type: SchemaMetadata (type)",
+      "Total type literal pairs found: 2",
+    ].join("\r\n");
+
+    expect(buildSimilaritySummary(report)).toContain("type pairs: 2 (types: 0, mixed: 2, type literals: 0)");
+    expect(evaluateSimilarityReportGate(report)).toBeNull();
+    expect(parseSimilarityTypeSummary(report.replace("found: 2", "found: 3")).reportedTypePairDrift).toBe(1);
   });
 
   it("keeps the report gate green when similarity-ts output matches the parser contract", () => {
