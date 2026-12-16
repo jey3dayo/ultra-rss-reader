@@ -723,7 +723,9 @@ describe("SubscriptionsIndexPage", () => {
 
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "診断番号をコピー" }));
+    const card = await screen.findByTestId("subscriptions-fetch-error-detail");
+    await user.click(within(card).getByRole("button", { name: "詳細" }));
+    await user.click(within(card).getByRole("button", { name: "診断番号をコピー" }));
 
     await waitFor(() =>
       expect(useUiStore.getState().toastMessage).toMatchObject({

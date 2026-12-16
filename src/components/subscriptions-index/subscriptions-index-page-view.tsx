@@ -12,6 +12,7 @@ import type {
 } from "@/lib/subscriptions/subscriptions-index.types";
 import { hasTauriRuntime, shouldUseDesktopOverlayTitlebar } from "@/lib/window/window-chrome";
 import { usePlatformStore } from "@/stores/platform-store";
+import type { FetchErrorLabels } from "./subscription-detail-fetch-status-card";
 import { SubscriptionDetailPane } from "./subscription-detail-pane";
 import type { SubscriptionsBulkRunStatus } from "./subscriptions-bulk-run-status";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
@@ -36,19 +37,7 @@ type SubscriptionsIndexPageViewProps = {
   selectedMetrics: SubscriptionDetailMetrics | null;
   selectedDetailCandidate: SubscriptionDetailCandidate | null;
   selectedFetchError: LocalFeedSyncStatusDto | null;
-  fetchErrorLabels: {
-    heading: string;
-    lastAttempt: string;
-    lastSuccess?: string;
-    errorCount?: (count: number) => string;
-    copyDiagnosticId: string;
-    retry: string;
-    retrying: string;
-    editFeedUrl: string;
-    urlChangeGuidance?: string;
-    reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => string;
-    retryOutcome: (kind: FeedRetryOutcomeKind) => string;
-  };
+  fetchErrorLabels: FetchErrorLabels;
   selectedRemoteFetchFailure: { lastSuccessAt: string } | null;
   remoteFetchFailureLabels: {
     heading: string;
