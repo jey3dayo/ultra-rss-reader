@@ -8,6 +8,7 @@ use diagnostics::{
     log_keyring_access_failed, log_keyring_error, log_sync_read_gate_failed, KeyringOp,
 };
 use native_status::keyring_cause;
+use std::path::Path;
 #[cfg(any(target_os = "macos", test))]
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(any(target_os = "macos", test))]
@@ -333,18 +334,17 @@ where
 }
 
 pub fn get_password(account_id: &str) -> DomainResult<String> {
-    let _read_guard = credential_read_guard()?;
-    get_password_unguarded(account_id)
+    get_optional_password(account_id)?.ok_or_else(missing_password_error)
 }
 
-fn get_password_unguarded(account_id: &str) -> DomainResult<String> {
+pub(crate) fn get_optional_password(account_id: &str) -> DomainResult<Option<String>> {
+    let _read_guard = credential_read_guard()?;
+    get_optional_password_unguarded(account_id)
+}
+
+fn get_optional_password_unguarded(account_id: &str) -> DomainResult<Option<String>> {
     if let Some(path) = dev_credentials_path() {
-        validate_dev_credential_account_id(account_id)?;
-        let store = read_dev_store(&path)?;
-        return store
-            .get(account_id)
-            .cloned()
-            .ok_or_else(missing_password_error);
+        return get_optional_dev_password(&path, account_id);
     }
 
     let entry = keyring::Entry::new(SERVICE, account_id).map_err(|e| {
@@ -354,9 +354,18 @@ fn get_password_unguarded(account_id: &str) -> DomainResult<String> {
             format!("Failed to access credential store: {e}"),
         )
     })?;
+    get_optional_native_password(&entry)
+}
+
+fn get_optional_dev_password(path: &Path, account_id: &str) -> DomainResult<Option<String>> {
+    validate_dev_credential_account_id(account_id)?;
+    Ok(read_dev_store(path)?.get(account_id).cloned())
+}
+
+fn get_optional_native_password(entry: &keyring::Entry) -> DomainResult<Option<String>> {
     match entry.get_password() {
-        Ok(password) => Ok(password),
-        Err(keyring::Error::NoEntry) => Err(missing_password_error()),
+        Ok(password) => Ok(Some(password)),
+        Err(keyring::Error::NoEntry) => Ok(None),
         Err(e) => {
             log_keyring_error(CredentialKind::FreshRssPassword, KeyringOp::Load, &e);
             Err(password_failure(
@@ -377,12 +386,7 @@ pub(crate) fn get_password_for_sync_with_mode(
 ) -> DomainResult<String> {
     let _read_guard = credential_read_guard()?;
     if let Some(path) = dev_credentials_path() {
-        validate_dev_credential_account_id(account_id)?;
-        let store = read_dev_store(&path)?;
-        return store
-            .get(account_id)
-            .cloned()
-            .ok_or_else(missing_password_error);
+        return get_optional_dev_password(&path, account_id)?.ok_or_else(missing_password_error);
     }
 
     #[cfg(target_os = "macos")]
@@ -393,7 +397,7 @@ pub(crate) fn get_password_for_sync_with_mode(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = mode;
-        get_password_unguarded(account_id)
+        get_optional_password_unguarded(account_id)?.ok_or_else(missing_password_error)
     }
 }
 

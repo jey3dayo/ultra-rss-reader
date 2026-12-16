@@ -9,8 +9,10 @@ use crate::domain::types::AccountId;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::repository::account::AccountRepository;
 
+#[cfg(test)]
 const MISSING_PASSWORD_ERROR_MARKER: &str = "Password is not configured";
 
+#[cfg(test)]
 pub(crate) fn is_missing_password_error(error: &AppError) -> bool {
     matches!(error, AppError::UserVisible { message } if message.contains(MISSING_PASSWORD_ERROR_MARKER))
 }
