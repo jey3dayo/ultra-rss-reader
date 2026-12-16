@@ -16,8 +16,11 @@ type ToastCoalesce = {
   compose: (items: ToastCoalesceItem[]) => Pick<ToastData, "message" | "actions">;
 };
 
+export type ShowToastOptions = { keepVisibleDuringSyncRecovery?: boolean };
+
 export type ToastData = {
   message: string;
+  completionMessage?: string;
   persistent?: boolean;
   progress?: number | null;
   actions?: ToastAction[];

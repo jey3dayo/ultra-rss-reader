@@ -252,38 +252,51 @@ export function useAccountDetailDangerZone({
     }
 
     const importAccountId = account.id;
+    const importAccountName = account.name;
+    const isLocalImport = account.kind === "Local";
     importInFlightRef.current = true;
     setImportingOpml(true);
     setOpmlImportSummary(null);
     try {
       const opmlContent = await file.text();
       const importResult = await importOpml(importAccountId, opmlContent);
-      if (!mountedRef.current) {
-        return;
-      }
+      if (!mountedRef.current && !isLocalImport) return;
 
       Result.pipe(
         importResult,
-        Result.inspectError(showImportError),
+        Result.inspectError((error) => {
+          if (mountedRef.current) showImportError(error);
+        }),
         Result.inspect(({ feeds, duplicate_count }) => {
-          setDataSectionErrorMessage(null);
           invalidateOpmlImportQueries(queryClient);
           const ui = useUiStore.getState();
-          if (account.kind !== "Local") {
+          if (!isLocalImport) {
+            setDataSectionErrorMessage(null);
             ui.showToast(t("account.import_opml_success"));
             return;
           }
 
-          const summary = t("account.import_opml_summary", { added: feeds.length, duplicates: duplicate_count });
+          const counts = { added: feeds.length, duplicates: duplicate_count };
+          if (
+            !mountedRef.current ||
+            !ui.settingsOpen ||
+            ui.settingsCategory !== "accounts" ||
+            ui.settingsAccountId !== importAccountId
+          ) {
+            ui.showToast(t("account.import_opml_summary_for_account", { ...counts, account: importAccountName }), {
+              keepVisibleDuringSyncRecovery: true,
+            });
+            return;
+          }
+
+          setDataSectionErrorMessage(null);
+          const summary = t("account.import_opml_summary", counts);
           const { dirty, pending } = getSettingsDirtyStateSnapshot();
           const currentDraft = localSyncDraftRef.current;
           const savedDraft = savedLocalSyncDraftRef.current;
           const localSyncDirty =
             currentDraft.folderPath !== savedDraft.folderPath || currentDraft.enabled !== savedDraft.enabled;
           if (
-            !ui.settingsOpen ||
-            ui.settingsCategory !== "accounts" ||
-            ui.settingsAccountId !== importAccountId ||
             dirty ||
             pending ||
             localSyncDirty ||

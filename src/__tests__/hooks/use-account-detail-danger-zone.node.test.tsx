@@ -278,6 +278,73 @@ describe("useAccountDetailDangerZone", () => {
     },
   );
 
+  it.each(["settings closed", "account switched under sync recovery"])(
+    "reports the originating Local import after %s",
+    async (context) => {
+      const first = { ...sampleAccounts[0], name: "Original account ".repeat(12).trim(), kind: "Local" };
+      const next = { ...first, id: "acc-other", name: "Current account" };
+      const queryClient = createTestQueryClient();
+      const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const firstResult = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
+      importOpmlMock
+        .mockReturnValueOnce(firstResult.promise)
+        .mockResolvedValueOnce(Result.succeed({ feeds: [], duplicate_count: 4 }));
+      useUiStore.getState().openSettingsAccount(first.id);
+      const initialView = renderHook(() =>
+        useAccountDetailDangerZone({ account: first, queryClient, t, onAccountDeleted: vi.fn() }),
+      );
+
+      let firstImport: Promise<void> | undefined;
+      act(() => {
+        firstImport = initialView.result.current.handleImportOpml(new File(["<opml />"], "private-file.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledWith(first.id, "<opml />"));
+      initialView.unmount();
+
+      const recoveryAction = vi.fn();
+      if (context === "settings closed") {
+        useUiStore.getState().closeSettings();
+      } else {
+        useUiStore.getState().openSettingsAccount(next.id);
+        useUiStore.getState().showToast({
+          message: "Recover sync",
+          variant: "sync-recovery",
+          persistent: true,
+          actions: [{ label: "Recover", onClick: recoveryAction }],
+        });
+        const currentView = renderHook(() =>
+          useAccountDetailDangerZone({ account: next, queryClient, t, onAccountDeleted: vi.fn() }),
+        );
+        await act(async () => currentView.result.current.handleImportOpml(new File(["<opml />"], "newer.opml")));
+        expect(currentView.result.current.opmlImportSummary).toBe("OPML imported: 0 added, 4 duplicates skipped.");
+      }
+
+      await act(async () => {
+        firstResult.resolve(Result.succeed(report));
+        await firstImport;
+      });
+
+      const summary = `OPML imported: 1 added, 2 duplicates skipped. Account: ${first.name}.`;
+      const after = useUiStore.getState();
+      expect(after.subscriptionsWorkspace).toBeNull();
+      expect(after.toastAnnouncements.at(-1)?.message).toBe(summary);
+      if (context === "settings closed") {
+        expect(after.settingsOpen).toBe(false);
+        expect(after.toastMessage?.message).toBe(summary);
+      } else {
+        expect(after.settingsAccountId).toBe(next.id);
+        expect(after.toastMessage).toMatchObject({
+          message: "Recover sync",
+          variant: "sync-recovery",
+          persistent: true,
+          completionMessage: summary,
+        });
+        after.toastMessage?.actions?.[0]?.onClick();
+        expect(recoveryAction).toHaveBeenCalledOnce();
+      }
+    },
+  );
+
   it("uses the account snapshot from export start for the suggested filename and command", async () => {
     const dialogResult = createDeferred<string | null>();
     showSaveDialogMock.mockReturnValue(dialogResult.promise);

@@ -120,7 +120,7 @@ export function AppToastView({
   railBounds = null,
 }: AppToastViewProps) {
   const { t, i18n } = useTranslation("common");
-  const { message, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
+  const { message, completionMessage, progress, actions, linkAction, variant, severity, coalesce } = toastMessage;
   const SeverityIcon = severity ? TOAST_SEVERITY_ICONS[severity] : undefined;
   const showInBrowserRail = position === "fixed" && placement === APP_TOAST_PLACEMENTS.browserRail;
   // A decision toast (primary + trailing dismiss action) uses the form action-pair pattern:
@@ -169,11 +169,15 @@ export function AppToastView({
       )}
     >
       {showInBrowserRail ? (
-        <AppToastRailContent {...contentProps} />
+        <AppToastRailContent
+          {...contentProps}
+          message={completionMessage ? `${message} ${completionMessage}` : message}
+        />
       ) : (
         <AppToastStackedContent
           {...contentProps}
           coalesced={coalesce !== undefined}
+          completionMessage={completionMessage}
           sentences={segmentToastMessage(message, i18n.language)}
         />
       )}
@@ -194,8 +198,13 @@ function AppToastStackedContent({
   onClose,
   testId,
   coalesced,
+  completionMessage,
   sentences,
-}: Parameters<typeof AppToastRailContent>[0] & { coalesced: boolean; sentences: ToastMessageSentence[] | null }) {
+}: Parameters<typeof AppToastRailContent>[0] & {
+  coalesced: boolean;
+  completionMessage?: string;
+  sentences: ToastMessageSentence[] | null;
+}) {
   const quietActions = isDecision ? [] : actions;
   return (
     <>
@@ -216,6 +225,7 @@ function AppToastStackedContent({
             )}
           >
             {renderToastMessage(message, sentences)}
+            {completionMessage ? <span className="mt-1 block text-foreground-soft">{completionMessage}</span> : null}
           </span>
           {showClose && (
             <Button

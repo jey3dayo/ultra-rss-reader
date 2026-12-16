@@ -18,7 +18,7 @@ import type { ViewMode } from "@/lib/reader/view-mode.types";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
-import type { ToastData } from "@/lib/ui/toast.types";
+import type { ShowToastOptions, ToastData } from "@/lib/ui/toast.types";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 
 export type UiStoreReaderSelection = ReaderQuerySelection;
@@ -201,7 +201,7 @@ export type UiActions = {
   toggleCommandPalette: () => void;
   openShortcutsHelp: () => void;
   closeShortcutsHelp: () => void;
-  showToast: (message: string | ToastData) => void;
+  showToast: (message: string | ToastData, options?: ShowToastOptions) => void;
   clearToast: () => void;
   clearToastAnnouncement: (id: number) => void;
   addRecentlyRead: (id: string) => void;
