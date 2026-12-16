@@ -150,7 +150,8 @@ export function useSidebarFolderReorderActions({
 
       if (needsConfirmation) {
         if (canFocusFolder(trigger)) trigger.focus({ preventScroll: true });
-        showConfirm(t("folder_reorder_manual_confirm", { name, position: neighbor.position }), execute, {
+        const message = direction === "up" ? "folder_reorder_manual_confirm_up" : "folder_reorder_manual_confirm_down";
+        showConfirm(t(message, { name }), execute, {
           actionLabel: t("folder_reorder_manual_confirm_action"),
           variant: "warning",
         });

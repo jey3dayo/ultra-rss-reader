@@ -63,13 +63,19 @@ describe("useSidebarFolderReorderActions reset confirmation", () => {
       { id: "acc-2", folder_order_mode: "name" },
     ];
     const hidden = { id: "hidden", account_id: "acc-1", name: "Between", sort_order: 1 };
-    const all = [folders[0], hidden, { ...folders[1], sort_order: 2 }];
-    const reordered = [{ ...folders[1], sort_order: 0 }, hidden, { ...folders[0], sort_order: 2 }];
-    const visible = ["folder-a", "folder-b"];
+    let all = [folders[0], hidden, { ...folders[1], sort_order: 2 }];
+    const added = { ...folders[0], id: "folder-before", name: "Aardvark" };
+    const reordered = [
+      added,
+      { ...folders[1], sort_order: 1 },
+      { ...hidden, sort_order: 2 },
+      { ...folders[0], sort_order: 3 },
+    ];
+    let visible = ["folder-a", "folder-b"];
     const tauri = vi.fn((command) => (command === "reorder_folders" ? reordered : undefined));
     setupTauriMocks(tauri);
     const { queryClient, wrapper } = createQueryWrapper();
-    const queryKey = queryKeys.folders.byAccount("acc-1");
+    const queryKey = [...queryKeys.folders.root, "acc-1"] as const;
     queryClient.setQueryData(queryKey, all);
     queryClient.setQueryData(queryKeys.accounts.root, accounts);
     const { result, rerender } = renderHook(
@@ -95,14 +101,19 @@ describe("useSidebarFolderReorderActions reset confirmation", () => {
     expect(hasConfirmedFolderOrder("acc-1")).toBe(false);
 
     act(() => result.current.moveFolderByDirection(folder, "down", null));
-    const confirm = showConfirm.mock.lastCall?.[1];
-    expect(confirm).toBeTypeOf("function");
+    const [confirmation, confirm] = showConfirm.mock.lastCall ?? [];
+    expect(confirmation).toContain("down one position");
+    all = [added, ...all.map((entry) => ({ ...entry, sort_order: entry.sort_order + 1 }))];
+    visible = [added.id, ...visible];
+    queryClient.setQueryData(queryKey, all);
+    rerender({ accountId: "acc-1", folderOrderMode: "name" });
+
     await act(async () => {
       await confirm?.();
     });
     expect(tauri).toHaveBeenCalledWith("reorder_folders", {
       accountId: "acc-1",
-      orderedFolderIds: ["folder-b", "hidden", "folder-a"],
+      orderedFolderIds: ["folder-before", "folder-b", "hidden", "folder-a"],
     });
     expect(hasConfirmedFolderOrder("acc-1")).toBe(true);
     expect(hasConfirmedFolderOrder("acc-2")).toBe(false);
@@ -136,7 +147,7 @@ describe("useSidebarFolderReorderActions reset confirmation", () => {
     useUiStore.setState({ showToast: toast });
     const { queryClient, wrapper } = createQueryWrapper();
     const accounts = [{ id: "acc-1", folder_order_mode: "name" }];
-    const queryKey = queryKeys.folders.byAccount("acc-1");
+    const queryKey = [...queryKeys.folders.root, "acc-1"] as const;
     queryClient.setQueryData(queryKey, folders);
     queryClient.setQueryData(queryKeys.accounts.root, accounts);
     const { result } = renderHook(
