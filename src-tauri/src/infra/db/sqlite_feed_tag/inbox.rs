@@ -235,11 +235,12 @@ fn unavailable_tag_targets(
         .iter()
         .map(|tag| (tag.id.as_str(), tag.name.as_str()))
         .collect();
-    let targets = request
-        .tags
-        .iter()
-        .map(|tag| &tag.id)
-        .chain(request.assignments.iter().map(|assignment| &assignment.tag_id));
+    let targets = request.tags.iter().map(|tag| &tag.id).chain(
+        request
+            .assignments
+            .iter()
+            .map(|assignment| &assignment.tag_id),
+    );
     for id in targets {
         if retired.contains(id)
             || shared.get(id).map(String::as_str) != by_id.get(id.as_str()).copied()

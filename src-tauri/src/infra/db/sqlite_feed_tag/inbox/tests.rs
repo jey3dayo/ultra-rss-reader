@@ -345,7 +345,10 @@ fn shared_tag_with_unresolved_local_name_conflict_returns_durable_unavailable() 
     let tx = conn.unchecked_transaction().unwrap();
     daily::reconcile(&tx, &channel, &[other], &[]).unwrap();
     tx.commit().unwrap();
-    assert!(shared_projection(&conn, "a").unwrap().names.contains_key(OTHER));
+    assert!(shared_projection(&conn, "a")
+        .unwrap()
+        .names
+        .contains_key(OTHER));
     assert!(!repo.list().unwrap().iter().any(|tag| tag.id == OTHER));
     let outbox_before = daily::outbox(&conn, &channel).unwrap();
 

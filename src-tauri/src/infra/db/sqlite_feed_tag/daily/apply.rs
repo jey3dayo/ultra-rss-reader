@@ -121,6 +121,48 @@ pub(crate) fn reconcile(
     apply(tx, &ch.account, projection(tx, &ch.account)?)
 }
 
+fn held_tags(
+    tx: &Transaction<'_>,
+    account: &str,
+    view: &Projection,
+    visible_conflicts: &[Conflict],
+) -> DomainResult<BTreeSet<String>> {
+    let mut pending: BTreeSet<_> = visible_conflicts
+        .iter()
+        .flat_map(|pair| [pair.first.clone(), pair.second.clone()])
+        .collect();
+    let mut stmt = tx.prepare("SELECT id,normalized_name FROM feed_tags WHERE account_id=?1")?;
+    let current = stmt
+        .query_map([account], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    loop {
+        let reserved: BTreeSet<_> = current
+            .iter()
+            .filter(|(id, _)| {
+                !view.removed.contains(id)
+                    && (pending.contains(id)
+                        || view.aliases.get(id).map_or_else(
+                            || !view.names.contains_key(id),
+                            |target| pending.contains(target),
+                        ))
+            })
+            .map(|(_, name)| name.as_str())
+            .collect();
+        let count = pending.len();
+        pending.extend(
+            view.names
+                .iter()
+                .filter(|(_, name)| reserved.contains(name.to_ascii_lowercase().as_str()))
+                .map(|(id, _)| id.clone()),
+        );
+        if pending.len() == count {
+            return Ok(pending);
+        }
+    }
+}
+
 fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<Report> {
     let before = tx.total_changes();
     let visible_conflicts = conflicts(&view);
@@ -131,10 +173,7 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
         local_conflicts,
         unmatched: 0,
     };
-    let pending: BTreeSet<_> = visible_conflicts
-        .iter()
-        .flat_map(|pair| [&pair.first, &pair.second])
-        .collect();
+    let pending = held_tags(tx, account, &view, &visible_conflicts)?;
     let mut retained: Vec<(String, String)> = Vec::new();
     for (old, keep) in &view.aliases {
         if !pending.contains(keep) {
