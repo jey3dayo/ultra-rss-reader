@@ -308,11 +308,8 @@ export function useAccountDetailDangerZone({
                     await revealExportedOpml(export_id),
                     Result.inspectError(() => {
                       console.error("Could not open the OPML save location.");
-                      showToast({
-                        message: t("account.export_opml_open_location_failed"),
-                        persistent: true,
-                        severity: "error",
-                      });
+                      const message = t("account.export_opml_open_location_failed");
+                      showToast({ message, persistent: true, severity: "error" });
                     }),
                   );
                 },
