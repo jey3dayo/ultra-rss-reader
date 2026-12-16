@@ -353,7 +353,7 @@ describe("CommandPalette", () => {
     render(<CommandPalette />, { wrapper: createWrapper() });
 
     const feedsGroup = await screen.findByRole("group", { name: "Feeds" });
-    const tagsGroup = screen.getByRole("group", { name: "Tags" });
+    const tagsGroup = screen.getByRole("group", { name: "Legacy article tags" });
     const articlesGroup = screen.getByRole("group", { name: "Articles" });
 
     expect(within(feedsGroup).getAllByRole("option", { name: /Tech Blog/ })).toHaveLength(1);
@@ -753,7 +753,7 @@ describe("CommandPalette", () => {
     const input = await screen.findByPlaceholderText("Search commands");
     await user.type(input, "#lat");
 
-    expect(await screen.findByText("Tags", { selector: "[cmdk-group-heading]" })).toBeInTheDocument();
+    expect(await screen.findByText("Legacy article tags", { selector: "[cmdk-group-heading]" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Later/ })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Open settings/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Tech Blog/ })).not.toBeInTheDocument();

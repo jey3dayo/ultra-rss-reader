@@ -1,25 +1,27 @@
-import { cn } from "cn";
-import { useState } from "react";
 import { TagChip } from "@/design-system";
-import type { ArticleTagPickerViewProps } from "./article-tag-picker-view";
+import type { TagViewItem } from "@/lib/tags.types";
 
 type ArticleTagChipListProps = {
-  assignedTags: ArticleTagPickerViewProps["assignedTags"];
-  labels: ArticleTagPickerViewProps["labels"];
-  onRemoveTag: ArticleTagPickerViewProps["onRemoveTag"];
+  label: string;
+  assignedTags: readonly TagViewItem[];
 };
 
-export function ArticleTagChipList({ assignedTags, labels, onRemoveTag }: ArticleTagChipListProps) {
-  const [initialAssignedTagIds] = useState(() => new Set(assignedTags.map((tag) => tag.id)));
+export function ArticleTagChipList({ label, assignedTags }: ArticleTagChipListProps) {
+  if (assignedTags.length === 0) return null;
 
-  return assignedTags.map((tag) => (
-    <TagChip
-      key={tag.id}
-      label={tag.name}
-      color={tag.color}
-      onRemove={() => onRemoveTag(tag.id)}
-      removeLabel={labels.removeTag(tag.name)}
-      className={cn(!initialAssignedTagIds.has(tag.id) && "motion-list-item-enter", "bg-background/10")}
-    />
-  ));
+  return (
+    <section
+      aria-label={label}
+      className="mt-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-border/20 pt-3"
+    >
+      <h2 className="system-micro shrink-0 leading-5 text-foreground-soft">{label}</h2>
+      <ul className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
+        {assignedTags.map((tag) => (
+          <li key={tag.id} className="min-w-0 max-w-full">
+            <TagChip label={tag.name} color={tag.color} className="max-w-full bg-background/10 pr-2.5" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

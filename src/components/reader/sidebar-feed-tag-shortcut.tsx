@@ -6,25 +6,38 @@ import { useFeedTags } from "@/hooks/use-feed-tags";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import {
   getReaderFocusBooleanSelector,
+  isReaderFocusTargetDisabled,
   SIDEBAR_FALLBACK_TARGET_ATTRIBUTE,
   SIDEBAR_ROW_LEAVING_ATTRIBUTE,
+  SIDEBAR_SELECTED_TARGET_ATTRIBUTE,
 } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 import type { UiStoreState } from "@/stores/ui-store.types";
 
 export type FeedTagShortcutTarget = { feed: FeedDto; trigger: HTMLElement; sidebar: HTMLElement | null };
 
-function returnFocus({ trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
-  if (
-    canReturnToTrigger &&
-    trigger.isConnected &&
-    !trigger.hasAttribute(SIDEBAR_ROW_LEAVING_ATTRIBUTE) &&
-    !trigger.matches(":disabled")
-  )
-    return trigger;
-  return sidebar?.isConnected
-    ? sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE))
-    : null;
+function canRestoreFocus(target: HTMLElement) {
+  return (
+    target.isConnected &&
+    !target.hasAttribute(SIDEBAR_ROW_LEAVING_ATTRIBUTE) &&
+    !isReaderFocusTargetDisabled(target) &&
+    !target.matches(":disabled") &&
+    !target.closest("[hidden]")
+  );
+}
+
+function returnFocus({ feed, trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
+  const sameScope = isSidebarScopeActive(useUiStore.getState(), feed.account_id);
+  if (sameScope && canReturnToTrigger && canRestoreFocus(trigger)) return trigger;
+  if (!sidebar?.isConnected) return null;
+  const selected = sameScope
+    ? Array.from(
+        sidebar.querySelectorAll<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_SELECTED_TARGET_ATTRIBUTE)),
+      ).find(canRestoreFocus)
+    : undefined;
+  return (
+    selected ?? sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE))
+  );
 }
 
 function isSidebarScopeActive(state: UiStoreState, accountId: string) {

@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
-import { sampleAccounts, type sampleTags } from "@tests/helpers/fixtures";
+import { sampleAccounts } from "@tests/helpers/fixtures";
 import { holdToConfirmRealTime } from "@tests/helpers/hold-to-confirm";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -832,7 +832,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Tags" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Legacy article tags" })).toBeInTheDocument();
   });
 
   it("renders the shortcuts category with an svg icon", async () => {
@@ -903,50 +903,18 @@ describe("SettingsModal", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
-  it("switches to tags settings and creates a tag from the add row", async () => {
+  it("guides users to subscription tags when no legacy article tags exist", async () => {
     const user = userEvent.setup();
-    let mockTags: typeof sampleTags = [];
-
-    setupTauriMocks((cmd, args) => {
-      if (cmd === "list_tags") {
-        return mockTags;
-      }
-      if (cmd === "create_tag") {
-        const nextTag = {
-          id: "tag-created",
-          name: "Later",
-          color: typeof args.color === "string" ? args.color : null,
-        };
-        mockTags = [nextTag];
-        return nextTag;
-      }
-      return undefined;
-    });
-
+    setupTauriMocks((cmd) => (cmd === "list_tags" ? [] : undefined));
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
 
-    expect(await screen.findByText("No tags yet.")).toBeInTheDocument();
-    expect(screen.getAllByText("Color")).toHaveLength(1);
-    const nameInput = screen.getByRole("textbox", { name: "Tag name" });
-    const createButton = screen.getByRole("button", { name: "Create" });
-
-    expect(nameInput).toBeInTheDocument();
-    expect(createButton).toBeDisabled();
-
-    await user.type(nameInput, "Later");
-    await user.click(screen.getByRole("radio", { name: "Color #6f8eb8" }));
-
-    expect(createButton).toBeEnabled();
-
-    await user.click(createButton);
-
-    expect(await screen.findByText("Later")).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-row-tag-created")).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-color-dot-tag-created")).toBeInTheDocument();
-    expect(screen.queryByTestId("tags-settings-swatch-tag-created")).toBeNull();
-    expect(nameInput).toHaveValue("");
+    expect(await screen.findByText("No legacy article tags.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Use stars for articles. Add subscription tags from Manage subscriptions."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
 
   it("renames and deletes saved tags while preserving color state", async () => {
@@ -954,7 +922,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
 
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     expect(screen.getByText("Later")).toBeInTheDocument();

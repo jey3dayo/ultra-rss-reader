@@ -78,7 +78,7 @@ const mobileDecorator: Decorator = (Story) => {
   );
 };
 
-function MobileInteractiveToolbar(args: Story["args"]) {
+function InteractiveToolbar(args: Story["args"]) {
   const [isRead, setIsRead] = useState(args?.articleState?.isRead ?? false);
   const [isStarred, setIsStarred] = useState(args?.articleState?.isStarred ?? false);
   const [isBrowserOpen, setIsBrowserOpen] = useState(args?.articleState?.isBrowserOpen ?? false);
@@ -109,6 +109,17 @@ export const Default: Story = {
   },
 };
 
+export const DesktopInteractive: Story = {
+  args: {
+    layoutMode: "wide",
+    articleState: {
+      ...meta.args.articleState,
+      isStarred: false,
+    },
+  },
+  render: (args) => <InteractiveToolbar {...args} />,
+};
+
 export const MobileDefault: Story = {
   args: {
     layoutMode: "mobile",
@@ -137,7 +148,7 @@ export const MobileInteractive: Story = {
   parameters: {
     viewport: { defaultViewport: "mobile1" },
   },
-  render: (args) => <MobileInteractiveToolbar {...args} />,
+  render: (args) => <InteractiveToolbar {...args} />,
 };
 
 export const MobilePreviewOpen: Story = {

@@ -50,7 +50,10 @@ it("edits subscription tags in the same dialog, preserves unsaved feed fields, a
   await user.click(await screen.findByRole("option", { name: "Personal" }));
   const editTags = current.getByRole("button", { name: "Edit subscription tags" });
   editTags.focus();
+  const enterFocus = vi.fn();
+  editTags.addEventListener("focusout", enterFocus);
   await user.keyboard("{Enter}");
+  expect(enterFocus.mock.calls[0]?.[0].relatedTarget === dialog).toBe(true);
 
   const tagTitle = await current.findByRole("heading", { name: /subscription tags/i });
   expect(screen.getAllByRole("dialog")).toEqual([dialog]);
@@ -61,7 +64,11 @@ it("edits subscription tags in the same dialog, preserves unsaved feed fields, a
   tag.focus();
   await user.keyboard(" ");
   await waitFor(() => expect(tag).toBeChecked());
+  tag.focus();
+  const returnFocus = vi.fn();
+  tag.addEventListener("focusout", returnFocus);
   await user.keyboard("{Escape}");
+  expect(returnFocus.mock.calls[0]?.[0].relatedTarget === dialog).toBe(true);
 
   expect(await current.findByRole("textbox", { name: "Title" })).toHaveValue("Unsaved feed title");
   expect(current.getByRole("combobox", { name: "Folder" })).toHaveTextContent("Personal");
@@ -90,5 +97,41 @@ it("keeps a confirmed empty subscription tag summary visible while refreshing in
     expect(screen.getByText("No tags assigned")).toBeVisible();
   } finally {
     await act(async () => refresh.resolve([]));
+  }
+});
+
+it("reopens Feed Edit without the previous tag pane while its write settles", async () => {
+  const feed = sampleFeeds[0];
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+  const { queryClient, wrapper } = createQueryWrapper();
+  const pendingWrite = createDeferred<null>();
+  queryClient.setQueryData(queryKeys.feeds.byAccount(feed.account_id), [feed]);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  const { calls, handler } = createTauriMockCallRecorder((cmd) => {
+    if (cmd === "list_feed_tags") return [{ account_id: feed.account_id, id: "p", name: "Priority", feed_ids: [] }];
+    if (cmd === "add_feed_tag_links") return pendingWrite.promise;
+    return undefined;
+  });
+  setupTauriMocks(handler);
+  const { rerender } = render(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />, { wrapper });
+
+  try {
+    await user.click(await screen.findByRole("button", { name: "Edit subscription tags" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Priority" }));
+    await screen.findByText("Updating subscription tags…");
+    rerender(<FeedEditDialog feed={feed} open={false} onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    rerender(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />);
+    expect(screen.queryByRole("textbox", { name: "Title" }) !== null).toBe(true);
+    expect(screen.getByRole("button", { name: "Edit subscription tags" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    await act(async () => pendingWrite.resolve(null));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit subscription tags" })).toBeEnabled());
+    expect(calls.filter(({ cmd }) => cmd === "add_feed_tag_links")).toHaveLength(1);
+  } finally {
+    await act(async () => pendingWrite.resolve(null));
   }
 });

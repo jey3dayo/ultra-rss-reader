@@ -349,22 +349,24 @@ describe("BrowserView", () => {
 
     await waitFor(() => {
       expect(
-        within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", { name: "Web back" }),
+        within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", { name: "Previous page" }),
       ).toBeEnabled();
     });
 
     await user.click(
       within(screen.getByTestId("browser-overlay-chrome")).getByRole("button", {
-        name: "Web back",
+        name: "Previous page",
       }),
     );
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(useUiStore.getState().contentMode).toBe("browser");
+    expect(commands.filter((call) => call.cmd === "go_back_browser_webview")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Reload page" }));
 
-    expect(commands.some((call) => call.cmd === "go_back_browser_webview")).toBe(true);
     expect(commands.some((call) => call.cmd === "reload_browser_webview")).toBe(true);
   });
 
-  it("closes browser mode when the web back control has no browser history", async () => {
+  it("does not navigate or close from the history button at the first page", async () => {
     const user = userEvent.setup();
 
     setupTauriMocks((cmd, args) => {
@@ -392,20 +394,16 @@ describe("BrowserView", () => {
 
     render(<BrowserViewHarness />, { wrapper: createWrapper() });
 
-    const backButton = await screen.findByRole("button", {
-      name: "Back to Reader",
-    });
-    await waitFor(() => {
-      expect(backButton).toBeEnabled();
-    });
-
+    const backButton = await screen.findByRole("button", { name: "Previous page" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reload page" })).toBeEnabled());
+    expect(backButton).toBeDisabled();
     await user.click(backButton);
-
-    await waitFor(() => {
-      expect(useUiStore.getState().contentMode).toBe("reader");
-    });
-    expect(useUiStore.getState().browserUrl).toBeNull();
-    expect(commands.some((call) => call.cmd === "go_back_browser_webview")).toBe(false);
+    expect(useUiStore.getState().contentMode).toBe("browser");
+    expect(
+      commands.some((call) => call.cmd === "go_back_browser_webview" || call.cmd === "close_browser_webview"),
+    ).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Close Web Preview" }));
+    expect(useUiStore.getState().contentMode).toBe("reader");
   });
 
   it("uses physical bounds for Windows child webviews", async () => {
@@ -481,7 +479,7 @@ describe("BrowserView", () => {
       name: "Close Web Preview",
     });
     const backButton = within(chrome).getByRole("button", {
-      name: "Back to Reader",
+      name: "Previous page",
     });
     const forwardButton = within(chrome).getByRole("button", {
       name: "Web forward",
@@ -497,7 +495,7 @@ describe("BrowserView", () => {
     expect(closeSurface).not.toBeNull();
     expect(closeSurface).toHaveAttribute("data-overlay-shell", "action");
     expect(chrome).not.toHaveClass(MOTION_BROWSER_OVERLAY_CLASS_NAME);
-    expect(backButton).toBeEnabled();
+    expect(backButton).toBeDisabled();
     expect(forwardButton).toBeDisabled();
     expect(reloadButton).toBeInTheDocument();
     expect(externalButton).toBeInTheDocument();

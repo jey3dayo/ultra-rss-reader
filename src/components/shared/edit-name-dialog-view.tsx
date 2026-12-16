@@ -87,7 +87,7 @@ export function EditNameDialogView({
   );
 }
 
-export function useDialogAutofocus(open: boolean) {
+function useDialogAutofocus(open: boolean) {
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingFocusFrameRef = useRef<number | null>(null);
 

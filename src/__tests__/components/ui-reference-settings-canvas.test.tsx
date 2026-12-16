@@ -125,9 +125,6 @@ describe("UI Reference canvases", () => {
     expect(screen.getByRole("button", { name: "Shortcut" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove design" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Press a key" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add tag" })).toHaveClass("rounded-md", "min-h-6");
-    expect(screen.getByRole("button", { name: "Add compact tag" })).toHaveClass("rounded-md", "gap-0");
-    expect(screen.getByRole("button", { name: "design" })).toHaveClass("motion-static-hover-surface", "rounded-md");
     expect(screen.getByRole("button", { name: "Local Today at 10:42" })).toHaveAttribute("aria-haspopup", "menu");
     expect(screen.getByRole("button", { name: "Single Not synced yet" })).not.toHaveAttribute("aria-haspopup");
     expect(screen.getByRole("button", { name: "General Account and settings section row 12" })).toBeInTheDocument();

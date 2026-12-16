@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { createInstance } from "i18next";
@@ -12,7 +13,7 @@ import { FeedTreeRow } from "@/components/reader/feed-tree-row";
 import { useSidebarContextMenuRenderers } from "@/components/reader/hooks/sidebar/use-sidebar-context-menu-renderers";
 import * as i18nResources from "@/lib/i18n-resources";
 import { queryKeys } from "@/lib/query/query-invalidation";
-import { SIDEBAR_FALLBACK_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
+import { SIDEBAR_FALLBACK_TARGET_ATTRIBUTE, SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 
 afterEach(() => {
@@ -25,9 +26,10 @@ type SidebarFixtureProps = {
   row: FeedTreePresenceFeedViewModel;
   selectFeed: (feedId: string) => void;
   visible?: boolean;
+  showSelection?: boolean;
 };
 
-function SidebarFixture({ feeds, row, selectFeed, visible = true }: SidebarFixtureProps) {
+function SidebarFixture({ feeds, row, selectFeed, visible = true, showSelection = false }: SidebarFixtureProps) {
   const { renderFeedContextMenu, feedTagShortcut } = useSidebarContextMenuRenderers({
     feeds,
     folders: [],
@@ -39,6 +41,11 @@ function SidebarFixture({ feeds, row, selectFeed, visible = true }: SidebarFixtu
       <button type="button" {...{ [SIDEBAR_FALLBACK_TARGET_ATTRIBUTE]: "true" }}>
         <h1>Sidebar account</h1>
       </button>
+      {showSelection ? (
+        <button type="button" {...{ [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" }}>
+          Selected smart view
+        </button>
+      ) : null}
       {visible ? (
         <FeedTreeRow
           feed={row}
@@ -165,7 +172,7 @@ it("keeps keyboard focus in the tag editor when the deferred locale arrives", as
     ns: [...i18nResources.i18nInitialResourceNamespaces],
     defaultNS: "common",
   });
-  const gate = Promise.withResolvers<void>();
+  const gate = createDeferred<void>();
   const load = i18nResources.loadI18nResourceNamespace;
   const loadDeferred = vi.spyOn(i18nResources, "loadI18nResourceNamespace").mockImplementationOnce(async (...args) => {
     await gate.promise;
@@ -193,4 +200,17 @@ it("keeps keyboard focus in the tag editor when the deferred locale arrives", as
     gate.resolve();
     loadDeferred.mockRestore();
   }
+});
+
+it("returns to the current sidebar selection when the target row is gone", async () => {
+  const user = userEvent.setup();
+  const { props, wrapper, target } = createSidebarFixture();
+  const { rerender } = render(<SidebarFixture {...props} showSelection />, { wrapper });
+  await openTagEditor(user, screen.getByRole("button", { name: target.title }));
+  await screen.findByRole("dialog", { name: /Target Feed/ });
+  rerender(<SidebarFixture {...props} showSelection visible={false} />);
+  await user.keyboard("{Escape}");
+  await vi.waitFor(() =>
+    expect(document.activeElement === screen.getByRole("button", { name: "Selected smart view" })).toBe(true),
+  );
 });

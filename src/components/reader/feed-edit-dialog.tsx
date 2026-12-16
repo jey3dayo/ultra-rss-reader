@@ -26,9 +26,12 @@ type SecondaryFeedDialog = { kind: "tags"; feed: FeedDto } | { kind: "unsubscrib
 export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedEditDialogProps) {
   const folderLabelId = useId();
   const [secondaryDialog, setSecondaryDialog] = useState<SecondaryFeedDialog>(null);
+  const [tagWritePending, setTagWritePending] = useState(false);
+  if (!open && secondaryDialog?.kind === "tags") setSecondaryDialog(null);
   const unsubscribeOpen = secondaryDialog?.kind === "unsubscribe";
   const tagBusy = useRef(false);
   const restoreTagButton = useRef(false);
+  const tagPopup = useRef<HTMLElement | null>(null);
   const queryClient = useQueryClient();
   const deleteFeedMutation = useDeleteFeed();
   const selectedAccountId = useUiStore((s) =>
@@ -38,13 +41,19 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
   const tagFeed = secondaryDialog?.kind === "tags" ? secondaryDialog.feed : null;
   const activeTagFeed = open && !isStale && tagFeed?.id === feed.id ? tagFeed : null;
   const attachTagButton = useCallback((element: HTMLButtonElement | null) => {
-    if (element && restoreTagButton.current) {
+    if (!element) return;
+    tagPopup.current = element.closest<HTMLElement>('[data-slot="dialog-content"]');
+    if (restoreTagButton.current) {
       restoreTagButton.current = false;
       restoreFocusOnMicrotask(element);
     }
   }, []);
+  function focusTagPopup() {
+    if (tagPopup.current?.isConnected) tagPopup.current.focus({ preventScroll: true });
+  }
   function leaveTagPane() {
     if (tagBusy.current) return;
+    focusTagPopup();
     restoreTagButton.current = true;
     setSecondaryDialog(null);
   }
@@ -165,10 +174,12 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
         tagRow={{
           accountId: feed.account_id,
           feedId: feed.id,
-          disabled: isStale || operationActive,
+          disabled: isStale || operationActive || tagWritePending,
           buttonRef: attachTagButton,
           edit: () => {
-            if (!operationActiveRef.current && isTagTargetActive(feed)) setSecondaryDialog({ kind: "tags", feed });
+            if (operationActiveRef.current || tagBusy.current || !isTagTargetActive(feed)) return;
+            focusTagPopup();
+            setSecondaryDialog({ kind: "tags", feed });
           },
         }}
         onLeaveTagPane={leaveTagPane}
@@ -179,6 +190,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
               isTargetActive={() => isTagTargetActive(activeTagFeed)}
               close={leaveTagPane}
               busy={tagBusy}
+              onWritePendingChange={setTagWritePending}
             />
           ) : null
         }
