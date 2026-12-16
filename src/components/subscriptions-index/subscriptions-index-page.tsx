@@ -98,6 +98,11 @@ export function SubscriptionsIndexPage() {
   const currentAccount = accounts.find((account) => account.id === accountId);
 
   const close = () => useUiStore.getState().closeSubscriptionsWorkspace(contentRef.current?.captureState());
+  const exitForAddedFeed = () => {
+    if (contentRef.current?.hasOpenDialog) return false;
+    close();
+    return true;
+  };
   const switchAccount = useCallback((id: string | null, preserveRequest = false) => {
     const current = contentRef.current;
     if (current) useUiStore.getState().switchSubscriptionsAccount(id, current.captureState(), preserveRequest);
@@ -166,6 +171,7 @@ export function SubscriptionsIndexPage() {
         workspaceScrollRef={workspaceScrollRef}
         viewportWidth={viewportWidth}
         onClose={close}
+        exitForAddedFeed={exitForAddedFeed}
       />
     </div>
   );
@@ -185,6 +191,7 @@ function SubscriptionsIndexPageForAccount({
   workspaceScrollRef,
   viewportWidth,
   onClose,
+  exitForAddedFeed,
 }: {
   ref: Ref<IndexHandle>;
   accountId: string | null;
@@ -193,6 +200,7 @@ function SubscriptionsIndexPageForAccount({
   workspaceScrollRef: React.RefObject<HTMLDivElement | null>;
   viewportWidth: number;
   onClose: () => void;
+  exitForAddedFeed: () => boolean;
 }) {
   const { t } = useTranslation("subscriptions");
   const showToast = useUiStore((state) => state.showToast);
@@ -385,6 +393,7 @@ function SubscriptionsIndexPageForAccount({
             }
           }}
           accountId={selectedAccountId}
+          exitSubscriptionsWorkspace={exitForAddedFeed}
         />
       ) : null}
 

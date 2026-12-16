@@ -130,6 +130,7 @@ export type UiActions = {
   restoreAccountSelection: (id: string, options?: { focusedPane?: FocusedPane }) => void;
   clearSelectedAccount: () => void;
   selectFeed: (feedId: string) => void;
+  openAddedFeed: (accountId: string, feedId: string) => void;
   selectFeedFromCurrentContext: (feedId: string) => void;
   selectFolder: (folderId: string) => void;
   selectFolderFromCurrentContext: (folderId: string) => void;
@@ -312,6 +313,7 @@ export type UiStoreReaderActions = Pick<
   | "restoreAccountSelection"
   | "clearSelectedAccount"
   | "selectFeed"
+  | "openAddedFeed"
   | "selectFeedFromCurrentContext"
   | "selectFolder"
   | "selectFolderFromCurrentContext"

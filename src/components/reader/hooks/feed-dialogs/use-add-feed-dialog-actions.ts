@@ -18,6 +18,7 @@ import type {
 } from "../../add-feed-dialog.types";
 import { createFolderIfNeededResult } from "../../feed-folder-flow";
 import { runFeedMutationWithOptimisticRollback } from "../../feed-query-cache";
+import { createAddedFeedToast } from "./added-feed-toast";
 
 type UseAddFeedDialogActionsParams = {
   accountId: string;
@@ -30,6 +31,7 @@ type UseAddFeedDialogActionsParams = {
   availableFolderIds?: readonly string[];
   queryClient: QueryClient;
   onOpenChange: (open: boolean) => void;
+  exitSubscriptionsWorkspace?: () => boolean;
   showToast: (message: string | ToastData) => void;
   t: TFunction<"reader">;
 };
@@ -81,6 +83,7 @@ export function useAddFeedDialogActions({
   availableFolderIds,
   queryClient,
   onOpenChange,
+  exitSubscriptionsWorkspace,
   showToast,
   t,
 }: UseAddFeedDialogActionsParams): UseAddFeedDialogActionsResult {
@@ -231,42 +234,29 @@ export function useAddFeedDialogActions({
         }
 
         const folderId = Result.unwrap(folderResult);
-        let feedId: string | null = null;
-        let hasError = false;
-
-        Result.pipe(
-          await addLocalFeed(accountId, feedUrl),
-          Result.inspect((feed) => {
-            feedId = feed.id;
-          }),
-          Result.inspectError((error) => {
-            hasError = true;
-            if (isLatestSubmit()) {
-              dispatch({
-                type: "set-submit-error",
-                error: t("failed_to_add_feed", { message: localizeUserVisibleAppErrorMessage(error) }),
-              });
-            }
-          }),
-        );
-
-        if (hasError) {
+        const addResult = await addLocalFeed(accountId, feedUrl);
+        if (Result.isFailure(addResult)) {
+          if (isLatestSubmit()) {
+            dispatch({
+              type: "set-submit-error",
+              error: t("failed_to_add_feed", {
+                message: localizeUserVisibleAppErrorMessage(Result.unwrapError(addResult)),
+              }),
+            });
+          }
           return;
         }
 
-        if (folderId && feedId) {
+        const { id: feedId } = Result.unwrap(addResult);
+        let folderWarning: string | null = null;
+        if (folderId) {
           Result.pipe(
             await updateFeedFolder(feedId, folderId),
             Result.inspectError((error) => {
               console.error("Failed to assign folder:", error.type);
-              if (isLatestSubmit()) {
-                showToast({
-                  message: t("feed_added_folder_failed", {
-                    message: localizeUserVisibleAppErrorMessage(error),
-                  }),
-                  severity: "warning",
-                });
-              }
+              folderWarning = t("feed_added_folder_failed", {
+                message: localizeUserVisibleAppErrorMessage(error),
+              });
             }),
           );
         }
@@ -274,6 +264,7 @@ export function useAddFeedDialogActions({
         invalidateAddFeedQueries(queryClient, { accountId });
         if (isLatestSubmit()) {
           onOpenChange(false);
+          showToast(createAddedFeedToast({ accountId, feedId, exitSubscriptionsWorkspace, folderWarning, t }));
         }
         submitRun.finish();
       },
@@ -283,6 +274,7 @@ export function useAddFeedDialogActions({
     availableFolderIds,
     derived.isManualUrlValid,
     dispatch,
+    exitSubscriptionsWorkspace,
     folderSelection.isCreatingFolder,
     folderSelection.newFolderName,
     folderSelection.selectedFolderId,
