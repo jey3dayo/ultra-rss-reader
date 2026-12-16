@@ -133,7 +133,7 @@ export function FocusDebugHudView({
               onClick={() => setExpanded((current) => !current)}
               aria-label={expanded ? DEBUG_HUD_COPY.collapseAriaLabel : DEBUG_HUD_COPY.expandAriaLabel}
               aria-expanded={expanded}
-              aria-controls={tracePanelId}
+              aria-controls={expanded ? tracePanelId : undefined}
               className={DEBUG_HUD_ICON_ACTION_CLASS}
             >
               {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
@@ -208,7 +208,7 @@ export function FocusDebugHudView({
                   type="button"
                   onClick={() => setShowGeometry((current) => !current)}
                   aria-expanded={showGeometry}
-                  aria-controls={geometryPanelId}
+                  aria-controls={showGeometry ? geometryPanelId : undefined}
                   className="min-h-11 border-transparent bg-transparent px-3 text-(length:--font-size-2xs) text-white/56 shadow-none hover:border-transparent hover:bg-white/[0.04] hover:text-white/82 focus-visible:border-transparent focus-visible:bg-white/[0.04] focus-visible:text-white/82"
                 >
                   {showGeometry ? DEBUG_HUD_COPY.hideGeometry : DEBUG_HUD_COPY.showGeometry}

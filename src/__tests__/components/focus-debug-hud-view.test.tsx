@@ -168,18 +168,41 @@ describe("FocusDebugHudView", () => {
     expect(container).toHaveClass("top-4", "left-4");
   });
 
-  it("exposes expanded state on the trace toggle", async () => {
+  it("references only mounted trace and geometry panels", async () => {
     const user = userEvent.setup();
 
-    renderFocusDebugHudView();
+    renderFocusDebugHudView({
+      browserGeometryRows: [{ label: "Viewport", value: "390 × 844" }],
+    });
 
-    const toggleButton = screen.getByRole("button", { name: "Expand debug HUD" });
+    const traceToggle = screen.getByRole("button", { name: "Expand debug HUD" });
+    expect(traceToggle).toHaveAttribute("aria-expanded", "false");
+    expect(traceToggle).not.toHaveAttribute("aria-controls");
 
-    expect(toggleButton).toHaveAttribute("aria-expanded", "false");
+    await user.click(traceToggle);
 
-    await user.click(toggleButton);
+    expect(traceToggle).toHaveAttribute("aria-expanded", "true");
+    expect(traceToggle).toHaveAccessibleName("Collapse debug HUD");
+    const tracePanelId = traceToggle.getAttribute("aria-controls") ?? "";
+    expect(document.getElementById(tracePanelId)).toContainElement(screen.getByText(baseProps.traces[0]));
 
-    expect(screen.getByRole("button", { name: "Collapse debug HUD" })).toHaveAttribute("aria-expanded", "true");
+    const geometryToggle = screen.getByRole("button", { name: "Show" });
+    expect(geometryToggle).not.toHaveAttribute("aria-controls");
+
+    await user.click(geometryToggle);
+
+    const geometryPanelId = geometryToggle.getAttribute("aria-controls") ?? "";
+    expect(document.getElementById(geometryPanelId)).toContainElement(screen.getByText("390 × 844"));
+
+    await user.click(geometryToggle);
+
+    expect(geometryToggle).not.toHaveAttribute("aria-controls");
+    expect(document.getElementById(geometryPanelId)).toBeNull();
+
+    await user.click(traceToggle);
+
+    expect(traceToggle).not.toHaveAttribute("aria-controls");
+    expect(document.getElementById(tracePanelId)).toBeNull();
   });
 
   it("shows only the latest trace in the collapsed HUD summary", () => {
