@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __URR_MICROSOFT_STORE_BUILD__: boolean;
+
 interface ImportMetaEnv {
   readonly VITE_DEV_INTENT?: string;
   readonly VITE_ULTRA_RSS_DEV_INTENT?: string;

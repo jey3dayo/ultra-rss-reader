@@ -39,6 +39,7 @@ pre-push:
     - name: test:rust
       glob:
         - "*.rs"
+        - "src-tauri/*.toml"
         - "src-tauri/**/*.toml"
         - "src-tauri/Cargo.lock"
       skip:
