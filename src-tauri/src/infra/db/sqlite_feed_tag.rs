@@ -114,7 +114,9 @@ impl<'a> SqliteFeedTagRepository<'a> {
         daily::record(
             &tx,
             self.account_id,
-            vec![Change::Delete { tag: tag_id.to_owned() }],
+            vec![Change::Delete {
+                tag: tag_id.to_owned(),
+            }],
         )?;
         tx.commit()?;
         Ok(())

@@ -101,7 +101,10 @@ fn a_subscription_removed_and_rediscovered_under_a_new_local_id_is_matched_again
         .remote_id("feed/7")
         .insert(&conn);
     receive(&conn, &ch, &[]);
-    let tags = SqliteFeedTagRepository::new(&conn, "a").unwrap().list().unwrap();
+    let tags = SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list()
+        .unwrap();
     assert_eq!(tags[0].feed_ids, ["different"]);
     assert!(outbox(&conn, &ch).unwrap().is_empty());
 }
@@ -112,7 +115,11 @@ fn same_name_requires_confirmation_and_merges_links_and_unassigned_tags() {
     let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
     let existing = repo.create("Comic").unwrap();
     let ch = start(&conn);
-    let op = remote(&ch, 0, vec![name(OTHER, "comic"), link(OTHER, true), name(TAG, "Unused")]);
+    let op = remote(
+        &ch,
+        0,
+        vec![name(OTHER, "comic"), link(OTHER, true), name(TAG, "Unused")],
+    );
     let report = receive(&conn, &ch, &[op]);
     assert_eq!(report.conflicts.len(), 1);
     assert!(repo.list().unwrap().contains(&existing));
@@ -138,7 +145,8 @@ fn rejected_history_cannot_be_partially_committed_or_rebound_to_another_user() {
         assert!(reconcile(&tx, &ch, &[one, collision], &[]).is_err());
     }
     assert!(ordered(&conn, "a").unwrap().is_empty());
-    conn.execute("UPDATE accounts SET username='other'", []).unwrap();
+    conn.execute("UPDATE accounts SET username='other'", [])
+        .unwrap();
     assert!(outbox(&conn, &ch).is_err());
 }
 
@@ -152,12 +160,17 @@ fn pausing_stops_io_and_only_explicitly_reviewed_changes_are_queued_on_resume() 
     let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
     let tag = repo.create("Comic").unwrap();
     repo.create("Private").unwrap();
-    repo.change_links(FeedTagChange::Add, &[tag.id], &["local".into()]).unwrap();
+    repo.change_links(FeedTagChange::Add, &[tag.id], &["local".into()])
+        .unwrap();
     assert!(active_accounts(&conn).unwrap().is_empty());
     assert!(outbox(&conn, &ch).is_err());
     let items = paused_changes(&conn, "a").unwrap();
     let reviewed: Vec<_> = items.iter().map(|item| item.id.clone()).collect();
-    let selected: Vec<_> = items.iter().filter(|item| item.name == "Comic").map(|item| item.id.clone()).collect();
+    let selected: Vec<_> = items
+        .iter()
+        .filter(|item| item.name == "Comic")
+        .map(|item| item.id.clone())
+        .collect();
     assert_eq!(reviewed.len(), 3);
     let tx = conn.unchecked_transaction().unwrap();
     assert!(resume(&tx, "a", &[], &[]).is_err());
@@ -182,14 +195,18 @@ fn the_local_mutation_and_outbox_roll_back_together() {
         FeedTagChange::Add,
         std::slice::from_ref(&tag.id),
         &["local".into()],
-    ).unwrap();
+    )
+    .unwrap();
     conn.execute_batch(
         "CREATE TRIGGER reject_outbox BEFORE INSERT ON feed_tag_sync_events
          BEGIN SELECT RAISE(ABORT, 'outbox failure'); END;",
-    ).unwrap();
+    )
+    .unwrap();
     assert!(repo.rename(&tag.id, "Other").is_err());
     assert!(repo.delete(&tag.id).is_err());
-    assert!(repo.change_links(FeedTagChange::Remove, &[tag.id], &["local".into()]).is_err());
+    assert!(repo
+        .change_links(FeedTagChange::Remove, &[tag.id], &["local".into()])
+        .is_err());
     let state = repo.list().unwrap();
     assert_eq!(state[0].name, "Comic");
     assert_eq!(state[0].feed_ids, ["local"]);

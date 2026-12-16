@@ -52,7 +52,10 @@ impl Operation {
             || !(1..i64::MAX).contains(&self.sequence)
             || !(0..i64::MAX).contains(&self.clock)
             || self.changes.is_empty()
-            || !self.changes.iter().all(|change| change.valid(self.clock == 0))
+            || !self
+                .changes
+                .iter()
+                .all(|change| change.valid(self.clock == 0))
         {
             return Err(DomainError::Validation("Invalid feed tag operation".into()));
         }

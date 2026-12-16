@@ -58,7 +58,11 @@ pub(crate) fn confirm_merge(
 ) -> DomainResult<Report> {
     let ch = channel(tx, account)?.ok_or_else(invalid)?;
     ch.check(tx)?;
-    let selected = Conflict { name, first, second };
+    let selected = Conflict {
+        name,
+        first,
+        second,
+    };
     if ch.folder.is_none() || !conflicts(&projection(tx, account)?).contains(&selected) {
         return Err(invalid());
     }
@@ -108,17 +112,22 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
     let mut retained: Vec<(String, String)> = Vec::new();
     for (old, keep) in &view.aliases {
         if !pending.contains(keep) {
-            let mut stmt = tx.prepare(
-                "SELECT feed_id FROM feed_tag_links WHERE account_id=?1 AND tag_id=?2",
-            )?;
+            let mut stmt =
+                tx.prepare("SELECT feed_id FROM feed_tag_links WHERE account_id=?1 AND tag_id=?2")?;
             for row in stmt.query_map(params![account, old], |row| row.get(0))? {
                 retained.push((keep.clone(), row?));
             }
-            tx.execute("DELETE FROM feed_tags WHERE account_id=?1 AND id=?2", params![account, old])?;
+            tx.execute(
+                "DELETE FROM feed_tags WHERE account_id=?1 AND id=?2",
+                params![account, old],
+            )?;
         }
     }
     for id in &view.removed {
-        tx.execute("DELETE FROM feed_tags WHERE account_id=?1 AND id=?2", params![account, id])?;
+        tx.execute(
+            "DELETE FROM feed_tags WHERE account_id=?1 AND id=?2",
+            params![account, id],
+        )?;
     }
     for (id, name) in &view.names {
         if !pending.contains(id) {

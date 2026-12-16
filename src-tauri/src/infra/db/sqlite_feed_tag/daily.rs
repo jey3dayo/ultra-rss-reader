@@ -34,7 +34,12 @@ fn account_group(conn: &Connection, account: &str) -> DomainResult<Option<String
             "SELECT server_url, username FROM accounts
              WHERE id=?1 AND kind='FreshRss' AND server_url IS NOT NULL AND username IS NOT NULL",
             [account],
-            |row| Ok(group_digest(&row.get::<_, String>(0)?, &row.get::<_, String>(1)?)),
+            |row| {
+                Ok(group_digest(
+                    &row.get::<_, String>(0)?,
+                    &row.get::<_, String>(1)?,
+                ))
+            },
         )
         .optional()?
         .flatten())
@@ -76,7 +81,10 @@ pub(crate) fn active_accounts(conn: &Connection) -> DomainResult<Vec<String>> {
 }
 
 pub(crate) fn pause(tx: &Transaction<'_>, account: &str) -> DomainResult<()> {
-    tx.execute("UPDATE feed_tag_sync SET enabled=0 WHERE account_id=?1", [account])?;
+    tx.execute(
+        "UPDATE feed_tag_sync SET enabled=0 WHERE account_id=?1",
+        [account],
+    )?;
     Ok(())
 }
 
@@ -94,7 +102,14 @@ fn store(tx: &Transaction<'_>, channel: &Channel, op: &Operation, state: &str) -
     let inserted = tx.execute(
         "INSERT INTO feed_tag_sync_events (account_id,device_id,sequence,clock,payload,state)
          VALUES (?1,?2,?3,?4,?5,?6) ON CONFLICT (account_id,device_id,sequence) DO NOTHING",
-        params![channel.account, op.device, op.sequence, op.clock, json, state],
+        params![
+            channel.account,
+            op.device,
+            op.sequence,
+            op.clock,
+            json,
+            state
+        ],
     )?;
     if inserted == 0 {
         let previous: String = tx.query_row(
@@ -136,20 +151,23 @@ fn enqueue(
             group: channel.group.clone(),
             device: channel.device.clone(),
             sequence: sequence.checked_add(index as i64 + 1).ok_or_else(invalid)?,
-            clock: if initial { 0 } else { clock.checked_add(1).ok_or_else(invalid)? },
+            clock: if initial {
+                0
+            } else {
+                clock.checked_add(1).ok_or_else(invalid)?
+            },
             changes: batch.to_vec(),
         };
-        store(
-            tx,
-            channel,
-            &op,
-            if paused { "paused" } else { "outbox" },
-        )?;
+        store(tx, channel, &op, if paused { "paused" } else { "outbox" })?;
     }
     Ok(())
 }
 
-pub(crate) fn record(tx: &Transaction<'_>, account: &str, changes: Vec<Change>) -> DomainResult<()> {
+pub(crate) fn record(
+    tx: &Transaction<'_>,
+    account: &str,
+    changes: Vec<Change>,
+) -> DomainResult<()> {
     if let Some(ch) = channel(tx, account)? {
         if account_group(tx, account)?.as_ref() == Some(&ch.group) {
             enqueue(tx, &ch, changes, false)?;
@@ -158,10 +176,12 @@ pub(crate) fn record(tx: &Transaction<'_>, account: &str, changes: Vec<Change>) 
     Ok(())
 }
 
-pub(crate) fn feed_keys(conn: &Connection, account: &str) -> DomainResult<BTreeMap<String, String>> {
-    let mut stmt = conn.prepare(
-        "SELECT id,remote_id FROM feeds WHERE account_id=?1 AND remote_id IS NOT NULL",
-    )?;
+pub(crate) fn feed_keys(
+    conn: &Connection,
+    account: &str,
+) -> DomainResult<BTreeMap<String, String>> {
+    let mut stmt = conn
+        .prepare("SELECT id,remote_id FROM feeds WHERE account_id=?1 AND remote_id IS NOT NULL")?;
     let rows = stmt.query_map([account], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
@@ -175,8 +195,20 @@ pub(crate) fn feed_keys(conn: &Connection, account: &str) -> DomainResult<BTreeM
     Ok(keys)
 }
 
-pub(crate) fn record_name(tx: &Transaction<'_>, account: &str, id: &str, name: &str) -> DomainResult<()> {
-    record(tx, account, vec![Change::Name { tag: id.to_string(), name: name.to_string() }])
+pub(crate) fn record_name(
+    tx: &Transaction<'_>,
+    account: &str,
+    id: &str,
+    name: &str,
+) -> DomainResult<()> {
+    record(
+        tx,
+        account,
+        vec![Change::Name {
+            tag: id.to_string(),
+            name: name.to_string(),
+        }],
+    )
 }
 
 pub(crate) fn record_links(
@@ -279,6 +311,8 @@ fn ordered(conn: &Connection, account: &str) -> DomainResult<Vec<Operation>> {
 
 fn projection(conn: &Connection, account: &str) -> DomainResult<Projection> {
     Ok(Projection::replay(
-        ordered(conn, account)?.into_iter().flat_map(|op| op.changes),
+        ordered(conn, account)?
+            .into_iter()
+            .flat_map(|op| op.changes),
     ))
 }

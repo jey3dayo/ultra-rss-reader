@@ -106,7 +106,10 @@ pub(crate) fn resume(
         || selected.iter().any(|id| !known.contains(id))
         || pending.iter().any(|item| {
             selected.contains(&item.id)
-                && item.requires.as_ref().is_some_and(|id| !selected.contains(id))
+                && item
+                    .requires
+                    .as_ref()
+                    .is_some_and(|id| !selected.contains(id))
         })
     {
         return Err(invalid());
@@ -122,6 +125,9 @@ pub(crate) fn resume(
         "UPDATE feed_tag_sync_events SET state='private' WHERE account_id=?1 AND state='paused'",
         [account],
     )?;
-    tx.execute("UPDATE feed_tag_sync SET enabled=1 WHERE account_id=?1", [account])?;
+    tx.execute(
+        "UPDATE feed_tag_sync SET enabled=1 WHERE account_id=?1",
+        [account],
+    )?;
     Ok(())
 }

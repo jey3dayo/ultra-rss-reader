@@ -85,8 +85,14 @@ pub(crate) fn configure(
     match setting {
         Setting::Choose => daily::join(&tx, account, path.as_deref().ok_or_else(failed)?)?,
         Setting::Pause => daily::pause(&tx, account)?,
-        Setting::Resume { reviewed, selected } => daily::resume(&tx, account, &reviewed, &selected)?,
-        Setting::Merge { first, second, name } => {
+        Setting::Resume { reviewed, selected } => {
+            daily::resume(&tx, account, &reviewed, &selected)?
+        }
+        Setting::Merge {
+            first,
+            second,
+            name,
+        } => {
             daily::confirm_merge(&tx, account, first, second, name)?;
         }
     }
@@ -94,7 +100,10 @@ pub(crate) fn configure(
     Ok(())
 }
 
-pub(crate) fn reconcile_subscriptions(db: &Mutex<DbManager>, account: &str) -> Result<(), AppError> {
+pub(crate) fn reconcile_subscriptions(
+    db: &Mutex<DbManager>,
+    account: &str,
+) -> Result<(), AppError> {
     let guard = lock_db(db)?;
     let Some(ch) = daily::channel(guard.reader(), account)? else {
         return Ok(());
