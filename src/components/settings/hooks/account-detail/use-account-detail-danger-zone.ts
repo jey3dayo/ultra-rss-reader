@@ -22,6 +22,7 @@ import {
   invalidateQueryKeysLogOnly,
   queryKeys,
 } from "@/lib/query/query-invalidation";
+import { getSettingsDirtyStateSnapshot } from "@/lib/settings/settings-dirty-state-registry";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
@@ -247,10 +248,31 @@ export function useAccountDetailDangerZone({
       Result.pipe(
         importResult,
         Result.inspectError(showImportError),
-        Result.inspect(() => {
+        Result.inspect(({ feeds, duplicate_count }) => {
           setDataSectionErrorMessage(null);
           invalidateOpmlImportQueries(queryClient);
-          useUiStore.getState().showToast(t("account.import_opml_success"));
+          const ui = useUiStore.getState();
+          if (account.kind !== "Local") {
+            ui.showToast(t("account.import_opml_success"));
+            return;
+          }
+
+          ui.showToast(t("account.import_opml_summary", { added: feeds.length, duplicates: duplicate_count }));
+          const { dirty, pending } = getSettingsDirtyStateSnapshot();
+          if (
+            !ui.settingsOpen ||
+            ui.settingsCategory !== "accounts" ||
+            ui.settingsAccountId !== importAccountId ||
+            dirty ||
+            pending
+          ) {
+            return;
+          }
+
+          ui.closeSettings();
+          if (!useUiStore.getState().settingsOpen) {
+            ui.openSubscriptionsIndex(undefined, { accountId: importAccountId, summaryFilter: "all" });
+          }
         }),
       );
     } catch (error) {

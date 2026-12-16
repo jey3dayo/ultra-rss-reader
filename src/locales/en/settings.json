@@ -288,6 +288,7 @@
     "newest_first": "Newest first",
     "oldest_first": "Oldest first",
     "import_opml": "Import OPML",
+    "import_opml_summary": "OPML imported: {{added, count}} added, {{duplicates, count}} duplicates skipped.",
     "importing_opml": "Importing OPML…",
     "import_opml_success": "OPML imported",
     "export_opml": "Export OPML",

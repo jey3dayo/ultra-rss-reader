@@ -168,7 +168,7 @@ describe("useAccountDetailDangerZone", () => {
   });
 
   it("exposes import pending state and guards repeated OPML imports while in flight", async () => {
-    const importResult = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+    const importResult = createDeferred<ReturnType<typeof Result.succeed<{ feeds: []; duplicate_count: number }>>>();
     importOpmlMock.mockReturnValue(importResult.promise);
     const queryClient = createTestQueryClient();
     const account = { ...sampleAccounts[0], id: "acc-1" };
@@ -196,7 +196,7 @@ describe("useAccountDetailDangerZone", () => {
     });
     expect(importOpmlMock).toHaveBeenCalledWith("acc-1", "<opml />");
 
-    importResult.resolve(Result.succeed(null));
+    importResult.resolve(Result.succeed({ feeds: [], duplicate_count: 1 }));
     await firstImport;
     await secondImport;
 

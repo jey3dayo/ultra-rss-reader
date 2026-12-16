@@ -36,4 +36,9 @@ export const FeedDtoSchema = s.strictObject({
 
 export const FeedDtoListSchema = v.array(FeedDtoSchema);
 
+export const OpmlImportResultSchema = s.strictObject({
+  feeds: FeedDtoListSchema,
+  duplicate_count: NonnegativeIntegerSchema,
+});
+
 export type FeedDto = v.InferOutput<typeof FeedDtoSchema>;
