@@ -86,7 +86,6 @@ async function stagePages(
   const cached = Array.isArray(original) ? createInfiniteArticleQueryData<ArticleDto>(original) : original;
   const matches = (row: ArticleDto) => target !== undefined && row.id === target.id && row.feed_id === target.feed_id;
   const loaded = cached?.pages ?? [];
-  const tail = loaded.at(-1)?.at(-1)?.id;
   const record = client.getQueryCache().find({ queryKey, exact: true });
   let rebuild = Boolean(record?.state.isInvalidated);
   const known = target ? loaded.findIndex((page) => page.some(matches)) : 0;
@@ -122,17 +121,11 @@ async function stagePages(
       index = probe;
       continue;
     }
-    const end = page.length < pageSize;
-    const ready =
-      !rebuild ||
-      end ||
-      (pages.length >= loaded.length && (!tail || pages.some((rows) => rows.some((row) => row.id === tail))));
-    if (ready && (!target || pages.some((rows) => rows.some(matches))))
-      return { queryKey, data: { pages, pageParams } };
-    if (end) return null;
+    if (!target || pages.some((rows) => rows.some(matches))) return { queryKey, data: { pages, pageParams } };
+    if (page.length < pageSize) return null;
     index++;
   }
-  return "resume_list_limit";
+  return rebuild ? "resume_refresh_limit" : "resume_list_limit";
 }
 
 async function prepareReadingList(
@@ -248,22 +241,23 @@ function waitForIdle(client: QueryClient, busy: () => boolean, signal: AbortSign
   });
 }
 
+function isAccountSyncing(accountId: string) {
+  const { active, activeAccountIds } = useUiStore.getState().syncProgress;
+  return active && (activeAccountIds.size === 0 || activeAccountIds.has(accountId));
+}
+
 async function checkStablePosition(position: ReadingPosition, signal: AbortSignal, client: QueryClient) {
   const keys = resumeKeys(position);
-  const busy = () => {
-    const sync = useUiStore.getState().syncProgress;
-    return (
-      (sync.active && (sync.activeAccountIds.size === 0 || sync.activeAccountIds.has(position.accountId))) ||
-      keys.some((key) => client.getQueryState(key)?.fetchStatus === "fetching")
-    );
-  };
-  const budget = { remaining: maxPageReads };
+  const busy = () =>
+    isAccountSyncing(position.accountId) || keys.some((key) => client.getQueryState(key)?.fetchStatus === "fetching");
   for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
     if (busy()) await waitForIdle(client, busy, signal);
     if (signal.aborted) return null;
     const snapshot = keys.map((key) => client.getQueryState(key));
     const lastSync = useUiStore.getState().syncProgress.lastSettledSessionId;
-    const checked = await checkPosition(position, signal, client, budget).catch(() => "resume_failed" as const);
+    const checked = await checkPosition(position, signal, client, { remaining: maxPageReads }).catch(
+      () => "resume_failed" as const,
+    );
     if (signal.aborted) return null;
     const changed = keys.some((key, index) => {
       const latest = client.getQueryState(key);
@@ -330,7 +324,10 @@ export function useResumeReading() {
     const timeout = window.setTimeout(() => {
       cancel();
       if (generation === readingPositionGeneration())
-        before.showToast({ message: t("resume_failed"), severity: "warning" });
+        before.showToast({
+          message: t(isAccountSyncing(position.accountId) ? "resume_sync_pending" : "resume_failed"),
+          severity: "warning",
+        });
     }, resumeTimeoutMs);
     const cancelled = new Promise<null>((resolve) => {
       signal.addEventListener(

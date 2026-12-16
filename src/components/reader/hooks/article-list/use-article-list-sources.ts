@@ -411,8 +411,7 @@ export function useArticleListSources({
       retainedArticleIds,
       contextKey: sourcePlan.sourceKey,
     });
-    if (!resume || !merged) return merged;
-    if (!resumedArticle) return merged.filter((row) => row.id !== resume.articleId);
+    if (!resume || !merged || !resumedArticle) return merged;
     const index = merged.findIndex((row) => row.id === resume.articleId);
     if (index >= 0) return merged.map((row) => (row.id === resume.articleId ? resumedArticle : row));
     if (
