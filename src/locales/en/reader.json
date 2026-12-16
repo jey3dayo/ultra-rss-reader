@@ -95,7 +95,7 @@
   "confirm_unstar_all_other": "Unstar {{count, count}} articles?",
   "clear_recent_history": "Clear history",
   "confirm_clear_recent_history": "Clear recently viewed history? This cannot be undone.",
-  "confirm_restart_app": "Restart the app now?",
+  "confirm_restart_app": "Close and reopen Ultra RSS Reader. Restarting does not delete saved data, but unsaved changes may be lost. A downloaded update may be applied.",
   "clear_recent_history_failed": "Failed to clear recently viewed history: {{message}}",
   "mark_all_read_short": "Read",
   "filter_starred": "STARRED",
