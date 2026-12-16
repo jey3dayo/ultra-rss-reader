@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { type QueryClient, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import type { FeedTagSyncSetting } from "@/api/schemas/feed-tag-sync";
+import type { FeedTagSyncSetting } from "@/api/schemas";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
@@ -72,11 +72,7 @@ export function useAutomaticFeedTagSync(ready: boolean) {
     const request = () => {
       void syncFeedTags(client);
     };
-    const onVisible = () => {
-      if (!document.hidden) request();
-    };
     request();
-    document.addEventListener("visibilitychange", onVisible);
     const remove = client.getQueryCache().subscribe((event) => {
       if (
         event.type === "updated" &&
@@ -92,7 +88,6 @@ export function useAutomaticFeedTagSync(ready: boolean) {
     });
     return () => {
       remove();
-      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [client, ready]);
 }

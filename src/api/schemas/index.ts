@@ -172,6 +172,14 @@ export {
   type FeedTagImportPreview,
   FeedTagImportPreviewSchema,
 } from "./feed-tag";
+export {
+  configureFeedTagSyncArgs,
+  FeedTagSyncOutcomesSchema,
+  type FeedTagSyncSetting,
+  type FeedTagSyncStatus,
+  FeedTagSyncStatusSchema,
+  getFeedTagSyncArgs,
+} from "./feed-tag-sync";
 export { type FolderDto, FolderDtoListSchema, FolderDtoSchema } from "./folder";
 export {
   type LocalAccountSyncExportReportDto,

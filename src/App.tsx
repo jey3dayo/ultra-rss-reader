@@ -81,8 +81,11 @@ function AppInner() {
       });
   }, [activeDevIntent, devIntentReady, preferencesLoaded, selectedAccountId]);
 
-  useSyncOnWake();
-  useAutomaticFeedTagSync(devIntentReady && preferencesLoaded && activeDevIntent === null);
+  const feedTagSyncReady = devIntentReady && preferencesLoaded && activeDevIntent === null;
+  useSyncOnWake(() => {
+    if (feedTagSyncReady) void syncFeedTags(queryClient);
+  });
+  useAutomaticFeedTagSync(feedTagSyncReady);
 
   // Keep background sync invalidation scoped to data that can change during sync.
   useEffect(() => {

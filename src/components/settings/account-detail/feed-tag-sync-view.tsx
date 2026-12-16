@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas/feed-tag-sync";
+import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";

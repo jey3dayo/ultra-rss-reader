@@ -1,11 +1,11 @@
-import { BooleanResponseSchema } from "@/api/schemas";
 import {
+  BooleanResponseSchema,
   configureFeedTagSyncArgs,
   FeedTagSyncOutcomesSchema,
   type FeedTagSyncSetting,
   FeedTagSyncStatusSchema,
   getFeedTagSyncArgs,
-} from "@/api/schemas/feed-tag-sync";
+} from "@/api/schemas";
 import { safeInvoke } from "./runtime";
 
 export const getFeedTagSync = (accountId: string) =>
