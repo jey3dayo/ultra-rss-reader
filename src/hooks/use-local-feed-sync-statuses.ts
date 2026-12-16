@@ -28,18 +28,27 @@ export function localFeedSyncStatusesQueryOptions(accountId: string | null, isLo
 }
 
 type PendingFeedRetry = { accountId: string; feedId: string };
-type FeedRetryVariables = PendingFeedRetry & { attempt: number; isFreshRssAccount: boolean };
+type FeedRetryAttempt = PendingFeedRetry & {
+  attempt: number;
+  startedAtMs: number;
+  previousDiagnosticId: string | null;
+};
 
-export type FeedRetryOutcomeKind = "succeeded" | "busy" | "incomplete" | "credential" | "failed" | "refresh-failed";
+type FeedRetryVariables = FeedRetryAttempt & { isFreshRssAccount: boolean };
+
+type FeedRetryResultKind = "succeeded" | "busy" | "incomplete" | "credential" | "failed" | "refresh-failed";
+export type FeedRetryOutcomeKind = FeedRetryResultKind | "incomplete-current";
+export type FeedRetryOutcomeFor = (
+  feedId: string,
+  displayedFailure?: LocalFeedSyncStatusDto | null,
+) => FeedRetryOutcomeKind | null;
 
 // settledAttemptAt is undefined until the post-retry status refresh settles, then pins the outcome to the status it explains.
-type FeedRetryOutcome = {
-  accountId: string;
-  feedId: string;
-  attempt: number;
-  kind: FeedRetryOutcomeKind;
+type FeedRetryOutcome = FeedRetryAttempt & {
+  kind: FeedRetryResultKind;
   completedAtMs: number;
   settledAttemptAt?: string | null;
+  currentFailureDiagnosticId?: string;
 };
 
 function getPendingFeedRetryKey({ accountId, feedId }: PendingFeedRetry): string {
@@ -74,7 +83,7 @@ function notifyPendingFeedRetryChange(): void {
   }
 }
 
-function resolveRetryOutcomeKind(result: SyncResultDto, isFreshRssAccount: boolean): FeedRetryOutcomeKind {
+function resolveRetryOutcomeKind(result: SyncResultDto, isFreshRssAccount: boolean): FeedRetryResultKind {
   const feedback = summarizeSyncResult(result);
   if (feedback.kind === "already-in-progress") return "busy";
   if (feedback.kind === "success") return "succeeded";
@@ -84,22 +93,49 @@ function resolveRetryOutcomeKind(result: SyncResultDto, isFreshRssAccount: boole
   return "incomplete";
 }
 
-function recordFeedRetryOutcome(variables: FeedRetryVariables, kind: FeedRetryOutcomeKind): void {
+function recordFeedRetryOutcome(variables: FeedRetryVariables, kind: FeedRetryResultKind): void {
   feedRetryOutcomes.set(getPendingFeedRetryKey(variables), {
     accountId: variables.accountId,
     feedId: variables.feedId,
     attempt: variables.attempt,
+    startedAtMs: variables.startedAtMs,
+    previousDiagnosticId: variables.previousDiagnosticId,
     kind,
     completedAtMs: getCurrentTimeMs(),
   });
   notifyPendingFeedRetryChange();
 }
 
+function getRefreshedFailureDiagnosticId(
+  outcome: FeedRetryOutcome,
+  status: LocalFeedSyncStatusDto | null | undefined,
+): string | undefined {
+  if (!status?.error_kind || !status.diagnostic_id || status.diagnostic_id === outcome.previousDiagnosticId) {
+    return undefined;
+  }
+  const attemptedAt = getDateInputTimeMs(status.last_attempt_at);
+  return attemptedAt !== null && attemptedAt >= outcome.startedAtMs && attemptedAt <= outcome.completedAtMs
+    ? status.diagnostic_id
+    : undefined;
+}
+
+function describeRefreshedOutcome(
+  outcome: FeedRetryOutcome,
+  status: LocalFeedSyncStatusDto | null | undefined,
+): FeedRetryOutcome {
+  return {
+    ...outcome,
+    settledAttemptAt: status === undefined ? undefined : (status?.last_attempt_at ?? null),
+    currentFailureDiagnosticId:
+      outcome.kind === "incomplete" ? getRefreshedFailureDiagnosticId(outcome, status) : undefined,
+  };
+}
+
 function settleFeedRetryOutcome(
   variables: FeedRetryVariables,
   refreshed: boolean,
-  settledAttemptAt: string | null | undefined,
-): FeedRetryOutcomeKind | null {
+  status: LocalFeedSyncStatusDto | null | undefined,
+): FeedRetryResultKind | null {
   const key = getPendingFeedRetryKey(variables);
   const outcome = feedRetryOutcomes.get(key);
   if (outcome?.attempt !== variables.attempt) return null;
@@ -108,24 +144,26 @@ function settleFeedRetryOutcome(
     return outcome.kind;
   }
   const stale = !refreshed && (outcome.kind === "succeeded" || outcome.kind === "incomplete");
-  feedRetryOutcomes.set(key, {
-    ...outcome,
-    kind: stale ? "refresh-failed" : outcome.kind,
-    settledAttemptAt,
-  });
+  feedRetryOutcomes.set(
+    key,
+    describeRefreshedOutcome(stale ? { ...outcome, kind: "refresh-failed" } : outcome, status),
+  );
   return outcome.kind;
 }
 
 // An outcome settled while its status query was inactive has no anchor; the first post-retry status read supplies it.
 function anchorDeferredRetryOutcomes(accountId: string, statuses: LocalFeedSyncStatusDto[]): void {
-  const lastAttemptByFeedId = new Map(statuses.map((status) => [status.feed_id, status.last_attempt_at]));
+  const statusByFeedId = new Map(statuses.map((status) => [status.feed_id, status]));
+  let addedCurrentDiagnostic = false;
   for (const [key, outcome] of feedRetryOutcomes) {
     if (outcome.accountId !== accountId || outcome.settledAttemptAt !== undefined || pendingFeedRetryKeys.has(key)) {
       continue;
     }
-    const lastAttemptAt = lastAttemptByFeedId.get(outcome.feedId) ?? null;
-    feedRetryOutcomes.set(key, { ...outcome, settledAttemptAt: lastAttemptAt });
+    const anchored = describeRefreshedOutcome(outcome, statusByFeedId.get(outcome.feedId) ?? null);
+    feedRetryOutcomes.set(key, anchored);
+    addedCurrentDiagnostic ||= anchored.currentFailureDiagnosticId !== undefined;
   }
+  if (addedCurrentDiagnostic) notifyPendingFeedRetryChange();
 }
 
 function isSupersededByAccountSync(outcome: FeedRetryOutcome, lastSuccessAtMs: number | null): boolean {
@@ -164,7 +202,7 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
 
   const statusQuery = useQuery(localFeedSyncStatusesQueryOptions(normalizedAccountId, isLocalAccount));
 
-  const statusesFresh = !statusQuery.isFetching && statusQuery.data !== undefined;
+  const statusesFresh = statusQuery.isSuccess && !statusQuery.isFetching;
   useEffect(() => {
     if (!normalizedAccountId || !statusesFresh || !statusQuery.data) return;
     const statusKey = localFeedSyncStatusesQueryKey(normalizedAccountId);
@@ -203,10 +241,10 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
         // An inactive status query is only marked invalid, so its cache still predates the retry and cannot anchor the outcome.
         const statusRefetched = queryClient.getQueryState(statusKey)?.isInvalidated === false;
         const statuses = queryClient.getQueryData<LocalFeedSyncStatusDto[]>(statusKey);
-        const settledAttemptAt = statusRefetched
-          ? (statuses?.find((status) => status.feed_id === variables.feedId)?.last_attempt_at ?? null)
+        const status = statusRefetched
+          ? (statuses?.find((status) => status.feed_id === variables.feedId) ?? null)
           : undefined;
-        const resolvedKind = settleFeedRetryOutcome(variables, refreshed, settledAttemptAt);
+        const resolvedKind = settleFeedRetryOutcome(variables, refreshed, status);
         // The refreshed statuses can drop the error card that would hold a refresh failure, so it needs its own surface.
         if (
           !refreshed &&
@@ -232,13 +270,23 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
       const retryKey = getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId });
       if (pendingFeedRetryKeys.has(retryKey)) return;
       lastFeedRetryAttempt += 1;
-      const variables = { accountId: normalizedAccountId, feedId, attempt: lastFeedRetryAttempt, isFreshRssAccount };
+      const previousStatus = queryClient
+        .getQueryData<LocalFeedSyncStatusDto[]>(localFeedSyncStatusesQueryKey(normalizedAccountId))
+        ?.find((status) => status.feed_id === feedId);
+      const variables = {
+        accountId: normalizedAccountId,
+        feedId,
+        attempt: lastFeedRetryAttempt,
+        isFreshRssAccount,
+        startedAtMs: getCurrentTimeMs(),
+        previousDiagnosticId: previousStatus?.diagnostic_id ?? null,
+      };
       pendingFeedRetryKeys.add(retryKey);
       feedRetryOutcomes.delete(retryKey);
       notifyPendingFeedRetryChange();
       retryMutation.mutate(variables);
     },
-    retryOutcomeFor: (feedId: string): FeedRetryOutcomeKind | null => {
+    retryOutcomeFor: ((feedId, displayedFailure) => {
       if (!normalizedAccountId) return null;
       const outcome = feedRetryOutcomes.get(getPendingFeedRetryKey({ accountId: normalizedAccountId, feedId }));
       if (!outcome) return null;
@@ -247,8 +295,17 @@ export function useLocalFeedSyncStatuses(accountId: string | null) {
         const currentAttemptAt = statusQuery.data?.find((status) => status.feed_id === feedId)?.last_attempt_at;
         if ((currentAttemptAt ?? null) !== outcome.settledAttemptAt) return null;
       }
+      if (
+        outcome.currentFailureDiagnosticId !== undefined &&
+        displayedFailure?.feed_id === feedId &&
+        displayedFailure.error_kind !== null &&
+        displayedFailure.diagnostic_id === outcome.currentFailureDiagnosticId &&
+        displayedFailure.last_attempt_at === outcome.settledAttemptAt
+      ) {
+        return "incomplete-current";
+      }
       return outcome.kind;
-    },
+    }) satisfies FeedRetryOutcomeFor,
     isRetryingFeed: (feedId: string) =>
       Boolean(
         normalizedAccountId &&

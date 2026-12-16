@@ -24,6 +24,8 @@ export function useBrowserOverlayFocusReturn({
   const overlayFocusReturnTargetRef = useRef<HTMLElement | null>(null);
   const overlayFocusReturnTargetKeyRef = useRef<string | null>(null);
   const wasBrowserOpenRef = useRef(false);
+  const resume = useUiStore((state) => state.readingResume);
+  const previousResume = useRef(resume);
   const focusReturnFrameRef = useRef<number | null>(null);
 
   const focusSelectedArticleRow = useCallback(() => {
@@ -57,7 +59,9 @@ export function useBrowserOverlayFocusReturn({
   useEffect(() => {
     let cancelled = false;
 
-    if (wasBrowserOpenRef.current && !isBrowserOpen && typeof document !== "undefined") {
+    const resuming = resume !== null && previousResume.current !== resume;
+    previousResume.current = resume;
+    if (wasBrowserOpenRef.current && !isBrowserOpen && !resuming && typeof document !== "undefined") {
       const previousTarget = overlayFocusReturnTargetRef.current;
       const previousTargetKey = overlayFocusReturnTargetKeyRef.current;
       overlayFocusReturnTargetRef.current = null;
@@ -129,7 +133,7 @@ export function useBrowserOverlayFocusReturn({
         focusReturnFrameRef.current = null;
       }
     };
-  }, [articleId, isBrowserOpen]);
+  }, [articleId, isBrowserOpen, resume]);
 
   return {
     focusSelectedArticleRow,

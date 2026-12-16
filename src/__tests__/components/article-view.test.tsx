@@ -642,7 +642,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close Web Preview",
+        name: "Back to Reader",
       }),
     );
 
@@ -700,7 +700,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close Web Preview",
+        name: "Back to Reader",
       }),
     );
 
@@ -756,14 +756,14 @@ describe("ArticleView", () => {
 
     expect(
       within(overlayChrome).getByRole("button", {
-        name: "Close Web Preview",
+        name: "Back to Reader",
       }),
     ).toBeInTheDocument();
     expect(
       within(overlayChrome).getByRole("button", {
-        name: "Back to Reader",
+        name: "Previous page",
       }),
-    ).toBeInTheDocument();
+    ).toBeDisabled();
     expect(
       within(overlayChrome).getByRole("button", {
         name: "Web forward",
@@ -893,7 +893,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Close Web Preview",
+        name: "Back to Reader",
       }),
     );
 
@@ -955,7 +955,7 @@ describe("ArticleView", () => {
     });
 
     const closeOverlayButton = await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-      name: "Close Web Preview",
+      name: "Back to Reader",
     });
     closeOverlayButton.focus();
     expect(closeOverlayButton).toHaveFocus();
@@ -1737,7 +1737,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Back to Reader" })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(useUiStore.getState().retainedArticleIds).toEqual(new Set(["art-1"]));
@@ -1818,6 +1818,7 @@ describe("ArticleView", () => {
     render(<ArticleView />, { wrapper: createWrapper() });
 
     expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back to Reader" })).not.toBeInTheDocument();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
     expect(useUiStore.getState().contentMode).toBe("browser");
     expect(useUiStore.getState().browserUrl).toBe(previewUrl);
@@ -1916,7 +1917,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Back to Reader" })).toBeInTheDocument();
     expect(screen.queryByText("Article not found")).not.toBeInTheDocument();
     expect(useUiStore.getState().browserUrl).toBe(previewUrl);
   });
@@ -2559,10 +2560,15 @@ describe("ArticleView", () => {
     });
     expect(screen.getByText("Read on this device without signing up, or sync with FreshRSS.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add account…" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start on this device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a URL" }));
     expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("Local");
+    expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "url" });
+    fireEvent.click(screen.getByRole("button", { name: "Import subscriptions (OPML)" }));
+    expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("Local");
+    expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "opml" });
     fireEvent.click(screen.getByRole("button", { name: "Connect to FreshRSS" }));
     expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("FreshRss");
+    expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
   });
 
@@ -2853,7 +2859,6 @@ describe("ArticleView", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "First Article" }).closest('[data-slot="scroll-area-content"]'),
     ).toHaveClass("pr-3");
-    expect(screen.getByTestId("article-reader-body").querySelector(".border-t")).toHaveClass("border-border/20");
     expect(warning).toHaveClass("bg-state-warning-surface", "text-state-warning-foreground");
   });
 

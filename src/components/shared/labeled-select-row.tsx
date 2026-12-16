@@ -9,6 +9,7 @@ import { AppSelectPopup } from "./app-select-popup";
 
 export type LabeledSelectRowProps = {
   labelId?: string;
+  settingsControlId?: string;
   label: string;
   name: string;
   value: string;
@@ -24,6 +25,7 @@ export type LabeledSelectRowProps = {
 
 export function LabeledSelectRow({
   labelId,
+  settingsControlId,
   label,
   name,
   value,
@@ -53,6 +55,7 @@ export function LabeledSelectRow({
       <Select name={name} value={value} onValueChange={handleValueChange} disabled={disabled} open={open}>
         <SelectTrigger
           aria-labelledby={resolvedLabelId}
+          data-settings-control={settingsControlId}
           className={cn("w-full sm:w-auto sm:max-w-full", triggerClassName)}
         >
           <SelectOptionValue options={options} />

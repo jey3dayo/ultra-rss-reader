@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { FolderContextMenuContent } from "@/components/reader/folder-context-menu";
 import { getFeedLandingFailureMessage } from "@/components/reader/hooks/feed-landing-message";
 import { useFeedMoveMotion } from "@/components/reader/hooks/sidebar/use-feed-move-motion";
@@ -13,6 +13,7 @@ import { useSidebarVisibilityFallback } from "@/components/reader/hooks/sidebar/
 import { useMarkFeedRead, useMarkFolderRead } from "@/hooks/use-articles";
 import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { useFeedLanding } from "@/hooks/use-feed-landing";
+import { resolveVisibleFolderNeighbor } from "@/lib/sidebar/folder-order";
 import {
   FOLDER_REORDER_FOLDER_ID_ATTRIBUTE,
   FOLDER_REORDER_TARGET_ATTRIBUTE,
@@ -174,13 +175,19 @@ export function useSidebarFeedSectionController({
       starredCountByFeedId,
     });
 
-  const { liveRegionMessage, reorderFolderToVisibleIndex, resetFolderOrder, resolvedFolderOrderMode } =
-    useSidebarFolderReorderActions({
-      accountId: selectedAccountId,
-      folderOrderMode,
-      folders,
-      visibleOrderedFolderIds,
-    });
+  const {
+    liveRegionMessage,
+    reorderFolderToVisibleIndex,
+    moveFolderByDirection,
+    isReorderPending,
+    resetFolderOrder,
+    resolvedFolderOrderMode,
+  } = useSidebarFolderReorderActions({
+    accountId: selectedAccountId,
+    folderOrderMode,
+    folders,
+    visibleOrderedFolderIds,
+  });
 
   useLayoutEffect(() => {
     visibleOrderedFolderIdsRef.current = visibleOrderedFolderIds;
@@ -196,7 +203,8 @@ export function useSidebarFeedSectionController({
   }, [clearFolderDragState, draggedFolderId, isDraggedFolderVisible]);
 
   const renderFolderContextMenu = useCallback(
-    (folder: FeedTreeFolderViewModel) => {
+    (folder: FeedTreeFolderViewModel, trigger: RefObject<HTMLElement | null>) => {
+      const moveTarget = { id: folder.id, account_id: folder.accountId, name: folder.name };
       return (
         <FolderContextMenuContent
           folder={{
@@ -221,11 +229,16 @@ export function useSidebarFeedSectionController({
             created_at: null,
           }))}
           folderOrderMode={resolvedFolderOrderMode}
+          movement={{
+            upDisabled: isReorderPending || !resolveVisibleFolderNeighbor(visibleOrderedFolderIds, folder.id, "up"),
+            downDisabled: isReorderPending || !resolveVisibleFolderNeighbor(visibleOrderedFolderIds, folder.id, "down"),
+            onMove: (direction) => moveFolderByDirection(moveTarget, direction, trigger.current),
+          }}
           onResetFolderOrder={resetFolderOrder}
         />
       );
     },
-    [resetFolderOrder, resolvedFolderOrderMode],
+    [isReorderPending, moveFolderByDirection, resetFolderOrder, resolvedFolderOrderMode, visibleOrderedFolderIds],
   );
 
   const handleSelectFeed = useCallback(

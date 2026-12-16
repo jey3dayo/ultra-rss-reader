@@ -1,4 +1,4 @@
-import { type ChangeEvent, useId, useRef } from "react";
+import { type ChangeEvent, useEffect, useId, useRef } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { DeleteButton, Input, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
@@ -7,6 +7,8 @@ type AccountDangerZoneViewProps = {
   dataHeading: string;
   dangerHeading: string;
   importLabel: string;
+  focusOpmlImport?: boolean;
+  onOpmlImportFocused?: () => void;
   importingLabel?: string;
   exportLabel: string;
   exportingLabel?: string;
@@ -46,12 +48,15 @@ type AccountDangerZoneViewProps = {
   disabled?: boolean;
   disabledReason?: string;
   dataSectionErrorMessage?: string | null;
+  opmlImportSummary?: string | null;
 };
 
 export function AccountDangerZoneView({
   dataHeading,
   dangerHeading,
   importLabel,
+  focusOpmlImport,
+  onOpmlImportFocused,
   importingLabel,
   exportLabel,
   exportingLabel,
@@ -91,12 +96,21 @@ export function AccountDangerZoneView({
   disabled = false,
   disabledReason,
   dataSectionErrorMessage,
+  opmlImportSummary,
 }: AccountDangerZoneViewProps) {
   const disabledReasonId = useId();
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const importActionRef = useRef<HTMLButtonElement | null>(null);
   const showDisabledReason = disabled && disabledReason != null && disabledReason.trim().length > 0;
   const importDisabled = disabled || importing || exporting;
   const exportDisabled = disabled || importing || exporting;
+  useEffect(() => {
+    const action = importActionRef.current;
+    if (!focusOpmlImport || importDisabled || !action) return;
+    action.scrollIntoView?.({ block: "nearest" });
+    action.focus();
+    onOpmlImportFocused?.();
+  }, [focusOpmlImport, importDisabled, onOpmlImportFocused]);
   const hasLocalSyncControls =
     localSyncHeading &&
     localSyncFolderLabel &&
@@ -205,6 +219,11 @@ export function AccountDangerZoneView({
             </div>
           </div>
         ) : null}
+        {opmlImportSummary ? (
+          <p role="status" className="mb-3 text-sm text-foreground-soft">
+            {opmlImportSummary}
+          </p>
+        ) : null}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <input
             ref={importInputRef}
@@ -218,6 +237,7 @@ export function AccountDangerZoneView({
             onChange={handleImportFileChange}
           />
           <SettingsLoadingActionButton
+            ref={importActionRef}
             size="standalone"
             onClick={handleImportClick}
             loading={importing}

@@ -72,6 +72,16 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
       sortKey: resolveSubscriptionSortKey(activeSummaryFilter),
     });
   }, [activeSummaryFilter, keptFeedIds, rows, searchQuery, showKept]);
+  const noFolderLabel = options?.noFolderLabel ?? "";
+  const groupedRows = useMemo(
+    () => buildSubscriptionListGroups(visibleRows, noFolderLabel),
+    [visibleRows, noFolderLabel],
+  );
+  const expandedRows = useMemo(
+    () =>
+      groupedRows.filter((group) => resolveGroupExpansion(expandedGroups, group.key)).flatMap((group) => group.rows),
+    [groupedRows, expandedGroups],
+  );
   const hiddenKeptFeedIds = useMemo(
     () => resolveHiddenKeptFeedIds({ rows, activeSummaryFilter, keptFeedIds, searchQuery }),
     [activeSummaryFilter, keptFeedIds, rows, searchQuery],
@@ -91,16 +101,20 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     }
     return effective;
   }, [rows, storedCheckedFeedIds]);
-  const bulkSelectable = useMemo(
+  const matchingBulkSelectable = useMemo(
     () => resolveBulkSelectableFeedIds({ visibleRows, keptFeedIds }),
     [keptFeedIds, visibleRows],
+  );
+  const expandedBulkSelectable = useMemo(
+    () => resolveBulkSelectableFeedIds({ visibleRows: expandedRows, keptFeedIds }),
+    [keptFeedIds, expandedRows],
   );
   const bulkTargets = useMemo(
     () => resolveBulkUnsubscribeTargets({ rows, selectedFeedIds: checkedFeedIds, keptFeedIds }),
     [checkedFeedIds, keptFeedIds, rows],
   );
   const hiddenCheckedCount = useMemo(() => {
-    const visibleFeedIds = new Set(visibleRows.map((row) => row.feed.id));
+    const visibleFeedIds = new Set(expandedRows.map((row) => row.feed.id));
     let count = 0;
     for (const feedId of checkedFeedIds) {
       if (!visibleFeedIds.has(feedId)) {
@@ -108,10 +122,14 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
       }
     }
     return count;
-  }, [checkedFeedIds, visibleRows]);
-  const checkedSelectableCount = bulkSelectable.feedIds.filter((feedId) => checkedFeedIds.has(feedId)).length;
+  }, [checkedFeedIds, expandedRows]);
+  const checkedSelectableCount = expandedBulkSelectable.feedIds.filter((feedId) => checkedFeedIds.has(feedId)).length;
   const allVisibleCheckState: "none" | "some" | "all" =
-    checkedSelectableCount === 0 ? "none" : checkedSelectableCount === bulkSelectable.feedIds.length ? "all" : "some";
+    checkedSelectableCount === 0
+      ? "none"
+      : checkedSelectableCount === expandedBulkSelectable.feedIds.length
+        ? "all"
+        : "some";
   const listLayoutGeneration = useMemo(() => buildListLayoutGeneration(visibleRows), [visibleRows]);
   const listLayoutReady = rows.length > 0 && options?.selectionReady !== false;
   const [listScrollState, setListScrollState] = useState<SubscriptionsWorkspaceListScrollState>(() =>
@@ -276,11 +294,8 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
 
   const selectedRow = findSelectedSubscriptionRow(visibleRows, selectedFeedId);
   const displayedFeedIds = useMemo(
-    () =>
-      buildSubscriptionListGroups(visibleRows, options?.noFolderLabel ?? "").flatMap((group) =>
-        group.rows.map((row) => row.feed.id),
-      ),
-    [visibleRows, options?.noFolderLabel],
+    () => groupedRows.flatMap((group) => group.rows.map((row) => row.feed.id)),
+    [groupedRows],
   );
   const viewKey = `${activeSummaryFilter}\n${searchQuery}`;
   const previousVisibleRowsRef = useRef<VisibleRowsSnapshot | null>(null);
@@ -342,7 +357,9 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     checkedCount: checkedFeedIds.size,
     hiddenCheckedCount,
     allVisibleCheckState,
-    skippedKeptCount: bulkSelectable.skippedKeptCount,
+    visibleSelectableCount: expandedBulkSelectable.feedIds.length,
+    matchingSelectableCount: matchingBulkSelectable.feedIds.length,
+    skippedKeptCount: matchingBulkSelectable.skippedKeptCount,
     bulkTargets,
     listScrollState,
     listScrollResetKey,
@@ -351,6 +368,8 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     selectedFeedId,
     selectedRow,
     visibleRows,
+    groupedRows,
+    expandedRows,
     isGroupExpanded: (groupKey: string) => resolveGroupExpansion(expandedGroups, groupKey),
     setActiveSummaryFilter: selectSummaryFilter,
     setListScrollTop: (scrollTop: number) =>
@@ -387,7 +406,7 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
         current.has(feedId) ? removeFeedIdFromSet(current, feedId) : addFeedIdToSet(current, feedId),
       ),
     toggleAllVisibleChecked: () => {
-      const selectableFeedIds = bulkSelectable.feedIds;
+      const selectableFeedIds = expandedBulkSelectable.feedIds;
       setStoredCheckedFeedIds((current) => {
         const next = new Set(current);
         for (const feedId of selectableFeedIds) {
@@ -400,6 +419,8 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
         return next;
       });
     },
+    selectAllMatchingChecked: () =>
+      setStoredCheckedFeedIds((current) => new Set([...current, ...matchingBulkSelectable.feedIds])),
     // The run works from the snapshot taken when it started, so the live selection may have
     // changed while it ran. Only the succeeded feeds are removed from whatever is checked
     // now; selection mode ends only when nothing remains checked.

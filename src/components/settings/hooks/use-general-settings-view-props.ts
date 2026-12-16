@@ -1,4 +1,5 @@
 import { supportedLanguages } from "@/lib/i18n";
+import { getSettingControlCopy } from "@/lib/settings/settings-search-catalog";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import type { GeneralSettingsViewProps } from "../general-settings-view";
 import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
@@ -21,10 +22,9 @@ export function useGeneralSettingsViewProps({
         heading: t("general.app"),
         controls: [
           {
-            id: "language",
+            ...getSettingControlCopy("language", t),
             type: "select",
             name: "language",
-            label: t("general.language"),
             value: resolvePreferenceValue(prefs, "language"),
             options: [
               { value: "system", label: t("general.system_default") },
@@ -36,10 +36,9 @@ export function useGeneralSettingsViewProps({
             onChange: (value) => setPref("language", value),
           },
           {
-            id: "unread-badge",
+            ...getSettingControlCopy("unread-badge", t),
             type: "select",
             name: "unread_badge",
-            label: t("general.unread_count_badge"),
             value: resolvePreferenceValue(prefs, "unread_badge"),
             options: [
               { value: "dont_display", label: t("general.dont_display") },
@@ -55,38 +54,33 @@ export function useGeneralSettingsViewProps({
         heading: t("general.navigation"),
         controls: [
           {
-            id: "show-sidebar-unread",
+            ...getSettingControlCopy("show-sidebar-unread", t),
             type: "switch",
-            label: t("general.show_unread"),
             checked: resolvePreferenceValue(prefs, "show_sidebar_unread") === "true",
             onChange: (checked) => setPref("show_sidebar_unread", String(checked)),
           },
           {
-            id: "show-sidebar-starred",
+            ...getSettingControlCopy("show-sidebar-starred", t),
             type: "switch",
-            label: t("general.show_starred"),
             checked: resolvePreferenceValue(prefs, "show_sidebar_starred") === "true",
             onChange: (checked) => setPref("show_sidebar_starred", String(checked)),
           },
           {
-            id: "show-sidebar-recent-articles",
+            ...getSettingControlCopy("show-sidebar-recent-articles", t),
             type: "switch",
-            label: t("general.show_recent_articles"),
             checked: resolvePreferenceValue(prefs, "show_sidebar_recent_articles") === "true",
             onChange: (checked) => setPref("show_sidebar_recent_articles", String(checked)),
           },
           {
-            id: "show-sidebar-tags",
+            ...getSettingControlCopy("show-sidebar-tags", t),
             type: "switch",
-            label: t("general.show_tags"),
             checked: resolvePreferenceValue(prefs, "show_sidebar_tags") === "true",
             onChange: (checked) => setPref("show_sidebar_tags", String(checked)),
           },
           {
-            id: "startup-folder-expansion",
+            ...getSettingControlCopy("startup-folder-expansion", t),
             type: "select",
             name: "startup_folder_expansion",
-            label: t("general.startup_folder_expansion"),
             value: resolvePreferenceValue(prefs, "startup_folder_expansion"),
             options: [
               { value: "all_collapsed", label: t("general.all_collapsed") },

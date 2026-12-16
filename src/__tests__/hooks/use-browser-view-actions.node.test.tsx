@@ -1,10 +1,10 @@
 import { Result } from "@praha/byethrow";
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BrowserWebviewState } from "@/api/tauri-commands";
+import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
 import i18n from "@/lib/i18n";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
@@ -68,9 +68,11 @@ describe("useBrowserViewActions", () => {
     reloadBrowserWebviewMock.mockReset();
     usePreferencesStore.setState({ prefs: {}, loaded: true });
     useUiStore.setState(useUiStore.getInitialState());
+    useUiStore.getState().openBrowser("https://example.com/article");
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
     useUiStore.setState(useUiStore.getInitialState());
   });
@@ -116,7 +118,10 @@ describe("useBrowserViewActions", () => {
 
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create", {
+      url: "https://example.com/article",
+      id: useUiStore.getState().browserRequestId,
+    });
     expect(result.current.browserState).toEqual(
       createBrowserState({
         can_go_back: false,
@@ -129,6 +134,7 @@ describe("useBrowserViewActions", () => {
   });
 
   it("recreates the embedded webview from the fallback browser URL when reload reports that it is missing", async () => {
+    useUiStore.getState().openBrowser("https://example.com/fallback");
     reloadBrowserWebviewMock.mockResolvedValue(
       Result.fail({
         type: "UserVisible",
@@ -169,7 +175,10 @@ describe("useBrowserViewActions", () => {
     expect(result.current.fallbackInFlightRef.current).toBe(false);
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/fallback", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/fallback", "create", {
+      url: "https://example.com/fallback",
+      id: useUiStore.getState().browserRequestId,
+    });
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/fallback"));
     expect(showToast).not.toHaveBeenCalled();
   });
@@ -431,6 +440,151 @@ describe("useBrowserViewActions", () => {
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { handler: "handleGoBack", command: goBackBrowserWebviewMock, transition: "different URL", missing: false },
+    { handler: "handleGoForward", command: goForwardBrowserWebviewMock, transition: "A→B→A", missing: false },
+    { handler: "handleReload", command: reloadBrowserWebviewMock, transition: "close and reopen", missing: false },
+    {
+      handler: "handleReload",
+      command: reloadBrowserWebviewMock,
+      transition: "same URL in another article",
+      missing: true,
+    },
+  ] as const)("ignores a late $handler result after $transition", async ({ handler, command, transition, missing }) => {
+    const original = "https://example.com/article";
+    const other = "https://example.com/other";
+    const currentState = createBrowserState({ can_go_forward: true });
+    const pending = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+    command.mockReturnValueOnce(pending.promise);
+    focusBrowserWebviewMock.mockResolvedValue(Result.succeed(null));
+    usePreferencesStore.setState({ prefs: { web_preview_keep_focus: "true" }, loaded: true });
+    useUiStore.getState().selectArticle("article-a");
+    useUiStore.getState().openBrowser(original);
+
+    const resetBrowserWebviewSyncState = vi.fn();
+    const clearSurfaceIssue = vi.fn();
+    const showToast = vi.fn();
+    const syncBrowserWebview = vi.fn(async () => {});
+    const { result } = renderHook(() => {
+      const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(currentState);
+      const browserStateRef = useRef(browserState);
+      const fallbackInFlightRef = useRef(false);
+      const actions = useBrowserViewActions({
+        browserUrl: original,
+        browserStateRef,
+        setBrowserState,
+        resetBrowserWebviewSyncState,
+        clearSurfaceIssue,
+        showToast,
+        syncBrowserWebview,
+        initialBrowserState: createInitialBrowserState,
+        fallbackInFlightRef,
+      });
+      return { ...actions, browserState };
+    });
+
+    await act(async () => {
+      const navigation = result.current[handler]();
+      expect(command).toHaveBeenCalledOnce();
+      const store = useUiStore.getState();
+      switch (transition) {
+        case "different URL":
+          store.openBrowser(other);
+          break;
+        case "A→B→A":
+          store.openBrowser(other);
+          store.openBrowser(original);
+          break;
+        case "close and reopen":
+          store.closeBrowser();
+          store.openBrowser(original);
+          break;
+        case "same URL in another article":
+          store.selectArticle("article-b");
+          store.openBrowser(original);
+      }
+      pending.resolve(
+        missing
+          ? Result.fail({
+              type: "UserVisible",
+              kind: "browser_webview_not_open",
+              message: "Embedded browser webview is not open",
+            })
+          : Result.succeed(createBrowserState({ url: "https://example.com/old-result", load_generation: 7 })),
+      );
+      await navigation;
+    });
+
+    expect(result.current.browserState).toEqual(currentState);
+    expect(clearSurfaceIssue).not.toHaveBeenCalled();
+    expect(resetBrowserWebviewSyncState).not.toHaveBeenCalled();
+    expect(syncBrowserWebview).not.toHaveBeenCalled();
+    expect(focusBrowserWebviewMock).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { handler: "handleGoBack", command: goBackBrowserWebviewMock, outcome: "success" },
+    { handler: "handleGoForward", command: goForwardBrowserWebviewMock, outcome: "failure" },
+    { handler: "handleReload", command: reloadBrowserWebviewMock, outcome: "missing" },
+  ] as const)(
+    "handles $outcome from $handler when only the selected article changes",
+    async ({ handler, command, outcome }) => {
+      const original = "https://example.com/article";
+      const initialState = createBrowserState({ can_go_forward: true });
+      const navigated = createBrowserState({ url: "https://example.com/after-back" });
+      const pending = createDeferred<Result.Result<BrowserWebviewState, AppError>>();
+      command.mockReturnValueOnce(pending.promise);
+      const showToast = vi.fn();
+      const syncBrowserWebview = vi.fn(async () => {});
+      const store = useUiStore.getState();
+      store.selectArticle("article-a");
+      store.openBrowser(original);
+      const preview = { url: original, id: useUiStore.getState().browserRequestId };
+      const { result } = renderHook(() => {
+        const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(initialState);
+        const actions = useBrowserViewActions({
+          browserUrl: original,
+          browserStateRef: useRef(browserState),
+          setBrowserState,
+          resetBrowserWebviewSyncState: vi.fn(),
+          clearSurfaceIssue: vi.fn(),
+          showToast,
+          syncBrowserWebview,
+          initialBrowserState: createInitialBrowserState,
+          fallbackInFlightRef: useRef(false),
+        });
+        return { ...actions, browserState };
+      });
+      const error = { type: "UserVisible" as const, message: "Navigation failed" };
+
+      await act(async () => {
+        const navigation = result.current[handler]();
+        expect(command).toHaveBeenCalledOnce();
+        store.selectArticle("article-b");
+        pending.resolve(
+          outcome === "success"
+            ? Result.succeed(navigated)
+            : Result.fail(outcome === "missing" ? { ...error, kind: "browser_webview_not_open" } : error),
+        );
+        await navigation;
+      });
+
+      expect(useUiStore.getState()).toMatchObject({
+        browserRequestId: preview.id,
+        browserUrl: original,
+        selectedArticleId: "article-b",
+      });
+      if (outcome === "success") {
+        expect(result.current.browserState).toEqual(navigated);
+      } else if (outcome === "failure") {
+        expect(showToast).toHaveBeenCalledExactlyOnceWith({ message: error.message, severity: "error" });
+      } else {
+        expect(syncBrowserWebview).toHaveBeenCalledExactlyOnceWith(original, "create", preview);
+      }
+    },
+  );
+
   it("keeps reload and open-external availability gated by the overlay browser URL", async () => {
     const showToast = vi.fn();
     const { result } = renderHook(() => {
@@ -527,6 +681,78 @@ describe("useBrowserViewActions", () => {
     });
   });
 
+  it("ignores original-page recovery from a stale or closing overlay", async () => {
+    const original = "https://example.com/article";
+    useUiStore.getState().openBrowser(original);
+    const { result } = renderHook(() =>
+      useBrowserViewActions({
+        browserUrl: original,
+        browserStateRef: useRef<BrowserWebviewState | null>(null),
+        setBrowserState: vi.fn(),
+        resetBrowserWebviewSyncState: vi.fn(),
+        clearSurfaceIssue: vi.fn(),
+        showToast: vi.fn(),
+        syncBrowserWebview: vi.fn(async () => {}),
+        initialBrowserState: createInitialBrowserState,
+        fallbackInFlightRef: useRef(false),
+      }),
+    );
+
+    const openOriginal = result.current.handleOpenOriginal;
+    await act(async () => {
+      useUiStore.getState().setBrowserCloseInFlight(true);
+      await openOriginal();
+      useUiStore.getState().openBrowser("https://example.com/next");
+      await openOriginal();
+      useUiStore.getState().openBrowser(original);
+      await openOriginal();
+    });
+
+    expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps controls usable for the displayed preview while article selection differs", async () => {
+    const original = "https://example.com/article";
+    const currentState = createBrowserState({ can_go_forward: true });
+    goBackBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    goForwardBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    reloadBrowserWebviewMock.mockResolvedValue(Result.succeed(currentState));
+    const store = useUiStore.getState();
+    store.selectArticle("displayed");
+    store.openBrowser(original);
+    store.selectArticle("selected-but-not-opened");
+
+    const syncBrowserWebview = vi.fn(async () => {});
+    const { result } = renderHook(() =>
+      useBrowserViewActions({
+        browserUrl: original,
+        browserStateRef: useRef<BrowserWebviewState | null>(currentState),
+        setBrowserState: vi.fn(),
+        resetBrowserWebviewSyncState: vi.fn(),
+        clearSurfaceIssue: vi.fn(),
+        showToast: vi.fn(),
+        syncBrowserWebview,
+        initialBrowserState: createInitialBrowserState,
+        fallbackInFlightRef: useRef(false),
+      }),
+    );
+
+    await act(async () => {
+      await result.current.handleGoBack();
+      await result.current.handleGoForward();
+      await result.current.handleReload();
+      await result.current.handleOpenOriginal();
+      result.current.handleRetry();
+    });
+
+    expect(goBackBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(goForwardBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(reloadBrowserWebviewMock).toHaveBeenCalledTimes(1);
+    expect(openUrlInExternalBrowserMock).toHaveBeenCalledWith(original, expect.anything());
+    expect(syncBrowserWebview).toHaveBeenCalledWith(original, "create", expect.objectContaining({ url: original }));
+    expect(useUiStore.getState().browserArticleId).toBe("displayed");
+  });
+
   it("does not retry the embedded webview without a browser URL", () => {
     const resetBrowserWebviewSyncState = vi.fn();
     const clearSurfaceIssue = vi.fn();
@@ -607,7 +833,11 @@ describe("useBrowserViewActions", () => {
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/article"));
     expect(resetBrowserWebviewSyncState).toHaveBeenCalledTimes(1);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith(
+      "https://example.com/article",
+      "create",
+      expect.objectContaining({ url: "https://example.com/article" }),
+    );
     expect(consoleError).toHaveBeenCalledWith("Failed to retry embedded browser webview:", error);
     expect(showToast).toHaveBeenCalledWith({ message: "retry rejected", severity: "error" });
   });
@@ -652,7 +882,11 @@ describe("useBrowserViewActions", () => {
     });
 
     expect(result.current.browserState).toEqual(createInitialBrowserState("https://example.com/article"));
-    expect(syncBrowserWebview).toHaveBeenCalledWith("https://example.com/article", "create");
+    expect(syncBrowserWebview).toHaveBeenCalledWith(
+      "https://example.com/article",
+      "create",
+      expect.objectContaining({ url: "https://example.com/article" }),
+    );
     expect(consoleError).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });

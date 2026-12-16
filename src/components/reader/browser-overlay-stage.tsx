@@ -117,10 +117,10 @@ export function BrowserOverlayStage({ controller }: BrowserOverlayStageProps) {
           issue={controller.activeSurfaceIssue}
           showTechnicalDetail={controller.showDiagnostics}
           onRetry={controller.handleRetry}
-          onOpenExternal={controller.handleOpenExternal}
+          onOpenExternal={controller.handleOpenOriginal}
           technicalDetailLabel={t("browser_embed_technical_detail")}
           retryWebPreviewLabel={t("retry_web_preview")}
-          openInExternalBrowserLabel={t("open_in_external_browser")}
+          openInExternalBrowserLabel={t("open_original_in_external_browser")}
         />
       </div>
     </OverlayStageSurface>

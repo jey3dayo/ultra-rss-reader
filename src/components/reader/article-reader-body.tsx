@@ -17,6 +17,7 @@ import { ArticleContentView } from "./article-content-view";
 import { ArticleMetaView } from "./article-meta-view";
 import { ArticleTagChips } from "./article-tag-chips";
 import { useArticleBodyLinks } from "./hooks/article/use-article-body-links";
+import { useReadingPosition } from "./hooks/article/use-reading-position";
 import { useReaderLinkRouting } from "./hooks/use-reader-link-routing";
 
 type ArticleReaderBodyProps = {
@@ -129,29 +130,6 @@ export function ArticleReaderBody({
     [clearPendingScrollPositionCommit, commitPendingScrollPosition],
   );
 
-  const handleReaderWheel = useCallback(
-    (event: globalThis.WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || event.deltaY === 0) {
-        return;
-      }
-
-      const viewport = viewportRef.current;
-      if (!viewport) {
-        return;
-      }
-
-      const previousScrollTop = viewport.scrollTop;
-      viewport.scrollTop += normalizeWheelDeltaY(event, viewport);
-      if (viewport.scrollTop === previousScrollTop) {
-        return;
-      }
-
-      event.preventDefault();
-      scheduleScrollPositionCommit(article.id, viewport.scrollTop);
-    },
-    [article.id, scheduleScrollPositionCommit],
-  );
-
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
     const previousArticleId = currentArticleIdRef.current;
@@ -171,6 +149,35 @@ export function ArticleReaderBody({
     }
     viewport.scrollTop = useUiStore.getState().articleReaderScrollPositions.get(article.id) ?? 0;
   }, [article.id, flushPendingScrollPosition, setArticleReaderScrollPosition]);
+
+  const onManualScroll = useReadingPosition(
+    viewportRef,
+    article.id,
+    feed?.id === article.feed_id ? feed.account_id : undefined,
+  );
+  const handleReaderWheel = useCallback(
+    (event: globalThis.WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || event.deltaY === 0) {
+        return;
+      }
+
+      const viewport = viewportRef.current;
+      if (!viewport) {
+        return;
+      }
+
+      const previousScrollTop = viewport.scrollTop;
+      viewport.scrollTop += normalizeWheelDeltaY(event, viewport);
+      if (viewport.scrollTop === previousScrollTop) {
+        return;
+      }
+
+      event.preventDefault();
+      onManualScroll();
+      scheduleScrollPositionCommit(article.id, viewport.scrollTop);
+    },
+    [article.id, onManualScroll, scheduleScrollPositionCommit],
+  );
 
   useLayoutEffect(() => {
     currentArticleIdRef.current = article.id;
@@ -228,10 +235,12 @@ export function ArticleReaderBody({
 
       event.preventDefault();
       const scrollAmount = Math.max(READER_KEYBOARD_SCROLL_MIN_PX, Math.round(viewport.clientHeight * 0.8));
+      const previousScrollTop = viewport.scrollTop;
       viewport.scrollTop += direction * scrollAmount;
+      if (viewport.scrollTop !== previousScrollTop) onManualScroll();
       scheduleScrollPositionCommit(article.id, viewport.scrollTop);
     },
-    [article.id, scheduleScrollPositionCommit],
+    [article.id, onManualScroll, scheduleScrollPositionCommit],
   );
 
   const scrollArea = (
@@ -279,9 +288,7 @@ export function ArticleReaderBody({
           }
         />
 
-        <div className="mt-4 border-t border-border/20 pt-3">
-          <ArticleTagChips articleId={article.id} />
-        </div>
+        <ArticleTagChips articleId={article.id} />
 
         <div className="mt-7" data-article-content-container="true" ref={setContentContainerElement}>
           <ArticleContentView

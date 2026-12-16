@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import type { ComponentProps, RefObject } from "react";
 import { useMemo } from "react";
 import type { ArticleDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
-import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
+import type { FeedRetryOutcomeFor, FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
 import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 import {
   resolveSubscriptionReviewReasonFactTranslationKey,
@@ -71,7 +71,7 @@ type BuildSubscriptionsIndexDetailViewPropsParams = {
   selectedRow: SubscriptionsIndexPageViewProps["selectedRow"];
   isLocalAccount: boolean;
   isFreshRssAccount: boolean;
-  retryOutcomeFor: (feedId: string) => FeedRetryOutcomeKind | null;
+  retryOutcomeFor: FeedRetryOutcomeFor;
   onRetryFeed: SubscriptionsIndexPageViewProps["onRetryFeed"];
   onEditFeed: (feedId: string) => void;
   isRetryingFeed: SubscriptionsIndexPageViewProps["isRetryingFeed"];
@@ -123,6 +123,15 @@ export function buildSubscriptionsIndexDetailViewProps({
       lastSuccess: t("detail_fetch_error_last_success"),
       errorCount: (count: number) => t("detail_fetch_error_consecutive_failures", { count }),
       copyDiagnosticId: t("detail_fetch_error_copy_diagnostic_id"),
+      recovery: {
+        details: t("detail_fetch_error_details"),
+        hideDetails: t("detail_fetch_error_hide_details"),
+        later: t("detail_fetch_error_later"),
+        resume: t("detail_fetch_error_resume"),
+        supportCode: t("detail_fetch_error_support_code"),
+        articlesUnchanged: t("detail_fetch_error_articles_unchanged"),
+        changeUnknown: t("detail_fetch_error_change_unknown"),
+      },
       retry: t("detail_fetch_error_retry"),
       retrying: t("detail_fetch_error_retrying"),
       retryOutcome: (kind: FeedRetryOutcomeKind) => {
@@ -132,6 +141,7 @@ export function buildSubscriptionsIndexDetailViewProps({
           case "busy":
             return t("fetch_error_retry_busy");
           case "incomplete":
+          case "incomplete-current":
             return t("fetch_error_retry_incomplete");
           case "credential":
             return t("fetch_error_retry_credential");
@@ -145,7 +155,7 @@ export function buildSubscriptionsIndexDetailViewProps({
       urlChangeGuidance: t("detail_fetch_error_url_change_guidance"),
       reason: (kind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>) => t(`fetch_error_reason_${kind}`),
     },
-    selectedRetryOutcome: selectedRow ? retryOutcomeFor(selectedRow.feed.id) : null,
+    selectedRetryOutcome: selectedRow ? retryOutcomeFor(selectedRow.feed.id, selectedRow.fetchError) : null,
     reloadFeedLabel: resolveReloadFeedLabel(isLocalAccount, isFreshRssAccount, t),
     onRetryFeed,
     onEditFeed: () => {

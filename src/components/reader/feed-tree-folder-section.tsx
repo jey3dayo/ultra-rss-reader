@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { ChevronDown, Folder } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent, ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu } from "@/design-system/context-menu";
@@ -18,6 +18,8 @@ import type {
   FeedTreeFeedViewModel,
   FeedTreeFolderViewModel,
   FeedTreePresenceFolderViewModel,
+  FeedTreeRowProps,
+  FeedTreeViewProps,
 } from "./feed-tree.types";
 import { FeedTreeFolderInsertionLine } from "./feed-tree-folder-insertion-line";
 import { handleMiddleMouseMarkRead } from "./feed-tree-middle-click";
@@ -44,8 +46,8 @@ type FeedTreeFolderSectionProps = {
   onMarkFeedRead?: (feed: FeedTreeFeedViewModel) => void;
   onMarkFolderRead?: (folder: FeedTreeFolderViewModel) => void;
   displayFavicons: boolean;
-  renderFolderContextMenu?: (folder: FeedTreeFolderViewModel) => ReactNode;
-  renderFeedContextMenu?: (feed: FeedTreeFeedViewModel) => ReactNode;
+  renderFolderContextMenu?: FeedTreeViewProps["renderFolderContextMenu"];
+  renderFeedContextMenu?: FeedTreeRowProps["renderFeedContextMenu"];
   canDragFeeds?: boolean;
   canDragFolders?: boolean;
   onDragStartFeed?: (feed: FeedTreeFeedViewModel) => void;
@@ -82,6 +84,7 @@ export function FeedTreeFolderSection({
   const { t } = useTranslation("sidebar");
   const tokens = getSidebarDensityTokens(sidebarDensity);
   const { contextMenuTarget, captureTarget, captureKeyboardTarget, clearTarget } = useContextMenuTargetSnapshot(folder);
+  const menuTrigger = useRef<HTMLDivElement>(null);
   const isDropTarget = canDragFeeds && !folder.isLeaving && draggedFolderId == null;
   const showDropOverlay = isDropTarget && draggedFeedId !== null;
   const isFolderDragging = draggedFolderId === folder.id;
@@ -148,6 +151,7 @@ export function FeedTreeFolderSection({
         ) : null}
         <ContextMenu.Root onOpenChange={(open) => !open && clearTarget()}>
           <ContextMenu.Trigger
+            ref={menuTrigger}
             render={
               <SidebarNavButton
                 density={sidebarDensity}
@@ -232,7 +236,7 @@ export function FeedTreeFolderSection({
             </span>{" "}
             <span className="sr-only">{t("select_folder")}</span>{" "}
           </ContextMenu.Trigger>
-          {renderFolderContextMenu?.(contextMenuTarget)}
+          {renderFolderContextMenu?.(contextMenuTarget, menuTrigger)}
         </ContextMenu.Root>
       </div>
       <div

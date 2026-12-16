@@ -64,5 +64,6 @@ export function buildDangerZoneSection({
     exporting: controller.exportingOpml,
     disabled: isSetupActive,
     dataSectionErrorMessage: controller.dataSectionErrorMessage,
+    opmlImportSummary: controller.opmlImportSummary,
   };
 }

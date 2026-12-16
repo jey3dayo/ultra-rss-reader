@@ -11,6 +11,7 @@ import type {
   SubscriptionDetailMetrics,
   SubscriptionListRow,
 } from "@/lib/subscriptions/subscriptions-index.types";
+import enSubscriptions from "@/locales/en/subscriptions.json";
 import { SubscriptionActionRail, type SubscriptionRailFocusHandoff } from "./subscription-action-rail";
 import {
   buildDetailLinks,
@@ -132,6 +133,15 @@ export function SubscriptionDetailPane({
     lastSuccess: "Last succeeded",
     errorCount: (count: number) => `${count} consecutive failures`,
     copyDiagnosticId: "Copy diagnostic number",
+    recovery: {
+      details: enSubscriptions.detail_fetch_error_details,
+      hideDetails: enSubscriptions.detail_fetch_error_hide_details,
+      later: enSubscriptions.detail_fetch_error_later,
+      resume: enSubscriptions.detail_fetch_error_resume,
+      supportCode: enSubscriptions.detail_fetch_error_support_code,
+      articlesUnchanged: enSubscriptions.detail_fetch_error_articles_unchanged,
+      changeUnknown: enSubscriptions.detail_fetch_error_change_unknown,
+    },
     retry: "Retry",
     retrying: "Retrying",
     editFeedUrl: "Check feed settings",

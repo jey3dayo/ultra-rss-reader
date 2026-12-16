@@ -9,20 +9,18 @@ import type {
   LocalFeedSyncStatusDto,
   RemoteFeedSyncStatusDto,
 } from "@/api/tauri-commands";
-import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
+import type { FeedRetryOutcomeFor } from "@/hooks/use-local-feed-sync-statuses";
 import {
   buildFolderNameByIdMap,
   buildSubscriptionReviewCandidates,
 } from "@/lib/subscriptions/subscription-review-candidates";
 import {
   buildFeedArticleSummaryMap,
-  buildSubscriptionListGroups,
   buildSubscriptionListRows,
   buildSubscriptionReviewCandidateMap,
 } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";
-import { resolveGroupExpansion } from "../lib/subscriptions-index-state-model";
 import { useSubscriptionTags } from "../subscription-tags";
 import type { SubscriptionsBulkRunStatus } from "../subscriptions-bulk-run-status";
 import type { SubscriptionsIndexPageView } from "../subscriptions-index-page-view";
@@ -66,7 +64,7 @@ type UseSubscriptionsIndexViewPropsParams = {
   summaryLoad: QueryLoadState;
   rowsPending: boolean;
   onRetryFeed: (feedId: string) => void;
-  retryOutcomeFor: (feedId: string) => FeedRetryOutcomeKind | null;
+  retryOutcomeFor: FeedRetryOutcomeFor;
   onEditFeed: (feedId: string) => void;
   isRetryingFeed: (feedId: string) => boolean;
   onCopyDiagnosticId: (diagnosticId: string) => void;
@@ -226,18 +224,6 @@ export function useSubscriptionsIndexViewProps({
     t,
   });
 
-  const groupedRows = useMemo(
-    () => buildSubscriptionListGroups(state.visibleRows, t("meta_folder_none")),
-    [state.visibleRows, t],
-  );
-
-  const visibleTagRows = useMemo(
-    () =>
-      groupedRows
-        .filter((group) => resolveGroupExpansion(state.expandedGroups, group.key))
-        .flatMap((group) => group.rows),
-    [groupedRows, state.expandedGroups],
-  );
   const { filterBar, inventoryHeading } = buildSubscriptionsIndexListFilterProps({
     rows: tags.scopedRows,
     keptFeedIds: state.keptFeedIds,
@@ -312,7 +298,7 @@ export function useSubscriptionsIndexViewProps({
   const viewProps = {
     filterBar,
     inventoryHeading,
-    groups: groupedRows,
+    groups: state.groupedRows,
     selectedFeedId: state.selectedFeedId,
     selectedRow: state.selectedRow,
     selectedMetrics,
@@ -337,6 +323,8 @@ export function useSubscriptionsIndexViewProps({
       checkedCount: state.checkedCount,
       hiddenCheckedCount: state.hiddenCheckedCount,
       allVisibleCheckState: state.allVisibleCheckState,
+      visibleSelectableCount: state.visibleSelectableCount,
+      matchingSelectableCount: state.matchingSelectableCount,
       skippedKeptCount: state.skippedKeptCount,
       toggleButtonRef: bulkToggleRef,
       labels: {
@@ -344,6 +332,13 @@ export function useSubscriptionsIndexViewProps({
         end: t("bulk_select_end"),
         selectAllVisible: (count) => t("bulk_select_all_visible", { count }),
         selectAllVisibleAria: t("bulk_select_all_visible_aria"),
+        selectAllMatching: (count) =>
+          t(
+            state.searchQuery.trim().length > 0 ? "bulk_select_all_search_results" : "bulk_select_all_filtered_results",
+            {
+              count,
+            },
+          ),
         skippedKept: (count) => t("bulk_skipped_kept", { count }),
         rowSelectAria: (title) => t("bulk_row_select_aria", { title }),
         selectedCount: (count) => t("bulk_selected_count", { count }),
@@ -354,6 +349,7 @@ export function useSubscriptionsIndexViewProps({
       onEnd: state.endBulkSelection,
       onToggleFeed: state.toggleFeedChecked,
       onToggleAllVisible: state.toggleAllVisibleChecked,
+      onSelectAllMatching: state.selectAllMatchingChecked,
       onRequestUnsubscribe: onRequestBulkUnsubscribe,
     },
     bulkRunStatus,
@@ -386,7 +382,7 @@ export function useSubscriptionsIndexViewProps({
     captureState,
     search,
     tags,
-    visibleTagRows,
+    visibleTagRows: state.expandedRows,
     navigateToSummaryFilter: (filter: Parameters<typeof state.navigateToSummaryFilter>[0]) => {
       tags.clear();
       state.navigateToSummaryFilter(filter);

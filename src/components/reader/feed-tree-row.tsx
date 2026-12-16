@@ -89,6 +89,8 @@ export function FeedTreeRow({
   const handleMiddleMouseDown = (event: ReactMouseEvent<HTMLElement>) =>
     handleMiddleMouseMarkRead(event, feed, onMarkFeedRead);
   const rowRef = useRef<HTMLDivElement>(null);
+  const contextTrigger = useRef<HTMLDivElement>(null);
+  const contextOpen = useRef(false);
   useFeedTreeRowLeaveFocus(rowRef, feed.isLeaving);
   const canDragThisFeed = canDragFeeds && !feed.isLeaving;
   const isCurrentSelection = feed.isSelected && !feed.isLeaving;
@@ -116,8 +118,14 @@ export function FeedTreeRow({
       }
       leadingControlAnchorProps={{ "data-feed-row-handle-anchor": feed.id }}
     >
-      <ContextMenu.Root onOpenChange={(open) => !open && clearTarget()}>
+      <ContextMenu.Root
+        onOpenChange={(open) => {
+          contextOpen.current = open;
+          if (!open) clearTarget();
+        }}
+      >
         <ContextMenu.Trigger
+          ref={contextTrigger}
           render={
             <SidebarNavButton
               density={sidebarDensity}
@@ -161,7 +169,13 @@ export function FeedTreeRow({
           }
           onContextMenu={feed.isLeaving ? undefined : captureTarget}
           onKeyDownCapture={feed.isLeaving ? undefined : captureKeyboardTarget}
-          onClick={feed.isLeaving ? undefined : () => onSelectFeed(feed.id)}
+          onClick={
+            feed.isLeaving
+              ? undefined
+              : (event) => {
+                  if (!contextOpen.current && !event.ctrlKey) onSelectFeed(feed.id);
+                }
+          }
           onMouseDown={feed.isLeaving ? undefined : handleMiddleMouseDown}
         >
           {displayFavicons && (
@@ -179,7 +193,7 @@ export function FeedTreeRow({
             {feed.title}
           </span>
         </ContextMenu.Trigger>
-        {renderFeedContextMenu?.(contextMenuTarget)}
+        {renderFeedContextMenu?.(contextMenuTarget, contextTrigger)}
       </ContextMenu.Root>
     </FeedTreeSelectableRow>
   );

@@ -8,9 +8,15 @@ import { queryKeys } from "@/lib/query/query-keys";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 
+export type FolderOrderRollback = {
+  folders: FolderDto[];
+  isCurrent: () => boolean;
+};
+
 type ReorderFoldersArgs = {
   accountId: string;
   orderedFolderIds: string[];
+  onRollback?: (rollback: FolderOrderRollback) => void;
 };
 
 type FolderReorderMutationContext = {
@@ -92,14 +98,21 @@ function useFolderOrderMutation<TArgs extends ReorderFoldersArgs>(params: {
         actionOwner: "feed-folder-move",
       });
     },
-    onError: (error, { accountId }, context) => {
+    onError: (error, { accountId, onRollback }, context) => {
       reorderBurstFailed = true;
       if (context?.startedAlone) {
-        if (context.previousFolders) {
-          queryClient.setQueryData([...queryKeys.folders.root, accountId], context.previousFolders);
-        }
+        const folderQueryKey = [...queryKeys.folders.root, accountId] as const;
+        const rolledBackFolders = context.previousFolders
+          ? queryClient.setQueryData<FolderDto[]>(folderQueryKey, context.previousFolders)
+          : undefined;
         if (context.previousAccounts) {
           queryClient.setQueryData(queryKeys.accounts.root, context.previousAccounts);
+        }
+        if (rolledBackFolders) {
+          onRollback?.({
+            folders: rolledBackFolders,
+            isCurrent: () => queryClient.getQueryData<FolderDto[]>(folderQueryKey) === rolledBackFolders,
+          });
         }
       }
       showToast({

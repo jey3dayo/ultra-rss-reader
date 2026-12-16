@@ -4,6 +4,7 @@ import { useSidebarController } from "@/components/reader/hooks/sidebar/use-side
 import { useUiStore } from "@/stores/ui-store";
 import { FirstRunChoices } from "./article-empty-state-view";
 import { focusArticleListPane } from "./focus-article-list-pane";
+import { ResumeReadingButton } from "./resume-reading-button";
 import { SidebarAccountSection } from "./sidebar-account-section";
 import { SidebarContentSections } from "./sidebar-content-sections";
 import { SidebarFooterActions } from "./sidebar-footer-actions";
@@ -17,7 +18,7 @@ function getSidebarNavigationTargets() {
 }
 
 function focusSidebarNavigationTarget(target: HTMLButtonElement) {
-  target.click();
+  if (target.dataset.sidebarActivation !== "manual") target.click();
   useUiStore.getState().openSidebar();
   requestAnimationFrame(() => {
     const nextTarget = target.isConnected
@@ -81,6 +82,7 @@ export function Sidebar() {
     accountSectionProps,
     smartViewsProps,
     contentSectionsProps,
+    feedTagShortcut,
     folderReorderKeyboard,
   } = useSidebarController();
 
@@ -103,7 +105,9 @@ export function Sidebar() {
       ) : (
         <>
           <SidebarAccountSection {...accountSectionProps} />
-          <SmartViewsView {...smartViewsProps} />
+          <SmartViewsView {...smartViewsProps}>
+            <ResumeReadingButton density={smartViewsProps.sidebarDensity} />
+          </SmartViewsView>
 
           <div className="px-4 py-2">
             <div className="h-px bg-[var(--sidebar-divider-strong)]" />
@@ -112,6 +116,7 @@ export function Sidebar() {
           <SidebarContentSections {...contentSectionsProps} />
         </>
       )}
+      {feedTagShortcut}
     </nav>
   );
 }

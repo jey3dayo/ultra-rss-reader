@@ -47,7 +47,12 @@ export function FirstRunChoices({ animateCardEntrance = true }: { animateCardEnt
       animateCardEntrance={animateCardEntrance}
       containerClassName="min-h-0 overflow-y-auto items-center-safe"
       actions={[
-        { label: t("empty_state_no_accounts_local"), onClick: () => openSettingsAddAccount("Local") },
+        { label: t("empty_state_no_accounts_add_url"), onClick: () => openSettingsAddAccount("Local", "url") },
+        {
+          label: t("empty_state_no_accounts_import_opml"),
+          onClick: () => openSettingsAddAccount("Local", "opml"),
+          variant: "outline",
+        },
         {
           label: t("empty_state_no_accounts_freshrss"),
           onClick: () => openSettingsAddAccount("FreshRss"),

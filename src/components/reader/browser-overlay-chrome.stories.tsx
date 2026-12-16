@@ -49,6 +49,7 @@ type BrowserOverlayChromeStoryProps = {
   controller?: BrowserOverlayChromeController;
   presentation?: BrowserViewSurfacePresentation;
   closeWebPreviewLabel?: string;
+  returnToReaderLabel?: string;
   toolbarActions?: BrowserOverlayToolbarAction[];
 };
 
@@ -56,6 +57,7 @@ function BrowserOverlayChromeStory({
   controller = createController(),
   presentation = createPresentation(),
   closeWebPreviewLabel = "Close Web Preview",
+  returnToReaderLabel,
   toolbarActions,
 }: BrowserOverlayChromeStoryProps) {
   return (
@@ -63,6 +65,7 @@ function BrowserOverlayChromeStory({
       controller={controller}
       presentation={presentation}
       closeWebPreviewLabel={closeWebPreviewLabel}
+      returnToReaderLabel={returnToReaderLabel}
       toolbarActions={toolbarActions}
     />
   );
@@ -105,6 +108,7 @@ export const Default: Story = {
 
 export const DisabledHistory: Story = {
   args: {
+    returnToReaderLabel: "Back to Reader",
     controller: createController({
       browserState: {
         url: "https://example.com/article",
@@ -119,6 +123,7 @@ export const DisabledHistory: Story = {
 
 export const Compact: Story = {
   args: {
+    returnToReaderLabel: "Back to Reader",
     controller: createController({
       geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 640, diagnosticsVisible: false }),
     }),

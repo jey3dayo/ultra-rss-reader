@@ -17,9 +17,10 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 
 export const useFeedTags = createQuery(queryKeys.feedTags.root, (accountId) => listFeedTags(accountId));
 
-export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope) {
+export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope, enabled = true) {
   return useQuery({
     queryKey: queryKeys.feedTagged.unread(scope),
+    enabled,
     queryFn: () => countFeedTaggedUnreadArticles({ scope }).then(Result.unwrap()),
   });
 }

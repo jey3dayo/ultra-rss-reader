@@ -3,9 +3,11 @@ import { CheckCheck, PanelLeft, Search, X } from "lucide-react";
 import type { RefObject } from "react";
 import { AppTooltip, Button, IconToolbarButton, TooltipProvider } from "@/design-system";
 import { useShortcutHints } from "@/hooks/use-keyboard";
+import type { ArticleListBrowseScope } from "./hooks/article-list/article-list-browse-scope";
 
 type ArticleListHeaderActionsProps = {
   showSearch: boolean;
+  browseScope?: ArticleListBrowseScope | null;
   showSidebarButton: boolean;
   sidebarButtonLabel: string;
   sidebarButtonText?: string;
@@ -25,6 +27,7 @@ type ArticleListHeaderActionsProps = {
 
 export function ArticleListHeaderActions({
   showSearch,
+  browseScope,
   showSidebarButton,
   sidebarButtonLabel,
   sidebarButtonText,
@@ -42,6 +45,7 @@ export function ArticleListHeaderActions({
   closeSearchLabel,
 }: ArticleListHeaderActionsProps) {
   const shortcuts = useShortcutHints();
+  const browseLabel = browseScope ? `${browseScope.path} ${browseScope.separator} ${browseScope.mode}` : undefined;
   const iconToolbarActiveClassName = "bg-transparent text-foreground shadow-none";
 
   return (
@@ -75,7 +79,23 @@ export function ArticleListHeaderActions({
             </IconToolbarButton>
           ))}
       </div>
-      <div data-tauri-drag-region aria-hidden="true" className="h-full min-w-0 flex-1" />
+      <div title={browseLabel} className="relative h-full min-w-0 flex-1">
+        <div data-tauri-drag-region aria-hidden="true" className="absolute inset-0" />
+        {browseScope && (
+          <div
+            data-testid="reader-browse-scope"
+            className="pointer-events-none flex h-full min-w-0 items-center gap-1 overflow-hidden px-1.5 text-xs text-foreground-soft"
+          >
+            <span className="sr-only">{browseLabel}</span>
+            <bdi aria-hidden="true" className="min-w-0 truncate">
+              {browseScope.path}
+            </bdi>
+            <span aria-hidden="true" className="max-w-full shrink-0 truncate">
+              {browseScope.separator} {browseScope.mode}
+            </span>
+          </div>
+        )}
+      </div>
       <div className="flex items-center gap-2">
         <IconToolbarButton
           label={markAllReadLabel}

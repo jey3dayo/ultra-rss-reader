@@ -55,6 +55,7 @@ export function createUiStoreReaderBrowserActions(set: UiStoreSet): UiStoreReade
         accountPaneOpen: false,
         contentMode: "browser",
         browserUrl: url,
+        browserRequestId: state.browserRequestId + 1,
         browserArticleId: state.selectedArticleId,
         browserNavigationState: { canGoBack: false, canGoForward: false },
         focusedPane: "content",

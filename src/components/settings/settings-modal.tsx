@@ -24,6 +24,7 @@ import {
   useSettingsDirtyStateRegistrySnapshot,
 } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { useSettingsModalViewProps } from "@/components/settings/hooks/use-settings-modal-view-props";
+import { useSettingsSearchNavigation } from "@/components/settings/hooks/use-settings-search-navigation";
 import { InfoSettings } from "@/components/settings/info-settings";
 import { MuteSettings } from "@/components/settings/mute-settings";
 import { PreferenceSaveFailureBanner } from "@/components/settings/preference-save-failure-banner";
@@ -45,6 +46,7 @@ import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import {
   getActiveSetupAccountId,
+  getFirstRunOpmlAccountId,
   getHasSelectedVisibleAccount,
   getIsSetupLocked,
   getPendingSaveLockReason,
@@ -66,6 +68,18 @@ function SnapshotBackedAccountDetail({
 }) {
   const { t, i18n } = useTranslation("settings");
   const syncProgress = useUiStore((s) => s.syncProgress);
+  const firstRunIntent = useUiStore((s) => s.settingsFirstRunIntent);
+  const setupSession = useUiStore((s) => s.accountSetupSession);
+  const firstRunSetup =
+    account.kind === "Local" &&
+    firstRunIntent?.phase === "sync" &&
+    firstRunIntent.accountId === account.id &&
+    setupSession?.state !== "verifying" &&
+    setupSession?.accountId === account.id
+      ? setupSession
+      : null;
+  const focusOpmlImport =
+    account.kind === "Local" && firstRunIntent?.phase === "focus-opml" && firstRunIntent.accountId === account.id;
   const syncStatusQuery = useAccountSyncStatus(account.id);
   const loadPlatformInfo = usePlatformStore((s) => s.loadPlatformInfo);
   const platformLoaded = usePlatformStore((s) => s.loaded);
@@ -79,6 +93,7 @@ function SnapshotBackedAccountDetail({
   const controller = useAccountDetailController({
     account,
     t,
+    accountSetupState: firstRunSetup?.state,
     onAccountDeleted: () => onAccountDeleted(account.id),
     onSyncStatusChanged: () => {
       refetchAccountSyncStatusWithErrorSurface(syncStatusQuery.refetch);
@@ -94,7 +109,9 @@ function SnapshotBackedAccountDetail({
   const viewProps = useAccountDetailViewProps({
     account,
     controller,
-    isSyncing,
+    isSyncing: isSyncing || firstRunSetup?.state === "syncing",
+    accountSetupState: firstRunSetup?.state,
+    accountSetupErrorMessage: firstRunSetup?.state === "failed" ? firstRunSetup.errorMessage : undefined,
     syncStatus: syncStatusQuery.data,
     syncStatusRows,
     t,
@@ -102,7 +119,20 @@ function SnapshotBackedAccountDetail({
     onOpenCredentialStorage,
   });
 
-  return <AccountDetailView {...viewProps} />;
+  return (
+    <AccountDetailView
+      {...viewProps}
+      dangerZone={{
+        ...viewProps.dangerZone,
+        focusOpmlImport,
+        onOpmlImportFocused: () => {
+          if (useUiStore.getState().settingsFirstRunIntent === firstRunIntent) {
+            useUiStore.setState({ settingsFirstRunIntent: null });
+          }
+        },
+      }}
+    />
+  );
 }
 
 type SettingsContentProps = {
@@ -196,6 +226,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
   const setSettingsAccountsView = useUiStore((s) => s.setSettingsAccountsView);
   const settingsLoading = useUiStore((s) => s.settingsLoading);
   const accountSetupSession = useUiStore((s) => s.accountSetupSession);
+  const firstRunOpmlAccountId = useUiStore(getFirstRunOpmlAccountId);
   const pendingPreferenceSaves = usePreferencesStore((s) => s.pendingPreferenceSaves);
   const hasFailedPreferenceSaves = usePreferencesStore((s) => s.failedPreferenceSaveKeys.length > 0);
   const retryFailedPreferenceSaves = usePreferencesStore((s) => s.retryFailedPreferenceSaves);
@@ -209,7 +240,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     accountsSnapshotCandidate !== null,
   );
   const visibleAccounts = getVisibleAccounts(accounts, accountsSnapshot, deletedAccountIds);
-  const activeSetupAccountId = getActiveSetupAccountId(accountSetupSession);
+  const activeSetupAccountId = getActiveSetupAccountId(accountSetupSession) ?? firstRunOpmlAccountId;
   const setupVisibleAccount = getSetupVisibleAccount(activeSetupAccountId, visibleAccounts);
   const hasSelectedVisibleAccount = getHasSelectedVisibleAccount(settingsAccountId, visibleAccounts);
   const resolvedSettingsAccountId = getResolvedSettingsAccountId({
@@ -218,6 +249,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     visibleAccounts,
     activeSetupAccountId,
     setupVisibleAccount,
+    firstRunOpmlAccountId,
     hasSelectedVisibleAccount,
     settingsAccountId,
     savedAccountId,
@@ -266,6 +298,13 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     }
     setPendingLeave(() => leave);
   };
+
+  const { focusRequest, onFocusResult } = useSettingsSearchNavigation({
+    t,
+    activeCategory: settingsCategory,
+    locked: pendingPreferenceSaves > 0 || Boolean(dirtyStateLockReason) || isSetupLocked || settingsLoading,
+    guardLeave,
+  });
 
   const handleLeaveSave = async () => {
     const leave = pendingLeave;
@@ -401,5 +440,12 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
     setupLockReason: isSetupLocked ? t("account.setup_lock_reason") : dirtyStateLockReason,
   });
 
-  return <SettingsModalView {...viewProps} notifications={notifications} />;
+  return (
+    <SettingsModalView
+      {...viewProps}
+      notifications={notifications}
+      focusRequest={focusRequest}
+      onFocusResult={onFocusResult}
+    />
+  );
 }

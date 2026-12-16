@@ -3,8 +3,8 @@ import { getStorybookIframeUrl } from "./storybook-index-payload";
 
 test("select-all and visible subscription checkboxes share a horizontal center", async ({ page }) => {
   await page.goto(getStorybookIframeUrl("subscriptions-list-subscriptionslistpane--bulk-selecting"));
-  const selectAll = page.getByRole("checkbox", { name: "Select all shown feeds" });
-  const rowCheckboxes = page.getByRole("checkbox", { name: /^Select (?!all shown feeds$)/ });
+  const selectAll = page.getByRole("checkbox", { name: "Select all expanded feeds" });
+  const rowCheckboxes = page.getByRole("checkbox", { name: /^Select (?!all expanded feeds$)/ });
   await expect(selectAll).toBeVisible();
   await expect(rowCheckboxes).toHaveCount(3);
 

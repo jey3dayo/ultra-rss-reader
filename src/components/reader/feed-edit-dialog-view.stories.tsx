@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { mockIPC } from "@tauri-apps/api/mocks";
 import { Globe, Rss } from "lucide-react";
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
+import { StoryQueryClientProvider } from "@/components/storybook/story-query-client-provider";
+import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
+import i18n from "@/lib/i18n";
+import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import { FeedEditDialogView } from "./feed-edit-dialog-view";
 
 const meta = {
@@ -147,5 +152,35 @@ export const Japanese: Story = {
       feedInformation: "フィード情報",
       unsubscribeDescription: "このフィードの記事も削除されます。",
     },
+  },
+};
+
+export const WithSubscriptionTags: Story = {
+  args: {
+    tagRow: { accountId: "story-account", feedId: "story-feed", disabled: false, buttonRef: fn(), edit: fn() },
+  },
+  decorators: [
+    (Story) => (
+      <StoryQueryClientProvider>
+        <Story />
+      </StoryQueryClientProvider>
+    ),
+  ],
+  beforeEach: async () => {
+    await loadI18nResourceNamespace(i18n, "subscriptions");
+    const restore = installStoryRuntimeTauriInternals();
+    mockIPC((command) => {
+      if (command === "list_feed_tags") {
+        return [{ id: "priority", account_id: "story-account", name: "Priority", feed_ids: ["story-feed"] }];
+      }
+      throw new Error(`Unhandled story command: ${command}`);
+    });
+    return restore;
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
+    const edit = await dialog.findByRole("button", { name: i18n.t("reader:feed_tags.edit") });
+    await expect(edit).toBeEnabled();
+    await expect(await dialog.findByText("Priority")).toBeVisible();
   },
 };

@@ -6,13 +6,14 @@ import { BrowserSurfaceStateCard } from "@/components/reader/browser-surface-sta
 import browserSurfaceStateCardMeta, {
   RetryableIssue,
   RuntimeUnavailableIssue,
+  UnsupportedPage,
 } from "@/components/reader/browser-surface-state-card.stories";
 
 describe("BrowserSurfaceStateCard", () => {
   it("renders the retryable issue story", () => {
     renderStory(browserSurfaceStateCardMeta, RetryableIssue);
 
-    expect(screen.getByText("Web Preview could not load.")).toBeInTheDocument();
+    expect(screen.getByText("Web Preview couldn't display this page.")).toBeInTheDocument();
     expect(screen.getByText("Navigation timed out while creating the embedded browser surface.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry Web Preview" })).toBeInTheDocument();
   });
@@ -20,9 +21,17 @@ describe("BrowserSurfaceStateCard", () => {
   it("renders the runtime unavailable issue story without retry", () => {
     renderStory(browserSurfaceStateCardMeta, RuntimeUnavailableIssue);
 
-    expect(screen.getByText("Embedded Web Preview is unavailable in this runtime.")).toBeInTheDocument();
+    expect(screen.getByText("Web Preview isn't available in this environment.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry Web Preview" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open in External Browser" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeInTheDocument();
+  });
+
+  it("shows the original-page escape but no retry for an unsupported page", () => {
+    renderStory(browserSurfaceStateCardMeta, UnsupportedPage);
+
+    expect(screen.getByText("This page can't be shown in Web Preview.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Retry Web Preview" })).not.toBeInTheDocument();
   });
 
   it("keeps the info surface contract and local sizing", () => {
@@ -79,7 +88,7 @@ describe("BrowserSurfaceStateCard", () => {
       <BrowserSurfaceStateCard
         issue={{
           kind: "unsupported",
-          title: "Embedded Web Preview is unavailable in this runtime.",
+          title: "Web Preview isn't available in this environment.",
           description: "Open this page externally.",
           detail: null,
           canRetry: false,
@@ -156,8 +165,8 @@ describe("BrowserSurfaceStateCard", () => {
       <BrowserSurfaceStateCard
         issue={{
           kind: "failed",
-          title: "Web Preview could not load.",
-          description: "Try again or open this page externally.",
+          title: "Web Preview couldn't display this page.",
+          description: "Try again or open the original page in your browser.",
           detail: "Navigation timed out.",
           canRetry: true,
         }}

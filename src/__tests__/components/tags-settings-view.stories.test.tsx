@@ -12,7 +12,7 @@ describe("TagsSettingsView stories", () => {
     const firstRow = screen.getByTestId("tags-settings-row-tag-1");
     const secondRow = screen.getByTestId("tags-settings-row-tag-2");
 
-    expect(screen.getByRole("heading", { name: "Tags" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Legacy article tags" })).toBeInTheDocument();
     expect(savedTagRows).toHaveLength(2);
     expect(firstRow).toBeInTheDocument();
     expect(secondRow).toBeInTheDocument();
@@ -25,15 +25,13 @@ describe("TagsSettingsView stories", () => {
   });
 
   it("keeps the story fixture on the centralized tag palette", () => {
-    expect(tagsSettingsMeta.args.colorValue).toBe(TAG_COLOR_PRESETS[0]);
-    expect(tagsSettingsMeta.args.colorOptions).toBe(TAG_COLOR_PRESETS);
     expect(tagsSettingsMeta.args.tags[0]?.color).toBe(TAG_COLOR_PRESETS[0]);
   });
 
   it("renders the empty state without any saved-tag rows", () => {
     renderStory(tagsSettingsMeta, Empty);
 
-    expect(screen.getByText("No tags yet.")).toBeInTheDocument();
+    expect(screen.getByText("No legacy article tags.")).toBeInTheDocument();
     expect(screen.queryByTestId("tags-settings-row-tag-1")).not.toBeInTheDocument();
   });
 });

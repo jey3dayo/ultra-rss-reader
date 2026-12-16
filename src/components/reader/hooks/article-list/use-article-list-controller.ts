@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
 import { useArticleListRuntime } from "@/components/reader/hooks/article-list/use-article-list-runtime";
+import { useUiStore } from "@/stores/ui-store";
 import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
 
 export function useArticleListController(): UseArticleListViewPropsResult {
@@ -14,6 +15,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
   const {
     selection,
     isFirstRun,
+    browseScope,
     selectedAccountId,
     focusedPane,
     selectedArticleId,
@@ -43,6 +45,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     searchInputRef,
     trimmedDebouncedQuery,
     searchResults,
+    searchScopeControls,
     isSearching,
     isSearchError,
     searchError,
@@ -50,7 +53,14 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     handleToggleSearch,
     handleCloseSearch,
     setSearchQuery,
-  } = useArticleListRuntime();
+  } = useArticleListRuntime(t);
+  useEffect(
+    () =>
+      useUiStore.subscribe((state, previous) => {
+        if (state.readingResume && state.readingResume !== previous.readingResume) handleCloseSearch();
+      }),
+    [handleCloseSearch],
+  );
   const isActivePane = focusedPane === "list";
 
   const {
@@ -65,6 +75,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     selectedArticleId,
     retainedArticleIds,
     searchResults,
+    searchAllAccount: searchScopeControls.broadened,
     showSearch,
     trimmedDebouncedQuery,
     sortUnread,
@@ -96,14 +107,15 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       feedNameMap,
       selectedFeed,
       effectiveViewMode,
-      fetchNextPage,
-      hasNextPage,
-      isFetchingNextPage,
+      fetchNextPage: searchScopeControls.broadened ? undefined : fetchNextPage,
+      hasNextPage: !searchScopeControls.broadened && hasNextPage,
+      isFetchingNextPage: !searchScopeControls.broadened && isFetchingNextPage,
     },
     search: {
       showSearch,
       searchQuery,
       searchInputRef,
+      scopeControls: searchScopeControls,
       trimmedDebouncedQuery,
       isSearching,
       isSearchError,
@@ -129,7 +141,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
       toggleSidebar,
       setWebPreviewSessionMode,
       setViewMode,
-      onManageSelectedFeed,
+      onManageSelectedFeed: searchScopeControls.broadened ? null : onManageSelectedFeed,
     },
     viewPrefs: {
       keyboardPrefs,
@@ -144,6 +156,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
 
   return {
     ...viewProps,
+    headerProps: { ...viewProps.headerProps, browseScope },
     feedEditDialogProps: feedEditState
       ? {
           feed: feedEditState.feedSnapshot,
