@@ -79,7 +79,7 @@ function TagAssignmentList({ tags, feedId, pending, confirmedWhileStale, onToggl
 }
 
 export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleFeedTagEditorProps) {
-  const { t } = useTranslation("common");
+  const { t: tc } = useTranslation("common");
   const { t: tr } = useTranslation("reader");
   const tagsLocaleReady = useI18nResourceNamespace("subscriptions");
   const busy = useRef(false);
@@ -96,7 +96,7 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
         className="flex max-h-[90dvh] flex-col sm:max-w-lg"
       >
         {tagsLocaleReady ? (
-          <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={t("close")} />
+          <SingleFeedTagPanel {...props} busy={busy} close={close} closeLabel={tc("close")} />
         ) : (
           <>
             <DialogHeader>
@@ -105,7 +105,7 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
             </DialogHeader>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={close}>
-                {t("close")}
+                {tc("close")}
               </Button>
             </DialogFooter>
           </>
