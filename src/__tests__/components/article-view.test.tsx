@@ -2560,10 +2560,15 @@ describe("ArticleView", () => {
     });
     expect(screen.getByText("Read on this device without signing up, or sync with FreshRSS.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add account…" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start on this device" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a URL" }));
     expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("Local");
+    expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "url" });
+    fireEvent.click(screen.getByRole("button", { name: "Import subscriptions (OPML)" }));
+    expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("Local");
+    expect(useUiStore.getState().settingsFirstRunIntent).toEqual({ phase: "create", destination: "opml" });
     fireEvent.click(screen.getByRole("button", { name: "Connect to FreshRSS" }));
     expect(useUiStore.getState().settingsAddAccountInitialKind).toBe("FreshRss");
+    expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
   });
 

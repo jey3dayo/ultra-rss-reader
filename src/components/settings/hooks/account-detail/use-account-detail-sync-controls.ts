@@ -114,13 +114,34 @@ export async function runAccountSetupSync({
   onSyncStatusChanged,
   owner,
 }: RunAccountSetupSyncParams) {
-  const { startAccountSetup, setSettingsAccountId } = useUiStore.getState();
+  const { startAccountSetup, setSettingsAccountId, settingsFirstRunIntent } = useUiStore.getState();
+  const firstRunIntent =
+    settingsFirstRunIntent?.phase === "sync" && settingsFirstRunIntent.accountId === accountId
+      ? settingsFirstRunIntent
+      : null;
   startAccountSetup(accountId, { owner });
   if (owner === "add-account") {
     setSettingsAccountId(accountId);
   }
   const setupSession = useUiStore.getState().accountSetupSession;
   const isCurrentSetupSession = () => useUiStore.getState().accountSetupSession === setupSession;
+  const abandonStaleFirstRun = () => {
+    const ui = useUiStore.getState();
+    if (
+      firstRunIntent === null ||
+      (ui.settingsFirstRunIntent === firstRunIntent &&
+        ui.settingsOpen &&
+        ui.settingsCategory === "accounts" &&
+        !ui.settingsAddAccount &&
+        ui.settingsAccountId === accountId &&
+        ui.selectedAccountId === accountId)
+    ) {
+      return false;
+    }
+    if (ui.settingsFirstRunIntent === firstRunIntent) useUiStore.setState({ settingsFirstRunIntent: null });
+    ui.clearAccountSetup();
+    return true;
+  };
 
   let syncResult: Awaited<ReturnType<typeof syncAccount>>;
   try {
@@ -128,7 +149,7 @@ export async function runAccountSetupSync({
   } catch (error) {
     onSyncStatusChanged?.();
     invalidateQueryKeysLogOnly(queryClient, [["account-sync-status"]]);
-    if (!isCurrentSetupSession()) {
+    if (!isCurrentSetupSession() || abandonStaleFirstRun()) {
       return;
     }
     useUiStore
@@ -141,7 +162,7 @@ export async function runAccountSetupSync({
   invalidateQueryKeysLogOnly(queryClient, [["account-sync-status"]]);
 
   if (Result.isFailure(syncResult)) {
-    if (!isCurrentSetupSession()) {
+    if (!isCurrentSetupSession() || abandonStaleFirstRun()) {
       return;
     }
     useUiStore.getState().markAccountSetupFailed(accountId, resolveSetupFailureMessage(t, syncResult));
@@ -152,7 +173,7 @@ export async function runAccountSetupSync({
 
   const feedback = summarizeSyncResult(Result.unwrap(syncResult));
   if (feedback.kind !== "success") {
-    if (!isCurrentSetupSession()) {
+    if (!isCurrentSetupSession() || abandonStaleFirstRun()) {
       return;
     }
     useUiStore.getState().markAccountSetupFailed(accountId, resolveSetupFailureMessage(t, syncResult));
@@ -160,7 +181,7 @@ export async function runAccountSetupSync({
   }
 
   const uiState = useUiStore.getState();
-  if (!isCurrentSetupSession()) {
+  if (!isCurrentSetupSession() || abandonStaleFirstRun()) {
     return;
   }
   if (
@@ -176,7 +197,19 @@ export async function runAccountSetupSync({
   uiState.markAccountSetupSucceeded(accountId);
   uiState.selectAccount(accountId);
   uiState.selectSmartView("unread");
-  uiState.closeSettings();
+  if (firstRunIntent?.destination === "opml") {
+    useUiStore.setState({ settingsFirstRunIntent: { phase: "focus-opml", accountId } });
+  } else {
+    uiState.closeSettings();
+    if (firstRunIntent?.destination === "url" && !useUiStore.getState().settingsOpen) {
+      const workspace = uiState.subscriptionsWorkspace;
+      if (workspace && workspace.accountId !== accountId) {
+        uiState.closeSubscriptionsWorkspace(workspace.returnState);
+      }
+      uiState.openSubscriptionsIndex(undefined, undefined, accountId);
+      uiState.openAddFeedDialog();
+    }
+  }
   uiState.showToast(t("account.setup_complete"));
   uiState.clearAccountSetup();
 }
