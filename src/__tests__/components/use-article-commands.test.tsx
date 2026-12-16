@@ -16,8 +16,6 @@ import i18n from "@/lib/i18n";
 import { usePlatformStore } from "@/stores/platform-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const busyMessage = "Database maintenance is unavailable while syncing. Try again after sync completes.";
-
 function requireArticle(index: number): ArticleDto {
   const article = sampleArticles[index];
   if (!article) {
@@ -49,7 +47,7 @@ function installIpc(failing: readonly string[] = []) {
   setupTauriMocks((cmd, args) => {
     calls.push({ cmd, args });
     if (failing.includes(cmd)) {
-      throw { type: "UserVisible", message: busyMessage };
+      throw { type: "UserVisible", kind: "database_maintenance_busy", message: "Maintenance in progress" };
     }
     return null;
   });
