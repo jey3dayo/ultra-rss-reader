@@ -311,7 +311,7 @@ describe("useLocalFeedSyncStatuses", () => {
     await waitFor(() => expect(result.current.retryOutcomeFor("feed-1")).toBeNull());
   });
 
-  it("keeps a retry outcome with its own account and survives a remount while the account is not shown", async () => {
+  it.each([false, true])("correlates a deferred retry after switching accounts (newer attempt: %s)", async (later) => {
     let resolveSync: ((result: Awaited<ReturnType<typeof tauriCommands.syncFeed>>) => void) | undefined;
     const syncFeedSpy = vi.spyOn(tauriCommands, "syncFeed").mockImplementation(
       () =>
@@ -319,22 +319,18 @@ describe("useLocalFeedSyncStatuses", () => {
           resolveSync = resolve;
         }),
     );
-    let acc1StatusReads = 0;
-    vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockImplementation(async (accountId) => {
-      if (accountId !== "acc-1") return Result.succeed([failedStatus]);
-      acc1StatusReads += 1;
-      // The status read after the retry carries a newer attempt time than the one the outcome was created against.
-      const lastAttemptAt =
-        ["2026-04-04T12:00:00Z", "2026-11-20T12:00:00Z"][acc1StatusReads - 1] ?? "2026-11-21T12:00:00Z";
-      return Result.succeed([
-        acc1StatusReads === 1 ? failedStatus : { ...failedStatus, last_attempt_at: lastAttemptAt },
-      ]);
-    });
+    let currentStatus = failedStatus;
+    vi.spyOn(tauriCommands, "getLocalFeedSyncStatuses").mockImplementation(async (accountId) =>
+      Result.succeed([accountId === "acc-1" ? currentStatus : failedStatus]),
+    );
     const toastSpy = vi.spyOn(useUiStore.getState(), "showToast");
-    const { result, rerender } = renderHook(({ accountId }) => useLocalFeedSyncStatuses(accountId), {
-      initialProps: { accountId: "acc-1" },
-      wrapper,
-    });
+    const { result, rerender } = renderHook(
+      ({ accountId }) => {
+        const state = useLocalFeedSyncStatuses(accountId);
+        return { ...state, displayedOutcome: state.retryOutcomeFor("feed-1", state.statusQuery.data?.[0]) };
+      },
+      { initialProps: { accountId: "acc-1" }, wrapper },
+    );
 
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
     act(() => result.current.retryFeed("feed-1"));
@@ -344,6 +340,11 @@ describe("useLocalFeedSyncStatuses", () => {
     await waitFor(() => expect(result.current.statusQuery.isSuccess).toBe(true));
 
     await act(async () => {
+      currentStatus = {
+        ...failedStatus,
+        last_attempt_at: new Date(Date.now() + (later ? 10_000 : 0)).toISOString(),
+        diagnostic_id: "73b01db3-f221-4040-b1c3-1646858a9001",
+      };
       resolveSync?.(Result.succeed(failedSync));
     });
     await waitFor(() =>
@@ -356,15 +357,18 @@ describe("useLocalFeedSyncStatuses", () => {
 
     useUiStore.setState({ subscriptionsWorkspace: { kind: "index", accountId: "acc-1" } });
     rerender({ accountId: "acc-1" });
-    await waitFor(() => expect(result.current.statusQuery.data?.[0]?.last_attempt_at).toBe("2026-11-20T12:00:00Z"));
-    expect(result.current.retryOutcomeFor("feed-1")).toBe("incomplete");
+    await waitFor(() => {
+      expect(result.current.statusQuery.data?.[0]).toEqual(currentStatus);
+      expect(result.current.displayedOutcome).toBe(later ? "incomplete" : "incomplete-current");
+    });
+    expect(result.current.retryOutcomeFor("feed-1", failedStatus)).toBe("incomplete");
 
-    // The outcome settled while its status query was inactive, so the first status read after reopening anchors it.
+    currentStatus = { ...currentStatus, last_attempt_at: new Date(Date.now() + 20_000).toISOString() };
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: localFeedSyncStatusesQueryKey("acc-1") });
     });
-    await waitFor(() => expect(result.current.statusQuery.data?.[0]?.last_attempt_at).toBe("2026-11-21T12:00:00Z"));
-    expect(result.current.retryOutcomeFor("feed-1")).toBeNull();
+    await waitFor(() => expect(result.current.statusQuery.data?.[0]).toEqual(currentStatus));
+    expect(result.current.displayedOutcome).toBeNull();
   });
 
   it("prevents duplicate requests for one pending account/feed pair", async () => {

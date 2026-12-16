@@ -220,7 +220,33 @@ describe("SubscriptionDetailPane", () => {
         />,
       );
       expect(within(card).queryByRole("button", { name: "Copy diagnostic number" })).not.toBeInTheDocument();
-      expect(within(card).getByText("We couldn’t confirm whether this attem…246 tokens truncated…-error-detail"));
+      expect(within(card).getByText("We couldn’t confirm whether this attempt changed any data.")).toBeVisible();
+      expect(within(card).getByText("URR-FEED-UNKNOWN")).toBeVisible();
+    }
+    expect(onCopyDiagnosticId).not.toHaveBeenCalled();
+  });
+
+  it("keeps the specific recovery and diagnostic number for a confirmed retry failure", () => {
+    const diagnosticId = "73b01db3-f221-4040-b1c3-1646858a9001";
+    const onCopyDiagnosticId = vi.fn();
+    const onEditFeed = vi.fn();
+    render(
+      <SubscriptionDetailPane
+        {...baseProps}
+        fetchError={{
+          feed_id: "feed-1",
+          last_attempt_at: "2026-04-05T12:00:00Z",
+          last_success_at: null,
+          error_kind: "private_address_blocked",
+          error_count: 2,
+          diagnostic_id: diagnosticId,
+        }}
+        retryOutcome="incomplete-current"
+        onCopyDiagnosticId={onCopyDiagnosticId}
+        onEditFeed={onEditFeed}
+      />,
+    );
+    const card = within(screen.getByTestId("subscriptions-fetch-error-detail"));
     const primary = card.getAllByRole("button")[0];
     expect(primary).toHaveAccessibleName("Check feed settings");
     fireEvent.click(primary);
