@@ -168,7 +168,6 @@ export function AppToastView({
     SeverityIcon,
     progress,
     actions: orderedActions,
-    focusableWhenDisabled: variant === "opml-export",
     linkAction,
     isDecision,
     showClose,
@@ -217,7 +216,6 @@ function AppToastStackedContent({
   SeverityIcon,
   progress,
   actions,
-  focusableWhenDisabled,
   linkAction,
   isDecision,
   showClose,
@@ -298,9 +296,9 @@ function AppToastStackedContent({
           })}
         >
           {quietActions.map((action) => (
-            <ToastLinkAction key={action.label} action={action} focusableWhenDisabled={focusableWhenDisabled} />
+            <ToastLinkAction key={action.label} action={action} />
           ))}
-          {linkAction && <ToastLinkAction action={linkAction} focusableWhenDisabled={focusableWhenDisabled} />}
+          {linkAction && <ToastLinkAction action={linkAction} />}
           {isDecision && (
             <div className={toastActionsVariants({ align: "end" })} data-testid={`${testId}-action-pair`}>
               {actions.map((action, index) => {
@@ -311,7 +309,7 @@ function AppToastStackedContent({
                     type="button"
                     onClick={action.onClick}
                     disabled={resolveActionDisabled(action.disabled)}
-                    focusableWhenDisabled={focusableWhenDisabled}
+                    focusableWhenDisabled={action.focusableWhenDisabled}
                     variant={isPrimary ? "default" : "outline"}
                     size="multiline"
                     data-action-role={isPrimary ? "primary" : "secondary"}
@@ -339,16 +337,15 @@ function ToastCompletionMessage({ message }: { message?: string }) {
 
 type ToastLinkActionProps = {
   action: ToastAction;
-  focusableWhenDisabled: boolean;
 };
 
-function ToastLinkAction({ action, focusableWhenDisabled }: ToastLinkActionProps) {
+function ToastLinkAction({ action }: ToastLinkActionProps) {
   return (
     <Button
       type="button"
       onClick={action.onClick}
       disabled={resolveActionDisabled(action.disabled)}
-      focusableWhenDisabled={focusableWhenDisabled}
+      focusableWhenDisabled={action.focusableWhenDisabled}
       variant="ghost"
       size="multiline"
       className={cn(

@@ -555,7 +555,7 @@ describe("useAccountDetailDangerZone", () => {
       const pendingToast = useUiStore.getState()[slot];
       expect(pendingToast).toMatchObject({
         message: "Opening save location…",
-        actions: [{ label: "Open save location", disabled: true }],
+        actions: [{ label: "Open save location", disabled: true, focusableWhenDisabled: true }],
       });
       act(() => {
         pendingToast?.actions?.[0]?.onClick();

@@ -16,7 +16,7 @@ export function announceOpmlExport(t: TFunction<"settings">, receipt: OpmlExport
         ...toast,
         message: t("account.export_opml_opening_location"),
         persistent: true,
-        actions: [{ ...action, disabled: true }],
+        actions: [{ ...action, disabled: true, focusableWhenDisabled: true }],
       };
       started.showToast(pending, { replaceCurrent: toast });
       const result = await revealExportedOpml(receipt.export_id);

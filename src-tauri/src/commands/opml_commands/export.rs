@@ -134,6 +134,21 @@ mod tests {
         assert!(reveal.path_for(&second.export_id).is_none());
     }
 
+    #[test]
+    fn successful_export_has_a_display_name_for_an_unnamed_request() {
+        let root = tempfile::tempdir().unwrap();
+        let nested = root.path().join("nested");
+        std::fs::create_dir(&nested).unwrap();
+        let requested = nested.join("..");
+        assert!(requested.file_name().is_none());
+
+        let path = validate_opml_export_path(requested.to_str().unwrap().to_owned()).unwrap();
+        write_opml_export_atomic(&path, "<opml />").unwrap();
+
+        let receipt = OpmlExportReveal::default().remember(path);
+        assert_eq!(receipt.file_name, "feeds.opml");
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn reveals_the_original_non_utf8_linux_file_name() {
