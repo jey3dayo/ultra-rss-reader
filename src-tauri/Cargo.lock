@@ -5927,7 +5927,7 @@ dependencies = [
 
 [[package]]
 name = "ultra-rss-reader"
-version = "0.67.59"
+version = "0.67.60"
 dependencies = [
  "ammonia",
  "async-trait",
