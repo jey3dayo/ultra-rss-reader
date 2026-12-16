@@ -214,9 +214,6 @@ pub(crate) async fn sync_greader_feeds(
         .collect::<HashSet<_>>();
     let deleted_subscription_count =
         delete_missing_greader_subscriptions(db, account, &remote_subscription_ids)?;
-    if crate::service::feed_tag_sync::reconcile_subscriptions(db, account.id.as_ref()).is_err() {
-        tracing::warn!("Could not match subscription tags after FreshRSS subscription refresh");
-    }
     info!(
         account_id = %account.id.as_ref(),
         phase = "subscriptions",

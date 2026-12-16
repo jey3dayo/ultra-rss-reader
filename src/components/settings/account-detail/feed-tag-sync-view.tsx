@@ -59,7 +59,7 @@ type Props = {
   pending: boolean;
   failed: boolean;
   inboxFailed?: boolean;
-  reason?: "limit" | "unsupported_folder" | "unavailable" | null;
+  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };
@@ -131,16 +131,12 @@ function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
 
 function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inboxFailed" | "reason">) {
   const { t } = useTranslation("settings");
-  const message =
-    reason === "limit"
-      ? "tag_sync.limit"
-      : reason === "unsupported_folder"
-        ? "tag_sync.unsupported_folder"
-        : "tag_sync.failed";
   return (
     <>
       {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
-      {failed && <SettingsErrorCard message={t(message)} />}
+      {failed && (
+        <SettingsErrorCard message={t(reason && reason !== "unavailable" ? `tag_sync.${reason}` : "tag_sync.failed")} />
+      )}
     </>
   );
 }

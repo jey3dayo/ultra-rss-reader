@@ -49,7 +49,7 @@ impl Operation {
             || self.group != group
             || !is_digest(group)
             || !is_uuid(&self.device)
-            || !(1..i64::MAX).contains(&self.sequence)
+            || !(1..=99_999_999).contains(&self.sequence)
             || !(0..i64::MAX).contains(&self.clock)
             || self.changes.is_empty()
             || !self

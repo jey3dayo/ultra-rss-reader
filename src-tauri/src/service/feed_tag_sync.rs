@@ -94,6 +94,34 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     })
 }
 
+fn carry_unseen_files(
+    db: &Mutex<DbManager>,
+    account: &str,
+    destination: &str,
+) -> Result<(), AppError> {
+    let channel = {
+        let guard = lock_db(db)?;
+        let channel = daily::channel(guard.reader(), account)?.ok_or_else(failed)?;
+        channel.check(guard.reader())?;
+        channel
+    };
+    let Some(source) = channel.folder.as_deref() else {
+        return Ok(());
+    };
+    if source == destination || !Path::new(source).try_exists().map_err(|_| failed())? {
+        return Ok(());
+    }
+    let scanned = scan(Path::new(source), &channel.group).map_err(|_| failed())?;
+    let pending = {
+        let guard = lock_db(db)?;
+        daily::compare_folder(guard.reader(), &channel, scanned.received)?.incoming
+    };
+    if !pending.is_empty() {
+        publish_outbox(Path::new(destination), &channel.group, &pending).map_err(|_| failed())?;
+    }
+    Ok(())
+}
+
 pub(crate) fn configure(
     db: &Mutex<DbManager>,
     account: &str,
@@ -101,6 +129,9 @@ pub(crate) fn configure(
     path: Option<String>,
 ) -> Result<(), AppError> {
     let _io = IO.lock().map_err(|_| failed())?;
+    if matches!(setting, Setting::ChangeFolder) {
+        carry_unseen_files(db, account, path.as_deref().ok_or_else(failed)?)?;
+    }
     let guard = lock_db(db)?;
     let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
         .map_err(DomainError::from)?;
@@ -130,23 +161,6 @@ pub(crate) fn configure(
     Ok(())
 }
 
-pub(crate) fn reconcile_subscriptions(
-    db: &Mutex<DbManager>,
-    account: &str,
-) -> Result<(), AppError> {
-    let guard = lock_db(db)?;
-    let Some(ch) = daily::channel(guard.reader(), account)? else {
-        return Ok(());
-    };
-    if ch.folder.is_some() {
-        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-            .map_err(DomainError::from)?;
-        daily::reconcile(&tx, &ch, &[], &[])?;
-        tx.commit().map_err(DomainError::from)?;
-    }
-    Ok(())
-}
-
 impl From<AppError> for FolderIssue {
     fn from(_: AppError) -> Self {
         Self::Unavailable
@@ -161,22 +175,33 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         ch
     };
     let root = Path::new(original.folder.as_ref().ok_or_else(failed)?);
-    let scan = scan(root, &original.group)?;
-    outcome.rejected = scan.rejected;
-    let ch = {
-        let guard = lock_db(db)?;
-        let incoming = daily::unseen(guard.reader(), &original, scan.received)?;
-        if incoming.is_empty() {
-            original.clone()
-        } else {
-            let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-                .map_err(DomainError::from)?;
-            let (active, changed) = daily::receive_batch(&tx, &original, &incoming)?;
-            tx.commit().map_err(DomainError::from)?;
-            outcome.changed = changed;
-            active
+    let (received, issue) = match scan(root, &original.group) {
+        Ok(scan) => {
+            outcome.rejected = scan.rejected;
+            (scan.received, None)
         }
+        Err(issue) => (Vec::new(), Some(issue)),
     };
+    let (ch, missing) = {
+        let guard = lock_db(db)?;
+        let delta = if issue.is_none() {
+            daily::compare_folder(guard.reader(), &original, received)?
+        } else {
+            Default::default()
+        };
+        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+            .map_err(DomainError::from)?;
+        let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
+        tx.commit().map_err(DomainError::from)?;
+        outcome.changed = changed;
+        if let Some(issue) = issue {
+            return Err(issue);
+        }
+        (ch, delta.missing)
+    };
+    if !missing.is_empty() {
+        publish_outbox(root, &ch.group, &missing)?;
+    }
     flush_outbox(db, &ch, root)?;
     let (changed, failed) = inbox::run(db, &ch);
     let export_failed = changed && flush_outbox(db, &ch, root).is_err();
@@ -195,7 +220,7 @@ fn flush_outbox(
         daily::outbox(guard.reader(), ch)?
     };
     if !pending.is_empty() {
-        publish_outbox(root, &ch.group, &ch.device, &pending)?;
+        publish_outbox(root, &ch.group, &pending)?;
         let guard = lock_db(db)?;
         let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
             .map_err(DomainError::from)?;
@@ -222,3 +247,6 @@ pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {
         })
         .collect())
 }
+
+#[cfg(test)]
+mod tests;

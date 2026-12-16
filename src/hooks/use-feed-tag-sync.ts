@@ -24,7 +24,7 @@ async function refreshTags(client: QueryClient, accountId: string) {
 
 type ConfigurationFailure = FeedTagSyncSetting["action"] | null;
 
-type Notice = "limit" | "unsupported_folder" | "unavailable" | null;
+type Notice = "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
 
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
@@ -105,10 +105,6 @@ export function useAutomaticFeedTagSync(ready: boolean) {
         event.action.type === "success" &&
         getQueryKeyRootName(event.query.queryKey) === "feeds"
       ) {
-        if (typeof event.query.queryKey[2] === "string") {
-          void client.invalidateQueries({ queryKey: queryKeys.feedTags.byAccount(event.query.queryKey[2]) });
-          void client.invalidateQueries({ queryKey: [...queryKeys.feedTagged.root, event.query.queryKey[2]] });
-        }
         request();
       }
     });

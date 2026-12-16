@@ -125,7 +125,7 @@ pub(crate) fn acknowledge(
         tx.execute(
             "UPDATE feed_tag_sync_events SET state='shared'
              WHERE account_id=?1 AND device_id=?2 AND sequence=?3 AND state='outbox' AND payload=?4",
-            params![ch.account, ch.device, op.sequence, encode(op)?],
+            params![ch.account, op.device, op.sequence, encode(op)?],
         )?;
     }
     Ok(())

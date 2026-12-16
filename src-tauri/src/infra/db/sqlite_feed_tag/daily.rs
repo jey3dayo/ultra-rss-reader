@@ -11,11 +11,12 @@ use crate::domain::feed_tag::transfer::{group_digest, remote_digest, Additions};
 mod apply;
 mod exchange;
 mod paused;
+mod publication;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use apply::{acknowledge, confirm_merge, inspect, reconcile, Report};
-pub(crate) use exchange::{change_folder, disconnect, receive_batch, unseen};
+pub(crate) use exchange::{change_folder, compare_folder, disconnect, receive_batch};
 pub(crate) use paused::{paused_changes, resume, PausedChange};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,19 +178,7 @@ pub(crate) fn record(
         if ch.folder.is_none() {
             return enqueue(tx, &ch, changes, false, true);
         }
-        let shared = shared_projection(tx, account)?;
-        let local = projection(tx, account)?;
-        let mut published: BTreeSet<_> = shared.names.keys().cloned().collect();
-        for change in &changes {
-            if let Change::Name { tag, .. } = change {
-                if !local.names.contains_key(tag)
-                    && !local.removed.contains(tag)
-                    && !local.aliases.contains_key(tag)
-                {
-                    published.insert(tag.clone());
-                }
-            }
-        }
+        let published = publication::for_edits(tx, account, &changes)?;
         let (outbox, held) = changes.into_iter().partition(|change| match change {
             Change::Name { tag, .. } | Change::Delete { tag } | Change::Link { tag, .. } => {
                 published.contains(tag)
@@ -321,7 +310,7 @@ pub(crate) fn outbox(conn: &Connection, ch: &Channel) -> DomainResult<Vec<Operat
         return Err(invalid());
     }
     let mut stmt = conn.prepare(
-        "SELECT payload FROM feed_tag_sync_events WHERE account_id=?1 AND state='outbox' ORDER BY sequence",
+        "SELECT payload FROM feed_tag_sync_events WHERE account_id=?1 AND state='outbox' ORDER BY device_id,sequence",
     )?;
     let rows = stmt.query_map([&ch.account], |row| row.get(0))?;
     rows.map(|row| decode(row?)).collect()
