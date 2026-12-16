@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   resolveArticleListSearchScope,
   useArticleListSearch,
@@ -52,18 +52,35 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
   const selectedAccountId = uiState.selectedAccountId;
   const contextKey = JSON.stringify([selectedAccountId, sources.sourcePlan.sourceKey, uiState.viewMode]);
   const [expandedContext, setExpandedContext] = useState<string | null>(null);
-  if (expandedContext !== null && expandedContext !== contextKey) {
-    setExpandedContext(null);
-  }
+  useEffect(() => {
+    if (expandedContext === null) return;
+    return useUiStore.subscribe((current, previous) => {
+      if (
+        current.selectedAccountId !== previous.selectedAccountId ||
+        current.viewMode !== previous.viewMode ||
+        current.selection !== previous.selection
+      ) {
+        setExpandedContext(null);
+      }
+    });
+  }, [expandedContext]);
   const broadened = searchScope != null && expandedContext === contextKey;
   const actualScope = broadened ? undefined : searchScope;
   const search = useArticleListSearch({ selectedAccountId, scope: actualScope });
-  const { handleCloseSearch: closeSearch } = search;
+  const { handleCloseSearch: closeSearch, setSearchQuery } = search;
   const restoreSearchScope = useCallback(() => setExpandedContext(null), []);
   const handleCloseSearch = useCallback(() => {
     restoreSearchScope();
     closeSearch();
   }, [closeSearch, restoreSearchScope]);
+  const changeSearchQuery = useCallback(
+    (value: string) => {
+      const clearExpandedSearch = broadened && value.trim().length === 0;
+      if (clearExpandedSearch) restoreSearchScope();
+      setSearchQuery(value, clearExpandedSearch);
+    },
+    [broadened, restoreSearchScope, setSearchQuery],
+  );
   const broadenSearchScope = useCallback(() => {
     const current = useUiStore.getState();
     const currentPlan = resolveReaderSourcePlan(current.selection, current.viewMode, current.selectedAccountId);
@@ -98,6 +115,7 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
     source: sources,
     ...search,
     handleCloseSearch,
+    setSearchQuery: changeSearchQuery,
     searchResults,
     searchScopeControls: {
       description: scopeCopy?.description ?? "",

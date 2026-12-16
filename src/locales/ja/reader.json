@@ -82,6 +82,7 @@
   "search_no_results_description": "別のキーワードを試してください。",
   "mark_all_as_read": "すべて既読にする",
   "mark_all_as_read_disabled": "フィードまたはフォルダで使用できます",
+  "mark_all_as_read_unavailable_account_search": "アカウント全体の検索中は一括既読にできません",
   "mark_same_site_feeds_read": "{{host}} を既読にする",
   "confirm_mark_same_site_feeds_read_one": "{{host}} の1フィードを既読にしますか？",
   "confirm_mark_same_site_feeds_read_other": "{{host}} の{{count, count}}フィードを既読にしますか？",

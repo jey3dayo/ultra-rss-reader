@@ -87,9 +87,11 @@ export function useArticleListViewProps({
       restoreSearchScopeLabel: searchScopeControls?.onRestore ? t("search_restore_scope") : undefined,
       onRestoreSearchScope: searchScopeControls?.onRestore,
       labels: {
-        markAllReadLabel: markAllReadEnabled
-          ? t("mark_all_as_read")
-          : t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_as_read_disabled"),
+        markAllReadLabel: searchScopeControls?.broadened
+          ? t("mark_all_as_read_unavailable_account_search")
+          : markAllReadEnabled
+            ? t("mark_all_as_read")
+            : t(hasFeedTagFilter(selection) ? "feed_tags.bulk_disabled" : "mark_all_as_read_disabled"),
         markAllReadButtonText: t("mark_all_read_short"),
         searchArticlesLabel: t("search_articles"),
         searchArticlesButtonText: t("search_short"),

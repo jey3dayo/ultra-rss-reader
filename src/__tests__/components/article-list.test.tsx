@@ -15,6 +15,7 @@ import { APP_EVENTS } from "@/constants/events";
 import * as articleHooks from "@/hooks/use-articles";
 import * as tagHooks from "@/hooks/use-tags";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -514,6 +515,7 @@ describe("ArticleList", () => {
     const user = userEvent.setup();
     const { wrapper, queryClient } = createQueryWrapper();
     const available = createDeferred<never[]>();
+    const refetch = createDeferred<never[]>();
     const otherMatch = {
       ...sampleArticles[0],
       id: "match-other-feed",
@@ -522,7 +524,7 @@ describe("ArticleList", () => {
       is_read: true,
     };
     const searchRequests: { accountId: unknown; query: unknown; scope: unknown }[] = [];
-    let stage: "pending" | "failure" | "empty" = "pending";
+    let stage: "pending" | "failure" | "empty" | "refetch" = "pending";
     setupTauriMocks((cmd, args) => {
       if (cmd === "list_accounts") return sampleAccounts;
       if (cmd === "list_feeds") return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
@@ -530,6 +532,7 @@ describe("ArticleList", () => {
         searchRequests.push({ accountId: args.accountId, query: args.query, scope: args.scope });
         if (!args.scope) return [otherMatch];
         if (stage === "pending") return available.promise;
+        if (stage === "refetch") return refetch.promise;
         if (stage === "failure") throw { type: "Retryable", message: "Network offline" } satisfies AppError;
         return [];
       }
@@ -554,7 +557,15 @@ describe("ArticleList", () => {
     stage = "empty";
     await act(async () => queryClient.invalidateQueries());
 
-    await user.click(await screen.findByRole("button", { name: broadenLabel }));
+    const beforeRefetch = searchRequests.length;
+    stage = "refetch";
+    act(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.search.root });
+    });
+    await waitFor(() => expect(searchRequests).toHaveLength(beforeRefetch + 1));
+    await user.click(screen.getByRole("button", { name: broadenLabel }));
+    stage = "empty";
+    await act(async () => refetch.resolve([]));
     expect(await screen.findByText(otherMatch.title)).toBeInTheDocument();
     expect(input).toHaveValue("Nope");
     expect(input).toHaveAccessibleDescription(/Search scope:.*All articles.*All/i);
@@ -567,6 +578,16 @@ describe("ArticleList", () => {
     expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
 
     await user.click(screen.getByRole("button", { name: broadenLabel }));
+    expect(
+      screen.getByRole("button", { name: "Mark all as read is unavailable during account-wide search" }),
+    ).toBeDisabled();
+    await user.clear(input);
+    expect(screen.getByRole("button", { name: "UNREAD" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Return to the original search scope" })).not.toBeInTheDocument();
+    expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
+    await user.type(input, "Nope");
+    await user.click(await screen.findByRole("button", { name: broadenLabel }));
     act(() => useUiStore.getState().selectAccount("acc-2"));
     expect(screen.queryByRole("textbox", { name: "Search articles" })).not.toBeInTheDocument();
     expect(searchRequests.some(({ accountId }) => accountId === "acc-2")).toBe(false);

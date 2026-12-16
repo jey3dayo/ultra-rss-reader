@@ -92,7 +92,7 @@ export type UseArticleListViewPropsParams = {
   handleMarkAllRead: () => void;
   handleToggleSearch: () => void;
   handleCloseSearch: () => void;
-  setSearchQuery: (value: string) => void;
+  setSearchQuery: (value: string, clearDebouncedQuery?: boolean) => void;
   listRef: RefObject<HTMLDivElement | null>;
   viewportRef: RefObject<HTMLDivElement | null>;
   handleListKeyDownCapture: (event: KeyboardEvent<HTMLDivElement>) => void;

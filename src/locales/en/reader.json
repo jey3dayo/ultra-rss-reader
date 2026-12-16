@@ -82,6 +82,7 @@
   "search_no_results_description": "Try a different keyword.",
   "mark_all_as_read": "Mark all as read",
   "mark_all_as_read_disabled": "Available for feeds and folders",
+  "mark_all_as_read_unavailable_account_search": "Mark all as read is unavailable during account-wide search",
   "mark_same_site_feeds_read": "Mark {{host}} as read",
   "confirm_mark_same_site_feeds_read_one": "Mark 1 feed from {{host}} as read?",
   "confirm_mark_same_site_feeds_read_other": "Mark {{count, count}} feeds from {{host}} as read?",
