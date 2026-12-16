@@ -46,7 +46,7 @@ async function restartApplication(): Promise<void> {
     Result.inspectError((error) => {
       useUiStore
         .getState()
-        .showToast({ message: localizeUserVisibleAppErrorMessage(error.message), severity: "error", persistent: true });
+        .showToast({ message: localizeUserVisibleAppErrorMessage(error), severity: "error", persistent: true });
       logRuntimeDiagnostic("app-action-window", "[actions:window] restart-app failed.", error);
     }),
   );
