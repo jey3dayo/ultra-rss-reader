@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
@@ -72,4 +73,22 @@ it("edits subscription tags in the same dialog, preserves unsaved feed fields, a
     args: { accountId: feed.account_id, feedIds: [feed.id], tagIds: ["p"] },
   });
   expect(calls.some(({ cmd }) => cmd === "rename_feed" || cmd === "update_feed_folder")).toBe(false);
+});
+
+it("keeps a confirmed empty subscription tag summary visible while refreshing in the background", async () => {
+  const feed = sampleFeeds[0];
+  const { queryClient, wrapper } = createQueryWrapper();
+  const queryKey = queryKeys.feedTags.byAccount(feed.account_id);
+  const refresh = createDeferred<FeedTagDto[]>();
+  queryClient.setQueryData(queryKey, []);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  setupTauriMocks((cmd) => (cmd === "list_feed_tags" ? refresh.promise : undefined));
+  render(<FeedEditDialog feed={feed} open onOpenChange={vi.fn()} />, { wrapper });
+
+  try {
+    await waitFor(() => expect(queryClient.isFetching({ queryKey })).toBe(1));
+    expect(screen.getByText("No tags assigned")).toBeVisible();
+  } finally {
+    await act(async () => refresh.resolve([]));
+  }
 });

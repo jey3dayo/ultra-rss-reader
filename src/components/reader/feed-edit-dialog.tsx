@@ -21,10 +21,12 @@ function FeedEditTagPane(props: Omit<ComponentProps<typeof SingleFeedTagPanel>, 
   return <SingleFeedTagPanel {...props} closeLabel={t("back")} query={query} focusHeading />;
 }
 
+type SecondaryFeedDialog = { kind: "tags"; feed: FeedDto } | { kind: "unsubscribe" } | null;
+
 export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedEditDialogProps) {
   const folderLabelId = useId();
-  const [unsubscribeOpen, setUnsubscribeOpen] = useState(false);
-  const [tagFeed, setTagFeed] = useState<FeedDto | null>(null);
+  const [secondaryDialog, setSecondaryDialog] = useState<SecondaryFeedDialog>(null);
+  const unsubscribeOpen = secondaryDialog?.kind === "unsubscribe";
   const tagBusy = useRef(false);
   const restoreTagButton = useRef(false);
   const queryClient = useQueryClient();
@@ -33,6 +35,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     accountScope === "subscriptions" ? (s.subscriptionsWorkspace?.accountId ?? null) : s.selectedAccountId,
   );
   const isStale = feed.account_id !== selectedAccountId;
+  const tagFeed = secondaryDialog?.kind === "tags" ? secondaryDialog.feed : null;
   const activeTagFeed = open && !isStale && tagFeed?.id === feed.id ? tagFeed : null;
   const attachTagButton = useCallback((element: HTMLButtonElement | null) => {
     if (element && restoreTagButton.current) {
@@ -40,20 +43,10 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
       restoreFocusOnMicrotask(element);
     }
   }, []);
-  const closeFeedEdit = useCallback(
-    (next: boolean) => {
-      if (!next) {
-        setTagFeed(null);
-        restoreTagButton.current = false;
-      }
-      onOpenChange(next);
-    },
-    [onOpenChange],
-  );
   function leaveTagPane() {
     if (tagBusy.current) return;
     restoreTagButton.current = true;
-    setTagFeed(null);
+    setSecondaryDialog(null);
   }
   function isTagTargetActive(target: FeedDto) {
     const current = useUiStore.getState();
@@ -106,7 +99,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
   const controller = useFeedEditDialogController({
     feed,
     open,
-    onOpenChange: closeFeedEdit,
+    onOpenChange,
     claimOperation,
     releaseOperation,
     feedUrlEditable,
@@ -115,7 +108,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     open,
     feedSiteUrl: feed.site_url,
     feedUrl: feed.url,
-    onOpenChange: closeFeedEdit,
+    onOpenChange,
     folderLabelId,
     controller,
   });
@@ -135,13 +128,13 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     // stale account. Reset it here, and do so independently of `open`: once the outer dialog
     // has closed this effect would otherwise never run again.
     // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- accepted risk (account-change reset), .claude/rules/react-doctor-triage.md "Adjust State On Prop Change Findings"
-    setUnsubscribeOpen(false);
+    setSecondaryDialog(null);
 
     if (open) {
       // react-doctor-disable-next-line react-doctor/no-prop-callback-in-effect -- accepted risk (owner-close request), .claude/rules/react-doctor-triage.md "Prop Callback In Effect Findings"
-      closeFeedEdit(false);
+      onOpenChange(false);
     }
-  }, [open, isStale, operationActive, closeFeedEdit]);
+  }, [open, isStale, operationActive, onOpenChange]);
 
   const handleConfirmUnsubscribe = async () => {
     if (!claimOperation()) {
@@ -154,7 +147,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
         accountId: feed.account_id,
         title: feed.title,
         onSuccess: () => {
-          setUnsubscribeOpen(false);
+          setSecondaryDialog(null);
           onOpenChange(false);
         },
       });
@@ -175,7 +168,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
           disabled: isStale || operationActive,
           buttonRef: attachTagButton,
           edit: () => {
-            if (!operationActiveRef.current && isTagTargetActive(feed)) setTagFeed(feed);
+            if (!operationActiveRef.current && isTagTargetActive(feed)) setSecondaryDialog({ kind: "tags", feed });
           },
         }}
         onLeaveTagPane={leaveTagPane}
@@ -193,14 +186,19 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
           if (isStale) {
             return;
           }
-          setUnsubscribeOpen(true);
+          setSecondaryDialog({ kind: "unsubscribe" });
         }}
       />
       <UnsubscribeDialog
         feed={feed}
         open={unsubscribeOpen}
         pending={operationActive || deleteFeedMutation.isPending}
-        onOpenChange={setUnsubscribeOpen}
+        onOpenChange={(next) => {
+          setSecondaryDialog((current) => {
+            if (next) return { kind: "unsubscribe" };
+            return current?.kind === "unsubscribe" ? null : current;
+          });
+        }}
         onConfirm={handleConfirmUnsubscribe}
       />
     </>

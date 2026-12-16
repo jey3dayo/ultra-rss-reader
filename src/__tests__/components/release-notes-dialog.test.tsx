@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { createSettingsDirtyStateRegistry } from "@/components/settings/hooks/settings-dirty-state-registry";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
@@ -89,6 +89,30 @@ describe("ReleaseNotesDialog", () => {
     await waitFor(() => expect(trigger).toHaveFocus());
   });
 
+  it("uses purchaser-facing notes for Store builds both directly and from history", async () => {
+    vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+    const warning = "This version changes the database format. You cannot downgrade after updating.";
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_release_notes") return { body: `${warning}\n- Feed tags （#1115, #1116, #1117, #1139）` };
+      if (cmd === "get_release_history") {
+        return { releases: [{ version: "1.2.2", body: "- Earlier changes (#1005)" }], has_more: false };
+      }
+      return null;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    expect(await screen.findByText("Feed tags")).toBeVisible();
+    expect(screen.getByText(warning)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Version history" }));
+    expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "v1.2.2" }));
+    expect(await screen.findByText("Earlier changes")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
+  });
+
   it("keeps the installed version accessible when history fails and allows retry", async () => {
     let failed = false;
     setupTauriMocks((cmd) => {
@@ -119,9 +143,9 @@ describe("ReleaseNotesDialog", () => {
     expect(within(dialog).getByRole("status")).toHaveTextContent("Loading release notes");
     expect(within(dialog).getByRole("button", { name: "Open on GitHub" })).toBeEnabled();
 
-    await act(async () => response.resolve({ body: "## 🐛 Bug Fixes\n- <strong>Literal text</strong>" }));
+    await act(async () => response.resolve({ body: "## 🐛 Bug Fixes\n- <strong>Literal text</strong> (#1030)" }));
     expect(within(dialog).getByRole("heading", { name: "Fixes" })).toBeVisible();
-    expect(within(dialog).getByRole("listitem")).toHaveTextContent("<strong>Literal text</strong>");
+    expect(within(dialog).getByRole("listitem")).toHaveTextContent("<strong>Literal text</strong> (#1030)");
     expect(dialog.querySelector("strong")).toBeNull();
     expect(within(dialog).queryByRole("status")).toBeNull();
   });
