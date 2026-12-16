@@ -345,36 +345,58 @@ describe("useAccountDetailDangerZone", () => {
     },
   );
 
-  it("does not replace a newer completed import for the same Local account", async () => {
-    const account = { ...sampleAccounts[0], kind: "Local" };
-    const queryClient = createTestQueryClient();
-    const oldResult = createDeferred<ReturnType<typeof Result.succeed<{ feeds: []; duplicate_count: number }>>>();
-    importOpmlMock
-      .mockReturnValueOnce(oldResult.promise)
-      .mockResolvedValueOnce(Result.succeed({ feeds: [sampleFeeds[0]], duplicate_count: 4 }));
-    const renderImport = () =>
-      renderHook(() => useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }));
-    useUiStore.getState().openSettingsAccount(account.id);
-    const first = renderImport();
-    let oldImport: Promise<void> | undefined;
-    act(() => {
-      oldImport = first.result.current.handleImportOpml(new File(["<opml />"], "first.opml"));
-    });
-    await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
-    first.unmount();
+  it.each(["success", "failure", "rejection"])(
+    "keeps the latest successful import after a newer %s on the same Local account",
+    async (outcome) => {
+      const account = { ...sampleAccounts[0], kind: "Local" };
+      const queryClient = createTestQueryClient();
+      const oldReport = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+      const oldResult = createDeferred<ReturnType<typeof Result.succeed<typeof oldReport>>>();
+      importOpmlMock.mockReturnValueOnce(oldResult.promise);
+      if (outcome === "success") {
+        importOpmlMock.mockResolvedValueOnce(Result.succeed({ feeds: [sampleFeeds[0]], duplicate_count: 4 }));
+      } else if (outcome === "failure") {
+        importOpmlMock.mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "Invalid XML" }));
+      } else {
+        importOpmlMock.mockRejectedValueOnce(new Error("Invalid XML"));
+      }
+      const renderImport = () =>
+        renderHook(() => useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }));
+      useUiStore.getState().openSettingsAccount(account.id);
+      const first = renderImport();
+      let oldImport: Promise<void> | undefined;
+      act(() => {
+        oldImport = first.result.current.handleImportOpml(new File(["<opml />"], "first.opml"));
+      });
+      await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
+      first.unmount();
+      useUiStore.getState().closeSettings();
+      useUiStore.getState().openSettingsAccount(account.id);
 
-    const newer = renderImport();
-    await act(async () => newer.result.current.handleImportOpml(new File(["<opml />"], "second.opml")));
-    expect(useUiStore.getState().toastMessage?.message).toBe("OPML imported: 1 added, 4 duplicates skipped.");
+      const newer = renderImport();
+      await act(async () => newer.result.current.handleImportOpml(new File(["<opml />"], "second.opml")));
+      const newerSummary = "OPML imported: 1 added, 4 duplicates skipped.";
+      const failure = "Failed to import OPML: Invalid XML";
+      expect(useUiStore.getState().toastMessage?.message).toBe(outcome === "success" ? newerSummary : failure);
 
-    await act(async () => {
-      oldResult.resolve(Result.succeed({ feeds: [], duplicate_count: 2 }));
-      await oldImport;
-    });
-    const ui = useUiStore.getState();
-    expect(ui.toastMessage?.message).toBe("OPML imported: 1 added, 4 duplicates skipped.");
-    expect(ui.toastAnnouncements.at(-1)?.message).toBe("OPML imported: 1 added, 4 duplicates skipped.");
-  });
+      await act(async () => {
+        oldResult.resolve(Result.succeed(oldReport));
+        await oldImport;
+      });
+      const ui = useUiStore.getState();
+      const expected =
+        outcome === "success"
+          ? newerSummary
+          : `OPML imported: 1 added, 2 duplicates skipped. Account: ${account.name}.`;
+      expect(ui.toastMessage?.message).toBe(expected);
+      expect(ui.toastAnnouncements.at(-1)?.message).toBe(expected);
+      if (outcome !== "success") {
+        expect(newer.result.current.dataSectionErrorMessage).toBe(failure);
+        expect(ui.settingsOpen).toBe(true);
+        expect(ui.subscriptionsWorkspace).toBeNull();
+      }
+    },
+  );
 
   it("uses the account snapshot from export start for the suggested filename and command", async () => {
     const dialogResult = createDeferred<string | null>();

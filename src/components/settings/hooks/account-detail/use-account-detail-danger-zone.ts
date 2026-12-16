@@ -263,7 +263,7 @@ export function useAccountDetailDangerZone({
       const opmlContent = await file.text();
       const importResult = await importOpml(importAccountId, opmlContent);
       if (!mountedRef.current && !isLocalImport) return;
-      const shouldReport = receipt?.settle() ?? true;
+      const shouldReport = receipt?.settle(Result.isSuccess(importResult)) ?? true;
 
       Result.pipe(
         importResult,
@@ -322,7 +322,7 @@ export function useAccountDetailDangerZone({
         }),
       );
     } catch (error) {
-      const shouldReport = receipt?.settle() ?? true;
+      const shouldReport = receipt?.settle(false) ?? true;
       if (mountedRef.current && shouldReport) {
         showImportError({ message: getErrorMessage(error) });
       }
