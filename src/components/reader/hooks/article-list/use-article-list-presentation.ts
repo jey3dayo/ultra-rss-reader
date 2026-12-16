@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useArticleListEffects } from "@/components/reader/hooks/article-list/use-article-list-effects";
 import { useArticleListGroups } from "@/components/reader/hooks/article-list/use-article-list-groups";
 import { useArticleListHeaderController } from "@/components/reader/hooks/article-list/use-article-list-header-controller";
@@ -34,6 +35,7 @@ export function useArticleListPresentation({
     showSearch,
     searchQuery,
     searchInputRef,
+    scopeControls,
     trimmedDebouncedQuery,
     isSearching,
     isSearchError,
@@ -118,11 +120,15 @@ export function useArticleListPresentation({
     toggleSidebar,
     setWebPreviewSessionMode,
   });
-  const { handleMarkAllRead, ...headerControls } = headerController;
+  const { handleMarkAllRead: markAllRead, ...headerControls } = headerController;
+  const broadenedSearch = scopeControls?.broadened ?? false;
+  const handleMarkAllRead = useCallback(() => {
+    if (!broadenedSearch) markAllRead();
+  }, [broadenedSearch, markAllRead]);
   const contentMotionKey = [
     getArticleListSelectionMotionKey(selection),
     effectiveViewMode,
-    showSearch ? "search" : "browse",
+    showSearch ? (broadenedSearch ? "account-search" : "search") : "browse",
   ].join("|");
 
   const { listRef, viewportRef, handleListKeyDownCapture } = useArticleListInteractions({
@@ -165,6 +171,7 @@ export function useArticleListPresentation({
     showSearch,
     searchQuery,
     searchInputRef,
+    searchScopeControls: scopeControls,
     handleMarkAllRead,
     handleToggleSearch,
     handleCloseSearch,
@@ -172,7 +179,7 @@ export function useArticleListPresentation({
     listRef,
     viewportRef,
     handleListKeyDownCapture,
-    isLoadingArticles,
+    isLoadingArticles: broadenedSearch && trimmedDebouncedQuery.length > 0 ? false : isLoadingArticles,
     trimmedDebouncedQuery,
     contentMotionKey,
     articleGroups,

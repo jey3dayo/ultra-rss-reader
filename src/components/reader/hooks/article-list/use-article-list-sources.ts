@@ -395,6 +395,7 @@ export function useArticleListSources({
 
   return {
     sourcePlan,
+    searchScopeMetadata: { folders, tags, feedTags: feedTags.data, feedTagsUnavailable: feedTags.isError },
     feeds: resolvedFeeds,
     articles: scopedArticles,
     taggedFeedIds,

@@ -11,6 +11,7 @@ import { scheduleReaderFocusFrame } from "@/lib/reader-focus";
 import type { UseArticleListSearchParams, UseArticleListSearchResult } from "./article-list-controller.types";
 
 type ArticleListSearchState = {
+  accountId: string | null;
   showSearch: boolean;
   searchQuery: string;
   debouncedQuery: string;
@@ -19,11 +20,12 @@ type ArticleListSearchState = {
 type ArticleListSearchAction =
   | { type: "open-search" }
   | { type: "close-search" }
-  | { type: "reset-search" }
+  | { type: "reset-search"; accountId: string | null }
   | { type: "set-search-query"; value: string }
   | { type: "set-debounced-query"; value: string };
 
 const initialArticleListSearchState: ArticleListSearchState = {
+  accountId: null,
   showSearch: false,
   searchQuery: "",
   debouncedQuery: "",
@@ -128,7 +130,7 @@ function articleListSearchReducer(
         debouncedQuery: "",
       };
     case "reset-search":
-      return initialArticleListSearchState;
+      return { ...initialArticleListSearchState, accountId: action.accountId };
     case "set-search-query":
       if (!state.showSearch) {
         return state;
@@ -150,10 +152,13 @@ export function useArticleListSearch({
   selectedAccountId,
   scope,
 }: UseArticleListSearchParams): UseArticleListSearchResult {
-  const [state, dispatch] = useReducer(articleListSearchReducer, initialArticleListSearchState);
-  const { showSearch, searchQuery, debouncedQuery } = state;
+  const [state, dispatch] = useReducer(articleListSearchReducer, {
+    ...initialArticleListSearchState,
+    accountId: selectedAccountId,
+  });
+  const currentAccount = state.accountId === selectedAccountId;
+  const { showSearch, searchQuery, debouncedQuery } = currentAccount ? state : initialArticleListSearchState;
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const previousAccountIdRef = useRef(selectedAccountId);
   const debounceGenerationRef = useRef(0);
   const focusRetryCleanupRef = useRef<(() => void) | null>(null);
   const focusGenerationRef = useRef(0);
@@ -171,15 +176,14 @@ export function useArticleListSearch({
   }, [cancelSearchFocusRetry]);
 
   useEffect(() => {
-    if (previousAccountIdRef.current === selectedAccountId) {
+    if (currentAccount) {
       return;
     }
 
-    previousAccountIdRef.current = selectedAccountId;
     debounceGenerationRef.current += 1;
     cancelSearchFocusRetry();
-    dispatch({ type: "reset-search" });
-  }, [cancelSearchFocusRetry, selectedAccountId]);
+    dispatch({ type: "reset-search", accountId: selectedAccountId });
+  }, [cancelSearchFocusRetry, currentAccount, selectedAccountId]);
 
   useEffect(() => {
     const generation = debounceGenerationRef.current;
@@ -202,6 +206,7 @@ export function useArticleListSearch({
     isFetching: isSearchQueryFetching,
     isPlaceholderData: isPlaceholderSearchData,
     isError,
+    isSuccess,
     error,
     searchOwner,
   } = useSearchArticles(selectedAccountId, trimmedDebouncedQuery, scope);
@@ -214,6 +219,13 @@ export function useArticleListSearch({
   // "searching" would blank the article list on every read-state mutation.
   const isSearching = isCurrentSearchOwner && isSearchQueryFetching && searchResults === undefined;
   const isSearchError = isCurrentSearchOwner && !isPlaceholderSearchData && isError === true;
+  const hasSettledEmptySearch =
+    showSearch &&
+    currentSearchOwner !== null &&
+    isSuccess &&
+    !isSearchQueryFetching &&
+    searchResults?.length === 0 &&
+    currentSearchOwner.key === resolveArticleSearchQueryOwner(selectedAccountId, searchQuery, scope)?.key;
 
   const focusSearchInput = useCallback(() => {
     cancelSearchFocusRetry();
@@ -263,6 +275,7 @@ export function useArticleListSearch({
     searchInputRef,
     trimmedDebouncedQuery,
     searchResults,
+    hasSettledEmptySearch,
     isSearching,
     isSearchError,
     searchError: isSearchError ? parseAppErrorOrNull(error) : null,

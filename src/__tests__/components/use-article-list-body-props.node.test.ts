@@ -14,7 +14,7 @@ describe("buildArticleListBodyEmptyState", () => {
       isSearchEmptyState: true,
       setupEmptyState: "no-accounts",
       trimmedDebouncedQuery: "rss",
-      handleCloseSearch: vi.fn(),
+
       showStartChoices: selectShowListStartChoices({
         layoutMode: "compact",
         focusedPane: "list",
@@ -26,22 +26,22 @@ describe("buildArticleListBodyEmptyState", () => {
     expect(props.emptyActionLabel).toBeUndefined();
   });
 
-  it("offers to clear a search when an account exists without feeds", () => {
-    const handleCloseSearch = vi.fn();
+  it("offers to expand rather than clear a confirmed empty search", () => {
+    const onBroadenSearch = vi.fn();
     const props = buildArticleListBodyEmptyState({
       t,
       isSearchEmptyState: true,
       setupEmptyState: "no-feeds",
       trimmedDebouncedQuery: "rss",
-      handleCloseSearch,
+      onBroadenSearch,
     });
 
     expect(props).toEqual({
       emptyStateVariant: "default",
       emptyMessage: t("search_no_results_title", { query: "rss" }),
       emptyDescription: t("search_no_results_description"),
-      emptyActionLabel: t("clear_search_action"),
-      onEmptyAction: handleCloseSearch,
+      emptyActionLabel: t("search_broaden_account"),
+      onEmptyAction: onBroadenSearch,
     });
   });
 
@@ -60,7 +60,7 @@ describe("buildArticleListBodyEmptyState", () => {
         isSearchEmptyState: false,
         setupEmptyState: "no-accounts",
         trimmedDebouncedQuery: "",
-        handleCloseSearch: vi.fn(),
+
         showStartChoices: selectShowListStartChoices({ layoutMode, focusedPane, selectedAccountId }),
       });
 
@@ -78,7 +78,7 @@ describe("buildArticleListBodyEmptyState", () => {
       isSearchEmptyState: false,
       setupEmptyState: "no-feeds",
       trimmedDebouncedQuery: "",
-      handleCloseSearch: vi.fn(),
+
       onAddFeed,
     });
 
@@ -97,7 +97,6 @@ describe("buildArticleListBodyEmptyState", () => {
       isSearchEmptyState: false,
       setupEmptyState: "none",
       trimmedDebouncedQuery: "",
-      handleCloseSearch: vi.fn(),
     });
 
     expect(props).toEqual({
@@ -117,7 +116,7 @@ describe("buildArticleListBodyEmptyState", () => {
       isSearchEmptyState: false,
       setupEmptyState: "none",
       trimmedDebouncedQuery: "",
-      handleCloseSearch: vi.fn(),
+
       onManageSelectedFeed,
     });
 
@@ -141,7 +140,6 @@ describe("buildArticleListBodyEmptyState", () => {
       isSearchEmptyState: false,
       setupEmptyState: failureState,
       trimmedDebouncedQuery: "",
-      handleCloseSearch: vi.fn(),
     });
 
     expect(props).toEqual({

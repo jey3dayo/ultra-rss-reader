@@ -12,6 +12,7 @@ export function useArticleListViewProps({
   showSearch,
   searchQuery,
   searchInputRef,
+  searchScopeControls,
   showSidebarButton,
   sidebarButtonLabel,
   sidebarButtonText,
@@ -44,8 +45,12 @@ export function useArticleListViewProps({
   footerDisabledModes,
   setViewMode,
 }: UseArticleListViewPropsParams): UseArticleListViewPropsResult {
-  const markAllReadEnabled = canMarkArticleListSelectionRead(selection);
-  const footerViewMode = selection.type === "smart" && selection.kind === "starred" ? "starred" : effectiveViewMode;
+  const markAllReadEnabled = !searchScopeControls?.broadened && canMarkArticleListSelectionRead(selection);
+  const footerViewMode = searchScopeControls?.broadened
+    ? "all"
+    : selection.type === "smart" && selection.kind === "starred"
+      ? "starred"
+      : effectiveViewMode;
   const bodyProps = useArticleListBodyProps({
     t,
     tc,
@@ -67,7 +72,7 @@ export function useArticleListViewProps({
     selectionStyle,
     selectArticle,
     onManageSelectedFeed,
-    handleCloseSearch,
+    onBroadenSearch: searchScopeControls?.onBroaden,
     handleMarkAllRead,
   });
 
@@ -78,6 +83,9 @@ export function useArticleListViewProps({
       showSearch,
       searchQuery,
       searchInputRef,
+      searchScopeDescription: searchScopeControls?.description,
+      restoreSearchScopeLabel: searchScopeControls?.onRestore ? t("search_restore_scope") : undefined,
+      onRestoreSearchScope: searchScopeControls?.onRestore,
       labels: {
         markAllReadLabel: markAllReadEnabled
           ? t("mark_all_as_read")
@@ -100,12 +108,12 @@ export function useArticleListViewProps({
       onCloseSearch: handleCloseSearch,
       onSearchQueryChange: setSearchQuery,
     },
-    bodyProps: { ...bodyProps, markAllReadDisabled: hasFeedTagFilter(selection) },
+    bodyProps: { ...bodyProps, markAllReadDisabled: searchScopeControls?.broadened || hasFeedTagFilter(selection) },
     footerProps: {
       viewMode: footerViewMode,
       hidden: contentMode === "browser",
       modes: footerModes,
-      disabledModes: footerDisabledModes,
+      disabledModes: searchScopeControls?.broadened ? footerModes : footerDisabledModes,
       onSetViewMode: setViewMode,
     },
   };

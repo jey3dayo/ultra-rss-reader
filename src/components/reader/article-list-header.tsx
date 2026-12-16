@@ -17,6 +17,9 @@ export type ArticleListHeaderProps = {
   showSearch: boolean;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
+  searchScopeDescription?: string;
+  restoreSearchScopeLabel?: string;
+  onRestoreSearchScope?: () => void;
   labels: ArticleListHeaderLabels;
   showSidebarButton: boolean;
   sidebarButtonLabel: string;
@@ -34,6 +37,9 @@ export function ArticleListHeader({
   showSearch,
   searchQuery,
   searchInputRef,
+  searchScopeDescription,
+  restoreSearchScopeLabel,
+  onRestoreSearchScope,
   labels,
   showSidebarButton,
   sidebarButtonLabel,
@@ -95,6 +101,9 @@ export function ArticleListHeader({
           searchArticlesLabel={labels.searchArticlesLabel}
           searchArticlesPlaceholder={labels.searchArticlesPlaceholder}
           searchArticlesDescription={labels.searchArticlesDescription ?? ""}
+          searchScopeDescription={searchScopeDescription}
+          restoreSearchScopeLabel={restoreSearchScopeLabel}
+          onRestoreSearchScope={onRestoreSearchScope}
           onSearchQueryChange={onSearchQueryChange}
           onCloseSearch={onCloseSearch}
           onRestoreSearchToggleFocus={restoreSearchToggleFocus}
