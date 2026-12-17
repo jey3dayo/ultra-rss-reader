@@ -5938,6 +5938,7 @@ dependencies = [
  "flate2",
  "futures",
  "hex",
+ "icu_properties",
  "keyring",
  "kuchikiki",
  "log",

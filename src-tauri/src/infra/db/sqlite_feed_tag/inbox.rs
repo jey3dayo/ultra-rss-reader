@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use icu_properties::{props::GeneralCategory, CodePointMapData};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -113,7 +114,13 @@ fn subscription_index<'a>(
 }
 
 fn label(mut text: String) -> String {
-    text.retain(|ch| !ch.is_control());
+    let categories = CodePointMapData::<GeneralCategory>::new();
+    text.retain(|ch| {
+        !matches!(
+            categories.get(ch),
+            GeneralCategory::Control | GeneralCategory::Format
+        )
+    });
     if text.contains("://") {
         return String::new();
     }
@@ -329,14 +336,16 @@ fn apply_request(
             receipt.unknown_tag_ids.insert(item.tag_id.clone());
         }
         if let (Some((feed_id, remote)), true) = (local, known_tag) {
-            if view.links.get(&(item.tag_id.clone(), remote.clone())) != Some(&true) {
+            let assigned = view.links.get(&(item.tag_id.clone(), remote.clone())) == Some(&true);
+            if assigned != linked.exists(params![account, feed_id, item.tag_id])? {
+                receipt.status = Decision::Unavailable;
+                return Ok(());
+            }
+            if !assigned {
                 added_links.push(TagAssignment {
                     tag_id: item.tag_id,
                     feed_id: feed_id.clone(),
                 });
-            } else if !linked.exists(params![account, feed_id, item.tag_id])? {
-                receipt.status = Decision::Unavailable;
-                return Ok(());
             }
         }
     }

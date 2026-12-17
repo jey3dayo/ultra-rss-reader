@@ -255,12 +255,12 @@ fn catalog_checks_subscription_and_folder_urls_after_removing_control_characters
     let (conn, channel, receiver_id) = fixture();
     conn.execute(
         "INSERT INTO folders (id, account_id, name) VALUES ('private', 'a', ?1)",
-        ["https:/\n/folder.example.test/private"],
+        ["https:/\u{200B}/folder.example.test/private"],
     )
     .unwrap();
     conn.execute(
         "UPDATE feeds SET title=?1, folder_id='private'",
-        ["https:\t//feed.example.test/private"],
+        ["https:\t/\u{2060}/feed.example.test/private"],
     )
     .unwrap();
     let output = catalog(&conn, &channel, &receiver_id).unwrap();
@@ -400,16 +400,30 @@ fn shared_tag_with_unresolved_local_name_conflict_returns_durable_unavailable() 
 }
 
 #[test]
-fn a_projected_link_held_by_a_name_collision_is_not_reported_as_applied() {
+fn neither_link_nor_unlink_held_by_a_name_collision_is_reported_as_applied() {
+    for assigned in [true, false] {
+        check_held_assignment(assigned);
+    }
+}
+
+fn check_held_assignment(assigned: bool) {
     let (conn, channel, receiver_id) = fixture();
     let repo = SqliteFeedTagRepository::new(&conn, "a").unwrap();
     let tag = repo.create("Comic").unwrap().id;
+    if !assigned {
+        repo.change_links(
+            FeedTagChange::Add,
+            std::slice::from_ref(&tag),
+            &["local".into()],
+        )
+        .unwrap();
+    }
     let remote = remote_digest("feed/7").unwrap();
     let op = Operation {
         version: 1,
         group: channel.group.clone(),
         device: Uuid::new_v4().to_string(),
-        clock: 2,
+        clock: 3,
         sequence: 1,
         changes: vec![
             Change::Name {
@@ -419,7 +433,7 @@ fn a_projected_link_held_by_a_name_collision_is_not_reported_as_applied() {
             Change::Link {
                 tag: tag.clone(),
                 remote: remote.clone(),
-                assigned: true,
+                assigned,
             },
         ],
     };
@@ -431,28 +445,30 @@ fn a_projected_link_held_by_a_name_collision_is_not_reported_as_applied() {
             .unwrap()
             .links
             .get(&(tag.clone(), remote)),
-        Some(&true)
+        Some(&assigned)
     );
-    assert!(repo.list().unwrap()[0].feed_ids.is_empty());
+    assert_eq!(repo.list().unwrap()[0].feed_ids.is_empty(), assigned);
     let mut attach = request(&channel, &receiver_id, "apply", &tag);
     attach["tags"] = json!([]);
     assert_persistently_unavailable(&conn, &channel, &receiver_id, &attach);
-    assert!(repo.list().unwrap()[0].feed_ids.is_empty());
+    assert_eq!(repo.list().unwrap()[0].feed_ids.is_empty(), assigned);
 
     repo.rename(&tag, "New name").unwrap();
     let tx = conn.unchecked_transaction().unwrap();
     daily::receive_batch(&tx, &channel, &[]).unwrap();
     tx.commit().unwrap();
-    assert!(repo
-        .list()
-        .unwrap()
-        .iter()
-        .any(|row| row.id == tag && row.feed_ids == ["local"]));
+    assert_eq!(
+        repo.list()
+            .unwrap()
+            .iter()
+            .any(|row| row.id == tag && row.feed_ids == ["local"]),
+        assigned
+    );
     attach["request_id"] = json!(Uuid::new_v4().to_string());
     let confirmed = receive(&conn, &channel, &receiver_id, &attach).unwrap();
     let receipt: Value = serde_json::from_str(&confirmed.receipt).unwrap();
     assert_eq!(receipt["status"], "applied");
-    assert_eq!(receipt["assignments_added"], 0);
+    assert_eq!(receipt["assignments_added"], usize::from(!assigned));
 }
 
 #[test]

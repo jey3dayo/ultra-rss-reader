@@ -87,7 +87,7 @@ impl Inbox {
         }
         if more {
             let ((_, id), _) = pending.last_key_value().ok_or_else(failed)?;
-            publish(&self.cursor, id.as_bytes(), true)?;
+            let _ = publish(&self.cursor, id.as_bytes(), true);
         }
         Ok(pending
             .into_iter()
@@ -237,6 +237,7 @@ mod tests {
         for _ in 0..=MAX_ENTRIES {
             fs::write(inbox.inbox.join(format!("{}.json", Uuid::new_v4())), b"{}").unwrap();
         }
+        fs::create_dir(&inbox.cursor).unwrap();
         let first = inbox.pending().unwrap();
         assert_eq!(first.len(), MAX_ENTRIES);
         for item in &first {
