@@ -101,7 +101,7 @@ fn error_class(error: &DomainError) -> &'static str {
         DomainError::Parse(_) => "parse",
         DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => "persistence",
         DomainError::Auth(_) => "auth",
-        DomainError::Validation(_) => "validation",
+        DomainError::Validation(_) | DomainError::InvalidFeedTagTransferTarget => "validation",
         DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
         DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => "migration",
     }

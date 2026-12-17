@@ -132,6 +132,19 @@ export function setupDevMocks(
           mockCloudflareAccessClientIds,
         );
 
+      case "get_feed_tag_sync":
+        parseBrowserMockArgs("get_feed_tag_sync", rawIpcPayload);
+        return {
+          configured: false,
+          enabled: false,
+          changes: [],
+          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        };
+      case "configure_feed_tag_sync":
+        parseBrowserMockArgs("configure_feed_tag_sync", rawIpcPayload);
+        return false;
+      case "run_feed_tag_sync":
+        return [];
       case "get_sync_state":
         return false;
       case "get_account_sync_status":

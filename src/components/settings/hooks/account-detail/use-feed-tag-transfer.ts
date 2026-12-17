@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { AppError, FeedTagImportPreview } from "@/api/schemas";
 import { MAX_FEED_TAG_FILE_BYTES } from "@/api/schemas/commands/feed-tag";
 import { exportFeedTags, importFeedTags, previewFeedTagImport } from "@/api/tauri-commands";
+import { feedTagEdited } from "@/hooks/use-feed-tag-sync";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { useRegisterSettingsDirtyState } from "../use-settings-dirty-state-registry";
 
@@ -98,6 +99,7 @@ export function useFeedTagTransfer(accountId: string, disabled: boolean) {
       const result = transferResult("apply", await importFeedTags(accountId, review.json, review.preview.revision));
       if (Result.isFailure(result)) return { error: result.error };
       if (!result.value) return { error: t("feed_tag_file.stale") };
+      feedTagEdited(client, accountId);
       const refreshed = await invalidateQueryKeysLogOnly(client, [queryKeys.feedTags.root, queryKeys.feedTagged.root], {
         throwOnError: true,
       });

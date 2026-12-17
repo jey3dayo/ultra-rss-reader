@@ -348,6 +348,17 @@ function createDefaultHandler(): MockHandler {
         return { revision: "0".repeat(64), rows: [] };
       case "import_feed_tags":
         return false;
+      case "get_feed_tag_sync":
+        return {
+          configured: false,
+          enabled: false,
+          changes: [],
+          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        };
+      case "configure_feed_tag_sync":
+        return false;
+      case "run_feed_tag_sync":
+        return [];
       case "list_feed_tags":
         return [];
       case "list_tags":

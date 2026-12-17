@@ -11,7 +11,7 @@ use crate::domain::feed_tag::transfer::{
 };
 
 fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<String>> {
-    validate_id(account_id)?;
+    validate_id(account_id).map_err(|_| DomainError::InvalidFeedTagTransferTarget)?;
     let (kind, server, user): (String, Option<String>, Option<String>) = conn
         .query_row(
             "SELECT kind, server_url, username FROM accounts WHERE id = ?1",
@@ -19,18 +19,18 @@ fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<Str
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?
-        .ok_or_else(invalid_target)?;
+        .ok_or(DomainError::InvalidFeedTagTransferTarget)?;
     match (kind.as_str(), server, user) {
         ("Local", _, _) => Ok(None),
         ("FreshRss", Some(url), Some(name)) => group_digest(&url, &name)
             .map(Some)
-            .ok_or_else(invalid_target),
-        _ => Err(invalid_target()),
+            .ok_or(DomainError::InvalidFeedTagTransferTarget),
+        _ => Err(DomainError::InvalidFeedTagTransferTarget),
     }
 }
 
-fn invalid_target() -> DomainError {
-    DomainError::Validation("Invalid subscription tag transfer target".into())
+fn stale_selection() -> DomainError {
+    DomainError::Validation("Subscription tag selection changed".into())
 }
 
 pub(crate) fn snapshot(conn: &Connection, account_id: &str) -> DomainResult<Snapshot> {
@@ -51,7 +51,13 @@ pub(crate) fn snapshot(conn: &Connection, account_id: &str) -> DomainResult<Snap
         };
         feeds.insert(row.get(0)?, key);
     }
-    Ok(Snapshot { group, tags, feeds })
+    let retired = super::daily::retired_ids(conn, account_id)?;
+    Ok(Snapshot {
+        group,
+        tags,
+        feeds,
+        retired,
+    })
 }
 
 pub(crate) fn import(
@@ -77,6 +83,12 @@ pub(crate) fn apply_additions(
     links: &[TagAssignment],
 ) -> DomainResult<Additions> {
     account_group(tx, account_id)?;
+    let retired = super::daily::retired_ids(tx, account_id)?;
+    if tags.iter().any(|tag| retired.contains(&tag.id))
+        || links.iter().any(|link| retired.contains(&link.tag_id))
+    {
+        return Err(stale_selection());
+    }
     let mut added = Additions::default();
     let mut create = tx.prepare(
         "INSERT INTO feed_tags (account_id, id, name) VALUES (?1, ?2, ?3)
@@ -90,7 +102,7 @@ pub(crate) fn apply_additions(
         if create.execute(values).map_err(map_name_error)? != 0 {
             added.tags.push(tag.clone());
         } else if !identical.exists(values)? {
-            return Err(invalid_target());
+            return Err(stale_selection());
         }
     }
     let mut attach = tx.prepare(
@@ -111,8 +123,9 @@ pub(crate) fn apply_additions(
         if attach.execute(values)? != 0 {
             added.links.push(link.clone());
         } else if !linked.exists(values)? {
-            return Err(invalid_target());
+            return Err(stale_selection());
         }
     }
+    super::daily::record_additions(tx, account_id, &added)?;
     Ok(added)
 }

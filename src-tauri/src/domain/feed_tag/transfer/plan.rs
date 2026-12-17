@@ -11,6 +11,7 @@ pub(crate) struct Snapshot {
     pub group: Option<String>,
     pub tags: Vec<FeedTag>,
     pub feeds: BTreeMap<String, FeedReference>,
+    pub retired: BTreeSet<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -97,6 +98,7 @@ impl Snapshot {
             .collect();
         for tag in &file.tags {
             let status = match by_id.get(&tag.id) {
+                _ if self.retired.contains(&tag.id) => Disposition::Conflict,
                 Some(local) if local.name == tag.name => Disposition::Existing,
                 Some(_) => Disposition::Conflict,
                 None if names.contains(&tag.name.to_ascii_lowercase()) => Disposition::Conflict,

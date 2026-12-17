@@ -6,20 +6,9 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::commands::dto::{AppError, AppErrorKind};
 use crate::commands::{try_lock_db, AppState};
-use crate::domain::error::DomainError;
 pub use crate::domain::feed_tag::transfer::plan::{ExportSummary, Preview};
 use crate::domain::feed_tag::transfer::TagFile;
 use crate::infra::db::sqlite_feed_tag::transfer::{import, snapshot};
-
-fn target_error(error: DomainError) -> AppError {
-    match error {
-        DomainError::Validation(_) => AppError::UserVisibleWithKind {
-            message: "Invalid subscription tag transfer target".into(),
-            kind: AppErrorKind::InvalidFeedTagTransferTarget,
-        },
-        other => other.into(),
-    }
-}
 
 fn export_error() -> AppError {
     AppError::UserVisible {
@@ -63,7 +52,7 @@ pub async fn export_feed_tags(
     tauri::async_runtime::spawn_blocking(move || {
         let data = {
             let db = try_lock_db(&database)?;
-            snapshot(db.reader(), &account_id).map_err(target_error)?
+            snapshot(db.reader(), &account_id)?
         };
         let (json, summary) = data.export()?;
         let Some(file) = app
@@ -92,7 +81,7 @@ pub fn preview_feed_tag_import(
     let file = TagFile::parse(&tag_json)?;
     let data = {
         let db = try_lock_db(&state.db)?;
-        snapshot(db.reader(), &account_id).map_err(target_error)?
+        snapshot(db.reader(), &account_id)?
     };
     let (preview, _) = data.plan(&account_id, &file)?;
     Ok(preview)
@@ -107,12 +96,36 @@ pub fn import_feed_tags(
 ) -> Result<bool, AppError> {
     let file = TagFile::parse(&tag_json)?;
     let db = try_lock_db(&state.db)?;
-    import(db.writer(), &account_id, &file, &revision).map_err(target_error)
+    import(db.writer(), &account_id, &file, &revision).map_err(AppError::from)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_invalid_account_groups_prompt_for_account_settings() {
+        let invalid_account = |error| {
+            matches!(
+                AppError::from(error),
+                AppError::UserVisibleWithKind {
+                    kind: AppErrorKind::InvalidFeedTagTransferTarget,
+                    ..
+                }
+            )
+        };
+        use crate::infra::db::connection::DbManager;
+        use crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository;
+        use crate::infra::db::test_fixtures::AccountFixture;
+
+        let db = DbManager::new_in_memory().unwrap();
+        let conn = db.writer();
+        AccountFixture::local("a").insert(conn);
+        let repo = SqliteFeedTagRepository::new(conn, "a").unwrap();
+        repo.create("Comic").unwrap();
+        assert!(invalid_account(snapshot(conn, "missing").err().unwrap()));
+        assert!(!invalid_account(repo.create("Comic").unwrap_err()));
+    }
 
     #[test]
     fn only_replaces_the_selected_json_and_leaves_no_staging_file() {

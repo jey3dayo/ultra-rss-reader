@@ -58,6 +58,8 @@ pub(super) const MIGRATION_V35: &str =
 pub(super) const MIGRATION_V36: &str =
     include_str!("../../../../migrations/V36__local_account_sync_export_snapshot.sql");
 pub(super) const MIGRATION_V37: &str = include_str!("../../../../migrations/V37__feed_tags.sql");
+pub(super) const MIGRATION_V38: &str =
+    include_str!("../../../../migrations/V38__feed_tag_sync.sql");
 #[cfg(test)]
 pub(super) const MIGRATION_V27: &str =
     include_str!("../../../../migrations/V27__account_folder_order_mode.sql");

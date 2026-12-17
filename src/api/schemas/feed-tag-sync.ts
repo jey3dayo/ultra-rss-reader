@@ -1,0 +1,54 @@
+import * as v from "valibot";
+import * as s from "@/schemas/validation";
+import { feedTagIdSchema, feedTagNameSchema } from "./feed-tag";
+
+const accountId = feedTagIdSchema;
+const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const changeId = v.pipe(v.string(), v.regex(/^[1-9][0-9]*$/u));
+const conflict = {
+  first: feedTagIdSchema,
+  second: feedTagIdSchema,
+  name: feedTagNameSchema,
+};
+const setting = v.union([
+  s.strictObject({ action: v.literal("choose") }),
+  s.strictObject({ action: v.literal("change_folder") }),
+  s.strictObject({ action: v.literal("disconnect") }),
+  s.strictObject({ action: v.literal("pause") }),
+  s.strictObject({ action: v.literal("resume"), reviewed: v.array(changeId), selected: v.array(changeId) }),
+  s.strictObject({ action: v.literal("merge"), ...conflict }),
+]);
+
+export const getFeedTagSyncArgs = s.strictObject({ accountId });
+export const configureFeedTagSyncArgs = s.strictObject({ accountId, setting });
+export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
+
+export const FeedTagSyncStatusSchema = s.strictObject({
+  configured: v.boolean(),
+  enabled: v.boolean(),
+  changes: v.array(
+    s.strictObject({
+      id: changeId,
+      name: feedTagNameSchema,
+      feed: v.nullable(v.string()),
+      action: v.picklist(["name", "delete", "add", "remove"]),
+      requires: v.nullable(changeId),
+    }),
+  ),
+  report: s.strictObject({
+    conflicts: v.array(s.strictObject(conflict)),
+    local_conflicts: count,
+    unmatched: count,
+  }),
+});
+export type FeedTagSyncStatus = v.InferOutput<typeof FeedTagSyncStatusSchema>;
+
+export const FeedTagSyncOutcomesSchema = v.array(
+  s.strictObject({
+    account_id: accountId,
+    failed: v.boolean(),
+    reason: v.optional(v.picklist(["limit", "unsupported_folder", "download_pending", "unavailable"])),
+    rejected: count,
+    changed: v.boolean(),
+  }),
+);

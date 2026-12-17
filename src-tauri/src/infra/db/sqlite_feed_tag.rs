@@ -1,3 +1,4 @@
+pub(crate) mod daily;
 pub(crate) mod transfer;
 
 use std::collections::BTreeSet;
@@ -5,6 +6,7 @@ use std::collections::BTreeSet;
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
 use crate::domain::error::{DomainError, DomainResult};
+use crate::domain::feed_tag::daily::Change;
 use crate::domain::feed_tag::{validate_name, FeedTag, FeedTagChange};
 
 pub struct SqliteFeedTagRepository<'a> {
@@ -48,8 +50,8 @@ impl<'a> SqliteFeedTagRepository<'a> {
     pub fn create(&self, name: &str) -> DomainResult<FeedTag> {
         let name = validate_name(name)?;
         let id = uuid::Uuid::new_v4().to_string();
-        let inserted = self
-            .conn
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let inserted = tx
             .execute(
                 "INSERT INTO feed_tags (account_id, id, name)
                  SELECT id, ?2, ?3 FROM accounts WHERE id = ?1",
@@ -59,6 +61,8 @@ impl<'a> SqliteFeedTagRepository<'a> {
         if inserted == 0 {
             return Err(DomainError::Validation("Account not found".into()));
         }
+        daily::record_name(&tx, self.account_id, &id, name)?;
+        tx.commit()?;
         Ok(FeedTag {
             id,
             account_id: self.account_id.to_owned(),
@@ -87,6 +91,7 @@ impl<'a> SqliteFeedTagRepository<'a> {
             )?
             .query_map([self.account_id, tag_id], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        daily::record_name(&tx, self.account_id, tag_id, name)?;
         tx.commit()?;
         Ok(FeedTag {
             id: tag_id.to_owned(),
@@ -98,13 +103,22 @@ impl<'a> SqliteFeedTagRepository<'a> {
 
     pub fn delete(&self, tag_id: &str) -> DomainResult<()> {
         validate_id(tag_id)?;
-        if self.conn.execute(
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        if tx.execute(
             "DELETE FROM feed_tags WHERE account_id = ?1 AND id = ?2",
             [self.account_id, tag_id],
         )? == 0
         {
             return Err(DomainError::Validation("Feed tag not found".into()));
         }
+        daily::record(
+            &tx,
+            self.account_id,
+            vec![Change::Delete {
+                tag: tag_id.to_owned(),
+            }],
+        )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -136,14 +150,23 @@ impl<'a> SqliteFeedTagRepository<'a> {
                 "DELETE FROM feed_tag_links WHERE account_id = ?1 AND tag_id = ?2 AND feed_id = ?3"
             }
         };
+        let mut affected = Vec::new();
         {
             let mut stmt = tx.prepare(sql)?;
             for tag in tags {
                 for feed in &feeds {
-                    stmt.execute([self.account_id, tag, *feed])?;
+                    if stmt.execute([self.account_id, tag, *feed])? != 0 {
+                        affected.push((tag, *feed));
+                    }
                 }
             }
         }
+        daily::record_links(
+            &tx,
+            self.account_id,
+            &affected,
+            matches!(change, FeedTagChange::Add),
+        )?;
         tx.commit()?;
         Ok(())
     }
