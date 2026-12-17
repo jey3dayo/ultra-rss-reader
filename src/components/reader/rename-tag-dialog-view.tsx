@@ -12,6 +12,7 @@ type RenameTagDialogViewProps = {
   name: string;
   title?: string;
   allowEmptySubmit?: boolean;
+  submitDisabled?: boolean;
   color?: string | null;
   loading: boolean;
   onOpenChange: (open: boolean) => void;
@@ -30,6 +31,7 @@ export function RenameTagDialogView({
   name,
   title,
   allowEmptySubmit,
+  submitDisabled,
   color = null,
   loading,
   onOpenChange,
@@ -50,6 +52,7 @@ export function RenameTagDialogView({
       portalContainer={portalContainer}
       title={title ?? t("edit_tag")}
       allowEmptySubmit={allowEmptySubmit}
+      submitDisabled={submitDisabled}
       nameLabel={t("name")}
       inputName="tag-name"
       name={name}

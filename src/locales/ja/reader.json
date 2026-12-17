@@ -1,19 +1,13 @@
 {
   "feed_tags": {
-    "clear_filter": "$t(common:terms.labels)での絞り込みを解除",
     "cached": "前回取得した$t(common:terms.labels)を使用中です。",
-    "unverified": "$t(common:terms.labels)の条件を確認できないため、記事を表示できません。",
     "unavailable": "$t(common:terms.labels)を読み込めませんでした。",
-    "selected": "選択中：{{names}}",
     "title": "$t(common:terms.labels)",
-    "any": "$t(common:terms.labels)（いずれかに一致）",
-    "clear": "解除",
     "edit": "$t(common:terms.labels)を編集",
     "edit_menu": "$t(common:terms.labels)を編集…",
     "loading": "読み込み中…",
     "unassigned": "未設定",
     "unread": "未読 {{total, count}} 件",
-    "missing": "選択した$t(common:terms.labels)が見つかりません。絞り込みを解除してください。",
     "not_found": "$t(common:terms.labels)が見つかりません。",
     "retry": "$t(common:terms.labels)を再読み込み",
     "bulk_disabled": "$t(common:terms.labels)で絞り込み中は一括で既読にできません。",
@@ -21,7 +15,10 @@
     "duplicate": "同じ名前の$t(common:terms.labels)がすでにあります。",
     "empty": "$t(common:terms.labels)はまだありません",
     "manage": "購読一覧を開く",
-    "manage_settings": "設定で$t(common:terms.labels)を管理"
+    "manage_settings": "設定で$t(common:terms.labels)を管理",
+    "rename_menu": "名前を変更…",
+    "back_to_all": "すべての購読に戻る",
+    "assignment_failed": "$t(common:terms.labels)を更新できませんでした。"
   },
   "articles": "記事",
   "feeds": "フィード",

@@ -1,21 +1,27 @@
-import { ArrowRight, Bookmark, Check, Settings2 } from "lucide-react";
+import { ArrowRight, Bookmark, Settings2 } from "lucide-react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
-import { Button, ControlChipButton } from "@/design-system";
+import { Button } from "@/design-system";
+import { ContextMenu } from "@/design-system/context-menu";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
-import { resolveReaderQuery } from "@/lib/reader/reader-query";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
+import { formatSidebarUnreadCount } from "@/lib/sidebar/format-sidebar-unread-count";
 import { useUiStore } from "@/stores/ui-store";
+import { contextMenuStyles } from "./context-menu-styles";
 import type { SidebarDensity } from "./sidebar-density";
+import { SidebarFeedTagDialog } from "./sidebar-feed-tag-dialog";
 import { SidebarNavButton } from "./sidebar-nav-button";
 
 export function SidebarFeedTags({ accountId, density }: { accountId: string; density: SidebarDensity }) {
   const { t } = useTranslation("reader");
-  const { data: tags, isError } = useFeedTags(accountId);
+  const { data: tags, isError, refetch } = useFeedTags(accountId);
   const openSettings = useUiStore((s) => s.openSettings);
   const openSubscriptions = useUiStore((s) => s.openSubscriptionsIndex);
   const selection = useUiStore((s) => s.selection);
-  const selectFeedTag = useUiStore((s) => s.selectFeedTag);
+  const selectAll = useUiStore((s) => s.selectAll);
+  const activeTagId =
+    selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
   if (!tags && !isError) return null;
 
   return (
@@ -34,11 +40,29 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
           <Settings2 aria-hidden="true" className="size-3.5" />
         </Button>
       </div>
-      {!tags?.length && (
-        <>
-          <p className="px-1.5 text-xs text-foreground-soft">
-            {t(isError ? "feed_tags.unavailable" : "feed_tags.empty")}
+      {isError && (
+        <div className="px-1.5">
+          <p role="status" className="text-xs text-foreground-soft">
+            {t(tags ? "feed_tags.cached" : "feed_tags.unavailable")}
           </p>
+          <Button size="xs" variant="ghost" onClick={() => void refetch()}>
+            {t("feed_tags.retry")}
+          </Button>
+        </div>
+      )}
+      {!isError && activeTagId && !tags?.some(({ id }) => id === activeTagId) && (
+        <div className="px-1.5">
+          <p role="status" className="text-xs text-foreground-soft">
+            {t("feed_tags.not_found")}
+          </p>
+          <Button size="xs" variant="ghost" onClick={selectAll}>
+            {t("feed_tags.back_to_all")}
+          </Button>
+        </div>
+      )}
+      {!tags?.length && !isError && (
+        <>
+          <p className="px-1.5 text-xs text-foreground-soft">{t("feed_tags.empty")}</p>
           <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>
             <Bookmark aria-hidden="true" className="size-4 shrink-0" />
             <span className="truncate">{t("feed_tags.manage")}</span>
@@ -46,159 +70,97 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
           </SidebarNavButton>
         </>
       )}
-      {tags?.map((tag) => {
-        const selected =
-          selection.type === "all" && selection.feedTagIds?.length === 1 && selection.feedTagIds[0] === tag.id;
-        return (
-          <SidebarNavButton
-            key={tag.id}
-            density={density}
-            selected={selected}
-            aria-current={selected ? "true" : undefined}
-            {...(selected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
-            onClick={() => selectFeedTag(accountId, tag.id)}
-          >
-            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate" dir="auto" title={tag.name}>
-              {tag.name}
-            </span>
-          </SidebarNavButton>
-        );
-      })}
+      {tags?.map((tag) => (
+        <SidebarFeedTagRow
+          key={`${accountId}:${tag.id}`}
+          tag={tag}
+          tags={tags}
+          density={density}
+          selected={activeTagId === tag.id}
+          writable={!isError}
+        />
+      ))}
     </section>
   );
 }
 
-function LoadingStatus() {
-  const { t: tCommon } = useTranslation("common");
-  return <span role="status">{tCommon("loading")}</span>;
-}
-
-function TaggedUnreadCount({ scope, cachedOnly }: { scope: FeedTaggedArticleScope; cachedOnly: boolean }) {
-  const { t } = useTranslation("reader");
-  const { data, isError, isPending } = useFeedTaggedUnreadCount(scope, !cachedOnly);
-  if (isPending && !cachedOnly) return <LoadingStatus />;
-  return data === undefined || (isError && !cachedOnly) ? null : (
-    <span className="shrink-0 tabular-nums">{t("feed_tags.unread", { total: data })}</span>
+function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+  const { currentTarget } = event;
+  event.preventDefault();
+  const { left, bottom } = currentTarget.getBoundingClientRect();
+  currentTarget.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: left, clientY: bottom }),
   );
 }
 
-function FeedTagChips({
+function SidebarFeedTagRow({
+  tag,
   tags,
-  ids,
-  onChange,
+  density,
+  selected,
+  writable,
 }: {
-  tags: FeedTagDto[];
-  ids: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const selected = new Set(ids);
-  return (
-    <div className="mt-1 flex max-h-24 flex-wrap gap-1 overflow-y-auto p-0.5">
-      {tags.map((tag) => {
-        const pressed = selected.has(tag.id);
-        return (
-          <ControlChipButton
-            key={tag.id}
-            className="max-w-full"
-            pressed={pressed}
-            disabled={!pressed && selected.size >= 64}
-            onClick={() => onChange(pressed ? ids.filter((id) => id !== tag.id) : [...ids, tag.id])}
-          >
-            {pressed && <Check aria-hidden="true" className="size-3 shrink-0" />}
-            <span className="truncate" dir="auto" title={tag.name}>
-              {tag.name}
-            </span>
-          </ControlChipButton>
-        );
-      })}
-    </div>
-  );
-}
-
-function FeedTagOptions({
-  tags,
-  ids,
-  onChange,
-  unavailable,
-  retry,
-}: {
-  tags?: FeedTagDto[];
-  ids: string[];
-  onChange: (ids: string[]) => void;
-  unavailable: boolean;
-  retry?: () => void;
+  tag: FeedTagDto;
+  tags: readonly FeedTagDto[];
+  density: SidebarDensity;
+  selected: boolean;
+  writable: boolean;
 }) {
   const { t } = useTranslation("reader");
-  if (!tags && !retry) return <LoadingStatus />;
-  const selectedIds = unavailable ? new Set(ids) : undefined;
-  const names = selectedIds
-    ? tags
-        ?.filter((tag) => selectedIds.has(tag.id))
-        .map((tag) => tag.name)
-        .join(", ")
-    : undefined;
-  let status: string | undefined;
-  if (retry) {
-    status = t(unavailable ? "feed_tags.unverified" : tags ? "feed_tags.cached" : "feed_tags.unavailable");
-  } else if (unavailable) {
-    status = t("feed_tags.missing");
-  }
+  const selectFeedTag = useUiStore((s) => s.selectFeedTag);
+  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+  const menuOpen = useRef(false);
+  const hasFeeds = tag.feed_ids.length > 0;
+  const scope: FeedTaggedArticleScope = { kind: "account", accountId: tag.account_id, tagIds: [tag.id] };
+  const unread = useFeedTaggedUnreadCount(scope, writable && hasFeeds);
+  const count = hasFeeds && unread.data ? formatSidebarUnreadCount(unread.data) : null;
+  const button = (
+    <SidebarNavButton
+      density={density}
+      selected={selected}
+      aria-current={selected ? "true" : undefined}
+      aria-label={tag.name}
+      trailing={count?.label}
+      trailingTitle={count && unread.data !== undefined ? t("feed_tags.unread", { total: unread.data }) : undefined}
+      {...(selected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
+      onClick={(event) => {
+        if (!menuOpen.current && !event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
+      }}
+    >
+      <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+      <span className="truncate" dir="auto" title={tag.name}>
+        {tag.name}
+      </span>
+    </SidebarNavButton>
+  );
+
   return (
     <>
-      {names && <p dir="auto">{t("feed_tags.selected", { names })}</p>}
-      {status && <p role="status">{status}</p>}
-      {retry && (
-        <Button size="xs" variant="ghost" onClick={retry}>
-          {t("feed_tags.retry")}
-        </Button>
+      <ContextMenu.Root
+        disabled={!writable}
+        onOpenChange={(open) => {
+          menuOpen.current = open;
+        }}
+      >
+        <ContextMenu.Trigger render={button} onKeyDown={openContextMenuFromKeyboard} />
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+            <ContextMenu.Popup className={contextMenuStyles.popup}>
+              <ContextMenu.Item className={contextMenuStyles.item} onClick={() => setDialog("rename")}>
+                {t("feed_tags.rename_menu")}
+              </ContextMenu.Item>
+              <ContextMenu.Separator className={contextMenuStyles.separator} />
+              <ContextMenu.Item className={contextMenuStyles.destructiveItem} onClick={() => setDialog("delete")}>
+                {t("delete_ellipsis")}
+              </ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+      {dialog && (
+        <SidebarFeedTagDialog action={dialog} tag={tag} tags={tags} writable={writable} close={() => setDialog(null)} />
       )}
-      {tags && !unavailable && <FeedTagChips tags={tags} ids={ids} onChange={onChange} />}
     </>
-  );
-}
-
-export function ReaderFeedTagFilter() {
-  const { t } = useTranslation("reader");
-  const selection = useUiStore((s) => s.selection);
-  const accountId = useUiStore((s) => s.selectedAccountId);
-  const setFilter = useUiStore((s) => s.setFeedTagFilter);
-  const eligible = selection.type === "all" || selection.type === "folder";
-  const { data: tags, isError, refetch } = useFeedTags(eligible ? accountId : null);
-  if (!accountId || !eligible) return null;
-  const ids = selection.feedTagIds ?? [];
-  if (!tags?.length && ids.length === 0 && !isError) return null;
-  const query = resolveReaderQuery(selection, "all", accountId);
-  const scope = query.source === "articles" ? query.feedTagScope : undefined;
-  const availableIds = new Set(tags?.map((tag) => tag.id));
-  const unavailable = ids.some((id) => !availableIds.has(id));
-  const change = (next: string[]) => setFilter(accountId, selection, next);
-  const label = t("feed_tags.any");
-  return (
-    <section
-      data-reader-tag-filter="true"
-      className="border-b border-border/60 px-3 py-2 text-xs text-foreground-soft"
-      aria-label={label}
-    >
-      <div className="flex items-center gap-2">
-        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate" title={label}>
-          {label}
-        </span>
-        {scope && !unavailable && <TaggedUnreadCount scope={scope} cachedOnly={isError} />}
-        {ids.length > 0 && (
-          <Button size="xs" variant="ghost" aria-label={t("feed_tags.clear_filter")} onClick={() => change([])}>
-            {t("feed_tags.clear")}
-          </Button>
-        )}
-      </div>
-      <FeedTagOptions
-        tags={tags}
-        ids={ids}
-        onChange={change}
-        unavailable={unavailable}
-        retry={isError ? () => void refetch() : undefined}
-      />
-    </section>
   );
 }

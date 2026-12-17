@@ -16,6 +16,7 @@ export const CONTEXT_MENU_ACTION_IDS = {
   articleListFeedEdit: "article-list-feed-edit",
   feedEdit: "feed-edit",
   feedEditTags: "feed-edit-tags",
+  feedToggleLabel: "feed-toggle-label",
   feedMarkAllRead: "feed-mark-all-read",
   feedMarkOldUnreadRead: "feed-mark-old-unread-read",
   feedMarkOldUnreadReadDays: "feed-mark-old-unread-read-days",

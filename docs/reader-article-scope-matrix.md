@@ -48,6 +48,8 @@ owner: project-maintainers
 | スター文脈からフィードクリック | `articles + feed + starred`     | 未読 / すべて / スター | スター絞り込みを維持                              |
 | スター文脈からタグクリック     | `articles + tag + starred`      | 未読 / すべて / スター | スター絞り込みを維持                              |
 
+サイドバーのラベルは、現在のアカウントでそのラベルを付けた全購読の記事をフォルダ横断で表示する。表示条件はフォルダと同じ。中央にラベルの絞り込みは置かない。
+
 ## API Matrix
 
 | ReaderQuery                              | ReaderSourcePlan                                                       | API / hook                                           | Filter timing | Paging order                            |

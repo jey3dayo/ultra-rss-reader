@@ -306,7 +306,7 @@ describe("useUiStore", () => {
         | "selectFolderFromCurrentContext"
         | "selectSmartView"
         | "selectFeedTag"
-        | "setFeedTagFilter"
+        | "handleFeedTagDeleted"
         | "selectTag"
         | "selectTagFromCurrentContext"
         | "handleTagDeleted"

@@ -6,7 +6,6 @@ import {
   getRetainedArticleIdsAfterSelectingArticle,
 } from "@/lib/articles/article-retention";
 import type { FocusedPane } from "@/lib/layout/layout-state.types";
-import { canonicalFeedTagIds } from "@/lib/reader/reader-query";
 import { clearReadingPosition } from "@/lib/reader/reading-position-storage";
 import {
   createSelectionHistory,
@@ -289,21 +288,14 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
               { viewMode: getContextAwareScopeViewMode(state) },
             ),
       ),
-    setFeedTagFilter: (accountId, owner, ids) =>
+    handleFeedTagDeleted: (accountId, tagId) =>
       set((state) => {
-        if (
-          state.selectedAccountId !== accountId ||
-          state.subscriptionsWorkspace !== null ||
-          state.selection !== owner ||
-          (owner.type !== "all" && owner.type !== "folder")
-        )
-          return state;
-        const location =
-          owner.type === "folder"
-            ? ({ type: "folder", folderId: owner.folderId } as const)
-            : ({ type: "all" } as const);
-        const feedTagIds = canonicalFeedTagIds(ids);
-        return getReaderScopeResetState(state, feedTagIds.length ? { ...location, feedTagIds } : location);
+        if (state.selectedAccountId !== accountId) return state;
+        const matches = (selection: UiStoreReaderSelection) =>
+          selection.type === "all" && selection.feedTagIds?.length === 1 && selection.feedTagIds[0] === tagId;
+        const selectionHistory = removeSelectionsFromHistory(state.selectionHistory, matches);
+        if (matches(state.selection)) return getReaderScopeResetState({ selectionHistory }, { type: "all" });
+        return selectionHistory === state.selectionHistory ? state : { selectionHistory };
       }),
     selectTag: (tagId) => set((state) => getReaderScopeResetState(state, { type: "tag", tagId })),
     selectTagFromCurrentContext: (tagId) =>
@@ -338,7 +330,11 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
               selection.type === "smart" ? getSmartViewMode(selection.kind) : getContextAwareScopeViewMode(state),
             ...(expandedFolderId ? { expandedFolderIds: new Set(state.expandedFolderIds).add(expandedFolderId) } : {}),
           }),
-          ...(selection.type === "feed" || selection.type === "folder" ? { isFeedsSectionOpen: true } : {}),
+          ...(selection.type === "feed" ||
+          selection.type === "folder" ||
+          (selection.type === "all" && selection.feedTagIds?.length)
+            ? { isFeedsSectionOpen: true }
+            : {}),
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
         };
       }),
@@ -357,7 +353,11 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
             viewMode,
             ...(folderId && { expandedFolderIds: new Set(state.expandedFolderIds).add(folderId) }),
           }),
-          ...(selection.type === "feed" || selection.type === "folder" ? { isFeedsSectionOpen: true } : {}),
+          ...(selection.type === "feed" ||
+          selection.type === "folder" ||
+          (selection.type === "all" && selection.feedTagIds?.length)
+            ? { isFeedsSectionOpen: true }
+            : {}),
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
           sidebarOpen: state.layoutMode === "wide" && state.sidebarOpen,
           selectedArticleId: articleId,

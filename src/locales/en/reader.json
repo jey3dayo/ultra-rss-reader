@@ -1,19 +1,13 @@
 {
   "feed_tags": {
-    "clear_filter": "Clear $t(common:terms.label) filters",
     "cached": "Using previously loaded $t(common:terms.label_plural).",
-    "unverified": "Articles can’t be shown until the $t(common:terms.label) filters can be verified.",
     "unavailable": "Couldn’t load $t(common:terms.label_plural).",
-    "selected": "Selected $t(common:terms.label_plural): {{names}}",
     "title": "$t(common:terms.labels)",
-    "any": "$t(common:terms.labels) (match any)",
-    "clear": "Clear",
     "edit": "Edit $t(common:terms.label_plural)",
     "edit_menu": "Edit $t(common:terms.label_plural)…",
     "loading": "Loading…",
     "unassigned": "No $t(common:terms.label_plural) assigned",
     "unread": "{{total, count}} unread",
-    "missing": "A selected $t(common:terms.label) is unavailable. Clear the filter to continue.",
     "not_found": "This $t(common:terms.label) could not be found.",
     "retry": "Reload $t(common:terms.label_plural)",
     "bulk_disabled": "Clear the $t(common:terms.label) filter before marking articles read in bulk.",
@@ -21,7 +15,10 @@
     "duplicate": "A $t(common:terms.label) with this name already exists.",
     "empty": "No $t(common:terms.label_plural) yet",
     "manage": "Open subscriptions",
-    "manage_settings": "Manage $t(common:terms.label_plural) in Settings"
+    "manage_settings": "Manage $t(common:terms.label_plural) in Settings",
+    "rename_menu": "Rename…",
+    "back_to_all": "Back to all subscriptions",
+    "assignment_failed": "Couldn’t update $t(common:terms.label_plural)."
   },
   "articles": "Articles",
   "feeds": "Feeds",
