@@ -460,6 +460,136 @@ it("reloads MCP access after a successful folder change without switching accoun
   client.clear();
 });
 
+const mcpReadName = /local_mcp\.access|Allow read access|読み取りを許可/u;
+const mcpWriteName = /local_mcp\.write_access|Allow creating|作成・割り当てを許可/u;
+const changeFolderName = /tag_sync\.change_folder|Change folder|フォルダを変更/u;
+const mcpSyncStatus = {
+  configured: true,
+  enabled: true,
+  changes: [],
+  inbox_folder: "fixture/inbox",
+  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+};
+
+function renderMcpDuringFolderChange() {
+  const nextSyncStatus = createDeferred<void>();
+  vi.mocked(getFeedTagSync)
+    .mockResolvedValueOnce(Result.succeed(mcpSyncStatus))
+    .mockImplementation(async () => {
+      await nextSyncStatus.promise;
+      return Result.succeed({ ...mcpSyncStatus, inbox_folder: undefined });
+    });
+  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(Result.succeed(true));
+  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+    </QueryClientProvider>,
+  );
+  return { client, view, nextSyncStatus };
+}
+
+it("discards an initial MCP read that started before a successful folder change", async () => {
+  vi.clearAllMocks();
+  const oldAccess = createDeferred<"write_enabled">();
+  vi.mocked(getLocalMcpAccess)
+    .mockImplementationOnce(async () => Result.succeed(await oldAccess.promise))
+    .mockResolvedValue(Result.succeed("blocked"));
+  const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
+  try {
+    const changeFolder = await view.findByRole("button", { name: changeFolderName });
+    await waitFor(() => expect(getLocalMcpAccess).toHaveBeenCalledTimes(1));
+    fireEvent.click(changeFolder);
+    await waitFor(() => expect(getFeedTagSync).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      oldAccess.resolve("write_enabled");
+      await oldAccess.promise;
+    });
+    await waitFor(() => {
+      expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false");
+      expect(view.getByRole("switch", { name: mcpWriteName }).getAttribute("aria-checked")).toBe("false");
+    });
+    expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => {
+      oldAccess.resolve("write_enabled");
+      nextSyncStatus.resolve();
+      await Promise.all([oldAccess.promise, nextSyncStatus.promise]);
+    });
+    view.unmount();
+    client.clear();
+  }
+});
+
+it("does not re-show revoked access when an earlier MCP permission change returns late", async () => {
+  vi.clearAllMocks();
+  const oldPermission = createDeferred<"write_enabled">();
+  const refreshedPermission = createDeferred<"blocked">();
+  vi.mocked(getLocalMcpAccess)
+    .mockResolvedValueOnce(Result.succeed("enabled"))
+    .mockResolvedValueOnce(Result.succeed("blocked"))
+    .mockImplementation(async () => Result.succeed(await refreshedPermission.promise));
+  vi.mocked(setLocalMcpAccess).mockImplementationOnce(async () => Result.succeed(await oldPermission.promise));
+  const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
+  try {
+    const write = await view.findByRole("switch", { name: mcpWriteName });
+    await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
+    fireEvent.click(write);
+    await waitFor(() => expect(setLocalMcpAccess).toHaveBeenCalledWith("a", true, true));
+    fireEvent.click(view.getByRole("button", { name: changeFolderName }));
+    await waitFor(() =>
+      expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false"),
+    );
+    await act(async () => {
+      oldPermission.resolve("write_enabled");
+      await oldPermission.promise;
+    });
+    await waitFor(() => expect(getLocalMcpAccess).toHaveBeenCalledTimes(3));
+    expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false");
+    expect(write.getAttribute("aria-checked")).toBe("false");
+  } finally {
+    await act(async () => {
+      oldPermission.resolve("write_enabled");
+      refreshedPermission.resolve("blocked");
+      nextSyncStatus.resolve();
+      await Promise.all([oldPermission.promise, refreshedPermission.promise, nextSyncStatus.promise]);
+    });
+    view.unmount();
+    client.clear();
+  }
+});
+
+it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folder change is %s", async (outcome) => {
+  vi.clearAllMocks();
+  vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
+  vi.mocked(getLocalMcpAccess).mockResolvedValue(Result.succeed("write_enabled"));
+  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
+    if (outcome === "failed") throw new Error("fixture folder change failure");
+    return Result.succeed(false);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+    </QueryClientProvider>,
+  );
+  try {
+    const read = await view.findByRole("switch", { name: mcpReadName });
+    const write = await view.findByRole("switch", { name: mcpWriteName });
+    const changeFolder = view.getByRole("button", { name: changeFolderName });
+    await act(async () => fireEvent.click(changeFolder));
+    await waitFor(() => expect(changeFolder.hasAttribute("disabled")).toBe(false));
+    expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
+    expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
+    expect(read.getAttribute("aria-checked")).toBe("true");
+    expect(write.getAttribute("aria-checked")).toBe("true");
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
 it("requires a second explicit change before enabling local MCP label writes", async () => {
   vi.clearAllMocks();
   let status: "disabled" | "enabled" | "write_enabled" = "disabled";

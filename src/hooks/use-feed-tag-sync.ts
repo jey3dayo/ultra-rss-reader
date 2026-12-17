@@ -31,6 +31,12 @@ async function refreshTags(client: QueryClient, accountId: string) {
   );
 }
 
+async function refreshLocalMcpAccess(client: QueryClient) {
+  const filter = { queryKey: queryKeys.localMcpAccess.root };
+  await client.cancelQueries(filter);
+  await client.invalidateQueries(filter);
+}
+
 type ConfigurationFailure = { action: FeedTagSyncSetting["action"]; reason: Notice } | null;
 
 type Notice =
@@ -188,10 +194,7 @@ export function useFeedTagSync(accountId: string) {
       if (setting.action === "enable_inbox" || setting.action === "disable_inbox") {
         client.setQueryData(inboxNoticeKey(accountId), false);
       }
-      await Promise.all([
-        client.invalidateQueries({ queryKey: statusKey(accountId) }),
-        client.invalidateQueries({ queryKey: queryKeys.localMcpAccess.root }),
-      ]);
+      await Promise.all([client.invalidateQueries({ queryKey: statusKey(accountId) }), refreshLocalMcpAccess(client)]);
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
@@ -234,10 +237,7 @@ export function useLocalMcpAccess(accountId: string) {
           ? setLocalMcpAccess(accountId, enabled)
           : setLocalMcpAccess(accountId, enabled, writeAccess)),
       ),
-    onSuccess: async (status) => {
-      client.setQueryData(queryKey, status);
-      await client.invalidateQueries({ queryKey: queryKeys.localMcpAccess.root });
-    },
+    onSuccess: () => refreshLocalMcpAccess(client),
   });
   return {
     status: configuration.isRefetchError && configuration.data !== "unsupported" ? "blocked" : configuration.data,
