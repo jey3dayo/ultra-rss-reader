@@ -223,13 +223,19 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
     };
     flush_outbox(db, &ch, root)?;
     let (changed, failed) = inbox::run(db, &ch);
-    let export_failed = changed && flush_outbox(db, &ch, root).is_err();
     outcome.changed |= changed;
-    outcome.inbox_failed = failed || export_failed;
-    if !missing.is_empty() {
-        restore_missing(root, &ch.group, &missing)?;
-    }
-    Ok(())
+    outcome.inbox_failed = failed;
+    let published = if changed {
+        flush_outbox(db, &ch, root)
+    } else {
+        Ok(())
+    };
+    let restored = if missing.is_empty() {
+        Ok(())
+    } else {
+        restore_missing(root, &ch.group, &missing)
+    };
+    published.and(restored)
 }
 
 fn flush_outbox(

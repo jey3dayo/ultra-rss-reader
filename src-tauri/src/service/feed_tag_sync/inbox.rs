@@ -60,8 +60,9 @@ mod tests {
     use std::{fs, path::PathBuf};
     use uuid::Uuid;
 
-    use super::super::{configure, status, Outcome, Setting};
+    use super::super::{configure, status, FolderIssue, Outcome, Setting};
     use super::*;
+    use crate::infra::db::sqlite_feed_tag::daily;
     use crate::infra::db::test_fixtures::AccountFixture;
 
     fn fixture(root: &Path) -> Mutex<DbManager> {
@@ -153,6 +154,37 @@ mod tests {
             receipt["receiver_id"],
             next.file_name().unwrap().to_str().unwrap()
         );
+    }
+
+    #[test]
+    fn inbox_receipt_succeeds_when_the_generated_operation_cannot_be_published() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        let folder = enable(&db, temp.path());
+        let ch = daily::channel(db.lock().unwrap().reader(), "a")
+            .unwrap()
+            .unwrap();
+        let blocked = folder
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("ops")
+            .join(&ch.device)
+            .join("00000001.json");
+        fs::create_dir_all(&blocked).unwrap();
+        let id = Uuid::new_v4().to_string();
+        submit(&folder, &id, "Comic");
+
+        let outcome = run_account(&db);
+        assert!(outcome.changed && outcome.failed && !outcome.inbox_failed);
+        assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
+        assert_eq!(result(&folder, &id)["status"], "applied");
+
+        fs::remove_dir(&blocked).unwrap();
+        let retried = run_account(&db);
+        assert!(!retried.changed && !retried.failed && !retried.inbox_failed);
+        assert!(blocked.is_file());
     }
 
     #[test]
