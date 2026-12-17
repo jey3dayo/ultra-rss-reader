@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
@@ -32,6 +33,22 @@ export function FeedLabelsSettings() {
   return <AccountLabels key={current.id} account={current} accounts={items} onAccountChange={setAccountId} />;
 }
 
+function AccountLabelSync({ account }: { account: AccountDto }) {
+  const { t } = useTranslation("settings");
+  if (account.kind !== "FreshRss") return null;
+
+  const serverUrl = account.server_url?.trim() ?? "";
+  if (serverUrl) {
+    return isValidRequiredHttpServerUrl(serverUrl) ? <FeedTagSyncSection accountId={account.id} /> : null;
+  }
+
+  return (
+    <SettingsSection heading={t("tag_sync.heading")} surface="flat" className="mb-6 sm:mb-7">
+      <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>
+    </SettingsSection>
+  );
+}
+
 function AccountLabels({
   account,
   accounts,
@@ -45,7 +62,6 @@ function AccountLabels({
   const tags = useFeedTags(account.id);
   const mutation = useChangeFeedTags();
   const pending = mutation.isPending ? mutation.variables?.kind : undefined;
-  const canSync = account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? "");
   return (
     <NamedTagSettings
       kind="label"
@@ -74,7 +90,7 @@ function AccountLabels({
           onChange={onAccountChange}
         />
       )}
-      after={canSync ? <FeedTagSyncSection accountId={account.id} /> : undefined}
+      after={<AccountLabelSync account={account} />}
     />
   );
 }

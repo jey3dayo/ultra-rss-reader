@@ -45,7 +45,12 @@ function setup(freshRssServerUrl: string | null = "https://reader.example.test")
         labels = labels.filter(({ account_id, id }) => account_id !== args.accountId || id !== args.tagId);
         return null;
       case "get_feed_tag_sync":
-        return { configured: false, enabled: false };
+        return {
+          configured: false,
+          enabled: false,
+          changes: [],
+          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        };
       default:
         return undefined;
     }
@@ -63,25 +68,41 @@ it("manages labels only in the chosen account and offers sync only for FreshRSS"
   const row = await screen.findByTestId("tags-settings-row-work");
   expect(within(row).getByText("2 subscriptions")).toBeVisible();
   expect(screen.queryByText("News")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Label sync" })).not.toBeInTheDocument();
   expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
   await user.click(screen.getByRole("combobox", { name: "Account" }));
   await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
   expect(await screen.findByText("News")).toBeVisible();
   expect(screen.queryByText("Work")).not.toBeInTheDocument();
-  await waitFor(() => expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } }));
+  expect(await screen.findByRole("button", { name: "Choose a folder and start syncing" })).toBeVisible();
+  expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } });
 });
 
-it.each([null, "", "   ", "ftp://reader.example.test"])(
-  "keeps labels available without mounting sync for an unusable FreshRSS server URL: %j",
+it.each([null, "", "   "])(
+  "shows how to enable sync without mounting its controls for a missing server URL: %j",
   async (serverUrl) => {
     const user = userEvent.setup();
     const calls = setup(serverUrl);
     await user.click(await screen.findByRole("combobox", { name: "Account" }));
     await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
     expect(await screen.findByText("News")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Label sync" })).toBeVisible();
+    expect(screen.getByText(/enter the FreshRSS server URL in account settings/i)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Choose a folder and start syncing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /requests from agents/i })).not.toBeInTheDocument();
     expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
   },
 );
+
+it("keeps labels available without mounting sync for a quarantined FreshRSS URL", async () => {
+  const user = userEvent.setup();
+  const calls = setup("ftp://reader.example.test");
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+  expect(await screen.findByText("News")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Label sync" })).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
+});
 
 it("rejects blank or duplicate label names and creates, renames, and deletes through existing commands", async () => {
   const user = userEvent.setup();

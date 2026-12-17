@@ -236,6 +236,7 @@
     "inbox_enable": "Accept $t(common:terms.label) requests from agents",
     "inbox_path": "Inbox location in the sync folder:",
     "heading": "$t(common:terms.label_title) sync",
+    "server_url_required": "To sync labels and accept agent requests, enter the FreshRSS server URL in account settings.",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. $t(common:terms.label_title) names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",
     "retry_status": "Reload sync settings",

@@ -236,6 +236,7 @@
     "inbox_enable": "エージェントの$t(common:terms.labels)依頼を受け付ける",
     "inbox_path": "同期フォルダ内の受付場所：",
     "heading": "$t(common:terms.labels)の同期",
+    "server_url_required": "同期とエージェント受付を使うには、アカウント設定でFreshRSSのサーバーURLを入力してください。",
     "privacy": "同じFreshRSSアカウントの端末で、同じ同期フォルダを選んでください。$t(common:terms.labels)名と割り当ては暗号化されません。自分だけが使えるフォルダを選んでください。",
     "choose": "フォルダを選んで同期を開始",
     "retry_status": "同期設定を再読み込み",
