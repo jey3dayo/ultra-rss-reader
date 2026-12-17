@@ -1,10 +1,12 @@
 import type { TFunction } from "i18next";
+import type { AppError } from "@/api/schemas";
+import i18n from "@/lib/i18n";
 import { redactProviderRuntimeDiagnosticText } from "@/lib/runtime/diagnostics";
 import type { UiDisplayState } from "@/lib/ui/display-state.types";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
 
-type AccountDetailError = UiDisplayState;
+type AccountDetailError = UiDisplayState & Pick<AppError, "kind">;
 
 type AccountDetailErrorToastKey =
   | "account.failed_to_rename"
@@ -30,9 +32,12 @@ export function formatAccountDetailErrorMessage(
   key: AccountDetailErrorToastKey,
   error: AccountDetailError,
 ): string {
-  return t(key, {
-    message: redactProviderRuntimeDiagnosticText(localizeUserVisibleAppErrorMessage(error)),
-  });
+  const isConnectionCheck = key === "account.connection_failed" || key === "account.saved_connection_unconfirmed";
+  const message =
+    isConnectionCheck && error.kind === "fresh_rss_api_probe_html_response"
+      ? i18n.t("errors.api_html_auth")
+      : localizeUserVisibleAppErrorMessage(error);
+  return t(key, { message: redactProviderRuntimeDiagnosticText(message) });
 }
 
 export function createAccountDetailErrorToast(

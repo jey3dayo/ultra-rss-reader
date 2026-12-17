@@ -59,6 +59,8 @@ pub enum AppErrorKind {
     DatabaseCorrupt,
     DatabaseMigrationFailed,
     CredentialRollbackFailed,
+    FreshRssApiProbeAuthRejected,
+    FreshRssApiProbeHtmlResponse,
 }
 
 impl From<DatabaseErrorKind> for AppErrorKind {
@@ -120,6 +122,14 @@ impl From<DomainError> for AppError {
                 message,
                 kind: AppErrorKind::InvalidFeedTagTransferTarget,
             },
+            DomainError::FreshRssApiProbeAuthRejected { .. } => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::FreshRssApiProbeAuthRejected,
+            },
+            DomainError::FreshRssApiProbeHtmlResponse => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::FreshRssApiProbeHtmlResponse,
+            },
             DomainError::Migration(_) => AppError::UserVisibleWithKind {
                 message,
                 kind: AppErrorKind::DatabaseMigrationFailed,
@@ -137,7 +147,9 @@ impl AppError {
             | DomainError::RateLimit(_)
             | DomainError::RateLimitWithRetryAfter { .. } => "retryable",
             DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
-            DomainError::Auth(_) => "auth",
+            DomainError::Auth(_)
+            | DomainError::FreshRssApiProbeAuthRejected { .. }
+            | DomainError::FreshRssApiProbeHtmlResponse => "auth",
             DomainError::Validation(_) => "validation",
             DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => "persistence",
             DomainError::Parse(_) => "parse",

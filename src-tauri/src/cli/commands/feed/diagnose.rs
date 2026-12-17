@@ -100,7 +100,9 @@ fn error_class(error: &DomainError) -> &'static str {
         DomainError::RateLimit(_) | DomainError::RateLimitWithRetryAfter { .. } => "rate_limit",
         DomainError::Parse(_) => "parse",
         DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => "persistence",
-        DomainError::Auth(_) => "auth",
+        DomainError::Auth(_)
+        | DomainError::FreshRssApiProbeAuthRejected { .. }
+        | DomainError::FreshRssApiProbeHtmlResponse => "auth",
         DomainError::Validation(_) | DomainError::InvalidFeedTagTransferTarget => "validation",
         DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
         DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => "migration",

@@ -808,6 +808,7 @@ async fn api_access_probe_reports_only_endpoint_class_and_status_for_auth_failur
         )
         .match_query("output=json")
         .with_status(status)
+        .with_header("content-type", "text/html")
         .with_body(
             "alice dummy-auth cfast_dummy_secret https://rss.example.com sensitive response body",
         )
@@ -820,7 +821,11 @@ async fn api_access_probe_reports_only_endpoint_class_and_status_for_auth_failur
             .verify_api_access()
             .await
             .expect_err("protected read authorization failure should fail the probe");
-        assert!(matches!(error, DomainError::Auth(_)));
+        assert!(matches!(
+            error,
+            DomainError::FreshRssApiProbeAuthRejected { status: code }
+                if usize::from(code.as_u16()) == status
+        ));
         let message = error.to_string();
         assert!(message.contains("tag-list"));
         assert!(message.contains(&format!("HTTP {status}")));
@@ -877,7 +882,7 @@ async fn api_access_probe_rejects_html_without_echoing_body() {
             .verify_api_access()
             .await
             .expect_err("HTML response must fail verification");
-        assert!(matches!(error, DomainError::Auth(_)));
+        assert!(matches!(error, DomainError::FreshRssApiProbeHtmlResponse));
         assert_eq!(
             error.to_string(),
             "Auth error: tag-list returned an HTML page"
