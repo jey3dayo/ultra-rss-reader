@@ -66,7 +66,7 @@ export function useBrowserViewActions({
   fallbackInFlightRef,
 }: UseBrowserViewActionsParams): UseBrowserViewActionsResult {
   const browserWebviewCommandGenerationRef = useRef(0);
-  const browserViewLifetimeRef = useRef(0);
+  const browserWebviewLifecycleGenerationRef = useRef(0);
   const browserRequestId = useUiStore((state) => state.browserRequestId);
   const keepWebPreviewFocus = usePreferencesStore(
     (state) => resolvePreferenceValue(state.prefs, "web_preview_keep_focus") === "true",
@@ -75,7 +75,7 @@ export function useBrowserViewActions({
   useLayoutEffect(
     () => () => {
       browserWebviewCommandGenerationRef.current += 1;
-      browserViewLifetimeRef.current += 1;
+      browserWebviewLifecycleGenerationRef.current += 1;
     },
     [],
   );
@@ -96,6 +96,7 @@ export function useBrowserViewActions({
 
   const recreateBrowserWebview = useCallback(
     (request: BrowserPreviewRequest, requestedUrl: string) => {
+      browserWebviewLifecycleGenerationRef.current += 1;
       fallbackInFlightRef.current = false;
       resetBrowserWebviewSyncState();
       clearSurfaceIssue();
@@ -133,9 +134,9 @@ export function useBrowserViewActions({
       const isCurrent = () =>
         browserWebviewCommandGenerationRef.current === commandGeneration && isActiveBrowserPreviewRequest(request);
 
-      const lifetime = browserViewLifetimeRef.current;
+      const lifecycleGeneration = browserWebviewLifecycleGenerationRef.current;
       const result = await enqueueBrowserWebviewOperation(() =>
-        browserViewLifetimeRef.current === lifetime && isActiveBrowserPreviewRequest(request)
+        browserWebviewLifecycleGenerationRef.current === lifecycleGeneration && isActiveBrowserPreviewRequest(request)
           ? command()
           : Promise.resolve(null),
       );
@@ -214,8 +215,9 @@ export function useBrowserViewActions({
     async (action) => {
       const request = getCurrentActionRequest();
       if (!request) return;
-      const lifetime = browserViewLifetimeRef.current;
-      const isCurrent = () => browserViewLifetimeRef.current === lifetime && isActiveBrowserPreviewRequest(request);
+      const lifecycleGeneration = browserWebviewLifecycleGenerationRef.current;
+      const isCurrent = () =>
+        browserWebviewLifecycleGenerationRef.current === lifecycleGeneration && isActiveBrowserPreviewRequest(request);
       const result = await enqueueBrowserWebviewOperation(() =>
         isCurrent() && isWebviewReady(request) ? getBrowserWebviewCurrentUrl() : Promise.resolve(null),
       ).catch(() => null);

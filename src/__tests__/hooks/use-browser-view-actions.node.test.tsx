@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, BrowserWebviewState } from "@/api/tauri-commands";
 import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-browser-view-actions";
+import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 import i18n from "@/lib/i18n";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -718,27 +719,53 @@ describe("useBrowserViewActions", () => {
     expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
   });
 
-  it.each(["close", "reopen", "replace", "unmount"])("ignores a late link read after %s", async (transition) => {
-    const pending = createDeferred<ReturnType<typeof Result.succeed<string>>>();
-    getBrowserWebviewCurrentUrlMock.mockReturnValue(pending.promise);
-    const { result, showToast, unmount } = renderPreviewLinkActions();
+  it("cancels a link read and back navigation still queued when the preview is recreated", async () => {
+    const gate = createDeferred<void>();
+    const blocked = enqueueBrowserWebviewOperation(() => gate.promise);
+    const { result, showToast } = renderPreviewLinkActions();
     const copy = vi.fn();
-    const completed = result.current.handleCurrentPageLink(copy);
+    getBrowserWebviewCurrentUrlMock.mockResolvedValue(Result.succeed("https://example.com/replaced"));
+    goBackBrowserWebviewMock.mockResolvedValue(Result.succeed(createBrowserState()));
 
     await act(async () => {
-      if (transition === "unmount") unmount();
-      else if (transition === "close") useUiStore.getState().closeBrowser();
-      else
-        useUiStore
-          .getState()
-          .openBrowser(transition === "reopen" ? "https://example.com/article" : "https://example.com/other");
-      pending.resolve(Result.succeed("https://example.com/navigated"));
-      await completed;
+      const link = result.current.handleCurrentPageLink(copy);
+      const back = result.current.handleGoBack();
+      result.current.handleRetry();
+      gate.resolve();
+      await Promise.all([blocked, link, back]);
     });
 
+    expect(getBrowserWebviewCurrentUrlMock).not.toHaveBeenCalled();
+    expect(goBackBrowserWebviewMock).not.toHaveBeenCalled();
     expect(copy).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });
+
+  it.each(["close", "reopen", "replace", "retry", "unmount"])(
+    "ignores a late link read after %s",
+    async (transition) => {
+      const pending = createDeferred<ReturnType<typeof Result.succeed<string>>>();
+      getBrowserWebviewCurrentUrlMock.mockReturnValue(pending.promise);
+      const { result, showToast, unmount } = renderPreviewLinkActions();
+      const copy = vi.fn();
+      const completed = result.current.handleCurrentPageLink(copy);
+
+      await act(async () => {
+        if (transition === "unmount") unmount();
+        else if (transition === "close") useUiStore.getState().closeBrowser();
+        else if (transition === "retry") result.current.handleRetry();
+        else
+          useUiStore
+            .getState()
+            .openBrowser(transition === "reopen" ? "https://example.com/article" : "https://example.com/other");
+        pending.resolve(Result.succeed("https://example.com/navigated"));
+        await completed;
+      });
+
+      expect(copy).not.toHaveBeenCalled();
+      expect(showToast).not.toHaveBeenCalled();
+    },
+  );
 
   it("ignores original-page recovery from a stale or closing overlay", async () => {
     const original = "https://example.com/article";
