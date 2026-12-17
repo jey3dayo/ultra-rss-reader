@@ -382,7 +382,6 @@ export function useSubscriptionsIndexViewProps({
     captureState,
     search,
     tags,
-    visibleTagRows: state.expandedRows,
     navigateToSummaryFilter: (filter: Parameters<typeof state.navigateToSummaryFilter>[0]) => {
       tags.clear();
       state.navigateToSummaryFilter(filter);

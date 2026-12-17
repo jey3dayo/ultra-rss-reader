@@ -126,7 +126,6 @@ export function buildFeedEditDialogViewProps({
       saving: tc("saving"),
       unsubscribe: t("unsubscribe"),
       unsubscribeAction: t("unsubscribe_ellipsis"),
-      feedInformation: t("feed_information"),
       unsubscribeDescription: t("unsubscribe_description"),
     },
     inputRef: controller.inputRef,

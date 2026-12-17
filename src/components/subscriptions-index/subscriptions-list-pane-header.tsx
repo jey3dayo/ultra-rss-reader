@@ -128,7 +128,7 @@ export function SubscriptionsListPaneHeader({
           </div>
         ) : null}
       </div>
-      <SubscriptionTagControls disabled={bulkToggleDisabled} />
+      <SubscriptionTagControls />
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
       {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}

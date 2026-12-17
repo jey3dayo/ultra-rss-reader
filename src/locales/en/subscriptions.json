@@ -1,10 +1,10 @@
 {
   "feed_tags": {
+    "add_action": "Apply $t(common:terms.label_plural)",
     "combination": "Feeds must match all specified filter types. For $t(common:terms.label_plural), a match with any selected $t(common:terms.label) is enough.",
     "cached": "Using previously loaded $t(common:terms.label_plural).",
     "paused": "$t(common:terms.labels) are unavailable. Showing feeds that match your other filters.",
     "unavailable": "Couldn’t load $t(common:terms.label_plural). You can still filter by folder or hostname.",
-    "row": "Edit $t(common:terms.label_plural)",
     "filter": "Folder, host and $t(common:terms.label_plural)",
     "folder": "Folder",
     "host": "Hostname",
@@ -26,7 +26,6 @@
     "single_change_error": "Could not confirm the $t(common:terms.label) change. Try again.",
     "single_attach_error": "“{{name}}” was created, but adding it to this feed could not be confirmed.",
     "single_retry_attach": "Retry adding the $t(common:terms.label)",
-    "visible": "Select feeds in expanded groups ({{count}})",
     "new": "New $t(common:terms.label) name",
     "create": "Create $t(common:terms.label)",
     "rename": "Rename {{name}}",

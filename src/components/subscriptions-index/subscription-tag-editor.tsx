@@ -22,7 +22,7 @@ import { SubscriptionTagDescription } from "./subscription-tag-description";
 type EditorProps = {
   accountId: string;
   rows: SubscriptionListRow[];
-  visibleRows: SubscriptionListRow[];
+  currentRows: SubscriptionListRow[];
   tags: FeedTagDto[];
   unavailable: boolean;
   retry: () => void;
@@ -32,50 +32,6 @@ type EditorProps = {
 
 function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
-}
-
-function FeedTargets({
-  rows,
-  ids,
-  change,
-}: {
-  rows: SubscriptionListRow[];
-  ids: string[];
-  change: (next: string[]) => void;
-}) {
-  const { t } = useTranslation("subscriptions");
-  const prefix = useId();
-  const checked = new Set(ids);
-  const all = ids.length === rows.length;
-  return (
-    <div className="space-y-2">
-      <label htmlFor={prefix} className="flex items-center gap-2 font-medium">
-        <Checkbox
-          id={prefix}
-          disabled={!rows.length}
-          checked={all && ids.length > 0}
-          indeterminate={!all && ids.length > 0}
-          onCheckedChange={() => change(all ? [] : rows.map((row) => row.feed.id))}
-        />
-        {t("feed_tags.visible", { count: rows.length })}
-      </label>
-      <div className="max-h-40 space-y-2 overflow-y-auto rounded-md border border-border p-2">
-        {rows.map(({ feed, folderName }) => (
-          <label htmlFor={prefix + feed.id} key={feed.id} className="flex items-center gap-2">
-            <Checkbox
-              id={prefix + feed.id}
-              checked={checked.has(feed.id)}
-              onCheckedChange={() => change(toggle(ids, feed.id))}
-            />
-            <span className="min-w-0 truncate" title={feed.title}>
-              {feed.title}
-            </span>
-            <span className="ml-auto max-w-[40%] truncate text-xs text-foreground-soft">{folderName}</span>
-          </label>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function TagNameForm({
@@ -194,12 +150,12 @@ function TagChoices({
 
 function resolveTargets(
   rows: SubscriptionListRow[],
-  visibleRows: SubscriptionListRow[],
+  currentRows: SubscriptionListRow[],
   tags: FeedTagDto[],
   feedIds: string[],
   tagIds: string[],
 ) {
-  const visible = new Set(visibleRows.map((row) => row.feed.id));
+  const visible = new Set(currentRows.map((row) => row.feed.id));
   const chosen = new Set(tagIds);
   const selected = tags.filter((tag) => chosen.has(tag.id)).map((tag) => new Set(tag.feed_ids));
   return {
@@ -212,7 +168,7 @@ function resolveTargets(
 export function SubscriptionTagEditor({
   accountId,
   rows,
-  visibleRows,
+  currentRows,
   tags,
   unavailable,
   retry,
@@ -221,14 +177,14 @@ export function SubscriptionTagEditor({
 }: EditorProps) {
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
-  const [feedIds, setFeedIds] = useState<string[]>([]);
+  const feedIds = rows.map(({ feed }) => feed.id);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<FeedTagDto | null>(null);
   const [deleting, setDeleting] = useState<FeedTagDto | null>(null);
   const mutation = useChangeFeedTags();
   const pending = mutation.isPending;
   const error = mutation.isError ? t("feed_tags.error") : null;
-  const { changed, toAdd, toRemove } = resolveTargets(rows, visibleRows, tags, feedIds, tagIds);
+  const { changed, toAdd, toRemove } = resolveTargets(rows, currentRows, tags, feedIds, tagIds);
   const disabled = changed || pending || unavailable || editing !== null;
   function apply(kind: "add" | "remove", targets: string[]) {
     if (disabled || !targets.length) return;
@@ -269,7 +225,6 @@ export function SubscriptionTagEditor({
           <SubscriptionTagDescription accountId={accountId} />
         </DialogHeader>
         <div inert={pending} className="min-h-0 space-y-4 overflow-y-auto p-1">
-          <FeedTargets rows={rows} ids={feedIds} change={setFeedIds} />
           <TagNameForm key={editing?.id ?? tags.length} editing={editing} save={save} cancel={() => setEditing(null)} />
           <TagChoices
             tags={tags}

@@ -1,5 +1,7 @@
 {
   "feed_tags": {
+    "immediate_save": "$t(common:terms.labels) are saved as you select them.",
+    "saving_selection": "Updating $t(common:terms.label_plural)…",
     "cached": "Using previously loaded $t(common:terms.label_plural).",
     "unavailable": "Couldn’t load $t(common:terms.label_plural).",
     "title": "$t(common:terms.labels)",
@@ -80,7 +82,6 @@
   "search_articles_description": "Words are searched literally in titles and article text. Quotes, OR, NEAR, and * are not search operators.",
   "close_search": "Close search",
   "search_short": "Search",
-  "browse_scope_path": "{{account}} › {{scope}}",
   "browse_scope_mode_separator": "|",
   "browse_scope_feed_tags_unverified": "not verified",
   "browse_scope_article_tag_unverified": "$t(common:terms.tag_title) not verified",
@@ -225,7 +226,6 @@
   "edit_ellipsis": "Edit…",
   "edit_feed_ellipsis": "Edit feed…",
   "edit_source_feed_ellipsis": "Edit source feed…",
-  "feed_information": "Feed information",
   "unsubscribe_description": "Articles from this feed will also be deleted.",
   "unsubscribed_from": "Unsubscribed from {{title}}",
   "failed_to_unsubscribe": "Failed to unsubscribe: {{message}}",

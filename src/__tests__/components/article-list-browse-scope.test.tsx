@@ -77,7 +77,7 @@ describe("browse scope in the article list header", () => {
     const { wrapper } = createQueryWrapper();
     render(<ArticleList />, { wrapper });
 
-    const label = `${primaryAccountName} › Tech | STARRED`;
+    const label = `Tech | STARRED`;
     const fullScope = await screen.findByText(label);
     const dragRegion = fullScope.parentElement?.parentElement?.querySelector("[data-tauri-drag-region]");
     expect(dragRegion).toBeEmptyDOMElement();
@@ -92,12 +92,12 @@ describe("browse scope in the article list header", () => {
       useUiStore.getState().selectSmartView("starred");
       useUiStore.getState().setViewMode("unread");
     });
-    expect(await screen.findByText(`${alternateAccountName} › All articles | Unread and starred`)).toBeInTheDocument();
+    expect(await screen.findByText(`All articles | Unread and starred`)).toBeInTheDocument();
     act(() => {
       useUiStore.getState().selectFeed("other-feed");
       useUiStore.getState().setViewMode("unread");
     });
-    expect(await screen.findByText(`${alternateAccountName} › Other feed | UNREAD`)).toBeInTheDocument();
+    expect(await screen.findByText(`Other feed | UNREAD`)).toBeInTheDocument();
     expect(screen.queryByText(label)).not.toBeInTheDocument();
     expect(search).toHaveFocus();
 
@@ -106,6 +106,18 @@ describe("browse scope in the article list header", () => {
     expect(screen.getByRole("textbox", { name: "Search articles" })).toHaveAccessibleDescription(
       /Search scope: Work collection › Other feed \| UNREAD/,
     );
+  });
+
+  it("uses the selected label and read mode as the complete browse scope", async () => {
+    await i18n.changeLanguage("ja");
+    useUiStore.setState({ selection: { type: "all", feedTagIds: ["pick"] }, viewMode: "unread" });
+    mockReader();
+    const { wrapper } = createQueryWrapper();
+    render(<ArticleList />, { wrapper });
+
+    expect(await screen.findByText("推し ｜ 未読")).toBeInTheDocument();
+    act(() => useUiStore.getState().setViewMode("all"));
+    expect(await screen.findByText("推し ｜ すべて")).toBeInTheDocument();
   });
 
   it("shows Japanese names only while a matching subscription tag can be verified", async () => {
@@ -128,15 +140,13 @@ describe("browse scope in the article list header", () => {
     expect(screen.queryByTestId("reader-browse-scope")).not.toBeInTheDocument();
     expect(useUiStore.getState().selection).toMatchObject({ type: "folder", feedTagIds: ["pick"] });
     await act(async () => lookup.resolve([primaryFeedTag]));
-    const label = `${primaryAccountName} › Tech › ラベル: 推し ｜ スター`;
+    const label = `Tech › ラベル: 推し ｜ スター`;
     expect(await screen.findByText(label)).toBeInTheDocument();
 
     failed = true;
     await act(async () => queryClient.invalidateQueries({ queryKey: queryKeys.feedTags.byAccount("acc-1") }));
     const scope = screen.getByTestId("reader-browse-scope");
-    expect(
-      await within(scope).findByText(`${primaryAccountName} › Tech › ラベル: 確認できません ｜ スター`),
-    ).toBeInTheDocument();
+    expect(await within(scope).findByText(`Tech › ラベル: 確認できません ｜ スター`)).toBeInTheDocument();
     expect(within(scope).queryByText(label)).not.toBeInTheDocument();
   });
 
@@ -153,6 +163,6 @@ describe("browse scope in the article list header", () => {
     expect(screen.queryByTestId("reader-browse-scope")).not.toBeInTheDocument();
     expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "legacy-tag" });
     await act(async () => lookup.resolve([{ id: "legacy-tag", name: "Legacy tag", color: null }]));
-    expect(await screen.findByText(`${primaryAccountName} › Legacy tag | STARRED`)).toBeInTheDocument();
+    expect(await screen.findByText(`Legacy tag | STARRED`)).toBeInTheDocument();
   });
 });
