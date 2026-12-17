@@ -140,7 +140,7 @@ fn poisonable_app_state_mutex_helpers_share_recovery_error_contract() {
         assert_app_state_poisoned_error(error);
         assert!(
             matches!(
-                command_db_lock_policy("check_for_update"),
+                command_db_lock_policy("get_release_notes"),
                 Some(CommandDbLockPolicy::NoDatabaseLock)
             ),
             "{helper_name} poison contract should stay independent of non-DB update commands"
@@ -215,8 +215,8 @@ fn command_db_lock_policy_classifies_command_categories() {
         ("get_sync_state", CommandDbLockPolicy::NoDatabaseLock),
         ("open_in_browser", CommandDbLockPolicy::NoDatabaseLock),
         ("discover_feeds", CommandDbLockPolicy::NoDatabaseLock),
-        ("check_for_update", CommandDbLockPolicy::NoDatabaseLock),
-        ("download_update", CommandDbLockPolicy::NoDatabaseLock),
+        ("check_for_update", CommandDbLockPolicy::TryLockDb),
+        ("download_update", CommandDbLockPolicy::TryLockDb),
     ];
 
     for (command_name, expected_policy) in cases {

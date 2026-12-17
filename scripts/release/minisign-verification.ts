@@ -39,7 +39,7 @@ const publicKeyFromText = (text: string, expectedKeyId: Uint8Array) => {
   return createPublicKey({ key: Buffer.concat([spkiPrefix, keyBytes.subarray(10)]), format: "der", type: "spki" });
 };
 
-export const verifyMinisignSignature = (data: Uint8Array, signatureText: string, publicKeyText: string): void => {
+export const verifyMinisignSignature = (data: Uint8Array, signatureText: string, publicKeyText: string): string => {
   const encodedText = signatureText.replace(/\r?\n$/, "");
   if (encodedText.includes("\n") || encodedText.includes("\r")) {
     fail("Minisign signature is malformed");
@@ -60,8 +60,9 @@ export const verifyMinisignSignature = (data: Uint8Array, signatureText: string,
   if (!verifyEd25519(null, digest, publicKey, primarySignature)) {
     fail("Minisign artifact signature is invalid");
   }
-  const trustedComment = Buffer.from(lines[2].slice("trusted comment: ".length), "utf8");
-  if (!verifyEd25519(null, Buffer.concat([primarySignature, trustedComment]), publicKey, global)) {
+  const trustedComment = lines[2].slice("trusted comment: ".length);
+  if (!verifyEd25519(null, Buffer.concat([primarySignature, Buffer.from(trustedComment, "utf8")]), publicKey, global)) {
     fail("Minisign trusted-comment signature is invalid");
   }
+  return trustedComment;
 };

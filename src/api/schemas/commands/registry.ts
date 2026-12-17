@@ -1,7 +1,7 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
 import { configureFeedTagSyncArgs, getFeedTagSyncArgs } from "../feed-tag-sync";
-import { getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
+import { downloadUpdateArgs, getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
   deleteAccountArgs,
@@ -158,6 +158,7 @@ export const commandArgsSchemas = {
   trigger_sync_account: syncAccountArgs,
   trigger_sync_feed: syncFeedArgs,
   discover_feeds: discoverFeedsArgs,
+  download_update: downloadUpdateArgs,
   add_local_feed: addLocalFeedArgs,
   create_folder: createFolderArgs,
   delete_feed: deleteFeedArgs,

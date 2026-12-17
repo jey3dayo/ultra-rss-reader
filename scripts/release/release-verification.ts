@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import * as v from "valibot";
+import { verifyDbUpdatePolicy } from "./db-update-policy.ts";
 import { verifyMinisignSignature } from "./minisign-verification.ts";
 import {
   LINUX_PROVENANCE_ASSET_NAME,
@@ -30,10 +31,12 @@ export type {
 const validateReleaseAssets = (
   release: ReleaseVerificationRelease,
   tag: string,
+  requiresDbPolicy: boolean,
 ): Map<string, ReleaseVerificationAsset> => {
   const expectedNames = validateReleaseAssetInventory(
     tag,
     release.assets.map((asset) => asset.name),
+    requiresDbPolicy,
   );
   const expected = new Set(expectedNames);
   const assets = new Map<string, ReleaseVerificationAsset>();
@@ -100,6 +103,7 @@ export const verifyReleaseIdentity = (
   tagTargetSha: string,
   release: ReleaseVerificationRelease,
   run: ReleaseVerificationRun,
+  requiresDbPolicy = false,
 ): string => {
   const version = releaseVersion(identity.tag);
   if (!/^[a-f0-9]{40}$/.test(identity.sourceSha) || tagTargetSha !== identity.sourceSha) {
@@ -112,7 +116,7 @@ export const verifyReleaseIdentity = (
   ) {
     fail(`release ${identity.tag} does not match the expected draft tag policy`);
   }
-  const assets = validateReleaseAssets(release, identity.tag);
+  const assets = validateReleaseAssets(release, identity.tag, requiresDbPolicy);
   if (
     String(run.databaseId) !== identity.runId ||
     run.attempt !== identity.attempt ||
@@ -327,7 +331,7 @@ const verifyManifestTarget = (
 };
 
 const verifyReleaseArtifacts = (
-  input: Pick<ReleaseVerificationInput, "files" | "identity" | "release" | "updaterPublicKey"> & {
+  input: Pick<ReleaseVerificationInput, "files" | "identity" | "release" | "updaterPublicKey" | "expectedDbSchema"> & {
     runEvent: string;
     runUrl: string;
   },
@@ -341,8 +345,12 @@ const verifyReleaseArtifacts = (
   ) {
     fail(`release ${identity.tag} does not match the expected draft tag policy`);
   }
-  const assets = validateReleaseAssets(release, identity.tag);
-  const expectedNames = validateReleaseAssetInventory(identity.tag, [...files.keys()]);
+  const assets = validateReleaseAssets(release, identity.tag, input.expectedDbSchema !== undefined);
+  const expectedNames = validateReleaseAssetInventory(
+    identity.tag,
+    [...files.keys()],
+    input.expectedDbSchema !== undefined,
+  );
   const downloadedNames = new Set(expectedNames);
   if (assets.size !== downloadedNames.size || [...assets.keys()].some((name) => !downloadedNames.has(name))) {
     fail("GitHub asset metadata and downloaded filenames do not match exactly");
@@ -424,13 +432,24 @@ const verifyReleaseArtifacts = (
     verifyManifestTarget(platforms, "windows-x86_64-msi", msiDownloadUrls, msiSignatureText);
     verifyManifestTarget(platforms, "windows-x86_64-nsis", nsisDownloadUrls, nsisSignatureText);
   }
-  return { assetCount: expectedNames.length, signatureCount: 3, version };
+  if (input.expectedDbSchema !== undefined) {
+    const requireAsset = (name: string) => bytesOf(files, name);
+    verifyDbUpdatePolicy(version, "darwin-aarch64", input.expectedDbSchema, publicKey, requireAsset);
+    verifyDbUpdatePolicy(version, "windows-x86_64", input.expectedDbSchema, publicKey, requireAsset);
+  }
+  return { assetCount: expectedNames.length, signatureCount: input.expectedDbSchema === undefined ? 3 : 5, version };
 };
 
 export const verifyReleaseEvidence = (
   input: ReleaseVerificationInput,
 ): { assetCount: number; signatureCount: number; version: string } => {
-  verifyReleaseIdentity(input.identity, input.tagTargetSha, input.release, input.run);
+  verifyReleaseIdentity(
+    input.identity,
+    input.tagTargetSha,
+    input.release,
+    input.run,
+    input.expectedDbSchema !== undefined,
+  );
   return verifyReleaseArtifacts({
     files: input.files,
     identity: input.identity,
@@ -438,5 +457,6 @@ export const verifyReleaseEvidence = (
     runEvent: input.run.event,
     runUrl: input.run.url,
     updaterPublicKey: input.updaterPublicKey,
+    expectedDbSchema: input.expectedDbSchema,
   });
 };

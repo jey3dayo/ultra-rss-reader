@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { sourceRequiresDbUpdatePolicy } from "../db-update-policy.ts";
 import {
   bundleRoots,
   currentAssetContract,
@@ -325,7 +326,10 @@ const validateExistingReleaseAssets = (
 ): void => {
   const releaseTag = requiredEnv("RELEASE_TAG", env);
   const release = releaseView(releaseTag, io);
-  const expectedAssetNames = expectedReleaseAssetNames(releaseTag);
+  const expectedAssetNames = expectedReleaseAssetNames(
+    releaseTag,
+    sourceRequiresDbUpdatePolicy(io.readTextFile("package.json")),
+  );
   const uploadedNames = release.assets.map((asset) => asset.name);
   const uploadedNameSet = new Set(uploadedNames);
   const duplicateNames = uploadedNames.filter((name, index) => uploadedNames.indexOf(name) !== index);

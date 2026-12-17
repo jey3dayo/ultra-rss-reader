@@ -97,7 +97,8 @@ const createDependencies = (fixture: ReturnType<typeof createFixture>) => {
 
   const dependencies: DraftVerificationDependencies = {
     requestJson,
-    readGitShow: () => {
+    readGitShow: (args) => {
+      if (args[1] === `${fixture.identity.sourceSha}:package.json`) return "{}";
       state.keyReads += 1;
       if (state.failSourceKeyRead) {
         throw new Error("could not read the updater key from the expected source commit");

@@ -99,7 +99,7 @@ export const downloadRelease = (tag: string, outputRoot: string): void => {
   }
 };
 
-export const downloadFiles = (outputRoot: string, tag: string): Map<string, Uint8Array> => {
+export const downloadFiles = (outputRoot: string, tag: string, requiresDbPolicy = false): Map<string, Uint8Array> => {
   const files = new Map<string, Uint8Array>();
   for (const entry of readdirSync(outputRoot, { withFileTypes: true })) {
     if (!entry.isFile()) {
@@ -107,6 +107,6 @@ export const downloadFiles = (outputRoot: string, tag: string): Map<string, Uint
     }
     files.set(entry.name, readFileSync(path.join(outputRoot, entry.name)));
   }
-  validateReleaseAssetInventory(tag, [...files.keys()]);
+  validateReleaseAssetInventory(tag, [...files.keys()], requiresDbPolicy);
   return files;
 };

@@ -16,7 +16,12 @@ it("passes structured database failures from the browser mocks through safeInvok
   });
 
   try {
-    const results = await Promise.all([deleteFeed("feed-1"), downloadUpdate(), restartApp(), getDatabaseInfo()]);
+    const results = await Promise.all([
+      deleteFeed("feed-1"),
+      downloadUpdate("3", false, "en"),
+      restartApp(),
+      getDatabaseInfo(),
+    ]);
     expect(results.map((result) => Result.unwrapError(result).kind)).toEqual([
       "database_maintenance_busy",
       "database_maintenance_busy",

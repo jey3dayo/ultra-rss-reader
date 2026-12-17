@@ -46,6 +46,8 @@
     "version": "Version",
     "updates": "Updates",
     "check_for_updates": "Check for updates",
+    "database_update_available": "v{{version}} requires a database update.",
+    "review_database_update": "Review before updating",
     "release_notes": "Release notes",
     "open_release_notes": "View release notes",
     "view_changes": "View changes",

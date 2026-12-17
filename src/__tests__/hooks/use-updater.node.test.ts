@@ -33,6 +33,9 @@ type UpdateInfo = {
   channel: "stable";
   prerelease: false;
   source: string;
+  candidate_id: string;
+  requires_confirmation: boolean;
+  prepared: boolean;
 } | null;
 
 const sharedOperationBusyMessage = "Database maintenance is unavailable while syncing. Try again after sync completes.";
@@ -50,6 +53,9 @@ function updateInfo(version: string): NonNullable<UpdateInfo> {
     channel: "stable",
     prerelease: false,
     source: "github-latest-json",
+    candidate_id: "3",
+    requires_confirmation: false,
+    prepared: false,
   };
 }
 
@@ -167,6 +173,31 @@ describe("use-updater background download flow", () => {
   });
 
   describe("startup check starts a silent background download", () => {
+    it("only downloads a schema-changing update after explicit review, and cancellation is not update-ready", async () => {
+      vi.useFakeTimers();
+      const update = { ...updateInfo("1.2.3"), requires_confirmation: true };
+      mockCheckForUpdate.mockResolvedValue(Result.succeed(update));
+      mockDownloadUpdate.mockResolvedValueOnce(Result.succeed(false));
+      try {
+        const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
+        useUiStore.setState(useUiStore.getInitialState());
+        renderHook(() => updaterModule.useUpdater());
+        await vi.advanceTimersByTimeAsync(startupUpdateCheckDelayMs);
+
+        expect(mockDownloadUpdate).not.toHaveBeenCalled();
+        const action = useUiStore.getState().toastMessage?.actions?.[0];
+        expect(useUiStore.getState().toastMessage?.persistent).toBe(true);
+        expect(action?.label).toBe("更新前の注意を確認");
+        action?.onClick();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(mockDownloadUpdate).toHaveBeenCalledExactlyOnceWith("3", true, "ja");
+        expect(useUiStore.getState().toastMessage?.message).toContain("データベースの更新が必要");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("starts a download without showing any toast when the startup check finds an update", async () => {
       vi.useFakeTimers();
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
@@ -190,7 +221,7 @@ describe("use-updater background download flow", () => {
     it("shows the ready-to-restart toast once a silent startup download completes", async () => {
       vi.useFakeTimers();
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
 
       try {
@@ -201,7 +232,7 @@ describe("use-updater background download flow", () => {
         await vi.advanceTimersByTimeAsync(startupUpdateCheckDelayMs);
         await flushMicrotasksAndRealTimer();
 
-        deferredDownload.resolve(Result.succeed(null));
+        deferredDownload.resolve(Result.succeed(true));
         await flushMicrotasksAndRealTimer();
 
         expect(useUiStore.getState().toastMessage).toMatchObject({
@@ -432,14 +463,14 @@ describe("use-updater background download flow", () => {
 
     it("shows the ready-to-restart toast after a manual download completes", async () => {
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.4")));
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
 
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
       useUiStore.setState(useUiStore.getInitialState());
 
       await updaterModule.runManualUpdateCheck();
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
       await flushMicrotasksAndRealTimer();
 
       expect(useUiStore.getState().toastMessage).toMatchObject({
@@ -528,7 +559,7 @@ describe("use-updater background download flow", () => {
 
       expect(useUiStore.getState().toastMessage?.message).toContain("現在のバージョンを引き続き使用します");
 
-      mockDownloadUpdate.mockResolvedValueOnce(Result.succeed(null));
+      mockDownloadUpdate.mockResolvedValueOnce(Result.succeed(true));
       useUiStore
         .getState()
         .toastMessage?.actions?.find((action) => action.label === "もう一度確認")
@@ -541,7 +572,7 @@ describe("use-updater background download flow", () => {
 
     it("ignores a second manual trigger while a download from the first is in flight", async () => {
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.4")));
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
 
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
@@ -554,7 +585,7 @@ describe("use-updater background download flow", () => {
       expect(mockCheckForUpdate).toHaveBeenCalledTimes(1);
       expect(mockDownloadUpdate).toHaveBeenCalledTimes(1);
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
     });
 
     it("uses the current locale for manual update check failure and no-update toasts", async () => {
@@ -578,7 +609,7 @@ describe("use-updater background download flow", () => {
     it("uses locale keys for the ready toast and up-to-date copy", async () => {
       await changeTestLanguage("en");
       mockCheckForUpdate.mockResolvedValueOnce(Result.succeed(updateInfo("1.2.3")));
-      mockDownloadUpdate.mockResolvedValueOnce(Result.succeed(null));
+      mockDownloadUpdate.mockResolvedValueOnce(Result.succeed(true));
 
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
       useUiStore.setState(useUiStore.getInitialState());
@@ -1025,7 +1056,7 @@ describe("use-updater background download flow", () => {
 
   describe("download progress and session scoping", () => {
     it("normalizes download progress event percent before updating the toast", async () => {
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
@@ -1081,11 +1112,11 @@ describe("use-updater background download flow", () => {
         progress: null,
       });
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
     });
 
     it("does not replace the toast when consecutive progress events report the same percent", async () => {
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
@@ -1123,7 +1154,7 @@ describe("use-updater background download flow", () => {
       progressListeners[0]?.({ payload: { session_id: 1, percent: null } });
       expect(useUiStore.getState().toastMessage).toBe(toastAfterIndeterminate);
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
     });
 
     it("ignores malformed download progress events", async () => {
@@ -1167,7 +1198,7 @@ describe("use-updater background download flow", () => {
     });
 
     it("keeps updater progress and ready events scoped to the active download session", async () => {
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       const readyListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
@@ -1215,12 +1246,31 @@ describe("use-updater background download flow", () => {
         variant: "update",
       });
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
+    });
+
+    it("restores the restart action after Later without downloading the prepared package again", async () => {
+      const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
+      useUiStore.setState(useUiStore.getInitialState());
+      updaterModule.showRestartToast("1.2.3");
+      useUiStore.getState().toastMessage?.actions?.[1]?.onClick();
+      expect(useUiStore.getState().toastMessage).toBeNull();
+      mockCheckForUpdate.mockResolvedValueOnce(Result.succeed({ ...updateInfo("1.2.3"), prepared: true }));
+      mockRestartApp.mockResolvedValueOnce(Result.succeed(null));
+
+      await updaterModule.runManualUpdateCheck();
+
+      expect(mockDownloadUpdate).not.toHaveBeenCalled();
+      const restart = useUiStore.getState().toastMessage?.actions?.[0];
+      expect(restart?.label).toBe("今すぐ再起動");
+      restart?.onClick();
+      expect(mockRestartApp).toHaveBeenCalledTimes(1);
+      await flushMicrotasksAndRealTimer();
     });
 
     it("recovers the ready-to-restart session when the ready event is not delivered", async () => {
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       mockDownloadUpdate.mockReturnValue(deferredDownload.promise);
 
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
@@ -1228,7 +1278,7 @@ describe("use-updater background download flow", () => {
 
       await updaterModule.runManualUpdateCheck();
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
       await flushMicrotasksAndRealTimer();
 
       expect(useUiStore.getState().toastMessage).toMatchObject({
@@ -1272,7 +1322,7 @@ describe("use-updater background download flow", () => {
 
     it("does not bind stale progress from a failed session to a retried download", async () => {
       const firstDownload = createDeferred<ReturnType<typeof Result.fail<TestUserVisibleAppError>>>();
-      const secondDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const secondDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate
         .mockResolvedValueOnce(Result.succeed(updateInfo("1.2.3")))
@@ -1312,12 +1362,12 @@ describe("use-updater background download flow", () => {
         progress: 40,
       });
 
-      secondDownload.resolve(Result.succeed(null));
+      secondDownload.resolve(Result.succeed(true));
     });
 
     it("ignores stale ready events from a failed install session during a retried download", async () => {
       const firstDownload = createDeferred<ReturnType<typeof Result.fail<TestUserVisibleAppError>>>();
-      const secondDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const secondDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       const readyListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate
@@ -1362,11 +1412,11 @@ describe("use-updater background download flow", () => {
         variant: "update",
       });
 
-      secondDownload.resolve(Result.succeed(null));
+      secondDownload.resolve(Result.succeed(true));
     });
 
     it("ignores updater events after listener disposal", async () => {
-      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+      const deferredDownload = createDeferred<ReturnType<typeof Result.succeed<boolean>>>();
       const progressListeners: Array<(event: { payload: unknown }) => void> = [];
       const readyListeners: Array<(event: { payload: unknown }) => void> = [];
       mockCheckForUpdate.mockResolvedValue(Result.succeed(updateInfo("1.2.3")));
@@ -1398,7 +1448,7 @@ describe("use-updater background download flow", () => {
         progress: 0,
       });
 
-      deferredDownload.resolve(Result.succeed(null));
+      deferredDownload.resolve(Result.succeed(true));
     });
 
     it("disposes updater event listeners on unmount", async () => {

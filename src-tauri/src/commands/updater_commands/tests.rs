@@ -11,14 +11,66 @@ use super::state::{
     DownloadGuard, PendingUpdateSlot, PostDownloadInstall, SyncInstallGuard,
     ACTIVE_DOWNLOAD_SESSION_ID, DOWNLOADING, DOWNLOAD_SESSION_ID,
 };
-use super::{next_download_progress_percent, should_emit_download_progress};
-use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
+use super::{
+    finish_immediate_install, next_download_progress_percent, should_emit_download_progress,
+    InstallFailure,
+};
+use crate::commands::dto::{AppError, AppErrorKind};
+use crate::commands::{DATABASE_BUSY_ERROR, DATABASE_MAINTENANCE_BUSY_ERROR};
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::sync::Mutex as StdMutex;
 use tauri::utils::config::Config;
+use tokio::sync::Mutex;
 
 static UPDATER_COMMAND_TEST_LOCK: StdMutex<()> = StdMutex::new(());
+
+#[tokio::test]
+async fn failed_immediate_install_preserves_the_verified_update_for_restart() {
+    let errors = [
+        AppError::UserVisibleWithKind {
+            message: DATABASE_BUSY_ERROR.to_string(),
+            kind: AppErrorKind::DatabaseLocked,
+        },
+        AppError::UserVisible {
+            message: "fixture installer failure".to_string(),
+        },
+    ];
+    for error in errors {
+        let slot = Mutex::new(PendingUpdateSlot::with_value(None));
+        let generation = slot.lock().await.generation();
+        let package = vec![1, 2, 3];
+
+        finish_immediate_install(
+            &slot,
+            generation,
+            package.clone(),
+            Err(InstallFailure::Retry(error)),
+        )
+        .await
+        .expect("download is ready to try installing on restart");
+
+        let (_, restored) = slot.lock().await.take();
+        assert_eq!(restored, Some(package));
+    }
+}
+
+#[tokio::test]
+async fn rejected_immediate_install_does_not_prepare_the_update() {
+    let slot = Mutex::new(PendingUpdateSlot::with_value(None));
+    let generation = slot.lock().await.generation();
+
+    let result = finish_immediate_install(
+        &slot,
+        generation,
+        vec![1, 2, 3],
+        Err(InstallFailure::Rejected(super::db_policy::unavailable())),
+    )
+    .await;
+
+    assert!(result.is_err());
+    assert!(slot.lock().await.take().1.is_none());
+}
 
 #[test]
 fn pending_update_restores_after_a_take_when_no_newer_state_exists() {

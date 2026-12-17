@@ -46,6 +46,8 @@
     "version": "バージョン",
     "updates": "アップデート",
     "check_for_updates": "アップデートを確認",
+    "database_update_available": "v{{version}} ではデータベースの更新が必要です。",
+    "review_database_update": "更新前の注意を確認",
     "release_notes": "リリースノート",
     "open_release_notes": "リリースノートを見る",
     "view_changes": "変更点を見る",

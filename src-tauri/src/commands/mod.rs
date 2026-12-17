@@ -59,7 +59,10 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "import_opml"
         | "import_settings_profile"
         | "preview_settings_profile_import"
-        | "cleanup_feed_integrity_orphans" => CommandDbLockPolicy::TryLockDb,
+        | "cleanup_feed_integrity_orphans"
+        | "check_for_update"
+        | "download_update"
+        | "restart_app" => CommandDbLockPolicy::TryLockDb,
         "open_in_browser"
         | "check_browser_embed_support"
         | "create_or_update_browser_webview"
@@ -76,11 +79,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "reset_oversized_dev_credentials_store"
         | "get_credential_storage"
         | "discover_feeds"
-        | "check_for_update"
         | "get_release_history"
         | "get_release_notes"
-        | "download_update"
-        | "restart_app"
         | "open_log_dir"
         | "reveal_exported_opml"
         | "get_sync_state"
