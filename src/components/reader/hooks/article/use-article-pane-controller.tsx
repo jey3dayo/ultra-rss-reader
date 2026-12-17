@@ -66,7 +66,6 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
     articleUrl: article.url,
     overlay: { onToggle: handleToggleBrowserOverlay, onClose: handleCloseBrowserOverlay },
   });
-  const canCopyLink = Boolean(article.url);
   const setRead = useSetRead();
   const recordArticleView = useRecordArticleView();
   const isRecentSmartView = selection.type === "smart" && selection.kind === "recent";
@@ -125,19 +124,16 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
       onBrowserWebviewClosed: handleBrowserWebviewClosed,
       showBrowserView: isBrowserOpen,
     },
-    browserOverlayToolbarActions: canCopyLink
-      ? [
-          {
-            key: "copy-link",
-            label: t("copy_link"),
-            onClick: async (url) => {
-              await copyArticleLink(url, { showToast, successMessage: t("link_copied") });
-            },
-            disabled: !canCopyLink,
-            icon: <Copy aria-hidden="true" className="size-4" />,
-          },
-        ]
-      : undefined,
+    browserOverlayToolbarActions: [
+      {
+        key: "copy-link",
+        label: t("copy_link"),
+        onClick: async (url) => {
+          await copyArticleLink(url, { showToast, successMessage: t("link_copied") });
+        },
+        icon: <Copy aria-hidden="true" className="size-4" />,
+      },
+    ],
     showWebPreviewUnavailableWarning: resolvedDisplay.fallbackReason === "missing_web_preview",
     webPreviewUnavailableLabel: t("web_preview_unavailable"),
     showReaderBody: resolvedDisplay.readerMode,

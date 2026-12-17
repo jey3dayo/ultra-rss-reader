@@ -710,7 +710,10 @@ describe("ArticleView", () => {
     });
   });
 
-  it("opens and copies the same current page from the web preview header", async () => {
+  it.each([
+    { entry: "article URL", fromBody: false },
+    { entry: "body link when the article has no URL", fromBody: true },
+  ])("opens and copies the same page from the WebView toolbar via $entry", async ({ fromBody }) => {
     const bounds = vi
       .spyOn(HTMLElement.prototype, "getBoundingClientRect")
       .mockReturnValue(new DOMRect(0, 0, 800, 600));
@@ -754,13 +757,29 @@ describe("ArticleView", () => {
       }
     });
 
+    usePreferencesStore.setState({ prefs: { open_links: "in_app" } });
     useUiStore.getState().selectAccount("acc-1");
     useUiStore.getState().selectFeed("feed-1");
     useUiStore.getState().selectArticle("art-1");
 
-    render(<ArticleView />, { wrapper: createWrapper() });
-
-    fireEvent.click(await screen.findByRole("button", { name: "Open Web Preview" }));
+    if (fromBody) {
+      render(
+        <ArticlePane
+          article={{
+            ...primaryArticle,
+            url: null,
+            content_sanitized: '<p><a href="https://example.com/body-link">Read the linked page</a></p>',
+          }}
+          feed={primaryFeed}
+          feedName="Feed One"
+        />,
+        { wrapper: createWrapper() },
+      );
+      await userEvent.click(await screen.findByRole("link", { name: "Read the linked page" }));
+    } else {
+      render(<ArticleView />, { wrapper: createWrapper() });
+      fireEvent.click(await screen.findByRole("button", { name: "Open Web Preview" }));
+    }
 
     await waitFor(() => {
       expect(useUiStore.getState().contentMode).toBe("browser");
