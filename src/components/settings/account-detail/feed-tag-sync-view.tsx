@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -8,7 +8,7 @@ import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
-export const FeedTagSyncDisclosureContext = createContext(false);
+import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 
 type ResumeProps = {
   changes: FeedTagSyncStatus["changes"];
@@ -148,6 +148,27 @@ function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inb
   );
 }
 
+function feedTagSyncSummary({
+  status,
+  failed,
+  inboxFailed,
+  pending,
+  retrying,
+}: Pick<Props, "status" | "failed" | "inboxFailed" | "pending"> & { retrying: boolean }) {
+  if (
+    failed ||
+    inboxFailed ||
+    (status?.enabled &&
+      (status.report.unmatched || status.report.local_conflicts || status.report.conflicts.length || status.inbox_held))
+  ) {
+    return "attention";
+  }
+  if (retrying && status?.enabled) return "syncing";
+  if (pending) return status ? "working" : "checking";
+  if (!status?.configured) return "off";
+  return status.enabled ? "on" : "paused";
+}
+
 export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: configuring, change, retry }: Props) {
   const { t } = useTranslation("settings");
   const disclosure = useContext(FeedTagSyncDisclosureContext);
@@ -162,22 +183,7 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: 
       setRetrying(false);
     }
   };
-  const attention = Boolean(
-    failed ||
-      inboxFailed ||
-      (status?.enabled &&
-        (status.report.unmatched ||
-          status.report.local_conflicts ||
-          status.report.conflicts.length ||
-          status.inbox_held)),
-  );
-  const state = (() => {
-    if (attention) return "attention";
-    if (retrying && status?.enabled) return "syncing";
-    if (pending) return status ? "working" : "checking";
-    if (!status?.configured) return "off";
-    return status.enabled ? "on" : "paused";
-  })();
+  const state = feedTagSyncSummary({ status, failed, inboxFailed, pending, retrying });
   const controls = (
     <>
       <SyncErrors failed={failed} inboxFailed={inboxFailed} reason={reason} />
@@ -234,13 +240,13 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: 
           <span className="min-w-0 flex-1 font-medium">{t("tag_sync.heading")}</span>
           <span
             role="status"
-            className={attention ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"}
+            className={state === "attention" ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"}
           >
             {t(`tag_sync.summary_${state}`)}
           </span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
         </summary>
-        <div className="space-y-3 border-t border-border px-3 py-3">
+        <div className="space-y-3 border-t border-border p-3">
           <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
           {controls}
         </div>

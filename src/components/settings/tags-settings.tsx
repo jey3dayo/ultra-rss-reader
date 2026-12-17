@@ -145,7 +145,7 @@ export function NamedTagSettings({
   const nestedDialogPortalRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   const tagsRef = useRef(tags);
-  const returnAfterDelete = useRef<string | null>(null);
+  const returnAfterDelete = useRef<{ deletedId: string; neighborId?: string } | null>(null);
 
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -160,12 +160,16 @@ export function NamedTagSettings({
   useLayoutEffect(() => {
     if (deletingTag || tagPending || returnAfterDelete.current === null) return;
     const frame = requestAnimationFrame(() => {
-      const id = returnAfterDelete.current;
+      const target = returnAfterDelete.current;
       returnAfterDelete.current = null;
       const root = nestedDialogPortalRef.current;
-      if (!root || document.activeElement !== document.body) return;
+      if (!root || !target) return;
+      const opener = Array.from(root.querySelectorAll<HTMLElement>("[data-managed-tag-delete]")).find(
+        (item) => item.dataset.managedTagDelete === target.deletedId,
+      );
+      if (document.activeElement !== document.body && document.activeElement !== opener) return;
       const next = Array.from(root.querySelectorAll<HTMLElement>("[data-managed-tag-focus]")).find(
-        (item) => item.dataset.managedTagFocus === id,
+        (item) => item.dataset.managedTagFocus === target.neighborId,
       );
       (next ?? root.querySelector<HTMLElement>("[data-tag-create-input]"))?.focus();
     });
@@ -247,7 +251,7 @@ export function NamedTagSettings({
     const neighbor = tagsRef.current[index + 1] ?? tagsRef.current[index - 1];
     try {
       await remove(deletingTag.id);
-      returnAfterDelete.current = neighbor?.id ?? "";
+      returnAfterDelete.current = { deletedId: deletingTag.id, neighborId: neighbor?.id };
       dispatch({ type: "close-delete" });
       showToast(t(`${section}.delete_success`));
     } catch (error) {

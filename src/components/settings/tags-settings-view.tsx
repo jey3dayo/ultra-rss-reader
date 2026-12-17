@@ -144,6 +144,7 @@ export function TagsSettingsView({
                       tone="danger"
                       disabled={actionsDisabled}
                       aria-label={deleteAriaLabel(tag.name)}
+                      data-managed-tag-delete={tag.id}
                       onClick={() => onDelete(tag.id)}
                     >
                       <Trash2 className="size-3.5" />

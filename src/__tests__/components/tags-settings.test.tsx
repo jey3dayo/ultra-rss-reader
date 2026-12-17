@@ -84,6 +84,26 @@ describe("TagsSettings", () => {
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
   });
 
+  it("restores focus to the next row even before an article tag list refresh", async () => {
+    const user = userEvent.setup();
+    tagHooks.tagsData = [
+      { id: "tag-1", name: "Review", color: null },
+      { id: "tag-2", name: "Reading", color: null },
+    ];
+    tagHooks.deleteTagMutateAsync.mockResolvedValueOnce(undefined);
+    render(<TagsSettings />);
+
+    const trigger = screen.getByRole("button", { name: "Delete Review" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: /Delete/i }));
+
+    expect(tagHooks.deleteTagMutateAsync).toHaveBeenCalledWith({ tagId: "tag-1" });
+    expect(trigger).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit Reading" })).toHaveFocus());
+  });
+
   it("does not close or toast from a stale tag rename after the edit draft changes", async () => {
     const user = userEvent.setup();
     const showToast = vi.fn();
