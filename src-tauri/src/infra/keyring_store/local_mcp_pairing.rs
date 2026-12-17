@@ -1,6 +1,9 @@
 use crate::local_mcp::protocol::{Credential, Failure};
 use zeroize::Zeroizing;
 
+#[cfg(feature = "local-mcp-direct")]
+const SERVICE: &str = "ultra-rss-reader-local-mcp";
+#[cfg(not(feature = "local-mcp-direct"))]
 const SERVICE: &str = "ultra-rss-reader-local-mcp-preview";
 
 fn entry() -> Result<keyring::Entry, Failure> {

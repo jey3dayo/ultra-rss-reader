@@ -1,0 +1,150 @@
+use std::collections::BTreeSet;
+
+use rmcp::schemars;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use super::{metadata::safe_text, protocol::Failure};
+use crate::domain::feed_tag::{is_uuid, transfer::is_digest, validate_name};
+
+const MAX_ASSIGNMENTS: usize = 32;
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Mode {
+    #[default]
+    Preview,
+    Apply,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct Control {
+    /// New UUID. Preview and apply use distinct IDs; retry an uncertain apply with its original ID.
+    #[schemars(with = "String")]
+    pub(super) request_id: Uuid,
+    #[serde(default)]
+    pub(super) mode: Mode,
+    /// Required for apply: the confirmation ID returned by the successful preview.
+    #[schemars(with = "Option<String>")]
+    pub(super) preview_id: Option<Uuid>,
+}
+
+impl Control {
+    pub(super) fn validate(&self) -> Result<(), Failure> {
+        if self.request_id.is_nil() {
+            return Err(Failure::InvalidInput);
+        }
+        match (self.mode, self.preview_id) {
+            (Mode::Preview, None) => Ok(()),
+            (Mode::Apply, Some(id)) if !id.is_nil() && id != self.request_id => Ok(()),
+            (Mode::Apply, None) => Err(Failure::PreviewRequired),
+            _ => Err(Failure::InvalidInput),
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct Create {
+    pub(super) name: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct Assign {
+    pub(super) label_id: String,
+    #[schemars(length(min = 1, max = 32))]
+    pub(super) subscription_ids: Vec<String>,
+    pub(super) change: Control,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Mutation {
+    Create {
+        name: String,
+    },
+    Assign {
+        label_id: String,
+        subscription_ids: BTreeSet<String>,
+    },
+}
+
+impl Create {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        let name = validate_name(&self.name).map_err(|_| Failure::InvalidInput)?;
+        if safe_text(name.to_owned()) != name {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::Create {
+            name: name.to_owned(),
+        })
+    }
+}
+
+impl Assign {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_uuid(&self.label_id)
+            || self.subscription_ids.is_empty()
+            || self.subscription_ids.len() > MAX_ASSIGNMENTS
+            || !self.subscription_ids.iter().all(|id| is_digest(id))
+        {
+            return Err(Failure::InvalidInput);
+        }
+        let subscription_ids: BTreeSet<_> = self.subscription_ids.iter().cloned().collect();
+        if subscription_ids.len() != self.subscription_ids.len() {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::Assign {
+            label_id: self.label_id.clone(),
+            subscription_ids,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_credentials_in_label_names_and_checks_distinct_apply_ids() {
+        let request_id = Uuid::new_v4();
+        let create = |name: &str, mode, preview_id| Create {
+            name: name.to_owned(),
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        for unsafe_name in [
+            "https://name:fixture@example.test/",
+            "ｈｔｔｐｓ：／／example.test",
+            "hidden\u{200B} format",
+        ] {
+            assert!(matches!(
+                create(unsafe_name, Mode::Preview, None).validated(),
+                Err(Failure::InvalidInput)
+            ));
+        }
+        assert!(matches!(
+            create("Comics", Mode::Apply, None).validated(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            create("Comics", Mode::Apply, Some(request_id)).validated(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(
+            matches!(create("  コミック  ", Mode::Preview, None).validated(), Ok(Mutation::Create { name }) if name == "コミック")
+        );
+    }
+}

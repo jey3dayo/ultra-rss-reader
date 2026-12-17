@@ -1,4 +1,5 @@
 export const APP_EVENTS = {
+  mcpLabelsChanged: "mcp-labels-changed",
   navigateArticle: "ultra-rss:navigate-article",
   navigateFeed: "ultra-rss:navigate-feed",
   debugInputTrace: "ultra-rss:debug-input-trace",

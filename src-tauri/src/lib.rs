@@ -283,7 +283,10 @@ pub fn run() {
             let scheduler = Arc::clone(&state.scheduler);
             let sync_db = Arc::clone(&state.db);
             app.manage(state);
-            #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+            #[cfg(any(
+                all(debug_assertions, feature = "local-mcp-preview"),
+                feature = "local-mcp-direct"
+            ))]
             app.manage(local_mcp::Access::default());
             app.manage(PendingUpdate::default());
 

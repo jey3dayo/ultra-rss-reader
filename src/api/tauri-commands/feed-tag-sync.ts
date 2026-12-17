@@ -34,9 +34,9 @@ export const getLocalMcpAccess = (accountId: string) =>
     { accountId },
   );
 
-export const setLocalMcpAccess = (accountId: string, enabled: boolean) =>
+export const setLocalMcpAccess = (accountId: string, enabled: boolean, writeAccess?: boolean) =>
   safeInvoke(
     "set_local_mcp_access",
     { args: setLocalMcpAccessArgs, response: LocalMcpAccessSchema, redactErrorDetails: true },
-    { accountId, enabled },
+    writeAccess === undefined ? { accountId, enabled } : { accountId, enabled, writeAccess },
   );

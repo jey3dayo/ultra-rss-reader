@@ -414,13 +414,13 @@ it("enables read access only on explicit opt in for the selected account", async
       <LocalMcpAccessSetting accountId="account-a" />
     </QueryClientProvider>,
   );
-  const toggle = await view.findByRole("switch");
+  const toggle = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   expect(setLocalMcpAccess).not.toHaveBeenCalled();
   fireEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
   expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true);
-  await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false));
+  await waitFor(() => expect(toggle.hasAttribute("aria-disabled")).toBe(false));
   fireEvent.click(toggle);
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
   expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", false);
@@ -457,5 +457,43 @@ it("reloads MCP access after a successful folder change without switching accoun
   await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
   expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
   expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  client.clear();
+});
+
+it("requires a second explicit change before enabling local MCP label writes", async () => {
+  vi.clearAllMocks();
+  let status: "disabled" | "enabled" | "write_enabled" = "disabled";
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(status));
+  vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled, writeAccess) => {
+    status = enabled ? (writeAccess === true ? "write_enabled" : "enabled") : "disabled";
+    return Result.succeed(status);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <LocalMcpAccessSetting accountId="account-a" />
+    </QueryClientProvider>,
+  );
+  const read = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
+  const write = await view.findByRole("switch", {
+    name: /local_mcp\.write_access|Allow creating|作成・割り当てを許可/u,
+  });
+  expect(write.hasAttribute("aria-disabled")).toBe(true);
+  expect(write.getAttribute("aria-checked")).toBe("false");
+
+  fireEvent.click(read);
+  await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
+  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true);
+  expect(write.getAttribute("aria-checked")).toBe("false");
+
+  fireEvent.click(write);
+  await waitFor(() => expect(write.getAttribute("aria-checked")).toBe("true"));
+  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true, true);
+
+  await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
+  fireEvent.click(write);
+  await waitFor(() => expect(write.getAttribute("aria-checked")).toBe("false"));
+  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true, false);
+  expect(read.getAttribute("aria-checked")).toBe("true");
   client.clear();
 });

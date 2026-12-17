@@ -2,21 +2,24 @@ use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::json;
 use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+use super::metadata::safe_text;
 use super::protocol::{self, Credential, Failure, Operation, Request, MAX_RESPONSE, TIMEOUT};
-use super::{credential, transport::Listener};
+use super::{credential, transport::Listener, write_session::Writes};
 use crate::commands::local_mcp::Status;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::{
     daily::{self, Channel},
     inbox,
 };
+
+type LabelChangeNotifier = Arc<dyn Fn(&str) + Send + Sync>;
 
 pub(crate) struct Access {
     active: Mutex<Option<Session>>,
@@ -34,12 +37,17 @@ impl Default for Access {
 
 struct Session {
     scope: Scope,
+    permission: Permission,
+    writes: Arc<Mutex<Writes>>,
     worker: JoinHandle<()>,
     runtime: Handle,
 }
 
 impl Session {
     fn stop(mut self) {
+        if let Ok(mut writes) = self.writes.lock() {
+            writes.revoke();
+        }
         self.worker.abort();
         // Called off the async worker, after the command releases its DB guard.
         let _ = self.runtime.block_on(&mut self.worker);
@@ -50,6 +58,12 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.worker.abort();
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Permission {
+    Read,
+    Write,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -93,7 +107,10 @@ impl Access {
             (Some(session), Ok(current))
                 if session.scope == current && !session.worker.is_finished() =>
             {
-                Status::Enabled
+                match session.permission {
+                    Permission::Read => Status::Enabled,
+                    Permission::Write => Status::WriteEnabled,
+                }
             }
             (Some(session), Ok(_))
                 if session.scope.account != account && !session.worker.is_finished() =>
@@ -109,20 +126,21 @@ impl Access {
         &self,
         db: Arc<Mutex<DbManager>>,
         account: &str,
-        enabled: bool,
+        permission: Option<Permission>,
+        on_label_change: LabelChangeNotifier,
     ) -> Result<(), Failure> {
         let mut active = self.active.lock().map_err(|_| Failure::Unavailable)?;
-        if !enabled {
+        let Some(permission) = permission else {
             Self::end(&mut active, account);
             return Ok(());
-        }
+        };
         Self::retire_stale(&mut active, &db);
         let scope = account_scope(&db, account)?;
         if let Some(session) = active
             .as_ref()
             .filter(|session| !session.worker.is_finished())
         {
-            if session.scope == scope {
+            if session.scope == scope && session.permission == permission {
                 return Ok(());
             }
             if session.scope.account != account {
@@ -135,16 +153,19 @@ impl Access {
         if let Some(previous) = active.take() {
             previous.stop();
         }
-        let session_scope = scope.clone();
+        let worker_state = WorkerState {
+            db,
+            scope: scope.clone(),
+            permission,
+            writes: Arc::new(Mutex::new(Writes::default())),
+            permit: Arc::clone(&self.readers),
+            on_label_change,
+        };
         *active = Some(Session {
             scope,
-            worker: tokio::spawn(serve(
-                listener,
-                key,
-                db,
-                session_scope,
-                Arc::clone(&self.readers),
-            )),
+            permission,
+            writes: Arc::clone(&worker_state.writes),
+            worker: tokio::spawn(serve(listener, key, worker_state)),
             runtime: Handle::current(),
         });
         Ok(())
@@ -213,13 +234,58 @@ fn accept_retry_delay(kind: ErrorKind, failures: u32) -> Option<Duration> {
     (transient && failures < 5).then(|| Duration::from_millis(25 << failures))
 }
 
-async fn serve(
-    mut listener: Listener,
-    key: Credential,
+#[derive(Clone)]
+struct WorkerState {
     db: Arc<Mutex<DbManager>>,
     scope: Scope,
-    readers: Arc<Semaphore>,
-) {
+    permission: Permission,
+    writes: Arc<Mutex<Writes>>,
+    permit: Arc<Semaphore>,
+    on_label_change: LabelChangeNotifier,
+}
+
+impl WorkerState {
+    fn dispatch(
+        &self,
+        request: Request,
+        client_id: Option<Uuid>,
+    ) -> Result<serde_json::Value, Failure> {
+        if client_id.is_some_and(|id| id != request.client_id) {
+            return Err(Failure::AccessDenied);
+        }
+        let write = request.operation.validated_write()?;
+        if write.is_some() && self.permission != Permission::Write {
+            return Err(Failure::WriteNotAllowed);
+        }
+        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+        if let Some((control, mutation)) = write {
+            let behavior = match control.mode {
+                super::write::Mode::Preview => TransactionBehavior::Deferred,
+                super::write::Mode::Apply => TransactionBehavior::Immediate,
+            };
+            let tx = Transaction::new_unchecked(manager.writer(), behavior)
+                .map_err(|_| Failure::Unavailable)?;
+            let (current, channel) = scope(&tx, &self.scope.account)?;
+            if current != self.scope {
+                return Err(Failure::AccessDenied);
+            }
+            let mut writes = self.writes.lock().map_err(|_| Failure::Unavailable)?;
+            let (result, changed) =
+                writes.call(&tx, &channel, &current.receiver, control, mutation)?;
+            tx.commit().map_err(|_| Failure::Unavailable)?;
+            drop(writes);
+            drop(manager);
+            if changed {
+                (self.on_label_change)(&self.scope.account);
+            }
+            Ok(result)
+        } else {
+            read(manager.reader(), &self.scope, request, client_id)
+        }
+    }
+}
+
+async fn serve(mut listener: Listener, key: Credential, state: WorkerState) {
     let mut client_id = None;
     let mut failures = 0;
     loop {
@@ -240,15 +306,11 @@ async fn serve(
         };
         let session = async {
             let (request, client, server) = protocol::receive(&mut connection, &key).await?;
-            let db = Arc::clone(&db);
-            let scope = scope.clone();
             let requested_id = request.client_id;
-            let client_id = &mut client_id;
-            let paired_id = *client_id;
-            let result = match start_read(&readers, move || {
-                let manager = db.lock().map_err(|_| Failure::Unavailable)?;
-                read(manager.reader(), &scope, request, paired_id)
-            }) {
+            let paired_id = client_id;
+            let work = state.clone();
+            let result = match start_read(&state.permit, move || work.dispatch(request, paired_id))
+            {
                 Ok(task) => task.await.unwrap_or(Err(Failure::Unavailable)),
                 Err(error) => Err(error),
             };
@@ -257,7 +319,7 @@ async fn serve(
             }
             tracing::info!(
                 code = result.as_ref().err().map_or("ok", Failure::code),
-                "Local MCP read"
+                "Local MCP request"
             );
             protocol::reply(&mut connection, &key, (client, server), result).await
         };
@@ -305,6 +367,7 @@ fn read(
                 .collect::<Vec<_>>();
             json!({"labels": labels, "next_cursor": cursor})
         }
+        _ => return Err(Failure::InvalidInput),
     };
     let length = serde_json::to_vec(&result)
         .map_err(|_| Failure::Unavailable)?
@@ -334,35 +397,6 @@ fn page<T>(
         None
     };
     (items, cursor)
-}
-
-fn safe_text(text: String) -> String {
-    use icu_properties::{props::GeneralCategory, CodePointMapData};
-    use unicode_normalization::UnicodeNormalization;
-
-    let categories = CodePointMapData::<GeneralCategory>::new();
-    let text = text
-        .chars()
-        .filter(|ch| {
-            !matches!(
-                categories.get(*ch),
-                GeneralCategory::Control | GeneralCategory::Format
-            )
-        })
-        .take(512)
-        .collect::<String>();
-    let normalized = text.nfkc().collect::<String>();
-    let lower = normalized.to_ascii_lowercase();
-    if normalized.contains("://")
-        || (normalized.contains("//") && normalized.contains('@'))
-        || ["http:", "https:", "mailto:"]
-            .iter()
-            .any(|scheme| lower.contains(*scheme))
-    {
-        String::new()
-    } else {
-        text
-    }
 }
 
 #[cfg(test)]

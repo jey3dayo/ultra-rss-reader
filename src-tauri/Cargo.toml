@@ -99,6 +99,7 @@ libc = { version = "0.2", optional = true }
 # `tauri dev -f mcp-bridge` (see mise.toml `app:dev*` tasks).
 mcp-bridge = ["dep:tauri-plugin-mcp-bridge"]
 local-mcp-preview = ["dep:hmac", "dep:libc", "dep:rmcp", "dep:windows-sys"]
+local-mcp-direct = ["local-mcp-preview"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"

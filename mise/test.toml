@@ -12,10 +12,10 @@ run = "cargo nextest run --manifest-path src-tauri/Cargo.toml"
 run_windows = "cargo nextest run --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target/test-rust --test integration_test"
 
 ["test:local-mcp-preview"]
-description = "Exercise read-only MCP and type-check the opt-in companion separately from the default build"
+description = "Exercise local MCP and type-check the direct release feature separately from the default build"
 run = [
   "cargo test --manifest-path src-tauri/Cargo.toml --locked --features local-mcp-preview --lib local_mcp::",
-  "cargo check --manifest-path src-tauri/Cargo.toml --locked --features local-mcp-preview --bin urr-mcp",
+  "cargo check --manifest-path src-tauri/Cargo.toml --locked --release --features local-mcp-direct --bins",
 ]
 
 ["test:change-plan"]

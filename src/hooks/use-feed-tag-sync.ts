@@ -11,7 +11,9 @@ import {
   runFeedTagSync,
   setLocalMcpAccess,
 } from "@/api/tauri-commands/feed-tag-sync";
+import { APP_EVENTS } from "@/constants/events";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
+import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
@@ -141,7 +143,15 @@ export function useAutomaticFeedTagSync(ready: boolean) {
         request();
       }
     });
+    const stopMcp = attachTauriListeners([
+      listenTauriEvent<unknown>(APP_EVENTS.mcpLabelsChanged, ({ payload }) => {
+        if (typeof payload !== "string" || !payload.trim()) return;
+        void refreshTags(client, payload);
+        feedTagEdited(client, payload);
+      }),
+    ]);
     return () => {
+      stopMcp();
       remove();
       cancelScheduled(client);
     };
@@ -218,7 +228,12 @@ export function useLocalMcpAccess(accountId: string) {
     queryFn: async () => Result.unwrap(await getLocalMcpAccess(accountId)),
   });
   const mutation = useMutation({
-    mutationFn: async (enabled: boolean) => Result.unwrap(await setLocalMcpAccess(accountId, enabled)),
+    mutationFn: async ({ enabled, writeAccess }: { enabled: boolean; writeAccess?: boolean }) =>
+      Result.unwrap(
+        await (writeAccess === undefined
+          ? setLocalMcpAccess(accountId, enabled)
+          : setLocalMcpAccess(accountId, enabled, writeAccess)),
+      ),
     onSuccess: async (status) => {
       client.setQueryData(queryKey, status);
       await client.invalidateQueries({ queryKey: queryKeys.localMcpAccess.root });
