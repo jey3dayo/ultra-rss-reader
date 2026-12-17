@@ -66,7 +66,8 @@ export function SidebarFeedTagDialog({
       name={name}
       allowEmptySubmit
       loading={mutation.isPending}
-      errorMessage={errorMessage}
+      submitDisabled={!writable}
+      errorMessage={writable ? errorMessage : t("labels.load_failed")}
       onOpenChange={onOpenChange}
       onNameChange={(value) => {
         setNameDraft(value);

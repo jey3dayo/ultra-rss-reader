@@ -205,9 +205,12 @@ describe("reader labels", () => {
 
   it("opens the label menu with Shift+F10 and renames, then confirms deleting only the label", async () => {
     const user = userEvent.setup();
-    let tags = [tag, other];
+    let tags: (typeof tag)[] | null = [tag, other];
     const recorder = createTauriMockCallRecorder((cmd, args) => {
-      if (cmd === "list_feed_tags") return tags;
+      if (cmd === "list_feed_tags") {
+        if (!tags) throw new Error("Label refresh failed");
+        return tags;
+      }
       if (cmd === "count_feed_tagged_unread_articles") return 0;
       if (cmd === "rename_feed_tag") {
         const renamed = { ...tag, name: String(args.name) };
@@ -221,15 +224,31 @@ describe("reader labels", () => {
       return undefined;
     });
     setupTauriMocks(recorder.handler);
-    const { wrapper } = createQueryWrapper();
+    const { wrapper, queryClient } = createQueryWrapper();
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
     const work = await screen.findByRole("button", { name: "Work" });
+    fireEvent.contextMenu(work);
+    expect(await screen.findByRole("menuitem", { name: "Rename…" })).toBeVisible();
+    fireEvent.click(work);
+    expect(useUiStore.getState().selection).toEqual(folder);
+    await user.keyboard("{Escape}");
     await user.click(work);
     work.focus();
     await user.keyboard("{Shift>}{F10}{/Shift}");
     await user.click(await screen.findByRole("menuitem", { name: "Rename…" }));
     const rename = within(await screen.findByRole("dialog"));
     const name = rename.getByRole("textbox");
+    tags = null;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(rename.getByRole("button", { name: "Save" })).toBeDisabled());
+    expect(rename.getByRole("alert")).toBeVisible();
+    tags = [tag, other];
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(rename.getByRole("button", { name: "Save" })).toBeEnabled());
     await user.clear(name);
     await user.type(name, "Design");
     await user.click(rename.getByRole("button", { name: "Save" }));
@@ -247,6 +266,25 @@ describe("reader labels", () => {
     await waitFor(() => expect(useUiStore.getState().selection).toEqual({ type: "all" }));
     expect(recorder.calls).toContainEqual({ cmd: "delete_feed_tag", args: { accountId: "acc-1", tagId: "work" } });
     expect(recorder.calls.some(({ cmd }) => cmd === "delete_feed" || cmd === "delete_article")).toBe(false);
+  });
+
+  it("removes the unread badge when the last subscription is detached despite a cached count", async () => {
+    let current = tag;
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [current];
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      return undefined;
+    });
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const row = await screen.findByRole("button", { name: "Work" });
+    await waitFor(() => expect(row).toHaveAccessibleDescription("1 unread"));
+    current = { ...tag, feed_ids: [] };
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(row).not.toHaveAccessibleDescription());
+    expect(within(row).queryByText("1")).toBeNull();
   });
 
   it("opens subscriptions for the current account from the empty labels section", async () => {

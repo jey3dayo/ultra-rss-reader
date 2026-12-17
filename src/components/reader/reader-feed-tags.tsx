@@ -1,5 +1,5 @@
 import { ArrowRight, Bookmark, Settings2 } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button } from "@/design-system";
@@ -110,9 +110,11 @@ function SidebarFeedTagRow({
   const { t } = useTranslation("reader");
   const selectFeedTag = useUiStore((s) => s.selectFeedTag);
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+  const menuOpen = useRef(false);
+  const hasFeeds = tag.feed_ids.length > 0;
   const scope: FeedTaggedArticleScope = { kind: "account", accountId: tag.account_id, tagIds: [tag.id] };
-  const unread = useFeedTaggedUnreadCount(scope, writable && tag.feed_ids.length !== 0);
-  const count = unread.data ? formatSidebarUnreadCount(unread.data) : null;
+  const unread = useFeedTaggedUnreadCount(scope, writable && hasFeeds);
+  const count = hasFeeds && unread.data ? formatSidebarUnreadCount(unread.data) : null;
   const button = (
     <SidebarNavButton
       density={density}
@@ -123,7 +125,7 @@ function SidebarFeedTagRow({
       trailingTitle={count && unread.data !== undefined ? t("feed_tags.unread", { total: unread.data }) : undefined}
       {...(selected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
       onClick={(event) => {
-        if (!event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
+        if (!menuOpen.current && !event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
       }}
     >
       <Bookmark aria-hidden="true" className="size-4 shrink-0" />
@@ -135,7 +137,12 @@ function SidebarFeedTagRow({
 
   return (
     <>
-      <ContextMenu.Root disabled={!writable}>
+      <ContextMenu.Root
+        disabled={!writable}
+        onOpenChange={(open) => {
+          menuOpen.current = open;
+        }}
+      >
         <ContextMenu.Trigger render={button} onKeyDown={openContextMenuFromKeyboard} />
         <ContextMenu.Portal>
           <ContextMenu.Positioner className={contextMenuStyles.positioner}>

@@ -1,5 +1,5 @@
 import { Check, ChevronRight } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
@@ -13,14 +13,16 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
   const { data, isError, isPending } = useFeedTags(feed.account_id);
   const { mutateAsync } = useChangeFeedTags();
   const showToast = useUiStore((s) => s.showToast);
-  const updating = useRef(false);
+  const inFlight = useRef(new Set<string>());
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
   const setLabel = (tagId: string, checked: boolean) =>
     createMenuActionHandler(
       CONTEXT_MENU_ACTION_IDS.feedToggleLabel,
       async () => {
-        if (updating.current) return;
-        updating.current = true;
+        if (inFlight.current.has(tagId)) return;
+        inFlight.current.add(tagId);
+        setPending(new Set(inFlight.current));
         try {
           await mutateAsync({
             kind: checked ? "add" : "remove",
@@ -29,7 +31,8 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
             feedIds: [feed.id],
           });
         } finally {
-          updating.current = false;
+          inFlight.current.delete(tagId);
+          setPending(new Set(inFlight.current));
         }
       },
       { showToast, getToastMessage: () => t("feed_tags.assignment_failed") },
@@ -57,6 +60,7 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
                   className={`${contextMenuStyles.item} gap-2`}
                   label={tag.name}
                   checked={tag.feed_ids.includes(feed.id)}
+                  disabled={pending.has(tag.id)}
                   onCheckedChange={(checked) => setLabel(tag.id, checked)}
                 >
                   <span className="flex size-4 shrink-0 items-center justify-center">

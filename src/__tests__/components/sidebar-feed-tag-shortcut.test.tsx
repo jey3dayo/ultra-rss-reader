@@ -60,7 +60,7 @@ function SidebarFixture({ feeds, row, selectFeed, visible = true, showSelection 
   );
 }
 
-function createSidebarFixture() {
+function createSidebarFixture(pauseFirstAssignment?: Promise<unknown>) {
   const selected = sampleFeeds[0];
   const target = { ...selected, id: "target-feed", title: "Target Feed" };
   const feeds = [selected, target];
@@ -68,11 +68,14 @@ function createSidebarFixture() {
   queryClient.setQueryData(queryKeys.feeds.byAccount(target.account_id), feeds);
   useUiStore.setState({ selectedAccountId: target.account_id, selection: { type: "feed", feedId: selected.id } });
   let tags: FeedTagDto[] = [{ id: "priority", account_id: target.account_id, name: "Priority", feed_ids: [] }];
-  const { calls, handler } = createTauriMockCallRecorder((cmd) => {
+  if (pauseFirstAssignment) tags.push({ ...tags[0], id: "later", name: "Later" });
+  const { calls, handler } = createTauriMockCallRecorder(async (cmd, args) => {
     if (cmd === "list_feeds") return feeds;
     if (cmd === "list_feed_tags") return tags;
     if (cmd === "add_feed_tag_links") {
-      tags = tags.map((tag) => ({ ...tag, feed_ids: [target.id] }));
+      const tagIds = Array.isArray(args.tagIds) ? args.tagIds : [];
+      if (tagIds.includes("priority") && pauseFirstAssignment) await pauseFirstAssignment;
+      tags = tags.map((tag) => (tagIds.includes(tag.id) ? { ...tag, feed_ids: [target.id] } : tag));
       return null;
     }
     if (cmd === "remove_feed_tag_links") {
@@ -151,6 +154,27 @@ it("toggles membership from the feed context menu without moving the feed", asyn
   expect(calls.some(({ cmd }) => cmd === "move_feed")).toBe(false);
   expect(props.selectFeed).not.toHaveBeenCalled();
   expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: selected.id });
+});
+
+it("applies another label while the first assignment is still saving", async () => {
+  const user = userEvent.setup();
+  const delay = createDeferred<void>();
+  const { props, wrapper } = createSidebarFixture(delay.promise);
+  render(<SidebarFixture {...props} />, { wrapper });
+  fireEvent.contextMenu(screen.getByRole("button", { name: props.row.title }));
+  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  labels.focus();
+  await user.keyboard("{ArrowRight}");
+  const priority = await screen.findByRole("menuitemcheckbox", { name: "Priority" });
+  await user.click(priority);
+  await waitFor(() => expect(priority).toHaveAttribute("aria-disabled", "true"));
+  const later = screen.getByRole("menuitemcheckbox", { name: "Later" });
+  await user.click(later);
+  await waitFor(() => expect(later).toBeChecked());
+  expect(priority).not.toBeChecked();
+  delay.resolve();
+  await waitFor(() => expect(priority).toBeChecked());
+  expect(later).toBeChecked();
 });
 
 it("keeps the captured feed editable when its row disappears and returns focus to the sidebar account", async () => {
