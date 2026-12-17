@@ -225,11 +225,6 @@ fn operation_name(name: &str) -> bool {
         .is_some_and(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn hidden(path: &Path) -> bool {
-    path.file_name()
-        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
-}
-
 pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
     let ops = operations(root, group)?;
     let mut result = Scan::default();
@@ -237,15 +232,15 @@ pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
     let mut remaining = MAX_ENTRIES;
     for entry in fs::read_dir(&ops).map_err(|_| unavailable())? {
         let dir = entry.map_err(|_| unavailable())?.path();
-        if hidden(&dir) {
-            continue;
-        }
-        remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
-        let Some(source) = dir.file_name().and_then(|name| name.to_str()) else {
-            result.rejected += 1;
+        let Some(source) = dir
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| is_uuid(name))
+        else {
             continue;
         };
-        if !is_uuid(source) || directory(&dir, false).is_err() {
+        remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
+        if directory(&dir, false).is_err() {
             result.rejected += 1;
             continue;
         }
@@ -278,6 +273,7 @@ pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
                 continue;
             };
             if op.device != source
+                || op.clock > i64::MAX / 2
                 || dir.join(format!("{:08}.json", op.sequence)) != path
                 || op.validate(group).is_err()
             {
@@ -323,6 +319,7 @@ mod tests {
         fs::write(dir.join("pending.tmp"), "[").unwrap();
         fs::copy(dir.join("00000001.json"), dir.join("00000003.json")).unwrap();
         fs::write(dir.parent().unwrap().join(".DS_Store"), "[").unwrap();
+        fs::create_dir(dir.with_file_name(format!("{device} 2"))).unwrap();
         fs::write(dir.join(".pending.json"), "[").unwrap();
         for copy in [
             "00000001 2.json",

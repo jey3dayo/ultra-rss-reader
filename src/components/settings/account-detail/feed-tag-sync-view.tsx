@@ -58,7 +58,7 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
-  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
+  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | "folder_unavailable" | null;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };

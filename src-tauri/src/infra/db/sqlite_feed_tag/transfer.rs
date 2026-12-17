@@ -11,7 +11,7 @@ use crate::domain::feed_tag::transfer::{
 };
 
 fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<String>> {
-    validate_id(account_id).map_err(|_| invalid_target())?;
+    validate_id(account_id).map_err(|_| DomainError::InvalidFeedTagTransferTarget)?;
     let (kind, server, user): (String, Option<String>, Option<String>) = conn
         .query_row(
             "SELECT kind, server_url, username FROM accounts WHERE id = ?1",
@@ -19,20 +19,14 @@ fn account_group(conn: &Connection, account_id: &str) -> DomainResult<Option<Str
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?
-        .ok_or_else(invalid_target)?;
+        .ok_or(DomainError::InvalidFeedTagTransferTarget)?;
     match (kind.as_str(), server, user) {
         ("Local", _, _) => Ok(None),
         ("FreshRss", Some(url), Some(name)) => group_digest(&url, &name)
             .map(Some)
-            .ok_or_else(invalid_target),
-        _ => Err(invalid_target()),
+            .ok_or(DomainError::InvalidFeedTagTransferTarget),
+        _ => Err(DomainError::InvalidFeedTagTransferTarget),
     }
-}
-
-pub(crate) const INVALID_TARGET: &str = "Invalid subscription tag transfer target";
-
-fn invalid_target() -> DomainError {
-    DomainError::Validation(INVALID_TARGET.into())
 }
 
 fn stale_selection() -> DomainError {

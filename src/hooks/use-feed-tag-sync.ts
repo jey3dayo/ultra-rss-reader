@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { type QueryClient, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { FeedTagSyncSetting } from "@/api/schemas";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
@@ -21,9 +22,24 @@ async function refreshTags(client: QueryClient, accountId: string) {
   );
 }
 
-type ConfigurationFailure = FeedTagSyncSetting["action"] | null;
+type ConfigurationFailure = { action: FeedTagSyncSetting["action"]; reason: Notice } | null;
 
-type Notice = "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
+type Notice = "limit" | "unsupported_folder" | "download_pending" | "unavailable" | "folder_unavailable" | null;
+
+function folderNotice(error: unknown): Notice {
+  switch (parseAppErrorOrNull(error)?.kind) {
+    case "feed_tag_sync_limit":
+      return "limit";
+    case "feed_tag_sync_download_pending":
+      return "download_pending";
+    case "feed_tag_sync_unsupported_folder":
+      return "unsupported_folder";
+    case "feed_tag_sync_folder_unavailable":
+      return "folder_unavailable";
+    default:
+      return null;
+  }
+}
 
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
@@ -127,12 +143,15 @@ export function useFeedTagSync(accountId: string) {
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
     mutationFn: (setting: FeedTagSyncSetting) => configureFeedTagSync(accountId, setting).then(Result.unwrap()),
-    onError: (_, setting) => {
-      client.setQueryData<ConfigurationFailure>(configurationFailureKey(accountId), setting.action);
+    onError: (error, setting) => {
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(accountId), {
+        action: setting.action,
+        reason: folderNotice(error),
+      });
     },
     onSuccess: async (ok, setting) => {
       client.setQueryData<ConfigurationFailure>(configurationFailureKey(accountId), (previous) =>
-        ok || previous === setting.action ? null : previous,
+        ok || previous?.action === setting.action ? null : previous,
       );
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
@@ -147,8 +166,11 @@ export function useFeedTagSync(accountId: string) {
     failed:
       status.isError ||
       Boolean(configurationFailure.data || (status.data?.enabled && (notice.data || unavailable.data))),
-    reason:
-      status.data?.enabled && !status.isError && !configurationFailure.data && !unavailable.data ? notice.data : null,
+    reason: configurationFailure.data
+      ? configurationFailure.data.reason
+      : status.data?.enabled && !status.isError && !unavailable.data
+        ? notice.data
+        : null,
     change: configure.mutate,
     retry: async () => {
       if (status.isError || !status.data) {

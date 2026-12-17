@@ -17,7 +17,10 @@ fn affected_tags(
     let mut neighbors = BTreeMap::<String, Vec<String>>::new();
     let mut merges = tx.prepare(
         "SELECT payload FROM feed_tag_sync_events
-         WHERE account_id=?1 AND instr(payload, '\"kind\":\"merge\"')>0",
+         WHERE account_id=?1 AND EXISTS (
+           SELECT 1 FROM json_each(payload, '$.changes') AS edit
+           WHERE json_extract(edit.value, '$.kind') = 'merge'
+         )",
     )?;
     let rows = merges.query_map([account], |row| row.get(0))?;
     for row in rows {
@@ -52,7 +55,6 @@ pub(super) fn for_edits(
         "SELECT clock, state IN ('shared', 'outbox'), edit.value
          FROM feed_tag_sync_events CROSS JOIN json_each(payload, '$.changes') AS edit
          WHERE account_id=?1
-           AND (instr(payload, '\"kind\":\"name\"')>0 OR instr(payload, '\"kind\":\"delete\"')>0 OR instr(payload, '\"kind\":\"merge\"')>0)
            AND json_extract(edit.value, '$.kind') <> 'link'
            AND coalesce(json_extract(edit.value, '$.tag'),json_extract(edit.value, '$.keep'))
                IN (SELECT value FROM json_each(?2))
