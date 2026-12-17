@@ -1,4 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
@@ -7,10 +8,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ArticleList } from "@/components/reader/article-list";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { useArticleListSources } from "@/components/reader/hooks/article-list/use-article-list-sources";
-import { ReaderFeedTagFilter, SidebarFeedTags } from "@/components/reader/reader-feed-tags";
+import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";
+import { READING_POSITION_VERSION, STORAGE_KEYS } from "@/constants/storage";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
+import { readReadingPosition } from "@/lib/reader/reading-position-storage";
 import { useUiStore } from "@/stores/ui-store";
 
 const tag = { id: "work", account_id: "acc-1", name: "Work", feed_ids: ["feed-1"] };
@@ -100,144 +103,188 @@ describe("reader labels", () => {
     },
   );
 
-  it("restores canonical filters from history, rejects stale controls and resets retention on scope changes", () => {
+  it("restores a single sidebar label and clears it when switching folder or account", () => {
     const store = useUiStore.getState;
-    const old = store().selection;
-    store().setFeedTagFilter("acc-1", old, ["work", "design", "work"]);
-    const combined = store().selection;
-    expect(combined).toEqual({ ...folder, feedTagIds: ["design", "work"] });
-    store().setFeedTagFilter("acc-1", combined, ["work", "design"]);
+    store().selectFeedTag("acc-1", "work");
+    const previous = store().selection;
     const index = store().selectionHistory.index;
-    expect(store().selectionHistory.entries.filter((entry) => entry.type === "folder")).toHaveLength(2);
     store().retainArticle("read");
-    store().selectFeed("feed-2");
-    store().setFeedTagFilter("acc-1", old, ["work"]);
-    expect(store().selection).toEqual({ type: "feed", feedId: "feed-2" });
+    store().selectFolderFromCurrentContext("inbox");
+    expect(store().selection).toEqual(folder);
     expect(store().retainedArticleIds.size).toBe(0);
     store().restoreSelectionFromHistory(index);
-    expect(store().selection).toEqual(combined);
-    const key = resolveReaderSourcePlan(combined, "all", "acc-1").sourceKey;
-    expect(key).not.toEqual(resolveReaderSourcePlan(combined, "all", "acc-2").sourceKey);
-    expect(key).not.toEqual(
-      resolveReaderSourcePlan({ ...folder, feedTagIds: ["design,work"] }, "all", "acc-1").sourceKey,
-    );
+    expect(store().selection).toEqual(previous);
+    const key = resolveReaderSourcePlan(previous, "all", "acc-1").sourceKey;
+    expect(key).not.toEqual(resolveReaderSourcePlan(previous, "all", "acc-2").sourceKey);
     store().selectAccount("acc-2");
     store().selectFeedTag("acc-1", "work");
     expect(store().selection).toEqual({ type: "all" });
     expect(store().selectionHistory.entries).toHaveLength(1);
   });
 
-  it("keeps folder results scoped across a tag refetch failure and hides them after tag deletion", async () => {
+  it.each([
+    [{ type: "all", feedTagIds: ["work", "design"] }, { type: "all" }],
+    [{ ...folder, feedTagIds: ["work"] }, folder],
+    [
+      { type: "all", feedTagIds: ["work"] },
+      { type: "all", feedTagIds: ["work"] },
+    ],
+  ])("restores saved %j only when its label is visible in the sidebar", (selection, expected) => {
+    localStorage.setItem(
+      STORAGE_KEYS.readingPosition,
+      JSON.stringify({
+        version: READING_POSITION_VERSION,
+        accountId: "acc-1",
+        articleId: "article-1",
+        selection,
+        viewMode: "unread",
+        retained: false,
+        anchor: { block: 0, fingerprint: 0, fraction: 0, gap: 0 },
+      }),
+    );
+    try {
+      expect(readReadingPosition()?.selection).toEqual(expected);
+    } finally {
+      localStorage.removeItem(STORAGE_KEYS.readingPosition);
+    }
+  });
+
+  it("keeps the sidebar label scope during a failed refresh and exposes recovery after deletion", async () => {
     let tags: (typeof tag)[] | null = [tag, other];
     const recorder = createTauriMockCallRecorder((cmd) => {
-      switch (cmd) {
-        case "list_feed_tags":
-          if (!tags) throw new Error("Tag refresh failed");
-          return tags;
-        case "list_feeds":
-          return [{ ...sampleFeeds[0], folder_id: "inbox", unread_count: 5 }];
-        case "list_folder_articles":
-          return [];
-        case "list_feed_tagged_articles":
-          return [article];
-        case "count_feed_tagged_unread_articles":
-          return 1;
-        case "search_feed_tagged_articles":
-          return [{ ...article, title: "Tagged match" }];
-        default:
-          return undefined;
+      if (cmd === "list_feed_tags") {
+        if (!tags) throw new Error("Label refresh failed");
+        return tags;
       }
+      if (cmd === "list_feeds") return [{ ...sampleFeeds[0], folder_id: "inbox" }];
+      if (cmd === "list_feed_tagged_articles") return [article];
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      if (cmd === "search_feed_tagged_articles") return [{ ...article, title: "Tagged match" }];
+      return undefined;
     });
     setupTauriMocks(recorder.handler);
     const { wrapper, queryClient } = createQueryWrapper();
-    render(<ArticleList />, { wrapper });
+    render(
+      <>
+        <SidebarFeedTags accountId="acc-1" density="normal" />
+        <ArticleList />
+      </>,
+      { wrapper },
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Work" }));
-    expect(await screen.findByText("Selected post")).toBeInTheDocument();
-    expect(await screen.findByText("1 unread")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Clear the label filter/ })).toBeDisabled();
-    const scope = { kind: "folder" as const, folderId: "inbox", accountId: "acc-1", tagIds: ["work"] };
-    const countRequests = () => recorder.calls.filter(({ cmd }) => cmd === "count_feed_tagged_unread_articles").length;
-    const countRequestsBeforeOffline = countRequests();
+    expect(await screen.findByText("Selected post")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Work", current: true })).toHaveAccessibleDescription("1 unread"),
+    );
+    const scope = { kind: "account" as const, accountId: "acc-1", tagIds: ["work"] };
     tags = null;
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeInTheDocument();
-    expect(screen.getByText("Selected post")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeVisible();
+    expect(screen.getByText("Selected post")).toBeVisible();
     expect(screen.getByText("Using previously loaded labels.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Work", pressed: true })).toBeVisible();
-    expect(screen.getByText("1 unread")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Clear label filters" })).toBeVisible();
-    await act(async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.feedTagged.unread(scope) });
-    });
-    expect(countRequests()).toBe(countRequestsBeforeOffline);
-    expect(screen.getByText("1 unread")).toBeVisible();
-    act(() => {
-      window.dispatchEvent(new CustomEvent(keyboardEvents.markAllRead));
-    });
+    act(() => window.dispatchEvent(new CustomEvent(keyboardEvents.markAllRead)));
     fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search articles" }), { target: { value: "tagged" } });
-    expect(await screen.findByText("Tagged match")).toBeInTheDocument();
-    expect(recorder.calls).toEqual(
-      expect.arrayContaining([
-        { cmd: "count_feed_tagged_unread_articles", args: { scope } },
-        { cmd: "list_feed_tagged_articles", args: expect.objectContaining({ scope, mode: "all" }) },
-        { cmd: "search_feed_tagged_articles", args: expect.objectContaining({ scope, mode: "all", query: "tagged" }) },
-      ]),
-    );
+    expect(await screen.findByText("Tagged match")).toBeVisible();
+    expect(recorder.calls).toContainEqual({
+      cmd: "search_feed_tagged_articles",
+      args: expect.objectContaining({ scope, mode: "unread", query: "tagged" }),
+    });
     tags = [other];
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByText(/A selected label is unavailable/)).toBeInTheDocument();
+    expect(await screen.findByText("This label could not be found.")).toBeVisible();
     expect(screen.queryByText("Tagged match")).toBeNull();
-    expect(screen.queryByText("1 unread")).toBeNull();
     expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Clear label filters" }));
-    expect(useUiStore.getState().selection).toEqual(folder);
+    fireEvent.click(screen.getByRole("button", { name: "Back to all subscriptions" }));
+    expect(useUiStore.getState().selection).toEqual({ type: "all" });
   });
 
-  it("shows a cold failure without cached names or counts from another scope", async () => {
-    let unavailable = true;
+  it("opens the label menu with Shift+F10 and renames, then confirms deleting only the label", async () => {
+    const user = userEvent.setup();
+    let tags: (typeof tag)[] | null = [tag, other];
     const recorder = createTauriMockCallRecorder((cmd, args) => {
       if (cmd === "list_feed_tags") {
-        if (unavailable || args.accountId !== "acc-1") throw { type: "UserVisible", message: "offline" };
-        return [tag];
+        if (!tags) throw new Error("Label refresh failed");
+        return tags;
       }
-      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      if (cmd === "rename_feed_tag") {
+        const renamed = { ...tag, name: String(args.name) };
+        tags = [renamed, other];
+        return renamed;
+      }
+      if (cmd === "delete_feed_tag") {
+        tags = [other];
+        return null;
+      }
       return undefined;
     });
     setupTauriMocks(recorder.handler);
-    const { wrapper } = createQueryWrapper();
-    useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
-    render(<ReaderFeedTagFilter />, { wrapper });
-
-    const retry = await screen.findByRole("button", { name: "Reload labels" });
-    expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
-    expect(screen.queryByRole("button", { name: "Work" })).toBeNull();
-    expect(recorder.calls.some(({ cmd }) => cmd === "count_feed_tagged_unread_articles")).toBe(false);
-
-    unavailable = false;
-    fireEvent.click(retry);
-    expect(await screen.findByRole("button", { name: "Work", pressed: true })).toBeVisible();
-    expect(await screen.findByText("1 unread")).toBeVisible();
-
-    act(() => useUiStore.setState({ selection: { ...folder, feedTagIds: ["work", "missing"] } }));
-    expect(screen.getByText("Selected labels: Work")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("A selected label is unavailable");
-    expect(screen.queryByText("1 unread")).toBeNull();
-
-    act(() => {
-      useUiStore.getState().selectAccount("acc-2");
-      useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
-    });
-    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
-    expect(screen.queryByText(/Work/)).toBeNull();
-    expect(screen.queryByText("1 unread")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Clear label filters" }));
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const work = await screen.findByRole("button", { name: "Work" });
+    fireEvent.contextMenu(work);
+    expect(await screen.findByRole("menuitem", { name: "Rename…" })).toBeVisible();
+    fireEvent.click(work);
     expect(useUiStore.getState().selection).toEqual(folder);
+    await user.keyboard("{Escape}");
+    await user.click(work);
+    work.focus();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(await screen.findByRole("menuitem", { name: "Rename…" }));
+    const rename = within(await screen.findByRole("dialog"));
+    const name = rename.getByRole("textbox");
+    tags = null;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(rename.getByRole("button", { name: "Save" })).toBeDisabled());
+    expect(rename.getByRole("alert")).toBeVisible();
+    tags = [tag, other];
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(rename.getByRole("button", { name: "Save" })).toBeEnabled());
+    await user.clear(name);
+    await user.type(name, "Design");
+    await user.click(rename.getByRole("button", { name: "Save" }));
+    expect(await rename.findByText(/with this name already exists/)).toBeVisible();
+    await user.clear(name);
+    await user.type(name, "News");
+    await user.click(rename.getByRole("button", { name: "Save" }));
+    const updated = await screen.findByRole("button", { name: "News", current: true });
+    fireEvent.contextMenu(updated);
+    await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
+    const remove = within(await screen.findByRole("dialog", { name: "Delete label" }));
+    expect(remove.getByText(/Subscriptions and articles/)).toBeVisible();
+    expect(recorder.calls.some(({ cmd }) => cmd === "delete_feed_tag")).toBe(false);
+    await user.click(remove.getByRole("button", { name: /Delete.*News/ }));
+    await waitFor(() => expect(useUiStore.getState().selection).toEqual({ type: "all" }));
+    expect(recorder.calls).toContainEqual({ cmd: "delete_feed_tag", args: { accountId: "acc-1", tagId: "work" } });
+    expect(recorder.calls.some(({ cmd }) => cmd === "delete_feed" || cmd === "delete_article")).toBe(false);
+  });
+
+  it("removes the unread badge when the last subscription is detached despite a cached count", async () => {
+    let current = tag;
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [current];
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      return undefined;
+    });
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const row = await screen.findByRole("button", { name: "Work" });
+    await waitFor(() => expect(row).toHaveAccessibleDescription("1 unread"));
+    current = { ...tag, feed_ids: [] };
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
+    });
+    await waitFor(() => expect(row).not.toHaveAccessibleDescription());
+    expect(within(row).queryByText("1")).toBeNull();
   });
 
   it("opens subscriptions for the current account from the empty labels section", async () => {
@@ -271,7 +318,14 @@ describe("reader labels", () => {
     );
     const sidebar = within(await screen.findByRole("region", { name: "Labels" }));
     fireEvent.click(sidebar.getByRole("button", { name: "Work" }));
-    expect(useUiStore.getState().selection).toEqual({ type: "all", feedTagIds: ["work"] });
+    expect(useUiStore.getState()).toMatchObject({
+      selection: { type: "all", feedTagIds: ["work"] },
+      viewMode: "unread",
+    });
+    expect(screen.queryByRole("region", { name: /any label/i })).not.toBeInTheDocument();
+    act(() => useUiStore.getState().setViewMode("starred"));
+    fireEvent.click(sidebar.getByRole("button", { name: "Work" }));
+    expect(useUiStore.getState().viewMode).toBe("starred");
     act(() => useUiStore.getState().setViewMode("all"));
     fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search articles" }), { target: { value: "post" } });

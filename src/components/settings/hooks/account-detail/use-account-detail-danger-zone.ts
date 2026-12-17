@@ -29,6 +29,7 @@ import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../../account-detail/toast";
 import type { AccountDetailAccount } from "../../account-detail/types";
+import { announceOpmlExport } from "./opml-export-feedback";
 import { startOpmlImportReceipt } from "./opml-import-receipt";
 
 type AccountDetailDangerZoneParams = {
@@ -363,8 +364,9 @@ export function useAccountDetailDangerZone({
       Result.pipe(
         exportResult,
         Result.inspectError(showExportError),
-        Result.inspect(() => {
+        Result.inspect((receipt) => {
           setDataSectionErrorMessage(null);
+          announceOpmlExport(t, receipt);
         }),
       );
     } catch (error) {

@@ -47,6 +47,7 @@ export type ReleaseVerificationInput = {
   run: ReleaseVerificationRun;
   tagTargetSha: string;
   updaterPublicKey: string;
+  expectedDbSchema?: number;
 };
 
 export const fail = (message: string): never => {

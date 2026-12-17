@@ -44,10 +44,10 @@ export const bytesOf = (files: ReadonlyMap<string, Uint8Array>, name: string): U
   return bytes;
 };
 
-export const minisign = (bytes: Uint8Array, algorithm = "ED"): string => {
+export const minisign = (bytes: Uint8Array, algorithm = "ED", version?: string): string => {
   const message = algorithm === "ED" ? createHash("blake2b512").update(bytes).digest() : bytes;
   const primary = sign(null, message, KEYS.privateKey);
-  const trustedComment = "fixture timestamp:1";
+  const trustedComment = version ? `fixture timestamp:1\tversion:${version}` : "fixture timestamp:1";
   const global = sign(null, Buffer.concat([primary, Buffer.from(trustedComment)]), KEYS.privateKey);
   const signature = Buffer.concat([Buffer.from(algorithm), RUN_ID_BYTES, primary]);
   return Buffer.from(

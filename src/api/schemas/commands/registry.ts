@@ -1,7 +1,7 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
 import { configureFeedTagSyncArgs, getFeedTagSyncArgs, setLocalMcpAccessArgs } from "../feed-tag-sync";
-import { getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
+import { downloadUpdateArgs, getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
   deleteAccountArgs,
@@ -84,6 +84,7 @@ import {
   importOpmlArgs,
   openExternalUrlArgs,
   openInBrowserArgs,
+  revealExportedOpmlArgs,
   setPreferenceArgs,
 } from "./integration";
 import {
@@ -157,6 +158,7 @@ export const commandArgsSchemas = {
   trigger_sync_account: syncAccountArgs,
   trigger_sync_feed: syncFeedArgs,
   discover_feeds: discoverFeedsArgs,
+  download_update: downloadUpdateArgs,
   add_local_feed: addLocalFeedArgs,
   create_folder: createFolderArgs,
   delete_feed: deleteFeedArgs,
@@ -175,6 +177,7 @@ export const commandArgsSchemas = {
   set_browser_webview_bounds: setBrowserWebviewBoundsArgs,
   import_opml: importOpmlArgs,
   export_opml_to_file: exportOpmlToFileArgs,
+  reveal_exported_opml: revealExportedOpmlArgs,
   export_settings_profile_to_file: exportSettingsProfileToFileArgs,
   import_settings_profile: importSettingsProfileArgs,
   preview_settings_profile_import: importSettingsProfileArgs,

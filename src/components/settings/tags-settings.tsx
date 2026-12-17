@@ -8,6 +8,7 @@ import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-s
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import { TAG_COLOR_PRESETS } from "@/design-system";
 import { useCreateTag, useDeleteTag, useRenameTag, useTags } from "@/hooks/use-tags";
+import { hasDuplicateTagName } from "@/lib/tag/tag-name";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { useUiStore } from "@/stores/ui-store";
 import { TagNameCreateForm } from "./tag-name-create-form";
@@ -112,15 +113,6 @@ type NamedTagSettingsProps = {
   after?: ReactNode;
 };
 
-function normalizeName(name: string) {
-  return name.replace(/[A-Z]/g, (character) => character.toLowerCase());
-}
-
-function hasName(tags: readonly ManagedTag[], name: string, excludedId?: string) {
-  const normalized = normalizeName(name);
-  return tags.some((tag) => tag.id !== excludedId && normalizeName(tag.name) === normalized);
-}
-
 export function NamedTagSettings({
   kind,
   tags,
@@ -183,7 +175,7 @@ export function NamedTagSettings({
     const nextColor = normalizeTagColorForCommand(renameColor);
     const currentColor = getEditableTagColor(editingTag.color);
     const colorChanged = article && nextColor !== currentColor;
-    if (!trimmed || hasName(tagsRef.current, trimmed, editingTag.id)) {
+    if (!trimmed || hasDuplicateTagName(tagsRef.current, trimmed, editingTag.id)) {
       dispatch({ type: "set-rename-error", message: trimmed ? duplicate : nameRequired });
       return;
     }
@@ -258,7 +250,7 @@ export function NamedTagSettings({
             label={t(`${section}.new_name`)}
             pending={creating}
             disabled={!writable || renaming || deleting}
-            validate={(name) => (!name ? nameRequired : hasName(tagsRef.current, name) ? duplicate : null)}
+            validate={(name) => (!name ? nameRequired : hasDuplicateTagName(tagsRef.current, name) ? duplicate : null)}
             onCreate={create}
           />
         }

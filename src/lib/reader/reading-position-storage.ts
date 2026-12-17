@@ -31,11 +31,23 @@ export function subscribeReadingPosition(listener: () => void) {
   };
 }
 
+function withoutLegacyLabelFilters(position: ReadingPosition | null): ReadingPosition | null {
+  if (!position) return null;
+  const { selection } = position;
+  if (selection.type === "folder" && selection.feedTagIds) {
+    return { ...position, selection: { type: "folder", folderId: selection.folderId } };
+  }
+  if (selection.type === "all" && selection.feedTagIds && selection.feedTagIds.length !== 1) {
+    return { ...position, selection: { type: "all" } };
+  }
+  return position;
+}
+
 export function readReadingPosition() {
   try {
     const raw = typeof window !== "undefined" && window.localStorage.getItem(STORAGE_KEYS.readingPosition);
     return raw && raw.length <= MAX_READING_POSITION_LENGTH
-      ? parseJsonWithSchemaOrNull(raw, ReadingPositionSchema)
+      ? withoutLegacyLabelFilters(parseJsonWithSchemaOrNull(raw, ReadingPositionSchema))
       : null;
   } catch {
     return null;

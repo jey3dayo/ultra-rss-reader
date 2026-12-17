@@ -4,7 +4,11 @@ import type { FocusedPane } from "@/lib/layout/layout-state.types";
 import { createSelectionHistory } from "@/lib/reader/selection-history";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiActions, UiState, UiStoreState } from "@/stores/ui-store.types";
-import { createUiStoreDialogActions, type UiStoreDialogToastRuntime } from "@/stores/ui-store-dialog-actions";
+import {
+  createUiStoreDialogActions,
+  type ToastSlot,
+  type UiStoreDialogToastRuntime,
+} from "@/stores/ui-store-dialog-actions";
 import { createUiStoreReaderActions } from "@/stores/ui-store-reader-actions";
 import { createUiStoreSettingsActions } from "@/stores/ui-store-settings-actions";
 import { createUiStoreSyncActions, getIdleSyncProgress } from "@/stores/ui-store-sync-actions";
@@ -36,37 +40,48 @@ export type {
   UiStoreToastState,
 } from "@/stores/ui-store.types";
 
-let toastTimer: ReturnType<typeof setTimeout> | null = null;
+const toastTimers: Partial<Record<ToastSlot, ReturnType<typeof setTimeout>>> = {};
 let toastAnnouncementId = 0;
 
 function getSidebarHiddenFallbackPane(state: Pick<UiState, "contentMode">): FocusedPane {
   return state.contentMode === "empty" ? "list" : "content";
 }
 
-function clearToastDismissTimer(): void {
-  if (toastTimer !== null) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
+function clearToastDismissTimer(slot: ToastSlot = "toastMessage"): void {
+  clearTimeout(toastTimers[slot]);
+  delete toastTimers[slot];
 }
+
+const moveToastDismissTimer: UiStoreDialogToastRuntime["moveToastDismissTimer"] = (to) => {
+  clearToastDismissTimer(to);
+  if (toastTimers.toastMessage !== undefined) {
+    toastTimers[to] = toastTimers.toastMessage;
+    delete toastTimers.toastMessage;
+  }
+};
 
 function nextToastAnnouncementId(): number {
   toastAnnouncementId += 1;
   return toastAnnouncementId;
 }
 
-const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = (data, set) => {
+const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = (data, set, slot = "toastMessage") => {
   if (data.persistent) {
     return;
   }
 
   const dismissTimer = setTimeout(() => {
-    set((state) => (state.toastMessage === data ? { toastMessage: null } : state));
-    if (toastTimer === dismissTimer) {
-      toastTimer = null;
-    }
+    const activeSlot =
+      toastTimers.operationToast === dismissTimer
+        ? "operationToast"
+        : toastTimers.companionToast === dismissTimer
+          ? "companionToast"
+          : "toastMessage";
+    if (toastTimers[activeSlot] !== dismissTimer) return;
+    delete toastTimers[activeSlot];
+    set((state) => (state[activeSlot] === data ? { [activeSlot]: null } : state));
   }, TOAST_AUTO_DISMISS_TIMEOUT_MS);
-  toastTimer = dismissTimer;
+  toastTimers[slot] = dismissTimer;
 };
 
 const initialState: UiState = {
@@ -110,6 +125,8 @@ const initialState: UiState = {
   shortcutsHelpOpen: false,
   isAddFeedDialogOpen: false,
   toastMessage: null,
+  operationToast: null,
+  companionToast: null,
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
@@ -130,6 +147,7 @@ export const useUiStore = create<UiState & UiActions>()((set) => ({
   ...initialState,
   ...createUiStoreDialogActions(set, {
     clearToastDismissTimer,
+    moveToastDismissTimer,
     nextToastAnnouncementId,
     scheduleToastDismiss,
   }),
@@ -204,6 +222,8 @@ function setUiStoreStateWithToastCleanup(
       ) {
         clearToastDismissTimer();
       }
+      if (nextState.operationToast === null) clearToastDismissTimer("operationToast");
+      if (nextState.companionToast === null) clearToastDismissTimer("companionToast");
       return nextState;
     };
     if (replace === true) {
@@ -217,6 +237,8 @@ function setUiStoreStateWithToastCleanup(
   if (typeof partial === "object" && partial !== null && "toastMessage" in partial && partial.toastMessage === null) {
     clearToastDismissTimer();
   }
+  if (partial.operationToast === null) clearToastDismissTimer("operationToast");
+  if (partial.companionToast === null) clearToastDismissTimer("companionToast");
   if (replace === true) {
     setUiStoreState(partial as UiStoreState | ((state: UiStoreState) => UiStoreState), true);
     return;

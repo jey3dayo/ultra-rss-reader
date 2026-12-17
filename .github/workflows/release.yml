@@ -414,6 +414,35 @@ jobs:
         shell: bash
         run: node ./scripts/release/artifacts.ts validate-updater-assets
 
+      - name: Generate updater database compatibility policy
+        if: steps.signing-preflight.outputs.should_build == 'true' && matrix.updater_enabled == true
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: node ./scripts/release/generate-db-update-policy.ts
+
+      - name: Sign updater database compatibility policy
+        if: steps.signing-preflight.outputs.should_build == 'true' && matrix.updater_enabled == true
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          UPDATER_PLATFORM: ${{ matrix.updater_platform }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm exec tauri signer sign --app-version "${RELEASE_TAG#v}" "db-update-policy-${UPDATER_PLATFORM}.json" >/dev/null
+
+      - name: Upload updater database compatibility policy
+        if: steps.signing-preflight.outputs.should_build == 'true' && matrix.updater_enabled == true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          UPDATER_PLATFORM: ${{ matrix.updater_platform }}
+        run: |
+          policy="db-update-policy-${UPDATER_PLATFORM}.json"
+          gh release upload "$RELEASE_TAG" "$policy" "$policy.sig"
+
       - name: Generate updater asset checksums
         if: steps.signing-preflight.outputs.should_build == 'true' && matrix.updater_enabled == true
         shell: bash

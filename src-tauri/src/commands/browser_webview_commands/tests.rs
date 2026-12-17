@@ -253,6 +253,24 @@ fn missing_browser_webview_error_serializes_with_kind_and_original_message() {
 }
 
 #[test]
+fn close_webview_errors_preserve_the_native_failure_kind_for_cleanup() {
+    for (native_error, expected_kind) in [
+        (tauri::Error::WebviewNotFound, "browser_webview_not_open"),
+        (
+            tauri::Error::FailedToReceiveMessage,
+            "browser_webview_close_failed",
+        ),
+    ] {
+        let original_message = format!("Failed to close embedded browser webview: {native_error}");
+        let error = super::browser_webview_close_error(native_error);
+        assert_eq!(
+            serde_json::to_value(error).expect("close error should serialize"),
+            serde_json::json!({ "type": "UserVisible", "kind": expected_kind, "message": original_message })
+        );
+    }
+}
+
+#[test]
 fn close_host_focus_failure_warning_documents_diagnostics_only_policy() {
     let warning = browser_host_focus_failure_warning("after", &"native focus failed");
 

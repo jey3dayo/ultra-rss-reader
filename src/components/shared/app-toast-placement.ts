@@ -4,3 +4,5 @@ export const APP_TOAST_PLACEMENTS = {
 } as const;
 
 export type AppToastPlacement = (typeof APP_TOAST_PLACEMENTS)[keyof typeof APP_TOAST_PLACEMENTS];
+
+export const APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME = "fixed top-1 right-32";

@@ -73,6 +73,7 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "rename_feed_tag",
   "rename_folder",
   "restart_app",
+  "reveal_exported_opml",
   "tag_article",
   "untag_article",
   "update_account_credentials",
@@ -415,7 +416,6 @@ describe("setupTauriMocks fixture isolation", () => {
     const unhandledCommands = createCommandIndex(INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS);
 
     expect(orderedCommandDifference(unhandledCommands, schemaCommands)).toEqual([
-      "download_update",
       "export_settings_profile",
       "restart_app",
       "vacuum_database",

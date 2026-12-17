@@ -280,11 +280,10 @@ fn retry_after_seconds_ignores_user_visible_and_accidental_markers() {
 }
 
 #[test]
-fn retry_after_seconds_accepts_provider_rate_limit_marker() {
+fn retry_after_seconds_uses_metadata_regardless_of_message() {
     assert_eq!(
         retry_after_seconds_from_app_error(&AppError::RetryableWithMetadata {
-            message: "Rate limit error: HTTP 429 Too Many Requests; retry_after_seconds=600"
-                .to_string(),
+            message: "しばらく待ってから再試行します。".to_string(),
             retry_after_seconds: Some(600),
         }),
         Some(600)

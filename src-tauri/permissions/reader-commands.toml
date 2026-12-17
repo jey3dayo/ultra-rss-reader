@@ -61,6 +61,7 @@ commands.allow = [
   "toggle_article_star",
   "import_opml",
   "export_opml_to_file",
+  "reveal_exported_opml",
   "search_articles",
   "search_feed_tagged_articles",
   "list_mute_keywords",

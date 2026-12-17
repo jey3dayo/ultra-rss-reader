@@ -139,3 +139,9 @@ used commit `303a7c5da2a9b1b16aab07e8816392c636272be0`. Publication and all
 future gates. Manual packaged checks were explicitly waived for that release;
 macOS used existing ad-hoc signing without notarization, and offline Cargo-tree
 contamination verification was skipped while static checks passed.
+
+### データベース移行を伴うアプリアップデート
+
+`package.json` の `urrReleaseDbPolicy` があるタグでは、macOS と Windows の Release ジョブが各更新バイナリの SHA-256 と署名、およびタグの Rust コードの `LATEST_VERSION` に基づくポリシーを生成・署名します。確認済みの draft だけを公開する手順は変わりません。ポリシーがない、署名が検証できない、対象バイナリや DB バージョンと一致しない場合は公開を止めます。回復時にポリシーだけ上書きせず、タグとビルドを再確認してください。
+
+最初は同じ DB バージョンの橋渡し版を公開する前に、macOS と Windows で署名済みポリシーと更新バイナリを用いた検証を行います。テスト用 DB で、同じ DB バージョンなら通常どおり、DB 更新が必要なら適用前の確認、拒否なら未適用になることを確認してください。橋渡し版以前のアプリ、Microsoft Store、直接ダウンロードにはこの事前確認を強制できません。DB の互換性が変わる場合は、既存の利用者に向けた累積の注意をリリースノートにも残してください。

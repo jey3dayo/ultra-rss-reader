@@ -94,6 +94,8 @@ export {
   markFolderReadArgs,
   type OldUnreadDays,
   type OldUnreadScopeKind,
+  type OpmlExportReceipt,
+  OpmlExportReceiptSchema,
   oldUnreadArticlesArgs,
   openExternalUrlArgs,
   openInBrowserArgs,
@@ -113,6 +115,7 @@ export {
   renameTagArgs,
   reorderFoldersArgs,
   resetFolderOrderArgs,
+  revealExportedOpmlArgs,
   searchArticlesArgs,
   searchFeedTaggedArticlesArgs,
   setBrowserWebviewBoundsArgs,
@@ -261,6 +264,7 @@ export {
   TagDtoSchema,
 } from "./tag";
 export {
+  downloadUpdateArgs,
   getReleaseHistoryArgs,
   getReleaseNotesArgs,
   ReleaseHistoryDtoSchema,
