@@ -57,14 +57,16 @@ impl From<GReaderResponseError> for DomainError {
 
 impl GReaderResponseError {
     fn into_api_probe_error(self) -> DomainError {
-        let context = match self {
-            Self::HttpAuth(reqwest::StatusCode::UNAUTHORIZED) => "tag-list HTTP 401 Unauthorized",
-            Self::HttpAuth(reqwest::StatusCode::FORBIDDEN) => "tag-list HTTP 403 Forbidden",
-            Self::AccessHtml => "tag-list returned an HTML page",
-            Self::Other(DomainError::Auth(_)) | Self::HttpAuth(_) => "tag-list access denied",
-            Self::Other(error) => return error,
-        };
-        DomainError::Auth(context.into())
+        match self {
+            Self::HttpAuth(
+                status @ (reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN),
+            ) => DomainError::FreshRssApiProbeAuthRejected { status },
+            Self::AccessHtml => DomainError::FreshRssApiProbeHtmlResponse,
+            Self::Other(DomainError::Auth(_)) | Self::HttpAuth(_) => {
+                DomainError::Auth("tag-list access denied".into())
+            }
+            Self::Other(error) => error,
+        }
     }
 }
 

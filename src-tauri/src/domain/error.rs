@@ -75,6 +75,10 @@ pub enum DomainError {
     },
     #[error("Auth error: {0}")]
     Auth(String),
+    #[error("Auth error: tag-list HTTP {status}")]
+    FreshRssApiProbeAuthRejected { status: StatusCode },
+    #[error("Auth error: tag-list returned an HTML page")]
+    FreshRssApiProbeHtmlResponse,
     #[error("Validation error: {0}")]
     Validation(String),
     #[error("Invalid subscription tag transfer target")]

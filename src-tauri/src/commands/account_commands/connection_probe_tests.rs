@@ -50,6 +50,32 @@ async fn establish_fake_session(account: &Account) -> Result<GReaderSession, Ses
 
 #[tokio::test]
 async fn protected_probe_failure_updates_error_and_clears_old_verified_badge() {
+    for (status, expected_kind, expected_message) in [
+        (
+            401,
+            "fresh_rss_api_probe_auth_rejected",
+            "Auth error: tag-list HTTP 401 Unauthorized",
+        ),
+        (
+            403,
+            "fresh_rss_api_probe_auth_rejected",
+            "Auth error: tag-list HTTP 403 Forbidden",
+        ),
+        (
+            200,
+            "fresh_rss_api_probe_html_response",
+            "Auth error: tag-list returned an HTML page",
+        ),
+    ] {
+        assert_protected_probe_failure(status, expected_kind, expected_message).await;
+    }
+}
+
+async fn assert_protected_probe_failure(
+    status: usize,
+    expected_kind: &str,
+    expected_message: &str,
+) {
     let mut server = mockito::Server::new_async().await;
     let login = server
         .mock("POST", "/api/greader.php/accounts/ClientLogin")
@@ -60,8 +86,9 @@ async fn protected_probe_failure_updates_error_and_clears_old_verified_badge() {
     let tag_list = server
         .mock("GET", "/api/greader.php/reader/api/0/tag/list")
         .match_query("output=json")
-        .with_status(403)
-        .with_body("dummy-auth sensitive response body")
+        .with_status(status)
+        .with_header("content-type", "text/html")
+        .with_body("<html>dummy-auth sensitive response body</html>")
         .create_async()
         .await;
     let account = account(&server.url(), ConnectionVerificationStatus::Verified);
@@ -78,11 +105,10 @@ async fn protected_probe_failure_updates_error_and_clears_old_verified_badge() {
         .expect("account query should succeed")
         .expect("account should remain persisted");
 
-    assert!(matches!(error, AppError::UserVisible { .. }));
-    assert!(error.to_string().contains("tag-list"));
-    assert!(error.to_string().contains("HTTP 403"));
-    assert!(!error.to_string().contains("dummy-auth"));
-    assert!(!error.to_string().contains("sensitive response body"));
+    assert_eq!(
+        serde_json::to_value(error).expect("the probe error should serialize"),
+        serde_json::json!({ "type": "UserVisible", "message": expected_message, "kind": expected_kind })
+    );
     assert_eq!(
         updated.connection_verification_status,
         ConnectionVerificationStatus::Error
@@ -90,7 +116,7 @@ async fn protected_probe_failure_updates_error_and_clears_old_verified_badge() {
     assert_eq!(updated.connection_verified_at, None);
     assert_eq!(
         updated.connection_verification_error.as_deref(),
-        Some("Auth error: tag-list HTTP 403 Forbidden")
+        Some(expected_message)
     );
     login.assert_async().await;
     tag_list.assert_async().await;
