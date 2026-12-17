@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { fn } from "storybook/test";
+import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
 import { TAG_COLOR_PRESETS } from "@/design-system";
 import { TagsSettingsView } from "./tags-settings-view";
 
@@ -10,6 +11,7 @@ const actions: Pick<ComponentProps<typeof TagsSettingsView>, "onEdit" | "onDelet
 const meta = {
   title: "Settings/Category/TagsSettingsView",
   component: TagsSettingsView,
+  loaders: [loadSettingsNamespace],
   tags: ["autodocs"],
   args: {
     title: "",
