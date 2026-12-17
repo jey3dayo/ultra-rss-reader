@@ -151,7 +151,7 @@ export function articleQueryOptions(
   return { ...options, readPage: queryFn, pageSize };
 }
 
-function useInfiniteArticleQuery(options: ReturnType<typeof articleQueryOptions>) {
+export function useInfiniteArticleQuery(options: ReturnType<typeof articleQueryOptions>) {
   const { queryKey } = options;
   const queryClient = useQueryClient();
   const cachedData = queryClient.getQueryData(queryKey);
