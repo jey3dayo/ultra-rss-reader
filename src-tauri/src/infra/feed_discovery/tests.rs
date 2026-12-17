@@ -340,6 +340,42 @@ fn test_extract_feed_links_decodes_numeric_html_attribute_entities_before_resolu
 }
 
 #[test]
+fn test_extract_feed_links_decodes_wordpress_titles_once_and_preserves_urls() {
+    let html = r#"
+        <link rel="alternate" type="application/rss+xml" title="Example Site &raquo; フィード" href="/feed/?a=1&amp;b=2">
+        <link rel="alternate" type="application/rss+xml" title="Example Site &#187; コメントフィード &#xBB;" href="/comments/feed/">
+        <link rel="alternate" type="application/rss+xml" title="そのまま &amp;raquo; R&D &unknown; &lt;b&gt; &NotEqualTilde;" href="/archive/&raquo;">
+        <link rel="alternate" type="application/rss+xml" title='日本語 "そのまま" &amp; &quot;引用&quot;' href="/quoted/">
+        <link rel="alternate" type="application/rss+xml" title="ふつうの日本語" href="/plain/">
+    "#;
+
+    let feeds = extract_feed_links(html, "https://example.com/articles/5998");
+
+    assert_eq!(
+        feeds
+            .iter()
+            .map(|feed| (feed.url.as_str(), feed.title.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            ("https://example.com/feed/?a=1&b=2", "Example Site » フィード"),
+            (
+                "https://example.com/comments/feed/",
+                "Example Site » コメントフィード »",
+            ),
+            (
+                "https://example.com/archive/&raquo;",
+                "そのまま &raquo; R&D &unknown; <b> ≂\u{338}",
+            ),
+            (
+                "https://example.com/quoted/",
+                "日本語 \"そのまま\" & \"引用\"",
+            ),
+            ("https://example.com/plain/", "ふつうの日本語"),
+        ],
+    );
+}
+
+#[test]
 fn test_extract_feed_links_skips_malformed_link_tag_and_continues() {
     let html = r#"
         <html><head>

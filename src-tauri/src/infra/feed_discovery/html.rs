@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 
+use kuchikiki::traits::TendrilSink;
+
 use super::DiscoveredFeed;
 use crate::domain::feed::feed_url_identity;
 use crate::domain::url_policy::{is_private_host, validate_user_provided_feed_url};
@@ -39,7 +41,6 @@ pub(crate) fn extract_feed_links(html: &str, base_url: &str) -> Vec<DiscoveredFe
             continue;
         }
 
-        let title = extract_attribute(tag, "title").unwrap_or_default();
         let Some(resolved_url) = resolve_feed_candidate_url(&feed_base_url, &href) else {
             continue;
         };
@@ -50,6 +51,9 @@ pub(crate) fn extract_feed_links(html: &str, base_url: &str) -> Vec<DiscoveredFe
             continue;
         }
 
+        let title = extract_raw_attribute(tag, "title")
+            .map(decode_feed_title)
+            .unwrap_or_default();
         feeds.push(DiscoveredFeed {
             url: resolved_url,
             title,
@@ -117,6 +121,10 @@ fn skip_ascii_whitespace(tag: &str, pos: usize) -> usize {
 
 /// Extract the value of an HTML attribute from a tag string.
 pub(crate) fn extract_attribute(tag: &str, attr_name: &str) -> Option<String> {
+    extract_raw_attribute(tag, attr_name).map(decode_html_attribute_value)
+}
+
+fn extract_raw_attribute<'a>(tag: &'a str, attr_name: &str) -> Option<&'a str> {
     let mut cursor = 0;
 
     while cursor < tag.len() {
@@ -152,7 +160,7 @@ pub(crate) fn extract_attribute(tag: &str, attr_name: &str) -> Option<String> {
                 continue;
             }
             if tag[name_start..name_end].eq_ignore_ascii_case(attr_name) {
-                return Some(decode_html_attribute_value(&tag[value_start..value_end]));
+                return Some(&tag[value_start..value_end]);
             }
 
             cursor = value_end;
@@ -162,15 +170,27 @@ pub(crate) fn extract_attribute(tag: &str, attr_name: &str) -> Option<String> {
         value_start += quote.len_utf8();
         let value_end_offset = tag[value_start..].find(quote)?;
         if tag[name_start..name_end].eq_ignore_ascii_case(attr_name) {
-            return Some(decode_html_attribute_value(
-                &tag[value_start..value_start + value_end_offset],
-            ));
+            return Some(&tag[value_start..value_start + value_end_offset]);
         }
 
         cursor = value_start + value_end_offset + quote.len_utf8();
     }
 
     None
+}
+
+fn decode_feed_title(value: &str) -> String {
+    if !value.contains('&') {
+        return value.to_owned();
+    }
+
+    let markup = format!(r#"<span title="{}"></span>"#, value.replace('"', "&quot;"));
+    let document = kuchikiki::parse_html().one(markup.as_str());
+    let Ok(span) = document.select_first("span") else {
+        return value.to_owned();
+    };
+    let attributes = span.attributes.borrow();
+    attributes.get("title").unwrap_or(value).to_owned()
 }
 
 pub(crate) fn decode_html_attribute_value(value: &str) -> String {
