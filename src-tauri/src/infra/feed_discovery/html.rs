@@ -185,8 +185,12 @@ fn decode_feed_title(value: &str) -> String {
     }
 
     let markup = format!(r#"<span title="{}"></span>"#, value.replace('"', "&quot;"));
-    let document = kuchikiki::parse_html().one(markup.as_str());
-    let Ok(span) = document.select_first("span") else {
+    let document = kuchikiki::parse_html().one(markup.as_str()).document_node;
+    let Some(span) = document
+        .select("span")
+        .ok()
+        .and_then(|mut nodes| nodes.next())
+    else {
         return value.to_owned();
     };
     let attributes = span.attributes.borrow();
