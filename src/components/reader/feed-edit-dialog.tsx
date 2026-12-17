@@ -162,7 +162,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
           },
         }}
         onRequestUnsubscribe={() => {
-          if (isStale || operationActiveRef.current || tagBusy.current) {
+          if (isStale || tagBusy.current) {
             return;
           }
           setUnsubscribeOpen(true);

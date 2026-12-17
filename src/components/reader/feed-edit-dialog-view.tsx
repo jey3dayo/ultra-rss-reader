@@ -101,11 +101,8 @@ function SaveErrorAlert({
   );
 }
 
-function FeedEditTagRow({ accountId, feedId, disabled, pending, setLabel }: FeedEditTagRowProps) {
+function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabel }: FeedEditTagRowProps) {
   const { t } = useTranslation("reader");
-  const labelId = useId();
-  const hintId = useId();
-  const valueId = useId();
   const [failed, setFailed] = useState(false);
   const query = useFeedTags(accountId);
   const tags = query.data ?? [];
@@ -120,14 +117,33 @@ function FeedEditTagRow({ accountId, feedId, disabled, pending, setLabel }: Feed
           ? "feed_tags.unassigned"
           : "feed_tags.empty",
   );
+  const unavailable = query.isError || !tags.length;
+  const hint = pending
+    ? t("feed_tags.saving_selection")
+    : query.isError || query.isPending
+      ? null
+      : t(tags.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings");
 
   const change = (value: string[]) => {
     if (disabled || pending || query.isError) return;
-    const changed = tags.find(({ id }) => selected.includes(id) !== value.includes(id));
+    const previous = new Set(selected);
+    const next = new Set(value);
+    const changed = tags.find(({ id }) => previous.has(id) !== next.has(id));
     if (!changed) return;
     setFailed(false);
-    void setLabel(changed.id, value.includes(changed.id)).catch(() => setFailed(true));
+    void setLabel(changed.id, next.has(changed.id)).catch(() => setFailed(true));
   };
+
+  return { assigned, change, failed, hint, selected, status, tags, unavailable };
+}
+
+function FeedEditTagRow(props: FeedEditTagRowProps) {
+  const { t } = useTranslation("reader");
+  const labelId = useId();
+  const hintId = useId();
+  const valueId = useId();
+  const { assigned, change, failed, hint, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
+  const { disabled, pending } = props;
 
   return (
     <LabeledControlRow
@@ -137,12 +153,7 @@ function FeedEditTagRow({ accountId, feedId, disabled, pending, setLabel }: Feed
       labelClassName="sm:pt-2"
     >
       <div className="min-w-0 sm:ml-auto sm:w-[17rem]">
-        <SelectPrimitive.Root
-          multiple
-          value={selected}
-          onValueChange={change}
-          disabled={disabled || query.isError || !tags.length}
-        >
+        <SelectPrimitive.Root multiple value={selected} onValueChange={change} disabled={disabled || unavailable}>
           <SelectTrigger
             aria-labelledby={labelId}
             aria-describedby={`${valueId} ${hintId}`}
@@ -172,11 +183,7 @@ function FeedEditTagRow({ accountId, feedId, disabled, pending, setLabel }: Feed
           </SelectPopup>
         </SelectPrimitive.Root>
         <p id={hintId} role="status" className="mt-1 text-xs text-foreground-soft">
-          {pending
-            ? t("feed_tags.saving_selection")
-            : query.isError || query.isPending
-              ? null
-              : t(tags.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings")}
+          {hint}
         </p>
         {failed ? (
           <p role="alert" className="mt-1 text-xs text-state-danger-foreground">
