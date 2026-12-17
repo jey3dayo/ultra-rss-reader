@@ -59,7 +59,7 @@ type Props = {
   pending: boolean;
   failed: boolean;
   inboxFailed?: boolean;
-  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | null;
+  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | "folder_unavailable" | null;
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };

@@ -58,6 +58,157 @@ fn sync(db: &Mutex<DbManager>) -> bool {
     result[0].changed
 }
 
+fn operations(root: &Path, ch: &daily::Channel) -> std::path::PathBuf {
+    root.join("urr-feed-tags-v1")
+        .join(&ch.group)
+        .join("ops")
+        .join(&ch.device)
+}
+
+#[test]
+fn a_third_device_rejects_only_the_replaced_operation_and_keeps_syncing() {
+    let root = tempfile::tempdir().unwrap();
+    let clone_root = tempfile::tempdir().unwrap();
+    let first = root.path().join("a.db");
+    let second = clone_root.path().join("b.db");
+    drop(member(&first, root.path()));
+    std::fs::copy(&first, &second).unwrap();
+    let a = Mutex::new(DbManager::new(&first).unwrap());
+    let b = Mutex::new(DbManager::new(&second).unwrap());
+    let c = member(&root.path().join("c.db"), root.path());
+    configure(
+        &b,
+        "a",
+        Setting::ChangeFolder,
+        Some(clone_root.path().to_str().unwrap().into()),
+    )
+    .unwrap();
+    tags(&a, |repo| repo.create("First").unwrap());
+    sync(&a);
+    assert!(sync(&c));
+    tags(&b, |repo| {
+        repo.create("Replacement").unwrap();
+        repo.create("Later").unwrap();
+    });
+    sync(&b);
+    let original = operations(root.path(), &channel(&a));
+    let cloned = operations(clone_root.path(), &channel(&b));
+    for name in ["00000001.json", "00000002.json"] {
+        std::fs::copy(cloned.join(name), original.join(name)).unwrap();
+    }
+    tags(&c, |repo| repo.create("Local").unwrap());
+    for changed in [true, false] {
+        let outcome = run(&c).unwrap().remove(0);
+        assert!(!outcome.failed);
+        assert_eq!(outcome.rejected, 1);
+        assert_eq!(outcome.changed, changed);
+        assert_eq!(names(&c), ["First", "Later", "Local"]);
+    }
+    assert!(operations(root.path(), &channel(&c))
+        .join("00000001.json")
+        .is_file());
+}
+
+#[test]
+fn restoring_an_old_database_rekeys_and_publishes_both_generations() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("original.db");
+    let backup = root.path().join("backup.db");
+    let db = member(&path, root.path());
+    tags(&db, |repo| repo.create("Base").unwrap());
+    sync(&db);
+    let original = channel(&db);
+    drop(db);
+    std::fs::copy(&path, &backup).unwrap();
+    let db = Mutex::new(DbManager::new(&path).unwrap());
+    tags(&db, |repo| repo.create("Before restore").unwrap());
+    sync(&db);
+    drop(db);
+    std::fs::copy(&backup, &path).unwrap();
+    let restored = Mutex::new(DbManager::new(&path).unwrap());
+    tags(&restored, |repo| repo.create("After restore").unwrap());
+    assert!(sync(&restored));
+    assert_ne!(channel(&restored).device, original.device);
+    let peer = member(&root.path().join("peer.db"), root.path());
+    assert!(sync(&peer));
+    assert_eq!(names(&peer), ["After restore", "Base", "Before restore"]);
+    assert_eq!(names(&restored), names(&peer));
+}
+
+#[test]
+fn idle_exchange_does_not_acquire_the_database_writer() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("test.db");
+    let db = member(&path, root.path());
+    tags(&db, |repo| repo.create("Local").unwrap());
+    sync(&db);
+    db.lock()
+        .unwrap()
+        .writer()
+        .busy_timeout(std::time::Duration::ZERO)
+        .unwrap();
+    let mut other = rusqlite::Connection::open(&path).unwrap();
+    let _lock = other
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .unwrap();
+    assert!(!sync(&db));
+}
+
+#[test]
+fn a_corrupt_remote_clock_does_not_disable_local_edits_even_when_paused() {
+    let root = tempfile::tempdir().unwrap();
+    let a = member(&root.path().join("a.db"), root.path());
+    let b = member(&root.path().join("b.db"), root.path());
+    tags(&a, |repo| repo.create("Remote").unwrap());
+    sync(&a);
+    let path = operations(root.path(), &channel(&a)).join("00000001.json");
+    let mut op: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    op["clock"] = (i64::MAX - 1).into();
+    std::fs::write(path, serde_json::to_vec(&op).unwrap()).unwrap();
+    let outcome = run(&b).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert_eq!(outcome.rejected, 1);
+    assert!(names(&b).is_empty());
+    let tag = tags(&b, |repo| repo.create("Local").unwrap());
+    configure(&b, "a", Setting::Pause, None).unwrap();
+    tags(&b, |repo| {
+        repo.rename(&tag.id, "Private").unwrap();
+        repo.delete(&tag.id).unwrap();
+    });
+    assert!(names(&b).is_empty());
+}
+
+#[test]
+fn changing_from_an_evicted_folder_preserves_the_source_until_downloaded() {
+    let old = tempfile::tempdir().unwrap();
+    let new = tempfile::tempdir().unwrap();
+    let db = member(&old.path().join("test.db"), old.path());
+    tags(&db, |repo| {
+        let tag = repo.create("Removed").unwrap();
+        repo.delete(&tag.id).unwrap();
+    });
+    sync(&db);
+    let ch = channel(&db);
+    let previous = scan(old.path(), &ch.group).unwrap().received;
+    let dir = operations(old.path(), &ch);
+    std::fs::rename(dir.join("00000002.json"), dir.join(".00000002.json.icloud")).unwrap();
+    let destination = new.path().to_str().unwrap();
+    assert!(matches!(
+        configure(&db, "a", Setting::ChangeFolder, Some(destination.into())),
+        Err(AppError::UserVisibleWithKind {
+            kind: AppErrorKind::FeedTagSyncDownloadPending,
+            ..
+        })
+    ));
+    assert_eq!(channel(&db), ch);
+    std::fs::rename(dir.join(".00000002.json.icloud"), dir.join("00000002.json")).unwrap();
+    configure(&db, "a", Setting::ChangeFolder, Some(destination.into())).unwrap();
+    sync(&db);
+    let restored = scan(new.path(), &ch.group).unwrap().received;
+    assert_eq!(restored.len(), previous.len());
+    assert!(previous.iter().all(|op| restored.contains(op)));
+}
+
 #[test]
 fn copied_database_publishes_both_edits_after_a_sequence_collision() {
     let root = tempfile::tempdir().unwrap();

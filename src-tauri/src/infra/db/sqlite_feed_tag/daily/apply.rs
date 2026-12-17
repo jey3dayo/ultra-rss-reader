@@ -132,7 +132,7 @@ pub(crate) fn acknowledge(
 }
 
 fn held_tags(
-    tx: &Transaction<'_>,
+    tx: &Connection,
     account: &str,
     view: &Projection,
     visible_conflicts: &[Conflict],
@@ -171,6 +171,40 @@ fn held_tags(
             return Ok(pending);
         }
     }
+}
+
+pub(crate) fn needs_apply(conn: &Connection, account: &str) -> DomainResult<bool> {
+    let view = projection(conn, account)?;
+    let pending = held_tags(conn, account, &view, &conflicts(&view))?;
+    let current: BTreeMap<_, _> = SqliteFeedTagRepository::new(conn, account)?
+        .list()?
+        .into_iter()
+        .map(|tag| (tag.id.clone(), tag))
+        .collect();
+    if view.removed.iter().any(|id| current.contains_key(id))
+        || view
+            .aliases
+            .iter()
+            .any(|(old, keep)| !pending.contains(keep) && current.contains_key(old))
+        || view.names.iter().any(|(id, name)| {
+            !pending.contains(id) && current.get(id).is_none_or(|tag| &tag.name != name)
+        })
+    {
+        return Ok(true);
+    }
+    let by_remote: BTreeMap<_, _> = feed_keys(conn, account)?
+        .into_iter()
+        .map(|(local, remote)| (remote, local))
+        .collect();
+    Ok(view.links.iter().any(|((id, remote), assigned)| {
+        !pending.contains(id)
+            && by_remote.get(remote).is_some_and(|feed| {
+                current
+                    .get(id)
+                    .is_some_and(|tag| tag.feed_ids.binary_search(feed).is_ok())
+                    != *assigned
+            })
+    }))
 }
 
 fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<Report> {

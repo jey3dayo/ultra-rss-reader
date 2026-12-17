@@ -200,6 +200,18 @@ it("recovers the setup action after an initial status failure without running a 
   await waitFor(() => expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "choose" }));
 });
 
+it("shows an iCloud download notice instead of a generic folder change failure", async () => {
+  vi.clearAllMocks();
+  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(
+    Result.fail({ type: "UserVisible", message: "Folder not ready", kind: "feed_tag_sync_download_pending" }),
+  );
+  const { view } = renderSettings(true);
+  const controls = await view.findAllByRole("button");
+  fireEvent.click(controls[2]);
+  expect((await view.findByRole("alert")).textContent).toMatch(/iCloud|download_pending/);
+  expect(runFeedTagSync).not.toHaveBeenCalled();
+});
+
 it("clears a failed folder configuration after a successful automatic exchange", async () => {
   vi.clearAllMocks();
   vi.mocked(configureFeedTagSync).mockRejectedValueOnce(new Error("offline"));

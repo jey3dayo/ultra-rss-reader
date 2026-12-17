@@ -38,6 +38,7 @@ fn seed_shared(tx: &Transaction<'_>, ch: &Channel) -> DomainResult<()> {
 pub(crate) struct FolderDelta {
     pub incoming: Vec<Operation>,
     pub missing: Vec<Operation>,
+    pub rejected: usize,
 }
 
 pub(crate) fn compare_folder(
@@ -59,8 +60,13 @@ pub(crate) fn compare_folder(
     while let Some(row) = rows.next()? {
         let key = (row.get::<_, String>(0)?, row.get::<_, i64>(1)?);
         if let Some(op) = files.remove(&key) {
-            if row.get_ref(3)?.as_str().map_err(|_| invalid())? != encode(&op)? {
-                delta.incoming.push(op);
+            let saved = row.get_ref(3)?.as_str().map_err(|_| invalid())?;
+            if saved != encode(&op)? && decode(saved.into())? != op {
+                if op.device == ch.device {
+                    delta.incoming.push(op);
+                } else {
+                    delta.rejected += 1;
+                }
             }
         } else if row.get::<_, bool>(2)? {
             delta.missing.push(decode(row.get(3)?)?);

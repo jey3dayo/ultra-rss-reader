@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use rusqlite::{Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
-use super::app_error::{lock_db, AppError};
+use super::app_error::{lock_db, AppError, AppErrorKind};
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
@@ -94,6 +94,18 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     })
 }
 
+fn folder_error(issue: FolderIssue) -> AppError {
+    AppError::UserVisibleWithKind {
+        message: "Could not transfer subscription tag sync history".into(),
+        kind: match issue {
+            FolderIssue::Limit => AppErrorKind::FeedTagSyncLimit,
+            FolderIssue::DownloadPending => AppErrorKind::FeedTagSyncDownloadPending,
+            FolderIssue::UnsupportedFolder => AppErrorKind::FeedTagSyncUnsupportedFolder,
+            FolderIssue::Unavailable => AppErrorKind::FeedTagSyncFolderUnavailable,
+        },
+    }
+}
+
 fn carry_unseen_files(
     db: &Mutex<DbManager>,
     account: &str,
@@ -108,16 +120,19 @@ fn carry_unseen_files(
     let Some(source) = channel.folder.as_deref() else {
         return Ok(());
     };
-    if source == destination || !Path::new(source).try_exists().map_err(|_| failed())? {
+    if source == destination {
         return Ok(());
     }
-    let scanned = scan(Path::new(source), &channel.group).map_err(|_| failed())?;
+    let scanned = scan(Path::new(source), &channel.group).map_err(folder_error)?;
+    if scanned.rejected != 0 {
+        return Err(folder_error(FolderIssue::Unavailable));
+    }
     let pending = {
         let guard = lock_db(db)?;
         daily::compare_folder(guard.reader(), &channel, scanned.received)?.incoming
     };
     if !pending.is_empty() {
-        publish_outbox(Path::new(destination), &channel.group, &pending).map_err(|_| failed())?;
+        publish_outbox(Path::new(destination), &channel.group, &pending).map_err(folder_error)?;
     }
     Ok(())
 }
@@ -189,24 +204,30 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         } else {
             Default::default()
         };
-        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-            .map_err(DomainError::from)?;
-        let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
-        tx.commit().map_err(DomainError::from)?;
-        outcome.changed = changed;
+        outcome.rejected += delta.rejected;
+        let ch = if !delta.incoming.is_empty() || daily::needs_apply(guard.reader(), account)? {
+            let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+                .map_err(DomainError::from)?;
+            let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
+            tx.commit().map_err(DomainError::from)?;
+            outcome.changed = changed;
+            ch
+        } else {
+            original.clone()
+        };
         if let Some(issue) = issue {
             return Err(issue);
         }
         (ch, delta.missing)
     };
-    if !missing.is_empty() {
-        restore_missing(root, &ch.group, &missing)?;
-    }
     flush_outbox(db, &ch, root)?;
     let (changed, failed) = inbox::run(db, &ch);
     let export_failed = changed && flush_outbox(db, &ch, root).is_err();
     outcome.changed |= changed;
     outcome.inbox_failed = failed || export_failed;
+    if !missing.is_empty() {
+        restore_missing(root, &ch.group, &missing)?;
+    }
     Ok(())
 }
 

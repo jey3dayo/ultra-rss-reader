@@ -47,6 +47,10 @@ pub enum AppErrorKind {
     InvalidReadingListUrl,
     InvalidFeedTagTransferTarget,
     InvalidFeedTagFileExtension,
+    FeedTagSyncLimit,
+    FeedTagSyncDownloadPending,
+    FeedTagSyncUnsupportedFolder,
+    FeedTagSyncFolderUnavailable,
     DatabasePermissionDenied,
     DatabaseFileMoved,
     DatabaseDiskFull,
@@ -109,6 +113,10 @@ impl From<DomainError> for AppError {
             | DomainError::DatabaseMigration { kind, .. } => AppError::UserVisibleWithKind {
                 message,
                 kind: (*kind).into(),
+            },
+            DomainError::InvalidFeedTagTransferTarget => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::InvalidFeedTagTransferTarget,
             },
             DomainError::Migration(_) => AppError::UserVisibleWithKind {
                 message,
