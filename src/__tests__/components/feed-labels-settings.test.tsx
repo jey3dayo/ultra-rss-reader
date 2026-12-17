@@ -9,7 +9,7 @@ import { useUiStore } from "@/stores/ui-store";
 
 afterEach(() => useUiStore.setState(useUiStore.getInitialState()));
 
-function setup(freshRssServerUrl = "https://reader.example.test") {
+function setup(freshRssServerUrl: string | null = "https://reader.example.test") {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, index) => ({
@@ -71,14 +71,17 @@ it("manages labels only in the chosen account and offers sync only for FreshRSS"
   await waitFor(() => expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } }));
 });
 
-it("does not mount synchronization for a quarantined FreshRSS account", async () => {
-  const user = userEvent.setup();
-  const calls = setup("ftp://reader.example.test");
-  await user.click(await screen.findByRole("combobox", { name: "Account" }));
-  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
-  expect(await screen.findByText("News")).toBeVisible();
-  expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
-});
+it.each([null, "", "   ", "ftp://reader.example.test"])(
+  "keeps labels available without mounting sync for an unusable FreshRSS server URL: %j",
+  async (serverUrl) => {
+    const user = userEvent.setup();
+    const calls = setup(serverUrl);
+    await user.click(await screen.findByRole("combobox", { name: "Account" }));
+    await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+    expect(await screen.findByText("News")).toBeVisible();
+    expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
+  },
+);
 
 it("rejects blank or duplicate label names and creates, renames, and deletes through existing commands", async () => {
   const user = userEvent.setup();
