@@ -328,7 +328,7 @@ export function SubscriptionBulkLabelsAction({ checked }: { checked: ReadonlySet
 
 export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
   const controls = use(TagContext);
-  const { t } = useTranslation("reader");
+  const { t: tr } = useTranslation("reader");
   const names = controls?.byFeed
     .get(row.feed.id)
     ?.map((tag) => tag.name)
@@ -337,7 +337,7 @@ export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-foreground-soft" title={names}>
       <Bookmark aria-hidden="true" className="size-3 shrink-0" />
-      <span className="sr-only">{t("feed_tags.title")}: </span>
+      <span className="sr-only">{tr("feed_tags.title")}: </span>
       <span className="truncate">{names}</span>
     </span>
   );

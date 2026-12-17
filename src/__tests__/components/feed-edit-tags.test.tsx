@@ -146,3 +146,41 @@ it("reopens Feed Edit without the previous tag pane while its immediate label wr
     await act(async () => pendingWrite.resolve(null));
   }
 });
+
+it.each([false, true])("retries label loading without discarding the edit draft (cached: %s)", async (hasCache) => {
+  const feed = sampleFeeds[0];
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+  const { queryClient, wrapper } = createQueryWrapper();
+  const label = { account_id: feed.account_id, id: "p", name: "Priority", feed_ids: [feed.id] };
+  const queryKey = queryKeys.feedTags.byAccount(feed.account_id);
+  if (hasCache) queryClient.setQueryData(queryKey, [label]);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  let shouldFail = true;
+  setupTauriMocks((cmd) => {
+    if (cmd !== "list_feed_tags") return undefined;
+    if (shouldFail) throw new Error("Unable to list test labels");
+    return [label];
+  });
+  render(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />, { wrapper });
+
+  const retry = await screen.findByRole("button", { name: "Reload labels" });
+  const title = screen.getByRole("textbox", { name: "Title" });
+  await user.clear(title);
+  await user.type(title, "Preserved draft");
+  const select = screen.getByRole("combobox", { name: "Labels" });
+  expect(select).toBeDisabled();
+  if (hasCache) {
+    expect(screen.getByText("Using previously loaded labels.")).toBeVisible();
+    expect(select).toHaveTextContent("Priority");
+  } else {
+    expect(select).toHaveTextContent("Couldn’t load labels.");
+  }
+
+  shouldFail = false;
+  await user.click(retry);
+  await waitFor(() => expect(select).toBeEnabled());
+  expect(select).toHaveTextContent("Priority");
+  expect(title).toHaveValue("Preserved draft");
+  expect(onOpenChange).not.toHaveBeenCalled();
+});

@@ -1,15 +1,19 @@
-import { Select as SelectPrimitive } from "@base-ui/react/select";
+import type { TFunction } from "i18next";
 import { type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SelectItem, SelectPopup, SelectTrigger } from "@/components/ui/select";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
+  Button,
   DeleteButton,
   FeedUrlRow,
   FormDialogShell,
   LabeledControlRow,
   LabeledInputRow,
   LabeledSelectRow,
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
   SurfaceCard,
   TagChip,
 } from "@/design-system";
@@ -101,6 +105,17 @@ function SaveErrorAlert({
   );
 }
 
+function getFeedEditLabelHint(
+  t: TFunction<"reader">,
+  query: Pick<ReturnType<typeof useFeedTags>, "data" | "isError" | "isPending">,
+  pending: boolean,
+) {
+  if (pending) return t("feed_tags.saving_selection");
+  if (query.isError) return query.data === undefined ? null : t("feed_tags.cached");
+  if (query.isPending) return null;
+  return t(query.data?.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings");
+}
+
 function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabel }: FeedEditTagRowProps) {
   const { t } = useTranslation("reader");
   const [failed, setFailed] = useState(false);
@@ -118,11 +133,10 @@ function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabe
           : "feed_tags.empty",
   );
   const unavailable = query.isError || !tags.length;
-  const hint = pending
-    ? t("feed_tags.saving_selection")
-    : query.isError || query.isPending
-      ? null
-      : t(tags.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings");
+  const hint = getFeedEditLabelHint(t, query, pending);
+  const retry = query.isError
+    ? { disabled: disabled || pending || query.isFetching, run: () => void query.refetch() }
+    : null;
 
   const change = (value: string[]) => {
     if (disabled || pending || query.isError) return;
@@ -134,7 +148,7 @@ function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabe
     void setLabel(changed.id, next.has(changed.id)).catch(() => setFailed(true));
   };
 
-  return { assigned, change, failed, hint, selected, status, tags, unavailable };
+  return { assigned, change, failed, hint, retry, selected, status, tags, unavailable };
 }
 
 function FeedEditTagRow(props: FeedEditTagRowProps) {
@@ -142,7 +156,7 @@ function FeedEditTagRow(props: FeedEditTagRowProps) {
   const labelId = useId();
   const hintId = useId();
   const valueId = useId();
-  const { assigned, change, failed, hint, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
+  const { assigned, change, failed, hint, retry, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
   const { disabled, pending } = props;
 
   return (
@@ -153,7 +167,7 @@ function FeedEditTagRow(props: FeedEditTagRowProps) {
       labelClassName="sm:pt-2"
     >
       <div className="min-w-0 sm:ml-auto sm:w-[17rem]">
-        <SelectPrimitive.Root multiple value={selected} onValueChange={change} disabled={disabled || unavailable}>
+        <Select multiple value={selected} onValueChange={change} disabled={disabled || unavailable}>
           <SelectTrigger
             aria-labelledby={labelId}
             aria-describedby={`${valueId} ${hintId}`}
@@ -181,10 +195,22 @@ function FeedEditTagRow(props: FeedEditTagRowProps) {
               </SelectItem>
             ))}
           </SelectPopup>
-        </SelectPrimitive.Root>
+        </Select>
         <p id={hintId} role="status" className="mt-1 text-xs text-foreground-soft">
           {hint}
         </p>
+        {retry ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="mt-1"
+            disabled={retry.disabled}
+            onClick={retry.run}
+          >
+            {t("feed_tags.retry")}
+          </Button>
+        ) : null}
         {failed ? (
           <p role="alert" className="mt-1 text-xs text-state-danger-foreground">
             {t("feed_tags.assignment_failed")}
