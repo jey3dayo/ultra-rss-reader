@@ -196,7 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -215,11 +215,6 @@ jobs:
           toolchain: stable
           components: clippy
 
-      - name: Repair macOS Rustup bootstrap
-        if: matrix.os == 'macos-latest'
-        shell: bash
-        run: bash scripts/ci/repair-macos-rustup.sh
-
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: src-tauri
@@ -231,10 +226,6 @@ jobs:
         timeout-minutes: 35
         shell: bash
         run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/lint.log mise run lint:clippy
-
-      - name: Verify macOS credential session policy with dummy values
-        if: matrix.os == 'macos-latest' && needs.change-plan.outputs.credentials == 'true'
-        run: mise run test:keychain-session
 
       - name: Upload Rust failure diagnostics
         if: failure()
@@ -473,7 +464,7 @@ jobs:
     needs: change-plan
     if: needs.change-plan.outputs.native == 'true'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -481,9 +472,6 @@ jobs:
       - uses: jdx/mise-action@v5.5.0
         with:
           install_args: node rust
-
-      - uses: $/.github/actions/setup-pnpm
-        timeout-minutes: 10
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1 line: toolchain input is required
         with:
@@ -495,19 +483,50 @@ jobs:
         run: bash scripts/ci/repair-macos-rustup.sh
 
       - uses: Swatinem/rust-cache@v2.9.3
+        id: rust-cache
         with:
           workspaces: src-tauri
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - run: pnpm install --frozen-lockfile
+      - name: Run Rust Clippy
+        id: rust-clippy
+        timeout-minutes: 35
+        shell: bash
+        run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/lint.log mise run lint:clippy
+
+      - name: Verify macOS credential session policy with dummy values
+        id: keychain-session
+        if: ${{ !cancelled() && steps.rust-cache.outcome == 'success' && needs.change-plan.outputs.credentials == 'true' }}
+        run: mise run test:keychain-session
+
+      - uses: $/.github/actions/setup-pnpm
+        id: setup-pnpm
+        if: ${{ !cancelled() && steps.rust-cache.outcome == 'success' }}
+        timeout-minutes: 10
+
+      - name: Install frontend dependencies
+        id: frontend-deps
+        if: ${{ !cancelled() && steps.setup-pnpm.outcome == 'success' }}
+        run: pnpm install --frozen-lockfile
 
       - name: Run native smoke debug build
+        id: native-smoke
+        if: ${{ !cancelled() && steps.frontend-deps.outcome == 'success' }}
         timeout-minutes: 40
         shell: bash
         run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/native-smoke/debug-build.log mise run app:build:debug
 
+      - name: Upload Rust failure diagnostics
+        if: ${{ failure() && (steps.rust-clippy.outcome == 'failure' || steps.keychain-session.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rust-macos-latest-lint-log
+          path: tmp/ci-artifacts/rust/lint.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload native smoke failure diagnostics
-        if: failure()
+        if: ${{ failure() && steps.native-smoke.outcome == 'failure' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: native-smoke-macos-latest-debug-log
@@ -516,7 +535,7 @@ jobs:
           retention-days: 21
 
       - name: Upload native smoke debug build artifacts
-        if: failure()
+        if: ${{ failure() && steps.native-smoke.outcome == 'failure' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: native-smoke-macos-latest-debug-build-artifacts

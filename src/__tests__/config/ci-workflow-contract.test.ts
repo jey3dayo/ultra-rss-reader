@@ -123,19 +123,27 @@ describe("CI workflow contract", () => {
 
     expect(nativeSmokeSection).toContain("tmp/ci-artifacts/native-smoke/debug-build.log");
     expect(nativeSmokeSection).toContain("src-tauri/target/debug/bundle/");
-    expect(macosNativeSection).not.toContain("mise run lint:clippy");
-    expect(macosNativeSection).toContain("mise run app:build:debug");
+    expect(macosNativeSection).toContain("tmp/ci-artifacts/native-smoke/debug-build.log");
+    expect(macosNativeSection).toContain("src-tauri/target/debug/bundle/");
+    expect(macosNativeSection).toContain("tmp/ci-artifacts/rust/lint.log");
   });
 
-  it("runs macOS clippy and the credential session policy in the rust-clippy matrix", () => {
+  it("uses one macOS runner for Clippy, conditional Keychain checks and native smoke", () => {
     const ciWorkflow = readRepoFile(".github/workflows/ci.yml");
     const clippySection = extractWorkflowJobSection(ciWorkflow, "rust-clippy");
+    const macosNativeSection = extractWorkflowJobSection(ciWorkflow, "macos-native");
 
-    expect(clippySection).toMatch(
-      /if: matrix\.os == 'macos-latest'\n\s+shell: bash\n\s+run: bash scripts\/ci\/repair-macos-rustup\.sh/,
-    );
-    expect(clippySection).toContain(
-      "if: matrix.os == 'macos-latest' && needs.change-plan.outputs.credentials == 'true'",
-    );
+    expect(ciWorkflow.match(/macos-latest(?=\s*$)/gm)).toHaveLength(1);
+    expect(clippySection).toContain("os: [ubuntu-latest, windows-latest]");
+    expect(macosNativeSection).toContain("runs-on: macos-latest");
+    expect(macosNativeSection).toContain("if: needs.change-plan.outputs.native == 'true'");
+    expect(macosNativeSection).toContain("bash scripts/ci/repair-macos-rustup.sh");
+    expect(macosNativeSection).toContain("mise run lint:clippy");
+    expect(macosNativeSection).toContain("needs.change-plan.outputs.credentials == 'true'");
+    expect(macosNativeSection).toContain("mise run test:keychain-session");
+    expect(macosNativeSection).toContain("mise run app:build:debug");
+    expect(macosNativeSection).not.toContain("continue-on-error");
+    expect(macosNativeSection).toContain(githubExpression("!cancelled() && steps.rust-cache.outcome == 'success'"));
+    expect(macosNativeSection).toContain(githubExpression("!cancelled() && steps.frontend-deps.outcome == 'success'"));
   });
 });

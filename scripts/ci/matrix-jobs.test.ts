@@ -20,8 +20,8 @@ const recordedJobs = [
   [153210793824, "Check: Test (Node) (ubuntu-latest)"],
   [153210793863, "Check: Test (Node) (windows-latest)"],
   [153210793892, "Check: Rust Clippy (windows-latest)"],
-  [153210793924, "Check: Rust Clippy (macos-latest)"],
   [153210793995, "Check: Rust Clippy (ubuntu-latest)"],
+  [153210794160, "Check: macOS native smoke"],
   [153210794172, "Check: Test (jsdom windows-latest shard 2)"],
   [153210794183, "Check: Build (ubuntu-latest)"],
   [153210794212, "Check: Test (jsdom ubuntu-latest shard 1)"],
@@ -98,20 +98,20 @@ test("an API error or lag can recover, but a partial rerun never uses older succ
   assert.ok(paths.every((path) => path.endsWith("/attempts/2/jobs")));
 });
 
-test("cancellation, duplicate names, and an unrelated green check cannot account for an expected shard", async () => {
-  const mac = "Check: Rust Clippy (macos-latest)";
+test("a failed, cancelled, skipped or missing macOS check cannot be covered by other jobs", async () => {
+  const mac = "Check: macOS native smoke";
   const controls = [
-    {
-      jobs: recordedJobs.map((job) => (job.name === mac ? { ...job, conclusion: "cancelled" } : job)),
-      message: /did not succeed: Check: Rust Clippy \(macos-latest\)/,
-    },
+    ...["failure", "cancelled", "skipped"].map((conclusion) => ({
+      jobs: recordedJobs.map((job) => (job.name === mac ? { ...job, conclusion } : job)),
+      message: /did not succeed: Check: macOS native smoke/,
+    })),
     {
       jobs: [...recordedJobs, { ...recordedJobs[0], id: 1 }],
       message: /duplicate jobs/,
     },
     {
       jobs: recordedJobs.map((job) => (job.name === mac ? { ...job, name: "unrelated success" } : job)),
-      message: /missing completed matrix jobs: Check: Rust Clippy \(macos-latest\)/,
+      message: /missing completed matrix jobs: Check: macOS native smoke/,
     },
   ];
   for (const { jobs, message } of controls) {
