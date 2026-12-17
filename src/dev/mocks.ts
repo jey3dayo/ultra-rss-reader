@@ -351,6 +351,9 @@ export function setupDevMocks(
         return settingsMockCommands.getMockDevRuntimeOptions();
       case "export_opml_to_file":
         parseBrowserMockArgs("export_opml_to_file", rawIpcPayload);
+        return { file_name: "feeds.opml", export_id: "de305d54-75b4-431b-adb2-eb6b9e546014" };
+      case "reveal_exported_opml":
+        parseBrowserMockArgs("reveal_exported_opml", rawIpcPayload);
         return null;
 
       case "export_feed_tags":

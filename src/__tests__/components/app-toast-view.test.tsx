@@ -296,25 +296,70 @@ describe("AppToastView", () => {
     expect(onAccountSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("renders disabled toast actions as disabled buttons", async () => {
-    const user = userEvent.setup();
-    const onUpdate = vi.fn();
+  it.each([APP_TOAST_PLACEMENTS.bottomRight, APP_TOAST_PLACEMENTS.browserRail])(
+    "keeps an opted-in disabled action focused without activating it in %s",
+    async (placement) => {
+      const user = userEvent.setup();
+      const onOpen = vi.fn();
+      const onClose = vi.fn();
+      const action = { label: "Open save location", onClick: onOpen };
+      const toastMessage = { message: "Export complete", actions: [action] };
+      const { rerender } = render(<AppToastView toastMessage={toastMessage} onClose={onClose} placement={placement} />);
 
-    render(
-      <AppToastView
-        toastMessage={{
-          message: "Update available",
-          actions: [{ label: "Update now", onClick: onUpdate, disabled: true }],
-        }}
-        onClose={vi.fn()}
-      />,
-    );
+      const button = screen.getByRole("button", { name: action.label });
+      button.focus();
+      rerender(
+        <AppToastView
+          toastMessage={{
+            ...toastMessage,
+            message: "Opening save location…",
+            actions: [{ ...action, disabled: true, focusableWhenDisabled: true }],
+          }}
+          onClose={onClose}
+          placement={placement}
+        />,
+      );
 
-    await user.click(screen.getByRole("button", { name: "Update now" }));
+      expect(screen.getByRole("button", { name: action.label })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).not.toBeDisabled();
+      expect(screen.getByText("Opening save location…")).toBeVisible();
+      await user.keyboard("{Enter} ");
+      await user.click(button);
+      expect(onOpen).not.toHaveBeenCalled();
 
-    expect(screen.getByRole("button", { name: "Update now" })).toBeDisabled();
-    expect(onUpdate).not.toHaveBeenCalled();
-  });
+      rerender(<AppToastView toastMessage={toastMessage} onClose={onClose} placement={placement} />);
+      expect(button).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([APP_TOAST_PLACEMENTS.bottomRight, APP_TOAST_PLACEMENTS.browserRail])(
+    "renders disabled actions without focus retention by default in %s",
+    async (placement) => {
+      const user = userEvent.setup();
+      const onUpdate = vi.fn();
+
+      render(
+        <AppToastView
+          toastMessage={{
+            message: "Update available",
+            actions: [{ label: "Update now", onClick: onUpdate, disabled: true }],
+          }}
+          onClose={vi.fn()}
+          placement={placement}
+        />,
+      );
+
+      const button = screen.getByRole("button", { name: "Update now" });
+      await user.click(button);
+      expect(button).toBeDisabled();
+      expect(button).not.toHaveFocus();
+      expect(onUpdate).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     { severity: "error" as const, border: "border-state-danger-border", icon: "text-state-danger-foreground" },

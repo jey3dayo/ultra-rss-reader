@@ -73,6 +73,7 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "rename_feed_tag",
   "rename_folder",
   "restart_app",
+  "reveal_exported_opml",
   "tag_article",
   "untag_article",
   "update_account_credentials",

@@ -247,6 +247,19 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       set((state) =>
         state.subscriptionsWorkspace !== null ? state : getReaderScopeResetState(state, { type: "feed", feedId }),
       ),
+    openAddedFeed: (accountId, feedId) =>
+      set((state) => {
+        if (state.subscriptionsWorkspace !== null) return state;
+        const selection: UiStoreReaderSelection = { type: "feed", feedId };
+        return state.selectedAccountId === accountId
+          ? getReaderScopeResetState(state, selection, { viewMode: "all" })
+          : getAccountSelectionResetState({
+              selectedAccountId: accountId,
+              selection,
+              focusedPane: "list",
+              viewMode: "all",
+            });
+      }),
     selectFeedFromCurrentContext: (feedId) =>
       set((state) =>
         state.subscriptionsWorkspace !== null

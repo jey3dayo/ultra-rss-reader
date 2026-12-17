@@ -5,6 +5,7 @@ import { createWrapper } from "@tests/helpers/create-wrapper";
 import { stubNavigatorPlatform } from "@tests/helpers/navigator-platform";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
+import { flushTestResizeObservers } from "@tests/setup";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
@@ -17,10 +18,12 @@ import {
   resetSettingsModalPreloadSession,
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
+import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { APP_EVENTS } from "@/constants/events";
-import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
+import { TOAST_AUTO_DISMISS_TIMEOUT_MS, TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/design-system";
 import { setBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
+import i18n from "@/lib/i18n";
 import { TAURI_EVENT_LISTENER_FAILURE_EVENT } from "@/lib/runtime/tauri-event-listeners";
 import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -985,6 +988,190 @@ describe("AppShell", () => {
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage?.message).toBeTruthy();
     });
+  });
+
+  it("shows feed-added actions without replacing the sync recovery card", async () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const recovery = within(screen.getByTestId("app-toast"));
+    expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
+    fireEvent.click(recovery.getByRole("button", { name: "Retry sync" }));
+    expect(retrySync).toHaveBeenCalledOnce();
+
+    const followup = within(screen.getByTestId("feed-added-toast"));
+    act(() => store.openAddFeedDialog());
+    expect(followup.getByRole("button", { name: "Open" })).toBeDisabled();
+    expect(followup.getByRole("button", { name: "Add another" })).toBeDisabled();
+    act(() => store.closeAddFeedDialog());
+    fireEvent.click(followup.getByRole("button", { name: "Open" }));
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+    await waitFor(() => expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument());
+    expect(recovery.getByText("Reconnect this account")).toBeInTheDocument();
+  });
+
+  it("keeps the previous OPML failure and the new feed actions when recovery returns", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("acc-1");
+    const recovery = { message: "Reconnect", variant: "sync-recovery", persistent: true } as const;
+    store.showToast(recovery);
+    store.showToast({ message: "Reveal failed", variant: "opml-export", persistent: true, severity: "error" });
+    store.clearToast();
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    store.showToast(recovery);
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId("opml-export-toast")).toHaveTextContent("Reveal failed");
+    fireEvent.click(within(screen.getByTestId("feed-added-toast")).getByRole("button", { name: "Open" }));
+    expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+    expect(screen.getByTestId("opml-export-toast")).toHaveTextContent("Reveal failed");
+    expect(screen.getByTestId("app-toast")).toHaveTextContent("Reconnect");
+  });
+
+  it("keeps recovery and feed-added actions in a shared keyboard-reachable browser rail", async () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    const followup = useUiStore.getState().operationToast;
+    const user = userEvent.setup();
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    try {
+      const recoveryCard = screen.getByTestId("app-toast");
+      const feedCard = screen.getByTestId("feed-added-toast");
+      expect(recoveryCard).toHaveAttribute("data-side", "top");
+      expect(feedCard).toHaveAttribute("data-side", "top");
+
+      const browserUrl = "https://example.com/article";
+      act(() => {
+        setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 192 });
+        useUiStore.setState({ browserUrl });
+      });
+      const pair = screen.getByTestId("browser-rail-toasts");
+      expect(pair).toHaveClass("fixed", "top-1");
+      expect(pair).toHaveStyle({ right: "116px" });
+      expect(pair).toContainElement(recoveryCard);
+      expect(pair).toContainElement(feedCard);
+      expect(recoveryCard).toHaveAttribute("data-side", "bottom");
+      expect(feedCard).toHaveAttribute("data-side", "bottom");
+      expect(recoveryCard).not.toHaveClass("fixed");
+      expect(feedCard).not.toHaveClass("fixed");
+
+      vi.spyOn(pair, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, document.documentElement.clientHeight - 54, 510, 38),
+      );
+      const inset = () => document.documentElement.style.getPropertyValue("--browser-toast-inset");
+      const resize = (maxWidthPx: number) => act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx }));
+      resize(36);
+      expect(pair).toHaveAttribute("data-docked");
+      expect(inset()).toBe("54px");
+
+      const retry = within(recoveryCard).getByRole("button", { name: "Retry sync" });
+      retry.focus();
+      await user.tab();
+      expect(within(recoveryCard).getByRole("button", { name: "Close" })).toHaveFocus();
+      await user.tab();
+      expect(within(feedCard).getByRole("button", { name: "Add another" })).toHaveFocus();
+      await user.tab();
+      expect(within(feedCard).getByRole("button", { name: "Open" })).toHaveFocus();
+
+      resize(968);
+      expect(pair).not.toHaveAttribute("data-docked");
+      expect(inset()).toBe("");
+      resize(192);
+      expect(pair).toHaveAttribute("data-docked");
+      expect(within(feedCard).getByRole("button", { name: "Open" })).toHaveFocus();
+
+      act(() => useUiStore.setState({ browserUrl: null }));
+      expect(inset()).toBe("");
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      expect(recoveryCard).toHaveAttribute("data-side", "top");
+      expect(feedCard).toHaveAttribute("data-side", "top");
+      expect(useUiStore.getState().operationToast).toBe(followup);
+      act(() => useUiStore.setState({ browserUrl }));
+
+      await user.click(within(feedCard).getByRole("button", { name: "Open" }));
+      expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: "feed-new" });
+      await waitFor(() => expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument());
+      expect(within(recoveryCard).getByRole("button", { name: "Retry sync" })).toBeEnabled();
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+    }
+  });
+
+  it("keeps browser-rail recovery actionable after the secondary notice's normal timeout", () => {
+    vi.useFakeTimers();
+    try {
+      const store = useUiStore.getState();
+      const retrySync = vi.fn();
+      useUiStore.setState({ browserUrl: "https://example.com/article" });
+      store.showToast({
+        message: "Reconnect this account",
+        persistent: true,
+        variant: "sync-recovery",
+        actions: [{ label: "Retry sync", onClick: retrySync }],
+      });
+      store.showToast({ message: "Feed added", variant: "feed-added" });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const group = screen.getByTestId("browser-rail-toasts");
+      expect(group).toHaveAttribute("data-docked");
+      const bounds = vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 510, 38));
+      act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+      expect(group).toHaveAttribute("data-docked");
+      act(() => vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS));
+      expect(screen.getByTestId("feed-added-toast")).toHaveAttribute("data-ending-style");
+      act(() => vi.advanceTimersByTime(TOAST_EXIT_DURATION_MS));
+      bounds.mockReturnValue(new DOMRect(0, 0, 240, 38));
+      act(() => flushTestResizeObservers());
+      expect(group).not.toHaveAttribute("data-docked");
+      expect(document.documentElement.style.getPropertyValue("--browser-toast-inset")).toBe("");
+      expect(screen.queryByTestId("feed-added-toast")).not.toBeInTheDocument();
+      const recovery = screen.getByTestId("app-toast");
+      expect(group).toContainElement(recovery);
+      fireEvent.click(within(recovery).getByRole("button", { name: "Retry sync" }));
+      expect(retrySync).toHaveBeenCalledOnce();
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+      vi.useRealTimers();
+    }
   });
 
   it("moves the bottom-right debug HUD away while an undo toast is visible", async () => {
