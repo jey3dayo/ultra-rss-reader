@@ -1,11 +1,17 @@
 import {
   addFeedTagLinksArgs,
+  BooleanResponseSchema,
   createFeedTagArgs,
   deleteFeedTagArgs,
+  exportFeedTagsArgs,
   FeedTagDtoListSchema,
   FeedTagDtoSchema,
+  FeedTagExportSummarySchema,
+  FeedTagImportPreviewSchema,
+  importFeedTagsArgs,
   listFeedTagsArgs,
   NullResponseSchema,
+  previewFeedTagImportArgs,
   removeFeedTagLinksArgs,
   renameFeedTagArgs,
 } from "@/api/schemas";
@@ -35,4 +41,25 @@ export const removeFeedTagLinks = (accountId: string, tagIds: readonly string[],
     "remove_feed_tag_links",
     { response: NullResponseSchema, args: removeFeedTagLinksArgs },
     { accountId, tagIds: [...tagIds], feedIds: [...feedIds] },
+  );
+
+export const exportFeedTags = (accountId: string) =>
+  safeInvoke(
+    "export_feed_tags",
+    { response: FeedTagExportSummarySchema, args: exportFeedTagsArgs, redactErrorDetails: true },
+    { accountId },
+  );
+
+export const previewFeedTagImport = (accountId: string, tagJson: string) =>
+  safeInvoke(
+    "preview_feed_tag_import",
+    { response: FeedTagImportPreviewSchema, args: previewFeedTagImportArgs, redactErrorDetails: true },
+    { accountId, tagJson },
+  );
+
+export const importFeedTags = (accountId: string, tagJson: string, revision: string) =>
+  safeInvoke(
+    "import_feed_tags",
+    { response: BooleanResponseSchema, args: importFeedTagsArgs, redactErrorDetails: true },
+    { accountId, tagJson, revision },
   );

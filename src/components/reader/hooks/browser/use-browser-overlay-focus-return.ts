@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { cancelAnimationFrameHandle, scheduleAnimationFrame } from "@/lib/dom/animation-frame";
 import { queryElementByDataAttribute } from "@/lib/dom/data-attribute";
-import { topLayerOwnsFocus } from "@/lib/dom/top-layer";
+import { hasOpenDialogTopLayer, topLayerOwnsFocus } from "@/lib/dom/top-layer";
 import { isReaderFocusTargetDisabled } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -74,7 +74,7 @@ export function useBrowserOverlayFocusReturn({
             return;
           }
 
-          if (topLayerOwnsFocus()) {
+          if (hasOpenDialogTopLayer() || topLayerOwnsFocus()) {
             return;
           }
 

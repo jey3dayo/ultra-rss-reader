@@ -46,7 +46,6 @@ for (const reduced of [false, true]) {
       .toBe(true);
     const calls = await page.evaluate(() => Reflect.get(window, "feedMoveAnimateCalls") as RecordedAnimation[]);
 
-    // The moved row's button fades in.
     expect(
       calls.some(
         (call) => call.target.includes('data-feed-id="motion-feed-0-0"') && call.properties.includes("opacity"),

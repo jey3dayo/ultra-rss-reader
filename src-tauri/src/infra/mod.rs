@@ -1,5 +1,7 @@
 pub mod db;
 pub mod feed_discovery;
+pub(crate) mod feed_tag_inbox_files;
+pub(crate) mod feed_tag_sync_files;
 pub mod keyring_store;
 pub mod local_account_sync_files;
 #[cfg(test)]

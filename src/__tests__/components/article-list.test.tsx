@@ -668,7 +668,7 @@ describe("ArticleList", () => {
     expect(await screen.findByRole("button", { name: "Search all articles in this account" })).toBeInTheDocument();
     expect(input).toHaveValue("term");
     expect(input).toHaveFocus();
-    expect(input).toHaveAccessibleDescription(/Search scope: Local › Tech › Feed tags: Work tag \| Starred/i);
+    expect(input).toHaveAccessibleDescription(/Search scope: Local › Tech › Labels: Work tag \| Starred/i);
     expect(taggedSearch).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         scope: { kind: "folder", accountId: "acc-1", folderId: "folder-tech", tagIds: ["work"] },
@@ -1246,6 +1246,24 @@ describe("ArticleList", () => {
       expect(useUiStore.getState().contentMode).toBe("reader");
       expect(useUiStore.getState().browserUrl).toBeNull();
     });
+  });
+
+  it.each(["Edit source feed…", "Edit feed…"])("waits for Web Preview to close before %s", async (label) => {
+    const close = createDeferred<null>();
+    const requestClose = vi.fn(() => close.promise);
+    setupTauriMocks((cmd) => (cmd === "close_browser_webview" ? requestClose() : undefined));
+    useUiStore.getState().selectAccount("acc-1");
+    useUiStore.getState().selectFeed("feed-1");
+    useUiStore.getState().openBrowser("https://example.com/preview");
+    render(<ArticleList />, { wrapper: createWrapper() });
+    const row = await screen.findByRole("option", { name: /First Article/ });
+    fireEvent.contextMenu(label === "Edit feed…" ? screen.getByTestId("article-list-scroll-content") : row);
+    await userEvent.setup().click(await screen.findByRole("menuitem", { name: label }));
+    expect(screen.queryByRole("dialog", { name: "Edit feed" })).not.toBeInTheDocument();
+    expect(requestClose).toHaveBeenCalledTimes(1);
+    await act(async () => close.resolve(null));
+    expect(await screen.findByRole("dialog", { name: "Edit feed" })).toBeInTheDocument();
+    expect(useUiStore.getState().browserUrl).toBeNull();
   });
 
   it("edits the selected feed in place from the list menu and restores list focus on cancel", async () => {

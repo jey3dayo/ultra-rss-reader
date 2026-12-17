@@ -13,6 +13,7 @@ import {
 } from "@/api/tauri-commands";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery } from "@/hooks/create-query";
+import { feedTagEdited } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 export const useFeedTags = createQuery(queryKeys.feedTags.root, (accountId) => listFeedTags(accountId));
@@ -59,5 +60,6 @@ export const useChangeFeedTags = createMutation<FeedTagChange, FeedTagDto | null
       updates.push(refresh(client, queryKeys.feedTagged.root));
     }
     await Promise.all(updates);
+    feedTagEdited(client, accountId);
   },
 );

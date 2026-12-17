@@ -10,6 +10,8 @@ type RenameTagDialogViewProps = {
   modal?: boolean;
   portalContainer?: ComponentProps<typeof FormDialogShell>["portalContainer"];
   name: string;
+  title?: string;
+  allowEmptySubmit?: boolean;
   color?: string | null;
   loading: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,6 +28,8 @@ export function RenameTagDialogView({
   modal = true,
   portalContainer,
   name,
+  title,
+  allowEmptySubmit,
   color = null,
   loading,
   onOpenChange,
@@ -44,7 +48,8 @@ export function RenameTagDialogView({
       open={open}
       modal={modal}
       portalContainer={portalContainer}
-      title={t("edit_tag")}
+      title={title ?? t("edit_tag")}
+      allowEmptySubmit={allowEmptySubmit}
       nameLabel={t("name")}
       inputName="tag-name"
       name={name}

@@ -8,6 +8,7 @@ import { AddAccountForm } from "@/components/settings/add-account-form";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { DataSettings } from "@/components/settings/data-settings";
 import { DebugSettings } from "@/components/settings/debug-settings";
+import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";
 import { GeneralSettings } from "@/components/settings/general-settings";
 import { useAccountDetailController } from "@/components/settings/hooks/account-detail/use-account-detail-controller";
 import { useAccountDetailSyncStatusRows } from "@/components/settings/hooks/account-detail/use-account-detail-sync-status-rows";
@@ -181,6 +182,8 @@ function SettingsContent({
       return <MuteSettings />;
     case "tags":
       return <TagsSettings />;
+    case "labels":
+      return <FeedLabelsSettings />;
     case "shortcuts":
       return <ShortcutsSettings />;
     case "actions":

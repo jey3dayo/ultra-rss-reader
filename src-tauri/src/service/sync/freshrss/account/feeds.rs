@@ -39,7 +39,7 @@ use super::db::{
 use super::entries::{sync_greader_account_entries, sync_greader_feed_entries};
 use super::remote_state::apply_remote_state_with_protection;
 use super::GReaderAccountEntriesSyncOutcome;
-use crate::service::sync::local_feed::sync_local_feed;
+use crate::service::sync::local_feed::{sync_local_feed, sync_local_feed_classified};
 
 mod pending_mutations;
 #[cfg(test)]
@@ -165,23 +165,10 @@ async fn sync_non_provider_local_feeds(
         if is_provider_managed_greader_feed(feed.remote_id.as_deref()) {
             continue;
         }
-        if let Err(error) = sync_local_feed(db, local_provider, &account.id, feed).await {
-            if error.diagnostic_kind() == "persistence" {
-                return Err(error);
-            }
-            warnings.push(ProviderSyncWarning {
-                kind: AccountSyncWarningKind::Generic,
-                message: format!(
-                    "Local feed '{}' failed during provider sync: {error}",
-                    feed.title
-                ),
-                retry_at: None,
-                retry_in_seconds: None,
-                detail: AccountSyncWarningDetail::LocalFeedSyncFailed {
-                    feed_title: feed.title.clone(),
-                    message: error.to_string(),
-                },
-            });
+        if let Err(failure) =
+            sync_local_feed_classified(db, local_provider, &account.id, feed).await
+        {
+            warnings.push(failure.into_warning(&feed.title, &account.kind)?);
         }
     }
     Ok(())

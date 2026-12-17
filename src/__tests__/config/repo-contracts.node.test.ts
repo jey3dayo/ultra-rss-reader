@@ -338,6 +338,7 @@ const valibotValidationBoundaryPaths = new Set([
   "src/__tests__/api/schemas/database-info.test.ts",
   "src/__tests__/api/schemas/feed-integrity.test.ts",
   "src/__tests__/api/schemas/feed-tag.test.ts",
+  "src/__tests__/api/schemas/feed-tag-sync.test.ts",
   "src/__tests__/api/schemas/platform-info.test.ts",
   "src/__tests__/api/schemas/sync-result.test.ts",
   "src/__tests__/api/schemas/update-info.test.ts",

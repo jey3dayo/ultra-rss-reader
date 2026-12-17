@@ -14,6 +14,8 @@ vi.mock("react-i18next", async (importOriginal) => {
         const common = {
           cancel: "Cancel",
           delete: "Delete",
+          "terms.label": "label",
+          "terms.tag": "tag",
         };
         const reader = {
           delete_tag: "Delete Tag",

@@ -1,5 +1,7 @@
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Updater, UpdaterExt};
+#[cfg(any(target_os = "macos", test))]
+use tokio::sync::Mutex;
 use tracing::warn;
 
 use super::dto::{AppError, ReleaseHistoryDto, ReleaseNotesDto};
@@ -22,6 +24,8 @@ pub(crate) use state::is_update_download_in_flight;
 pub(crate) use state::next_download_session_id;
 pub use state::PendingUpdate;
 
+#[cfg(any(target_os = "macos", test))]
+use state::PendingUpdateSlot;
 #[cfg(any(target_os = "macos", test))]
 pub(crate) use state::{resolve_post_download_install, PostDownloadInstall};
 
@@ -46,8 +50,8 @@ pub async fn restart_app(app: AppHandle) -> Result<(), AppError> {
     let _guard = SyncInstallGuard::acquire(state.syncing.as_ref())?;
 
     // Install any update downloaded-but-not-yet-installed before restarting.
-    // This deferred path covers non-macOS platforms and the macOS fallback
-    // where the sync/maintenance guard was busy when the download finished.
+    // This deferred path covers non-macOS platforms and macOS updates that
+    // could not be installed when the download finished.
     // After a macOS immediate install there is nothing pending here.
     let pending = app.state::<PendingUpdate>();
     let (take_generation, pending_update) = {
@@ -65,7 +69,7 @@ pub async fn restart_app(app: AppHandle) -> Result<(), AppError> {
                     .lock()
                     .await
                     .restore_if_unchanged(take_generation, pending_update);
-                return Err(error);
+                return Err(error.into_app_error());
             }
         }
     }
@@ -274,17 +278,57 @@ async fn finish_update_download(
     #[cfg(target_os = "macos")]
     {
         let state = app.state::<AppState>();
-        if let PostDownloadInstall::Immediate(_sync_guard) =
+        if let PostDownloadInstall::Immediate(sync_guard) =
             resolve_post_download_install(SyncInstallGuard::acquire(state.syncing.as_ref()))
         {
             drop(slot);
-            return install_verified_update(&state, &handle, &bytes);
+            let result = install_verified_update(&state, &handle, &bytes);
+            drop(sync_guard);
+            handle.downloaded_bytes = Some(bytes);
+            return finish_immediate_install(&pending.0, generation, handle, result).await;
         };
     }
 
     handle.downloaded_bytes = Some(bytes);
     slot.replace(Some(handle));
     Ok(())
+}
+
+#[cfg(any(target_os = "macos", test))]
+async fn finish_immediate_install<T>(
+    slot: &Mutex<PendingUpdateSlot<T>>,
+    generation: u64,
+    handle: T,
+    result: Result<(), InstallFailure>,
+) -> Result<(), AppError> {
+    match result {
+        Ok(()) => Ok(()),
+        Err(InstallFailure::Rejected(error)) => Err(error),
+        Err(InstallFailure::Retry(error)) => {
+            warn!(
+                ?error,
+                "Deferring verified update installation until restart"
+            );
+            if slot.lock().await.restore_if_unchanged(generation, handle) {
+                Ok(())
+            } else {
+                Err(db_policy::unavailable())
+            }
+        }
+    }
+}
+
+enum InstallFailure {
+    Rejected(AppError),
+    Retry(AppError),
+}
+
+impl InstallFailure {
+    fn into_app_error(self) -> AppError {
+        match self {
+            Self::Rejected(error) | Self::Retry(error) => error,
+        }
+    }
 }
 
 fn validate_pending_handle(handle: &PendingUpdateHandle) -> Result<(), AppError> {
@@ -301,17 +345,18 @@ fn install_verified_update(
     state: &AppState,
     handle: &PendingUpdateHandle,
     bytes: &db_policy::VerifiedPackage,
-) -> Result<(), AppError> {
-    validate_pending_handle(handle)?;
+) -> Result<(), InstallFailure> {
+    validate_pending_handle(handle).map_err(InstallFailure::Rejected)?;
+    let current_schema = db_policy::current_schema(state).map_err(InstallFailure::Retry)?;
     handle
         .db_policy
-        .authorize_install(db_policy::current_schema(state)?, handle.consent_schema)?;
-    handle
-        .update
-        .install(bytes)
-        .map_err(|error| AppError::UserVisible {
+        .authorize_install(current_schema, handle.consent_schema)
+        .map_err(InstallFailure::Rejected)?;
+    handle.update.install(bytes).map_err(|error| {
+        InstallFailure::Retry(AppError::UserVisible {
             message: format!("Failed to install update: {error}"),
         })
+    })
 }
 
 #[cfg(test)]

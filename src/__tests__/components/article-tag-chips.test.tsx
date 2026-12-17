@@ -14,7 +14,7 @@ describe("ArticleTagChips", () => {
     const { container } = render(<ArticleTagChips articleId="article-untagged" />, { wrapper: createWrapper() });
     await waitFor(() => expect(recorder.calls.some((call) => call.cmd === "get_article_tags")).toBe(true));
 
-    expect(screen.queryByRole("region", { name: "Legacy article tags" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Tags" })).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -31,7 +31,7 @@ describe("ArticleTagChips", () => {
     });
     render(<ArticleTagChips articleId="article-with-legacy-tags" />, { wrapper: createWrapper() });
 
-    const section = await screen.findByRole("region", { name: "Legacy article tags" });
+    const section = await screen.findByRole("region", { name: "Tags" });
     await waitFor(() => {
       expect(
         within(section)

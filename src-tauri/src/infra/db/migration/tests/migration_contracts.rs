@@ -22,6 +22,77 @@ fn already_current_is_noop() {
 }
 
 #[test]
+fn v39_preserves_v38_tag_sync_and_does_not_enable_the_inbox() {
+    use crate::infra::db::sqlite_feed_tag::{daily, inbox, SqliteFeedTagRepository};
+
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    for sql in [
+        MIGRATION_V33,
+        MIGRATION_V34,
+        MIGRATION_V35,
+        MIGRATION_V36,
+        MIGRATION_V37,
+        MIGRATION_V38,
+    ] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO accounts(id, kind, name, server_url, username)
+         VALUES ('a', 'FreshRss', 'Test', 'https://example.test', 'fixture');",
+    )
+    .unwrap();
+    let tag = SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .create("Comic")
+        .unwrap();
+    let tx = conn.transaction().unwrap();
+    daily::join(&tx, "a", "/mock").unwrap();
+    tx.commit().unwrap();
+    let before = daily::channel(&conn, "a").unwrap().unwrap();
+    let queue = daily::outbox(&conn, &before).unwrap();
+    assert!(!queue.is_empty());
+    let migrated = run_migrations(&mut conn).unwrap();
+    assert_eq!(migrated.from_version, 38);
+    assert_eq!(daily::channel(&conn, "a").unwrap(), Some(before.clone()));
+    assert_eq!(daily::outbox(&conn, &before).unwrap(), queue);
+    assert_eq!(
+        SqliteFeedTagRepository::new(&conn, "a")
+            .unwrap()
+            .list()
+            .unwrap(),
+        [tag]
+    );
+    assert_eq!(inbox::receiver(&conn, "a").unwrap(), None);
+}
+
+#[test]
+fn disconnect_keeps_used_request_ids_but_clears_private_receipt_fields() {
+    use crate::infra::db::sqlite_feed_tag::daily;
+
+    let mut conn = open_in_memory();
+    run_migrations(&mut conn).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts(id,kind,name) VALUES ('a','FreshRss','Test');
+         INSERT INTO feed_tag_sync(account_id,group_digest,device_id,folder) VALUES ('a','digest','device','/mock');
+         INSERT INTO feed_tag_inbox(account_id,receiver_id) VALUES ('a','receiver');
+         INSERT INTO feed_tag_inbox_requests(account_id,receiver_id,request_id,request_digest,receipt)
+         VALUES ('a','receiver','request','hash','{}');",
+    ).unwrap();
+    let tx = conn.transaction().unwrap();
+    daily::disconnect(&tx, "a").unwrap();
+    tx.commit().unwrap();
+    assert!(conn
+        .prepare(
+            "SELECT 1 FROM feed_tag_inbox_requests WHERE account_id='a' AND request_id='request'
+          AND receiver_id IS NULL AND request_digest IS NULL AND receipt IS NULL",
+        )
+        .unwrap()
+        .exists([])
+        .unwrap());
+}
+
+#[test]
 fn v37_preserves_existing_feeds_and_keeps_article_tags_separate() {
     let mut conn = open_in_memory();
     migrate_to_v32(&conn);

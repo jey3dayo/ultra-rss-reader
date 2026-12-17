@@ -374,7 +374,6 @@ fn recalculate_unread_count() {
     let feed = make_feed(&account_id, "Feed", "http://f.com/rss");
     repo.save(&feed).unwrap();
 
-    // Insert articles: 2 unread, 1 read
     let now = chrono::Utc::now().to_rfc3339();
     for (i, is_read) in [(1, 0), (2, 0), (3, 1)] {
         db.writer()
@@ -429,7 +428,6 @@ fn recalculate_unread_counts_matches_single_feed_results() {
     repo.save(&feed_c).unwrap();
 
     let now = chrono::Utc::now().to_rfc3339();
-    // Feed A: 2 unread, 1 read. Feed B: 1 unread. Feed C: 0 articles.
     for (i, feed_id, is_read) in [
         (1, &feed_a.id, 0),
         (2, &feed_a.id, 0),
@@ -1195,10 +1193,8 @@ fn rename_updates_title() {
     let feed = make_feed(&account_id, "Old Title", "http://f.com/rss");
     repo.save(&feed).unwrap();
 
-    // Rename
     repo.rename(&feed.id, "New Title").unwrap();
 
-    // Verify
     let feeds = repo.find_by_account(&account_id).unwrap();
     assert_eq!(feeds.len(), 1);
     assert_eq!(feeds[0].title, "New Title");

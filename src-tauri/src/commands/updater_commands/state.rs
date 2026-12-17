@@ -21,8 +21,8 @@ pub(crate) struct PendingUpdateHandle {
     pub(super) consent_schema: Option<i32>,
     /// Bytes downloaded but not yet installed. Populated when install is
     /// deferred until the user requests a restart: always on non-macOS
-    /// platforms, and on macOS when the sync/maintenance guard was busy at
-    /// download completion. `None` after a macOS immediate install.
+    /// platforms, and on macOS when immediate installation is blocked or
+    /// unsuccessful. `None` after a macOS immediate install.
     pub(super) downloaded_bytes: Option<VerifiedPackage>,
 }
 
