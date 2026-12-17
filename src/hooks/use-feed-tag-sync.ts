@@ -13,8 +13,6 @@ import {
 } from "@/api/tauri-commands/feed-tag-sync";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
 
-const localMcpAccessQueryRoot = createSchemaVersionedQueryKey("localMcpAccess");
-
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
 const configurationFailureKey = (accountId: string) => [...root, "configurationFailure", accountId] as const;
@@ -182,7 +180,7 @@ export function useFeedTagSync(accountId: string) {
       }
       await Promise.all([
         client.invalidateQueries({ queryKey: statusKey(accountId) }),
-        client.invalidateQueries({ queryKey: localMcpAccessQueryRoot }),
+        client.invalidateQueries({ queryKey: queryKeys.localMcpAccess.root }),
       ]);
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
@@ -213,7 +211,7 @@ export function useFeedTagSync(accountId: string) {
 
 export function useLocalMcpAccess(accountId: string) {
   const client = useQueryClient();
-  const queryKey = [...localMcpAccessQueryRoot, accountId] as const;
+  const queryKey = queryKeys.localMcpAccess.byAccount(accountId);
   const configuration = useQuery({
     queryKey,
     refetchOnMount: "always",
@@ -223,13 +221,13 @@ export function useLocalMcpAccess(accountId: string) {
     mutationFn: async (enabled: boolean) => Result.unwrap(await setLocalMcpAccess(accountId, enabled)),
     onSuccess: async (status) => {
       client.setQueryData(queryKey, status);
-      await client.invalidateQueries({ queryKey: localMcpAccessQueryRoot });
+      await client.invalidateQueries({ queryKey: queryKeys.localMcpAccess.root });
     },
   });
   return {
-    status: configuration.data,
+    status: configuration.isRefetchError && configuration.data !== "unsupported" ? "blocked" : configuration.data,
     change: mutation.mutate,
-    pending: mutation.isPending,
-    failed: mutation.isError,
+    pending: configuration.isFetching || mutation.isPending,
+    failed: configuration.isRefetchError || mutation.isError,
   };
 }
