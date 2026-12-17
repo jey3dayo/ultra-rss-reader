@@ -10,6 +10,13 @@ use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed_tag::daily::Change;
 use crate::domain::feed_tag::{validate_name, FeedTag, FeedTagChange};
 
+const ADD_LINK: &str = "INSERT INTO feed_tag_links (account_id, tag_id, feed_id)
+                        SELECT ?1, ?2, ?3 WHERE EXISTS (
+                            SELECT 1 FROM feeds WHERE account_id = ?1 AND id = ?3
+                        ) AND EXISTS (
+                            SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2
+                        ) ON CONFLICT (account_id, feed_id, tag_id) DO NOTHING";
+
 pub struct SqliteFeedTagRepository<'a> {
     conn: &'a Connection,
     account_id: &'a str,
@@ -143,10 +150,7 @@ impl<'a> SqliteFeedTagRepository<'a> {
             "SELECT 1 FROM feeds WHERE account_id = ?1 AND id = ?2",
         )?;
         let sql = match change {
-            FeedTagChange::Add => {
-                "INSERT INTO feed_tag_links (account_id, tag_id, feed_id) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (account_id, feed_id, tag_id) DO NOTHING"
-            }
+            FeedTagChange::Add => ADD_LINK,
             FeedTagChange::Remove => {
                 "DELETE FROM feed_tag_links WHERE account_id = ?1 AND tag_id = ?2 AND feed_id = ?3"
             }

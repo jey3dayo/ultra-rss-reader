@@ -5,6 +5,9 @@ import {
   type FeedTagSyncSetting,
   FeedTagSyncStatusSchema,
   getFeedTagSyncArgs,
+  getLocalMcpAccessArgs,
+  LocalMcpAccessSchema,
+  setLocalMcpAccessArgs,
 } from "@/api/schemas";
 import { safeInvoke } from "./runtime";
 
@@ -24,3 +27,17 @@ export const configureFeedTagSync = (accountId: string, setting: FeedTagSyncSett
 
 export const runFeedTagSync = () =>
   safeInvoke("run_feed_tag_sync", { response: FeedTagSyncOutcomesSchema, redactErrorDetails: true });
+
+export const getLocalMcpAccess = (accountId: string) =>
+  safeInvoke(
+    "get_local_mcp_access",
+    { args: getLocalMcpAccessArgs, response: LocalMcpAccessSchema, redactErrorDetails: true },
+    { accountId },
+  );
+
+export const setLocalMcpAccess = (accountId: string, enabled: boolean) =>
+  safeInvoke(
+    "set_local_mcp_access",
+    { args: setLocalMcpAccessArgs, response: LocalMcpAccessSchema, redactErrorDetails: true },
+    { accountId, enabled },
+  );

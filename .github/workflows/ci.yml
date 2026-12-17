@@ -319,6 +319,13 @@ jobs:
         shell: bash
         run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/test.log mise run test:rust
 
+      - name: Validate local MCP preview separately from the release feature set
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          cargo test --locked --features local-mcp-preview --lib local_mcp::
+          cargo check --locked --features local-mcp-preview --bin urr-mcp
+
       - name: Validate release build contamination contract
         timeout-minutes: 3
         run: node ./scripts/check-release-build-contamination.ts

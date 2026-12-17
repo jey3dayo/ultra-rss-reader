@@ -20,6 +20,11 @@ name = "urr"
 path = "src/bin/urr.rs"
 test = false
 
+[[bin]]
+name = "urr-mcp"
+path = "src/bin/urr_mcp.rs"
+required-features = ["local-mcp-preview"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -54,11 +59,11 @@ reqwest = { version = "0.13", default-features = false, features = [
 feed-rs = "3"
 ammonia = "4.2.3"
 chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.11"
 md-5 = "0.11"
 hex = "0.4"
-zeroize = "1"
+zeroize = { version = "1", features = ["derive", "serde"] }
 log = "0.4"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -79,6 +84,13 @@ icu_properties = "2"
 tauri-plugin-dialog = "2"
 clap = { version = "4", features = ["derive"] }
 dirs = "7"
+rmcp = { version = "3.15", default-features = false, features = [
+  "macros",
+  "server",
+  "transport-io",
+], optional = true }
+hmac = { version = "0.13", optional = true }
+libc = { version = "0.2", optional = true }
 
 [features]
 # Debug-only MCP bridge plugin (see `run()` in src/lib.rs). Not part of the
@@ -86,6 +98,7 @@ dirs = "7"
 # `tauri-plugin-mcp-bridge`. Local dev entry points enable it explicitly via
 # `tauri dev -f mcp-bridge` (see mise.toml `app:dev*` tasks).
 mcp-bridge = ["dep:tauri-plugin-mcp-bridge"]
+local-mcp-preview = ["dep:hmac", "dep:libc", "dep:rmcp", "dep:windows-sys"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"
@@ -97,6 +110,11 @@ security-framework = "3"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39.1"
+windows-sys = { version = "0.61", features = [
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Threading",
+], optional = true }
 windows = { version = "0.62.2", features = [
   "Win32_Globalization",
   "Win32_Storage_FileSystem",

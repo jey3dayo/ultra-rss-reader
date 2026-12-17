@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use super::{map_name_error, validate_id, SqliteFeedTagRepository};
+use super::{map_name_error, validate_id, SqliteFeedTagRepository, ADD_LINK};
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed_tag::transfer::plan::Snapshot;
 use crate::domain::feed_tag::transfer::{
@@ -105,14 +105,7 @@ pub(crate) fn apply_additions(
             return Err(stale_selection());
         }
     }
-    let mut attach = tx.prepare(
-        "INSERT INTO feed_tag_links (account_id, tag_id, feed_id)
-         SELECT ?1, ?2, ?3 WHERE EXISTS (
-             SELECT 1 FROM feeds WHERE account_id = ?1 AND id = ?3
-         ) AND EXISTS (
-             SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2
-         ) ON CONFLICT (account_id, feed_id, tag_id) DO NOTHING",
-    )?;
+    let mut attach = tx.prepare(ADD_LINK)?;
     let mut linked = tx.prepare(
         "SELECT 1 FROM feed_tag_links WHERE account_id = ?1 AND tag_id = ?2 AND feed_id = ?3",
     )?;

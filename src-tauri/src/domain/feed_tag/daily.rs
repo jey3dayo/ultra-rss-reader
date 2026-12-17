@@ -1,10 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
 use super::transfer::is_digest;
-use super::validate_name;
+use super::{is_uuid, validate_name};
 use crate::domain::error::{DomainError, DomainResult};
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -37,10 +36,6 @@ pub(crate) enum Change {
         keep: String,
         other: String,
     },
-}
-
-pub(crate) fn is_uuid(value: &str) -> bool {
-    Uuid::parse_str(value).is_ok_and(|id| !id.is_nil() && id.to_string() == value)
 }
 
 impl Operation {

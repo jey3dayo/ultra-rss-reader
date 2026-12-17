@@ -1,3 +1,5 @@
+#[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+use tauri::Manager;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -34,7 +36,18 @@ pub async fn configure_feed_tag_sync(
         } else {
             None
         };
+        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        let revoke = matches!(
+            setting,
+            Setting::Pause | Setting::Disconnect | Setting::ChangeFolder | Setting::DisableInbox
+        );
         configure(&db, &account_id, setting, path)?;
+        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        if revoke {
+            if let Some(access) = app.try_state::<crate::local_mcp::Access>() {
+                access.revoke_account(&account_id);
+            }
+        }
         Ok(true)
     })
     .await

@@ -5,13 +5,22 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, expect, it, vi } from "vitest";
-import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
+import {
+  configureFeedTagSync,
+  getFeedTagSync,
+  getLocalMcpAccess,
+  runFeedTagSync,
+  setLocalMcpAccess,
+} from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
+import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
+  getLocalMcpAccess: vi.fn(async () => Result.succeed("unsupported")),
+  setLocalMcpAccess: vi.fn(),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
   runFeedTagSync: vi.fn(),
@@ -390,4 +399,30 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
     view.unmount();
     client.clear();
   }
+});
+
+it("enables read access only on explicit opt in for the selected account", async () => {
+  let status: "disabled" | "enabled" = "disabled";
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(status));
+  vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled) => {
+    status = enabled ? "enabled" : "disabled";
+    return Result.succeed(status);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <LocalMcpAccessSetting accountId="account-a" />
+    </QueryClientProvider>,
+  );
+  const toggle = await view.findByRole("switch");
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(setLocalMcpAccess).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true);
+  await waitFor(() => expect(toggle.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", false);
+  client.clear();
 });

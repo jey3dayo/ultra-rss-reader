@@ -3,6 +3,8 @@ pub mod cli;
 pub mod commands;
 pub mod domain;
 pub mod infra;
+#[cfg(feature = "local-mcp-preview")]
+pub mod local_mcp;
 pub mod menu;
 pub mod menu_i18n;
 pub mod platform;
@@ -281,6 +283,8 @@ pub fn run() {
             let scheduler = Arc::clone(&state.scheduler);
             let sync_db = Arc::clone(&state.db);
             app.manage(state);
+            #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+            app.manage(local_mcp::Access::default());
             app.manage(PendingUpdate::default());
 
             // Start background periodic sync
@@ -387,6 +391,8 @@ pub fn run() {
             commands::settings_profile_commands::preview_settings_profile_import,
             commands::feed_tag_sync::get_feed_tag_sync,
             commands::feed_tag_sync::configure_feed_tag_sync,
+            commands::local_mcp::get_local_mcp_access,
+            commands::local_mcp::set_local_mcp_access,
             commands::feed_tag_sync::run_feed_tag_sync,
             commands::feed_tag_transfer_commands::export_feed_tags,
             commands::feed_tag_transfer_commands::preview_feed_tag_import,

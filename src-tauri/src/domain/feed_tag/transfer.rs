@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::validate_name;
+use super::{is_uuid, validate_name};
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed::feed_url_identity;
 use crate::domain::provider::GREADER_FEED_ID_PREFIX;
@@ -68,8 +68,7 @@ pub(crate) fn is_digest(digest: &str) -> bool {
 }
 
 pub(crate) fn validate_definition(tag: &TagDefinition) -> DomainResult<()> {
-    let id = uuid::Uuid::parse_str(&tag.id).map_err(|_| invalid_file())?;
-    if id.is_nil() || id.to_string() != tag.id || validate_name(&tag.name)? != tag.name {
+    if !is_uuid(&tag.id) || validate_name(&tag.name)? != tag.name {
         return Err(invalid_file());
     }
     Ok(())

@@ -27,3 +27,7 @@ pub(crate) fn validate_name(name: &str) -> DomainResult<&str> {
     }
     Ok(name)
 }
+
+pub(crate) fn is_uuid(value: &str) -> bool {
+    uuid::Uuid::parse_str(value).is_ok_and(|id| !id.is_nil() && id.to_string() == value)
+}

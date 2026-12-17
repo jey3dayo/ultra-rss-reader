@@ -23,6 +23,9 @@ const setting = v.union([
 
 export const getFeedTagSyncArgs = s.strictObject({ accountId });
 export const configureFeedTagSyncArgs = s.strictObject({ accountId, setting });
+export const getLocalMcpAccessArgs = getFeedTagSyncArgs;
+export const setLocalMcpAccessArgs = s.strictObject({ accountId, enabled: v.boolean() });
+export const LocalMcpAccessSchema = v.picklist(["unsupported", "blocked", "disabled", "enabled", "other_account"]);
 export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
 
 export const FeedTagSyncStatusSchema = s.strictObject({
