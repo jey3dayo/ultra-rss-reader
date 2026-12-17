@@ -134,19 +134,32 @@ fn create_tag_rejects_duplicate_names_case_insensitively() {
 }
 
 #[test]
-fn create_tag_rejects_names_over_50_characters_after_trim() {
+fn article_tag_commands_share_name_validation() {
     let db = test_db();
-
-    create_tag_impl(&db, format!(" {} ", "a".repeat(50)), None)
+    let boundary_name = "あ".repeat(50);
+    let tag = create_tag_impl(&db, format!(" {boundary_name} "), None)
         .expect("50 character tag name should be accepted after trimming");
+    assert_eq!(tag.name, boundary_name);
 
-    let error = create_tag_impl(&db, "a".repeat(51), None)
-        .expect_err("51 character tag name should be rejected");
-
-    assert!(matches!(
-        error,
-        AppError::UserVisible { message } if message == "Tag name must be 50 characters or less"
-    ));
+    for (name, expected) in [
+        (" \u{3000}\t".to_owned(), "Tag name cannot be empty"),
+        (
+            format!(" {} ", "あ".repeat(51)),
+            "Tag name must be 50 characters or less",
+        ),
+    ] {
+        let results = [
+            create_tag_impl(&db, name.clone(), None),
+            rename_tag_impl(&db, "missing-tag".to_owned(), name.clone(), None),
+            create_tag_and_assign_article_impl(&db, "missing-article".to_owned(), name, None),
+        ];
+        for result in results {
+            assert!(matches!(
+                result,
+                Err(AppError::UserVisible { message }) if message == expected
+            ));
+        }
+    }
 }
 
 #[test]

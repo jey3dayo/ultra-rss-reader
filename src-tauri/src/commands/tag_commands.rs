@@ -21,6 +21,21 @@ pub fn list_tags(state: State<'_, AppState>) -> Result<Vec<TagDto>, AppError> {
     Ok(tags.into_iter().map(TagDto::from).collect())
 }
 
+fn normalize_article_tag_name(name: &str) -> Result<String, AppError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(AppError::UserVisible {
+            message: "Tag name cannot be empty".to_string(),
+        });
+    }
+    if name.chars().count() > 50 {
+        return Err(AppError::UserVisible {
+            message: "Tag name must be 50 characters or less".to_string(),
+        });
+    }
+    Ok(name.to_owned())
+}
+
 fn validate_color(color: &str) -> bool {
     if color.len() != 7 {
         return false;
@@ -121,17 +136,7 @@ fn create_tag_impl(
     name: String,
     color: Option<String>,
 ) -> Result<TagDto, AppError> {
-    let name = name.trim().to_string();
-    if name.is_empty() {
-        return Err(AppError::UserVisible {
-            message: "Tag name cannot be empty".to_string(),
-        });
-    }
-    if name.chars().count() > 50 {
-        return Err(AppError::UserVisible {
-            message: "Tag name must be 50 characters or less".to_string(),
-        });
-    }
+    let name = normalize_article_tag_name(&name)?;
     let color = normalize_color(color)?;
 
     let db = lock_db(db)?;
@@ -179,17 +184,7 @@ fn rename_tag_impl(
     name: String,
     color: Option<String>,
 ) -> Result<TagDto, AppError> {
-    let name = name.trim().to_string();
-    if name.is_empty() {
-        return Err(AppError::UserVisible {
-            message: "Tag name cannot be empty".to_string(),
-        });
-    }
-    if name.chars().count() > 50 {
-        return Err(AppError::UserVisible {
-            message: "Tag name must be 50 characters or less".to_string(),
-        });
-    }
+    let name = normalize_article_tag_name(&name)?;
     let color = normalize_color(color)?;
 
     let db = lock_db(db)?;
@@ -278,17 +273,7 @@ fn create_tag_and_assign_article_impl(
     name: String,
     color: Option<String>,
 ) -> Result<TagDto, AppError> {
-    let name = name.trim().to_string();
-    if name.is_empty() {
-        return Err(AppError::UserVisible {
-            message: "Tag name cannot be empty".to_string(),
-        });
-    }
-    if name.chars().count() > 50 {
-        return Err(AppError::UserVisible {
-            message: "Tag name must be 50 characters or less".to_string(),
-        });
-    }
+    let name = normalize_article_tag_name(&name)?;
     let color = normalize_color(color)?;
 
     let db = lock_db(db)?;
