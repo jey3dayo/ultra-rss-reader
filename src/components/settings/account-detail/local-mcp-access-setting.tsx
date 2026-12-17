@@ -9,6 +9,7 @@ export function LocalMcpAccessSetting({ accountId }: { accountId: string }) {
   const { t } = useTranslation("settings");
   const { status, change, pending, failed } = useLocalMcpAccess(accountId);
   if (!status || status === "unsupported") return null;
+  const readEnabled = status === "enabled" || status === "write_enabled";
   return (
     <SettingsSection
       heading={t("local_mcp.heading")}
@@ -20,10 +21,17 @@ export function LocalMcpAccessSetting({ accountId }: { accountId: string }) {
       {status === "other_account" && <p className="text-sm text-foreground-soft">{t("local_mcp.other_account")}</p>}
       <LabeledSwitchRow
         label={t("local_mcp.access")}
-        checked={status === "enabled"}
+        checked={readEnabled}
         disabled={pending || status === "blocked" || status === "other_account"}
-        onChange={(enabled) => change(enabled)}
+        onChange={(enabled) => change({ enabled })}
       />
+      <LabeledSwitchRow
+        label={t("local_mcp.write_access")}
+        checked={status === "write_enabled"}
+        disabled={pending || !readEnabled}
+        onChange={(writeAccess) => change({ enabled: true, writeAccess })}
+      />
+      {readEnabled && <p className="text-sm text-foreground-soft">{t("local_mcp.write_note")}</p>}
     </SettingsSection>
   );
 }

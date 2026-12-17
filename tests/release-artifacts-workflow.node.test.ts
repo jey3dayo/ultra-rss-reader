@@ -111,7 +111,7 @@ describe("published release asset names", () => {
     }
     expect(tauriBuild.get("uses")).toMatch(/^tauri-apps\/tauri-action@/);
     expect(tauriBuild.getIn(["with", "args"])).toBe(
-      `--config src-tauri/tauri.release.conf.json \${{ matrix.args }} --ci`,
+      `--config src-tauri/tauri.release.conf.json \${{ matrix.args }} \${{ matrix.direct_mcp && '--features local-mcp-preview,local-mcp-direct' || '' }} --ci`,
     );
     expect(tauriBuild.getIn(["with", "releaseAssetNamePattern"])).toBeUndefined();
     expect(tauriBuild.getIn(["with", "uploadPlainBinary"]) ?? false).toBe(false);
@@ -144,10 +144,13 @@ describe("published release asset names", () => {
           platform: "macos-latest",
           args: "--target aarch64-apple-darwin",
           updater_enabled: true,
+          direct_mcp: true,
         }),
-        expect.objectContaining({ platform: "windows-latest", args: "", updater_enabled: true }),
+        expect.objectContaining({ platform: "windows-latest", args: "", updater_enabled: true, direct_mcp: true }),
       ],
     });
+    expect(workflowSource).toMatch(/"platform":"ubuntu-24\.04"[^}]*"direct_mcp":false/u);
+    expect(readFileSync(".github/workflows/store-msix.yml", "utf8")).not.toMatch(/local-mcp-(preview|direct)/u);
   });
 
   it.each(publishedCoreAssets)(

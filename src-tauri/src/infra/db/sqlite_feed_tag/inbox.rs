@@ -13,8 +13,8 @@ use super::{
 };
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed_tag::{
-    inbox::{Decision, Mode, Receipt, Request, VERSION},
-    transfer::{TagAssignment, TagDefinition},
+    inbox::{Assignment, Decision, Mode, Receipt, Request, VERSION},
+    transfer::{Additions, TagAssignment, TagDefinition},
 };
 
 #[cfg(test)]
@@ -209,6 +209,49 @@ fn encode(receipt: &Receipt) -> DomainResult<String> {
     serde_json::to_string(receipt).map_err(|_| invalid())
 }
 
+pub(crate) struct StoredRequest {
+    pub receiver: Option<String>,
+    pub digest: Option<String>,
+    pub receipt: Option<String>,
+}
+
+pub(crate) fn find_request(
+    conn: &Connection,
+    account: &str,
+    request_id: &str,
+) -> DomainResult<Option<StoredRequest>> {
+    Ok(conn
+        .query_row(
+            "SELECT receiver_id, request_digest, receipt FROM feed_tag_inbox_requests
+             WHERE account_id=?1 AND request_id=?2",
+            params![account, request_id],
+            |row| {
+                Ok(StoredRequest {
+                    receiver: row.get(0)?,
+                    digest: row.get(1)?,
+                    receipt: row.get(2)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+pub(crate) fn record_request(
+    tx: &Transaction<'_>,
+    account: &str,
+    receiver_id: &str,
+    request_id: &str,
+    digest: &str,
+    receipt: &str,
+) -> DomainResult<()> {
+    tx.execute(
+        "INSERT INTO feed_tag_inbox_requests(account_id,receiver_id,request_id,request_digest,receipt)
+         VALUES(?1,?2,?3,?4,?5)",
+        params![account, receiver_id, request_id, digest, receipt],
+    )?;
+    Ok(())
+}
+
 pub(crate) fn process(
     tx: &Transaction<'_>,
     channel: &Channel,
@@ -217,31 +260,20 @@ pub(crate) fn process(
     bytes: &[u8],
 ) -> DomainResult<Option<Processed>> {
     channel.check(tx)?;
-    if channel.folder.is_none() || receiver(tx, &channel.account)?.as_deref() != Some(receiver_id) {
+    if request_id.starts_with("mcp:")
+        || channel.folder.is_none()
+        || receiver(tx, &channel.account)?.as_deref() != Some(receiver_id)
+    {
         return Err(invalid());
     }
     let digest = hex::encode(Sha256::digest(bytes));
-    let previous = tx
-        .query_row(
-            "SELECT receiver_id, request_digest, receipt FROM feed_tag_inbox_requests
-             WHERE account_id=?1 AND request_id=?2",
-            params![channel.account, request_id],
-            |row| {
-                Ok((
-                    row.get::<_, Option<String>>(0)?,
-                    row.get::<_, Option<String>>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            },
-        )
-        .optional()?;
-    if let Some((destination, recorded, receipt)) = previous {
-        let receipt = if destination.as_deref() != Some(receiver_id) {
+    if let Some(previous) = find_request(tx, &channel.account, request_id)? {
+        let receipt = if previous.receiver.as_deref() != Some(receiver_id) {
             encode(&Receipt::new(request_id, receiver_id, Decision::Invalid))?
-        } else if recorded.as_deref() != Some(digest.as_str()) {
+        } else if previous.digest.as_deref() != Some(digest.as_str()) {
             return Ok(None);
         } else {
-            receipt.ok_or_else(invalid)?
+            previous.receipt.ok_or_else(invalid)?
         };
         return Ok(Some(Processed {
             receipt,
@@ -258,32 +290,34 @@ pub(crate) fn process(
     let changed = receipt.status == Decision::Applied
         && (receipt.tags_added > 0 || receipt.assignments_added > 0);
     let receipt = encode(&receipt)?;
-    tx.execute(
-        "INSERT INTO feed_tag_inbox_requests(account_id,receiver_id,request_id,request_digest,receipt)
-         VALUES(?1,?2,?3,?4,?5)",
-        params![channel.account, receiver_id, request_id, digest, receipt],
+    record_request(
+        tx,
+        &channel.account,
+        receiver_id,
+        request_id,
+        &digest,
+        &receipt,
     )?;
     Ok(Some(Processed { receipt, changed }))
 }
 
 fn unavailable_tag_targets(
-    tx: &Transaction<'_>,
+    conn: &Connection,
     account: &str,
     shared: &BTreeMap<String, String>,
-    request: &Request,
+    tags: &[TagDefinition],
+    assignments: &[Assignment],
 ) -> DomainResult<bool> {
-    let retired = retired_ids(tx, account)?;
-    let local = SqliteFeedTagRepository::new(tx, account)?.list()?;
+    let retired = retired_ids(conn, account)?;
+    let local = SqliteFeedTagRepository::new(conn, account)?.list()?;
     let by_id: BTreeMap<_, _> = local
         .iter()
         .map(|tag| (tag.id.as_str(), tag.name.as_str()))
         .collect();
-    let targets = request.tags.iter().map(|tag| &tag.id).chain(
-        request
-            .assignments
-            .iter()
-            .map(|assignment| &assignment.tag_id),
-    );
+    let targets = tags
+        .iter()
+        .map(|tag| &tag.id)
+        .chain(assignments.iter().map(|assignment| &assignment.tag_id));
     for id in targets {
         if retired.contains(id)
             || shared.get(id).map(String::as_str) != by_id.get(id.as_str()).copied()
@@ -296,8 +330,7 @@ fn unavailable_tag_targets(
         .filter(|tag| shared.get(&tag.id) != Some(&tag.name))
         .map(|tag| tag.name.to_ascii_lowercase())
         .collect();
-    Ok(request
-        .tags
+    Ok(tags
         .iter()
         .any(|tag| local_labels.contains(&tag.name.to_ascii_lowercase())))
 }
@@ -308,11 +341,34 @@ fn apply_request(
     request: Request,
     receipt: &mut Receipt,
 ) -> DomainResult<()> {
-    let account = &channel.account;
-    let view = shared_projection(tx, account)?;
-    if unavailable_tag_targets(tx, account, &view.names, &request)? {
-        receipt.status = Decision::Unavailable;
+    let Some(plan) = plan_additions(tx, channel, &request.tags, &request.assignments, receipt)?
+    else {
         return Ok(());
+    };
+    let saved = if request.mode == Mode::Apply {
+        receipt.status = Decision::Applied;
+        apply_additions(tx, &channel.account, &plan.tags, &plan.links)?
+    } else {
+        receipt.status = Decision::Preview;
+        plan
+    };
+    receipt.tags_added = saved.tags.len();
+    receipt.assignments_added = saved.links.len();
+    Ok(())
+}
+
+pub(crate) fn plan_additions(
+    conn: &Connection,
+    channel: &Channel,
+    definitions: &[TagDefinition],
+    assignments: &[Assignment],
+    receipt: &mut Receipt,
+) -> DomainResult<Option<Additions>> {
+    let account = &channel.account;
+    let view = shared_projection(conn, account)?;
+    if unavailable_tag_targets(conn, account, &view.names, definitions, assignments)? {
+        receipt.status = Decision::Unavailable;
+        return Ok(None);
     }
     let mut tags = view.names;
     let names: BTreeSet<_> = tags
@@ -321,7 +377,7 @@ fn apply_request(
         .collect();
 
     let mut added_tags = Vec::new();
-    for tag in &request.tags {
+    for tag in definitions {
         if let Some(current) = tags.get(tag.id.as_str()) {
             if current != &tag.name {
                 receipt.conflicting_tag_ids.insert(tag.id.clone());
@@ -334,17 +390,17 @@ fn apply_request(
         }
     }
 
-    let feeds = feed_keys(tx, account)?;
+    let feeds = feed_keys(conn, account)?;
     let by_key = subscription_index(&feeds, &channel.group);
-    let mut linked = tx
+    let mut linked = conn
         .prepare("SELECT 1 FROM feed_tag_links WHERE account_id=?1 AND feed_id=?2 AND tag_id=?3")?;
     let mut added_links = Vec::new();
-    for item in request.assignments {
+    for item in assignments {
         let local = by_key.get(item.subscription_id.as_str()).copied().flatten();
         if local.is_none() {
             receipt
                 .unknown_subscription_ids
-                .insert(item.subscription_id);
+                .insert(item.subscription_id.clone());
         }
         let known_tag = tags.contains_key(item.tag_id.as_str());
         if !known_tag && !receipt.conflicting_tag_ids.contains(&item.tag_id) {
@@ -354,11 +410,11 @@ fn apply_request(
             let assigned = view.links.get(&(item.tag_id.clone(), remote.clone())) == Some(&true);
             if assigned != linked.exists(params![account, feed_id, item.tag_id])? {
                 receipt.status = Decision::Unavailable;
-                return Ok(());
+                return Ok(None);
             }
             if !assigned {
                 added_links.push(TagAssignment {
-                    tag_id: item.tag_id,
+                    tag_id: item.tag_id.clone(),
                     feed_id: feed_id.clone(),
                 });
             }
@@ -370,15 +426,10 @@ fn apply_request(
         || !receipt.unknown_tag_ids.is_empty()
     {
         receipt.status = Decision::Blocked;
-    } else if request.mode == Mode::Apply {
-        let saved = apply_additions(tx, account, &added_tags, &added_links)?;
-        receipt.tags_added = saved.tags.len();
-        receipt.assignments_added = saved.links.len();
-        receipt.status = Decision::Applied;
-    } else {
-        receipt.tags_added = added_tags.len();
-        receipt.assignments_added = added_links.len();
-        receipt.status = Decision::Preview;
+        return Ok(None);
     }
-    Ok(())
+    Ok(Some(Additions {
+        tags: added_tags,
+        links: added_links,
+    }))
 }

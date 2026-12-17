@@ -10,10 +10,11 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
+use super::write::{Assign, Control, Create, Mutation};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
 pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
-const MAX_REQUEST: usize = 1024;
+const MAX_REQUEST: usize = 4096;
 pub(super) const MAX_RESPONSE: usize = 1024 * 1024;
 const MAX_PAGE: u16 = 50;
 const MAGIC: &[u8] = b"urr-local-mcp-v2";
@@ -21,11 +22,13 @@ const PROOF_SIZE: usize = 32;
 const HANDSHAKE_CONTINUE: u8 = 0;
 const HANDSHAKE_DECLINE: u8 = 1;
 
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Operation {
     ListSubscriptions,
     ListLabels,
+    CreateLabel(Create),
+    AddLabelAssignments(Assign),
 }
 
 #[derive(Default, Deserialize, Serialize, schemars::JsonSchema)]
@@ -58,11 +61,30 @@ impl Request {
                 .is_some_and(|id| !match self.operation {
                     Operation::ListSubscriptions => is_digest(id),
                     Operation::ListLabels => is_uuid(id),
+                    Operation::CreateLabel(_) | Operation::AddLabelAssignments(_) => false,
                 })
         {
             return Err(Failure::InvalidInput);
         }
+        if self.page.limit.is_some() && self.operation.is_write() {
+            return Err(Failure::InvalidInput);
+        }
+        self.operation.validated_write()?;
         Ok(usize::from(limit))
+    }
+}
+
+impl Operation {
+    pub(super) fn is_write(&self) -> bool {
+        matches!(self, Self::CreateLabel(_) | Self::AddLabelAssignments(_))
+    }
+
+    pub(super) fn validated_write(&self) -> Result<Option<(&Control, Mutation)>, Failure> {
+        match self {
+            Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated()?))),
+            _ => Ok(None),
+        }
     }
 }
 
@@ -72,6 +94,10 @@ pub(crate) enum Failure {
     AppNotRunning,
     AccessDenied,
     InvalidInput,
+    WriteNotAllowed,
+    PreviewRequired,
+    PreviewChanged,
+    RequestIdConflict,
     Busy,
     Unavailable,
 }
@@ -82,6 +108,10 @@ impl Failure {
             Self::AppNotRunning => "app_not_running",
             Self::AccessDenied => "access_denied",
             Self::InvalidInput => "invalid_input",
+            Self::WriteNotAllowed => "write_not_allowed",
+            Self::PreviewRequired => "preview_required",
+            Self::PreviewChanged => "preview_changed",
+            Self::RequestIdConflict => "request_id_conflict",
             Self::Busy => "busy",
             Self::Unavailable => "unavailable",
         }

@@ -184,7 +184,10 @@ pub async fn update_account_credentials(
         })?;
         let server_url =
             normalize_updated_account_server_url(&current_account, server_url.as_deref())?;
-        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        #[cfg(any(
+            all(debug_assertions, feature = "local-mcp-preview"),
+            feature = "local-mcp-direct"
+        ))]
         let scope_changed =
             current_account.server_url != server_url || current_account.username != username;
         let mut planned_account = current_account;
@@ -214,11 +217,17 @@ pub async fn update_account_credentials(
         )?;
         let response = account_dto_from_repo(&repo, account);
         drop(db);
-        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        #[cfg(any(
+            all(debug_assertions, feature = "local-mcp-preview"),
+            feature = "local-mcp-direct"
+        ))]
         if scope_changed {
             super::local_mcp::revoke_account(&app, id.as_ref());
         }
-        #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+        #[cfg(not(any(
+            all(debug_assertions, feature = "local-mcp-preview"),
+            feature = "local-mcp-direct"
+        )))]
         let _ = app;
         response
     })
@@ -354,9 +363,15 @@ pub async fn delete_account(
     tauri::async_runtime::spawn_blocking(move || {
         let id = AccountId(account_id);
         delete_account_with_sync_boundary(&db, syncing.as_ref(), id.clone())?;
-        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        #[cfg(any(
+            all(debug_assertions, feature = "local-mcp-preview"),
+            feature = "local-mcp-direct"
+        ))]
         super::local_mcp::revoke_account(&app, id.as_ref());
-        #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+        #[cfg(not(any(
+            all(debug_assertions, feature = "local-mcp-preview"),
+            feature = "local-mcp-direct"
+        )))]
         let _ = app;
         Ok(())
     })

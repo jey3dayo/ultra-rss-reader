@@ -1,12 +1,17 @@
-#[cfg(any(debug_assertions, test))]
+#[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
 mod access;
 use crate::infra::keyring_store::local_mcp_pairing as credential;
+mod metadata;
 pub(crate) mod protocol;
 mod stdio;
 mod transport;
+mod write;
+#[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
+#[path = "local_mcp/write/session.rs"]
+mod write_session;
 
-#[cfg(debug_assertions)]
-pub(crate) use access::Access;
+#[cfg(any(debug_assertions, feature = "local-mcp-direct"))]
+pub(crate) use access::{Access, Permission};
 pub use stdio::stdio_main;
 
 #[cfg(test)]
