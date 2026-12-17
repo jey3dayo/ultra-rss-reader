@@ -63,7 +63,7 @@ describe("TagsSettings", () => {
     expect(input).toHaveValue("");
   });
 
-  it("does not mark settings dirty when the legacy tag page opens", () => {
+  it("does not mark settings dirty when the article tag page opens", () => {
     render(<TagsSettings />);
 
     expect(tagHooks.useRegisterSettingsDirtyState).toHaveBeenLastCalledWith({
@@ -79,7 +79,7 @@ describe("TagsSettings", () => {
 
     render(<TagsSettings />);
 
-    expect(screen.getByText("Tags unavailable.")).toHaveAttribute("data-tags-settings-state", "error");
+    expect(screen.getByRole("alert")).toHaveTextContent("Tags unavailable.");
     expect(screen.queryByText("No tags.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
   });

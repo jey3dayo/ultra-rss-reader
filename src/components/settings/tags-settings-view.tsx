@@ -1,8 +1,10 @@
 import { cn } from "cn";
 import { Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import {
   SETTINGS_DIVIDER_CLASS,
@@ -18,11 +20,12 @@ type TagsSettingsViewProps = {
   feedTagsHint: string;
   savedHeading: string;
   emptyState: string;
+  loadPending?: boolean;
   loadFailureState?: string | null;
+  retryLoad?: () => void;
   before?: ReactNode;
   createForm?: ReactNode;
   actionsDisabled?: boolean;
-  after?: ReactNode;
   tags: TagsSettingsListItem[];
   editAriaLabel: (name: string) => string;
   deleteAriaLabel: (name: string) => string;
@@ -35,17 +38,22 @@ export function TagsSettingsView({
   feedTagsHint,
   savedHeading,
   emptyState,
+  loadPending,
   loadFailureState,
+  retryLoad,
   before,
   createForm,
   actionsDisabled,
-  after,
   tags,
   editAriaLabel,
   deleteAriaLabel,
   onEdit,
   onDelete,
 }: TagsSettingsViewProps) {
+  const { t } = useTranslation("settings");
+  const { t: tc } = useTranslation("common");
+  const ready = !loadPending && !loadFailureState;
+
   return (
     <SettingsContentLayout
       title={title}
@@ -53,82 +61,100 @@ export function TagsSettingsView({
       titleLayout="stacked-left"
       outerTestId="tags-settings-root"
     >
-      {before}
-      <SettingsSection
-        heading={savedHeading}
-        surface="flat"
-        className={SETTINGS_SECTION_PADDING_CLASS}
-        headingClassName="mb-2"
-      >
+      <div className="space-y-5">
+        {before}
         {createForm}
-        {loadFailureState ? (
-          <p
-            className={cn("border-b py-2 text-sm text-foreground-soft", SETTINGS_DIVIDER_CLASS)}
-            data-tags-settings-state="error"
-          >
-            {loadFailureState}
-          </p>
-        ) : tags.length === 0 ? (
-          <p className={cn("border-b py-2 text-sm text-foreground-soft", SETTINGS_DIVIDER_CLASS)}>{emptyState}</p>
-        ) : (
-          <div>
-            {tags.map((tag) => (
-              <div
-                key={tag.id}
-                data-testid={`tags-settings-row-${tag.id}`}
-                className={cn(
-                  "motion-contextual-surface flex items-center justify-between gap-3 border-b",
-                  SETTINGS_LIST_ROW_CLASS,
-                  SETTINGS_DIVIDER_CLASS,
-                )}
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  {tag.color ? (
-                    <span
-                      aria-hidden="true"
-                      data-testid={`tags-settings-color-dot-${tag.id}`}
-                      className="inline-block size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: tag.color }}
-                    />
-                  ) : null}
-                  <span
-                    className="max-w-full truncate text-(length:--font-size-sm) leading-[1.35] text-[color:var(--form-row-label)]"
-                    dir="auto"
-                    title={tag.name}
-                  >
-                    {tag.name}
-                  </span>
-                </div>
-
-                {tag.countLabel && <span className="shrink-0 text-xs text-foreground-soft">{tag.countLabel}</span>}
-                <div className="flex shrink-0 items-center gap-1">
-                  <SettingsActionButton
-                    type="button"
-                    size="icon"
-                    tone="subtle"
-                    disabled={actionsDisabled}
-                    aria-label={editAriaLabel(tag.name)}
-                    onClick={() => onEdit(tag.id)}
-                  >
-                    <Pencil className="size-3.5" />
-                  </SettingsActionButton>
-                  <SettingsActionButton
-                    type="button"
-                    size="icon"
-                    tone="danger"
-                    disabled={actionsDisabled}
-                    aria-label={deleteAriaLabel(tag.name)}
-                    onClick={() => onDelete(tag.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </SettingsActionButton>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </SettingsSection>
-      {after}
+        <SettingsSection
+          heading={savedHeading}
+          headingAccessory={
+            ready ? (
+              <span className="text-xs tabular-nums text-foreground-muted">
+                {t("tag_manage.count", { count: tags.length })}
+              </span>
+            ) : undefined
+          }
+          surface="flat"
+          className={SETTINGS_SECTION_PADDING_CLASS}
+        >
+          {loadFailureState ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <SettingsErrorCard message={loadFailureState} />
+              {retryLoad && (
+                <SettingsActionButton onClick={retryLoad} disabled={loadPending}>
+                  {t("tag_manage.reload")}
+                </SettingsActionButton>
+              )}
+            </div>
+          ) : loadPending ? (
+            <p role="status" className="text-sm text-foreground-soft">
+              {tc("loading")}
+            </p>
+          ) : tags.length === 0 ? (
+            <p className="text-sm text-foreground-soft">{emptyState}</p>
+          ) : (
+            <ul className="@container/managed-tags m-0 list-none p-0">
+              {tags.map((tag) => (
+                <li
+                  key={tag.id}
+                  data-testid={`tags-settings-row-${tag.id}`}
+                  className={cn(
+                    "motion-contextual-surface flex items-center justify-between gap-2 border-b last:border-b-0",
+                    SETTINGS_LIST_ROW_CLASS,
+                    SETTINGS_DIVIDER_CLASS,
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    {tag.color ? (
+                      <span
+                        aria-hidden="true"
+                        data-testid={`tags-settings-color-dot-${tag.id}`}
+                        className="mt-1.5 inline-block size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: tag.color }}
+                      />
+                    ) : null}
+                    <div className="min-w-0 flex-1 @sm/managed-tags:flex @sm/managed-tags:items-center @sm/managed-tags:gap-3">
+                      <span
+                        className="block min-w-0 flex-1 text-(length:--font-size-sm) leading-[1.45] break-words text-[color:var(--form-row-label)]"
+                        dir="auto"
+                      >
+                        {tag.name}
+                      </span>
+                      {tag.countLabel && (
+                        <span className="block shrink-0 text-xs tabular-nums text-foreground-soft">
+                          {tag.countLabel}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <SettingsActionButton
+                      type="button"
+                      size="icon"
+                      tone="subtle"
+                      disabled={actionsDisabled}
+                      aria-label={editAriaLabel(tag.name)}
+                      data-managed-tag-focus={tag.id}
+                      onClick={() => onEdit(tag.id)}
+                    >
+                      <Pencil className="size-3.5" />
+                    </SettingsActionButton>
+                    <SettingsActionButton
+                      type="button"
+                      size="icon"
+                      tone="danger"
+                      disabled={actionsDisabled}
+                      aria-label={deleteAriaLabel(tag.name)}
+                      onClick={() => onDelete(tag.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </SettingsActionButton>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsSection>
+      </div>
     </SettingsContentLayout>
   );
 }

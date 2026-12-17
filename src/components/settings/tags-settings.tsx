@@ -19,7 +19,7 @@ function getEditableTagColor(color: string | null | undefined): string | null {
   return normalizeTagColorForView(color) ?? DEFAULT_TAG_EDIT_COLOR;
 }
 
-type ManagedTag = TagDto & { countLabel?: string };
+type ManagedTag = TagDto & { countLabel?: string; subscriptionCount?: number };
 
 type TagsSettingsState = {
   editingTag: TagDto | null;
@@ -102,7 +102,11 @@ type NamedTagSettingsProps = {
   kind: "label" | "tag";
   tags: ManagedTag[];
   writable: boolean;
+  loadPending?: boolean;
   loadFailureState?: string | null;
+  retryLoad?: () => void;
+  draft?: { name: string; setName: (name: string) => void };
+  labelAccount?: { name: string; canSync: boolean };
   creating: boolean;
   renaming: boolean;
   deleting: boolean;
@@ -110,14 +114,17 @@ type NamedTagSettingsProps = {
   rename: (tagId: string, name: string, color: string | null) => Promise<unknown>;
   remove: (tagId: string) => Promise<unknown>;
   before?: (disabled: boolean) => ReactNode;
-  after?: ReactNode;
 };
 
 export function NamedTagSettings({
   kind,
   tags,
   writable,
+  loadPending,
   loadFailureState,
+  retryLoad,
+  draft,
+  labelAccount,
   creating,
   renaming,
   deleting,
@@ -125,7 +132,6 @@ export function NamedTagSettings({
   rename,
   remove,
   before,
-  after,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -139,6 +145,7 @@ export function NamedTagSettings({
   const nestedDialogPortalRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   const tagsRef = useRef(tags);
+  const returnAfterDelete = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     stateRef.current = state;
@@ -149,6 +156,21 @@ export function NamedTagSettings({
     editingTag !== null &&
     (renameName.trim() !== editingTag.name || (article && renameColor !== getEditableTagColor(editingTag.color)));
   const tagPending = creating || renaming || deleting;
+
+  useLayoutEffect(() => {
+    if (deletingTag || tagPending || returnAfterDelete.current === null) return;
+    const frame = requestAnimationFrame(() => {
+      const id = returnAfterDelete.current;
+      returnAfterDelete.current = null;
+      const root = nestedDialogPortalRef.current;
+      if (!root || document.activeElement !== document.body) return;
+      const next = Array.from(root.querySelectorAll<HTMLElement>("[data-managed-tag-focus]")).find(
+        (item) => item.dataset.managedTagFocus === id,
+      );
+      (next ?? root.querySelector<HTMLElement>("[data-tag-create-input]"))?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [deletingTag, tagPending]);
   useRegisterSettingsDirtyState({
     owner: "tag",
     dirty: editDirty,
@@ -221,8 +243,11 @@ export function NamedTagSettings({
     }
 
     dispatch({ type: "set-delete-error", message: null });
+    const index = tagsRef.current.findIndex(({ id }) => id === deletingTag.id);
+    const neighbor = tagsRef.current[index + 1] ?? tagsRef.current[index - 1];
     try {
       await remove(deletingTag.id);
+      returnAfterDelete.current = neighbor?.id ?? "";
       dispatch({ type: "close-delete" });
       showToast(t(`${section}.delete_success`));
     } catch (error) {
@@ -241,9 +266,10 @@ export function NamedTagSettings({
         feedTagsHint={t(`${section}.feed_tags_hint`)}
         savedHeading={t(`${section}.saved`)}
         emptyState={t(`${section}.empty_state`)}
+        loadPending={loadPending}
         loadFailureState={loadFailureState}
+        retryLoad={retryLoad}
         before={before?.(tagPending || editingTag !== null || deletingTag !== null)}
-        after={after}
         actionsDisabled={!writable || tagPending}
         createForm={
           <TagNameCreateForm
@@ -252,6 +278,7 @@ export function NamedTagSettings({
             disabled={!writable || renaming || deleting}
             validate={(name) => (!name ? nameRequired : hasDuplicateTagName(tagsRef.current, name) ? duplicate : null)}
             onCreate={create}
+            draft={draft}
           />
         }
         tags={tags}
@@ -281,6 +308,7 @@ export function NamedTagSettings({
         deleting={deleting}
         onRename={handleRename}
         onDelete={handleDelete}
+        labelAccount={labelAccount}
       />
     </div>
   );
@@ -297,6 +325,7 @@ function ManagedTagDialogs({
   deleting,
   onRename,
   onDelete,
+  labelAccount,
 }: {
   state: TagsSettingsState;
   dispatch: Dispatch<TagsSettingsAction>;
@@ -308,12 +337,28 @@ function ManagedTagDialogs({
   deleting: boolean;
   onRename: () => Promise<void>;
   onDelete: () => Promise<void>;
+  labelAccount?: { name: string; canSync: boolean };
 }) {
   const { t } = useTranslation("settings");
   const { t: tr } = useTranslation("reader");
   const article = section === "tags";
   const { editingTag, deletingTag, renameName, renameColor, renameError, deleteError } = state;
-  const deleteTargetKnown = deletingTag === null || tags.some((tag) => tag.id === deletingTag.id);
+  const deleteTarget = tags.find((tag) => tag.id === deletingTag?.id);
+  const deleteTargetKnown = deletingTag === null || deleteTarget !== undefined;
+  const deleteDescription = article ? (
+    t("tags.confirm_delete", { name: deletingTag?.name ?? "" })
+  ) : labelAccount ? (
+    <span className="block space-y-2">
+      <span className="block">
+        {t("labels.confirm_delete_account", {
+          name: deletingTag?.name ?? "",
+          account: labelAccount.name,
+          count: deleteTarget?.subscriptionCount ?? 0,
+        })}
+      </span>
+      {labelAccount.canSync && <span className="block">{t("labels.confirm_delete_sync")}</span>}
+    </span>
+  ) : undefined;
   return (
     <>
       <RenameTagDialogView
@@ -340,7 +385,7 @@ function ManagedTagDialogs({
         tagName={deletingTag?.name ?? ""}
         loading={deleting}
         title={article ? undefined : t("labels.delete_title")}
-        description={article ? undefined : t("labels.confirm_delete", { name: deletingTag?.name ?? "" })}
+        description={deleteDescription}
         confirmAccessibleLabel={article ? undefined : t("labels.delete_aria_label", { name: deletingTag?.name ?? "" })}
         confirmDisabled={!writable || !deleteTargetKnown}
         confirmDisabledReason={t(`${section}.delete_target_unavailable`)}
@@ -363,7 +408,9 @@ export function TagsSettings() {
       kind="tag"
       tags={tags.data ?? []}
       writable={tags.data !== undefined && !tags.isError}
+      loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("tags.load_failed") : null}
+      retryLoad={() => void tags.refetch()}
       creating={create.isPending}
       renaming={rename.isPending}
       deleting={remove.isPending}
