@@ -357,7 +357,10 @@ fn test_extract_feed_links_decodes_wordpress_titles_once_and_preserves_urls() {
             .map(|feed| (feed.url.as_str(), feed.title.as_str()))
             .collect::<Vec<_>>(),
         vec![
-            ("https://example.com/feed/?a=1&b=2", "Example Site » フィード"),
+            (
+                "https://example.com/feed/?a=1&b=2",
+                "Example Site » フィード"
+            ),
             (
                 "https://example.com/comments/feed/",
                 "Example Site » コメントフィード »",
