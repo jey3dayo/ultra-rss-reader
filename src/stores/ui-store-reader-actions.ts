@@ -399,24 +399,19 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
     clearArticle: () =>
       set((state) => {
         const closedArticleId = state.selectedArticleId;
-        if (closedArticleId === null || !state.articleReaderScrollPositions.has(closedArticleId)) {
-          return {
-            readingResume: null,
-            retainedArticleIds: withoutResumedArticle(state),
-            selectedArticleId: null,
-            contentMode: "empty",
-          };
-        }
-
-        const articleReaderScrollPositions = new Map(state.articleReaderScrollPositions);
-        articleReaderScrollPositions.delete(closedArticleId);
-        return {
+        const cleared = {
           readingResume: null,
           retainedArticleIds: withoutResumedArticle(state),
           selectedArticleId: null,
           contentMode: "empty",
-          articleReaderScrollPositions,
-        };
+        } satisfies Partial<UiState>;
+        if (closedArticleId === null || !state.articleReaderScrollPositions.has(closedArticleId)) {
+          return cleared;
+        }
+
+        const articleReaderScrollPositions = new Map(state.articleReaderScrollPositions);
+        articleReaderScrollPositions.delete(closedArticleId);
+        return { ...cleared, articleReaderScrollPositions };
       }),
     ...createUiStoreReaderBrowserActions(set),
     setViewMode: (mode) =>

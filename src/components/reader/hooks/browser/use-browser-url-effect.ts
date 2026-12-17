@@ -19,6 +19,22 @@ type AsyncCommandLifecycle = {
   start: () => AsyncCommandLifecycleRun;
 };
 
+export type BrowserPreviewRequest = Readonly<{ url: string; id: number }>;
+
+export function getActiveBrowserPreviewRequest(): BrowserPreviewRequest | null {
+  const state = useUiStore.getState();
+  return state.browserUrl && !state.browserCloseInFlight ? { url: state.browserUrl, id: state.browserRequestId } : null;
+}
+
+export function getMatchingBrowserPreviewRequest(url: string | null, id: number): BrowserPreviewRequest | null {
+  const current = getActiveBrowserPreviewRequest();
+  return current?.id === id && current.url === url ? current : null;
+}
+
+export function isActiveBrowserPreviewRequest(request: BrowserPreviewRequest): boolean {
+  return getMatchingBrowserPreviewRequest(request.url, request.id) !== null;
+}
+
 function isCurrentBrowserUrl(browserUrl: string) {
   return useUiStore.getState().browserUrl === browserUrl;
 }

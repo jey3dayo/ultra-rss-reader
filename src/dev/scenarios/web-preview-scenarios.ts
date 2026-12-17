@@ -99,18 +99,10 @@ export async function runOpenFeedFirstArticleWebPreviewScenario(ctx: DevScenario
     const isCurrentReplay = () =>
       isCurrentOpenWebPreviewUrlScenarioReplay(replayGeneration) && isCurrentDevScenarioRun(ctx);
     const applyPreviewState = () => {
-      if (isCurrentReplay()) {
-        useUiStore.setState({
-          accountPaneOpen: false,
-          contentMode: "browser",
-          browserUrl: selection.article.url,
-          browserNavigationState: { canGoBack: false, canGoForward: false },
-          focusedPane: "content",
-          webPreviewSessionMode: "forced-on",
-          browserCloseInFlight: false,
-          pendingBrowserCloseAction: null,
-          pendingBrowserCloseActionQueue: [],
-        });
+      if (isCurrentReplay() && selection.article.url) {
+        const store = useUiStore.getState();
+        store.setWebPreviewSessionMode("forced-on");
+        store.openBrowser(selection.article.url);
       }
     };
 

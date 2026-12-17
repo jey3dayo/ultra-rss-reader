@@ -128,17 +128,18 @@ export function useBrowserViewController({
 
   useBrowserOverlayShortcuts({ browserUrl, handleCloseOverlay });
 
-  const { handleGoBack, handleGoForward, handleRetry, handleReload, handleOpenExternal } = useBrowserViewActions({
-    browserUrl,
-    browserStateRef,
-    setBrowserState,
-    resetBrowserWebviewSyncState,
-    clearSurfaceIssue,
-    showToast,
-    syncBrowserWebview,
-    initialBrowserState,
-    fallbackInFlightRef,
-  });
+  const { handleGoBack, handleGoForward, handleRetry, handleReload, handleOpenExternal, handleOpenOriginal } =
+    useBrowserViewActions({
+      browserUrl,
+      browserStateRef,
+      setBrowserState,
+      resetBrowserWebviewSyncState,
+      clearSurfaceIssue,
+      showToast,
+      syncBrowserWebview,
+      initialBrowserState,
+      fallbackInFlightRef,
+    });
 
   const presentation = useMemo(
     () =>
@@ -167,6 +168,7 @@ export function useBrowserViewController({
     handleRetry,
     handleReload,
     handleOpenExternal,
+    handleOpenOriginal,
     hostRef,
     overlayRef,
     stageRef,

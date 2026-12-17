@@ -446,6 +446,7 @@ export function setupDevMocks(
       case "reload_browser_webview":
         return runtimeMockCommands.getMockBrowserWebviewNavigationState();
       case "close_browser_webview":
+        if (rawIpcPayload !== undefined) parseBrowserMockArgs("close_browser_webview", rawIpcPayload);
         return null;
 
       case "trigger_sync":

@@ -7,8 +7,8 @@ import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
 import { useMarkSameSiteFeedsRead } from "@/hooks/use-mark-same-site-feeds-read";
 import type { SameSiteFeedStats } from "@/hooks/use-same-site-feed-index";
-import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
 import { normalizeSiteHost, resolveSiteHostLabel } from "@/lib/feed/feed";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -65,9 +65,6 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
   const showToast = useUiStore((s) => s.showToast);
   const showConfirm = useUiStore((s) => s.showConfirm);
   const askBeforeMarkAll = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "ask_before_mark_all"));
-  const browserUrl = useUiStore((s) => s.browserUrl);
-  const closeBrowser = useUiStore((s) => s.closeBrowser);
-  const setBrowserCloseInFlight = useUiStore((s) => s.setBrowserCloseInFlight);
   const unsubscribePendingRef = useRef(false);
   const [unsubscribePending, setUnsubscribePending] = useState(false);
 
@@ -130,55 +127,26 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
     }
 
     const confirmMessage = t("confirm_mark_same_site_feeds_read", { count: sameSiteFeedsCount, host: siteHost });
-    const executeWithBrowserClose = () => {
-      if (browserUrl) {
-        setBrowserCloseInFlight(true);
-        void closeBrowserWebviewBeforeReaderMode().finally(() => {
-          if (owner !== useUiStore.getState().selection) {
-            setBrowserCloseInFlight(false);
-            return;
-          }
-          closeBrowser();
-          showConfirm(confirmMessage, executeMarkRead, {
-            actionLabel: tc("mark_as_read_action"),
-            actionAccessibleLabel: t("mark_read_count_accessible_label", { count: sameSiteUnreadCount }),
-            variant: "warning",
-          });
-        });
-      } else {
-        showConfirm(confirmMessage, executeMarkRead, {
-          actionLabel: tc("mark_as_read_action"),
-          actionAccessibleLabel: t("mark_read_count_accessible_label", { count: sameSiteUnreadCount }),
-          variant: "warning",
-        });
-      }
-    };
-
-    executeWithBrowserClose();
+    return openReaderDialog(() =>
+      showConfirm(confirmMessage, executeMarkRead, {
+        actionLabel: tc("mark_as_read_action"),
+        actionAccessibleLabel: t("mark_read_count_accessible_label", { count: sameSiteUnreadCount }),
+        variant: "warning",
+      }),
+    );
   }, [
     allFeeds,
     askBeforeMarkAll,
-    browserUrl,
-    closeBrowser,
     feed,
     markSameSiteFeedsRead,
     sameSiteFeedsCount,
     sameSiteUnreadCount,
-    setBrowserCloseInFlight,
     showConfirm,
     showToast,
     siteHost,
     t,
     tc,
   ]);
-
-  const handleOpenUnsubscribeDialog = useCallback(() => {
-    dispatch({ type: "set-unsubscribe-dialog", value: true });
-  }, []);
-
-  const handleOpenFeedEditDialog = useCallback(() => {
-    dispatch({ type: "set-rename-dialog", value: true });
-  }, []);
 
   const handleConfirmUnsubscribe = async () => {
     if (unsubscribePendingRef.current) {
@@ -217,7 +185,9 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
-        labelsMenu={onEditTags ? <FeedLabelMenu feed={feed} onManage={onEditTags} /> : undefined}
+        labelsMenu={
+          onEditTags ? <FeedLabelMenu feed={feed} onManage={() => openReaderDialog(onEditTags)} /> : undefined
+        }
         hasUnreadArticles={feed.unread_count > 0}
         onOpenSite={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedOpenSite, handleOpenSite, { showToast })}
         onOpenInSubscriptions={createMenuActionHandler(
@@ -244,8 +214,16 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
               })
             : undefined
         }
-        onUnsubscribe={handleOpenUnsubscribeDialog}
-        onEdit={handleOpenFeedEditDialog}
+        onUnsubscribe={createMenuActionHandler(
+          CONTEXT_MENU_ACTION_IDS.feedUnsubscribe,
+          () => openReaderDialog(() => dispatch({ type: "set-unsubscribe-dialog", value: true })),
+          { showToast },
+        )}
+        onEdit={createMenuActionHandler(
+          CONTEXT_MENU_ACTION_IDS.feedEdit,
+          () => openReaderDialog(() => dispatch({ type: "set-rename-dialog", value: true })),
+          { showToast },
+        )}
       />
 
       <FeedEditDialog

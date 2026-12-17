@@ -21,8 +21,9 @@ afterEach(async () => {
   await new Promise<void>((resolve) => setImmediate(resolve));
 });
 
-vi.mock("react-i18next", () => {
+vi.mock("react-i18next", async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import("react-i18next")>()),
     useTranslation: (namespace: string) => ({
       t: (key: string, options?: { count?: number }) =>
         namespace === "reader" ? `${key}:${options?.count ?? ""}` : key,

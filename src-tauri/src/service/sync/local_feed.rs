@@ -61,6 +61,65 @@ fn local_feed_error_kind(error: &DomainError) -> LocalFeedSyncErrorKind {
     }
 }
 
+#[derive(Debug)]
+pub(super) struct LocalFeedFailure {
+    kind: LocalFeedSyncErrorKind,
+    error: AppError,
+}
+
+impl From<DomainError> for LocalFeedFailure {
+    fn from(error: DomainError) -> Self {
+        Self {
+            kind: local_feed_error_kind(&error),
+            error: error.into(),
+        }
+    }
+}
+
+impl LocalFeedFailure {
+    fn other(error: AppError) -> Self {
+        Self {
+            kind: LocalFeedSyncErrorKind::Other,
+            error,
+        }
+    }
+
+    fn persistence(message: String) -> Self {
+        Self {
+            kind: LocalFeedSyncErrorKind::Persistence,
+            error: AppError::UserVisible {
+                message: format!("Persistence error: {message}"),
+            },
+        }
+    }
+
+    pub(super) fn into_warning(
+        self,
+        feed_title: &str,
+        provider: &ProviderKind,
+    ) -> Result<ProviderSyncWarning, AppError> {
+        if self.kind == LocalFeedSyncErrorKind::Persistence {
+            return Err(self.error);
+        }
+        let phase = if *provider == ProviderKind::FreshRss {
+            "provider sync"
+        } else {
+            "sync"
+        };
+        let message = self.error.to_string();
+        Ok(ProviderSyncWarning {
+            kind: AccountSyncWarningKind::Generic,
+            message: format!("Local feed '{feed_title}' failed during {phase}: {message}"),
+            retry_at: None,
+            retry_in_seconds: None,
+            detail: AccountSyncWarningDetail::LocalFeedSyncFailed {
+                feed_title: feed_title.to_string(),
+                message,
+            },
+        })
+    }
+}
+
 pub(crate) fn load_local_feed_sync_statuses(
     conn: &rusqlite::Connection,
     account_id: &AccountId,
@@ -131,7 +190,7 @@ fn failed_local_feed_sync_state(
     scope_key: &SyncStateScopeKey,
     saved_state: Option<SyncState>,
     record: &LocalFeedFailureRecord,
-) -> Result<SyncState, AppError> {
+) -> Result<SyncState, LocalFeedFailure> {
     let mut state = saved_state.unwrap_or_else(|| SyncState {
         account_id: account_id.clone(),
         scope_key: scope_key.as_string(),
@@ -144,8 +203,8 @@ fn failed_local_feed_sync_state(
         error_count: 0,
         next_retry_at: None,
     });
-    let status = serde_json::to_string(record).map_err(|error| AppError::UserVisible {
-        message: format!("Persistence error: Failed to encode local feed sync status: {error}"),
+    let status = serde_json::to_string(record).map_err(|error| {
+        LocalFeedFailure::persistence(format!("Failed to encode local feed sync status: {error}"))
     })?;
     state.scope_key = scope_key.as_string();
     state.last_error = Some(status);
@@ -160,8 +219,8 @@ pub(crate) fn local_feed_scope_key(feed: &Feed) -> SyncStateScopeKey {
 fn load_local_feed_sync_state(
     db: &Mutex<DbManager>,
     feed: &Feed,
-) -> Result<Option<SyncState>, AppError> {
-    let db_guard = lock_db(db)?;
+) -> Result<Option<SyncState>, LocalFeedFailure> {
+    let db_guard = lock_db(db).map_err(LocalFeedFailure::other)?;
     Ok(SqliteSyncStateRepository::new(db_guard.reader()).get_local_feed(feed)?)
 }
 
@@ -172,8 +231,8 @@ fn commit_local_feed_sync_result(
     feed: &Feed,
     articles: &[Article],
     next_state: &SyncState,
-) -> Result<(), AppError> {
-    let db_guard = lock_db(db)?;
+) -> Result<(), LocalFeedFailure> {
+    let db_guard = lock_db(db).map_err(LocalFeedFailure::other)?;
     let tx = db_guard
         .writer()
         .unchecked_transaction()
@@ -201,7 +260,7 @@ fn persist_local_feed_fetch_failure(
     state: &SyncState,
     error_kind: LocalFeedSyncErrorKind,
     diagnostic_id: &str,
-) -> Result<(), AppError> {
+) -> Result<(), LocalFeedFailure> {
     let db_guard = lock_db(db).map_err(|storage_error| {
         log::error!(
             target: "sync",
@@ -210,12 +269,10 @@ fn persist_local_feed_fetch_failure(
             error_kind.diagnostic_label(),
             storage_error.diagnostic_kind()
         );
-        AppError::UserVisible {
-            message: format!(
-                "Persistence error: Could not save local feed sync status after {} fetch failure: {storage_error}",
-                error_kind.diagnostic_label()
-            ),
-        }
+        LocalFeedFailure::persistence(format!(
+            "Could not save local feed sync status after {} fetch failure: {storage_error}",
+            error_kind.diagnostic_label()
+        ))
     })?;
     if let Err(persistence_error) = SqliteSyncStateRepository::new(db_guard.writer()).save(state) {
         log::error!(
@@ -224,7 +281,7 @@ fn persist_local_feed_fetch_failure(
             diagnostic_id,
             error_kind.diagnostic_label()
         );
-        return Err(AppError::from(persistence_error));
+        return Err(persistence_error.into());
     }
     Ok(())
 }
@@ -237,7 +294,7 @@ fn record_local_feed_failure(
     error_kind: LocalFeedSyncErrorKind,
     error: &AppError,
     response_header_timeout: Option<Duration>,
-) -> Result<(), AppError> {
+) -> Result<(), LocalFeedFailure> {
     let record = LocalFeedFailureRecord {
         error_kind,
         attempted_at: chrono::Utc::now().to_rfc3339(),
@@ -261,6 +318,17 @@ pub(crate) async fn sync_local_feed(
     account_id: &AccountId,
     feed: &Feed,
 ) -> Result<(), AppError> {
+    sync_local_feed_classified(db, provider, account_id, feed)
+        .await
+        .map_err(|failure| failure.error)
+}
+
+pub(super) async fn sync_local_feed_classified(
+    db: &Mutex<DbManager>,
+    provider: &LocalProvider,
+    account_id: &AccountId,
+    feed: &Feed,
+) -> Result<(), LocalFeedFailure> {
     let scope_key = local_feed_scope_key(feed).as_string();
     let saved_state = load_local_feed_sync_state(db, feed)?;
     let scope = PullScope::Feed(FeedIdentifier::Local {
@@ -281,22 +349,21 @@ pub(crate) async fn sync_local_feed(
     let result = match result {
         Ok(result) => result,
         Err(error) => {
-            let error_kind = local_feed_error_kind(&error);
             let response_header_timeout = match &error {
                 DomainError::ResponseHeaderTimeout { elapsed } => Some(*elapsed),
                 _ => None,
             };
-            let app_error = AppError::from(error);
+            let failure = LocalFeedFailure::from(error);
             record_local_feed_failure(
                 db,
                 account_id,
                 feed,
                 saved_state,
-                error_kind,
-                &app_error,
+                failure.kind,
+                &failure.error,
                 response_header_timeout,
             )?;
-            return Err(app_error);
+            return Err(failure);
         }
     };
 
@@ -332,7 +399,8 @@ pub(crate) async fn sync_local_feed(
         error_count: 0,
         next_retry_at: None,
     };
-    if let Err(error) = commit_local_feed_sync_result(db, account_id, feed, &articles, &next_state)
+    if let Err(failure) =
+        commit_local_feed_sync_result(db, account_id, feed, &articles, &next_state)
     {
         record_local_feed_failure(
             db,
@@ -340,10 +408,10 @@ pub(crate) async fn sync_local_feed(
             feed,
             saved_state,
             LocalFeedSyncErrorKind::Persistence,
-            &error,
+            &failure.error,
             None,
         )?;
-        return Err(error);
+        return Err(failure);
     }
 
     Ok(())
@@ -365,27 +433,11 @@ pub(crate) async fn sync_local_account_feeds(
 ) -> Result<(), AppError> {
     let feeds = load_local_account_feeds(db, account_id)?;
     for feed in &feeds {
-        if let Err(error) = sync_local_feed(db, provider, account_id, feed).await {
-            if error.diagnostic_kind() == "persistence" {
-                return Err(error);
-            }
-            warnings.push(local_feed_sync_warning(feed, &error));
+        if let Err(failure) = sync_local_feed_classified(db, provider, account_id, feed).await {
+            warnings.push(failure.into_warning(&feed.title, &ProviderKind::Local)?);
         }
     }
     Ok(())
-}
-
-fn local_feed_sync_warning(feed: &Feed, error: &AppError) -> ProviderSyncWarning {
-    ProviderSyncWarning {
-        kind: AccountSyncWarningKind::Generic,
-        message: format!("Local feed '{}' failed during sync: {error}", feed.title),
-        retry_at: None,
-        retry_in_seconds: None,
-        detail: AccountSyncWarningDetail::LocalFeedSyncFailed {
-            feed_title: feed.title.clone(),
-            message: error.to_string(),
-        },
-    }
 }
 
 #[cfg(test)]

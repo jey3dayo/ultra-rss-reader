@@ -1,10 +1,11 @@
-import { type KeyboardEvent, type RefObject, useMemo } from "react";
+import { type KeyboardEvent, type RefObject, useMemo, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { ArticleContextMenu } from "./article-context-menu";
 import type { ArticleGroupsViewGroup } from "./article-groups-view";
 import type { ArticleListEmptyStateVariant } from "./article-list-empty-state";
 import { ArticleListScreenView } from "./article-list-screen-view";
+import { ArticleMenuPositioner } from "./article-menu-positioner";
 import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
@@ -67,13 +68,14 @@ export function ArticleListBody({
   manageSelectedFeedLabel,
   onManageSelectedFeed,
 }: ArticleListBodyProps) {
+  const menuBoundaryRef = useRef<HTMLDivElement | null>(null);
   const hasArticles = groups.some((group) => group.items.length > 0);
   const showBodyContextMenu = !isLoading && hasArticles && !markAllReadDisabled;
   const feedsById = useMemo(() => new Map(feeds?.map((feed) => [feed.id, feed])), [feeds]);
 
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger render={<div />} className="flex-1 overflow-hidden">
+      <ContextMenu.Trigger ref={menuBoundaryRef} render={<div />} className="flex-1 overflow-hidden">
         <ArticleListScreenView
           listAriaLabel={listAriaLabel}
           listRef={listRef}
@@ -97,7 +99,11 @@ export function ArticleListBody({
           selectionStyle={selectionStyle}
           onSelectArticle={onSelectArticle}
           renderRow={({ article, content }) => (
-            <ArticleContextMenu article={article} sourceFeed={feedsById.get(article.feed_id)}>
+            <ArticleContextMenu
+              menuBoundaryRef={menuBoundaryRef}
+              article={article}
+              sourceFeed={feedsById.get(article.feed_id)}
+            >
               {content}
             </ArticleContextMenu>
           )}
@@ -105,8 +111,8 @@ export function ArticleListBody({
       </ContextMenu.Trigger>
       {showBodyContextMenu ? (
         <ContextMenu.Portal>
-          <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-            <ContextMenu.Popup className={contextMenuStyles.popup}>
+          <ArticleMenuPositioner boundaryRef={menuBoundaryRef}>
+            <ContextMenu.Popup className={contextMenuStyles.articlePopup}>
               <ContextMenu.Item className={contextMenuStyles.item} onClick={onMarkAllRead}>
                 {markAllReadLabel}
               </ContextMenu.Item>
@@ -123,7 +129,7 @@ export function ArticleListBody({
                 </>
               ) : null}
             </ContextMenu.Popup>
-          </ContextMenu.Positioner>
+          </ArticleMenuPositioner>
         </ContextMenu.Portal>
       ) : null}
     </ContextMenu.Root>

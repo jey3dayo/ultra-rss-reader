@@ -57,6 +57,18 @@ describe("useBrowserWebviewCleanup", () => {
     expect(closeBrowserWebviewMock).not.toHaveBeenCalled();
   });
 
+  it("does not close another preview request for the same URL on stale cleanup", async () => {
+    closeBrowserWebviewMock.mockResolvedValue(Result.succeed(null));
+    const store = useUiStore.getState();
+    const url = "https://example.com/shared";
+    store.openBrowser(url);
+    const { unmount } = renderHook(useBrowserWebviewCleanup);
+    store.openBrowser(url);
+    unmount();
+    await Promise.resolve();
+    expect(closeBrowserWebviewMock).not.toHaveBeenCalled();
+  });
+
   it("logs Result failures from the close command during unmount cleanup", async () => {
     const closeError: AppError = {
       type: "UserVisible",
