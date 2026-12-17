@@ -1,7 +1,11 @@
+use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use rusqlite::Connection;
 use serde_json::json;
+use tokio::runtime::Handle;
+use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -14,22 +18,31 @@ use crate::infra::db::sqlite_feed_tag::{
     inbox,
 };
 
-#[derive(Default)]
 pub(crate) struct Access {
     active: Mutex<Option<Session>>,
+    readers: Arc<Semaphore>,
+}
+
+impl Default for Access {
+    fn default() -> Self {
+        Self {
+            active: Mutex::default(),
+            readers: Arc::new(Semaphore::new(1)),
+        }
+    }
 }
 
 struct Session {
     scope: Scope,
     worker: JoinHandle<()>,
+    runtime: Handle,
 }
 
 impl Session {
     fn stop(mut self) {
         self.worker.abort();
-        // Settings commands run this on a blocking thread. Do not confirm
-        // revocation while the socket task can still start a reply.
-        let _ = tokio::runtime::Handle::current().block_on(&mut self.worker);
+        // Called off the async worker, after the command releases its DB guard.
+        let _ = self.runtime.block_on(&mut self.worker);
     }
 }
 
@@ -125,7 +138,14 @@ impl Access {
         let session_scope = scope.clone();
         *active = Some(Session {
             scope,
-            worker: tokio::spawn(serve(listener, key, db, session_scope)),
+            worker: tokio::spawn(serve(
+                listener,
+                key,
+                db,
+                session_scope,
+                Arc::clone(&self.readers),
+            )),
+            runtime: Handle::current(),
         });
         Ok(())
     }
@@ -167,13 +187,56 @@ impl Access {
     }
 }
 
-async fn serve(mut listener: Listener, key: Credential, db: Arc<Mutex<DbManager>>, scope: Scope) {
+fn start_read<T: Send + 'static>(
+    readers: &Arc<Semaphore>,
+    query: impl FnOnce() -> T + Send + 'static,
+) -> Result<JoinHandle<T>, Failure> {
+    let permit = Arc::clone(readers)
+        .try_acquire_owned()
+        .map_err(|_| Failure::Busy)?;
+    Ok(tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        query()
+    }))
+}
+
+fn accept_retry_delay(kind: ErrorKind, failures: u32) -> Option<Duration> {
+    let transient = matches!(
+        kind,
+        ErrorKind::PermissionDenied
+            | ErrorKind::ConnectionAborted
+            | ErrorKind::ConnectionReset
+            | ErrorKind::BrokenPipe
+            | ErrorKind::Interrupted
+            | ErrorKind::WouldBlock
+    );
+    (transient && failures < 5).then(|| Duration::from_millis(25 << failures))
+}
+
+async fn serve(
+    mut listener: Listener,
+    key: Credential,
+    db: Arc<Mutex<DbManager>>,
+    scope: Scope,
+    readers: Arc<Semaphore>,
+) {
     let mut client_id = None;
+    let mut failures = 0;
     loop {
         let mut connection = match listener.accept().await {
-            Ok(connection) => connection,
-            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => continue,
-            Err(_) => break,
+            Ok(connection) => {
+                failures = 0;
+                connection
+            }
+            Err(error) => {
+                let Some(delay) = accept_retry_delay(error.kind(), failures) else {
+                    tracing::warn!(code = "listener_stopped", "Local MCP");
+                    break;
+                };
+                failures += 1;
+                tokio::time::sleep(delay).await;
+                continue;
+            }
         };
         let session = async {
             let (request, client, server) = protocol::receive(&mut connection, &key).await?;
@@ -182,12 +245,13 @@ async fn serve(mut listener: Listener, key: Credential, db: Arc<Mutex<DbManager>
             let requested_id = request.client_id;
             let client_id = &mut client_id;
             let paired_id = *client_id;
-            let result = tokio::task::spawn_blocking(move || {
+            let result = match start_read(&readers, move || {
                 let manager = db.lock().map_err(|_| Failure::Unavailable)?;
                 read(manager.reader(), &scope, request, paired_id)
-            })
-            .await
-            .unwrap_or(Err(Failure::Unavailable));
+            }) {
+                Ok(task) => task.await.unwrap_or(Err(Failure::Unavailable)),
+                Err(error) => Err(error),
+            };
             if result.is_ok() {
                 client_id.get_or_insert(requested_id);
             }

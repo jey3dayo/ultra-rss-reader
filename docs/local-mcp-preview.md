@@ -21,7 +21,7 @@ From **Settings → Labels**, select that account and allow read access in **Loc
 }
 ```
 
-Authorize the client in the OS credential store if it prompts. The first authenticated client is paired for that session. To switch clients, disable access, enable it again, and restart the MCP client. Turning off label requests, pausing label sync, changing its folder or closing URR revokes access. Changing accounts does not retarget a grant. If URR is closed, the tool returns `app_not_running`; the companion does not open URR or queue work.
+Authorize the client in the OS credential store if it prompts. The first authenticated client is paired for that session. To switch clients, disable access, enable it again, and restart the MCP client. Turning off label requests, pausing label sync, changing its folder, changing the FreshRSS server URL or username, removing the account, or closing URR revokes access. Changing accounts does not retarget a grant. If URR is closed, the tool returns `app_not_running`; the companion does not open URR or queue work.
 
 ## Scope and safety
 
@@ -31,3 +31,5 @@ Authorize the client in the OS credential store if it prompts. The first authent
 - Uses a private Unix socket (owner-only directory and peer UID checks) or a local Windows named pipe (DACL grants access to the current token's user SID only and rejects remote clients; the companion cannot be impersonated by the pipe server). An authenticated test inspects the Windows pipe's DACL as created, not only the configured descriptor string. No TCP port, remote access, Local accounts, write tools or direct database access from the companion. Logs report outcomes without payloads, keys or account attributes. Credentials are never placed in the MCP configuration or on a command line.
 
 Windows and macOS installer signing, packaging, and client discovery are the follow-up to the developer preview. Do not enable the debug WebView MCP bridge in order to test this feature; it is a separate development tool.
+
+The preview caps each response but projects the shared catalog before paging. It allows only one database projection in flight across clients and pairings, even after an IPC timeout. A new read while a projection is still running returns `busy`. Measure large subscription and operation histories before packaging the feature and consider a bounded snapshot or database-side paging if needed.

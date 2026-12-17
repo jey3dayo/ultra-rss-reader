@@ -70,6 +70,7 @@ pub(crate) enum Failure {
     AppNotRunning,
     AccessDenied,
     InvalidInput,
+    Busy,
     Unavailable,
 }
 
@@ -79,6 +80,7 @@ impl Failure {
             Self::AppNotRunning => "app_not_running",
             Self::AccessDenied => "access_denied",
             Self::InvalidInput => "invalid_input",
+            Self::Busy => "busy",
             Self::Unavailable => "unavailable",
         }
     }

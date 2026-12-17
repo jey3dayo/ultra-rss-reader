@@ -16,6 +16,7 @@ import {
 
 const commandArgExportNameOverrides = new Map<string, string>([
   ["count_old_unread_articles", "oldUnreadArticlesArgs"],
+  ["get_local_mcp_access", "getFeedTagSyncArgs"],
   ["mark_account_starred_read", "markAccountReadArgs"],
   ["mark_old_unread_read", "oldUnreadArticlesArgs"],
   ["plugin:opener|open_url", "openExternalUrlArgs"],

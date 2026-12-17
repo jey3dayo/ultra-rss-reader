@@ -21,13 +21,30 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     let mut listener = Listener::bind(key.endpoint).unwrap();
     let endpoint = key.endpoint;
 
+    drop(connect(endpoint).await.unwrap());
+    match tokio::time::timeout(TIMEOUT, listener.accept())
+        .await
+        .unwrap()
+    {
+        Ok(mut disconnected) => {
+            let result = tokio::time::timeout(TIMEOUT, protocol::receive(&mut disconnected, &key))
+                .await
+                .unwrap();
+            assert!(result.is_err());
+        }
+        Err(error) => assert_eq!(error.kind(), ErrorKind::ConnectionAborted),
+    }
+
     let mut invalid = Credential::new();
     invalid.endpoint = endpoint;
     let wrong = tokio::spawn(async move {
         let mut connection = connect(endpoint).await.unwrap();
         protocol::call(&mut connection, &invalid, request()).await
     });
-    let mut peer = listener.accept().await.unwrap();
+    let mut peer = tokio::time::timeout(TIMEOUT, listener.accept())
+        .await
+        .unwrap()
+        .unwrap();
     let rejected = protocol::receive(&mut peer, &key).await;
     assert!(rejected.is_err());
     assert_eq!(
@@ -37,7 +54,10 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     drop(peer);
 
     let mut peer = connect(endpoint).await.unwrap();
-    let mut connection = listener.accept().await.unwrap();
+    let mut connection = tokio::time::timeout(TIMEOUT, listener.accept())
+        .await
+        .unwrap()
+        .unwrap();
     let server = async {
         let (request, client, server) = protocol::receive(&mut connection, &key).await.unwrap();
         assert!(matches!(request.operation, Operation::ListLabels));
@@ -58,9 +78,9 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
         result.unwrap().unwrap(),
         json!({"labels": [], "next_cursor": null})
     );
-    drop(listener);
     drop(connection);
     drop(peer);
+    drop(listener);
     let closed = connect(endpoint).await;
     assert!(closed.is_err());
 }

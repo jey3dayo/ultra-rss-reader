@@ -171,8 +171,81 @@ async fn revocation_waits_until_the_reply_task_has_stopped() {
     });
     running.await.unwrap();
     let abort_handle = worker.abort_handle();
-    tokio::task::spawn_blocking(move || Session { scope, worker }.stop())
-        .await
-        .unwrap();
+    let runtime = Handle::current();
+    std::thread::spawn(move || {
+        Session {
+            scope,
+            worker,
+            runtime,
+        }
+        .stop()
+    })
+    .join()
+    .unwrap();
     assert!(abort_handle.is_finished());
+}
+
+#[tokio::test]
+async fn unavailable_reader_is_not_replaced_until_its_blocking_query_exits() {
+    let access = Access::default();
+    let (started, running) = tokio::sync::oneshot::channel();
+    let (end, wait) = std::sync::mpsc::channel();
+    let mut slow = start_read(&access.readers, move || {
+        started.send(()).unwrap();
+        wait.recv().unwrap();
+    })
+    .unwrap();
+    running.await.unwrap();
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(10), &mut slow)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        start_read(&access.readers, || ()).err(),
+        Some(Failure::Busy)
+    );
+
+    end.send(()).unwrap();
+    slow.await.unwrap();
+    assert_eq!(start_read(&access.readers, || 7).unwrap().await.unwrap(), 7);
+}
+
+#[test]
+fn changed_account_identity_or_deletion_revokes_scope_but_display_name_does_not() {
+    let db = manager();
+    let conn = db.writer();
+    let grant = enable(conn, "a");
+    conn.execute("UPDATE accounts SET name='Renamed' WHERE id='a'", [])
+        .unwrap();
+    assert!(read(conn, &grant, subscriptions(None, 1), None).is_ok());
+    conn.execute(
+        "UPDATE accounts SET server_url='https://other.example.test' WHERE id='a'",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        read(conn, &grant, subscriptions(None, 1), None),
+        Err(Failure::AccessDenied)
+    );
+    conn.execute("DELETE FROM accounts WHERE id='a'", [])
+        .unwrap();
+    assert_eq!(
+        read(conn, &grant, subscriptions(None, 1), None),
+        Err(Failure::AccessDenied)
+    );
+}
+
+#[test]
+fn accept_retries_only_transient_errors_and_stops_after_five_backoffs() {
+    assert_eq!(
+        accept_retry_delay(ErrorKind::ConnectionAborted, 0),
+        Some(Duration::from_millis(25))
+    );
+    assert_eq!(
+        accept_retry_delay(ErrorKind::ConnectionAborted, 4),
+        Some(Duration::from_millis(400))
+    );
+    assert_eq!(accept_retry_delay(ErrorKind::ConnectionAborted, 5), None);
+    assert_eq!(accept_retry_delay(ErrorKind::InvalidInput, 0), None);
 }

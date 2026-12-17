@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::commands::dto::{AccountDto, AppError};
 use crate::commands::sync_providers::{GReaderSession, SessionError};
@@ -163,6 +163,7 @@ pub fn update_account_sync(
 
 #[tauri::command]
 pub fn update_account_credentials(
+    app: AppHandle,
     state: State<'_, AppState>,
     account_id: String,
     server_url: Option<String>,
@@ -179,6 +180,9 @@ pub fn update_account_credentials(
         message: "Account not found".into(),
     })?;
     let server_url = normalize_updated_account_server_url(&current_account, server_url.as_deref())?;
+    #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+    let scope_changed =
+        current_account.server_url != server_url || current_account.username != username;
     let mut planned_account = current_account;
     planned_account.server_url = server_url.clone();
     planned_account.username = username.clone();
@@ -204,7 +208,15 @@ pub fn update_account_credentials(
             Ok(account)
         },
     )?;
-    account_dto_from_repo(&repo, account)
+    let response = account_dto_from_repo(&repo, account);
+    drop(db);
+    #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+    if scope_changed {
+        super::local_mcp::revoke_account(&app, id.as_ref());
+    }
+    #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+    let _ = app;
+    response
 }
 
 #[tauri::command]
@@ -325,6 +337,16 @@ fn persist_connection_verification_result(
 }
 
 #[tauri::command]
-pub fn delete_account(state: State<'_, AppState>, account_id: String) -> Result<(), AppError> {
-    delete_account_with_sync_boundary(&state.db, state.syncing.as_ref(), AccountId(account_id))
+pub fn delete_account(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<(), AppError> {
+    let id = AccountId(account_id);
+    delete_account_with_sync_boundary(&state.db, state.syncing.as_ref(), id.clone())?;
+    #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+    super::local_mcp::revoke_account(&app, id.as_ref());
+    #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+    let _ = app;
+    Ok(())
 }

@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::io;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -6,7 +7,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::transport::stdio;
 use rmcp::{tool, tool_handler, tool_router, ServerHandler, ServiceExt};
-use tokio::sync::OnceCell;
+use tokio::sync::Mutex;
 use tokio::time::timeout;
 use uuid::Uuid;
 
@@ -15,15 +16,44 @@ use super::{credential, transport};
 
 #[derive(Clone)]
 struct Reader {
-    key: Arc<OnceCell<Credential>>,
+    pairing: Arc<Mutex<Pairing>>,
     client_id: Uuid,
 }
 
 impl Default for Reader {
     fn default() -> Self {
         Self {
-            key: Arc::new(OnceCell::new()),
+            pairing: Arc::new(Mutex::new(Pairing::default())),
             client_id: Uuid::new_v4(),
+        }
+    }
+}
+
+#[derive(Default)]
+enum Pairing {
+    #[default]
+    New,
+    Active(Credential),
+    Retired,
+}
+
+impl Pairing {
+    async fn credential(
+        &mut self,
+        load: impl Future<Output = Result<Credential, Failure>>,
+    ) -> Result<&Credential, Failure> {
+        if matches!(self, Self::New) {
+            *self = Self::Active(load.await?);
+        }
+        match self {
+            Self::Active(key) => Ok(key),
+            _ => Err(Failure::AppNotRunning),
+        }
+    }
+
+    fn retire_after(&mut self, result: &Result<serde_json::Value, Failure>) {
+        if matches!(result, Err(Failure::AppNotRunning | Failure::AccessDenied)) {
+            *self = Self::Retired;
         }
     }
 }
@@ -72,6 +102,10 @@ impl Reader {
             .await
         {
             Ok(value) => CallToolResult::structured(value),
+            Err(Failure::AppNotRunning) => CallToolResult::structured_error(serde_json::json!({
+                "code": Failure::AppNotRunning.code(),
+                "hint": "Start URR and allow read access. After turning access off and on, restart this MCP client."
+            })),
             Err(error) => {
                 CallToolResult::structured_error(serde_json::json!({"code": error.code()}))
             }
@@ -80,9 +114,9 @@ impl Reader {
 
     async fn call(&self, request: Request) -> Result<serde_json::Value, Failure> {
         request.limit()?;
-        let key = self
-            .key
-            .get_or_try_init(|| async {
+        let mut pairing = self.pairing.lock().await;
+        let key = pairing
+            .credential(async {
                 tokio::task::spawn_blocking(credential::read)
                     .await
                     .map_err(|_| Failure::Unavailable)?
@@ -105,9 +139,11 @@ impl Reader {
                     _ => Failure::Unavailable,
                 })?
         };
-        timeout(TIMEOUT, connect)
+        let result = timeout(TIMEOUT, connect)
             .await
-            .map_err(|_| Failure::Unavailable)?
+            .unwrap_or(Err(Failure::Unavailable));
+        pairing.retire_after(&result);
+        result
     }
 }
 
@@ -124,6 +160,34 @@ pub async fn stdio_main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn retired_stdio_client_does_not_adopt_the_next_pairing() {
+        let mut old_client = Pairing::default();
+        let old = Credential::new();
+        let old_endpoint = old.endpoint;
+        assert_eq!(
+            old_client
+                .credential(async { Ok(old) })
+                .await
+                .unwrap()
+                .endpoint,
+            old_endpoint
+        );
+        old_client.retire_after(&Err(Failure::AppNotRunning));
+        let result = old_client
+            .credential(async { panic!("A retired client must not read the new pairing") })
+            .await;
+        assert_eq!(result.err(), Some(Failure::AppNotRunning));
+
+        let mut restarted = Pairing::default();
+        let endpoint = restarted
+            .credential(async { Ok(Credential::new()) })
+            .await
+            .unwrap()
+            .endpoint;
+        assert_ne!(endpoint, old_endpoint);
+    }
 
     #[test]
     fn stdio_advertises_only_two_read_only_tools() {

@@ -172,6 +172,7 @@ function readRustCommandSources() {
     "feed_tag_transfer_commands.rs",
     "log_commands.rs",
     "local_account_sync_commands.rs",
+    "local_mcp.rs",
     "mute_keyword_commands.rs",
     "opml_commands/mod.rs",
     "opml_commands/import.rs",

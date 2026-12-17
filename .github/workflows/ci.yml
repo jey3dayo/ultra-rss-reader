@@ -321,9 +321,7 @@ jobs:
 
       - name: Validate local MCP preview separately from the release feature set
         shell: bash
-        run: |
-          cargo test --manifest-path src-tauri/Cargo.toml --locked --features local-mcp-preview --lib local_mcp::
-          cargo check --manifest-path src-tauri/Cargo.toml --locked --features local-mcp-preview --bin urr-mcp
+        run: mise run test:local-mcp-preview
 
       - name: Validate release build contamination contract
         timeout-minutes: 3

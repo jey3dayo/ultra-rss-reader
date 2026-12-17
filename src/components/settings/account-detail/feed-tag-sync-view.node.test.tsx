@@ -426,3 +426,36 @@ it("enables read access only on explicit opt in for the selected account", async
   expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", false);
   client.clear();
 });
+
+it("reloads MCP access after a successful folder change without switching accounts", async () => {
+  vi.clearAllMocks();
+  let access: "disabled" | "enabled" = "enabled";
+  vi.mocked(getFeedTagSync).mockResolvedValue(
+    Result.succeed({
+      configured: true,
+      enabled: true,
+      changes: [],
+      inbox_folder: "fixture/inbox",
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    }),
+  );
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(access));
+  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
+    access = "disabled";
+    return Result.succeed(true);
+  });
+  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+    </QueryClientProvider>,
+  );
+  const toggle = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(view.getAllByRole("button")[2]);
+  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+  expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
+  expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  client.clear();
+});

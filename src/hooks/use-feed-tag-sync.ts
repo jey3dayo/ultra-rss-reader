@@ -4,8 +4,16 @@ import { useEffect } from "react";
 import type { FeedTagSyncSetting } from "@/api/schemas";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
-import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
+import {
+  configureFeedTagSync,
+  getFeedTagSync,
+  getLocalMcpAccess,
+  runFeedTagSync,
+  setLocalMcpAccess,
+} from "@/api/tauri-commands/feed-tag-sync";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
+
+const localMcpAccessQueryRoot = createSchemaVersionedQueryKey("localMcpAccess");
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
@@ -172,7 +180,10 @@ export function useFeedTagSync(accountId: string) {
       if (setting.action === "enable_inbox" || setting.action === "disable_inbox") {
         client.setQueryData(inboxNoticeKey(accountId), false);
       }
-      await client.invalidateQueries({ queryKey: statusKey(accountId) });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: statusKey(accountId) }),
+        client.invalidateQueries({ queryKey: localMcpAccessQueryRoot }),
+      ]);
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
@@ -197,5 +208,28 @@ export function useFeedTagSync(accountId: string) {
       }
       await syncFeedTags(client);
     },
+  };
+}
+
+export function useLocalMcpAccess(accountId: string) {
+  const client = useQueryClient();
+  const queryKey = [...localMcpAccessQueryRoot, accountId] as const;
+  const configuration = useQuery({
+    queryKey,
+    refetchOnMount: "always",
+    queryFn: async () => Result.unwrap(await getLocalMcpAccess(accountId)),
+  });
+  const mutation = useMutation({
+    mutationFn: async (enabled: boolean) => Result.unwrap(await setLocalMcpAccess(accountId, enabled)),
+    onSuccess: async (status) => {
+      client.setQueryData(queryKey, status);
+      await client.invalidateQueries({ queryKey: localMcpAccessQueryRoot });
+    },
+  });
+  return {
+    status: configuration.data,
+    change: mutation.mutate,
+    pending: mutation.isPending,
+    failed: mutation.isError,
   };
 }

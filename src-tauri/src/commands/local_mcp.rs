@@ -29,10 +29,10 @@ fn unavailable() -> AppError {
 #[tauri::command]
 pub async fn get_local_mcp_access(
     app: AppHandle,
-    webview: Webview,
+    window: Webview,
     account_id: String,
 ) -> Result<Status, AppError> {
-    if webview.label() != "main" {
+    if window.label() != "main" {
         return Err(unavailable());
     }
     #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
@@ -54,11 +54,11 @@ pub async fn get_local_mcp_access(
 #[tauri::command]
 pub async fn set_local_mcp_access(
     app: AppHandle,
-    webview: Webview,
+    window: Webview,
     account_id: String,
     enabled: bool,
 ) -> Result<Status, AppError> {
-    if webview.label() != "main" {
+    if window.label() != "main" {
         return Err(unavailable());
     }
     #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
@@ -77,5 +77,12 @@ pub async fn set_local_mcp_access(
     {
         let _ = (app, account_id, enabled);
         Err(unavailable())
+    }
+}
+
+#[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+pub(super) fn revoke_account(app: &AppHandle, account_id: &str) {
+    if let Some(access) = app.try_state::<Access>() {
+        access.revoke_account(account_id);
     }
 }
