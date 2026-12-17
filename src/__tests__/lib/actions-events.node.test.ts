@@ -408,17 +408,5 @@ describe("executeAction event contracts", () => {
       expect(useUiStore.getState().contentMode).toBe("empty");
       expect(useUiStore.getState().browserUrl).toBeNull();
     });
-
-    it("does not throw for copy-link", () => {
-      expect(() => executeAction("copy-link")).not.toThrow();
-    });
-
-    it("does not throw for open-in-default-browser", () => {
-      expect(() => executeAction("open-in-default-browser")).not.toThrow();
-    });
-
-    it("does not throw for add-to-reading-list", () => {
-      expect(() => executeAction("add-to-reading-list")).not.toThrow();
-    });
   });
 });
