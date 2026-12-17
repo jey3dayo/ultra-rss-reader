@@ -17,7 +17,6 @@ use crate::service::sync::warnings::{
 use super::scheduling::account_interval;
 use super::{
     MAX_BACKOFF, MAX_BACKOFF_MULTIPLIER, MAX_BACKOFF_SHIFT_BITS, MAX_SCHEDULER_WARNINGS_PER_TICK,
-    RETRY_AFTER_MESSAGE_PREFIX,
 };
 
 #[derive(Debug)]
@@ -385,13 +384,10 @@ fn clamped_backoff_error_count(error_count: i32) -> u32 {
 pub(super) fn retry_after_seconds_from_app_error(error: &AppError) -> Option<u64> {
     match error {
         AppError::RetryableWithMetadata {
-            message,
             retry_after_seconds,
-        } if message.starts_with(RETRY_AFTER_MESSAGE_PREFIX) => {
-            retry_after_seconds.map(|seconds| seconds.min(PROVIDER_RETRY_AFTER_MAX_SECONDS))
-        }
+            ..
+        } => retry_after_seconds.map(|seconds| seconds.min(PROVIDER_RETRY_AFTER_MAX_SECONDS)),
         AppError::Retryable { .. }
-        | AppError::RetryableWithMetadata { .. }
         | AppError::UserVisible { .. }
         | AppError::UserVisibleWithKind { .. }
         | AppError::CredentialStore { .. } => None,
