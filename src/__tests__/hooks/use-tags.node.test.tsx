@@ -187,6 +187,19 @@ describe("useArticlesByTag", () => {
     expect(listArticlesByTagSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("shows legacy cached tag articles and keeps their tag/account/mode scope", () => {
+    const listArticlesByTagSpy = vi.spyOn(tauriCommands, "listArticlesByTag").mockResolvedValue(Result.succeed([]));
+    const key = tagQueryKeys.articlesByTag.byTagAndAccount("tag-1", "acc-1", "unread");
+    queryClient.setQueryDefaults(key, { staleTime: Infinity });
+    queryClient.setQueryData(key, sampleArticles);
+
+    const { result } = renderHook(() => useArticlesByTag("tag-1", "acc-1", { mode: "unread" }), { wrapper });
+
+    expect(result.current.data).toEqual(sampleArticles);
+    expect(queryClient.getQueryData(key)).toEqual({ pages: [sampleArticles], pageParams: [0] });
+    expect(listArticlesByTagSpy).not.toHaveBeenCalled();
+  });
+
   it("loads a second tag page from the accumulated article offset", async () => {
     const firstPage = Array.from({ length: READER_ARTICLE_PAGE_SIZE }, (_, index) => ({
       ...sampleArticles[0],

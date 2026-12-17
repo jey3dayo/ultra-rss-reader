@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   createTag,
   deleteTag,
@@ -12,10 +11,9 @@ import {
   tagArticle,
   untagArticle,
 } from "@/api/tauri-commands";
-import { createInfiniteArticleQueryData, flattenArticleQueryData } from "@/hooks/article-cache-projection";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery, unwrapReadQueryResult } from "@/hooks/create-query";
-import { articleQueryOptions, READER_ARTICLE_PAGE_SIZE } from "@/hooks/use-articles";
+import { articleQueryOptions, READER_ARTICLE_PAGE_SIZE, useInfiniteArticleQuery } from "@/hooks/use-articles";
 import {
   invalidateArticleMutationQueries,
   invalidateQueryKeysLogOnly,
@@ -142,20 +140,7 @@ export function tagArticlesQueryOptions(tagId: string | null, accountId?: string
 }
 
 export function useArticlesByTag(tagId: string | null, accountId?: string | null, options?: { mode?: ReaderFilter }) {
-  const query = tagArticlesQueryOptions(tagId, accountId, options?.mode);
-  const queryClient = useQueryClient();
-  const cachedData = queryClient.getQueryData(query.queryKey);
-  if (Array.isArray(cachedData)) {
-    queryClient.setQueryData(query.queryKey, createInfiniteArticleQueryData(cachedData));
-  }
-
-  const queryResult = useInfiniteQuery(query);
-
-  const data = useMemo(
-    () => (queryResult.data ? flattenArticleQueryData(queryResult.data) : undefined),
-    [queryResult.data],
-  );
-  return { ...queryResult, data };
+  return useInfiniteArticleQuery(tagArticlesQueryOptions(tagId, accountId, options?.mode));
 }
 
 export const useCreateTag = createMutation(
