@@ -17,23 +17,26 @@ export function ArticleMenuPositioner({
       const pane = boundaryRef?.current;
       if (!element || !pane) return;
 
+      const view = pane.ownerDocument.defaultView;
+      let lastBoundary: MenuBoundary | null = null;
+      let frame: number | undefined;
       const measure = () => {
         const { x, y, width, height } = pane.getBoundingClientRect();
-        setBoundary((current) =>
-          current?.x === x && current.y === y && current.width === width && current.height === height
-            ? current
-            : { x, y, width, height },
-        );
+        if (
+          lastBoundary?.x !== x ||
+          lastBoundary.y !== y ||
+          lastBoundary.width !== width ||
+          lastBoundary.height !== height
+        ) {
+          lastBoundary = { x, y, width, height };
+          setBoundary(lastBoundary);
+        }
+        frame = view?.requestAnimationFrame(measure);
       };
 
       measure();
-      const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-      observer?.observe(pane);
-      const view = pane.ownerDocument.defaultView;
-      view?.addEventListener("resize", measure);
       return () => {
-        observer?.disconnect();
-        view?.removeEventListener("resize", measure);
+        if (frame !== undefined) view?.cancelAnimationFrame(frame);
       };
     },
     [boundaryRef],
