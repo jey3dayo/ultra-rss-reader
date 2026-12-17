@@ -34,6 +34,7 @@ import { useUiStore } from "../../stores/ui-store";
 type ExpectedUiStoreReaderActions = UiStoreReaderSelectionActions &
   Pick<
     UiStoreState,
+    | "openAddedFeed"
     | "openSubscriptionsIndex"
     | "closeSubscriptionsWorkspace"
     | "switchSubscriptionsAccount"
@@ -129,6 +130,8 @@ function expectInitialUiStateDefaults() {
     shortcutsHelpOpen: false,
     isAddFeedDialogOpen: false,
     toastMessage: null,
+    operationToast: null,
+    companionToast: null,
     toastAnnouncements: [],
     recentlyReadIds: new Set(),
     retainedArticleIds: new Set(),
@@ -2222,6 +2225,97 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().toastMessage).toBe(failure);
     useUiStore.getState().showToast({ message: "Retry failed", severity: "error" });
     expect(useUiStore.getState().toastMessage?.message).toBe("Retry failed");
+  });
+
+  it.each(["import", "feed"])("keeps both results during sync recovery when %s finishes first", (first) => {
+    vi.useFakeTimers();
+    const store = useUiStore.getState();
+    const retry = { label: "Retry", onClick: vi.fn() };
+    const added: ToastData = {
+      message: "Added",
+      variant: "feed-added",
+      actions: [
+        { label: "Open", onClick: vi.fn() },
+        { label: "Add another", onClick: vi.fn() },
+      ],
+    };
+    store.showToast({ message: "Reconnect", variant: "sync-recovery", persistent: true, actions: [retry] });
+    const completeImport = () => store.showToast("Imported", { keepVisibleDuringSyncRecovery: true });
+    if (first === "import") completeImport();
+    store.showToast(added);
+    if (first === "feed") completeImport();
+
+    const { toastMessage, operationToast } = useUiStore.getState();
+    expect(toastMessage).toMatchObject({ message: "Reconnect", completionMessage: "Imported", actions: [retry] });
+    expect(operationToast).toEqual(added);
+
+    if (first === "feed") {
+      store.clearToast();
+      expect(useUiStore.getState().operationToast).toEqual(added);
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+      expect(useUiStore.getState().operationToast).toBeNull();
+    } else {
+      store.clearOperationToast();
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+      expect(useUiStore.getState().toastMessage).toBe(toastMessage);
+    }
+  });
+
+  it.each(["feed-added", "opml-export"] as const)(
+    "moves %s to the secondary slot when recovery arrives later",
+    (variant) => {
+      vi.useFakeTimers();
+      const store = useUiStore.getState();
+      const operation: ToastData = { message: "Done", variant, persistent: variant === "opml-export" };
+      const recovery: ToastData = { message: "Reconnect", variant: "sync-recovery", persistent: true };
+      store.showToast(operation);
+      vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS - 1);
+      store.showToast(recovery);
+      expect(useUiStore.getState().operationToast).toBe(operation);
+      vi.advanceTimersByTime(1);
+      expect(useUiStore.getState().operationToast).toBe(operation.persistent ? operation : null);
+      expect(useUiStore.getState().toastMessage).toBe(recovery);
+    },
+  );
+
+  it.each(["feed", "export"])("preserves the %s follow-up and its lifetime after recovery closes", (first) => {
+    vi.useFakeTimers();
+    const store = useUiStore.getState();
+    const added: ToastData = { message: "Added", variant: "feed-added" };
+    const failed: ToastData = { message: "Reveal failed", variant: "opml-export", severity: "error", persistent: true };
+    const followUp = first === "feed" ? added : failed;
+    const incoming = first === "feed" ? failed : added;
+
+    store.showToast({ message: "Reconnect", variant: "sync-recovery", persistent: true });
+    store.showToast(followUp);
+    store.clearToast();
+    store.showToast(incoming);
+
+    expect(useUiStore.getState().operationToast).toBe(followUp);
+    expect(useUiStore.getState().toastMessage).toBe(incoming);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().operationToast).toBe(first === "feed" ? null : failed);
+    expect(useUiStore.getState().toastMessage).toBe(first === "feed" ? failed : null);
+  });
+
+  it.each(["feed", "export"])("keeps both lifetimes if recovery returns after %s appeared first", (first) => {
+    vi.useFakeTimers();
+    const store = useUiStore.getState();
+    const recovery: ToastData = { message: "Reconnect", variant: "sync-recovery", persistent: true };
+    const feed: ToastData = { message: "Added", variant: "feed-added" };
+    const failed: ToastData = { message: "Reveal failed", variant: "opml-export", persistent: true, severity: "error" };
+    store.showToast(recovery);
+    store.showToast(first === "feed" ? feed : failed);
+    store.clearToast();
+    store.showToast(first === "feed" ? failed : feed);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS - 1);
+    store.showToast(recovery);
+    expect(useUiStore.getState().operationToast).toBe(first === "feed" ? feed : failed);
+    expect(useUiStore.getState().companionToast).toBe(first === "feed" ? failed : feed);
+    vi.advanceTimersByTime(1);
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+    expect(useUiStore.getState().operationToast).toBe(first === "feed" ? null : failed);
+    expect(useUiStore.getState().companionToast).toBe(first === "feed" ? failed : null);
   });
 
   describe("coalescing toasts", () => {

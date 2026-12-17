@@ -1,8 +1,11 @@
 mod export;
 mod import;
 
+pub(crate) use export::OpmlExportReveal;
 pub use export::{
-    __cmd__export_opml_to_file, __tauri_command_name_export_opml_to_file, export_opml_to_file,
+    __cmd__export_opml_to_file, __cmd__reveal_exported_opml,
+    __tauri_command_name_export_opml_to_file, __tauri_command_name_reveal_exported_opml,
+    export_opml_to_file, reveal_exported_opml,
 };
 pub use import::{__cmd__import_opml, __tauri_command_name_import_opml, import_opml};
 
