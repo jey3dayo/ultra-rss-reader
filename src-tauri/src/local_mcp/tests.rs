@@ -37,13 +37,12 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
 
     let mut invalid = Credential::new();
     invalid.endpoint = endpoint;
-    let mut wrong = connect(endpoint)
-        .await
-        .expect("wrong-key peer should connect without sharing credentials");
-    let mut peer = tokio::time::timeout(TIMEOUT, listener.accept())
-        .await
-        .expect("the wrong-key peer should reach the handshake")
-        .unwrap();
+    let (mut peer, mut wrong) = tokio::time::timeout(TIMEOUT, async {
+        tokio::try_join!(biased; listener.accept(), connect(endpoint))
+    })
+    .await
+    .expect("the wrong-key peer should reach the listening server after the previous disconnect")
+    .expect("wrong-key peer should connect without sharing credentials");
     assert_pairing_declined(&mut wrong, &mut peer, &invalid, &key).await;
     drop(peer);
     drop(wrong);
@@ -90,13 +89,12 @@ async fn assert_pairing_declined<C, S>(
 }
 
 async fn assert_authenticated_round_trip(listener: &mut Listener, key: &Credential) {
-    let mut peer = connect(key.endpoint)
-        .await
-        .expect("the same listener must still allow a valid connection");
-    let mut connection = tokio::time::timeout(TIMEOUT, listener.accept())
-        .await
-        .expect("the listener must accept a valid peer after a prior disconnect")
-        .unwrap();
+    let (mut connection, mut peer) = tokio::time::timeout(TIMEOUT, async {
+        tokio::try_join!(biased; listener.accept(), connect(key.endpoint))
+    })
+    .await
+    .expect("the listener must accept a valid peer after a prior disconnect")
+    .expect("the same listener must still allow a valid connection");
     let server = async {
         let (request, client, server) = protocol::receive(&mut connection, key)
             .await
