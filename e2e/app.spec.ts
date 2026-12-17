@@ -223,6 +223,61 @@ test.describe("Ultra RSS Reader - basic rendering", () => {
     await expect(page.getByRole("heading", { name: /Unread|未読/i })).toBeVisible();
   });
 
+  test("keeps an open article context menu inside the list as the pane narrows", async ({ page }) => {
+    await page.setViewportSize({ width: 1160, height: 650 });
+    const pane = page.locator('[data-article-list-pane="true"]').filter({ visible: true });
+    const row = pane.getByRole("option").first();
+    await expect(row).toBeVisible();
+    const rowBox = await expectMeasurableBox(row, "first article row");
+    await row.click({ button: "right", position: { x: rowBox.width - 6, y: 12 } });
+
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const widestOverflow = async () => {
+      const [listBox, menuBox] = await Promise.all([pane.boundingBox(), menu.boundingBox()]);
+      if (!listBox || !menuBox) return Number.POSITIVE_INFINITY;
+      return Math.max(listBox.x - menuBox.x, menuBox.x + menuBox.width - (listBox.x + listBox.width));
+    };
+
+    await expect.poll(widestOverflow).toBeLessThanOrEqual(0);
+    for (const width of [176, 96]) {
+      await pane.evaluate((element, width) => {
+        element.style.width = `${width}px`;
+        element.style.flexShrink = "0";
+      }, width);
+      await expect.poll(widestOverflow).toBeLessThanOrEqual(0);
+    }
+    await expect(menu.getByRole("menuitem", { name: /Copy link|記事のリンクをコピー/ })).toBeVisible();
+  });
+
+  test("keeps an open article context menu inside the list as the pane moves", async ({ page }) => {
+    await page.setViewportSize({ width: 1160, height: 650 });
+    const pane = page.locator('[data-article-list-pane="true"]').filter({ visible: true });
+    const row = pane.getByRole("option").first();
+    const rowBox = await expectMeasurableBox(row, "first article row");
+    await row.click({ button: "right", position: { x: rowBox.width - 6, y: 12 } });
+
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const original = await expectMeasurableBox(pane, "article list pane");
+    await pane.evaluate((element) => {
+      element.style.transform = "translateX(-220px)";
+    });
+    const shifted = await expectMeasurableBox(pane, "moved article list pane");
+    expect(shifted.x).toBe(original.x - 220);
+    expect(shifted.width).toBe(original.width);
+    expect(shifted.height).toBe(original.height);
+
+    await expect
+      .poll(async () => {
+        const box = await menu.boundingBox();
+        if (!box) return Number.POSITIVE_INFINITY;
+        return Math.max(shifted.x - box.x, box.x + box.width - (shifted.x + shifted.width));
+      })
+      .toBeLessThanOrEqual(0);
+    await expect(menu.getByRole("menuitem", { name: /Copy link|記事のリンクをコピー/ })).toBeVisible();
+  });
+
   test("shows reader shortcuts without changing button names", async ({ page }) => {
     const search = page.getByRole("button", { name: /^(Search articles|記事を検索)$/i });
     await expect(search).toHaveAttribute("aria-description", "/");
