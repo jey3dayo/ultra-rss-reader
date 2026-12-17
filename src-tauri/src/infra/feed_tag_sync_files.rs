@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use crate::domain::error::{DomainError, DomainResult};
-use crate::domain::feed_tag::daily::{is_uuid, Operation};
 use crate::domain::feed_tag::transfer::is_digest;
+use crate::domain::feed_tag::{daily::Operation, is_uuid};
 
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 const MAX_TOTAL: u64 = 64 * 1024 * 1024;

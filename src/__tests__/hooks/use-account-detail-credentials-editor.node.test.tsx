@@ -3,7 +3,7 @@ import { Result } from "@praha/byethrow";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleWarn } from "@tests/helpers/console-spies";
-import { createTestQueryClient } from "@tests/helpers/create-wrapper";
+import { createQueryWrapper, createTestQueryClient } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
@@ -18,6 +18,7 @@ import {
 } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
 import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/account-detail/use-account-detail-credentials-editor";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
+import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -34,6 +35,12 @@ vi.mock("@/api/tauri-commands", () => ({
   getAccountCloudflareAccess: getAccountCloudflareAccessMock,
   testAccountConnection: testAccountConnectionMock,
   updateAccountCredentials: updateAccountCredentialsMock,
+}));
+
+const getLocalMcpAccessMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
+  getLocalMcpAccess: getLocalMcpAccessMock,
 }));
 
 setupBrowserTestDom();
@@ -178,6 +185,37 @@ describe("useAccountDetailCredentialsEditor", () => {
     expect(useUiStore.getState().toastMessage?.message).not.toBe(
       t("account.cloudflare_access_metadata_required_for_origin_change"),
     );
+  });
+
+  it.each(["server_url", "username"] as const)("refreshes mounted MCP access after changing %s", async (field) => {
+    setTauriRuntimePresent();
+    const account = sampleAccounts[1];
+    const { wrapper, queryClient } = createQueryWrapper();
+    const next = field === "server_url" ? "https://reader2.example.com" : "reader2";
+    getLocalMcpAccessMock.mockReset();
+    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed("enabled"));
+    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed("blocked"));
+    updateAccountCredentialsMock.mockResolvedValue(Result.succeed({ ...account, [field]: next }));
+    const { result, unmount } = renderHook(
+      () => ({
+        credentials: useAccountDetailCredentialsEditor({ account, queryClient, t }),
+        mcp: useLocalMcpAccess(account.id),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.mcp.status).toBe("enabled"));
+
+    act(() => {
+      if (field === "server_url") result.current.credentials.setCredServerUrl(next);
+      else result.current.credentials.setCredUsername(next);
+    });
+    await act(async () => {
+      await result.current.credentials.commitCredentials();
+    });
+    await waitFor(() => expect(result.current.mcp.status).toBe("blocked"));
+    expect(getLocalMcpAccessMock.mock.calls).toEqual([[account.id], [account.id]]);
+    unmount();
+    queryClient.clear();
   });
 
   it("sends the replace payload from authorization-required without loading the old value", async () => {

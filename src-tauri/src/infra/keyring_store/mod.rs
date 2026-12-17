@@ -21,6 +21,8 @@ mod dev_store_file;
 mod dev_store_lock;
 mod dev_store_path;
 mod diagnostics;
+#[cfg(feature = "local-mcp-preview")]
+pub(crate) mod local_mcp_pairing;
 mod lookup_mode;
 mod macos_security_cli;
 mod native_status;

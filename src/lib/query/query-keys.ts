@@ -32,6 +32,7 @@ export const QUERY_KEY_ROOTS = {
   accounts: createSchemaVersionedQueryKey("accounts"),
   feeds: createSchemaVersionedQueryKey("feeds"),
   feedTags: createSchemaVersionedQueryKey("feedTags"),
+  localMcpAccess: createSchemaVersionedQueryKey("localMcpAccess"),
   feedTagged: createSchemaVersionedQueryKey("feedTagged"),
   folders: createSchemaVersionedQueryKey("folders"),
   articles: createSchemaVersionedQueryKey("articles"),
@@ -66,6 +67,10 @@ export const queryKeys = {
   feedTags: {
     root: QUERY_KEY_ROOTS.feedTags,
     byAccount: (accountId: string | null) => [...QUERY_KEY_ROOTS.feedTags, normalizeQueryAccountId(accountId)] as const,
+  },
+  localMcpAccess: {
+    root: QUERY_KEY_ROOTS.localMcpAccess,
+    byAccount: (accountId: string) => [...QUERY_KEY_ROOTS.localMcpAccess, accountId] as const,
   },
   feedTagged: {
     root: QUERY_KEY_ROOTS.feedTagged,

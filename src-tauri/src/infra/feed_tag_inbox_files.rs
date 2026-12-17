@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use super::feed_tag_sync_files::{directory, group_directory};
 use crate::domain::error::{DomainError, DomainResult};
-use crate::domain::feed_tag::{daily::is_uuid, inbox::MAX_REQUEST_BYTES};
+use crate::domain::feed_tag::{inbox::MAX_REQUEST_BYTES, is_uuid};
 
 const MAX_ENTRIES: usize = 1024;
 const MAX_CATALOG: usize = 8 * 1024 * 1024;

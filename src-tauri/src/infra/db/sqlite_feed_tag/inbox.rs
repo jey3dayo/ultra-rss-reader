@@ -81,16 +81,22 @@ pub(crate) fn held_for_private(conn: &Connection, account: &str) -> DomainResult
 pub(crate) struct Catalog {
     version: u8,
     receiver_id: String,
-    tags: Vec<TagDefinition>,
-    subscriptions: Vec<Subscription>,
+    #[serde(flatten)]
+    snapshot: CatalogSnapshot,
 }
 
 #[derive(Serialize)]
-struct Subscription {
-    id: String,
-    name: String,
-    folder: Option<String>,
-    tag_ids: Vec<String>,
+pub(crate) struct CatalogSnapshot {
+    pub(crate) tags: Vec<TagDefinition>,
+    pub(crate) subscriptions: Vec<Subscription>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Subscription {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) folder: Option<String>,
+    pub(crate) tag_ids: Vec<String>,
 }
 
 fn subscription_id(group: &str, remote: &str) -> String {
@@ -132,6 +138,17 @@ pub(crate) fn catalog(
     channel: &Channel,
     receiver: &str,
 ) -> DomainResult<Catalog> {
+    Ok(Catalog {
+        version: VERSION,
+        receiver_id: receiver.to_owned(),
+        snapshot: catalog_snapshot(conn, channel)?,
+    })
+}
+
+pub(crate) fn catalog_snapshot(
+    conn: &Connection,
+    channel: &Channel,
+) -> DomainResult<CatalogSnapshot> {
     let keys = feed_keys(conn, &channel.account)?;
     let index = subscription_index(&keys, &channel.group);
     let view = shared_projection(conn, &channel.account)?;
@@ -164,9 +181,7 @@ pub(crate) fn catalog(
             });
         }
     }
-    Ok(Catalog {
-        version: VERSION,
-        receiver_id: receiver.to_owned(),
+    Ok(CatalogSnapshot {
         tags: view
             .names
             .into_iter()

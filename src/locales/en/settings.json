@@ -237,6 +237,13 @@
     "show_in_toolbar": "Show in toolbar",
     "copy_link": "Copy link"
   },
+  "local_mcp": {
+    "heading": "Local MCP (preview)",
+    "access": "Allow read access for this account",
+    "note": "While URR is running, local MCP clients allowed by your operating system can read subscription and label names. Only the first client to connect is paired. To switch clients, turn access off and on again, then restart the MCP client.",
+    "other_account": "Another account already has local MCP access. Turn it off before switching accounts.",
+    "error": "Could not change local MCP access. Check that label requests are enabled and that the system credential store is available."
+  },
   "tag_sync": {
     "inbox_failed": "Could not process agent $t(common:terms.label) requests. Check read and write access to the intake folder and sync again.",
     "inbox_held": "This device has unshared $t(common:terms.label) changes. Agent requests will not be applied. Manual changes and regular sync remain available.",

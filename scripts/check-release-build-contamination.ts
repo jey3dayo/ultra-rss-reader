@@ -388,9 +388,16 @@ export const checkReleaseDependencyGraph = (
       killSignal: "SIGKILL",
     });
     if (!tree.trim()) return ["unable to verify the release dependency graph: cargo tree returned empty output"];
-    return tree.includes("tauri-plugin-mcp-bridge")
-      ? ["release dependency graph (cargo tree without --features mcp-bridge) must not include tauri-plugin-mcp-bridge"]
-      : [];
+    const errors = [];
+    if (tree.includes("tauri-plugin-mcp-bridge")) {
+      errors.push(
+        "release dependency graph (cargo tree without --features mcp-bridge) must not include tauri-plugin-mcp-bridge",
+      );
+    }
+    if (/\brmcp v\d/u.test(tree)) {
+      errors.push("release dependency graph must not include rmcp from local-mcp-preview");
+    }
+    return errors;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const stderr =

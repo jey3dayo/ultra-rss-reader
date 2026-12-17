@@ -264,7 +264,7 @@ fn catalog_checks_subscription_and_folder_urls_after_removing_control_characters
     )
     .unwrap();
     let output = catalog(&conn, &channel, &receiver_id).unwrap();
-    let subscription = &output.subscriptions[0];
+    let subscription = &output.snapshot.subscriptions[0];
     assert_eq!(subscription.name, "");
     assert_eq!(subscription.folder.as_deref(), Some(""));
 }

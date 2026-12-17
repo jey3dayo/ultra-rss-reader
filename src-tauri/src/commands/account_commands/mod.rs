@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::commands::dto::{AccountDto, AppError};
 use crate::commands::sync_providers::{GReaderSession, SessionError};
@@ -162,7 +162,8 @@ pub fn update_account_sync(
 }
 
 #[tauri::command]
-pub fn update_account_credentials(
+pub async fn update_account_credentials(
+    app: AppHandle,
     state: State<'_, AppState>,
     account_id: String,
     server_url: Option<String>,
@@ -170,41 +171,59 @@ pub fn update_account_credentials(
     password: Option<String>,
     cloudflare_access: Option<CloudflareAccessArg>,
 ) -> Result<AccountDto, AppError> {
-    let id = AccountId(account_id);
-    let _guard = crate::commands::start_database_maintenance(state.syncing.as_ref())?;
+    let db = state.db.clone();
+    let syncing = state.syncing.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let id = AccountId(account_id);
+        let _guard = crate::commands::start_database_maintenance(syncing.as_ref())?;
 
-    let db = crate::commands::lock_db(&state.db)?;
-    let repo = SqliteAccountRepository::new(db.writer());
-    let current_account = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
-        message: "Account not found".into(),
-    })?;
-    let server_url = normalize_updated_account_server_url(&current_account, server_url.as_deref())?;
-    let mut planned_account = current_account;
-    planned_account.server_url = server_url.clone();
-    planned_account.username = username.clone();
-    let account = persist_account_credentials(
-        &planned_account,
-        password.as_deref(),
-        &cloudflare_access.unwrap_or_default(),
-        false,
-        &OsAccountCredentialStore,
-        || {
-            let transaction = db
-                .writer()
-                .unchecked_transaction()
-                .map_err(crate::domain::error::DomainError::from)?;
-            let repo = SqliteAccountRepository::new(&transaction);
-            repo.update_credentials(&id, server_url.as_deref(), username.as_deref())?;
-            let account = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
-                message: "Account not found".into(),
-            })?;
-            transaction
-                .commit()
-                .map_err(crate::domain::error::DomainError::from)?;
-            Ok(account)
-        },
-    )?;
-    account_dto_from_repo(&repo, account)
+        let db = crate::commands::lock_db(&db)?;
+        let repo = SqliteAccountRepository::new(db.writer());
+        let current_account = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
+            message: "Account not found".into(),
+        })?;
+        let server_url =
+            normalize_updated_account_server_url(&current_account, server_url.as_deref())?;
+        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        let scope_changed =
+            current_account.server_url != server_url || current_account.username != username;
+        let mut planned_account = current_account;
+        planned_account.server_url = server_url.clone();
+        planned_account.username = username.clone();
+        let account = persist_account_credentials(
+            &planned_account,
+            password.as_deref(),
+            &cloudflare_access.unwrap_or_default(),
+            false,
+            &OsAccountCredentialStore,
+            || {
+                let transaction = db
+                    .writer()
+                    .unchecked_transaction()
+                    .map_err(crate::domain::error::DomainError::from)?;
+                let repo = SqliteAccountRepository::new(&transaction);
+                repo.update_credentials(&id, server_url.as_deref(), username.as_deref())?;
+                let account = repo.find_by_id(&id)?.ok_or_else(|| AppError::UserVisible {
+                    message: "Account not found".into(),
+                })?;
+                transaction
+                    .commit()
+                    .map_err(crate::domain::error::DomainError::from)?;
+                Ok(account)
+            },
+        )?;
+        let response = account_dto_from_repo(&repo, account);
+        drop(db);
+        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        if scope_changed {
+            super::local_mcp::revoke_account(&app, id.as_ref());
+        }
+        #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+        let _ = app;
+        response
+    })
+    .await
+    .map_err(|_| account_task_failed())?
 }
 
 #[tauri::command]
@@ -325,6 +344,28 @@ fn persist_connection_verification_result(
 }
 
 #[tauri::command]
-pub fn delete_account(state: State<'_, AppState>, account_id: String) -> Result<(), AppError> {
-    delete_account_with_sync_boundary(&state.db, state.syncing.as_ref(), AccountId(account_id))
+pub async fn delete_account(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_id: String,
+) -> Result<(), AppError> {
+    let db = state.db.clone();
+    let syncing = state.syncing.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let id = AccountId(account_id);
+        delete_account_with_sync_boundary(&db, syncing.as_ref(), id.clone())?;
+        #[cfg(all(debug_assertions, feature = "local-mcp-preview"))]
+        super::local_mcp::revoke_account(&app, id.as_ref());
+        #[cfg(not(all(debug_assertions, feature = "local-mcp-preview")))]
+        let _ = app;
+        Ok(())
+    })
+    .await
+    .map_err(|_| account_task_failed())?
+}
+
+fn account_task_failed() -> AppError {
+    AppError::Retryable {
+        message: "Could not finish updating account settings".to_string(),
+    }
 }

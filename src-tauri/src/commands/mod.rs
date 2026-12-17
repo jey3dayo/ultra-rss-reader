@@ -9,6 +9,7 @@ pub mod feed_tag_commands;
 pub mod feed_tag_sync;
 pub mod feed_tag_transfer_commands;
 pub mod local_account_sync_commands;
+pub mod local_mcp;
 pub mod log_commands;
 pub mod mute_keyword_commands;
 pub mod opml_commands;
@@ -88,9 +89,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         "list_accounts"
         | "get_account_cloudflare_access"
         | "update_account_sync"
-        | "update_account_credentials"
         | "rename_account"
-        | "delete_account"
         | "list_folders"
         | "create_folder"
         | "reorder_folders"
@@ -159,6 +158,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_tag_article_counts" => CommandDbLockPolicy::BlockingLock,
         "add_account"
         | "test_account_connection"
+        | "update_account_credentials"
+        | "delete_account"
         | "set_credential_storage"
         | "add_local_feed"
         | "delete_feed"
@@ -167,6 +168,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "rename_folder"
         | "update_feed_folder"
         | "get_feed_tag_sync"
+        | "get_local_mcp_access"
+        | "set_local_mcp_access"
         | "configure_feed_tag_sync"
         | "run_feed_tag_sync"
         | "trigger_sync"

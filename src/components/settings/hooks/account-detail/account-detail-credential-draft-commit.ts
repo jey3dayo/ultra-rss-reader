@@ -243,6 +243,17 @@ export function createCredentialDraftCommitter(
         return { saved: false, updatedAccount: null };
       }
 
+      Result.pipe(
+        saveResult,
+        Result.inspect((updated) => {
+          if (updated.server_url === account.server_url && updated.username === account.username) return;
+          const queryKey = queryKeys.localMcpAccess.root;
+          if (queryClient.getQueryCache().find({ queryKey, exact: false, type: "active" })) {
+            invalidateQueryKeysLogOnly(queryClient, [queryKey]);
+          }
+        }),
+      );
+
       const failureOutcome = resolveCredentialSaveFailure(saveResult, accessOperationPending);
       if (failureOutcome !== null) {
         return failureOutcome;

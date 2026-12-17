@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::daily::is_uuid;
+use super::is_uuid;
 use super::transfer::{is_digest, validate_definition, TagDefinition};
 
 pub(crate) const VERSION: u8 = 1;
