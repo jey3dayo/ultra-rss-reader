@@ -75,6 +75,10 @@ function createSidebarFixture() {
       tags = tags.map((tag) => ({ ...tag, feed_ids: [target.id] }));
       return null;
     }
+    if (cmd === "remove_feed_tag_links") {
+      tags = tags.map((tag) => ({ ...tag, feed_ids: [] }));
+      return null;
+    }
     return undefined;
   });
   setupTauriMocks(handler);
@@ -99,6 +103,9 @@ function createSidebarFixture() {
 async function openTagEditor(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
   fireEvent.contextMenu(trigger, { clientX: 80, clientY: 30 });
   fireEvent.click(trigger, { ctrlKey: true });
+  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  labels.focus();
+  await user.keyboard("{ArrowRight}");
   await user.click(await screen.findByRole("menuitem", { name: "Edit labels…" }));
 }
 
@@ -120,6 +127,30 @@ it("edits the feed under the sidebar pointer, not the selected feed, without nav
   expect(props.selectFeed).not.toHaveBeenCalled();
   expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: selected.id });
   expect(useUiStore.getState().subscriptionsWorkspace).toBeNull();
+});
+
+it("toggles membership from the feed context menu without moving the feed", async () => {
+  const user = userEvent.setup();
+  const { props, wrapper, selected, target, calls } = createSidebarFixture();
+  render(<SidebarFixture {...props} />, { wrapper });
+  fireEvent.contextMenu(screen.getByRole("button", { name: target.title }));
+  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  labels.focus();
+  await user.keyboard("{ArrowRight}");
+  const priority = await screen.findByRole("menuitemcheckbox", { name: "Priority" });
+  await user.click(priority);
+  await waitFor(() => expect(priority).toBeChecked());
+  await user.click(priority);
+  await waitFor(() => expect(priority).not.toBeChecked());
+  for (const cmd of ["add_feed_tag_links", "remove_feed_tag_links"]) {
+    expect(calls).toContainEqual({
+      cmd,
+      args: { accountId: target.account_id, tagIds: ["priority"], feedIds: [target.id] },
+    });
+  }
+  expect(calls.some(({ cmd }) => cmd === "move_feed")).toBe(false);
+  expect(props.selectFeed).not.toHaveBeenCalled();
+  expect(useUiStore.getState().selection).toEqual({ type: "feed", feedId: selected.id });
 });
 
 it("keeps the captured feed editable when its row disappears and returns focus to the sidebar account", async () => {

@@ -147,7 +147,7 @@ export type UiActions = {
   selectFolderFromCurrentContext: (folderId: string) => void;
   selectSmartView: (kind: SmartViewKind) => void;
   selectFeedTag: (accountId: string, tagId: string) => void;
-  setFeedTagFilter: (accountId: string, owner: UiStoreReaderSelection, ids: string[]) => void;
+  handleFeedTagDeleted: (accountId: string, tagId: string) => void;
   selectTag: (tagId: string) => void;
   selectTagFromCurrentContext: (tagId: string) => void;
   handleTagDeleted: (deletedTagId: string) => void;
@@ -332,7 +332,7 @@ export type UiStoreReaderActions = Pick<
   | "selectFolderFromCurrentContext"
   | "selectSmartView"
   | "selectFeedTag"
-  | "setFeedTagFilter"
+  | "handleFeedTagDeleted"
   | "selectTag"
   | "selectTagFromCurrentContext"
   | "handleTagDeleted"
@@ -378,7 +378,7 @@ export type UiStoreReaderSelectionActions = Pick<
   | "selectFolderFromCurrentContext"
   | "selectSmartView"
   | "selectFeedTag"
-  | "setFeedTagFilter"
+  | "handleFeedTagDeleted"
   | "selectTag"
   | "selectTagFromCurrentContext"
   | "handleTagDeleted"

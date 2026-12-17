@@ -90,7 +90,7 @@ describe("useConfirmMarkAllRead", () => {
     act(() => result.current({ count: 4, scope: "folder", onConfirm }));
     const pending = showConfirm.mock.calls[0]?.[1];
     showConfirm.mockClear();
-    act(() => useUiStore.getState().setFeedTagFilter("account", useUiStore.getState().selection, ["a"]));
+    act(() => useUiStore.getState().selectFeedTag("account", "a"));
     act(() => {
       pending();
       result.current({ count: 4, scope: "folder", onConfirm });
