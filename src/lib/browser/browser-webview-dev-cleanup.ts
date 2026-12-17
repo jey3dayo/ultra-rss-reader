@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { type AppError, closeBrowserWebview } from "@/api/tauri-commands";
-import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
+import { runBrowserWebviewClosure } from "@/lib/browser/browser-webview-operation-queue";
 
 type BrowserWebviewDevCleanupRegistration = {
   registered: boolean;
@@ -31,7 +31,7 @@ function logDevCleanupFailure(error: AppError | unknown) {
 }
 
 function closeBrowserWebviewForDevCleanup() {
-  void enqueueBrowserWebviewOperation(() => closeBrowserWebview(false))
+  void runBrowserWebviewClosure(() => closeBrowserWebview(false))
     .then((result) => {
       Result.pipe(
         result,

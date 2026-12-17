@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { closeBrowserWebview } from "@/api/tauri-commands";
-import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
+import { runBrowserWebviewClosure } from "@/lib/browser/browser-webview-operation-queue";
 import { useUiStore } from "@/stores/ui-store";
 
 const BROWSER_WEBVIEW_CLOSE_TIMEOUT_MS = 2_000;
@@ -15,7 +15,7 @@ export function hasPendingBrowserWebviewClose(): boolean {
 
 export function closeBrowserWebviewForReaderRequest(requestId: number) {
   pendingNativeCloses += 1;
-  const result = enqueueBrowserWebviewOperation(() =>
+  const result = runBrowserWebviewClosure(() =>
     useUiStore.getState().browserRequestId === requestId
       ? closeBrowserWebview(false)
       : Promise.resolve(Result.succeed(null)),
