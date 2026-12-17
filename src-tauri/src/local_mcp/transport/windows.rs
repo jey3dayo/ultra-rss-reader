@@ -151,3 +151,62 @@ pub(in crate::local_mcp) async fn connect(endpoint: Uuid) -> io::Result<NamedPip
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSidToSidW, GetSecurityInfo, SE_KERNEL_OBJECT,
+    };
+    use windows_sys::Win32::Security::{
+        EqualSid, GetAce, ACCESS_ALLOWED_ACE, DACL_SECURITY_INFORMATION,
+    };
+
+    #[tokio::test]
+    async fn actual_pipe_dacl_contains_only_the_current_token_user() {
+        let endpoint = Uuid::new_v4();
+        let _listener = Listener::bind(endpoint).unwrap();
+        let peer = connect(endpoint).await.unwrap();
+        let expected = user_sid()
+            .unwrap()
+            .encode_utf16()
+            .chain(Some(0))
+            .collect::<Vec<_>>();
+        let mut expected_sid = null_mut();
+        let mut descriptor = null_mut();
+        let mut acl = null_mut();
+        // SAFETY: The input is a NUL-terminated SID, the handle is valid, and
+        // the returned ACL and ACE live within the owned security descriptor.
+        unsafe {
+            assert_ne!(
+                ConvertStringSidToSidW(expected.as_ptr(), &mut expected_sid),
+                0
+            );
+            let expected_sid = LocalAllocation(NonNull::new(expected_sid).unwrap());
+            assert_eq!(
+                GetSecurityInfo(
+                    peer.as_raw_handle(),
+                    SE_KERNEL_OBJECT,
+                    DACL_SECURITY_INFORMATION,
+                    null_mut(),
+                    null_mut(),
+                    &mut acl,
+                    null_mut(),
+                    &mut descriptor,
+                ),
+                0
+            );
+            let _descriptor = LocalAllocation(NonNull::new(descriptor).unwrap());
+            assert!(!acl.is_null());
+            assert_eq!((*acl).AceCount, 1);
+            let mut ace = null_mut();
+            assert_ne!(GetAce(acl, 0, &mut ace), 0);
+            assert!(!ace.is_null());
+            let allowed = &*ace.cast::<ACCESS_ALLOWED_ACE>();
+            const ACCESS_ALLOWED_ACE_TYPE: u8 = 0;
+            assert_eq!(allowed.Header.AceType, ACCESS_ALLOWED_ACE_TYPE);
+            let sid = std::ptr::addr_of!(allowed.SidStart).cast_mut().cast();
+            assert_ne!(EqualSid(expected_sid.0.as_ptr(), sid), 0);
+        }
+    }
+}

@@ -24,6 +24,15 @@ struct Session {
     worker: JoinHandle<()>,
 }
 
+impl Session {
+    fn stop(mut self) {
+        self.worker.abort();
+        // Settings commands run this on a blocking thread. Do not confirm
+        // revocation while the socket task can still start a reply.
+        let _ = tokio::runtime::Handle::current().block_on(&mut self.worker);
+    }
+}
+
 impl Drop for Session {
     fn drop(&mut self) {
         self.worker.abort();
@@ -110,6 +119,9 @@ impl Access {
         let key = Credential::new();
         let listener = Listener::bind(key.endpoint).map_err(|_| Failure::Unavailable)?;
         credential::store(&key)?;
+        if let Some(previous) = active.take() {
+            previous.stop();
+        }
         let session_scope = scope.clone();
         *active = Some(Session {
             scope,
@@ -134,8 +146,7 @@ impl Access {
                 }
         });
         if revoke {
-            drop(active.take());
-            credential::revoke();
+            Self::stop(active);
         }
     }
 
@@ -144,7 +155,13 @@ impl Access {
             .as_ref()
             .is_some_and(|session| session.scope.account == account)
         {
-            drop(active.take());
+            Self::stop(active);
+        }
+    }
+
+    fn stop(active: &mut Option<Session>) {
+        if let Some(session) = active.take() {
+            session.stop();
             credential::revoke();
         }
     }
@@ -271,7 +288,13 @@ fn safe_text(text: String) -> String {
         .take(512)
         .collect::<String>();
     let normalized = text.nfkc().collect::<String>();
-    if normalized.contains("://") || normalized.to_ascii_lowercase().contains("mailto:") {
+    let lower = normalized.to_ascii_lowercase();
+    if normalized.contains("://")
+        || (normalized.contains("//") && normalized.contains('@'))
+        || ["http:", "https:", "mailto:"]
+            .iter()
+            .any(|scheme| lower.contains(*scheme))
+    {
         String::new()
     } else {
         text

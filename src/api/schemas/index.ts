@@ -180,7 +180,6 @@ export {
   type FeedTagSyncStatus,
   FeedTagSyncStatusSchema,
   getFeedTagSyncArgs,
-  getLocalMcpAccessArgs,
   LocalMcpAccessSchema,
   setLocalMcpAccessArgs,
 } from "./feed-tag-sync";

@@ -159,3 +159,20 @@ fn only_the_paired_reader_gets_bounded_metadata_without_urls_or_other_accounts()
         }
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revocation_waits_until_the_reply_task_has_stopped() {
+    let db = manager();
+    let scope = enable(db.writer(), "a");
+    let (started, running) = tokio::sync::oneshot::channel();
+    let worker = tokio::spawn(async move {
+        started.send(()).unwrap();
+        std::future::pending::<()>().await;
+    });
+    running.await.unwrap();
+    let abort_handle = worker.abort_handle();
+    tokio::task::spawn_blocking(move || Session { scope, worker }.stop())
+        .await
+        .unwrap();
+    assert!(abort_handle.is_finished());
+}
