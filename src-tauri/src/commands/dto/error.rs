@@ -131,6 +131,51 @@ mod tests {
     }
 
     #[test]
+    fn domain_errors_keep_existing_diagnostic_labels_without_display_text() {
+        use std::time::Duration;
+
+        use crate::domain::error::DatabaseErrorKind;
+
+        let detail = || "認証・保存・通信の詳細".to_string();
+        for (error, expected) in [
+            (DomainError::Parse(detail()), "parse"),
+            (DomainError::Validation(detail()), "validation"),
+            (DomainError::Persistence(detail()), "persistence"),
+            (
+                DomainError::DatabasePersistence {
+                    kind: DatabaseErrorKind::FileMoved,
+                    message: detail(),
+                },
+                "persistence",
+            ),
+            (DomainError::Auth(detail()), "auth"),
+            (DomainError::Keychain(detail()), "keychain"),
+            (
+                DomainError::ResponseHeaderTimeout {
+                    elapsed: Duration::from_secs(1),
+                },
+                "retryable",
+            ),
+            (
+                DomainError::RateLimitWithRetryAfter {
+                    message: detail(),
+                    retry_after_seconds: 30,
+                },
+                "retryable",
+            ),
+            (
+                DomainError::DatabaseMigration {
+                    kind: DatabaseErrorKind::FileMoved,
+                    message: detail(),
+                },
+                "user-visible",
+            ),
+        ] {
+            assert_eq!(AppError::diagnostic_kind_for_domain(&error), expected);
+        }
+    }
+
+    #[test]
     fn diagnostic_kind_is_a_static_label_without_message_text() {
         const SENTINEL: &str = "https://secret-sentinel.invalid/acct-42";
         let errors = [

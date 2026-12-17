@@ -89,7 +89,7 @@ pub(super) async fn push_pending_greader_mutations(
                         .extend(batch.iter().map(|(_, pm)| pm.remote_entry_id.clone()));
                 }
                 Err(error) => {
-                    let error_kind = AppError::from(error).diagnostic_kind();
+                    let error_kind = AppError::diagnostic_kind_for_domain(&error);
                     for (id, _) in batch {
                         let (feed_id, host_class) = log_context(*id);
                         log::warn!(

@@ -130,6 +130,23 @@ impl From<DomainError> for AppError {
 }
 
 impl AppError {
+    pub(crate) fn diagnostic_kind_for_domain(error: &DomainError) -> &'static str {
+        match error {
+            DomainError::Network(_)
+            | DomainError::ResponseHeaderTimeout { .. }
+            | DomainError::RateLimit(_)
+            | DomainError::RateLimitWithRetryAfter { .. } => "retryable",
+            DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
+            DomainError::Auth(_) => "auth",
+            DomainError::Validation(_) => "validation",
+            DomainError::Persistence(_) | DomainError::DatabasePersistence { .. } => "persistence",
+            DomainError::Parse(_) => "parse",
+            DomainError::InvalidFeedTagTransferTarget
+            | DomainError::Migration(_)
+            | DomainError::DatabaseMigration { .. } => "user-visible",
+        }
+    }
+
     pub fn diagnostic_kind(&self) -> &'static str {
         match self {
             AppError::CredentialStore { .. } => "keychain",
