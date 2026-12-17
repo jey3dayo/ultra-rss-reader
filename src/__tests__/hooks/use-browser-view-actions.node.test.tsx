@@ -392,7 +392,7 @@ describe("useBrowserViewActions", () => {
     expect(goForwardBrowserWebviewMock).not.toHaveBeenCalled();
   });
 
-  it("ignores stale browser navigation command results after a newer command settles", async () => {
+  it("queues navigation in order and only applies the newest command result", async () => {
     const slowBack = createDeferred<Awaited<ReturnType<typeof goBackBrowserWebviewMock>>>();
     const fastBackState = createBrowserState({
       url: "https://example.com/fast-back",
@@ -431,23 +431,16 @@ describe("useBrowserViewActions", () => {
       return { ...actions, browserState, fallbackInFlightRef };
     });
 
-    let firstBack: Promise<void> | null = null;
     await act(async () => {
-      firstBack = result.current.handleGoBack();
-      await result.current.handleGoBack();
-    });
-
-    expect(result.current.browserState).toEqual(fastBackState);
-    expect(result.current.fallbackInFlightRef.current).toBe(false);
-
-    await act(async () => {
+      const firstBack = result.current.handleGoBack();
+      const secondBack = result.current.handleGoBack();
+      expect(goBackBrowserWebviewMock).toHaveBeenCalledOnce();
       slowBack.resolve(Result.succeed(slowBackState));
-      if (!firstBack) {
-        throw new Error("Missing first back command promise");
-      }
-      await firstBack;
+      await Promise.all([firstBack, secondBack]);
     });
 
+    expect(goBackBrowserWebviewMock).toHaveBeenCalledTimes(2);
+    expect(result.current.fallbackInFlightRef.current).toBe(false);
     expect(result.current.browserState).toEqual(fastBackState);
     expect(clearSurfaceIssue).toHaveBeenCalledTimes(1);
   });
@@ -666,6 +659,41 @@ describe("useBrowserViewActions", () => {
       showToast,
     });
     expect(copy).toHaveBeenCalledExactlyOnceWith(topLevelUrl);
+  });
+
+  it.each(["copy first", "navigate first"])("reads the current page in native operation order: %s", async (order) => {
+    const beforeUrl = "https://example.com/before-back";
+    const afterUrl = "https://example.com/after-back";
+    let topLevelUrl = beforeUrl;
+    const pending = createDeferred<void>();
+    getBrowserWebviewCurrentUrlMock.mockImplementationOnce(async () => {
+      if (order === "copy first") await pending.promise;
+      return Result.succeed(topLevelUrl);
+    });
+    goBackBrowserWebviewMock.mockImplementationOnce(async () => {
+      if (order === "navigate first") await pending.promise;
+      topLevelUrl = afterUrl;
+      return Result.succeed(createBrowserState({ url: afterUrl }));
+    });
+    const { result, showToast } = renderPreviewLinkActions();
+    const copy = vi.fn();
+
+    await act(async () => {
+      const actions =
+        order === "copy first"
+          ? [result.current.handleCurrentPageLink(copy), result.current.handleGoBack()]
+          : [result.current.handleGoBack(), result.current.handleCurrentPageLink(copy)];
+      if (order === "copy first") {
+        expect(goBackBrowserWebviewMock).not.toHaveBeenCalled();
+      } else {
+        expect(getBrowserWebviewCurrentUrlMock).not.toHaveBeenCalled();
+      }
+      pending.resolve();
+      await Promise.all(actions);
+    });
+
+    expect(copy).toHaveBeenCalledExactlyOnceWith(order === "copy first" ? beforeUrl : afterUrl);
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it("does not use a stale tracker or original URL when the current page cannot be read", async () => {

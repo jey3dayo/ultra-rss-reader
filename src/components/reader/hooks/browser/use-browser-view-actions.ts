@@ -66,6 +66,7 @@ export function useBrowserViewActions({
   fallbackInFlightRef,
 }: UseBrowserViewActionsParams): UseBrowserViewActionsResult {
   const browserWebviewCommandGenerationRef = useRef(0);
+  const browserViewLifetimeRef = useRef(0);
   const browserRequestId = useUiStore((state) => state.browserRequestId);
   const keepWebPreviewFocus = usePreferencesStore(
     (state) => resolvePreferenceValue(state.prefs, "web_preview_keep_focus") === "true",
@@ -74,6 +75,7 @@ export function useBrowserViewActions({
   useLayoutEffect(
     () => () => {
       browserWebviewCommandGenerationRef.current += 1;
+      browserViewLifetimeRef.current += 1;
     },
     [],
   );
@@ -131,8 +133,13 @@ export function useBrowserViewActions({
       const isCurrent = () =>
         browserWebviewCommandGenerationRef.current === commandGeneration && isActiveBrowserPreviewRequest(request);
 
-      const result = await command();
-      if (!isCurrent()) {
+      const lifetime = browserViewLifetimeRef.current;
+      const result = await enqueueBrowserWebviewOperation(() =>
+        browserViewLifetimeRef.current === lifetime && isActiveBrowserPreviewRequest(request)
+          ? command()
+          : Promise.resolve(null),
+      );
+      if (result === null || !isCurrent()) {
         return;
       }
 
@@ -207,9 +214,8 @@ export function useBrowserViewActions({
     async (action) => {
       const request = getCurrentActionRequest();
       if (!request) return;
-      const generation = browserWebviewCommandGenerationRef.current;
-      const isCurrent = () =>
-        browserWebviewCommandGenerationRef.current === generation && isActiveBrowserPreviewRequest(request);
+      const lifetime = browserViewLifetimeRef.current;
+      const isCurrent = () => browserViewLifetimeRef.current === lifetime && isActiveBrowserPreviewRequest(request);
       const result = await enqueueBrowserWebviewOperation(() =>
         isCurrent() && isWebviewReady(request) ? getBrowserWebviewCurrentUrl() : Promise.resolve(null),
       ).catch(() => null);
@@ -218,7 +224,7 @@ export function useBrowserViewActions({
         showToast({ message: i18n.t("reader:webview_url_unavailable"), severity: "error" });
         return;
       }
-      if (isWebviewReady(request)) await action(Result.unwrap(result));
+      await action(Result.unwrap(result));
     },
     [getCurrentActionRequest, isWebviewReady, showToast],
   );
