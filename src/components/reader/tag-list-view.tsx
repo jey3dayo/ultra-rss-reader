@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { Tag } from "lucide-react";
 import type { ReactNode } from "react";
 import { SidebarSectionToggle } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
@@ -113,7 +114,7 @@ function TagListItem({ tag, sidebarDensity, onSelectTag, renderContextMenu }: Ta
         onKeyDownCapture={captureKeyboardTarget}
       >
         <span className="flex size-5 shrink-0 items-center justify-center">
-          {tag.color && <span className="inline-block size-2.5 rounded-full" style={{ backgroundColor: tag.color }} />}
+          <Tag aria-hidden="true" className="size-4" color={tag.color ?? undefined} />
         </span>
         <span className="max-w-full truncate" dir="auto" title={tag.name}>
           {tag.name}

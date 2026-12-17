@@ -2922,7 +2922,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Subscriptions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Unread/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Starred/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Legacy article tags" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
   it("keeps the feeds and tags section controls alongside the feed scroll area", async () => {
@@ -2947,7 +2947,7 @@ describe("Sidebar", () => {
 
     const [feedsButton, tagsButton] = await Promise.all([
       screen.findByRole("button", { name: "Subscriptions" }),
-      screen.findByRole("button", { name: "Legacy article tags" }),
+      screen.findByRole("button", { name: "Tags" }),
     ]);
     const scrollArea = screen.getByTestId("sidebar-feed-scroll-area");
 
@@ -3117,8 +3117,8 @@ describe("Sidebar", () => {
 
     render(<Sidebar />, { wrapper: createWrapper() });
 
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Legacy article tags" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Manage legacy article tags" }));
+    fireEvent.contextMenu(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Manage tags" }));
 
     expect(useUiStore.getState().settingsOpen).toBe(true);
     expect(useUiStore.getState().settingsCategory).toBe("tags");

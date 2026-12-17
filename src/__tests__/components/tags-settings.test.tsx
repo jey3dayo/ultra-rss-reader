@@ -56,7 +56,7 @@ describe("TagsSettings", () => {
     render(<TagsSettings />);
 
     expect(screen.getByText("Tags unavailable.")).toHaveAttribute("data-tags-settings-state", "error");
-    expect(screen.queryByText("No legacy article tags.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No tags.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
   });
 

@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 
 const labels = {
-  title: "Legacy article tags",
-  feedTagsHint: "Use stars for articles. Add subscription tags from Manage subscriptions.",
+  title: "Tags",
+  feedTagsHint: "Tags apply to articles. Use labels in Subscriptions to organize feeds.",
   savedHeading: "Saved tags",
-  emptyState: "No legacy article tags.",
+  emptyState: "No tags.",
   editAriaLabel: (name: string) => `Edit ${name}`,
   deleteAriaLabel: (name: string) => `Delete ${name}`,
 };

@@ -138,8 +138,8 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
 });
 
 it.each([
-  ["ja", "エージェントのタグ依頼を受け付ける", "エージェントの依頼は適用されません"],
-  ["en", "Accept tag requests from agents", "Agent requests will not be applied"],
+  ["ja", "エージェントのラベル依頼を受け付ける", "エージェントの依頼は適用されません"],
+  ["en", "Accept label requests from agents", "Agent requests will not be applied"],
 ])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
   const { default: i18n } = await import("@/lib/i18n");
   const { default: meta, AgentInboxEnabled } = await import("./feed-tag-sync-view.stories");

@@ -1,17 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { ComponentProps } from "react";
+import { useTranslation } from "react-i18next";
 import { fn } from "storybook/test";
 import { TAG_COLOR_PRESETS } from "@/design-system";
 import { TagsSettingsView } from "./tags-settings-view";
+
+const actions: Pick<ComponentProps<typeof TagsSettingsView>, "onEdit" | "onDelete"> = { onEdit: fn(), onDelete: fn() };
 
 const meta = {
   title: "Settings/Category/TagsSettingsView",
   component: TagsSettingsView,
   tags: ["autodocs"],
   args: {
-    title: "Legacy article tags",
-    feedTagsHint: "Use stars for articles. Add subscription tags from Manage subscriptions.",
-    savedHeading: "Saved tags",
-    emptyState: "No legacy article tags.",
+    title: "",
+    feedTagsHint: "",
+    savedHeading: "",
+    emptyState: "",
     tags: [
       {
         id: "tag-1",
@@ -26,8 +30,19 @@ const meta = {
     ],
     editAriaLabel: (name: string) => `Edit ${name}`,
     deleteAriaLabel: (name: string) => `Delete ${name}`,
-    onEdit: fn(),
-    onDelete: fn(),
+    ...actions,
+  },
+  render: function TagsPreview(args) {
+    const { t } = useTranslation("settings");
+    return (
+      <TagsSettingsView
+        {...args}
+        title={t("tags.heading")}
+        feedTagsHint={t("tags.feed_tags_hint")}
+        savedHeading={t("tags.saved")}
+        emptyState={t("tags.empty_state")}
+      />
+    );
   },
   decorators: [
     (Story) => (

@@ -36,10 +36,12 @@ export function DeleteTagDialogView({
       portalContainer={portalContainer}
       title={t("delete_tag")}
       description={
-        <Trans i18nKey="confirm_delete_tag" ns="reader" values={{ name: tagName }}>
-          Are you sure you want to delete <strong>{tagName}</strong>? This tag will be removed from all articles. This
-          cannot be undone.
-        </Trans>
+        <Trans
+          i18nKey="confirm_delete_tag"
+          ns="reader"
+          values={{ name: tagName }}
+          components={{ strong: <strong /> }}
+        />
       }
       cancelLabel={tc("cancel")}
       confirmLabel={tc("delete")}

@@ -44,7 +44,7 @@ function renderResourceGroups(overrides: CommandPaletteResourceGroupsOverrides =
       devScenariosHeading: "Dev Scenarios",
       feedsHeading: "Feeds",
       foldersHeading: "Folders",
-      tagsHeading: "Legacy article tags",
+      tagsHeading: "Tags",
       articlesHeading: "Articles",
       ...overrides.headings,
     },
@@ -107,7 +107,7 @@ describe("CommandPaletteResourceGroups", () => {
     expect(screen.getByText("https://example.com")).toHaveClass("text-foreground-soft");
     expect(screen.queryByRole("option", { name: /News/ })).not.toBeInTheDocument();
 
-    const tagsGroup = screen.getByRole("group", { name: "Legacy article tags" });
+    const tagsGroup = screen.getByRole("group", { name: "Tags" });
     expect(tagsGroup).toBeInTheDocument();
     expect(within(tagsGroup).getByRole("option", { name: /Tech/ })).toBeInTheDocument();
     expect(within(tagsGroup).getByText("Tech")).toHaveClass("min-w-0", "truncate");
@@ -178,7 +178,7 @@ describe("CommandPaletteResourceGroups", () => {
       }),
     ).toBeInTheDocument();
 
-    const tagsGroup = screen.getByRole("group", { name: "Legacy article tags" });
+    const tagsGroup = screen.getByRole("group", { name: "Tags" });
     expect(within(tagsGroup).getByRole("option", { name: /Daily\s*#6f8eb8/ })).toBeInTheDocument();
 
     const articlesGroup = screen.getByRole("group", { name: "Articles" });

@@ -953,7 +953,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Legacy article tags" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Tags" })).toBeInTheDocument();
   });
 
   it("renders the shortcuts category with an svg icon", async () => {
@@ -1024,16 +1024,16 @@ describe("SettingsModal", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
-  it("guides users to subscription tags when no legacy article tags exist", async () => {
+  it("guides users to labels when no tags exist", async () => {
     const user = userEvent.setup();
     setupTauriMocks((cmd) => (cmd === "list_tags" ? [] : undefined));
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
+    await user.click(await screen.findByRole("button", { name: "Tags" }));
 
-    expect(await screen.findByText("No legacy article tags.")).toBeInTheDocument();
+    expect(await screen.findByText("No tags.")).toBeInTheDocument();
     expect(
-      screen.getByText("Use stars for articles. Add subscription tags from Manage subscriptions."),
+      screen.getByText("Tags apply to articles. Use labels in Subscriptions to organize feeds."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
@@ -1043,7 +1043,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Legacy article tags" }));
+    await user.click(await screen.findByRole("button", { name: "Tags" }));
 
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     expect(screen.getByText("Later")).toBeInTheDocument();

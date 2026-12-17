@@ -1,4 +1,4 @@
-import { Check, Tag } from "lucide-react";
+import { ArrowRight, Bookmark, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button, ControlChipButton } from "@/design-system";
@@ -11,15 +11,28 @@ import { SidebarNavButton } from "./sidebar-nav-button";
 
 export function SidebarFeedTags({ accountId, density }: { accountId: string; density: SidebarDensity }) {
   const { t } = useTranslation("reader");
-  const { data: tags } = useFeedTags(accountId);
+  const { data: tags, isError } = useFeedTags(accountId);
+  const openSubscriptions = useUiStore((s) => s.openSubscriptionsIndex);
   const selection = useUiStore((s) => s.selection);
   const selectFeedTag = useUiStore((s) => s.selectFeedTag);
-  if (!tags?.length) return null;
+  if (!tags && !isError) return null;
 
   return (
     <section aria-label={t("feed_tags.title")} className="mb-1 border-b border-border/50 pb-1 pl-3">
       <h3 className="px-1.5 py-1 text-xs font-medium text-foreground-soft">{t("feed_tags.title")}</h3>
-      {tags.map((tag) => {
+      {!tags?.length && (
+        <>
+          <p className="px-1.5 text-xs text-foreground-soft">
+            {t(isError ? "feed_tags.unavailable" : "feed_tags.empty")}
+          </p>
+          <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>
+            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+            <span className="truncate">{t("feed_tags.manage")}</span>
+            <ArrowRight aria-hidden="true" className="size-3 shrink-0" />
+          </SidebarNavButton>
+        </>
+      )}
+      {tags?.map((tag) => {
         const selected =
           selection.type === "all" && selection.feedTagIds?.length === 1 && selection.feedTagIds[0] === tag.id;
         return (
@@ -31,7 +44,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
             {...(selected ? { [SIDEBAR_SELECTED_TARGET_ATTRIBUTE]: "true" } : {})}
             onClick={() => selectFeedTag(accountId, tag.id)}
           >
-            <Tag aria-hidden="true" className="size-4 shrink-0" />
+            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
             <span className="truncate" dir="auto" title={tag.name}>
               {tag.name}
             </span>
@@ -154,6 +167,7 @@ export function ReaderFeedTagFilter() {
       aria-label={label}
     >
       <div className="flex items-center gap-2">
+        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate" title={label}>
           {label}
         </span>

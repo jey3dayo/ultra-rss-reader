@@ -99,7 +99,7 @@ function createSidebarFixture() {
 async function openTagEditor(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
   fireEvent.contextMenu(trigger, { clientX: 80, clientY: 30 });
   fireEvent.click(trigger, { ctrlKey: true });
-  await user.click(await screen.findByRole("menuitem", { name: "Edit subscription tags…" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit labels…" }));
 }
 
 it("edits the feed under the sidebar pointer, not the selected feed, without navigating away", async () => {
@@ -187,7 +187,7 @@ it("keeps keyboard focus in the tag editor when the deferred locale arrives", as
       { wrapper },
     );
     await openTagEditor(user, screen.getByRole("button", { name: target.title }));
-    const placeholder = await screen.findByRole("dialog", { name: "Subscription tags" });
+    const placeholder = await screen.findByRole("dialog", { name: "Labels" });
     const close = within(placeholder).getByRole("button", { name: "Close" });
     close.focus();
     expect(close).toHaveFocus();

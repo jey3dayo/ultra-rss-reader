@@ -37,11 +37,12 @@ export function UnsubscribeDialog({
       open={open}
       title={t("unsubscribe")}
       description={
-        <Trans i18nKey="confirm_unsubscribe" ns="reader" values={{ title: feed.title }}>
-          Unsubscribe from <strong>{feed.title}</strong>? This removes the articles, stars, and subscription tag
-          assignments saved for this feed on this device. If this subscription exists on the connected FreshRSS server,
-          it will also be removed there. This cannot be undone.
-        </Trans>
+        <Trans
+          i18nKey="confirm_unsubscribe"
+          ns="reader"
+          values={{ title: feed.title }}
+          components={{ strong: <strong /> }}
+        />
       }
       cancelLabel={tc("cancel")}
       confirmLabel={t("unsubscribe")}
