@@ -39,7 +39,7 @@ export function ArticleMenuPositioner({
     [boundaryRef],
   );
 
-  const hideUntilMeasured = boundaryRef && (!boundary || boundary.width <= 0 || boundary.height <= 0);
+  const hideUntilMeasured = boundaryRef !== undefined && boundary === null;
 
   return (
     <ContextMenu.Positioner
