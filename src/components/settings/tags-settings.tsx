@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useReducer, useRef } from "react";
+import { type Dispatch, type ReactNode, type RefObject, useLayoutEffect, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeTagColorForCommand, normalizeTagColorForView } from "@/api/schemas/commands";
 import type { TagDto } from "@/api/tauri-commands";
@@ -136,7 +136,6 @@ export function NamedTagSettings({
   after,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
-  const { t: tr } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const section = kind === "label" ? "labels" : "tags";
   const article = kind === "tag";
@@ -153,12 +152,11 @@ export function NamedTagSettings({
     stateRef.current = state;
     tagsRef.current = tags;
   });
-  const { editingTag, editRevision, deletingTag, renameName, renameColor, renameError, deleteError } = state;
+  const { editingTag, editRevision, deletingTag, renameName, renameColor } = state;
   const editDirty =
     editingTag !== null &&
     (renameName.trim() !== editingTag.name || (article && renameColor !== getEditableTagColor(editingTag.color)));
   const tagPending = creating || renaming || deleting;
-  const deleteTargetKnown = deletingTag === null || tags.some((tag) => tag.id === deletingTag.id);
   useRegisterSettingsDirtyState({
     owner: "tag",
     dirty: editDirty,
@@ -280,10 +278,56 @@ export function NamedTagSettings({
           })
         }
       />
+      <ManagedTagDialogs
+        state={state}
+        dispatch={dispatch}
+        section={section}
+        portalContainer={nestedDialogPortalRef}
+        tags={tags}
+        writable={writable}
+        renaming={renaming}
+        deleting={deleting}
+        onRename={handleRename}
+        onDelete={handleDelete}
+      />
+    </div>
+  );
+}
+
+function ManagedTagDialogs({
+  state,
+  dispatch,
+  section,
+  portalContainer,
+  tags,
+  writable,
+  renaming,
+  deleting,
+  onRename,
+  onDelete,
+}: {
+  state: TagsSettingsState;
+  dispatch: Dispatch<TagsSettingsAction>;
+  section: "tags" | "labels";
+  portalContainer: RefObject<HTMLDivElement | null>;
+  tags: readonly ManagedTag[];
+  writable: boolean;
+  renaming: boolean;
+  deleting: boolean;
+  onRename: () => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const { t } = useTranslation("settings");
+  const { t: tr } = useTranslation("reader");
+  const article = section === "tags";
+  const { editingTag, deletingTag, renameName, renameColor, renameError, deleteError } = state;
+  const deleteTargetKnown = deletingTag === null || tags.some((tag) => tag.id === deletingTag.id);
+  return (
+    <>
       <RenameTagDialogView
         open={editingTag !== null}
         modal={false}
-        portalContainer={nestedDialogPortalRef}
+        portalContainer={portalContainer}
         name={renameName}
         color={renameColor}
         loading={renaming}
@@ -295,12 +339,12 @@ export function NamedTagSettings({
         colorOptions={article ? [...TAG_COLOR_PRESETS] : undefined}
         noColorLabel={tr("no_color")}
         errorMessage={renameError}
-        onSubmit={() => void handleRename()}
+        onSubmit={() => void onRename()}
       />
       <DeleteTagDialogView
         open={deletingTag !== null}
         modal={false}
-        portalContainer={nestedDialogPortalRef}
+        portalContainer={portalContainer}
         tagName={deletingTag?.name ?? ""}
         loading={deleting}
         title={article ? undefined : t("labels.delete_title")}
@@ -310,9 +354,9 @@ export function NamedTagSettings({
         confirmDisabledReason={t(`${section}.delete_target_unavailable`)}
         errorMessage={deleteError}
         onOpenChange={(open) => !open && dispatch({ type: "close-delete" })}
-        onConfirm={() => void handleDelete()}
+        onConfirm={() => void onDelete()}
       />
-    </div>
+    </>
   );
 }
 
