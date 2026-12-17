@@ -179,6 +179,34 @@ fn a_corrupt_remote_clock_does_not_disable_local_edits_even_when_paused() {
 }
 
 #[test]
+fn a_missing_source_can_be_replaced_without_discarding_the_deletion_history() {
+    let root = tempfile::tempdir().unwrap();
+    let old = root.path().join("original");
+    std::fs::create_dir(&old).unwrap();
+    let db = member(&root.path().join("test.db"), &old);
+    tags(&db, |repo| {
+        let tag = repo.create("Removed").unwrap();
+        repo.delete(&tag.id).unwrap();
+    });
+    sync(&db);
+    let group = channel(&db).group;
+    let history = scan(&old, &group).unwrap().received;
+    std::fs::rename(old, root.path().join("moved")).unwrap();
+    let new = tempfile::tempdir().unwrap();
+    configure(
+        &db,
+        "a",
+        Setting::ChangeFolder,
+        Some(new.path().to_str().unwrap().into()),
+    )
+    .unwrap();
+    sync(&db);
+    let restored = scan(new.path(), &group).unwrap().received;
+    assert_eq!(restored.len(), 2);
+    assert!(history.iter().all(|op| restored.contains(op)));
+}
+
+#[test]
 fn changing_from_an_evicted_folder_preserves_the_source_until_downloaded() {
     let old = tempfile::tempdir().unwrap();
     let new = tempfile::tempdir().unwrap();
