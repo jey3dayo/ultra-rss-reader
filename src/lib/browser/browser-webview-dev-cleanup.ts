@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
-import { type AppError, closeBrowserWebview } from "@/api/tauri-commands";
+import { closeBrowserWebview } from "@/api/tauri-commands";
 import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
+import { classifyBrowserWebviewCloseFailure } from "@/lib/browser/browser-webview-state";
 
 type BrowserWebviewDevCleanupRegistration = {
   registered: boolean;
@@ -10,19 +11,8 @@ const cleanupRegistration = globalThis as typeof globalThis & {
   __ultraBrowserWebviewDevCleanup?: BrowserWebviewDevCleanupRegistration;
 };
 
-function isAlreadyClosedBrowserWebviewError(error: AppError | unknown) {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
-        ? error.message
-        : "";
-  const normalizedMessage = message.toLowerCase();
-  return normalizedMessage.includes("not open") || normalizedMessage.includes("not found");
-}
-
-function logDevCleanupFailure(error: AppError | unknown) {
-  if (isAlreadyClosedBrowserWebviewError(error)) {
+function logDevCleanupFailure(error: unknown) {
+  if (classifyBrowserWebviewCloseFailure(error) === "already-closed") {
     console.info("Embedded browser webview was already closed during dev cleanup:", error);
     return;
   }

@@ -1,35 +1,11 @@
 import { Result } from "@praha/byethrow";
 import { useEffect } from "react";
-import type { AppError } from "@/api/tauri-commands";
+import { classifyBrowserWebviewCloseFailure } from "@/lib/browser/browser-webview-state";
 import { closeBrowserWebviewForReaderRequest } from "@/lib/browser/close-browser-webview-before-reader-mode";
 import { useUiStore } from "@/stores/ui-store";
 
-type BrowserWebviewCloseFailureCategory =
-  "already-closed" | "beforeunload-blocked" | "page-script-failed" | "native-close-failed";
-
-function categorizeBrowserWebviewCloseFailure(error: AppError | unknown): BrowserWebviewCloseFailureCategory {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
-        ? error.message
-        : "";
-  const normalizedMessage = message.toLowerCase();
-
-  if (normalizedMessage.includes("not open") || normalizedMessage.includes("not found")) {
-    return "already-closed";
-  }
-  if (normalizedMessage.includes("beforeunload")) {
-    return "beforeunload-blocked";
-  }
-  if (normalizedMessage.includes("script") || normalizedMessage.includes("javascript")) {
-    return "page-script-failed";
-  }
-  return "native-close-failed";
-}
-
-function logBrowserWebviewCloseFailure(error: AppError | unknown) {
-  const category = categorizeBrowserWebviewCloseFailure(error);
+function logBrowserWebviewCloseFailure(error: unknown) {
+  const category = classifyBrowserWebviewCloseFailure(error);
 
   if (category === "already-closed") {
     console.info("Embedded browser webview was already closed during cleanup:", error);

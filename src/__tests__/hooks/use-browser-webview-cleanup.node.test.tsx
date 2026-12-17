@@ -2,7 +2,7 @@ import { Result } from "@praha/byethrow";
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AppError } from "@/api/tauri-commands";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { closeBrowserWebview } from "@/api/tauri-commands";
 import { useBrowserWebviewCleanup } from "@/components/reader/hooks/browser/use-browser-webview-cleanup";
 import { useUiStore } from "@/stores/ui-store";
@@ -69,11 +69,13 @@ describe("useBrowserWebviewCleanup", () => {
     expect(closeBrowserWebviewMock).not.toHaveBeenCalled();
   });
 
-  it("logs Result failures from the close command during unmount cleanup", async () => {
-    const closeError: AppError = {
+  it("logs a structured native close failure even if its detail sounds like an already-closed error", async () => {
+    const closeError = parseAppErrorOrNull({
       type: "UserVisible",
-      message: "close failed",
-    };
+      kind: "browser_webview_close_failed",
+      message: "Window not found in native dispatcher",
+    });
+    if (closeError === null) throw new Error("expected the native close error to parse");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     closeBrowserWebviewMock.mockResolvedValue(Result.fail(closeError));
 
@@ -111,11 +113,13 @@ describe("useBrowserWebviewCleanup", () => {
     expect(consoleError).toHaveBeenCalledWith(`Failed to close embedded browser webview (${category}):`, closeError);
   });
 
-  it("logs already-closed cleanup as informational drift", async () => {
-    const closeError: AppError = {
-      type: "UserVisible",
-      message: "Embedded browser webview is not open",
-    };
+  it.each([
+    { kind: "browser_webview_not_open", message: "This preview has gone away" },
+    { kind: undefined, message: "Embedded browser webview is not open" },
+    { kind: "future_kind", message: "Embedded browser webview was not found" },
+  ])("logs already-closed cleanup as informational drift ($kind)", async ({ kind, message }) => {
+    const closeError = parseAppErrorOrNull({ type: "UserVisible", kind, message });
+    if (closeError === null) throw new Error("expected the cleanup error to parse");
     const consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
     closeBrowserWebviewMock.mockResolvedValue(Result.fail(closeError));
 

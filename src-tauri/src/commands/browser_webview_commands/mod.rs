@@ -36,6 +36,18 @@ pub(super) fn browser_webview_not_open_error() -> AppError {
     }
 }
 
+fn browser_webview_close_error(error: tauri::Error) -> AppError {
+    let kind = if matches!(error, tauri::Error::WebviewNotFound) {
+        AppErrorKind::BrowserWebviewNotOpen
+    } else {
+        AppErrorKind::BrowserWebviewCloseFailed
+    };
+    AppError::UserVisibleWithKind {
+        message: format!("Failed to close embedded browser webview: {error}"),
+        kind,
+    }
+}
+
 fn empty_reload_source_error() -> AppError {
     browser_webview_error(BROWSER_WEBVIEW_EMPTY_RELOAD_SOURCE_ERROR)
 }
@@ -260,9 +272,9 @@ pub fn close_browser_webview(
         if let Err(error) = focus_browser_host_window(&window) {
             tracing::warn!("{}", browser_host_focus_failure_warning("before", &error));
         }
-        browser_webview.close().map_err(|error| {
-            browser_webview_error(format!("Failed to close embedded browser webview: {error}"))
-        })?;
+        browser_webview
+            .close()
+            .map_err(browser_webview_close_error)?;
     } else if !emit_closed_event {
         return clear_browser_webview_tracker(state.inner()).map(|_| ());
     }

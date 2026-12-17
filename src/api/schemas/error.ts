@@ -44,6 +44,7 @@ const appErrorKindSchema = v.fallback(
   v.optional(
     v.picklist([
       "browser_webview_not_open",
+      "browser_webview_close_failed",
       "database_maintenance_busy",
       "invalid_clipboard_text",
       "invalid_reading_list_url",
