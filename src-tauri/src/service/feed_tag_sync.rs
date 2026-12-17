@@ -120,10 +120,15 @@ fn carry_unseen_files(
     let Some(source) = channel.folder.as_deref() else {
         return Ok(());
     };
-    if source == destination {
+    let source_path = Path::new(source);
+    if source == destination
+        || !source_path
+            .try_exists()
+            .map_err(|_| folder_error(FolderIssue::Unavailable))?
+    {
         return Ok(());
     }
-    let scanned = scan(Path::new(source), &channel.group).map_err(folder_error)?;
+    let scanned = scan(source_path, &channel.group).map_err(folder_error)?;
     if scanned.rejected != 0 {
         return Err(folder_error(FolderIssue::Unavailable));
     }
