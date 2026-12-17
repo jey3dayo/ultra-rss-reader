@@ -194,6 +194,14 @@ fn command_db_lock_policy_classifies_command_categories() {
             "test_account_connection",
             CommandDbLockPolicy::AsyncCommandBlockingLock,
         ),
+        (
+            "update_account_credentials",
+            CommandDbLockPolicy::AsyncCommandBlockingLock,
+        ),
+        (
+            "delete_account",
+            CommandDbLockPolicy::AsyncCommandBlockingLock,
+        ),
         ("list_accounts", CommandDbLockPolicy::BlockingLock),
         (
             "get_account_cloudflare_access",

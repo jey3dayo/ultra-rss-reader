@@ -89,9 +89,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         "list_accounts"
         | "get_account_cloudflare_access"
         | "update_account_sync"
-        | "update_account_credentials"
         | "rename_account"
-        | "delete_account"
         | "list_folders"
         | "create_folder"
         | "reorder_folders"
@@ -160,6 +158,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_tag_article_counts" => CommandDbLockPolicy::BlockingLock,
         "add_account"
         | "test_account_connection"
+        | "update_account_credentials"
+        | "delete_account"
         | "set_credential_storage"
         | "add_local_feed"
         | "delete_feed"
