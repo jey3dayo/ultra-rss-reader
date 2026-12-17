@@ -72,6 +72,8 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
       return null;
     case "focus_browser_webview":
       return null;
+    case "get_browser_webview_current_url":
+      return "https://example.com/article";
     case "go_back_browser_webview":
     case "go_forward_browser_webview":
     case "reload_browser_webview":

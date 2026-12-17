@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, RotateCw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cloneElement, isValidElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,6 @@ type BrowserOverlayChromeProps =
       controller: BrowserOverlayChromeController;
       presentation: Pick<BrowserViewSurfacePresentation, "leadingActionSurface" | "actionButtonSurface">;
       closeWebPreviewLabel: string;
-      returnToReaderLabel?: string;
       toolbarActions?: BrowserOverlayToolbarAction[];
     }
   | {
@@ -121,8 +120,7 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
     return <BrowserOverlayCloseOnlyChrome {...props} />;
   }
 
-  const { controller, presentation, closeWebPreviewLabel, returnToReaderLabel, toolbarActions } = props;
-  const CloseIcon = returnToReaderLabel ? BookOpen : X;
+  const { controller, presentation, closeWebPreviewLabel, toolbarActions } = props;
 
   const startAcceptedFeedback = (actionKey: string) => {
     setActiveFeedbackAction(actionKey);
@@ -158,11 +156,11 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
           <BrowserOverlayIconAction
             actionKey="close-web-preview"
             compact={presentation.leadingActionSurface.compact}
-            label={returnToReaderLabel ?? closeWebPreviewLabel}
+            label={closeWebPreviewLabel}
             tooltipSide="right"
             onClick={controller.handleCloseOverlay}
           >
-            <CloseIcon aria-hidden="true" className="size-4" />
+            <X aria-hidden="true" className="size-4" />
           </BrowserOverlayIconAction>
           <BrowserOverlayIconAction
             actionKey="browser-back"
@@ -241,8 +239,8 @@ export function BrowserOverlayChrome(props: BrowserOverlayChromeProps) {
                   compact={presentation.actionButtonSurface.compact}
                   label={action.label}
                   tooltipSide="left"
-                  onClick={action.onClick}
-                  disabled={action.disabled}
+                  onClick={() => controller.handleCurrentPageLink(action.onClick)}
+                  disabled={!controller.browserState || action.disabled}
                 >
                   {action.icon}
                 </BrowserOverlayIconAction>

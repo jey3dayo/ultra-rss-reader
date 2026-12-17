@@ -4,11 +4,14 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import {
   type BrowserWebviewState,
   focusBrowserWebview,
+  getBrowserWebviewCurrentUrl,
   goBackBrowserWebview,
   goForwardBrowserWebview,
   reloadBrowserWebview,
 } from "@/api/tauri-commands";
+import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 import { isMissingEmbeddedBrowserWebviewError } from "@/lib/browser/browser-webview-state";
+import i18n from "@/lib/i18n";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
@@ -34,13 +37,20 @@ type UseBrowserViewActionsParams = {
   clearSurfaceIssue: () => void;
   showToast: (message: string | ToastData) => void;
   syncBrowserWebview: SyncBrowserWebview;
+  isWebviewReady: (request: BrowserPreviewRequest) => boolean;
   initialBrowserState: (url: string) => BrowserWebviewState;
   fallbackInFlightRef: MutableRefObject<boolean>;
 };
 
 type UseBrowserViewActionsResult = Pick<
   BrowserViewController,
-  "handleGoBack" | "handleGoForward" | "handleRetry" | "handleReload" | "handleOpenExternal" | "handleOpenOriginal"
+  | "handleGoBack"
+  | "handleGoForward"
+  | "handleRetry"
+  | "handleReload"
+  | "handleOpenExternal"
+  | "handleOpenOriginal"
+  | "handleCurrentPageLink"
 >;
 
 export function useBrowserViewActions({
@@ -51,6 +61,7 @@ export function useBrowserViewActions({
   clearSurfaceIssue,
   showToast,
   syncBrowserWebview,
+  isWebviewReady,
   initialBrowserState,
   fallbackInFlightRef,
 }: UseBrowserViewActionsParams): UseBrowserViewActionsResult {
@@ -192,18 +203,37 @@ export function useBrowserViewActions({
     await runBrowserWebviewCommand(reloadBrowserWebview, "Failed to reload browser webview:");
   }, [browserUrl, runBrowserWebviewCommand]);
 
-  const handleOpenExternal = useCallback(async () => {
-    if (!browserUrl) {
-      return;
-    }
+  const handleCurrentPageLink = useCallback<BrowserViewController["handleCurrentPageLink"]>(
+    async (action) => {
+      const request = getCurrentActionRequest();
+      if (!request) return;
+      const generation = browserWebviewCommandGenerationRef.current;
+      const isCurrent = () =>
+        browserWebviewCommandGenerationRef.current === generation && isActiveBrowserPreviewRequest(request);
+      const result = await enqueueBrowserWebviewOperation(() =>
+        isCurrent() && isWebviewReady(request) ? getBrowserWebviewCurrentUrl() : Promise.resolve(null),
+      ).catch(() => null);
+      if (!isCurrent()) return;
+      if (result === null || Result.isFailure(result)) {
+        showToast({ message: i18n.t("reader:webview_url_unavailable"), severity: "error" });
+        return;
+      }
+      if (isWebviewReady(request)) await action(Result.unwrap(result));
+    },
+    [getCurrentActionRequest, isWebviewReady, showToast],
+  );
 
-    const currentUrl = browserStateRef.current?.url ?? browserUrl;
-    await openUrlInExternalBrowser(currentUrl, {
-      background: false,
-      showToast,
-      errorLabel: "Failed to open preview in external browser",
-    });
-  }, [browserStateRef, browserUrl, showToast]);
+  const handleOpenExternal = useCallback(
+    () =>
+      handleCurrentPageLink(async (url) => {
+        await openUrlInExternalBrowser(url, {
+          background: false,
+          showToast,
+          errorLabel: "Failed to open preview in external browser",
+        });
+      }),
+    [handleCurrentPageLink, showToast],
+  );
 
   const handleOpenOriginal = useCallback(async () => {
     const request = getCurrentActionRequest();
@@ -225,5 +255,6 @@ export function useBrowserViewActions({
     handleReload,
     handleOpenExternal,
     handleOpenOriginal,
+    handleCurrentPageLink,
   };
 }

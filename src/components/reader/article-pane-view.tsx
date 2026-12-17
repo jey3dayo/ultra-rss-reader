@@ -81,7 +81,7 @@ export function ArticlePane({ article, feed, feedName, hasNextArticle = true }: 
       )}
     >
       <ArticleToolbar {...toolbarProps} />
-      <BrowserOverlaySurface {...browserOverlayProps} returnToReader toolbarActions={browserOverlayToolbarActions}>
+      <BrowserOverlaySurface {...browserOverlayProps} toolbarActions={browserOverlayToolbarActions}>
         {showWebPreviewUnavailableWarning ? (
           <div className="border-b border-border bg-state-warning-surface px-4 py-2 text-sm text-state-warning-foreground">
             {webPreviewUnavailableLabel}

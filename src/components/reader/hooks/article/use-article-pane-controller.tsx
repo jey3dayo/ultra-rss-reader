@@ -8,6 +8,7 @@ import { useArticlePaneShortcuts } from "@/components/reader/hooks/article/use-a
 import { useArticleViewUiState } from "@/components/reader/hooks/article/use-article-view-ui-state";
 import { useRecordArticleView, useSetRead } from "@/hooks/use-articles";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
+import { copyArticleLink } from "../../article-browser-actions";
 import type { ArticlePaneProps, ArticlePaneToolbarState } from "../../article-pane-view";
 import type { BrowserOverlayToolbarAction } from "../../browser-view.types";
 
@@ -129,7 +130,9 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
           {
             key: "copy-link",
             label: t("copy_link"),
-            onClick: commands.copyLink,
+            onClick: async (url) => {
+              await copyArticleLink(url, { showToast, successMessage: t("link_copied") });
+            },
             disabled: !canCopyLink,
             icon: <Copy aria-hidden="true" className="size-4" />,
           },

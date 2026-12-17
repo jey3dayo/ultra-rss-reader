@@ -42,6 +42,7 @@ export type SyncBrowserWebview = (
 type UseBrowserWebviewSyncResult = {
   resetBrowserWebviewSyncState: () => void;
   syncBrowserWebview: SyncBrowserWebview;
+  isWebviewReady: (request: BrowserPreviewRequest) => boolean;
 };
 
 type BrowserWebviewOperationFailure = {
@@ -187,6 +188,7 @@ export function useBrowserWebviewSync({
 
       const createRun = createLifecycle.start();
       const isCurrent = () => createRun.isLatest() && isActive();
+      webviewCreatedRef.current = false;
       startedRequestRef.current = request.id;
       const result = await enqueueBrowserWebviewOperation(() =>
         isCurrent() ? createOrUpdateBrowserWebview(requestedUrl, bounds) : Promise.resolve(null),
@@ -243,8 +245,10 @@ export function useBrowserWebviewSync({
     ],
   );
 
-  return {
-    resetBrowserWebviewSyncState,
-    syncBrowserWebview,
-  };
+  const isWebviewReady = useCallback(
+    (request: BrowserPreviewRequest) => startedRequestRef.current === request.id && webviewCreatedRef.current,
+    [],
+  );
+
+  return { resetBrowserWebviewSyncState, syncBrowserWebview, isWebviewReady };
 }

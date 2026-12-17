@@ -14,7 +14,10 @@ export function checkMockBrowserEmbedSupport({ url }: ParsedBrowserMockArgs<"che
   }
 }
 
+let mockBrowserWebviewCurrentUrl: string | null = null;
+
 export function createOrUpdateMockBrowserWebview({ url }: ParsedBrowserMockArgs<"create_or_update_browser_webview">) {
+  mockBrowserWebviewCurrentUrl = url;
   return {
     url,
     can_go_back: false,
@@ -22,6 +25,17 @@ export function createOrUpdateMockBrowserWebview({ url }: ParsedBrowserMockArgs<
     is_loading: false,
     load_generation: 1,
   };
+}
+
+export function getMockBrowserWebviewCurrentUrl() {
+  if (mockBrowserWebviewCurrentUrl === null)
+    throw { type: "UserVisible", message: "Embedded browser webview is not open" };
+  return mockBrowserWebviewCurrentUrl;
+}
+
+export function closeMockBrowserWebview() {
+  mockBrowserWebviewCurrentUrl = null;
+  return null;
 }
 
 export function getMockBrowserWebviewNavigationState() {

@@ -33,7 +33,7 @@ export type BrowserViewSurfacePresentation = {
 export type BrowserOverlayToolbarAction = {
   key: string;
   label: string;
-  onClick: () => void;
+  onClick: (url: string) => void | Promise<void>;
   disabled?: boolean;
   icon: ReactNode;
 };
@@ -79,6 +79,7 @@ export type BrowserViewController = {
   handleRetry: () => void;
   handleReload: () => Promise<void>;
   handleOpenExternal: () => Promise<void>;
+  handleCurrentPageLink: (action: BrowserOverlayToolbarAction["onClick"]) => Promise<void>;
   handleOpenOriginal: () => Promise<void>;
   hostRef: RefObject<HTMLDivElement | null>;
   overlayRef: RefObject<HTMLDivElement | null>;
@@ -94,6 +95,7 @@ export type BrowserOverlayChromeController = Pick<
   | "handleGoForward"
   | "handleReload"
   | "handleOpenExternal"
+  | "handleCurrentPageLink"
 >;
 
 export type BrowserOverlayStageController = Pick<

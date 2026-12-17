@@ -642,7 +642,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Back to Reader",
+        name: "Close WebView",
       }),
     );
 
@@ -700,7 +700,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Back to Reader",
+        name: "Close WebView",
       }),
     );
 
@@ -710,7 +710,11 @@ describe("ArticleView", () => {
     });
   });
 
-  it("renders browser navigation controls inside the web preview header", async () => {
+  it("opens and copies the same current page from the web preview header", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 800, 600));
+    const currentUrl = "https://example.com/redirected?utm_source=rss#chapter";
+    const sent: [string, unknown][] = [];
+    const previewCreated = vi.fn();
     setupTauriMocks((cmd, args) => {
       switch (cmd) {
         case "list_articles":
@@ -724,15 +728,23 @@ describe("ArticleView", () => {
         case "get_article_tags":
           return [];
         case "create_or_update_browser_webview":
+          previewCreated();
           return {
-            url: args.url,
+            url: "https://frame.example.org/checkout",
             can_go_back: false,
             can_go_forward: false,
             is_loading: true,
+            load_generation: 1,
           };
+        case "get_browser_webview_current_url":
+          return currentUrl;
+        case "open_in_browser":
+        case "copy_to_clipboard":
+          sent.push([cmd, args]);
+          return null;
+        case "focus_browser_webview":
         case "set_browser_webview_bounds":
         case "close_browser_webview":
-        case "open_in_browser":
           return null;
         default:
           return undefined;
@@ -756,7 +768,7 @@ describe("ArticleView", () => {
 
     expect(
       within(overlayChrome).getByRole("button", {
-        name: "Back to Reader",
+        name: "Close WebView",
       }),
     ).toBeInTheDocument();
     expect(
@@ -775,7 +787,17 @@ describe("ArticleView", () => {
         name: "Open in external browser",
       }),
     ).toBeInTheDocument();
-    expect(within(overlayActions).getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    await waitFor(() => expect(previewCreated).toHaveBeenCalledOnce());
+    const user = userEvent.setup();
+    await user.click(within(overlayActions).getByRole("button", { name: "Open in external browser" }));
+    await user.click(within(overlayActions).getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["open_in_browser", { url: currentUrl, background: false }],
+        ["copy_to_clipboard", { text: currentUrl }],
+      ]),
+    );
   });
 
   it("renders compact overlay toolbar actions as separate shell surfaces", async () => {
@@ -893,7 +915,7 @@ describe("ArticleView", () => {
 
     fireEvent.click(
       await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-        name: "Back to Reader",
+        name: "Close WebView",
       }),
     );
 
@@ -955,7 +977,7 @@ describe("ArticleView", () => {
     });
 
     const closeOverlayButton = await within(await screen.findByTestId("browser-overlay-chrome")).findByRole("button", {
-      name: "Back to Reader",
+      name: "Close WebView",
     });
     closeOverlayButton.focus();
     expect(closeOverlayButton).toHaveFocus();
@@ -1737,7 +1759,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Back to Reader" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(useUiStore.getState().retainedArticleIds).toEqual(new Set(["art-1"]));
@@ -1817,7 +1839,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back to Reader" })).not.toBeInTheDocument();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
     expect(useUiStore.getState().contentMode).toBe("browser");
@@ -1869,7 +1891,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.queryByText("Article not found")).not.toBeInTheDocument();
   });
 
@@ -1917,7 +1939,7 @@ describe("ArticleView", () => {
 
     render(<ArticleView />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Back to Reader" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.queryByText("Article not found")).not.toBeInTheDocument();
     expect(useUiStore.getState().browserUrl).toBe(previewUrl);
   });
@@ -1954,7 +1976,7 @@ describe("ArticleView", () => {
     });
     rerender(<ArticleView />);
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Close Web Preview" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Close WebView" }));
 
     await waitFor(() => {
       expect(useUiStore.getState().contentMode).toBe("empty");

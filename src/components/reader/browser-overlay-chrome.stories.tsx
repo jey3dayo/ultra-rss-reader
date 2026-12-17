@@ -24,6 +24,9 @@ function createController(overrides?: Partial<BrowserOverlayChromeController>): 
     handleGoForward: fn(async () => {}),
     handleReload: fn(async () => {}),
     handleOpenExternal: fn(async () => {}),
+    handleCurrentPageLink: fn(async (action) => {
+      await action("https://example.com/article");
+    }),
     ...overrides,
   };
 }
@@ -49,15 +52,13 @@ type BrowserOverlayChromeStoryProps = {
   controller?: BrowserOverlayChromeController;
   presentation?: BrowserViewSurfacePresentation;
   closeWebPreviewLabel?: string;
-  returnToReaderLabel?: string;
   toolbarActions?: BrowserOverlayToolbarAction[];
 };
 
 function BrowserOverlayChromeStory({
   controller = createController(),
   presentation = createPresentation(),
-  closeWebPreviewLabel = "Close Web Preview",
-  returnToReaderLabel,
+  closeWebPreviewLabel = "Close WebView",
   toolbarActions,
 }: BrowserOverlayChromeStoryProps) {
   return (
@@ -65,7 +66,6 @@ function BrowserOverlayChromeStory({
       controller={controller}
       presentation={presentation}
       closeWebPreviewLabel={closeWebPreviewLabel}
-      returnToReaderLabel={returnToReaderLabel}
       toolbarActions={toolbarActions}
     />
   );
@@ -95,7 +95,7 @@ const meta = {
   args: {
     controller: createController(),
     presentation: createPresentation(),
-    closeWebPreviewLabel: "Close Web Preview",
+    closeWebPreviewLabel: "Close WebView",
   },
 } satisfies Meta<typeof BrowserOverlayChromeStory>;
 
@@ -108,7 +108,6 @@ export const Default: Story = {
 
 export const DisabledHistory: Story = {
   args: {
-    returnToReaderLabel: "Back to Reader",
     controller: createController({
       browserState: {
         url: "https://example.com/article",
@@ -123,7 +122,6 @@ export const DisabledHistory: Story = {
 
 export const Compact: Story = {
   args: {
-    returnToReaderLabel: "Back to Reader",
     controller: createController({
       geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 640, diagnosticsVisible: false }),
     }),

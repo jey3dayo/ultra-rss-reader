@@ -7,6 +7,7 @@ import {
   NullResponseSchema,
   openExternalUrlArgs,
   openInBrowserArgs,
+  StringResponseSchema,
   setBrowserWebviewBoundsArgs,
 } from "@/api/schemas";
 import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
@@ -44,6 +45,9 @@ export const setBrowserWebviewBounds = (bounds: BrowserWebviewBounds) =>
   );
 
 export const focusBrowserWebview = () => safeInvoke("focus_browser_webview", { response: NullResponseSchema });
+
+export const getBrowserWebviewCurrentUrl = () =>
+  safeInvoke("get_browser_webview_current_url", { response: StringResponseSchema });
 
 export const goBackBrowserWebview = () =>
   safeInvoke("go_back_browser_webview", {

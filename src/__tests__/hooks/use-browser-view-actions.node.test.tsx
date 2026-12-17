@@ -13,12 +13,14 @@ import { useUiStore } from "@/stores/ui-store";
 
 const {
   focusBrowserWebviewMock,
+  getBrowserWebviewCurrentUrlMock,
   goBackBrowserWebviewMock,
   goForwardBrowserWebviewMock,
   openUrlInExternalBrowserMock,
   reloadBrowserWebviewMock,
 } = vi.hoisted(() => ({
   focusBrowserWebviewMock: vi.fn(),
+  getBrowserWebviewCurrentUrlMock: vi.fn(),
   goBackBrowserWebviewMock: vi.fn(),
   goForwardBrowserWebviewMock: vi.fn(),
   openUrlInExternalBrowserMock: vi.fn(),
@@ -27,6 +29,7 @@ const {
 
 vi.mock("@/api/tauri-commands", () => ({
   focusBrowserWebview: focusBrowserWebviewMock,
+  getBrowserWebviewCurrentUrl: getBrowserWebviewCurrentUrlMock,
   goBackBrowserWebview: goBackBrowserWebviewMock,
   goForwardBrowserWebview: goForwardBrowserWebviewMock,
   reloadBrowserWebview: reloadBrowserWebviewMock,
@@ -62,6 +65,7 @@ function createInitialBrowserState(url: string): BrowserWebviewState {
 describe("useBrowserViewActions", () => {
   beforeEach(() => {
     focusBrowserWebviewMock.mockReset();
+    getBrowserWebviewCurrentUrlMock.mockReset();
     goBackBrowserWebviewMock.mockReset();
     goForwardBrowserWebviewMock.mockReset();
     openUrlInExternalBrowserMock.mockReset();
@@ -105,6 +109,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast,
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -161,6 +166,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast,
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -205,6 +211,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast,
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -244,6 +251,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast: vi.fn(),
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -288,6 +296,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast,
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -335,6 +344,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast: vi.fn(),
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -367,6 +377,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast: vi.fn(),
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -412,6 +423,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast: vi.fn(),
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -477,6 +489,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast,
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -551,6 +564,7 @@ describe("useBrowserViewActions", () => {
           clearSurfaceIssue: vi.fn(),
           showToast,
           syncBrowserWebview,
+          isWebviewReady: () => true,
           initialBrowserState: createInitialBrowserState,
           fallbackInFlightRef: useRef(false),
         });
@@ -601,6 +615,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast,
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -615,70 +630,86 @@ describe("useBrowserViewActions", () => {
     expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
   });
 
-  it("opens the overlay browser URL externally in foreground mode", async () => {
+  function renderPreviewLinkActions({ browserUrl = "https://example.com/article", ready = true } = {}) {
+    useUiStore.getState().openBrowser(browserUrl);
     const showToast = vi.fn();
-    const { result } = renderHook(() => {
-      const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(() => createBrowserState());
-      const browserStateRef = useRef(browserState);
-      browserStateRef.current = browserState;
-      const fallbackInFlightRef = useRef(false);
-
-      return useBrowserViewActions({
-        browserUrl: "https://example.com/article",
-        browserStateRef,
-        setBrowserState,
+    const { result, unmount } = renderHook(() =>
+      useBrowserViewActions({
+        browserUrl,
+        browserStateRef: useRef(createBrowserState({ url: "https://frame.example.org/checkout" })),
+        setBrowserState: vi.fn(),
         resetBrowserWebviewSyncState: vi.fn(),
         clearSurfaceIssue: vi.fn(),
         showToast,
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => ready,
         initialBrowserState: createInitialBrowserState,
-        fallbackInFlightRef,
-      });
-    });
+        fallbackInFlightRef: useRef(false),
+      }),
+    );
+    return { result, showToast, unmount };
+  }
 
-    await act(async () => {
-      await result.current.handleOpenExternal();
-    });
+  it("reads the native page for both opening and copying, even when an iframe polluted the tracker", async () => {
+    const topLevelUrl = "https://example.com/navigated?utm_source=rss";
+    getBrowserWebviewCurrentUrlMock.mockResolvedValue(Result.succeed(topLevelUrl));
+    const { result, showToast } = renderPreviewLinkActions();
+    const copy = vi.fn();
 
-    expect(openUrlInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/article", {
+    await result.current.handleOpenExternal();
+    await result.current.handleCurrentPageLink(copy);
+
+    expect(getBrowserWebviewCurrentUrlMock).toHaveBeenCalledTimes(2);
+    expect(openUrlInExternalBrowserMock).toHaveBeenCalledExactlyOnceWith(topLevelUrl, {
       background: false,
       errorLabel: "Failed to open preview in external browser",
       showToast,
     });
+    expect(copy).toHaveBeenCalledExactlyOnceWith(topLevelUrl);
   });
 
-  it("opens the current preview URL after in-page navigation", async () => {
-    const showToast = vi.fn();
-    const { result } = renderHook(() => {
-      const [browserState, setBrowserState] = useState<BrowserWebviewState | null>(() =>
-        createBrowserState({ url: "https://example.com/navigated" }),
-      );
-      const browserStateRef = useRef(browserState);
-      browserStateRef.current = browserState;
-      const fallbackInFlightRef = useRef(false);
+  it("does not use a stale tracker or original URL when the current page cannot be read", async () => {
+    getBrowserWebviewCurrentUrlMock.mockResolvedValue(Result.fail({ type: "UserVisible", message: "not ready" }));
+    const { result, showToast } = renderPreviewLinkActions();
+    const copy = vi.fn();
 
-      return useBrowserViewActions({
-        browserUrl: "https://example.com/feed-article",
-        browserStateRef,
-        setBrowserState,
-        resetBrowserWebviewSyncState: vi.fn(),
-        clearSurfaceIssue: vi.fn(),
-        showToast,
-        syncBrowserWebview: vi.fn(async () => {}),
-        initialBrowserState: createInitialBrowserState,
-        fallbackInFlightRef,
-      });
-    });
+    await result.current.handleOpenExternal();
+    await result.current.handleCurrentPageLink(copy);
+
+    expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
+    expect(copy).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not read a leftover native child before the current request is ready", async () => {
+    const { result } = renderPreviewLinkActions({ ready: false });
+
+    await result.current.handleOpenExternal();
+
+    expect(getBrowserWebviewCurrentUrlMock).not.toHaveBeenCalled();
+    expect(openUrlInExternalBrowserMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["close", "reopen", "replace", "unmount"])("ignores a late link read after %s", async (transition) => {
+    const pending = createDeferred<ReturnType<typeof Result.succeed<string>>>();
+    getBrowserWebviewCurrentUrlMock.mockReturnValue(pending.promise);
+    const { result, showToast, unmount } = renderPreviewLinkActions();
+    const copy = vi.fn();
+    const completed = result.current.handleCurrentPageLink(copy);
 
     await act(async () => {
-      await result.current.handleOpenExternal();
+      if (transition === "unmount") unmount();
+      else if (transition === "close") useUiStore.getState().closeBrowser();
+      else
+        useUiStore
+          .getState()
+          .openBrowser(transition === "reopen" ? "https://example.com/article" : "https://example.com/other");
+      pending.resolve(Result.succeed("https://example.com/navigated"));
+      await completed;
     });
 
-    expect(openUrlInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/navigated", {
-      background: false,
-      errorLabel: "Failed to open preview in external browser",
-      showToast,
-    });
+    expect(copy).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
   });
 
   it("ignores original-page recovery from a stale or closing overlay", async () => {
@@ -693,6 +724,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast: vi.fn(),
         syncBrowserWebview: vi.fn(async () => {}),
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef: useRef(false),
       }),
@@ -732,6 +764,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast: vi.fn(),
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef: useRef(false),
       }),
@@ -772,6 +805,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast: vi.fn(),
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -815,6 +849,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue,
         showToast,
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });
@@ -864,6 +899,7 @@ describe("useBrowserViewActions", () => {
         clearSurfaceIssue: vi.fn(),
         showToast,
         syncBrowserWebview,
+        isWebviewReady: () => true,
         initialBrowserState: createInitialBrowserState,
         fallbackInFlightRef,
       });

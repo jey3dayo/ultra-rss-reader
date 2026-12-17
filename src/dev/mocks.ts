@@ -450,13 +450,15 @@ export function setupDevMocks(
       case "plugin:event|unlisten":
         return null;
 
+      case "get_browser_webview_current_url":
+        return runtimeMockCommands.getMockBrowserWebviewCurrentUrl();
       case "go_back_browser_webview":
       case "go_forward_browser_webview":
       case "reload_browser_webview":
         return runtimeMockCommands.getMockBrowserWebviewNavigationState();
       case "close_browser_webview":
         if (rawIpcPayload !== undefined) parseBrowserMockArgs("close_browser_webview", rawIpcPayload);
-        return null;
+        return runtimeMockCommands.closeMockBrowserWebview();
 
       case "trigger_sync":
         return runtimeMockCommands.triggerMockSync();

@@ -213,7 +213,7 @@ describe("BrowserOverlayChrome", () => {
   });
 
   it.each([false, true])(
-    "keeps history and article return separate without known history (loading: %s)",
+    "keeps history and WebView close separate without known history (loading: %s)",
     async (loading) => {
       const user = userEvent.setup();
       const controller = loading ? createController({ browserState: null }) : createController();
@@ -222,23 +222,22 @@ describe("BrowserOverlayChrome", () => {
         <BrowserOverlayChrome
           controller={controller}
           presentation={createSurfacePresentation()}
-          closeWebPreviewLabel="Close Web Preview"
-          returnToReaderLabel="Back to Reader"
+          closeWebPreviewLabel="Close WebView"
         />,
       );
 
       const chrome = within(screen.getByTestId("browser-overlay-chrome"));
       const previousPage = chrome.getByRole("button", { name: "Previous page" });
-      const returnToReader = chrome.getByRole("button", { name: "Back to Reader" });
+      const closeWebview = chrome.getByRole("button", { name: "Close WebView" });
       expect(previousPage).toBeDisabled();
-      expect(returnToReader.querySelector(".lucide-book-open")).not.toBeNull();
-      expect(chrome.queryByRole("button", { name: "Close Web Preview" })).not.toBeInTheDocument();
+      expect(closeWebview.querySelector(".lucide-x")).not.toBeNull();
+      expect(chrome.queryByRole("button", { name: "Back to Reader" })).not.toBeInTheDocument();
       await user.click(previousPage);
       expect(controller.handleGoBack).not.toHaveBeenCalled();
       expect(controller.handleCloseOverlay).not.toHaveBeenCalled();
 
       await user.tab();
-      expect(returnToReader).toHaveFocus();
+      expect(closeWebview).toHaveFocus();
       await user.keyboard("{Enter}");
       expect(controller.handleCloseOverlay).toHaveBeenCalledOnce();
     },

@@ -22,7 +22,7 @@ const browserViewMock = vi.hoisted(() =>
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => (key === "close_browser_overlay" ? "Close Web Preview" : key),
+    t: (key: string) => (key === "close_webview" ? "Close WebView" : key),
   }),
 }));
 
@@ -51,7 +51,7 @@ describe("BrowserOverlaySurface", () => {
 
     expect(screen.getByText("Reader body")).toBeInTheDocument();
     expect(screen.getByText("Reader body").parentElement).toHaveClass("h-full", "min-h-0", "overflow-hidden");
-    expect(screen.queryByRole("button", { name: "Close Web Preview" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close WebView" })).not.toBeInTheDocument();
     expect(browserViewMock).not.toHaveBeenCalled();
   });
 
@@ -61,7 +61,7 @@ describe("BrowserOverlaySurface", () => {
 
     render(<BrowserOverlaySurface onCloseOverlay={onCloseOverlay} />);
 
-    await user.click(await screen.findByRole("button", { name: "Close Web Preview" }));
+    await user.click(await screen.findByRole("button", { name: "Close WebView" }));
 
     expect(onCloseOverlay).toHaveBeenCalledTimes(1);
   });
@@ -69,10 +69,7 @@ describe("BrowserOverlaySurface", () => {
   it("mounts the article-pane Web Preview in content-pane scope by default", async () => {
     render(<BrowserOverlaySurface onCloseOverlay={vi.fn()} />);
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toHaveAttribute(
-      "data-scope",
-      "content-pane",
-    );
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toHaveAttribute("data-scope", "content-pane");
   });
 });
 
@@ -84,10 +81,7 @@ describe("BrowserOnlyStateView", () => {
   it("keeps the browser-only empty state aligned with article-pane Web Preview scope", async () => {
     render(<BrowserOnlyStateView onCloseOverlay={vi.fn()} />);
 
-    expect(await screen.findByRole("button", { name: "Close Web Preview" })).toHaveAttribute(
-      "data-scope",
-      "content-pane",
-    );
+    expect(await screen.findByRole("button", { name: "Close WebView" })).toHaveAttribute("data-scope", "content-pane");
   });
 });
 
