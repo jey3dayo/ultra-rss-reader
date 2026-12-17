@@ -23,7 +23,8 @@ export function SidebarFeedTagDialog({
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const mutation = useChangeFeedTags();
-  const [name, setName] = useState(tag.name);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = nameDraft ?? tag.name;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const submitting = useRef(false);
   const onOpenChange = (open: boolean) => {
@@ -68,7 +69,7 @@ export function SidebarFeedTagDialog({
       errorMessage={errorMessage}
       onOpenChange={onOpenChange}
       onNameChange={(value) => {
-        setName(value);
+        setNameDraft(value);
         setErrorMessage(null);
       }}
       onSubmit={() => void submit()}
