@@ -1,23 +1,24 @@
 import { createDeferred } from "@tests/helpers/deferred";
 import { expect, it, vi } from "vitest";
-import { runBrowserWebviewClosure, runBrowserWebviewCreation } from "@/lib/browser/browser-webview-operation-queue";
+import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 
-it("waits for all earlier creations before closing, then admits the next creation", async () => {
+it("serializes preview creation, replacement, closure and reopening", async () => {
   const first = createDeferred<null>();
   const second = createDeferred<null>();
   const close = createDeferred<null>();
-  const runFirst = runBrowserWebviewCreation(() => first.promise);
+  const runFirst = enqueueBrowserWebviewOperation(() => first.promise);
   const createSecond = vi.fn(() => second.promise);
-  const runSecond = runBrowserWebviewCreation(createSecond);
+  const runSecond = enqueueBrowserWebviewOperation(createSecond);
   const requestClose = vi.fn(() => close.promise);
-  const runClose = runBrowserWebviewClosure(requestClose);
+  const runClose = enqueueBrowserWebviewOperation(requestClose);
   const startThird = vi.fn(async () => null);
-  const runThird = runBrowserWebviewCreation(startThird);
+  const runThird = enqueueBrowserWebviewOperation(startThird);
 
   try {
-    expect(createSecond).toHaveBeenCalledOnce();
+    expect(createSecond).not.toHaveBeenCalled();
     first.resolve(null);
     await runFirst;
+    await vi.waitFor(() => expect(createSecond).toHaveBeenCalledOnce());
     expect(requestClose).not.toHaveBeenCalled();
     expect(startThird).not.toHaveBeenCalled();
 
@@ -33,4 +34,18 @@ it("waits for all earlier creations before closing, then admits the next creatio
     if (close.isPending()) close.resolve(null);
     await Promise.allSettled([runFirst, runSecond, runClose, runThird]);
   }
+});
+
+it("reports failed operations to their callers without blocking the next preview", async () => {
+  const first = createDeferred<null>();
+  const create = enqueueBrowserWebviewOperation(() => first.promise);
+  const close = enqueueBrowserWebviewOperation(() => Promise.reject(new Error("close failed")));
+  const createNext = vi.fn(async () => "ready");
+  const next = enqueueBrowserWebviewOperation(createNext);
+
+  expect(createNext).not.toHaveBeenCalled();
+  first.reject(new Error("create failed"));
+  await expect(create).rejects.toThrow("create failed");
+  await expect(close).rejects.toThrow("close failed");
+  await expect(next).resolves.toBe("ready");
 });
