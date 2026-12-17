@@ -66,7 +66,7 @@ fn operations(root: &Path, ch: &daily::Channel) -> std::path::PathBuf {
 }
 
 #[test]
-fn a_third_device_rejects_only_the_replaced_operation_and_keeps_syncing() {
+fn a_third_device_ignores_the_replaced_operation_without_warning_and_keeps_syncing() {
     let root = tempfile::tempdir().unwrap();
     let clone_root = tempfile::tempdir().unwrap();
     let first = root.path().join("a.db");
@@ -100,7 +100,7 @@ fn a_third_device_rejects_only_the_replaced_operation_and_keeps_syncing() {
     for changed in [true, false] {
         let outcome = run(&c).unwrap().remove(0);
         assert!(!outcome.failed);
-        assert_eq!(outcome.rejected, 1);
+        assert_eq!(outcome.rejected, 0);
         assert_eq!(outcome.changed, changed);
         assert_eq!(names(&c), ["First", "Later", "Local"]);
     }
@@ -461,4 +461,73 @@ fn rejected_history_is_not_overwritten_or_allowed_to_block_repair_and_new_edits(
     assert!(daily::outbox(db.lock().unwrap().reader(), &ch)
         .unwrap()
         .is_empty());
+}
+
+#[test]
+fn changing_folders_skips_damaged_files_but_carries_known_and_unseen_deletions() {
+    let old = tempfile::tempdir().unwrap();
+    let new = tempfile::tempdir().unwrap();
+    let a = member(&old.path().join("a.db"), old.path());
+    let b = member(&old.path().join("b.db"), old.path());
+    tags(&a, |repo| {
+        let tag = repo.create("Known").unwrap();
+        repo.delete(&tag.id).unwrap();
+    });
+    sync(&a);
+    let unseen = tags(&b, |repo| repo.create("Unseen").unwrap());
+    sync(&b);
+    sync(&a);
+    tags(&b, |repo| repo.delete(&unseen.id).unwrap());
+    sync(&b);
+    assert_eq!(names(&a), ["Unseen"]);
+
+    let ch = channel(&a);
+    let history = scan(old.path(), &ch.group).unwrap().received;
+    let damaged = operations(old.path(), &ch).join("00000002.json");
+    std::fs::write(&damaged, "[").unwrap();
+    assert_eq!(scan(old.path(), &ch.group).unwrap().rejected, 1);
+
+    configure(
+        &a,
+        "a",
+        Setting::ChangeFolder,
+        Some(new.path().to_str().unwrap().into()),
+    )
+    .unwrap();
+    assert!(sync(&a));
+    let copied = scan(new.path(), &ch.group).unwrap();
+    assert_eq!(copied.rejected, 0);
+    assert_eq!(copied.received.len(), history.len());
+    assert!(history.iter().all(|op| copied.received.contains(op)));
+    assert_eq!(std::fs::read(&damaged).unwrap(), b"[");
+    assert!(names(&a).is_empty());
+}
+
+#[test]
+fn a_restore_only_failure_reports_a_folder_issue_without_queued_operations() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    tags(&db, |repo| repo.create("Shared").unwrap());
+    sync(&db);
+    let ch = channel(&db);
+    let op = operations(root.path(), &ch).join("00000001.json");
+    std::fs::remove_file(&op).unwrap();
+    let guard = db.lock().unwrap();
+    guard
+        .writer()
+        .execute(
+            "UPDATE feed_tag_sync_events SET payload=json_set(payload,'$.group',?1)
+             WHERE account_id=?2 AND state='shared'",
+            rusqlite::params!["0".repeat(64), ch.account],
+        )
+        .unwrap();
+    assert!(daily::outbox(guard.reader(), &ch).unwrap().is_empty());
+    drop(guard);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(outcome.failed);
+    assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
+    assert_eq!(outcome.rejected, 0);
+    assert!(!op.exists());
+    assert_eq!(names(&db), ["Shared"]);
 }

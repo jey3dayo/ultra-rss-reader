@@ -82,31 +82,53 @@ pub(crate) fn directory(path: &Path, create: bool) -> DomainResult<()> {
         }
     }
     let metadata = fs::symlink_metadata(path).map_err(|_| unavailable())?;
+    check_directory(path, &metadata)
+}
+
+fn check_directory(_path: &Path, metadata: &fs::Metadata) -> DomainResult<()> {
     if !metadata.is_dir() || metadata.is_symlink() {
         return Err(unavailable());
     }
     #[cfg(windows)]
-    check_reparse(path, &metadata)?;
+    check_reparse(_path, metadata)?;
     Ok(())
 }
 
-pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf> {
+fn channel_directory(
+    root: &Path,
+    group: &str,
+    parts: &[&str],
+    create: bool,
+) -> DomainResult<Option<PathBuf>> {
     if !root.is_absolute() || !is_digest(group) {
         return Err(unavailable());
     }
     directory(root, false)?;
     let mut path = root.to_path_buf();
-    for part in ["urr-feed-tags-v1", group] {
+    for part in ["urr-feed-tags-v1", group]
+        .into_iter()
+        .chain(parts.iter().copied())
+    {
         path.push(part);
-        directory(&path, true)?;
+        if create {
+            directory(&path, true)?;
+        } else {
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) => check_directory(&path, &metadata)?,
+                Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+                Err(_) => return Err(unavailable()),
+            }
+        }
     }
-    Ok(path)
+    Ok(Some(path))
 }
 
-fn operations(root: &Path, group: &str) -> DomainResult<PathBuf> {
-    let ops = group_directory(root, group)?.join("ops");
-    directory(&ops, true)?;
-    Ok(ops)
+pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf> {
+    channel_directory(root, group, &[], true)?.ok_or_else(unavailable)
+}
+
+fn operations(root: &Path, group: &str, create: bool) -> DomainResult<Option<PathBuf>> {
+    channel_directory(root, group, &["ops"], create)
 }
 
 fn read(path: &Path) -> DomainResult<Vec<u8>> {
@@ -207,7 +229,7 @@ fn write_operations(
     events: &[Operation],
     mode: WriteMode,
 ) -> Result<(), FolderIssue> {
-    let ops = operations(root, group)?;
+    let ops = operations(root, group, true)?.ok_or_else(unavailable)?;
     for batch in events.chunk_by(|a, b| a.device == b.device) {
         let device = &batch[0].device;
         if !is_uuid(device) {
@@ -232,7 +254,9 @@ fn operation_name(name: &str) -> bool {
 }
 
 pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
-    let ops = operations(root, group)?;
+    let Some(ops) = operations(root, group, false)? else {
+        return Ok(Scan::default());
+    };
     let mut result = Scan::default();
     let mut total = 0;
     let mut remaining = MAX_ENTRIES;
@@ -298,6 +322,20 @@ mod tests {
     use crate::domain::feed_tag::daily::Change;
 
     #[test]
+    fn scanning_an_empty_root_does_not_create_the_operation_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let group = "a".repeat(64);
+        let first = scan(root.path(), &group).unwrap();
+        assert!(first.received.is_empty());
+        assert_eq!(first.rejected, 0);
+        assert!(fs::read_dir(root.path()).unwrap().next().is_none());
+        assert!(matches!(
+            scan(&root.path().join("missing"), &group),
+            Err(FolderIssue::Unavailable)
+        ));
+    }
+
+    #[test]
     fn retries_are_immutable_and_only_canonical_operations_cross_the_folder() {
         let temp = tempfile::tempdir().unwrap();
         let group = "a".repeat(64);
@@ -320,7 +358,10 @@ mod tests {
         }
         op.clock = 2;
         assert!(publish_outbox(temp.path(), &group, &[op]).is_err());
-        let dir = operations(temp.path(), &group).unwrap().join(&device);
+        let dir = operations(temp.path(), &group, false)
+            .unwrap()
+            .unwrap()
+            .join(&device);
         fs::write(dir.join("00000002.json"), "[").unwrap();
         fs::write(dir.join("pending.tmp"), "[").unwrap();
         fs::copy(dir.join("00000001.json"), dir.join("00000003.json")).unwrap();
@@ -380,7 +421,8 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(outside.path(), root.path().join("urr-feed-tags-v1")).unwrap();
-        assert!(operations(root.path(), &"b".repeat(64)).is_err());
+        assert!(operations(root.path(), &"b".repeat(64), false).is_err());
+        assert!(operations(root.path(), &"b".repeat(64), true).is_err());
         assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
     }
 }

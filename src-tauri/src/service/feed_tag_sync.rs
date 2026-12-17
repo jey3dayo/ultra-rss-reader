@@ -129,9 +129,6 @@ fn carry_unseen_files(
         return Ok(());
     }
     let scanned = scan(source_path, &channel.group).map_err(folder_error)?;
-    if scanned.rejected != 0 {
-        return Err(folder_error(FolderIssue::Unavailable));
-    }
     let pending = {
         let guard = lock_db(db)?;
         daily::compare_folder(guard.reader(), &channel, scanned.received)?.incoming
@@ -209,7 +206,6 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         } else {
             Default::default()
         };
-        outcome.rejected += delta.rejected;
         let ch = if !delta.incoming.is_empty() || daily::needs_apply(guard.reader(), account)? {
             let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
                 .map_err(DomainError::from)?;
