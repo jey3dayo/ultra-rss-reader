@@ -590,7 +590,10 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
         tx.commit().unwrap();
         let changed = daily::channel(db.reader(), "a").unwrap().unwrap();
         assert_eq!(changed.group, writer.scope.group);
-        assert_ne!(changed.folder.as_deref(), Some(writer.scope.folder.as_str()));
+        assert_ne!(
+            changed.folder.as_deref(),
+            Some(writer.scope.folder.as_str())
+        );
         assert_eq!(inbox::receiver(db.reader(), "a").unwrap(), None);
     }
     let read = || {
