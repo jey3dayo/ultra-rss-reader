@@ -16,8 +16,10 @@ pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_REQUEST: usize = 1024;
 pub(super) const MAX_RESPONSE: usize = 1024 * 1024;
 const MAX_PAGE: u16 = 50;
-const MAGIC: &[u8] = b"urr-local-mcp-v1";
+const MAGIC: &[u8] = b"urr-local-mcp-v2";
 const PROOF_SIZE: usize = 32;
+const HANDSHAKE_CONTINUE: u8 = 0;
+const HANDSHAKE_DECLINE: u8 = 1;
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -157,13 +159,18 @@ pub(super) async fn call<S: AsyncRead + AsyncWrite + Unpin>(
     let mut proof = [0; PROOF_SIZE];
     stream.read_exact(&mut server).await?;
     stream.read_exact(&mut proof).await?;
-    auth(key, b"server", &[client.as_bytes(), &server])?
+    if auth(key, b"server", &[client.as_bytes(), &server])?
         .verify_slice(&proof)
-        .map_err(|_| refused())?;
+        .is_err()
+    {
+        let _ = stream.write_u8(HANDSHAKE_DECLINE).await;
+        return Err(refused());
+    }
     let bytes = serde_json::to_vec(&request).map_err(io::Error::other)?;
     if bytes.len() > MAX_REQUEST {
         return Err(io::ErrorKind::InvalidData.into());
     }
+    stream.write_u8(HANDSHAKE_CONTINUE).await?;
     stream
         .write_all(
             &auth(key, b"client", &[client.as_bytes(), &server, &bytes])?
@@ -197,6 +204,9 @@ pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin>(
                 .into_bytes(),
         )
         .await?;
+    if stream.read_u8().await? != HANDSHAKE_CONTINUE {
+        return Err(refused());
+    }
     let mut proof = [0; PROOF_SIZE];
     stream.read_exact(&mut proof).await?;
     let bytes = read_frame(stream, MAX_REQUEST).await?;

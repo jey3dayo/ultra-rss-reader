@@ -1,7 +1,7 @@
 use std::io::ErrorKind;
 
 use serde_json::json;
-use tokio::io::{duplex, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{duplex, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
 
 use super::protocol::{self, Credential, Operation, Page, Request, TIMEOUT};
@@ -24,12 +24,12 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     drop(connect(endpoint).await.unwrap());
     match tokio::time::timeout(TIMEOUT, listener.accept())
         .await
-        .unwrap()
+        .expect("the previous disconnect should not prevent accept")
     {
         Ok(mut disconnected) => {
             let result = tokio::time::timeout(TIMEOUT, protocol::receive(&mut disconnected, &key))
                 .await
-                .unwrap();
+                .expect("the peer that disconnected should not leave a pending read");
             assert!(result.is_err());
         }
         Err(error) => assert_eq!(error.kind(), ErrorKind::ConnectionAborted),
@@ -37,52 +37,89 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
 
     let mut invalid = Credential::new();
     invalid.endpoint = endpoint;
-    let wrong = tokio::spawn(async move {
-        let mut connection = connect(endpoint).await.unwrap();
-        protocol::call(&mut connection, &invalid, request()).await
-    });
+    let mut wrong = connect(endpoint)
+        .await
+        .expect("wrong-key peer should connect without sharing credentials");
     let mut peer = tokio::time::timeout(TIMEOUT, listener.accept())
         .await
-        .unwrap()
+        .expect("the wrong-key peer should reach the handshake")
         .unwrap();
-    let rejected = protocol::receive(&mut peer, &key).await;
-    assert!(rejected.is_err());
+    assert_pairing_declined(&mut wrong, &mut peer, &invalid, &key).await;
+    drop(peer);
+    drop(wrong);
+
+    for _ in 0..2 {
+        assert_authenticated_round_trip(&mut listener, &key).await;
+    }
+
+    drop(listener);
+    assert!(connect(endpoint).await.is_err());
+}
+
+#[tokio::test]
+async fn mismatched_pairing_is_rejected_while_both_handles_remain_open() {
+    let (mut client, mut server) = duplex(512);
+    let key = Credential::new();
+    let mut invalid = Credential::new();
+    invalid.endpoint = key.endpoint;
+    assert_pairing_declined(&mut client, &mut server, &invalid, &key).await;
+}
+
+async fn assert_pairing_declined<C, S>(
+    client: &mut C,
+    server: &mut S,
+    invalid: &Credential,
+    key: &Credential,
+) where
+    C: AsyncRead + AsyncWrite + Unpin,
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let (rejected, wrong_result) = tokio::time::timeout(TIMEOUT, async {
+        tokio::join!(
+            protocol::receive(server, key),
+            protocol::call(client, invalid, request()),
+        )
+    })
+    .await
+    .expect("both sides must reject the pairing while both handles are still open");
+    assert_eq!(rejected.err().unwrap().kind(), ErrorKind::PermissionDenied);
     assert_eq!(
-        wrong.await.unwrap().unwrap_err().kind(),
+        wrong_result.unwrap_err().kind(),
         ErrorKind::PermissionDenied
     );
-    drop(peer);
+}
 
-    let mut peer = connect(endpoint).await.unwrap();
+async fn assert_authenticated_round_trip(listener: &mut Listener, key: &Credential) {
+    let mut peer = connect(key.endpoint)
+        .await
+        .expect("the same listener must still allow a valid connection");
     let mut connection = tokio::time::timeout(TIMEOUT, listener.accept())
         .await
-        .unwrap()
+        .expect("the listener must accept a valid peer after a prior disconnect")
         .unwrap();
     let server = async {
-        let (request, client, server) = protocol::receive(&mut connection, &key).await.unwrap();
+        let (request, client, server) = protocol::receive(&mut connection, key)
+            .await
+            .expect("the credentials must authenticate the reconnecting peer");
         assert!(matches!(request.operation, Operation::ListLabels));
         protocol::reply(
             &mut connection,
-            &key,
+            key,
             (client, server),
             Ok(json!({"labels": [], "next_cursor": null})),
         )
         .await
-        .unwrap();
     };
-    let client = protocol::call(&mut peer, &key, request());
-    let (_, result) = tokio::time::timeout(TIMEOUT, async { tokio::join!(server, client) })
-        .await
-        .unwrap();
+    let client = protocol::call(&mut peer, key, request());
+    let (acknowledged, result) =
+        tokio::time::timeout(TIMEOUT, async { tokio::join!(server, client) })
+            .await
+            .expect("the request, reply and acknowledgement must complete after reconnecting");
+    assert!(acknowledged.is_ok());
     assert_eq!(
         result.unwrap().unwrap(),
         json!({"labels": [], "next_cursor": null})
     );
-    drop(connection);
-    drop(peer);
-    drop(listener);
-    let closed = connect(endpoint).await;
-    assert!(closed.is_err());
 }
 
 #[tokio::test]
@@ -92,6 +129,7 @@ async fn excessive_messages_are_rejected_without_reading_their_payload() {
     let send = async {
         client.write_all(Uuid::new_v4().as_bytes()).await.unwrap();
         client.read_exact(&mut [0; 48]).await.unwrap();
+        client.write_u8(0).await.unwrap();
         client.write_all(&[0; 32]).await.unwrap();
         client.write_u32(u32::MAX).await.unwrap();
     };
