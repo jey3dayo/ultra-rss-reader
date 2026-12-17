@@ -51,6 +51,7 @@ pub enum AppErrorKind {
     FeedTagSyncDownloadPending,
     FeedTagSyncUnsupportedFolder,
     FeedTagSyncFolderUnavailable,
+    FeedTagSyncIncompleteHistory,
     DatabasePermissionDenied,
     DatabaseFileMoved,
     DatabaseDiskFull,

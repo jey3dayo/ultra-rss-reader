@@ -5,6 +5,7 @@ import { SettingsActionButton } from "@/components/settings/shared/settings-acti
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSwitchRow } from "@/design-system";
+import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
 type ResumeProps = {
   changes: FeedTagSyncStatus["changes"];
@@ -58,7 +59,7 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
-  reason?: "limit" | "unsupported_folder" | "download_pending" | "unavailable" | "folder_unavailable" | null;
+  reason?: ReturnType<typeof useFeedTagSync>["reason"];
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };

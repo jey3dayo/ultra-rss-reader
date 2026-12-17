@@ -149,6 +149,27 @@ it("shows an iCloud download notice instead of a generic folder change failure",
   expect(runFeedTagSync).not.toHaveBeenCalled();
 });
 
+it("keeps the folder recovery instructions while the source still has rejected history", async () => {
+  vi.clearAllMocks();
+  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(
+    Result.fail({ type: "UserVisible", message: "Unreadable history", kind: "feed_tag_sync_incomplete_history" }),
+  );
+  const { client, view } = renderSettings(true);
+  const controls = await view.findAllByRole("button");
+  fireEvent.click(controls[2]);
+  const warning = (await view.findByRole("alert")).textContent;
+  expect(warning).toMatch(/incomplete_history|履歴|history/i);
+  for (const rejected of [1, 0]) {
+    vi.mocked(runFeedTagSync).mockResolvedValueOnce(
+      Result.succeed([{ account_id: "a", failed: false, changed: false, rejected }]),
+    );
+    await act(async () => {
+      await syncFeedTags(client);
+    });
+    expect(view.queryByRole("alert")?.textContent).toBe(rejected ? warning : undefined);
+  }
+});
+
 it("clears a failed folder configuration after a successful automatic exchange", async () => {
   vi.clearAllMocks();
   vi.mocked(configureFeedTagSync).mockRejectedValueOnce(new Error("offline"));
