@@ -53,6 +53,7 @@ const appErrorKindSchema = v.fallback(
       "feed_tag_sync_download_pending",
       "feed_tag_sync_unsupported_folder",
       "feed_tag_sync_folder_unavailable",
+      "feed_tag_sync_incomplete_history",
       "database_locked",
       "database_permission_denied",
       "database_file_moved",

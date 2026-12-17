@@ -128,10 +128,21 @@ fn carry_unseen_files(
     {
         return Ok(());
     }
-    let scanned = scan(source_path, &channel.group).map_err(folder_error)?;
+    let mut scanned = scan(source_path, &channel.group).map_err(folder_error)?;
     let pending = {
         let guard = lock_db(db)?;
-        daily::compare_folder(guard.reader(), &channel, scanned.received)?.incoming
+        let delta = daily::compare_folder(
+            guard.reader(),
+            &channel,
+            std::mem::take(&mut scanned.received),
+        )?;
+        if scanned.has_unrecoverable_history(&delta.missing) {
+            return Err(AppError::UserVisibleWithKind {
+                message: "Some sync history could not be recovered from the original folder".into(),
+                kind: AppErrorKind::FeedTagSyncIncompleteHistory,
+            });
+        }
+        delta.incoming
     };
     if !pending.is_empty() {
         publish_outbox(Path::new(destination), &channel.group, &pending).map_err(folder_error)?;

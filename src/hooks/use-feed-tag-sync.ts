@@ -25,7 +25,14 @@ async function refreshTags(client: QueryClient, accountId: string) {
 
 type ConfigurationFailure = { action: FeedTagSyncSetting["action"]; reason: Notice } | null;
 
-type Notice = "limit" | "unsupported_folder" | "download_pending" | "unavailable" | "folder_unavailable" | null;
+type Notice =
+  | "limit"
+  | "unsupported_folder"
+  | "download_pending"
+  | "unavailable"
+  | "folder_unavailable"
+  | "incomplete_history"
+  | null;
 
 function folderNotice(error: unknown): Notice {
   switch (parseAppErrorOrNull(error)?.kind) {
@@ -37,6 +44,8 @@ function folderNotice(error: unknown): Notice {
       return "unsupported_folder";
     case "feed_tag_sync_folder_unavailable":
       return "folder_unavailable";
+    case "feed_tag_sync_incomplete_history":
+      return "incomplete_history";
     default:
       return null;
   }
@@ -47,7 +56,9 @@ async function exchange(client: QueryClient) {
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, inbox_failed, reason, rejected, changed }) => {
-      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), null);
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) =>
+        previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null,
+      );
       client.setQueryData(inboxNoticeKey(id), Boolean(inbox_failed));
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([

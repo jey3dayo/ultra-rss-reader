@@ -504,6 +504,56 @@ fn changing_folders_skips_damaged_files_but_carries_known_and_unseen_deletions()
 }
 
 #[test]
+fn a_folder_change_waits_for_an_unseen_deletion_to_be_readable() {
+    let old = tempfile::tempdir().unwrap();
+    let new = tempfile::tempdir().unwrap();
+    let a = member(&old.path().join("a.db"), old.path());
+    let b = member(&old.path().join("b.db"), old.path());
+    let tag = tags(&b, |repo| repo.create("Shared").unwrap());
+    sync(&b);
+    sync(&a);
+    tags(&b, |repo| repo.delete(&tag.id).unwrap());
+    sync(&b);
+    let ch = channel(&a);
+    let dir = operations(old.path(), &channel(&b));
+    let file = dir.join("00000002.json");
+    let deletion = std::fs::read(&file).unwrap();
+    let change = || {
+        configure(
+            &a,
+            "a",
+            Setting::ChangeFolder,
+            Some(new.path().to_str().unwrap().into()),
+        )
+    };
+    let check_blocked = || {
+        assert!(matches!(
+            change(),
+            Err(AppError::UserVisibleWithKind {
+                kind: AppErrorKind::FeedTagSyncIncompleteHistory,
+                ..
+            })
+        ));
+        assert_eq!(channel(&a), ch);
+        assert_eq!(names(&a), ["Shared"]);
+        assert!(std::fs::read_dir(new.path()).unwrap().next().is_none());
+    };
+
+    std::fs::write(&file, "[").unwrap();
+    check_blocked();
+    std::fs::write(&file, deletion).unwrap();
+    let backup = old.path().join("backup");
+    std::fs::rename(&dir, &backup).unwrap();
+    std::fs::write(&dir, "not a directory").unwrap();
+    check_blocked();
+    std::fs::remove_file(&dir).unwrap();
+    std::fs::rename(&backup, &dir).unwrap();
+    change().unwrap();
+    assert!(sync(&a));
+    assert!(names(&a).is_empty());
+}
+
+#[test]
 fn a_restore_only_failure_reports_a_folder_issue_without_queued_operations() {
     let root = tempfile::tempdir().unwrap();
     let db = member(&root.path().join("test.db"), root.path());
