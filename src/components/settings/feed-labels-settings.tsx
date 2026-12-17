@@ -1,6 +1,8 @@
+import { Bookmark } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
+import { FeedTagSyncDisclosureContext } from "@/components/settings/account-detail/feed-tag-sync-disclosure-context";
 import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -17,12 +19,17 @@ export function FeedLabelsSettings() {
   const accounts = useAccounts();
   const defaultAccount = useUiStore((state) => state.subscriptionsWorkspace?.accountId ?? state.selectedAccountId);
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const items = accounts.data ?? [];
   const current = items.find(({ id }) => id === (accountId ?? defaultAccount)) ?? items[0];
 
   if (!current) {
     return (
-      <SettingsContentLayout title={t("labels.heading")} titleLayout="stacked-left">
+      <SettingsContentLayout
+        title={t("labels.heading")}
+        subtitle={t("labels.feed_tags_hint")}
+        titleLayout="stacked-left"
+      >
         <p role="status" className="text-sm text-foreground-soft">
           {accounts.isPending ? tc("loading") : t(accounts.isError ? "labels.accounts_failed" : "labels.no_account")}
         </p>
@@ -30,20 +37,42 @@ export function FeedLabelsSettings() {
     );
   }
 
-  return <AccountLabels key={current.id} account={current} accounts={items} onAccountChange={setAccountId} />;
+  return (
+    <AccountLabels
+      key={current.id}
+      account={current}
+      accounts={items}
+      onAccountChange={setAccountId}
+      draft={{
+        name: drafts[current.id] ?? "",
+        setName: (name) => setDrafts((previous) => ({ ...previous, [current.id]: name })),
+      }}
+    />
+  );
 }
 
 function AccountLabelSync({ account }: { account: AccountDto }) {
   const { t } = useTranslation("settings");
-  if (account.kind !== "FreshRss") return null;
+  if (account.kind !== "FreshRss") {
+    return (
+      <p className="flex items-center gap-1.5 text-sm text-foreground-soft">
+        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
+        {t("labels.device_only")}
+      </p>
+    );
+  }
 
   const serverUrl = account.server_url?.trim() ?? "";
   if (serverUrl) {
-    return isValidRequiredHttpServerUrl(serverUrl) ? <FeedTagSyncSection accountId={account.id} /> : null;
+    return isValidRequiredHttpServerUrl(serverUrl) ? (
+      <FeedTagSyncDisclosureContext.Provider value>
+        <FeedTagSyncSection accountId={account.id} />
+      </FeedTagSyncDisclosureContext.Provider>
+    ) : null;
   }
 
   return (
-    <SettingsSection heading={t("tag_sync.heading")} surface="flat" className="mb-6 sm:mb-7">
+    <SettingsSection heading={t("tag_sync.heading")} surface="flat">
       <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>
     </SettingsSection>
   );
@@ -53,10 +82,12 @@ function AccountLabels({
   account,
   accounts,
   onAccountChange,
+  draft,
 }: {
   account: AccountDto;
   accounts: readonly AccountDto[];
   onAccountChange: (id: string) => void;
+  draft: { name: string; setName: (name: string) => void };
 }) {
   const { t } = useTranslation("settings");
   const tags = useFeedTags(account.id);
@@ -65,14 +96,22 @@ function AccountLabels({
   return (
     <NamedTagSettings
       kind="label"
+      draft={draft}
+      labelAccount={{
+        name: account.name,
+        canSync: account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? ""),
+      }}
       tags={(tags.data ?? []).map(({ id, name, feed_ids }) => ({
         id,
         name,
         color: null,
         countLabel: t("labels.subscription_count", { count: feed_ids.length }),
+        subscriptionCount: feed_ids.length,
       }))}
       writable={tags.data !== undefined && !tags.isError}
+      loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("labels.load_failed") : null}
+      retryLoad={() => void tags.refetch()}
       creating={pending === "create"}
       renaming={pending === "rename"}
       deleting={pending === "delete"}
@@ -80,17 +119,19 @@ function AccountLabels({
       rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
       remove={(tagId) => mutation.mutateAsync({ kind: "delete", accountId: account.id, tagId })}
       before={(disabled) => (
-        <LabeledSelectRow
-          label={t("labels.account")}
-          name="labels-account"
-          settingsControlId="manage-labels"
-          value={account.id}
-          options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
-          disabled={disabled}
-          onChange={onAccountChange}
-        />
+        <div className="space-y-3">
+          <LabeledSelectRow
+            label={t("labels.account")}
+            name="labels-account"
+            settingsControlId="manage-labels"
+            value={account.id}
+            options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
+            disabled={disabled}
+            onChange={onAccountChange}
+          />
+          <AccountLabelSync account={account} />
+        </div>
       )}
-      after={<AccountLabelSync account={account} />}
     />
   );
 }

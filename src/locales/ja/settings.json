@@ -169,9 +169,9 @@
   },
   "tags": {
     "heading": "$t(common:terms.tags)",
-    "feed_tags_hint": "$t(common:terms.tags)は記事に付けます。購読の分類は、設定の「$t(common:terms.labels)」で管理できます。",
+    "feed_tags_hint": "$t(common:terms.tags)は記事に付けます。名前と色は全アカウントで共通です。購読の分類は「$t(common:terms.labels)」へ。",
     "new_name": "新しい$t(common:terms.tags)",
-    "saved": "保存済み$t(common:terms.tags)",
+    "saved": "$t(common:terms.tags)一覧",
     "empty_state": "$t(common:terms.tags)はありません。",
     "load_failed": "$t(common:terms.tags)を読み込めません。",
     "edit_aria_label": "「{{name}}」を編集",
@@ -181,21 +181,25 @@
     "delete_success": "$t(common:terms.tags)を削除しました",
     "delete_failed": "$t(common:terms.tags)の削除に失敗しました: {{message}}",
     "deleted_resource_noop": "この$t(common:terms.tags)はすでに削除されています。",
-    "delete_target_unavailable": "$t(common:terms.tags)を再読み込みできません。対象が確認できるまで削除は無効です。"
+    "delete_target_unavailable": "$t(common:terms.tags)を再読み込みできません。対象が確認できるまで削除は無効です。",
+    "confirm_delete": "「{{name}}」を削除し、付いているすべての記事から外します。記事は削除されません。"
   },
   "tag_manage": {
     "name_required": "名前を入力してください。",
     "duplicate": "同じ名前の{{noun}}がすでにあります。",
-    "create_failed": "追加できませんでした。時間をおいてもう一度お試しください。"
+    "create_failed": "追加できませんでした。時間をおいてもう一度お試しください。",
+    "count_one": "{{count}}件",
+    "count_other": "{{count}}件",
+    "reload": "再読み込み"
   },
   "labels": {
     "heading": "$t(common:terms.labels)",
-    "feed_tags_hint": "アカウントごとに購読の$t(common:terms.labels)を管理します。",
-    "saved": "保存済み$t(common:terms.labels)",
+    "feed_tags_hint": "購読に付けて、フォルダをまたいで記事をまとめます。",
+    "saved": "$t(common:terms.labels)一覧",
     "empty_state": "$t(common:terms.labels)はまだありません。",
     "load_failed": "$t(common:terms.labels)を読み込めませんでした。",
     "new_name": "新しい$t(common:terms.labels)",
-    "account": "アカウント",
+    "account": "対象アカウント",
     "accounts_failed": "アカウントを読み込めませんでした。",
     "no_account": "アカウントを追加してから$t(common:terms.labels)を管理できます。",
     "subscription_count_one": "購読{{count}}件",
@@ -211,7 +215,11 @@
     "delete_failed": "$t(common:terms.labels)の削除に失敗しました: {{message}}",
     "deleted_resource_noop": "この$t(common:terms.labels)はすでに削除されています。",
     "delete_target_unavailable": "対象を確認できるまで削除できません。",
-    "mutation_failed": "$t(common:terms.labels)を更新できませんでした。再読み込みして、もう一度お試しください。"
+    "mutation_failed": "$t(common:terms.labels)を更新できませんでした。再読み込みして、もう一度お試しください。",
+    "device_only": "この端末のみ",
+    "confirm_delete_account_one": "「{{account}}」の「{{name}}」を削除し、購読{{count}}件から外します。購読と記事は削除されません。",
+    "confirm_delete_account_other": "「{{account}}」の「{{name}}」を削除し、購読{{count}}件から外します。購読と記事は削除されません。",
+    "confirm_delete_sync": "同期が有効な場合は、ほかの端末にも反映されます。"
   },
   "shortcuts": {
     "heading": "ショートカット",
@@ -264,7 +272,15 @@
     "conflict": "別の端末にも「{{name}}」があります。統合すると両方の購読を1つの$t(common:terms.labels)にまとめます。",
     "merge": "「{{name}}」を統合",
     "unmatched": "対応する購読が見つからない割り当てが{{total}}件あります。購読一覧の更新後にもう一度照合します。",
-    "failed": "$t(common:terms.labels)を同期できませんでした。フォルダとファイルを確認してください。FreshRSSの同期は継続します。"
+    "failed": "$t(common:terms.labels)を同期できませんでした。フォルダとファイルを確認してください。FreshRSSの同期は継続します。",
+    "inbox_heading": "エージェント受付",
+    "summary_checking": "確認中",
+    "summary_working": "処理中",
+    "summary_syncing": "同期中",
+    "summary_off": "未設定",
+    "summary_on": "オン",
+    "summary_paused": "一時停止中",
+    "summary_attention": "要確認"
   },
   "feed_tag_file": {
     "heading": "$t(common:terms.labels)を移す",

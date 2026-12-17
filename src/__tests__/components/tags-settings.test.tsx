@@ -63,7 +63,7 @@ describe("TagsSettings", () => {
     expect(input).toHaveValue("");
   });
 
-  it("does not mark settings dirty when the legacy tag page opens", () => {
+  it("does not mark settings dirty when the article tag page opens", () => {
     render(<TagsSettings />);
 
     expect(tagHooks.useRegisterSettingsDirtyState).toHaveBeenLastCalledWith({
@@ -79,9 +79,29 @@ describe("TagsSettings", () => {
 
     render(<TagsSettings />);
 
-    expect(screen.getByText("Tags unavailable.")).toHaveAttribute("data-tags-settings-state", "error");
+    expect(screen.getByRole("alert")).toHaveTextContent("Tags unavailable.");
     expect(screen.queryByText("No tags.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+  });
+
+  it("restores focus to the next row even before an article tag list refresh", async () => {
+    const user = userEvent.setup();
+    tagHooks.tagsData = [
+      { id: "tag-1", name: "Review", color: null },
+      { id: "tag-2", name: "Reading", color: null },
+    ];
+    tagHooks.deleteTagMutateAsync.mockResolvedValueOnce(undefined);
+    render(<TagsSettings />);
+
+    const trigger = screen.getByRole("button", { name: "Delete Review" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: /Delete/i }));
+
+    expect(tagHooks.deleteTagMutateAsync).toHaveBeenCalledWith({ tagId: "tag-1" });
+    expect(trigger).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit Reading" })).toHaveFocus());
   });
 
   it("does not close or toast from a stale tag rename after the edit draft changes", async () => {
