@@ -6,6 +6,7 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
+import { isValidOptionalHttpServerUrl } from "@/lib/account/server-url";
 import { useUiStore } from "@/stores/ui-store";
 import { NamedTagSettings } from "./tags-settings";
 
@@ -44,6 +45,7 @@ function AccountLabels({
   const tags = useFeedTags(account.id);
   const mutation = useChangeFeedTags();
   const pending = mutation.isPending ? mutation.variables?.kind : undefined;
+  const canSync = account.kind === "FreshRss" && isValidOptionalHttpServerUrl(account.server_url);
   return (
     <NamedTagSettings
       kind="label"
@@ -72,7 +74,7 @@ function AccountLabels({
           onChange={onAccountChange}
         />
       )}
-      after={account.kind === "FreshRss" ? <FeedTagSyncSection accountId={account.id} /> : undefined}
+      after={canSync ? <FeedTagSyncSection accountId={account.id} /> : undefined}
     />
   );
 }
