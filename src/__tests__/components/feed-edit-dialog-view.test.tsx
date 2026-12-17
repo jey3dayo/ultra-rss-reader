@@ -71,7 +71,6 @@ describe("FeedEditDialogView", () => {
           saving: "Saving",
           unsubscribe: "Unsubscribe",
           unsubscribeAction: "Unsubscribe…",
-          feedInformation: "Feed information",
           unsubscribeDescription: "Articles from this feed will also be deleted.",
         }}
         inputRef={inputRef}
@@ -83,8 +82,6 @@ describe("FeedEditDialogView", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toHaveValue("Tech Blog");
     expect(screen.getByLabelText("Title").closest("form")).toBeInTheDocument();
-    expect(screen.getByTestId("feed-information")).not.toHaveAttribute("open");
-    expect(screen.getByTestId("feed-information").querySelector("summary")).toHaveTextContent("Feed information");
     expect(screen.getByText("https://example.com")).not.toHaveAttribute("title");
     expect(screen.getByText("https://example.com/feed.xml")).not.toHaveAttribute("title");
     expect(screen.getByRole("combobox", { name: "Display Mode" })).toHaveTextContent("Preview");
@@ -107,9 +104,6 @@ describe("FeedEditDialogView", () => {
       "aria-describedby",
       unsubscribeDescription.id,
     );
-
-    await user.click(screen.getByText("Feed information"));
-    expect(screen.getByTestId("feed-information")).toHaveAttribute("open");
 
     const titleInput = screen.getByLabelText("Title");
     titleInput.focus();
@@ -157,7 +151,6 @@ describe("FeedEditDialogView", () => {
           saving: "Saving",
           unsubscribe: "Unsubscribe",
           unsubscribeAction: "Unsubscribe…",
-          feedInformation: "Feed information",
           unsubscribeDescription: "Articles from this feed will also be deleted.",
         }}
         onRequestUnsubscribe={vi.fn()}
@@ -210,7 +203,6 @@ describe("FeedEditDialogView", () => {
           saving: "Saving",
           unsubscribe: "Unsubscribe",
           unsubscribeAction: "Unsubscribe…",
-          feedInformation: "Feed information",
           unsubscribeDescription: "Articles from this feed will also be deleted.",
         }}
         onRequestUnsubscribe={vi.fn()}
@@ -250,7 +242,6 @@ describe("FeedEditDialogView", () => {
           saving: "Saving",
           unsubscribe: "Unsubscribe",
           unsubscribeAction: "Unsubscribe…",
-          feedInformation: "Feed information",
           unsubscribeDescription: "Articles from this feed will also be deleted.",
         }}
         onRequestUnsubscribe={vi.fn()}
@@ -307,7 +298,6 @@ describe("FeedEditDialogView", () => {
           saving: "Saving",
           unsubscribe: "Unsubscribe",
           unsubscribeAction: "Unsubscribe…",
-          feedInformation: "Feed information",
           unsubscribeDescription: "Articles from this feed will also be deleted.",
         }}
         onRequestUnsubscribe={vi.fn()}

@@ -9,6 +9,8 @@ import {
 } from "@/constants/motion";
 import { Button, Checkbox, DeleteButton } from "@/design-system";
 
+import { SubscriptionBulkLabelsAction } from "./subscription-tags";
+
 export type SubscriptionsBulkSelection = {
   mode: boolean;
   checkedFeedIds: ReadonlySet<string>;
@@ -84,9 +86,9 @@ export function SubscriptionsBulkSelectAllRow({ bulkSelection }: SubscriptionsBu
         <div className={SELECT_ALL_ROW_CLASS_NAME}>
           <label
             htmlFor={checkboxId}
-            className="group flex min-w-0 cursor-pointer items-center gap-3 border-l border-transparent pl-3.5 text-[0.88rem] font-medium text-foreground"
+            className="group flex min-w-0 cursor-pointer items-center gap-3 pl-[calc(0.875rem+1px)] text-[0.88rem] font-medium text-foreground"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center">
+            <span className="flex size-6 shrink-0 items-center justify-center">
               <Checkbox
                 id={checkboxId}
                 checked={allVisibleCheckState === "all"}
@@ -140,10 +142,11 @@ export function SubscriptionsBulkActionBar({ bulkSelection }: { bulkSelection: S
               ? labels.selectedCountHidden(checkedCount, hiddenCheckedCount)
               : labels.selectedCount(checkedCount)}
           </p>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={endSelection}>
               {labels.end}
             </Button>
+            <SubscriptionBulkLabelsAction checked={bulkSelection.checkedFeedIds} />
             <DeleteButton type="button" disabled={checkedCount === 0} onClick={bulkSelection.onRequestUnsubscribe}>
               {labels.unsubscribeAction}
             </DeleteButton>

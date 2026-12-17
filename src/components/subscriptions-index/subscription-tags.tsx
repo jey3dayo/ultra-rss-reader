@@ -92,6 +92,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     .join(" · ");
   return {
     scopedRows,
+    rows,
     query,
     panel,
     tags,
@@ -181,7 +182,9 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
 }
 
 type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "loadStatus" | "unavailable" | "retry"> & {
-  edit: (row?: SubscriptionListRow, trigger?: HTMLElement) => void;
+  edit: (row: SubscriptionListRow, trigger?: HTMLElement) => void;
+  editFeed: (feedId: string) => void;
+  editSelected: (ids: ReadonlySet<string>, trigger: HTMLElement) => void;
   filter: () => void;
   clear: () => void;
 };
@@ -191,20 +194,20 @@ const TagContext = createContext<TagControls | null>(null);
 export function SubscriptionTags({
   state,
   accountId,
-  visibleRows,
+  onEditFeed,
   children,
   endSelection,
   heading,
 }: {
   state: TagState;
   accountId: string | null;
-  visibleRows: SubscriptionListRow[];
+  onEditFeed: (feedId: string) => void;
   children: ReactNode;
   endSelection: () => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const client = useQueryClient();
-  const { panel, byFeed, label, loading, loadStatus, unavailable, retry, open, clear } = state;
+  const { panel, byFeed, label, loading, loadStatus, unavailable, retry, open, clear, rows } = state;
   const close = () => state.close(heading.current);
   const controls = useMemo<TagControls>(
     () => ({
@@ -216,7 +219,12 @@ export function SubscriptionTags({
       retry,
       edit: (row, trigger) => {
         endSelection();
-        open(row ? { kind: "single", feed: row.feed } : { kind: "bulk", rows: visibleRows }, trigger);
+        open({ kind: "single", feed: row.feed }, trigger);
+      },
+      editFeed: onEditFeed,
+      editSelected: (ids, trigger) => {
+        const selectedRows = rows.filter(({ feed }) => ids.has(feed.id));
+        if (selectedRows.length) open({ kind: "bulk", rows: selectedRows }, trigger);
       },
       filter: () => {
         endSelection();
@@ -227,7 +235,7 @@ export function SubscriptionTags({
         clear();
       },
     }),
-    [byFeed, label, loading, loadStatus, unavailable, retry, endSelection, open, visibleRows, clear],
+    [byFeed, label, loading, loadStatus, unavailable, retry, endSelection, open, onEditFeed, rows, clear],
   );
   if (!accountId) return children;
   return (
@@ -255,7 +263,7 @@ export function SubscriptionTags({
         <SubscriptionTagEditor
           accountId={accountId}
           rows={panel.rows}
-          visibleRows={visibleRows}
+          currentRows={rows}
           tags={state.tags}
           unavailable={unavailable}
           retry={retry}
@@ -269,11 +277,11 @@ export function SubscriptionTags({
   );
 }
 
-export function useSubscriptionRowTagEditor() {
-  return use(TagContext)?.edit;
+export function useSubscriptionRowActions() {
+  return use(TagContext);
 }
 
-export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
+export function SubscriptionTagControls() {
   const controls = use(TagContext);
   const { t } = useTranslation("subscriptions");
   if (!controls) return null;
@@ -281,16 +289,6 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant="outline" onClick={controls.filter}>
         {t("feed_tags.filter")}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => controls.edit()}
-        disabled={disabled || controls.loading || controls.unavailable}
-      >
-        <Bookmark aria-hidden="true" />
-        {t("feed_tags.bulk")}
       </Button>
       {controls.label ? (
         <Button type="button" variant="ghost" size="sm" className="max-w-full" onClick={controls.clear}>
@@ -311,28 +309,36 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
   );
 }
 
-export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
+export function SubscriptionBulkLabelsAction({ checked }: { checked: ReadonlySet<string> }) {
   const controls = use(TagContext);
   const { t } = useTranslation("subscriptions");
-  if (!controls || controls.loading || controls.unavailable) return null;
-  const names = controls.byFeed
-    .get(row.feed.id)
-    ?.map((tag) => tag.name)
-    .join(", ");
-  const label = t("feed_tags.edit", { title: row.feed.title });
+  if (!controls) return null;
   return (
     <Button
       type="button"
-      variant="ghost"
-      size="sm"
-      className="max-w-[28%]"
-      aria-label={t("feed_tags.row")}
-      aria-description={names ? [label, names].join(": ") : label}
-      title={names ? [label, names].join(": ") : label}
-      onClick={(event) => controls.edit(row, event.currentTarget)}
+      variant="outline"
+      disabled={!checked.size || controls.loading || controls.unavailable}
+      onClick={(event) => controls.editSelected(checked, event.currentTarget)}
     >
       <Bookmark aria-hidden="true" />
-      {names ? <span className="truncate">{names}</span> : null}
+      {t("feed_tags.add_action")}
     </Button>
+  );
+}
+
+export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
+  const controls = use(TagContext);
+  const { t } = useTranslation("reader");
+  const names = controls?.byFeed
+    .get(row.feed.id)
+    ?.map((tag) => tag.name)
+    .join(", ");
+  if (!names) return null;
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-foreground-soft" title={names}>
+      <Bookmark aria-hidden="true" className="size-3 shrink-0" />
+      <span className="sr-only">{t("feed_tags.title")}: </span>
+      <span className="truncate">{names}</span>
+    </span>
   );
 }

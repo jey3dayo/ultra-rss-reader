@@ -644,7 +644,7 @@ describe("Sidebar", () => {
     expect(screen.queryByText(/Press \+ to add a feed|\+ でフィードを追加/)).not.toBeInTheDocument();
   });
 
-  it("keeps smart views and the subscriptions header outside the scroll area and delegates smart view selection", async () => {
+  it("keeps smart views outside the scroll area and delegates smart view selection", async () => {
     const user = userEvent.setup();
     render(<Sidebar />, { wrapper: createWrapper() });
 
@@ -654,7 +654,7 @@ describe("Sidebar", () => {
 
     expect(smartViewsHeading.closest('[data-slot="scroll-area"]')).toBeNull();
     expect(unreadButton.closest('[data-slot="scroll-area"]')).toBeNull();
-    expect(feedsHeader.closest('[data-slot="scroll-area"]')).toBeNull();
+    expect(feedsHeader.closest('[data-slot="scroll-area"]')).toBe(screen.getByTestId("sidebar-feed-scroll-area"));
     expect(feedsHeader).toHaveClass("rounded-lg");
 
     await user.click(unreadButton);
@@ -2925,7 +2925,8 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
-  it("keeps the feeds and tags section controls alongside the feed scroll area", async () => {
+  it("keeps labels, subscriptions and article tags as distinct sections inside the feed scroll area", async () => {
+    useUiStore.setState({ selectedAccountId: "acc-1" });
     setupTauriMocks((cmd, args) => {
       switch (cmd) {
         case "list_accounts":
@@ -2934,6 +2935,8 @@ describe("Sidebar", () => {
           return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
         case "list_account_articles":
           return [];
+        case "list_feed_tags":
+          return [{ id: "label-1", account_id: "acc-1", name: "Must read", feed_ids: [] }];
         case "list_tags":
           return [{ id: "tag-1", name: "Important", color: "#ff0000" }];
         case "get_tag_article_counts":
@@ -2951,8 +2954,11 @@ describe("Sidebar", () => {
     ]);
     const scrollArea = screen.getByTestId("sidebar-feed-scroll-area");
 
-    expect(feedsButton.closest('[data-slot="scroll-area"]')).toBeNull();
+    expect(feedsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
     expect(tagsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
+    const labels = await screen.findByRole("region", { name: "Labels" });
+    expect(labels.nextElementSibling).toHaveRole("separator");
+    expect(labels.nextElementSibling?.nextElementSibling).toContainElement(feedsButton);
     const feedsPanel = document.getElementById(feedsButton.getAttribute("aria-controls") ?? "");
     expect(feedsPanel).toContainElement(await screen.findByRole("button", { name: /Tech Blog/ }));
     expect(feedsPanel).not.toContainElement(tagsButton);

@@ -64,7 +64,6 @@ const meta = {
       saving: "Saving",
       unsubscribe: "Unsubscribe",
       unsubscribeAction: "Unsubscribe…",
-      feedInformation: "Feed information",
       unsubscribeDescription: "Articles from this feed will also be deleted.",
     },
     onOpenChange: fn(),
@@ -149,7 +148,6 @@ export const Japanese: Story = {
       saving: "保存中…",
       unsubscribe: "購読解除",
       unsubscribeAction: "購読解除…",
-      feedInformation: "フィード情報",
       unsubscribeDescription: "このフィードの記事も削除されます。",
     },
   },
@@ -157,7 +155,13 @@ export const Japanese: Story = {
 
 export const WithSubscriptionTags: Story = {
   args: {
-    tagRow: { accountId: "story-account", feedId: "story-feed", disabled: false, buttonRef: fn(), edit: fn() },
+    tagRow: {
+      accountId: "story-account",
+      feedId: "story-feed",
+      disabled: false,
+      pending: false,
+      setLabel: fn(async () => {}),
+    },
   },
   decorators: [
     (Story) => (
@@ -184,7 +188,7 @@ export const WithSubscriptionTags: Story = {
   },
   play: async ({ canvasElement }) => {
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
-    const edit = await dialog.findByRole("button", { name: i18n.t("reader:feed_tags.edit") });
+    const edit = await dialog.findByRole("combobox", { name: i18n.t("reader:feed_tags.title") });
     await expect(edit).toBeEnabled();
     await expect(await dialog.findByText("Priority")).toBeVisible();
     await expect(dialog.getByText("Design")).toBeVisible();

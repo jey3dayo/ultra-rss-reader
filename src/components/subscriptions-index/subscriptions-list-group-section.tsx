@@ -10,8 +10,6 @@ import {
   SubscriptionsListRow,
 } from "./subscriptions-list-row";
 
-// Rows keep one layout in both modes: the selection checkbox overlays the row card,
-// so toggling selection never shifts the cards.
 const SUBSCRIPTION_ROWS_CLASS_NAME = "space-y-1.5 pl-9 pt-1";
 
 type SubscriptionGroupDisclosureButtonProps = {

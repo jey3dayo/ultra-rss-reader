@@ -1,10 +1,10 @@
 {
   "feed_tags": {
+    "add_action": "$t(common:terms.labels)を付ける",
     "combination": "指定した条件をすべて満たす購読を表示します。$t(common:terms.labels)は、選択したうちいずれかに一致すれば対象です。",
     "cached": "前回取得した$t(common:terms.labels)を使用中です。",
     "paused": "$t(common:terms.labels)を確認できないため、$t(common:terms.labels)以外の条件で表示しています。",
     "unavailable": "$t(common:terms.labels)を読み込めませんでした。フォルダやホスト名で絞り込めます。",
-    "row": "$t(common:terms.labels)を編集",
     "filter": "フォルダ・ホスト・$t(common:terms.labels)",
     "folder": "フォルダ",
     "host": "ホスト名",
@@ -26,7 +26,6 @@
     "single_change_error": "$t(common:terms.labels)の変更を確認できませんでした。もう一度お試しください。",
     "single_attach_error": "「{{name}}」は作成しましたが、このフィードへの追加を確認できませんでした。",
     "single_retry_attach": "$t(common:terms.labels)を付け直す",
-    "visible": "展開中の購読をすべて選択（{{count}}件）",
     "new": "新しい$t(common:terms.labels)名",
     "create": "$t(common:terms.labels)を作成",
     "rename": "「{{name}}」の名前を変更",

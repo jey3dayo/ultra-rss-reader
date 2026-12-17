@@ -115,21 +115,21 @@ export function SidebarContentSections({
       onToggleFeedsSection={subscriptions.onToggle}
       subscriptionsSectionContextMenu={subscriptionsSectionContextMenu}
       viewportRef={viewportRef}
+      labelSection={
+        addFeedDialog.accountId ? (
+          <SidebarFeedTags accountId={addFeedDialog.accountId} density={sidebarDensity} />
+        ) : null
+      }
       feedTree={
         feedTree.showSkeleton ? (
           <SidebarFeedTreeSkeleton label={commonT("loading")} />
         ) : (
-          <>
-            {subscriptions.isOpen && addFeedDialog.accountId && (
-              <SidebarFeedTags accountId={addFeedDialog.accountId} density={sidebarDensity} />
-            )}
-            <FeedTreeView
-              {...feedTree.props}
-              sidebarDensity={sidebarDensity}
-              unfolderedLabel={feedTree.noFolderLabel}
-              emptyState={feedEmptyState}
-            />
-          </>
+          <FeedTreeView
+            {...feedTree.props}
+            sidebarDensity={sidebarDensity}
+            unfolderedLabel={feedTree.noFolderLabel}
+            emptyState={feedEmptyState}
+          />
         )
       }
       tagSection={tagSection}

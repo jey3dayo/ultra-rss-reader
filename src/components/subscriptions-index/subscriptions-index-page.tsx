@@ -367,7 +367,10 @@ function SubscriptionsIndexPageForAccount({
       <SubscriptionTags
         state={viewProps.tags}
         accountId={selectedAccountId}
-        visibleRows={viewProps.visibleTagRows}
+        onEditFeed={(feedId) => {
+          const target = feeds.find((feed) => feed.id === feedId);
+          if (target) setEditTargetFeed(target);
+        }}
         endSelection={viewProps.bulk.endSelection}
         heading={listHeadingRef}
       >
