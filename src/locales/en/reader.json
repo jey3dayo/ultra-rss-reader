@@ -1,7 +1,7 @@
 {
   "feed_tags": {
-    "immediate_save": "Labels are saved as you select them.",
-    "saving_selection": "Updating labels…",
+    "immediate_save": "$t(common:terms.labels) are saved as you select them.",
+    "saving_selection": "Updating $t(common:terms.label_plural)…",
     "cached": "Using previously loaded $t(common:terms.label_plural).",
     "unavailable": "Couldn’t load $t(common:terms.label_plural).",
     "title": "$t(common:terms.labels)",

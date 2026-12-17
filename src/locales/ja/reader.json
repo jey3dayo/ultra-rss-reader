@@ -1,7 +1,7 @@
 {
   "feed_tags": {
-    "immediate_save": "ラベルは選択するとすぐに保存されます。",
-    "saving_selection": "ラベルを更新中…",
+    "immediate_save": "$t(common:terms.labels)は選択するとすぐに保存されます。",
+    "saving_selection": "$t(common:terms.labels)を更新中…",
     "cached": "前回取得した$t(common:terms.labels)を使用中です。",
     "unavailable": "$t(common:terms.labels)を読み込めませんでした。",
     "title": "$t(common:terms.labels)",
