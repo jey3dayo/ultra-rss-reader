@@ -3,6 +3,7 @@ import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
 type ArticleContextMenuViewProps = {
+  menuBoundary?: HTMLElement;
   toggleReadLabel: string;
   toggleStarLabel: string;
   openInBrowserLabel?: string;
@@ -16,6 +17,7 @@ type ArticleContextMenuViewProps = {
 };
 
 export function ArticleContextMenuView({
+  menuBoundary,
   toggleReadLabel,
   toggleStarLabel,
   openInBrowserLabel,
@@ -31,8 +33,8 @@ export function ArticleContextMenuView({
 
   return (
     <ContextMenu.Portal>
-      <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-        <ContextMenu.Popup className={contextMenuStyles.popup}>
+      <ContextMenu.Positioner collisionBoundary={menuBoundary} className={contextMenuStyles.positioner}>
+        <ContextMenu.Popup className={contextMenuStyles.articlePopup}>
           <ContextMenu.Item
             data-action-id={CONTEXT_MENU_ACTION_IDS.articleToggleRead}
             className={contextMenuStyles.item}

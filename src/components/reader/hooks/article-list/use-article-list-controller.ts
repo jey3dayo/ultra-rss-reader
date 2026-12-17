@@ -4,6 +4,7 @@ import type { FeedDto } from "@/api/tauri-commands";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
 import { useArticleListRuntime } from "@/components/reader/hooks/article-list/use-article-list-runtime";
+import { openFeedEditor } from "@/components/reader/open-feed-editor";
 import { useUiStore } from "@/stores/ui-store";
 import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
 
@@ -86,7 +87,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
   const onManageSelectedFeed =
     selectedAccountId !== null && selectedFeed
       ? () => {
-          setFeedEditState({ feedSnapshot: selectedFeed, open: true });
+          void openFeedEditor(() => setFeedEditState({ feedSnapshot: selectedFeed, open: true }));
         }
       : null;
 

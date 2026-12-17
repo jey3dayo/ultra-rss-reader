@@ -10,15 +10,23 @@ import { ArticleContextMenuView } from "./article-context-menu-view";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedEditDialog } from "./feed-edit-dialog";
+import { openFeedEditor } from "./open-feed-editor";
 
 type ArticleContextMenuProps = {
+  menuBoundary?: HTMLElement;
   article: ArticleDto;
   sourceFeed?: FeedDto;
   children: ReactNode;
   triggerClassName?: string;
 };
 
-export function ArticleContextMenu({ article, sourceFeed, children, triggerClassName }: ArticleContextMenuProps) {
+export function ArticleContextMenu({
+  article,
+  sourceFeed,
+  children,
+  triggerClassName,
+  menuBoundary,
+}: ArticleContextMenuProps) {
   const { t } = useTranslation("reader");
   const contextMenuSource = useMemo(() => ({ article, sourceFeed }), [article, sourceFeed]);
   const { contextMenuTarget, captureTarget, captureKeyboardTarget, clearTarget } =
@@ -47,6 +55,7 @@ export function ArticleContextMenu({ article, sourceFeed, children, triggerClass
         {children}
       </ContextMenu.Trigger>
       <ArticleContextMenuView
+        menuBoundary={menuBoundary}
         toggleReadLabel={targetArticle.is_read ? t("mark_as_unread") : t("mark_as_read")}
         toggleStarLabel={targetArticle.is_starred ? t("unstar") : t("star")}
         openInBrowserLabel={targetArticle.url ? t("open_article_in_browser") : undefined}
@@ -62,9 +71,9 @@ export function ArticleContextMenu({ article, sourceFeed, children, triggerClass
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
         onEditSourceFeed={
           targetSourceFeed
-            ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit, () => {
-                setFeedEditTarget(targetSourceFeed);
-              })
+            ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit, () =>
+                openFeedEditor(() => setFeedEditTarget(targetSourceFeed)),
+              )
             : undefined
         }
       />

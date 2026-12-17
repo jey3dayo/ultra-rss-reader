@@ -18,6 +18,7 @@ import { openFeedSiteInBrowser } from "./feed-context-menu-actions";
 import { FeedContextMenuView } from "./feed-context-menu-view";
 import { FeedEditDialog } from "./feed-edit-dialog";
 import { buildFeedMarkAllReadConfirmation } from "./feed-mark-all-read";
+import { openFeedEditor } from "./open-feed-editor";
 import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
 type FeedContextMenuContentProps = {
@@ -176,7 +177,7 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
   }, []);
 
   const handleOpenFeedEditDialog = useCallback(() => {
-    dispatch({ type: "set-rename-dialog", value: true });
+    void openFeedEditor(() => dispatch({ type: "set-rename-dialog", value: true }));
   }, []);
 
   const handleConfirmUnsubscribe = async () => {

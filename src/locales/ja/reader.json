@@ -157,6 +157,7 @@
   "browser_view": "Webプレビュー",
   "browser_loading": "読み込み中",
   "browser_loading_hint": "時間がかかる場合は、外部ブラウザで開いてください。",
+  "feed_edit_preview_close_failed": "Webプレビューを閉じられませんでした。プレビューを閉じてから、もう一度フィードを編集してください。",
   "close_browser_overlay": "Webプレビューを閉じる",
   "preview_toggle_off_short": "プレビュー",
   "preview_toggle_on_short": "閉じる",

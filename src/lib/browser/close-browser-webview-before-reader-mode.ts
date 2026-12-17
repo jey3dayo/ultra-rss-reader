@@ -3,7 +3,7 @@ import { closeBrowserWebview } from "@/api/tauri-commands";
 
 const BROWSER_WEBVIEW_CLOSE_TIMEOUT_MS = 2_000;
 
-export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
+export async function closeBrowserWebviewBeforeReaderMode(): Promise<boolean> {
   let timeoutId: number | null = null;
   const closeCommand = closeBrowserWebview()
     .then((result) => {
@@ -13,11 +13,11 @@ export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
           console.error("Failed to close embedded browser webview before returning to reader mode:", error);
         }),
       );
-      return "closed" as const;
+      return Result.isSuccess(result);
     })
     .catch((error: unknown) => {
       console.error("Embedded browser webview close command rejected before returning to reader mode:", error);
-      return "closed" as const;
+      return false;
     });
 
   const timeout = new Promise<"timeout">((resolve) => {
@@ -40,4 +40,5 @@ export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
   if (result === "timeout") {
     console.warn("Timed out closing embedded browser webview before returning to reader mode.");
   }
+  return result === true;
 }
