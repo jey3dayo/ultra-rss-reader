@@ -28,7 +28,8 @@ type ArticleToolbarViewLabels = {
   toggleReadShort?: string;
   toggleStar: string;
   toggleStarShortcut?: string;
-  toggleStarShort?: string;
+  star: string;
+  unstar: string;
   previewToggleOff: string;
   previewToggleOffShort?: string;
   previewToggleOn: string;
@@ -57,7 +58,7 @@ type ArticleToolbarViewProps = {
 
 export type ArticleToolbarActionStripProps = Omit<ArticleToolbarViewProps, "showCloseButton" | "onCloseView">;
 
-type ArticleToolbarVisualActiveTone = "unread" | "neutral" | "accent" | "starred";
+type ArticleToolbarVisualActiveTone = "unread" | "neutral" | "accent";
 
 const articleToolbarVisualActiveClassNames: Record<ArticleToolbarVisualActiveTone, string> = {
   unread:
@@ -66,8 +67,6 @@ const articleToolbarVisualActiveClassNames: Record<ArticleToolbarVisualActiveTon
     "bg-transparent text-foreground hover:bg-transparent hover:text-foreground focus-visible:bg-transparent focus-visible:text-foreground",
   accent:
     "bg-transparent text-[color-mix(in_srgb,var(--primary)_70%,var(--foreground))] hover:bg-transparent hover:text-[color-mix(in_srgb,var(--primary)_70%,var(--foreground))] focus-visible:bg-transparent focus-visible:text-[color-mix(in_srgb,var(--primary)_70%,var(--foreground))]",
-  starred:
-    "bg-transparent text-[var(--semantic-tone-starred-content-foreground)] hover:bg-transparent hover:text-[var(--semantic-tone-starred-content-foreground)] focus-visible:bg-transparent focus-visible:text-[var(--semantic-tone-starred-content-foreground)]",
 };
 
 const articleToolbarUnavailableClassName =
@@ -199,30 +198,26 @@ function buildArticleToolbarMoreMenuActions(
 type ArticleToolbarPrimaryActionGroupProps = {
   labels: ArticleToolbarViewLabels;
   isRead: boolean;
-  isStarred: boolean;
+  starToggle: ReactNode;
   isBrowserOpen: boolean;
   canToggleRead: boolean;
-  canToggleStar: boolean;
   showOpenInBrowserButton: boolean;
   canOpenInBrowser: boolean;
   hideBrowserOverlayActions: boolean;
   onToggleRead: (nextRead: boolean) => void;
-  onToggleStar: (nextStarred: boolean) => void;
   onOpenInBrowser: () => void;
 };
 
 function ArticleToolbarMobileActionGroup({
   labels,
   isRead,
-  isStarred,
+  starToggle,
   isBrowserOpen,
   canToggleRead,
-  canToggleStar,
   showOpenInBrowserButton,
   canOpenInBrowser,
   hideBrowserOverlayActions,
   onToggleRead,
-  onToggleStar,
   onOpenInBrowser,
 }: ArticleToolbarPrimaryActionGroupProps) {
   return (
@@ -240,24 +235,7 @@ function ArticleToolbarMobileActionGroup({
       >
         <UnreadIcon unread={!isRead} className="size-3" data-state-toggle-icon="true" />
       </ArticleToolbarMobilePrimaryButton>
-      <ArticleToolbarMobilePrimaryButton
-        label={labels.toggleStar}
-        shortcutHint={labels.toggleStarShortcut}
-        shortLabel={labels.toggleStarShort}
-        pressed={isStarred}
-        disabled={!canToggleStar}
-        onPressedChange={(nextStarred) => onToggleStar(nextStarred)}
-        active={isStarred}
-        activeTone="starred"
-        motionState
-      >
-        <StarIcon
-          starred={isStarred}
-          className="size-4"
-          data-state-toggle-icon="true"
-          data-state-toggle-icon-tone="starred"
-        />
-      </ArticleToolbarMobilePrimaryButton>
+      {starToggle}
       {showOpenInBrowserButton && !hideBrowserOverlayActions ? (
         <ArticleToolbarMobilePrimaryButton
           label={isBrowserOpen ? labels.previewToggleOn : labels.previewToggleOff}
@@ -282,15 +260,13 @@ function ArticleToolbarMobileActionGroup({
 function ArticleToolbarDesktopActionGroup({
   labels,
   isRead,
-  isStarred,
+  starToggle,
   isBrowserOpen,
   canToggleRead,
-  canToggleStar,
   showOpenInBrowserButton,
   canOpenInBrowser,
   hideBrowserOverlayActions,
   onToggleRead,
-  onToggleStar,
   onOpenInBrowser,
 }: ArticleToolbarPrimaryActionGroupProps) {
   return (
@@ -310,23 +286,7 @@ function ArticleToolbarDesktopActionGroup({
       >
         <UnreadIcon unread={!isRead} className="size-3" data-state-toggle-icon="true" />
       </IconToolbarToggle>
-      <IconToolbarToggle
-        label={labels.toggleStar}
-        shortcutHint={labels.toggleStarShortcut}
-        pressed={isStarred}
-        onPressedChange={(nextStarred) => onToggleStar(nextStarred)}
-        disabled={!canToggleStar}
-        pressedTone="starred"
-        wideLabel={labels.toggleStarShort}
-        className={cn(articleToolbarUnavailableClassName, MOTION_STATE_TOGGLE_CLASS_NAME)}
-      >
-        <StarIcon
-          starred={isStarred}
-          className="size-4"
-          data-state-toggle-icon="true"
-          data-state-toggle-icon-tone="starred"
-        />
-      </IconToolbarToggle>
+      {starToggle}
       {showOpenInBrowserButton && !hideBrowserOverlayActions ? (
         <IconToolbarToggle
           label={isBrowserOpen ? labels.previewToggleOn : labels.previewToggleOff}
@@ -430,15 +390,31 @@ export function ArticleToolbarActionStrip({
   const primaryActionGroupProps: ArticleToolbarPrimaryActionGroupProps = {
     labels,
     isRead,
-    isStarred,
+    starToggle: (
+      <IconToolbarToggle
+        label={labels.toggleStar}
+        tooltipLabel={isStarred ? labels.unstar : labels.star}
+        shortcutHint={labels.toggleStarShortcut}
+        pressed={isStarred}
+        onPressedChange={(nextStarred) => onToggleStar(nextStarred)}
+        disabled={!canToggleStar}
+        pressedTone="starred"
+        className={cn(articleToolbarUnavailableClassName, MOTION_STATE_TOGGLE_CLASS_NAME)}
+      >
+        <StarIcon
+          starred={isStarred}
+          className="size-4"
+          data-state-toggle-icon="true"
+          data-state-toggle-icon-tone="starred"
+        />
+      </IconToolbarToggle>
+    ),
     isBrowserOpen,
     canToggleRead,
-    canToggleStar,
     showOpenInBrowserButton,
     canOpenInBrowser,
     hideBrowserOverlayActions,
     onToggleRead,
-    onToggleStar,
     onOpenInBrowser,
   };
 
