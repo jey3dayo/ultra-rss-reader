@@ -1033,7 +1033,7 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByText("No tags.")).toBeInTheDocument();
     expect(
-      screen.getByText("Tags apply to articles. Manage subscription labels in Settings → Labels."),
+      screen.getByText(/tags are for articles.*shared across accounts.*labels to organize subscriptions/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "New tag" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();

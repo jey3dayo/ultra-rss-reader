@@ -74,6 +74,8 @@ it("manages labels only in the chosen account and offers sync only for FreshRSS"
   await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
   expect(await screen.findByText("News")).toBeVisible();
   expect(screen.queryByText("Work")).not.toBeInTheDocument();
+  expect(screen.getByText("Not set up")).toBeVisible();
+  await user.click(screen.getByText("Label sync"));
   expect(await screen.findByRole("button", { name: "Choose a folder and start syncing" })).toBeVisible();
   expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } });
 });
@@ -120,6 +122,7 @@ it("rejects blank or duplicate label names and creates, renames, and deletes thr
   await user.type(name, "Reading");
   await user.click(add);
   expect(await screen.findByText("Reading")).toBeVisible();
+  await waitFor(() => expect(name).toHaveFocus());
   expect(calls).toContainEqual({ cmd: "create_feed_tag", args: { accountId: "account-1", name: "Reading" } });
 
   await user.click(screen.getByRole("button", { name: "Rename Work" }));
@@ -141,8 +144,28 @@ it("rejects blank or duplicate label names and creates, renames, and deletes thr
 
   await user.click(screen.getByRole("button", { name: "Delete Focus" }));
   const confirm = within(await screen.findByRole("dialog", { name: "Delete label" }));
+  expect(confirm.getByText(/from Local fixture/i)).toHaveTextContent("2 subscriptions");
+  expect(confirm.getByText(/from Local fixture/i)).toHaveTextContent("Your subscriptions and articles will stay.");
   expect(calls.some(({ cmd }) => cmd === "delete_feed_tag")).toBe(false);
   await user.click(confirm.getByRole("button", { name: "Delete Focus" }));
   await waitFor(() => expect(screen.queryByTestId("tags-settings-row-work")).toBeNull());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Rename Art" })).toHaveFocus());
   expect(calls).toContainEqual({ cmd: "delete_feed_tag", args: { accountId: "account-1", tagId: "work" } });
+});
+
+it("keeps the draft with its own account when switching labels", async () => {
+  const user = userEvent.setup();
+  const calls = setup();
+  const name = await screen.findByRole("textbox", { name: "New label" });
+  await screen.findByText("Work");
+  await user.type(name, "Keep this draft");
+  const pickAccount = async (account: string) => {
+    await user.click(screen.getByRole("combobox", { name: "Account" }));
+    await user.click(await screen.findByRole("option", { name: account }));
+  };
+  await pickAccount("FreshRSS fixture");
+  expect(await screen.findByRole("textbox", { name: "New label" })).toHaveValue("");
+  await pickAccount("Local fixture");
+  expect(await screen.findByRole("textbox", { name: "New label" })).toHaveValue("Keep this draft");
+  expect(calls.some(({ cmd }) => cmd === "create_feed_tag")).toBe(false);
 });

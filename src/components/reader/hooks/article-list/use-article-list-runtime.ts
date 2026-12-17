@@ -111,9 +111,7 @@ export function useArticleListRuntime(t: TFunction<"reader">) {
       })
     : undefined;
 
-  const browseScope = search.showSearch
-    ? null
-    : buildArticleListBrowseScope({ t, selectedAccountId, accountName, source: sources });
+  const browseScope = search.showSearch ? null : buildArticleListBrowseScope({ t, selectedAccountId, source: sources });
   const taggedFeedIds = sources.taggedFeedIds;
   const searchResults = useMemo(
     () =>

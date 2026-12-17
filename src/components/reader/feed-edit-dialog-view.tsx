@@ -1,4 +1,5 @@
-import { type ReactNode, type RefCallback, type RefObject, useId } from "react";
+import type { TFunction } from "i18next";
+import { type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
@@ -9,11 +10,14 @@ import {
   LabeledControlRow,
   LabeledInputRow,
   LabeledSelectRow,
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
   SurfaceCard,
   TagChip,
 } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
-import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import type { FeedDialogSelectOption } from "./feed-dialog-form.types";
 import type { FeedEditDialogUrlField } from "./feed-edit-dialog.types";
 import { FolderSelectView, type FolderSelectViewProps } from "./folder-select-view";
@@ -27,7 +31,6 @@ type FeedEditDialogViewLabels = {
   saving: string;
   unsubscribe: string;
   unsubscribeAction: string;
-  feedInformation: string;
   unsubscribeDescription: string;
 };
 
@@ -35,8 +38,8 @@ type FeedEditTagRowProps = {
   accountId: string;
   feedId: string;
   disabled: boolean;
-  buttonRef: RefCallback<HTMLButtonElement>;
-  edit: () => void;
+  pending: boolean;
+  setLabel: (tagId: string, assigned: boolean) => Promise<void>;
 };
 
 type FeedEditDialogViewProps = {
@@ -62,8 +65,6 @@ type FeedEditDialogViewProps = {
   labels: FeedEditDialogViewLabels;
   inputRef?: RefObject<HTMLInputElement | null>;
   tagRow?: FeedEditTagRowProps;
-  tagPane?: ReactNode;
-  onLeaveTagPane?: () => void;
   onSubmit: () => void;
   onRequestUnsubscribe: () => void;
 };
@@ -104,42 +105,117 @@ function SaveErrorAlert({
   );
 }
 
-function FeedEditTagRow({ accountId, feedId, disabled, buttonRef, edit }: FeedEditTagRowProps) {
+function getFeedEditLabelHint(
+  t: TFunction<"reader">,
+  query: Pick<ReturnType<typeof useFeedTags>, "data" | "isError" | "isPending">,
+  pending: boolean,
+) {
+  if (pending) return t("feed_tags.saving_selection");
+  if (query.isError) return query.data === undefined ? null : t("feed_tags.cached");
+  if (query.isPending) return null;
+  return t(query.data?.length ? "feed_tags.immediate_save" : "feed_tags.manage_settings");
+}
+
+function useFeedEditTagSelection({ accountId, feedId, disabled, pending, setLabel }: FeedEditTagRowProps) {
   const { t } = useTranslation("reader");
-  const summaryId = useId();
+  const [failed, setFailed] = useState(false);
   const query = useFeedTags(accountId);
-  const ready = useI18nResourceNamespace("subscriptions");
-  const assigned = query.data?.filter((tag) => tag.feed_ids.includes(feedId));
-  const status = t(query.isError ? "feed_tags.unavailable" : assigned ? "feed_tags.unassigned" : "feed_tags.loading");
+  const tags = query.data ?? [];
+  const assigned = tags.filter(({ feed_ids }) => feed_ids.includes(feedId));
+  const selected = assigned.map(({ id }) => id);
+  const status = t(
+    query.isError
+      ? "feed_tags.unavailable"
+      : query.isPending
+        ? "feed_tags.loading"
+        : tags.length
+          ? "feed_tags.unassigned"
+          : "feed_tags.empty",
+  );
+  const unavailable = query.isError || !tags.length;
+  const hint = getFeedEditLabelHint(t, query, pending);
+  const retry = query.isError
+    ? { disabled: disabled || pending || query.isFetching, run: () => void query.refetch() }
+    : null;
+
+  const change = (value: string[]) => {
+    if (disabled || pending || query.isError) return;
+    const previous = new Set(selected);
+    const next = new Set(value);
+    const changed = tags.find(({ id }) => previous.has(id) !== next.has(id));
+    if (!changed) return;
+    setFailed(false);
+    void setLabel(changed.id, next.has(changed.id)).catch(() => setFailed(true));
+  };
+
+  return { assigned, change, failed, hint, retry, selected, status, tags, unavailable };
+}
+
+function FeedEditTagRow(props: FeedEditTagRowProps) {
+  const { t } = useTranslation("reader");
+  const labelId = useId();
+  const hintId = useId();
+  const valueId = useId();
+  const { assigned, change, failed, hint, retry, selected, status, tags, unavailable } = useFeedEditTagSelection(props);
+  const { disabled, pending } = props;
+
   return (
-    <LabeledControlRow label={t("feed_tags.title")} className={FEED_EDIT_ROW_CLASS_NAME}>
-      <div className="flex min-w-0 items-center gap-2 sm:justify-end">
-        {assigned?.length ? (
-          <ul id={summaryId} className="flex min-w-0 flex-wrap gap-1 sm:justify-end">
-            {assigned.map((tag) => (
-              <li key={tag.id} className="min-w-0 max-w-full">
-                <TagChip label={tag.name} className="max-w-full pr-2.5" />
-              </li>
+    <LabeledControlRow
+      label={t("feed_tags.title")}
+      labelId={labelId}
+      className={`${FEED_EDIT_ROW_CLASS_NAME} sm:items-start lg:items-start`}
+      labelClassName="sm:pt-2"
+    >
+      <div className="min-w-0 sm:ml-auto sm:w-[17rem]">
+        <Select multiple value={selected} onValueChange={change} disabled={disabled || unavailable}>
+          <SelectTrigger
+            aria-labelledby={labelId}
+            aria-describedby={`${valueId} ${hintId}`}
+            aria-busy={pending || undefined}
+            className={`${FEED_EDIT_SELECT_CLASS_NAME} h-auto min-h-8 whitespace-normal py-1.5 text-left`}
+          >
+            {assigned.length ? (
+              <span id={valueId} className="flex min-w-0 flex-wrap gap-1">
+                {assigned.map((tag) => (
+                  <TagChip key={tag.id} label={tag.name} className="max-w-full pr-2.5" />
+                ))}
+              </span>
+            ) : (
+              <span id={valueId} className="min-w-0 break-words text-foreground-soft">
+                {status}
+              </span>
+            )}
+          </SelectTrigger>
+          <SelectPopup className={FEED_EDIT_SELECT_POPUP_CLASS_NAME}>
+            {tags.map(({ id, name }) => (
+              <SelectItem key={id} value={id} disabled={pending}>
+                <span className="break-all" dir="auto">
+                  {name}
+                </span>
+              </SelectItem>
             ))}
-          </ul>
-        ) : (
-          <span id={summaryId} className="text-xs text-foreground-soft">
-            {status}
-          </span>
-        )}
-        <Button
-          ref={buttonRef}
-          type="button"
-          variant="outline"
-          size="sm"
-          className="shrink-0"
-          aria-label={t("feed_tags.edit")}
-          aria-describedby={summaryId}
-          disabled={disabled || !ready}
-          onClick={edit}
-        >
-          {t("edit_ellipsis")}
-        </Button>
+          </SelectPopup>
+        </Select>
+        <p id={hintId} role="status" className="mt-1 text-xs text-foreground-soft">
+          {hint}
+        </p>
+        {retry ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            className="mt-1"
+            disabled={retry.disabled}
+            onClick={retry.run}
+          >
+            {t("feed_tags.retry")}
+          </Button>
+        ) : null}
+        {failed ? (
+          <p role="alert" className="mt-1 text-xs text-state-danger-foreground">
+            {t("feed_tags.assignment_failed")}
+          </p>
+        ) : null}
       </div>
     </LabeledControlRow>
   );
@@ -163,17 +239,11 @@ export function FeedEditDialogView({
   labels,
   inputRef,
   tagRow,
-  tagPane,
-  onLeaveTagPane,
   onSubmit,
   onRequestUnsubscribe,
 }: FeedEditDialogViewProps) {
   // A save failure is shown inside this dialog, so it must stay open until the save settles.
   const handleOpenChange = (next: boolean) => {
-    if (!next && tagPane) {
-      onLeaveTagPane?.();
-      return;
-    }
     if (!next && loading) {
       return;
     }
@@ -188,10 +258,10 @@ export function FeedEditDialogView({
       submitLabel={labels.save}
       submittingLabel={labels.saving}
       loading={loading}
+      submitDisabled={tagRow?.pending}
       cancelDisabled={loading}
       size="wide"
-      contentClassName={tagPane ? "max-h-[90dvh] gap-4 p-5 sm:max-w-lg" : "sm:max-w-[34rem]"}
-      alternateContent={tagPane}
+      contentClassName="sm:max-w-[34rem]"
       bodyClassName="space-y-0 py-3"
       onOpenChange={handleOpenChange}
       onSubmit={onSubmit}
@@ -250,16 +320,15 @@ export function FeedEditDialogView({
 
       <SaveErrorAlert messages={saveErrorMessages} summaryLines={saveSummaryLines} />
 
-      <details data-testid="feed-information" className="mt-3 border-t border-border/60 pt-2">
-        <summary className="cursor-pointer select-none py-1 text-xs font-medium text-foreground-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring">
-          {labels.feedInformation}
-        </summary>
-        <div className="grid gap-2 pt-1">
-          {urlFields.map(({ key, ...field }) => (
-            <FeedUrlRow key={key} {...field} />
-          ))}
+      {urlFields.some(({ value }) => value?.trim()) ? (
+        <div data-testid="feed-information" className="mt-3 grid gap-2 border-t border-border/60 pt-3">
+          {urlFields
+            .filter(({ value }) => value?.trim())
+            .map(({ key, ...field }) => (
+              <FeedUrlRow key={key} {...field} />
+            ))}
         </div>
-      </details>
+      ) : null}
 
       <LabeledControlRow
         label={labels.unsubscribe}
@@ -270,7 +339,7 @@ export function FeedEditDialogView({
           <DeleteButton
             type="button"
             aria-describedby={descriptionId}
-            disabled={loading}
+            disabled={loading || tagRow?.pending}
             onClick={onRequestUnsubscribe}
             className="sm:ml-auto sm:flex sm:justify-center"
           >

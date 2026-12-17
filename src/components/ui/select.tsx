@@ -6,7 +6,7 @@ import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 import { fieldControlSizeVariants } from "./control-size-variants";
 
-export type SelectProps = SelectPrimitive.Root.Props<string>;
+export type SelectProps<Multiple extends boolean | undefined = false> = SelectPrimitive.Root.Props<string, Multiple>;
 export type SelectTriggerProps = SelectPrimitive.Trigger.Props;
 export type SelectValueProps = SelectPrimitive.Value.Props;
 export type SelectPopupProps = SelectPrimitive.Popup.Props;
@@ -15,8 +15,8 @@ export type SelectGroupProps = SelectPrimitive.Group.Props;
 export type SelectGroupLabelProps = SelectPrimitive.GroupLabel.Props;
 export type SelectSeparatorProps = React.ComponentProps<"div">;
 
-function Select({ ...props }: SelectProps) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+function Select<Multiple extends boolean | undefined = false>(props: SelectProps<Multiple>) {
+  return <SelectPrimitive.Root<string, Multiple> data-slot="select" {...props} />;
 }
 
 function SelectTrigger({ className, children, ...props }: SelectTriggerProps) {

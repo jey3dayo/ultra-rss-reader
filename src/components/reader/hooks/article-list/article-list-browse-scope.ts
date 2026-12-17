@@ -10,7 +10,6 @@ export type ArticleListBrowseScope = {
 type BrowseScopeInput = {
   t: TFunction<"reader">;
   selectedAccountId: string | null;
-  accountName: string | undefined;
   source: Pick<UseArticleListSourcesResult, "sourcePlan" | "searchScopeMetadata" | "feeds">;
 };
 
@@ -51,15 +50,9 @@ function resolveBrowseTags(accountId: string, { t, source }: BrowseScopeInput): 
 }
 
 export function buildArticleListBrowseScope(input: BrowseScopeInput): ArticleListBrowseScope | null {
-  const { t, selectedAccountId, accountName, source } = input;
+  const { t, selectedAccountId, source } = input;
   const { query, effectiveViewMode } = source.sourcePlan;
-  if (
-    !selectedAccountId ||
-    !accountName?.trim() ||
-    query === null ||
-    source.searchScopeMetadata.selectedTagMetadataPending
-  )
-    return null;
+  if (!selectedAccountId || query === null || source.searchScopeMetadata.selectedTagMetadataPending) return null;
 
   const scope = resolveScopeName(selectedAccountId, input);
   const tags = resolveBrowseTags(selectedAccountId, input);
@@ -69,10 +62,11 @@ export function buildArticleListBrowseScope(input: BrowseScopeInput): ArticleLis
       : t(`filter_${query.filter}`);
 
   return {
-    path: t("browse_scope_path", {
-      account: accountName,
-      scope: tags ? t("search_scope_with_tags", { scope, tags }) : scope,
-    }),
+    path: !tags
+      ? scope
+      : source.sourcePlan.sourceKind === "account"
+        ? tags
+        : t("search_scope_with_tags", { scope, tags }),
     separator: t("browse_scope_mode_separator"),
     mode,
   };

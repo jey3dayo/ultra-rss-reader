@@ -10,6 +10,7 @@ type SidebarContentViewProps = {
   onToggleFeedsSection: () => void;
   subscriptionsSectionContextMenu?: ReactNode;
   viewportRef: RefObject<HTMLDivElement | null>;
+  labelSection?: ReactNode;
   feedTree: ReactNode;
   tagSection: ReactNode;
   subscriptionsIndexLabel: string;
@@ -54,6 +55,7 @@ export function SidebarContentView({
   onToggleFeedsSection,
   subscriptionsSectionContextMenu,
   viewportRef,
+  labelSection,
   feedTree,
   tagSection,
   subscriptionsIndexLabel,
@@ -70,14 +72,6 @@ export function SidebarContentView({
 
   return (
     <>
-      <SidebarFeedSection
-        title={subscriptionsLabel}
-        panelId={feedsPanelId}
-        isOpen={isFeedsSectionOpen}
-        onToggle={onToggleFeedsSection}
-        contextMenu={subscriptionsSectionContextMenu}
-      />
-
       <ScrollArea
         data-testid="sidebar-feed-scroll-area"
         className="flex-1"
@@ -85,6 +79,19 @@ export function SidebarContentView({
         viewportRef={viewportRef}
         onKeyDown={(event) => handleSubscriptionListKeyDown(event, onFocusAccountList)}
       >
+        {labelSection ? (
+          <>
+            {labelSection}
+            <hr className="mx-3 border-0 border-t border-border/50" />
+          </>
+        ) : null}
+        <SidebarFeedSection
+          title={subscriptionsLabel}
+          panelId={feedsPanelId}
+          isOpen={isFeedsSectionOpen}
+          onToggle={onToggleFeedsSection}
+          contextMenu={subscriptionsSectionContextMenu}
+        />
         <div id={feedsPanelId}>{feedTree}</div>
         {tagSection}
       </ScrollArea>

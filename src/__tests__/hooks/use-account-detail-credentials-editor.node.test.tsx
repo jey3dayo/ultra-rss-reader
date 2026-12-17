@@ -10,6 +10,7 @@ import i18n from "@tests/helpers/i18n-setup";
 import { resetTauriRuntimeFlags, setTauriRuntimeMissing, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import type { RefObject } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { accountDetailCredentialsEditorReducer } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-reducer";
 import {
   createInitialAccountDetailCredentialsEditorState,
@@ -86,6 +87,46 @@ describe("useAccountDetailCredentialsEditor", () => {
     expect(testAccountConnectionMock).toHaveBeenCalledWith(account.id);
     expect(result.current.credUsername).toBe("draft-user");
     expect(result.current.dirtyState.dirty).toBe(true);
+  });
+
+  it.each([
+    ["fresh_rss_api_probe_html_response", "New wording", false, "account.connection_failed"],
+    ["fresh_rss_api_probe_html_response", "New wording", true, "account.saved_connection_unconfirmed"],
+    [
+      "fresh_rss_api_probe_auth_rejected",
+      "Auth error: tag-list HTTP 403 Forbidden",
+      false,
+      "account.connection_failed",
+    ],
+    [undefined, "Auth error: tag-list returned an HTML page", false, "account.connection_failed"],
+  ] as const)("shows the probe failure %s without changing the save result", async (kind, message, save, titleKey) => {
+    const account = sampleAccounts[1];
+    const failure = parseAppErrorOrNull({ type: "UserVisible", kind, message });
+    if (failure === null) throw new Error("expected the probe error to parse");
+    const detail = kind === "fresh_rss_api_probe_html_response" ? i18n.t("errors.api_html_auth") : message;
+    testAccountConnectionMock.mockResolvedValueOnce(Result.fail(failure));
+    updateAccountCredentialsMock.mockResolvedValueOnce(Result.succeed({ ...account, username: "reader" }));
+    const { result } = renderHook(() =>
+      useAccountDetailCredentialsEditor({ account, queryClient: createTestQueryClient(), t }),
+    );
+
+    if (save) {
+      act(() => result.current.setCredUsername("reader"));
+    }
+    await act(async () => {
+      const verified = await (save
+        ? result.current.handleSaveAndTestConnection()
+        : result.current.handleTestConnection());
+      expect(verified).toBe(false);
+    });
+
+    expect(testAccountConnectionMock).toHaveBeenCalledOnce();
+    expect(updateAccountCredentialsMock).toHaveBeenCalledTimes(save ? 1 : 0);
+    expect(useUiStore.getState().toastMessage).toMatchObject({
+      message: t(titleKey, { message: detail }),
+      severity: save ? "warning" : "error",
+    });
+    expect(result.current.connectionTestSucceeded).toBe(false);
   });
 
   it("waits for an explicit connection after an authorization-required lease and does not retry a denial", async () => {

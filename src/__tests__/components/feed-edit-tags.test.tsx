@@ -49,32 +49,20 @@ it("edits labels in the same dialog, preserves unsaved feed fields, and returns 
   await user.click(folder);
   await user.click(await screen.findByRole("option", { name: "Personal" }));
   expect(current.getByText("Labels")).toBeVisible();
-  const editTags = current.getByRole("button", { name: "Edit labels" });
+  const editTags = current.getByRole("combobox", { name: "Labels" });
   editTags.focus();
-  const enterFocus = vi.fn();
-  editTags.addEventListener("focusout", enterFocus);
   await user.keyboard("{Enter}");
-  expect(enterFocus.mock.calls[0]?.[0].relatedTarget === dialog).toBe(true);
-
-  const tagTitle = await current.findByRole("heading", { name: /labels/i });
-  expect(screen.getAllByRole("dialog")).toEqual([dialog]);
-  expect(tagTitle).toHaveFocus();
-  expect(current.queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
-  expect(current.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-  const tag = await current.findByRole("checkbox", { name: "Priority" });
-  tag.focus();
-  await user.keyboard(" ");
-  await waitFor(() => expect(tag).toBeChecked());
-  tag.focus();
-  const returnFocus = vi.fn();
-  tag.addEventListener("focusout", returnFocus);
+  await screen.findByRole("option", { name: "Priority" });
+  await user.keyboard("{ArrowDown}{Enter}");
+  await waitFor(() =>
+    expect(screen.getByRole("option", { name: "Priority" })).toHaveAttribute("aria-selected", "true"),
+  );
   await user.keyboard("{Escape}");
-  expect(returnFocus.mock.calls[0]?.[0].relatedTarget === dialog).toBe(true);
 
   expect(await current.findByRole("textbox", { name: "Title" })).toHaveValue("Unsaved feed title");
   expect(current.getByRole("combobox", { name: "Folder" })).toHaveTextContent("Personal");
-  expect(await current.findByText("Priority")).toBeVisible();
-  await waitFor(() => expect(current.getByRole("button", { name: "Edit labels" })).toHaveFocus());
+  expect(editTags).toHaveTextContent("Priority");
+  await waitFor(() => expect(editTags).toHaveFocus());
   expect(onOpenChange).not.toHaveBeenCalled();
   expect(calls).toContainEqual({
     cmd: "add_feed_tag_links",
@@ -95,7 +83,7 @@ it("keeps a confirmed empty subscription tag summary visible while refreshing in
 
   try {
     await waitFor(() => expect(queryClient.isFetching({ queryKey })).toBe(1));
-    expect(screen.getByText("No labels assigned")).toBeVisible();
+    expect(screen.getByText("No labels yet")).toBeVisible();
   } finally {
     await act(async () => refresh.resolve([]));
   }
@@ -115,15 +103,15 @@ it("lists all assigned labels while keeping the Edit labels button available", a
   });
   render(<FeedEditDialog feed={feed} open onOpenChange={vi.fn()} />, { wrapper });
 
-  const button = await screen.findByRole("button", { name: "Edit labels" });
+  const button = await screen.findByRole("combobox", { name: "Labels" });
   for (const name of names) expect(await screen.findByText(name, { exact: true })).toBeVisible();
   expect(screen.getByText("Labels")).toBeVisible();
   expect(screen.queryByText("Not assigned")).not.toBeInTheDocument();
-  expect(button).toHaveAccessibleDescription(names.join(" "));
+  expect(button).toHaveAccessibleDescription(/Long assigned label 1.*Labels are saved as you select them\./);
   expect(button).toBeEnabled();
 });
 
-it("reopens Feed Edit without the previous tag pane while its write settles", async () => {
+it("reopens Feed Edit without the previous tag pane while its immediate label write settles", async () => {
   const feed = sampleFeeds[0];
   const user = userEvent.setup();
   const onOpenChange = vi.fn();
@@ -140,21 +128,59 @@ it("reopens Feed Edit without the previous tag pane while its write settles", as
   const { rerender } = render(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />, { wrapper });
 
   try {
-    await user.click(await screen.findByRole("button", { name: "Edit labels" }));
-    await user.click(await screen.findByRole("checkbox", { name: "Priority" }));
+    await user.click(await screen.findByRole("combobox", { name: "Labels" }));
+    await user.click(await screen.findByRole("option", { name: "Priority" }));
     await screen.findByText("Updating labels…");
     rerender(<FeedEditDialog feed={feed} open={false} onOpenChange={onOpenChange} />);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     rerender(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />);
     expect(screen.queryByRole("textbox", { name: "Title" }) !== null).toBe(true);
-    expect(screen.getByRole("button", { name: "Edit labels" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await user.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
     await act(async () => pendingWrite.resolve(null));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Edit labels" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
     expect(calls.filter(({ cmd }) => cmd === "add_feed_tag_links")).toHaveLength(1);
   } finally {
     await act(async () => pendingWrite.resolve(null));
   }
+});
+
+it.each([false, true])("retries label loading without discarding the edit draft (cached: %s)", async (hasCache) => {
+  const feed = sampleFeeds[0];
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+  const { queryClient, wrapper } = createQueryWrapper();
+  const label = { account_id: feed.account_id, id: "p", name: "Priority", feed_ids: [feed.id] };
+  const queryKey = queryKeys.feedTags.byAccount(feed.account_id);
+  if (hasCache) queryClient.setQueryData(queryKey, [label]);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  let shouldFail = true;
+  setupTauriMocks((cmd) => {
+    if (cmd !== "list_feed_tags") return undefined;
+    if (shouldFail) throw new Error("Unable to list test labels");
+    return [label];
+  });
+  render(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />, { wrapper });
+
+  const retry = await screen.findByRole("button", { name: "Reload labels" });
+  const title = screen.getByRole("textbox", { name: "Title" });
+  await user.clear(title);
+  await user.type(title, "Preserved draft");
+  const select = screen.getByRole("combobox", { name: "Labels" });
+  expect(select).toBeDisabled();
+  if (hasCache) {
+    expect(screen.getByText("Using previously loaded labels.")).toBeVisible();
+    expect(select).toHaveTextContent("Priority");
+  } else {
+    expect(select).toHaveTextContent("Couldn’t load labels.");
+  }
+
+  shouldFail = false;
+  await user.click(retry);
+  await waitFor(() => expect(select).toBeEnabled());
+  expect(select).toHaveTextContent("Priority");
+  expect(title).toHaveValue("Preserved draft");
+  expect(onOpenChange).not.toHaveBeenCalled();
 });

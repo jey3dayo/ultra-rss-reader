@@ -2,7 +2,7 @@ import { ArrowRight, Bookmark, Settings2 } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
-import { Button } from "@/design-system";
+import { Button, sidebarSectionLabelClassName } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
@@ -22,12 +22,11 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
   const selectAll = useUiStore((s) => s.selectAll);
   const activeTagId =
     selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
-  if (!tags && !isError) return null;
 
   return (
-    <section aria-label={t("feed_tags.title")} className="mb-1 border-b border-border/50 pb-1 pl-3">
-      <div className="flex items-center justify-between px-1.5">
-        <h3 className="py-1 text-xs font-medium text-foreground-soft">{t("feed_tags.title")}</h3>
+    <section aria-label={t("feed_tags.title")} className="px-3 pt-3 pb-2">
+      <div className="flex items-center justify-between px-1.5 pb-1">
+        <h3 className={sidebarSectionLabelClassName}>{t("feed_tags.title")}</h3>
         <Button
           type="button"
           variant="ghost"
@@ -60,7 +59,12 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
           </Button>
         </div>
       )}
-      {!tags?.length && !isError && (
+      {!tags && !isError ? (
+        <p role="status" className="px-1.5 text-xs text-foreground-soft">
+          {t("feed_tags.loading")}
+        </p>
+      ) : null}
+      {tags?.length === 0 && !isError && (
         <>
           <p className="px-1.5 text-xs text-foreground-soft">{t("feed_tags.empty")}</p>
           <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>

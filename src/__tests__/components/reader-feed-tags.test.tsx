@@ -292,7 +292,7 @@ describe("reader labels", () => {
     const { wrapper } = createQueryWrapper();
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
     const labels = within(await screen.findByRole("region", { name: "Labels" }));
-    expect(labels.getByText("No labels yet")).toBeVisible();
+    expect(await labels.findByText("No labels yet")).toBeVisible();
     fireEvent.click(labels.getByRole("button", { name: "Manage labels in Settings" }));
     expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
     fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
@@ -317,7 +317,7 @@ describe("reader labels", () => {
       { wrapper },
     );
     const sidebar = within(await screen.findByRole("region", { name: "Labels" }));
-    fireEvent.click(sidebar.getByRole("button", { name: "Work" }));
+    fireEvent.click(await sidebar.findByRole("button", { name: "Work" }));
     expect(useUiStore.getState()).toMatchObject({
       selection: { type: "all", feedTagIds: ["work"] },
       viewMode: "unread",

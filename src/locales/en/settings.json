@@ -169,9 +169,9 @@
   },
   "tags": {
     "heading": "$t(common:terms.tags)",
-    "feed_tags_hint": "$t(common:terms.tags) apply to articles. Manage subscription $t(common:terms.label_plural) in Settings → $t(common:terms.labels).",
+    "feed_tags_hint": "$t(common:terms.tags) are for articles. Names and colors are shared across accounts. Use $t(common:terms.labels) to organize subscriptions.",
     "new_name": "New $t(common:terms.tag)",
-    "saved": "Saved $t(common:terms.tag_plural)",
+    "saved": "All $t(common:terms.tags)",
     "empty_state": "No $t(common:terms.tag_plural).",
     "load_failed": "$t(common:terms.tags) unavailable.",
     "edit_aria_label": "Edit {{name}}",
@@ -181,17 +181,21 @@
     "delete_success": "$t(common:terms.tag_title) deleted",
     "delete_failed": "Failed to delete $t(common:terms.tag): {{message}}",
     "deleted_resource_noop": "This $t(common:terms.tag) was already removed.",
-    "delete_target_unavailable": "The $t(common:terms.tag) could not be reloaded. Deleting is disabled until the target is known."
+    "delete_target_unavailable": "The $t(common:terms.tag) could not be reloaded. Deleting is disabled until the target is known.",
+    "confirm_delete": "Delete “{{name}}” and remove it from all articles that use it? The articles will stay."
   },
   "tag_manage": {
     "name_required": "Enter a name.",
     "duplicate": "A {{noun}} with this name already exists.",
-    "create_failed": "Could not add it. Try again."
+    "create_failed": "Could not add it. Try again.",
+    "count_one": "{{count}} item",
+    "count_other": "{{count}} items",
+    "reload": "Reload"
   },
   "labels": {
     "heading": "$t(common:terms.labels)",
-    "feed_tags_hint": "Manage the $t(common:terms.label_plural) on this account’s subscriptions.",
-    "saved": "Saved $t(common:terms.label_plural)",
+    "feed_tags_hint": "Apply labels to subscriptions to bring articles together across folders.",
+    "saved": "All $t(common:terms.labels)",
     "empty_state": "No $t(common:terms.label_plural) yet.",
     "load_failed": "Could not load $t(common:terms.label_plural).",
     "new_name": "New $t(common:terms.label)",
@@ -211,7 +215,11 @@
     "delete_failed": "Failed to delete $t(common:terms.label): {{message}}",
     "deleted_resource_noop": "This $t(common:terms.label) was already removed.",
     "delete_target_unavailable": "You can’t delete this until the target is confirmed.",
-    "mutation_failed": "Could not update the $t(common:terms.label). Reload and try again."
+    "mutation_failed": "Could not update the $t(common:terms.label). Reload and try again.",
+    "device_only": "On this device only",
+    "confirm_delete_account_one": "Delete “{{name}}” from {{account}}? It will be removed from {{count}} subscription. Your subscriptions and articles will stay.",
+    "confirm_delete_account_other": "Delete “{{name}}” from {{account}}? It will be removed from {{count}} subscriptions. Your subscriptions and articles will stay.",
+    "confirm_delete_sync": "If sync is on, the change will also appear on your other devices."
   },
   "shortcuts": {
     "heading": "Shortcuts",
@@ -271,7 +279,15 @@
     "conflict": "Another device has a $t(common:terms.label) named “{{name}}”. Merging combines the subscriptions under one $t(common:terms.label).",
     "merge": "Merge “{{name}}”",
     "unmatched": "Unmatched assignments: {{total}}. They will be checked again after your subscriptions refresh.",
-    "failed": "Could not sync $t(common:terms.label_plural). Check the folder and files. FreshRSS sync will continue."
+    "failed": "Could not sync $t(common:terms.label_plural). Check the folder and files. FreshRSS sync will continue.",
+    "inbox_heading": "Agent requests",
+    "summary_checking": "Checking",
+    "summary_working": "Working",
+    "summary_syncing": "Syncing",
+    "summary_off": "Not set up",
+    "summary_on": "On",
+    "summary_paused": "Paused",
+    "summary_attention": "Needs attention"
   },
   "feed_tag_file": {
     "heading": "Transfer $t(common:terms.label_plural)",

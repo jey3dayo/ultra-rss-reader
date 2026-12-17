@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -6,6 +7,8 @@ import { SettingsErrorCard } from "@/components/settings/shared/settings-error-c
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
+
+import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 
 type ResumeProps = {
   changes: FeedTagSyncStatus["changes"];
@@ -75,10 +78,13 @@ function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
   if (!status.configured) return null;
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
+    <div className="space-y-2 border-t border-border pt-3">
+      <h3 className="text-sm font-medium text-foreground">{t("tag_sync.inbox_heading")}</h3>
       <LabeledSwitchRow
         label={t("tag_sync.inbox_enable")}
+        description={t("tag_sync.inbox_note")}
+        descriptionPlacement="below"
+        rowClassName="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto]"
         checked={Boolean(inbox_folder)}
         disabled={pending || (!enabled && !inbox_folder)}
         onChange={(on) => {
@@ -142,18 +148,47 @@ function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inb
   );
 }
 
-export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, change, retry }: Props) {
+function feedTagSyncSummary({
+  status,
+  failed,
+  inboxFailed,
+  pending,
+  retrying,
+}: Pick<Props, "status" | "failed" | "inboxFailed" | "pending"> & { retrying: boolean }) {
+  if (
+    failed ||
+    inboxFailed ||
+    (status?.enabled &&
+      (status.report.unmatched || status.report.local_conflicts || status.report.conflicts.length || status.inbox_held))
+  ) {
+    return "attention";
+  }
+  if (retrying && status?.enabled) return "syncing";
+  if (pending) return status ? "working" : "checking";
+  if (!status?.configured) return "off";
+  return status.enabled ? "on" : "paused";
+}
+
+export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: configuring, change, retry }: Props) {
   const { t } = useTranslation("settings");
-  return (
-    <SettingsSection
-      heading={t("tag_sync.heading")}
-      note={t("tag_sync.privacy")}
-      surface="flat"
-      className="mb-6 sm:mb-7"
-    >
+  const disclosure = useContext(FeedTagSyncDisclosureContext);
+  const [retrying, setRetrying] = useState(false);
+  const pending = configuring || retrying;
+  const handleRetry = async () => {
+    if (pending) return;
+    setRetrying(true);
+    try {
+      await retry();
+    } finally {
+      setRetrying(false);
+    }
+  };
+  const state = feedTagSyncSummary({ status, failed, inboxFailed, pending, retrying });
+  const controls = (
+    <>
       <SyncErrors failed={failed} inboxFailed={inboxFailed} reason={reason} />
       {failed && !status && (
-        <SettingsActionButton disabled={pending} onClick={() => void retry()}>
+        <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
           {t("tag_sync.retry_status")}
         </SettingsActionButton>
       )}
@@ -166,7 +201,7 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, 
       {status?.enabled && (
         <>
           <div className="flex flex-wrap gap-2">
-            <SettingsActionButton disabled={pending} onClick={() => void retry()}>
+            <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
               {t("tag_sync.sync_now")}
             </SettingsActionButton>
             <SettingsActionButton disabled={pending} onClick={() => change({ action: "pause" })}>
@@ -195,6 +230,38 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, 
       )}
       {status?.configured && <FolderActions pending={pending} change={change} />}
       {status && <AgentInboxControls status={status} pending={pending} change={change} />}
+    </>
+  );
+
+  if (disclosure) {
+    return (
+      <details className="group rounded-md border border-border bg-surface-1/60">
+        <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1 font-medium">{t("tag_sync.heading")}</span>
+          <span
+            role="status"
+            className={state === "attention" ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"}
+          >
+            {t(`tag_sync.summary_${state}`)}
+          </span>
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
+        </summary>
+        <div className="space-y-3 border-t border-border p-3">
+          <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
+          {controls}
+        </div>
+      </details>
+    );
+  }
+
+  return (
+    <SettingsSection
+      heading={t("tag_sync.heading")}
+      note={t("tag_sync.privacy")}
+      surface="flat"
+      className="mb-6 sm:mb-7"
+    >
+      {controls}
     </SettingsSection>
   );
 }

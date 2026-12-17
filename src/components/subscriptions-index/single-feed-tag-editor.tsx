@@ -195,7 +195,7 @@ export function SingleFeedTagEditor({ close, getReturnFocus, ...props }: SingleF
   );
 }
 
-export function SingleFeedTagPanel({
+function SingleFeedTagPanel({
   feed,
   query,
   isTargetActive,

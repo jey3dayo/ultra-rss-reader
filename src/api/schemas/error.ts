@@ -62,6 +62,8 @@ const appErrorKindSchema = v.fallback(
       "database_corrupt",
       "database_migration_failed",
       "credential_rollback_failed",
+      "fresh_rss_api_probe_auth_rejected",
+      "fresh_rss_api_probe_html_response",
     ]),
   ),
   undefined,
