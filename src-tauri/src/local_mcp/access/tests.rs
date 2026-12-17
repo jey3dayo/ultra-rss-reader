@@ -662,7 +662,7 @@ fn assert_no_label_write(writer: &WorkerState, preview: &Value, request: Uuid, n
             .is_none()
     );
     let label_id = preview["label_id"].as_str().unwrap();
-    let events: u64 = db
+    let events: i64 = db
         .reader()
         .query_row(
             "SELECT count(*) FROM feed_tag_sync_events WHERE instr(payload, ?1)>0",
