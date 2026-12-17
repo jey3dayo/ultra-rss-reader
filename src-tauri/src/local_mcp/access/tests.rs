@@ -573,6 +573,53 @@ fn assignment_preview_blocks_unknown_targets_and_is_rechecked_after_json_intake(
 }
 
 #[test]
+fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
+    let writer = write_worker(Permission::Write);
+    let client = Uuid::new_v4();
+    let preview = writer
+        .dispatch(
+            create_label("Wrong folder", Uuid::new_v4(), None, client),
+            Some(client),
+        )
+        .unwrap();
+    assert_eq!(preview["labels_to_create"], 1);
+    {
+        let db = writer.db.lock().unwrap();
+        let tx = db.writer().unchecked_transaction().unwrap();
+        daily::change_folder(&tx, "a", "/different-fixture-folder").unwrap();
+        tx.commit().unwrap();
+        let changed = scope(db.reader(), "a").unwrap().0;
+        assert_eq!(changed.group, writer.scope.group);
+        assert_eq!(changed.receiver, writer.scope.receiver);
+        assert_ne!(changed.folder, writer.scope.folder);
+    }
+    assert_eq!(
+        writer.dispatch(
+            Request {
+                client_id: client,
+                ..subscriptions(None, 50)
+            },
+            Some(client)
+        ),
+        Err(Failure::AccessDenied)
+    );
+    let request = Uuid::new_v4();
+    assert_eq!(
+        writer.dispatch(
+            create_label(
+                "Wrong folder",
+                request,
+                Some(preview_token(&preview)),
+                client
+            ),
+            Some(client)
+        ),
+        Err(Failure::AccessDenied)
+    );
+    assert_no_label_write(&writer, &preview, request, "Wrong folder");
+}
+
+#[test]
 fn receipt_failure_rolls_back_the_mcp_mutation_and_sync_event() {
     let writer = write_worker(Permission::Write);
     let client = Uuid::new_v4();
@@ -599,12 +646,16 @@ fn receipt_failure_rolls_back_the_mcp_mutation_and_sync_event() {
         ),
         Err(Failure::Unavailable)
     );
+    assert_no_label_write(&writer, &preview, request, "Not saved");
+}
+
+fn assert_no_label_write(writer: &WorkerState, preview: &Value, request: Uuid, name: &str) {
     let db = writer.db.lock().unwrap();
     let labels = SqliteFeedTagRepository::new(db.reader(), "a")
         .unwrap()
         .list()
         .unwrap();
-    assert!(!labels.iter().any(|tag| tag.name == "Not saved"));
+    assert!(!labels.iter().any(|tag| tag.name == name));
     assert!(
         inbox::find_request(db.reader(), "a", &format!("mcp:{request}"))
             .unwrap()

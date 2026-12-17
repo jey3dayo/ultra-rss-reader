@@ -71,13 +71,14 @@ struct Scope {
     account: String,
     receiver: String,
     group: String,
+    folder: String,
 }
 
 fn scope(conn: &Connection, account: &str) -> Result<(Scope, Channel), Failure> {
     let channel = daily::channel(conn, account)
         .map_err(|_| Failure::Unavailable)?
-        .filter(|channel| channel.folder.is_some())
         .ok_or(Failure::AccessDenied)?;
+    let folder = channel.folder.clone().ok_or(Failure::AccessDenied)?;
     channel.check(conn).map_err(|_| Failure::AccessDenied)?;
     let receiver = inbox::receiver(conn, account)
         .map_err(|_| Failure::Unavailable)?
@@ -87,6 +88,7 @@ fn scope(conn: &Connection, account: &str) -> Result<(Scope, Channel), Failure> 
             account: account.to_string(),
             group: channel.group.clone(),
             receiver,
+            folder,
         },
         channel,
     ))
@@ -280,7 +282,11 @@ impl WorkerState {
             }
             Ok(result)
         } else {
-            read(manager.reader(), &self.scope, request, client_id)
+            let snapshot = manager
+                .reader()
+                .unchecked_transaction()
+                .map_err(|_| Failure::Unavailable)?;
+            read(&snapshot, &self.scope, request, client_id)
         }
     }
 }
