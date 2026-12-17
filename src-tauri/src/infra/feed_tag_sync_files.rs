@@ -37,7 +37,7 @@ fn cloud_tag(tag: u32) -> bool {
 }
 
 #[cfg(windows)]
-fn check_reparse(path: &Path, meta: &fs::Metadata) -> DomainResult<()> {
+pub(crate) fn check_reparse(path: &Path, meta: &fs::Metadata) -> DomainResult<()> {
     use std::os::windows::{
         fs::{MetadataExt, OpenOptionsExt},
         io::AsRawHandle,
@@ -73,7 +73,7 @@ fn check_reparse(path: &Path, meta: &fs::Metadata) -> DomainResult<()> {
     Ok(())
 }
 
-fn directory(path: &Path, create: bool) -> DomainResult<()> {
+pub(crate) fn directory(path: &Path, create: bool) -> DomainResult<()> {
     if create {
         match fs::create_dir(path) {
             Ok(()) => {}
@@ -94,13 +94,21 @@ fn check_directory(_path: &Path, metadata: &fs::Metadata) -> DomainResult<()> {
     Ok(())
 }
 
-fn operations(root: &Path, group: &str, create: bool) -> DomainResult<Option<PathBuf>> {
+fn channel_directory(
+    root: &Path,
+    group: &str,
+    parts: &[&str],
+    create: bool,
+) -> DomainResult<Option<PathBuf>> {
     if !root.is_absolute() || !is_digest(group) {
         return Err(unavailable());
     }
     directory(root, false)?;
     let mut path = root.to_path_buf();
-    for part in ["urr-feed-tags-v1", group, "ops"] {
+    for part in ["urr-feed-tags-v1", group]
+        .into_iter()
+        .chain(parts.iter().copied())
+    {
         path.push(part);
         if create {
             directory(&path, true)?;
@@ -113,6 +121,14 @@ fn operations(root: &Path, group: &str, create: bool) -> DomainResult<Option<Pat
         }
     }
     Ok(Some(path))
+}
+
+pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf> {
+    channel_directory(root, group, &[], true)?.ok_or_else(unavailable)
+}
+
+fn operations(root: &Path, group: &str, create: bool) -> DomainResult<Option<PathBuf>> {
+    channel_directory(root, group, &["ops"], create)
 }
 
 fn read(path: &Path) -> DomainResult<Vec<u8>> {

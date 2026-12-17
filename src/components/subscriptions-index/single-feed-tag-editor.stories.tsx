@@ -70,7 +70,7 @@ function EditorStory() {
   return (
     <>
       <Button ref={button} type="button" onClick={() => setOpen(true)}>
-        Open subscription tag editor
+        {i18n.t("reader:feed_tags.edit")}
       </Button>
       {open ? (
         <SingleFeedTagEditor

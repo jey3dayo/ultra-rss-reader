@@ -75,6 +75,7 @@ open = "5.4"
 futures = "0.3.32"
 sys-locale = "0.3"
 unicode-normalization = "0.1"
+icu_properties = "2"
 tauri-plugin-dialog = "2"
 clap = { version = "4", features = ["derive"] }
 dirs = "7"

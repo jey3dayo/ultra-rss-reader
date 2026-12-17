@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import type { AccountSyncStatusDto } from "@/api/tauri-commands";
-import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
 import { FeedTagTransferView } from "@/components/settings/account-detail/feed-tag-transfer-view";
 import type { AccountSyncStatusRow } from "@/components/settings/account-detail/sync-section-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
@@ -113,12 +112,7 @@ export function useAccountDetailViewProps({
       isSetupActive,
       isQuarantined,
     }),
-    feedTagTransferSection: isQuarantined ? undefined : (
-      <>
-        {isFreshRssAccount(account) && <FeedTagSyncSection accountId={account.id} />}
-        <FeedTagTransferView {...transfer} />
-      </>
-    ),
+    feedTagTransferSection: isQuarantined ? undefined : <FeedTagTransferView {...transfer} />,
     dangerZone: buildDangerZoneSection({
       account,
       controller,

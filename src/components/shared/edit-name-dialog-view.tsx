@@ -19,6 +19,7 @@ type EditNameDialogViewProps = {
   submitLabel: string;
   submittingLabel: string;
   submitDisabled?: boolean;
+  allowEmptySubmit?: boolean;
   cancelDisabled?: boolean;
   errorMessage?: string | null;
   children?: ReactNode;
@@ -40,6 +41,7 @@ export function EditNameDialogView({
   submitLabel,
   submittingLabel,
   submitDisabled = false,
+  allowEmptySubmit = false,
   cancelDisabled = loading,
   errorMessage,
   children,
@@ -60,7 +62,7 @@ export function EditNameDialogView({
       submitLabel={submitLabel}
       submittingLabel={submittingLabel}
       loading={loading}
-      submitDisabled={!name.trim() || submitDisabled}
+      submitDisabled={(!allowEmptySubmit && !name.trim()) || submitDisabled}
       cancelDisabled={cancelDisabled}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}

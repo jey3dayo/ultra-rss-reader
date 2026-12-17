@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useTranslation } from "react-i18next";
 import { fromSanitizedArticleHtml } from "@/lib/content/html";
 import { ArticleContentView } from "./article-content-view";
 import { ArticleMetaView } from "./article-meta-view";
@@ -10,6 +11,7 @@ const legacyTags = [
 ];
 
 function ArticleReadingRhythmCanvas({ showLegacyTags = false }: { showLegacyTags?: boolean }) {
+  const { t } = useTranslation("reader");
   return (
     <article className="w-full bg-background px-[clamp(1.75rem,3vw,4rem)] pb-20 pt-10 text-foreground md:pt-13">
       <ArticleMetaView
@@ -19,7 +21,7 @@ function ArticleReadingRhythmCanvas({ showLegacyTags = false }: { showLegacyTags
         publishedLabel="2026/04/15(水) 20:47:05.02"
       />
 
-      <ArticleTagChipList label="記事タグ（旧）" assignedTags={showLegacyTags ? legacyTags : []} />
+      <ArticleTagChipList label={t("tags_section_title")} assignedTags={showLegacyTags ? legacyTags : []} />
 
       <div className="mt-7">
         <ArticleContentView

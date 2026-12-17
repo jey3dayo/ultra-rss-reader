@@ -59,10 +59,45 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
+  inboxFailed?: boolean;
   reason?: ReturnType<typeof useFeedTagSync>["reason"];
   change: (setting: FeedTagSyncSetting) => void;
   retry: () => void;
 };
+
+type AgentInboxProps = Pick<Props, "pending" | "change"> & {
+  status: FeedTagSyncStatus;
+};
+
+function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
+  const { t } = useTranslation("settings");
+  const { enabled, inbox_folder, inbox_held } = status;
+  if (!status.configured) return null;
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
+      <LabeledSwitchRow
+        label={t("tag_sync.inbox_enable")}
+        checked={Boolean(inbox_folder)}
+        disabled={pending || (!enabled && !inbox_folder)}
+        onChange={(on) => {
+          if (!on || enabled) change({ action: on ? "enable_inbox" : "disable_inbox" });
+        }}
+      />
+      {enabled && inbox_held && (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("tag_sync.inbox_held")}
+        </p>
+      )}
+      {enabled && inbox_folder && (
+        <p className="break-all text-sm">
+          {t("tag_sync.inbox_path")} <code>{inbox_folder}</code>
+        </p>
+      )}
+    </div>
+  );
+}
 
 function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
   const { t } = useTranslation("settings");
@@ -95,7 +130,19 @@ function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
   );
 }
 
-export function FeedTagSyncView({ status, failed, reason, pending, change, retry }: Props) {
+function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inboxFailed" | "reason">) {
+  const { t } = useTranslation("settings");
+  return (
+    <>
+      {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
+      {failed && (
+        <SettingsErrorCard message={t(reason && reason !== "unavailable" ? `tag_sync.${reason}` : "tag_sync.failed")} />
+      )}
+    </>
+  );
+}
+
+export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending, change, retry }: Props) {
   const { t } = useTranslation("settings");
   return (
     <SettingsSection
@@ -104,9 +151,7 @@ export function FeedTagSyncView({ status, failed, reason, pending, change, retry
       surface="flat"
       className="mb-6 sm:mb-7"
     >
-      {failed && (
-        <SettingsErrorCard message={t(reason && reason !== "unavailable" ? `tag_sync.${reason}` : "tag_sync.failed")} />
-      )}
+      <SyncErrors failed={failed} inboxFailed={inboxFailed} reason={reason} />
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void retry()}>
           {t("tag_sync.retry_status")}
@@ -149,6 +194,7 @@ export function FeedTagSyncView({ status, failed, reason, pending, change, retry
         </>
       )}
       {status?.configured && <FolderActions pending={pending} change={change} />}
+      {status && <AgentInboxControls status={status} pending={pending} change={change} />}
     </SettingsSection>
   );
 }

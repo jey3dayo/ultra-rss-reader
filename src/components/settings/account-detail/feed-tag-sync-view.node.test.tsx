@@ -3,6 +3,7 @@ import { Result } from "@praha/byethrow";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, expect, it, vi } from "vitest";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
@@ -105,6 +106,69 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
 });
 
+it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {
+  const change = vi.fn();
+  const props = { change, failed: false, pending: false, retry: vi.fn() };
+  const active = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+  };
+  const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
+  const view = render(<FeedTagSyncView {...props} status={active} />);
+  const toggle = view.getByRole("switch");
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenCalledWith({ action: "enable_inbox" });
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder }} />);
+  expect(view.getByText(inbox_folder)).toBeDefined();
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder, inbox_held: true }} />);
+  expect(view.getByRole("status").textContent).toBeTruthy();
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
+  expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
+  expect(view.queryByText(inbox_folder)).toBeNull();
+  change.mockClear();
+  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false }} />);
+  fireEvent.click(view.getByRole("switch"));
+  expect(change).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["ja", "エージェントのラベル依頼を受け付ける", "エージェントの依頼は適用されません"],
+  ["en", "Accept label requests from agents", "Agent requests will not be applied"],
+])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
+  const { default: i18n } = await import("@/lib/i18n");
+  const { default: meta, AgentInboxEnabled } = await import("./feed-tag-sync-view.stories");
+  const previous = i18n.language;
+  await act(async () => {
+    await i18n.changeLanguage(language);
+    for (const load of meta.loaders) await load();
+  });
+  const view = render(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} />);
+  try {
+    expect(view.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
+    const status = AgentInboxEnabled.args?.status;
+    if (!status) throw new Error("The enabled inbox story must supply its status");
+    view.rerender(
+      <FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
+    );
+    expect(view.getByRole("status").textContent).toContain(notice);
+    view.rerender(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} inboxFailed />);
+    expect(view.getByText(i18n.t("settings:tag_sync.inbox_failed"))).toBeDefined();
+    expect(view.queryByText(i18n.t("settings:tag_sync.failed"))).toBeNull();
+  } finally {
+    view.unmount();
+    await act(async () => {
+      await i18n.changeLanguage(previous);
+    });
+  }
+});
+
 function renderSettings(enabled: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   vi.mocked(getFeedTagSync).mockResolvedValue(
@@ -184,6 +248,47 @@ it("clears a failed folder configuration after a successful automatic exchange",
     await syncFeedTags(client);
   });
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+});
+
+it("clears the old inbox failure when intake is disabled and enabled again, before the next sync finishes", async () => {
+  vi.resetAllMocks();
+  const { client, view } = renderSettings(true);
+  let inboxFolder: string | undefined = "fixture/inbox";
+  const synced = createDeferred<void>();
+  const status = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  vi.mocked(getFeedTagSync).mockImplementation(async () => Result.succeed({ ...status, inbox_folder: inboxFolder }));
+  vi.mocked(runFeedTagSync)
+    .mockResolvedValueOnce(
+      Result.succeed([{ account_id: "a", failed: false, changed: false, rejected: 0, inbox_failed: true }]),
+    )
+    .mockResolvedValueOnce(Result.succeed([]))
+    .mockImplementationOnce(async () => {
+      await synced.promise;
+      return Result.succeed([]);
+    });
+  vi.mocked(configureFeedTagSync).mockImplementation(async (_, setting) => {
+    inboxFolder = setting.action === "enable_inbox" ? "fixture/new-inbox" : undefined;
+    return Result.succeed(true);
+  });
+
+  try {
+    await view.findByRole("switch");
+    await act(async () => syncFeedTags(client));
+    await view.findByRole("alert");
+    fireEvent.click(view.getByRole("switch"));
+    await waitFor(() => expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
+    await waitFor(() => expect(view.getByRole("switch").hasAttribute("disabled")).toBe(false));
+    fireEvent.click(view.getByRole("switch"));
+    expect(await view.findByText("fixture/new-inbox")).toBeDefined();
+    expect(view.queryByRole("alert")).toBeNull();
+  } finally {
+    await act(async () => synced.resolve());
+  }
 });
 
 it("still exchanges files when the current settings survived a failed background refresh", async () => {

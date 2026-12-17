@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { Pencil, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -10,7 +11,7 @@ import {
 } from "@/components/settings/shared/settings-surface";
 import type { TagViewItem } from "@/lib/tags.types";
 
-type TagsSettingsListItem = TagViewItem;
+type TagsSettingsListItem = TagViewItem & { countLabel?: string };
 
 type TagsSettingsViewProps = {
   title: string;
@@ -18,6 +19,10 @@ type TagsSettingsViewProps = {
   savedHeading: string;
   emptyState: string;
   loadFailureState?: string | null;
+  before?: ReactNode;
+  createForm?: ReactNode;
+  actionsDisabled?: boolean;
+  after?: ReactNode;
   tags: TagsSettingsListItem[];
   editAriaLabel: (name: string) => string;
   deleteAriaLabel: (name: string) => string;
@@ -31,6 +36,10 @@ export function TagsSettingsView({
   savedHeading,
   emptyState,
   loadFailureState,
+  before,
+  createForm,
+  actionsDisabled,
+  after,
   tags,
   editAriaLabel,
   deleteAriaLabel,
@@ -44,12 +53,14 @@ export function TagsSettingsView({
       titleLayout="stacked-left"
       outerTestId="tags-settings-root"
     >
+      {before}
       <SettingsSection
         heading={savedHeading}
         surface="flat"
         className={SETTINGS_SECTION_PADDING_CLASS}
         headingClassName="mb-2"
       >
+        {createForm}
         {loadFailureState ? (
           <p
             className={cn("border-b py-2 text-sm text-foreground-soft", SETTINGS_DIVIDER_CLASS)}
@@ -89,11 +100,13 @@ export function TagsSettingsView({
                   </span>
                 </div>
 
+                {tag.countLabel && <span className="shrink-0 text-xs text-foreground-soft">{tag.countLabel}</span>}
                 <div className="flex shrink-0 items-center gap-1">
                   <SettingsActionButton
                     type="button"
                     size="icon"
                     tone="subtle"
+                    disabled={actionsDisabled}
                     aria-label={editAriaLabel(tag.name)}
                     onClick={() => onEdit(tag.id)}
                   >
@@ -103,6 +116,7 @@ export function TagsSettingsView({
                     type="button"
                     size="icon"
                     tone="danger"
+                    disabled={actionsDisabled}
                     aria-label={deleteAriaLabel(tag.name)}
                     onClick={() => onDelete(tag.id)}
                   >
@@ -114,6 +128,7 @@ export function TagsSettingsView({
           </div>
         )}
       </SettingsSection>
+      {after}
     </SettingsContentLayout>
   );
 }

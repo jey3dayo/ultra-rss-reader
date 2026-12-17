@@ -2,6 +2,7 @@ import type { FeedTagDto } from "@/api/tauri-commands";
 import type { ParsedBrowserMockArgs } from "@/dev/mock-command-types";
 import { mockAccounts, mockFeeds, mockFeedTags } from "@/dev/mock-data";
 import { cloneMockResponse } from "@/dev/mock-response";
+import i18n from "@/lib/i18n";
 
 function normalized(name: string) {
   return name.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
@@ -9,7 +10,7 @@ function normalized(name: string) {
 
 function requireTag(accountId: string, tagId: string) {
   const tag = mockFeedTags.find((item) => item.account_id === accountId && item.id === tagId);
-  if (!tag) throw { type: "UserVisible", message: "Feed tag not found" };
+  if (!tag) throw { type: "UserVisible", message: i18n.t("reader:feed_tags.not_found") };
   return tag;
 }
 
@@ -19,7 +20,7 @@ function checkName(accountId: string, name: string, except?: string) {
       (item) => item.account_id === accountId && item.id !== except && normalized(item.name) === normalized(name),
     )
   ) {
-    throw { type: "UserVisible", message: "Feed tag name already exists" };
+    throw { type: "UserVisible", message: i18n.t("reader:feed_tags.duplicate") };
   }
 }
 

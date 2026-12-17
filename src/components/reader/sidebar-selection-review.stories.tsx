@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { fn } from "storybook/test";
+import i18n from "@/lib/i18n";
 import type { FeedTreeFeedViewModel, FeedTreeFolderViewModel } from "./feed-tree.types";
 import { FeedTreeView } from "./feed-tree-view";
 import type { SidebarTagItem } from "./hooks/sidebar/use-sidebar-tag-items";
@@ -215,7 +216,7 @@ function SidebarSelectionReviewCanvas() {
 
       <ReviewCard title="Tag Selected">
         <TagListView
-          tagsLabel="タグ"
+          tagsLabel={i18n.t("sidebar:tags", { lng: "ja" })}
           isOpen={true}
           onToggleOpen={fn()}
           tags={reviewTags}

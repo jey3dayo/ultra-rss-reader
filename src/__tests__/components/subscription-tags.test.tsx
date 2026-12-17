@@ -85,7 +85,7 @@ function setup(
 }
 
 async function selectTagFilters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・タグ" }));
+  await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・ラベル" }));
   const filters = within(await screen.findByRole("dialog"));
   await user.click(filters.getByRole("combobox", { name: "フォルダ" }));
   await user.click(await screen.findByRole("option", { name: "Comic · Alpha" }));
@@ -96,7 +96,7 @@ async function selectTagFilters(user: ReturnType<typeof userEvent.setup>) {
   return filters;
 }
 
-describe("Subscription tags", () => {
+describe("Labels", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("ja");
     useSubscriptionReviewStore.setState({ kept: new Map() });
@@ -107,10 +107,38 @@ describe("Subscription tags", () => {
     });
   });
 
+  it.each([
+    ["local", false],
+    ["FreshRss", true],
+  ])("only suggests sync in both label editors for FreshRSS (%s)", async (kind, sync) => {
+    const user = userEvent.setup();
+    setup(kind);
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
+    const single = await screen.findByRole("dialog", { name: "「Alpha」のラベル" });
+    const description = sync ? /設定でラベルの同期を有効/ : "このアカウントの購読に付けるラベルです。";
+    expect(single).toHaveAccessibleDescription(description);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(single).not.toBeInTheDocument());
+    await user.click(await screen.findByRole("button", { name: "ラベルをまとめて編集" }));
+    expect(await screen.findByRole("dialog", { name: "ラベルをまとめて編集" })).toHaveAccessibleDescription(
+      description,
+    );
+  });
+
+  it("opens label settings from a feed’s label editor", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
+    const editor = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
+    await user.click(editor.getByRole("button", { name: "設定でラベルを管理" }));
+    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("opens the single-feed editor by keyboard and restores focus without changing workspace", async () => {
     const user = userEvent.setup();
     const { calls } = setup();
-    const row = (await screen.findAllByRole("button", { name: "購読タグを編集" }))[0];
+    const row = (await screen.findAllByRole("button", { name: "ラベルを編集" }))[0];
     expect(row?.closest("[data-feed-id]")).toBeNull();
     row?.focus();
     await user.keyboard("{Enter}");
@@ -119,7 +147,7 @@ describe("Subscription tags", () => {
     await waitFor(() => expect(row).toHaveFocus());
     expect(useUiStore.getState().subscriptionsWorkspace).not.toBeNull();
     await user.keyboard("{Enter}");
-    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」の購読タグ" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
     expect(dialog.getByRole("checkbox", { name: "Web" })).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "Art" })).not.toBeChecked();
     expect(dialog.queryByText(/件を選択中/)).not.toBeInTheDocument();
@@ -132,9 +160,9 @@ describe("Subscription tags", () => {
     const { calls } = setup();
     const filters = await selectTagFilters(user);
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
-    const row = await screen.findByRole("button", { name: "購読タグを編集", description: /Alpha/ });
+    const row = await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ });
     await user.click(row);
-    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」の購読タグ" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
     const choice = dialog.getByRole("checkbox", { name: "Web" });
     await user.click(dialog.getByText("Web"));
     await waitFor(() => expect(choice).not.toBeChecked());
@@ -155,8 +183,8 @@ describe("Subscription tags", () => {
     await user.click(alpha);
     fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 });
     fireEvent.click(beta, { ctrlKey: true });
-    await user.click(await screen.findByRole("menuitem", { name: "購読タグを編集…" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "「Beta」の購読タグ" }));
+    await user.click(await screen.findByRole("menuitem", { name: "ラベルを編集…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Beta」のラベル" }));
     await user.click(dialog.getByRole("checkbox", { name: "Art" }));
     await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Art" })).not.toBeChecked());
     expect(calls).toContainEqual({
@@ -168,31 +196,31 @@ describe("Subscription tags", () => {
     expect(alpha).toHaveAttribute("aria-pressed", "true");
 
     await user.keyboard("{Shift>}{F10}{/Shift}");
-    await user.click(await screen.findByRole("menuitem", { name: "購読タグを編集…" }));
-    expect(await screen.findByRole("dialog", { name: "「Beta」の購読タグ" })).toBeVisible();
+    await user.click(await screen.findByRole("menuitem", { name: "ラベルを編集…" }));
+    expect(await screen.findByRole("dialog", { name: "「Beta」のラベル" })).toBeVisible();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "まとめて選択" }));
     expect(screen.getByRole("button", { name: /^Beta/ })).toBe(beta);
     expect(fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 })).toBe(true);
-    expect(screen.queryByRole("menuitem", { name: "購読タグを編集…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "ラベルを編集…" })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Beta を選択" })).toBeInTheDocument();
   });
 
   it("creates the first tag and retries only the failed attachment using the returned ID", async () => {
     const user = userEvent.setup();
     const { calls } = setup("local", undefined, { empty: true });
-    await user.click(await screen.findByRole("button", { name: "タグをまとめて編集" }));
+    await user.click(await screen.findByRole("button", { name: "ラベルをまとめて編集" }));
     const bulk = within(await screen.findByRole("dialog"));
     expect(bulk.queryByRole("button", { name: /^0件/ })).not.toBeInTheDocument();
     await user.click(bulk.getByRole("button", { name: "閉じる" }));
-    await user.click(await screen.findByRole("button", { name: "購読タグを編集", description: /Alpha/ }));
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/購読タグはまだありません/)).toBeVisible();
-    await user.type(dialog.getByRole("textbox", { name: "新しいタグ名" }), "Books");
+    expect(dialog.getByText(/ラベルはまだありません/)).toBeVisible();
+    await user.type(dialog.getByRole("textbox", { name: "新しいラベル名" }), "Books");
     await user.click(dialog.getByRole("button", { name: "作成して付ける" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("「Books」は作成しました");
     expect(dialog.getByRole("checkbox", { name: "Books" })).not.toBeChecked();
-    await user.click(dialog.getByRole("button", { name: "タグを付け直す" }));
+    await user.click(dialog.getByRole("button", { name: "ラベルを付け直す" }));
     await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Books" })).toBeChecked());
     expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
     expect(calls.filter(({ cmd }) => cmd === "create_feed_tag")).toEqual([
@@ -210,16 +238,16 @@ describe("Subscription tags", () => {
       if (loadFails) throw { type: "UserVisible", message: "offline" };
       return [];
     });
-    await user.click(await screen.findByRole("button", { name: "購読タグを編集", description: /Alpha/ }));
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/購読タグはまだありません/)).toBeVisible();
+    expect(dialog.getByText(/ラベルはまだありません/)).toBeVisible();
     loadFails = true;
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.byAccount("acc-1") });
     });
-    const retry = await dialog.findByRole("button", { name: "購読タグを再読み込み" });
+    const retry = await dialog.findByRole("button", { name: "ラベルを再読み込み" });
     expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(dialog.queryByText(/購読タグはまだありません/)).not.toBeInTheDocument();
+    expect(dialog.queryByText(/ラベルはまだありません/)).not.toBeInTheDocument();
     loadFails = false;
     await user.click(retry);
     expect(await dialog.findByRole("textbox")).toBeVisible();
@@ -229,16 +257,16 @@ describe("Subscription tags", () => {
     const user = userEvent.setup();
     const create = createDeferred<void>();
     const { calls, queryClient } = setup("local", undefined, { empty: true, createWait: create.promise });
-    await user.click(await screen.findByRole("button", { name: "購読タグを編集", description: /Alpha/ }));
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
     const dialog = within(await screen.findByRole("dialog"));
-    await user.type(dialog.getByRole("textbox", { name: "新しいタグ名" }), "Books");
+    await user.type(dialog.getByRole("textbox", { name: "新しいラベル名" }), "Books");
     await user.click(dialog.getByRole("button", { name: "作成して付ける" }));
     expect(dialog.getByRole("status")).toHaveTextContent("更新中");
     expect(calls.some(({ cmd }) => cmd === "create_feed_tag")).toBe(true);
     act(() => useUiStore.setState({ subscriptionsWorkspace: { kind: "index", accountId: "acc-2" } }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     act(() => useUiStore.setState({ subscriptionsWorkspace: { kind: "index", accountId: "acc-1" } }));
-    await screen.findByRole("button", { name: "購読タグを編集", description: /Alpha/ });
+    await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ });
     await act(async () => create.resolve());
     await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -248,7 +276,7 @@ describe("Subscription tags", () => {
   it("renames and deletes tag identities only from the bulk manager", async () => {
     const user = userEvent.setup();
     const { calls } = setup();
-    await user.click(await screen.findByRole("button", { name: "タグをまとめて編集" }));
+    await user.click(await screen.findByRole("button", { name: "ラベルをまとめて編集" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.click(dialog.getByRole("button", { name: "「Web」の名前を変更" }));
     const name = dialog.getByRole("textbox");
@@ -270,15 +298,15 @@ describe("Subscription tags", () => {
     await user.click(await screen.findByRole("button", { name: "まとめて選択" }));
     await user.click(await screen.findByRole("checkbox", { name: "Hidden を選択" }));
     const filters = await selectTagFilters(user);
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/購読タグは、選択したうちいずれか/);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ラベルは、選択したうちいずれか/);
     await user.click(filters.getByRole("checkbox", { name: "Art" }));
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
-    expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "ラベルを編集" })).toHaveLength(2);
     const input = screen.getByRole("searchbox");
     await user.type(input, "Beta");
-    expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "ラベルを編集" })).toHaveLength(1);
     await user.clear(input);
-    await user.click(screen.getByRole("button", { name: "タグをまとめて編集" }));
+    await user.click(screen.getByRole("button", { name: "ラベルをまとめて編集" }));
     const edit = within(await screen.findByRole("dialog"));
     await user.click(edit.getByRole("checkbox", { name: /展開中の購読をすべて選択/ }));
     expect(edit.getByRole("checkbox", { name: "Web" })).toHaveAccessibleDescription("一部に設定済み（1/2）");
@@ -300,12 +328,12 @@ describe("Subscription tags", () => {
   it("restores the folder, host and tags only for their account after switching away and reopening", async () => {
     const user = userEvent.setup();
     const { unmount } = setup();
-    await screen.findAllByRole("button", { name: "購読タグを編集" });
+    await screen.findAllByRole("button", { name: "ラベルを編集" });
     const filters = await selectTagFilters(user);
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
 
     act(() => useUiStore.getState().openSubscriptionsIndex(undefined, { accountId: "acc-2", summaryFilter: "all" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "ラベルを編集" })).toHaveLength(4));
     await user.click(screen.getByRole("button", { name: "閉じる" }));
     unmount();
     act(() => useUiStore.getState().openSubscriptionsIndex());
@@ -314,7 +342,7 @@ describe("Subscription tags", () => {
     expect(
       await screen.findByRole("button", { name: "絞り込みを解除：Comic · Alpha · site.example · Web" }),
     ).toBeVisible();
-    expect(screen.getAllByRole("button", { name: "購読タグを編集" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "ラベルを編集" })).toHaveLength(1);
   });
 
   it("suspends only the tag filter and editing until tag data is available, including cached data", async () => {
@@ -335,28 +363,28 @@ describe("Subscription tags", () => {
     const { queryClient } = setup("local", () => {
       throw { type: "UserVisible", message: "offline" };
     });
-    const retry = await screen.findByRole("button", { name: "購読タグを再読み込み" });
-    const bulk = screen.getByRole("button", { name: "タグをまとめて編集" });
+    const retry = await screen.findByRole("button", { name: "ラベルを再読み込み" });
+    const bulk = screen.getByRole("button", { name: "ラベルをまとめて編集" });
     expect(await screen.findByRole("button", { name: /Beta/ })).toBeVisible();
-    expect(screen.getByText(/タグ以外の条件で表示しています/)).toBeVisible();
+    expect(screen.getByText(/ラベル以外の条件で表示しています/)).toBeVisible();
     expect(screen.getByRole("button", { name: /絞り込みを解除：.*site.example/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Other|Hidden/ })).toBeNull();
     expect(bulk).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "購読タグを編集" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "ラベルを編集" })).toBeNull();
 
     const queryKey = queryKeys.feedTags.byAccount("acc-1");
     act(() => {
       queryClient.setQueryData(queryKey, [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
     });
     await waitFor(() => expect(retry).not.toBeInTheDocument());
-    expect(screen.queryByText(/タグ以外の条件で表示しています/)).toBeNull();
+    expect(screen.queryByText(/ラベル以外の条件で表示しています/)).toBeNull();
     await act(async () => {
       await queryClient.refetchQueries({ queryKey });
     });
-    expect(await screen.findByRole("button", { name: "購読タグを再読み込み" })).toBeVisible();
-    expect(screen.getByText(/前回取得した購読タグを使用中/)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "ラベルを再読み込み" })).toBeVisible();
+    expect(screen.getByText(/前回取得したラベルを使用中/)).toBeVisible();
     expect(screen.getByRole("button", { name: /絞り込みを解除：.*Web/ })).toBeVisible();
-    expect(screen.getByRole("button", { name: "購読タグを編集", description: /Web/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "ラベルを編集", description: /Web/ })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Beta/ })).toBeNull();
     expect(bulk).toBeEnabled();
   });
@@ -365,7 +393,7 @@ describe("Subscription tags", () => {
     const user = userEvent.setup();
     const { calls } = setup();
     await user.click(await screen.findByTestId("subscriptions-folder-row-f2"));
-    const bulk = screen.getByRole("button", { name: "タグをまとめて編集" });
+    const bulk = screen.getByRole("button", { name: "ラベルをまとめて編集" });
     await user.click(bulk);
     const edit = within(await screen.findByRole("dialog"));
     await user.click(edit.getByRole("checkbox", { name: /展開中の購読をすべて選択/ }));

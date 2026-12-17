@@ -10,6 +10,7 @@ import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
 const configurationFailureKey = (accountId: string) => [...root, "configurationFailure", accountId] as const;
+const inboxNoticeKey = (accountId: string) => [...root, "inboxNotice", accountId] as const;
 const noticeKey = (accountId: string) => [...root, "notice", accountId] as const;
 
 async function refreshTags(client: QueryClient, accountId: string) {
@@ -54,10 +55,11 @@ async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
-    outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {
+    outcomes.map(async ({ account_id: id, failed, inbox_failed, reason, rejected, changed }) => {
       client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) =>
         previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null,
       );
+      client.setQueryData(inboxNoticeKey(id), Boolean(inbox_failed));
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
@@ -150,6 +152,7 @@ export function useFeedTagSync(accountId: string) {
     queryKey: configurationFailureKey(accountId),
     queryFn: skipToken,
   });
+  const inboxNotice = useQuery<boolean>({ queryKey: inboxNoticeKey(accountId), queryFn: skipToken });
   const notice = useQuery<Notice>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
@@ -166,6 +169,9 @@ export function useFeedTagSync(accountId: string) {
       );
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
+      if (setting.action === "enable_inbox" || setting.action === "disable_inbox") {
+        client.setQueryData(inboxNoticeKey(accountId), false);
+      }
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
@@ -174,6 +180,7 @@ export function useFeedTagSync(accountId: string) {
   return {
     status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
+    inboxFailed: Boolean(status.data?.enabled && status.data.inbox_folder && inboxNotice.data),
     failed:
       status.isError ||
       Boolean(configurationFailure.data || (status.data?.enabled && (notice.data || unavailable.data))),

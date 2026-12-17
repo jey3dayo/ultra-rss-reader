@@ -18,7 +18,7 @@ const other = { ...tag, id: "design", name: "Design" };
 const folder = { type: "folder", folderId: "inbox" } as const;
 const article = { ...sampleArticles[0], title: "Selected post", is_read: false };
 
-describe("reader subscription tags", () => {
+describe("reader labels", () => {
   beforeEach(() => {
     useUiStore.setState(useUiStore.getInitialState());
     useUiStore.getState().selectAccount("acc-1");
@@ -154,7 +154,7 @@ describe("reader subscription tags", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Work" }));
     expect(await screen.findByText("Selected post")).toBeInTheDocument();
     expect(await screen.findByText("1 unread")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Clear the subscription tag filter/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Clear the label filter/ })).toBeDisabled();
     const scope = { kind: "folder" as const, folderId: "inbox", accountId: "acc-1", tagIds: ["work"] };
     const countRequests = () => recorder.calls.filter(({ cmd }) => cmd === "count_feed_tagged_unread_articles").length;
     const countRequestsBeforeOffline = countRequests();
@@ -162,12 +162,12 @@ describe("reader subscription tags", () => {
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByRole("button", { name: "Reload subscription tags" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeInTheDocument();
     expect(screen.getByText("Selected post")).toBeInTheDocument();
-    expect(screen.getByText("Using previously loaded subscription tags.")).toBeVisible();
+    expect(screen.getByText("Using previously loaded labels.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Work", pressed: true })).toBeVisible();
     expect(screen.getByText("1 unread")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Clear subscription tag filters" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Clear label filters" })).toBeVisible();
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.feedTagged.unread(scope) });
     });
@@ -190,11 +190,11 @@ describe("reader subscription tags", () => {
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByText(/A selected subscription tag is unavailable/)).toBeInTheDocument();
+    expect(await screen.findByText(/A selected label is unavailable/)).toBeInTheDocument();
     expect(screen.queryByText("Tagged match")).toBeNull();
     expect(screen.queryByText("1 unread")).toBeNull();
     expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Clear subscription tag filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear label filters" }));
     expect(useUiStore.getState().selection).toEqual(folder);
   });
 
@@ -213,7 +213,7 @@ describe("reader subscription tags", () => {
     useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
     render(<ReaderFeedTagFilter />, { wrapper });
 
-    const retry = await screen.findByRole("button", { name: "Reload subscription tags" });
+    const retry = await screen.findByRole("button", { name: "Reload labels" });
     expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
     expect(screen.queryByRole("button", { name: "Work" })).toBeNull();
     expect(recorder.calls.some(({ cmd }) => cmd === "count_feed_tagged_unread_articles")).toBe(false);
@@ -224,20 +224,32 @@ describe("reader subscription tags", () => {
     expect(await screen.findByText("1 unread")).toBeVisible();
 
     act(() => useUiStore.setState({ selection: { ...folder, feedTagIds: ["work", "missing"] } }));
-    expect(screen.getByText("Selected tags: Work")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("A selected subscription tag is unavailable");
+    expect(screen.getByText("Selected labels: Work")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("A selected label is unavailable");
     expect(screen.queryByText("1 unread")).toBeNull();
 
     act(() => {
       useUiStore.getState().selectAccount("acc-2");
       useUiStore.setState({ selection: { ...folder, feedTagIds: ["work"] } });
     });
-    expect(await screen.findByRole("button", { name: "Reload subscription tags" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("Articles can’t be shown");
     expect(screen.queryByText(/Work/)).toBeNull();
     expect(screen.queryByText("1 unread")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Clear subscription tag filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear label filters" }));
     expect(useUiStore.getState().selection).toEqual(folder);
+  });
+
+  it("opens subscriptions for the current account from the empty labels section", async () => {
+    setupTauriMocks((cmd) => (cmd === "list_feed_tags" ? [] : undefined));
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const labels = within(await screen.findByRole("region", { name: "Labels" }));
+    expect(labels.getByText("No labels yet")).toBeVisible();
+    fireEvent.click(labels.getByRole("button", { name: "Manage labels in Settings" }));
+    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
+    fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
+    expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
   });
 
   it("opens an account from the sidebar and keeps all-mode searches tagged across folders", async () => {
@@ -257,7 +269,7 @@ describe("reader subscription tags", () => {
       </>,
       { wrapper },
     );
-    const sidebar = within(await screen.findByRole("region", { name: "Subscription tags" }));
+    const sidebar = within(await screen.findByRole("region", { name: "Labels" }));
     fireEvent.click(sidebar.getByRole("button", { name: "Work" }));
     expect(useUiStore.getState().selection).toEqual({ type: "all", feedTagIds: ["work"] });
     act(() => useUiStore.getState().setViewMode("all"));
