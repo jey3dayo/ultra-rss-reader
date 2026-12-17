@@ -1504,13 +1504,7 @@ describe("BrowserView", () => {
         store.selectArticle("article-b");
         store.openBrowser(currentUrl);
       });
-      await waitFor(() => expect(createdUrls).toEqual([original, navigated, currentUrl]));
-      expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(false);
-
-      await act(async () => currentCreate.resolve({ ...ready, url: currentUrl }));
-      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
-      expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true);
-
+      expect(createdUrls).toEqual([original, navigated]);
       await act(async () => {
         if (previousPage === "redirected") {
           oldRecovery.resolve({ ...ready, url: navigated, can_go_back: false, load_generation: 4 });
@@ -1518,6 +1512,13 @@ describe("BrowserView", () => {
           oldRecovery.reject({ type: "UserVisible", message: "Old recovery failure" });
         }
       });
+      expect(focusRequests).toHaveBeenCalledOnce();
+      expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+      await waitFor(() => expect(createdUrls).toEqual([original, navigated, currentUrl]));
+      expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(false);
+
+      await act(async () => currentCreate.resolve({ ...ready, url: currentUrl }));
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
       expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
       expect(useUiStore.getState().browserNavigationState?.canGoBack).toBe(true);
       expect(useUiStore.getState().browserArticleId).toBe("article-b");

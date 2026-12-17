@@ -157,6 +157,8 @@
   "browser_view": "Web Preview",
   "browser_loading": "Loading",
   "browser_loading_hint": "If this takes too long, open it in your external browser.",
+  "dialog_preview_close_failed": "Could not close Web Preview. Close it and try again.",
+  "dialog_preview_close_in_progress": "Web Preview is closing. Wait a moment, then try again.",
   "close_browser_overlay": "Close Web Preview",
   "preview_toggle_off_short": "Preview",
   "preview_toggle_on_short": "Close",

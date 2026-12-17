@@ -250,7 +250,12 @@ pub fn reload_browser_webview(
 }
 
 #[tauri::command]
-pub fn close_browser_webview(window: Window, state: State<'_, AppState>) -> Result<(), AppError> {
+pub fn close_browser_webview(
+    window: Window,
+    state: State<'_, AppState>,
+    emit_closed_event: Option<bool>,
+) -> Result<(), AppError> {
+    let emit_closed_event = emit_closed_event.unwrap_or(true);
     if let Some(browser_webview) = browser_webview(&window) {
         if let Err(error) = focus_browser_host_window(&window) {
             tracing::warn!("{}", browser_host_focus_failure_warning("before", &error));
@@ -258,11 +263,17 @@ pub fn close_browser_webview(window: Window, state: State<'_, AppState>) -> Resu
         browser_webview.close().map_err(|error| {
             browser_webview_error(format!("Failed to close embedded browser webview: {error}"))
         })?;
+    } else if !emit_closed_event {
+        return clear_browser_webview_tracker(state.inner()).map(|_| ());
     }
 
     if let Err(error) = focus_browser_host_window(&window) {
         tracing::warn!("{}", browser_host_focus_failure_warning("after", &error));
     }
 
-    emit_closed_if_tracked(window.app_handle(), state.inner())
+    if emit_closed_event {
+        emit_closed_if_tracked(window.app_handle(), state.inner())
+    } else {
+        clear_browser_webview_tracker(state.inner()).map(|_| ())
+    }
 }

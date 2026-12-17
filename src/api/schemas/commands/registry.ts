@@ -44,6 +44,7 @@ import {
 } from "./article";
 import {
   checkBrowserEmbedSupportArgs,
+  closeBrowserWebviewArgs,
   createOrUpdateBrowserWebviewArgs,
   setBrowserWebviewBoundsArgs,
 } from "./browser-webview";
@@ -168,6 +169,7 @@ export const commandArgsSchemas = {
   open_in_browser: openInBrowserArgs,
   "plugin:opener|open_url": openExternalUrlArgs,
   check_browser_embed_support: checkBrowserEmbedSupportArgs,
+  close_browser_webview: closeBrowserWebviewArgs,
   create_or_update_browser_webview: createOrUpdateBrowserWebviewArgs,
   set_browser_webview_bounds: setBrowserWebviewBoundsArgs,
   import_opml: importOpmlArgs,

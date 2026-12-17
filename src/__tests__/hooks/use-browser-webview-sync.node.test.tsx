@@ -11,15 +11,18 @@ import { useBrowserViewActions } from "@/components/reader/hooks/browser/use-bro
 import { useBrowserWebviewBoundsSync } from "@/components/reader/hooks/browser/use-browser-webview-bounds-sync";
 import { useBrowserWebviewSync } from "@/components/reader/hooks/browser/use-browser-webview-sync";
 import { initialBrowserState } from "@/lib/browser/browser-webview-state";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
 const {
+  closeBrowserWebviewMock,
   createOrUpdateBrowserWebviewMock,
   focusBrowserWebviewMock,
   reloadBrowserWebviewMock,
   setBrowserWebviewBoundsMock,
 } = vi.hoisted(() => ({
+  closeBrowserWebviewMock: vi.fn(),
   createOrUpdateBrowserWebviewMock: vi.fn(),
   focusBrowserWebviewMock: vi.fn(),
   reloadBrowserWebviewMock: vi.fn(),
@@ -27,6 +30,7 @@ const {
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
+  closeBrowserWebview: closeBrowserWebviewMock,
   createOrUpdateBrowserWebview: createOrUpdateBrowserWebviewMock,
   focusBrowserWebview: focusBrowserWebviewMock,
   reloadBrowserWebview: reloadBrowserWebviewMock,
@@ -274,6 +278,67 @@ describe("useBrowserWebviewSync", () => {
     expect(createOrUpdateBrowserWebviewMock).toHaveBeenCalledTimes(2);
     expect(showSurfaceFailure).not.toHaveBeenCalled();
   });
+
+  it.each(["selection", "timeout", "rejection"] as const)(
+    "keeps a successor of a pending feed dialog close safe after %s",
+    async (outcome) => {
+      vi.useFakeTimers();
+      const deferredClose = createDeferred<Result.Result<null, AppError>>();
+      const commandOrder: string[] = [];
+      const dismissWarnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const dismissErrors = suppressConsoleError();
+      const showToast = vi.fn();
+      const openDialog = vi.fn();
+      const { element } = createHostElement();
+      const { result } = renderBrowserWebviewSync(element);
+      const store = useUiStore.getState();
+      useUiStore.setState({ showToast });
+      store.selectArticle("article-a");
+      store.openBrowser(browserUrl);
+      closeBrowserWebviewMock.mockReturnValue(deferredClose.promise);
+      createOrUpdateBrowserWebviewMock.mockImplementation(async () => {
+        commandOrder.push("open successor");
+        return Result.succeed(createBrowserState());
+      });
+      try {
+        const edit = openReaderDialog(openDialog);
+        expect(closeBrowserWebviewMock).toHaveBeenCalledWith(false);
+        if (outcome === "timeout") {
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2_000);
+            await edit;
+          });
+          expect(useUiStore.getState().contentMode).toBe("reader");
+          expect(showToast).toHaveBeenCalledOnce();
+          await openReaderDialog(openDialog);
+          expect(showToast).toHaveBeenLastCalledWith(expect.objectContaining({ severity: "warning" }));
+          expect(openDialog).not.toHaveBeenCalled();
+        }
+        let successor: Promise<void> | undefined;
+        await act(async () => {
+          store.selectArticle("article-b");
+          store.openBrowser(browserUrl);
+          successor = result.current.syncBrowserWebview(browserUrl, "create");
+        });
+        expect(commandOrder).toEqual([]);
+        await act(async () => {
+          commandOrder.push("finish older close");
+          if (outcome === "rejection") deferredClose.reject(new Error("close rejected"));
+          else deferredClose.resolve(Result.succeed(null));
+          await Promise.all([edit, successor]);
+        });
+        expect(commandOrder).toEqual(["finish older close", "open successor"]);
+        expect(openDialog).not.toHaveBeenCalled();
+        expect(useUiStore.getState()).toMatchObject({ browserArticleId: "article-b", contentMode: "browser" });
+      } finally {
+        deferredClose.resolve(Result.succeed(null));
+        closeBrowserWebviewMock.mockReset();
+        dismissWarnings.mockRestore();
+        dismissErrors.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("queues resize bounds while create is in flight and flushes only the latest bounds after create succeeds", async () => {
     const createDeferredResult = createDeferred<ReturnType<typeof Result.succeed<BrowserWebviewState>>>();

@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
+import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -30,9 +31,6 @@ export function useConfirmMarkAllRead() {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const askBeforeMarkAll = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "ask_before_mark_all"));
-  const browserUrl = useUiStore((s) => s.browserUrl);
-  const closeBrowser = useUiStore((s) => s.closeBrowser);
-  const setBrowserCloseInFlight = useUiStore((s) => s.setBrowserCloseInFlight);
   const owner = useUiStore((s) => s.selection);
   const showConfirm = useUiStore((s) => s.showConfirm);
 
@@ -63,20 +61,10 @@ export function useConfirmMarkAllRead() {
           },
         );
       };
-      if (!browserUrl) {
-        confirm();
-        return;
-      }
-      setBrowserCloseInFlight(true);
-      void closeBrowserWebviewBeforeReaderMode().finally(() => {
-        if (isCurrent()) {
-          closeBrowser();
-          confirm();
-        } else {
-          setBrowserCloseInFlight(false);
-        }
+      void openReaderDialog(confirm).catch((error: unknown) => {
+        logRuntimeDiagnostic("menu-action", "Could not open mark all read confirmation", error);
       });
     },
-    [owner, askBeforeMarkAll, browserUrl, closeBrowser, setBrowserCloseInFlight, showConfirm, t, tc],
+    [owner, askBeforeMarkAll, showConfirm, t, tc],
   );
 }
