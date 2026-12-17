@@ -73,7 +73,6 @@ fn delete_sets_feed_folder_id_to_null() {
     };
     repo.save(&folder).unwrap();
 
-    // Insert a feed referencing this folder
     db.writer()
         .execute(
             "INSERT INTO feeds (id, account_id, folder_id, title, url) VALUES ('f1', ?1, ?2, 'Feed', 'http://f.com')",
