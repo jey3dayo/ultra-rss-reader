@@ -1,19 +1,19 @@
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { ContextMenu } from "@/design-system/context-menu";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
 import { ArticleContextMenuView } from "./article-context-menu-view";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedEditDialog } from "./feed-edit-dialog";
-import { openFeedEditor } from "./open-feed-editor";
 
 type ArticleContextMenuProps = {
-  menuBoundary?: HTMLElement;
+  menuBoundaryRef?: RefObject<HTMLElement | null>;
   article: ArticleDto;
   sourceFeed?: FeedDto;
   children: ReactNode;
@@ -25,7 +25,7 @@ export function ArticleContextMenu({
   sourceFeed,
   children,
   triggerClassName,
-  menuBoundary,
+  menuBoundaryRef,
 }: ArticleContextMenuProps) {
   const { t } = useTranslation("reader");
   const contextMenuSource = useMemo(() => ({ article, sourceFeed }), [article, sourceFeed]);
@@ -55,7 +55,7 @@ export function ArticleContextMenu({
         {children}
       </ContextMenu.Trigger>
       <ArticleContextMenuView
-        menuBoundary={menuBoundary}
+        menuBoundaryRef={menuBoundaryRef}
         toggleReadLabel={targetArticle.is_read ? t("mark_as_unread") : t("mark_as_read")}
         toggleStarLabel={targetArticle.is_starred ? t("unstar") : t("star")}
         openInBrowserLabel={targetArticle.url ? t("open_article_in_browser") : undefined}
@@ -71,8 +71,10 @@ export function ArticleContextMenu({
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
         onEditSourceFeed={
           targetSourceFeed
-            ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit, () =>
-                openFeedEditor(() => setFeedEditTarget(targetSourceFeed)),
+            ? createMenuActionHandler(
+                CONTEXT_MENU_ACTION_IDS.articleSourceFeedEdit,
+                () => openReaderDialog(() => setFeedEditTarget(targetSourceFeed)),
+                { showToast },
               )
             : undefined
         }

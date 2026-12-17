@@ -10,6 +10,7 @@ import {
   setBrowserWebviewBounds,
 } from "@/api/tauri-commands";
 import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
+import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
 import { isMissingEmbeddedBrowserWebviewError } from "@/lib/browser/browser-webview-state";
 import { resolveBrowserWebviewBounds, shouldApplySyncedBrowserState } from "@/lib/browser/browser-webview-sync";
 import { isBrowserSurfaceAppError } from "@/lib/runtime/app-error";
@@ -187,9 +188,11 @@ export function useBrowserWebviewSync({
       const createRun = createLifecycle.start();
       const isCurrent = () => createRun.isLatest() && isActive();
       startedRequestRef.current = request.id;
-      const result = await createOrUpdateBrowserWebview(requestedUrl, bounds).catch(toBrowserWebviewOperationFailure);
+      const result = await enqueueBrowserWebviewOperation(() =>
+        isCurrent() ? createOrUpdateBrowserWebview(requestedUrl, bounds) : Promise.resolve(null),
+      ).catch(toBrowserWebviewOperationFailure);
       createRun.finish();
-      if (!isCurrent()) return;
+      if (!isCurrent() || result === null) return;
 
       if (isBrowserWebviewOperationFailure(result)) {
         pendingBoundsRef.current = null;

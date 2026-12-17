@@ -1,10 +1,11 @@
-import { type KeyboardEvent, type RefObject, useMemo, useState } from "react";
+import { type KeyboardEvent, type RefObject, useMemo, useRef } from "react";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { ArticleContextMenu } from "./article-context-menu";
 import type { ArticleGroupsViewGroup } from "./article-groups-view";
 import type { ArticleListEmptyStateVariant } from "./article-list-empty-state";
 import { ArticleListScreenView } from "./article-list-screen-view";
+import { ArticleMenuPositioner } from "./article-menu-positioner";
 import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
@@ -67,14 +68,14 @@ export function ArticleListBody({
   manageSelectedFeedLabel,
   onManageSelectedFeed,
 }: ArticleListBodyProps) {
-  const [menuBoundary, setMenuBoundary] = useState<HTMLDivElement | null>(null);
+  const menuBoundaryRef = useRef<HTMLDivElement | null>(null);
   const hasArticles = groups.some((group) => group.items.length > 0);
   const showBodyContextMenu = !isLoading && hasArticles && !markAllReadDisabled;
   const feedsById = useMemo(() => new Map(feeds?.map((feed) => [feed.id, feed])), [feeds]);
 
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger ref={setMenuBoundary} render={<div />} className="flex-1 overflow-hidden">
+      <ContextMenu.Trigger ref={menuBoundaryRef} render={<div />} className="flex-1 overflow-hidden">
         <ArticleListScreenView
           listAriaLabel={listAriaLabel}
           listRef={listRef}
@@ -99,7 +100,7 @@ export function ArticleListBody({
           onSelectArticle={onSelectArticle}
           renderRow={({ article, content }) => (
             <ArticleContextMenu
-              menuBoundary={menuBoundary ?? undefined}
+              menuBoundaryRef={menuBoundaryRef}
               article={article}
               sourceFeed={feedsById.get(article.feed_id)}
             >
@@ -110,10 +111,7 @@ export function ArticleListBody({
       </ContextMenu.Trigger>
       {showBodyContextMenu ? (
         <ContextMenu.Portal>
-          <ContextMenu.Positioner
-            collisionBoundary={menuBoundary ?? undefined}
-            className={contextMenuStyles.positioner}
-          >
+          <ArticleMenuPositioner boundaryRef={menuBoundaryRef}>
             <ContextMenu.Popup className={contextMenuStyles.articlePopup}>
               <ContextMenu.Item className={contextMenuStyles.item} onClick={onMarkAllRead}>
                 {markAllReadLabel}
@@ -131,7 +129,7 @@ export function ArticleListBody({
                 </>
               ) : null}
             </ContextMenu.Popup>
-          </ContextMenu.Positioner>
+          </ArticleMenuPositioner>
         </ContextMenu.Portal>
       ) : null}
     </ContextMenu.Root>

@@ -38,6 +38,7 @@ export {
   checkBrowserEmbedSupportArgs,
   cleanupFeedIntegrityOrphansArgs,
   clearArticleViewHistoryArgs,
+  closeBrowserWebviewArgs,
   cloudflareAccessUpdateSchema,
   commandArgsSchemas,
   copyToClipboardArgs,

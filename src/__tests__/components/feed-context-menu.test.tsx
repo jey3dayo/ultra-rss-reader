@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
@@ -30,6 +31,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite,
     onMarkSameSiteFeedsRead,
     onUnsubscribe,
+    onEditTags,
   }: {
     openSiteLabel: string;
     hasUnreadArticles: boolean;
@@ -38,6 +40,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite: () => void;
     onMarkSameSiteFeedsRead?: () => void;
     onUnsubscribe: () => void;
+    onEditTags?: () => void;
   }) => (
     <>
       <button type="button" data-has-unread-articles={String(hasUnreadArticles)} onClick={onOpenSite}>
@@ -51,6 +54,11 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
       <button type="button" onClick={onUnsubscribe}>
         Unsubscribe…
       </button>
+      {onEditTags && (
+        <button type="button" onClick={onEditTags}>
+          Edit tags
+        </button>
+      )}
     </>
   ),
 }));
@@ -191,7 +199,7 @@ describe("FeedContextMenuContent", () => {
     renderFeedMenu(sampleFeeds[0]);
 
     fireEvent.click(screen.getByRole("button", { name: "Unsubscribe…" }));
-    expect(unsubscribeDialogPropsRef.current?.open).toBe(true);
+    await waitFor(() => expect(unsubscribeDialogPropsRef.current?.open).toBe(true));
 
     await act(async () => {
       unsubscribeDialogPropsRef.current?.onConfirm();
@@ -204,6 +212,34 @@ describe("FeedContextMenuContent", () => {
     await act(async () => {
       resolveDelete();
     });
+  });
+
+  it.each(["Unsubscribe…", "Edit tags"])("waits for the preview to close before opening %s", async (label) => {
+    const close = createDeferred<null>();
+    const onEditTags = vi.fn();
+    setupTauriMocks((command) => (command === "close_browser_webview" ? close.promise : undefined));
+    useUiStore.getState().openBrowser("https://example.com/article");
+    render(
+      <FeedContextMenuContent
+        feed={sampleFeeds[0]}
+        allFeeds={sampleFeeds}
+        sameSiteFeedIndex={sameSiteFeedIndex}
+        onEditTags={onEditTags}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    await waitFor(() => expect(useUiStore.getState().browserCloseInFlight).toBe(true));
+    expect(onEditTags).not.toHaveBeenCalled();
+    expect(unsubscribeDialogPropsRef.current?.open).toBe(false);
+
+    await act(async () => close.resolve(null));
+    expect(useUiStore.getState().contentMode).not.toBe("browser");
+    if (label === "Edit tags") {
+      expect(onEditTags).toHaveBeenCalledOnce();
+    } else {
+      expect(unsubscribeDialogPropsRef.current?.open).toBe(true);
+    }
   });
 
   it("hides mark same-site feeds item when only one feed exists", () => {

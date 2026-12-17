@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
+import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "@/components/reader/context-menu-action-policy";
 import { useArticleListData } from "@/components/reader/hooks/article-list/use-article-list-data";
 import { useArticleListPresentation } from "@/components/reader/hooks/article-list/use-article-list-presentation";
 import { useArticleListRuntime } from "@/components/reader/hooks/article-list/use-article-list-runtime";
-import { openFeedEditor } from "@/components/reader/open-feed-editor";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
 import type { UseArticleListViewPropsResult } from "./article-list-controller.types";
 
@@ -12,6 +13,7 @@ export function useArticleListController(): UseArticleListViewPropsResult {
   const { t } = useTranslation("reader");
   const { t: tc } = useTranslation("common");
   const { t: ts } = useTranslation("sidebar");
+  const showToast = useUiStore((state) => state.showToast);
   const [feedEditState, setFeedEditState] = useState<{ feedSnapshot: FeedDto; open: boolean } | null>(null);
   const {
     selection,
@@ -86,9 +88,11 @@ export function useArticleListController(): UseArticleListViewPropsResult {
     source;
   const onManageSelectedFeed =
     selectedAccountId !== null && selectedFeed
-      ? () => {
-          void openFeedEditor(() => setFeedEditState({ feedSnapshot: selectedFeed, open: true }));
-        }
+      ? createMenuActionHandler(
+          CONTEXT_MENU_ACTION_IDS.articleListFeedEdit,
+          () => openReaderDialog(() => setFeedEditState({ feedSnapshot: selectedFeed, open: true })),
+          { showToast },
+        )
       : null;
 
   const viewProps = useArticleListPresentation({
