@@ -42,7 +42,6 @@ type IconToolbarToggleProps = IconToolbarActionProps & {
   pressed: boolean;
   onPressedChange: (nextPressed: boolean) => void;
   pressedTone?: IconToolbarPressedTone;
-  wideLabel?: string;
   focusTargetKey?: string;
 };
 
@@ -50,9 +49,6 @@ type IconToolbarMenuTriggerProps = IconToolbarControlBaseProps;
 
 const iconToolbarControlVariants = cva(iconToolbarButtonClassName, {
   variants: {
-    hasWideLabel: {
-      true: "@lg:min-w-max @lg:gap-1.5 @lg:px-2 @lg:text-xs @lg:font-medium",
-    },
     pressedTone: {
       none: "data-[pressed]:bg-transparent data-[pressed]:text-foreground-soft data-[pressed]:shadow-none data-[pressed]:focus-visible:bg-transparent",
       neutral:
@@ -188,7 +184,6 @@ export function IconToolbarToggle({
   disabled = false,
   className,
   pressedTone,
-  wideLabel,
   focusTargetKey,
   children,
 }: IconToolbarToggleProps) {
@@ -206,14 +201,9 @@ export function IconToolbarToggle({
         aria-label={label}
         aria-description={shortcutHint}
         data-browser-overlay-return-focus={focusTargetKey}
-        className={cn(iconToolbarControlVariants({ pressedTone, hasWideLabel: !!wideLabel }), className)}
+        className={cn(iconToolbarControlVariants({ pressedTone }), className)}
       >
         {children}
-        {wideLabel ? (
-          <span aria-hidden="true" className="hidden whitespace-nowrap @lg:inline">
-            {wideLabel}
-          </span>
-        ) : null}
       </Toggle>
     </AppTooltip>
   );

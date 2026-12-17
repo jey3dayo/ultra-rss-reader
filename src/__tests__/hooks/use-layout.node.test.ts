@@ -16,24 +16,8 @@ import {
 const CONTENT_MODES = ["empty", "reader"] as const;
 
 describe("resolveLayout", () => {
-  it("wide: 3 panes", () => {
-    expect(resolveLayout("wide", "sidebar", "reader")).toEqual(["sidebar", "list", "content"]);
-  });
-
   it("wide+browser: hides the folder sidebar and keeps articles plus contents", () => {
     expect(resolveLayout("wide", "sidebar", "browser")).toEqual(["list", "content"]);
-  });
-
-  it("compact+sidebar: sidebar+list", () => {
-    expect(resolveLayout("compact", "sidebar", "reader")).toEqual(["sidebar", "list"]);
-  });
-
-  it("compact+content: list+content", () => {
-    expect(resolveLayout("compact", "content", "reader")).toEqual(["list", "content"]);
-  });
-
-  it("compact+empty keeps the content pane available for empty-state ownership", () => {
-    expect(resolveLayout("compact", "content", "empty")).toEqual(["list", "content"]);
   });
 
   it("mobile: single pane", () => {

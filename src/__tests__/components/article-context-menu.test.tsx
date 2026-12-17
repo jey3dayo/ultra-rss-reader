@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { flushMicrotasksAndRealTimer } from "@tests/helpers/async-flush";
 import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { sampleArticles, sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
@@ -34,6 +35,68 @@ describe("ArticleContextMenu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Edit source feed…" }));
 
     expect(await screen.findByRole("heading", { name: "Edit feed" })).toBeInTheDocument();
+  });
+
+  async function startPreviewEdit() {
+    const close = createDeferred<null>();
+    const showToast = vi.fn();
+    const requestClose = vi.fn((_args: unknown) => close.promise);
+    setupTauriMocks((cmd, args) => (cmd === "close_browser_webview" ? requestClose(args) : undefined));
+    useUiStore.setState({ showToast });
+    useUiStore.getState().openBrowser("https://example.com/preview");
+    render(
+      <ArticleContextMenu article={sampleArticles[0]} sourceFeed={sampleFeeds[0]}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+    const edit = async () => {
+      fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+      await userEvent.setup().click(await screen.findByRole("menuitem", { name: "Edit source feed…" }));
+    };
+    await edit();
+    return { close, edit, requestClose, showToast };
+  }
+
+  it("keeps the preview and reports a failed close without opening the editor", async () => {
+    const { close, showToast } = await startPreviewEdit();
+    await act(async () => close.reject(new Error("close failed")));
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith({
+        message: i18n.t("reader:dialog_preview_close_failed"),
+        severity: "error",
+      }),
+    );
+    expect(useUiStore.getState().browserCloseInFlight).toBe(false);
+    expect(useUiStore.getState().contentMode).toBe("browser");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("coalesces repeated edits and cancels if selection changes during close", async () => {
+    const { close, edit, requestClose, showToast } = await startPreviewEdit();
+    await edit();
+    expect(requestClose).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      useUiStore.getState().selectArticle(sampleArticles[1].id);
+      close.resolve(null);
+    });
+    expect(useUiStore.getState()).toMatchObject({ browserCloseInFlight: false, contentMode: "reader" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(showToast).toHaveBeenCalledExactlyOnceWith({
+      message: i18n.t("reader:dialog_preview_close_in_progress"),
+      severity: "warning",
+    });
+  });
+
+  it("opens one focused editor after a close that does not publish a reader close event", async () => {
+    const { close, edit, requestClose } = await startPreviewEdit();
+    await edit();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(requestClose).toHaveBeenCalledExactlyOnceWith({ emitClosedEvent: false });
+    await act(async () => close.resolve(null));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
   it("does not offer source-feed editing when the article feed is no longer resolved", async () => {

@@ -57,6 +57,9 @@ export const createOrUpdateBrowserWebviewArgs = s.object({
   url: browserWebviewUrlSchema,
   bounds: browserWebviewBoundsArgs,
 });
+export const closeBrowserWebviewArgs = s.object({
+  emitClosedEvent: v.optional(v.boolean()),
+});
 export const setBrowserWebviewBoundsArgs = s.object({
   bounds: browserWebviewBoundsArgs,
 });

@@ -256,7 +256,7 @@ describe("useBrowserWebviewEvents", () => {
     window.removeEventListener(TAURI_EVENT_LISTENER_FAILURE_EVENT, onFailure);
   });
 
-  it("passes valid native payloads to the matching browser webview handlers", async () => {
+  it("only accepts a valid fallback for the currently requested browser URL", async () => {
     const browserState: BrowserWebviewState = {
       url: "https://example.com/article",
       can_go_back: true,
@@ -297,7 +297,14 @@ describe("useBrowserWebviewEvents", () => {
     });
 
     getListener(BROWSER_WINDOW_EVENTS.stateChanged)({ payload: browserState });
-    getListener(BROWSER_WINDOW_EVENTS.fallback)({ payload: fallbackPayload });
+    const onNativeFallback = getListener(BROWSER_WINDOW_EVENTS.fallback);
+    onNativeFallback({ payload: fallbackPayload });
+    useUiStore.getState().openBrowser(browserState.url);
+    onNativeFallback({ payload: fallbackPayload });
+    expect(onFallback).not.toHaveBeenCalled();
+
+    useUiStore.getState().openBrowser(fallbackPayload.url);
+    onNativeFallback({ payload: fallbackPayload });
     getListener(BROWSER_WINDOW_EVENTS.diagnostics)({
       payload: diagnosticsPayload,
     });

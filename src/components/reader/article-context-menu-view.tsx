@@ -1,8 +1,11 @@
+import type { RefObject } from "react";
 import { ContextMenu } from "@/design-system/context-menu";
+import { ArticleMenuPositioner } from "./article-menu-positioner";
 import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
 type ArticleContextMenuViewProps = {
+  menuBoundaryRef?: RefObject<HTMLElement | null>;
   toggleReadLabel: string;
   toggleStarLabel: string;
   openInBrowserLabel?: string;
@@ -16,6 +19,7 @@ type ArticleContextMenuViewProps = {
 };
 
 export function ArticleContextMenuView({
+  menuBoundaryRef,
   toggleReadLabel,
   toggleStarLabel,
   openInBrowserLabel,
@@ -31,8 +35,8 @@ export function ArticleContextMenuView({
 
   return (
     <ContextMenu.Portal>
-      <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-        <ContextMenu.Popup className={contextMenuStyles.popup}>
+      <ArticleMenuPositioner boundaryRef={menuBoundaryRef}>
+        <ContextMenu.Popup className={contextMenuStyles.articlePopup}>
           <ContextMenu.Item
             data-action-id={CONTEXT_MENU_ACTION_IDS.articleToggleRead}
             className={contextMenuStyles.item}
@@ -83,7 +87,7 @@ export function ArticleContextMenuView({
             </>
           )}
         </ContextMenu.Popup>
-      </ContextMenu.Positioner>
+      </ArticleMenuPositioner>
     </ContextMenu.Portal>
   );
 }

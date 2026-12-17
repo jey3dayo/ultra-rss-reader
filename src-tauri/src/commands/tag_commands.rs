@@ -195,7 +195,6 @@ fn rename_tag_impl(
     let db = lock_db(db)?;
     let repo = SqliteTagRepository::new(db.writer());
 
-    // Find current tag
     let tags = repo.find_all()?;
     let current = tags
         .iter()

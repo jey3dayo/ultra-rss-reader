@@ -73,16 +73,17 @@ function createPresentation(): BrowserViewSurfacePresentation {
 
 const retryableSurfaceIssue: BrowserSurfaceIssue = {
   kind: "failed",
-  title: "Web Preview could not load.",
-  description: "Try again or open this page externally.",
+  title: "Web Preview couldn't display this page.",
+  description: "Try again or open the original page in your browser.",
   detail: "Navigation timed out while creating the embedded browser surface.",
   canRetry: true,
 };
 
 const runtimeUnavailableSurfaceIssue: BrowserSurfaceIssue = {
-  kind: "unsupported",
-  title: "Embedded Web Preview is unavailable in this runtime.",
-  description: "Use the desktop app to inspect the embedded preview, or open the page externally.",
+  kind: "runtime_unavailable",
+  title: "Web Preview isn't available in this environment.",
+  description:
+    "The embedded preview requires the desktop app. You can still open the original page in your external browser.",
   detail: null,
   canRetry: false,
 };
@@ -116,7 +117,7 @@ function createStageController(overrides?: Partial<BrowserOverlayStageController
     activeSurfaceIssue: null,
     showDiagnostics: false,
     handleRetry: fn(),
-    handleOpenExternal: fn(async () => {}),
+    handleOpenOriginal: fn(async () => {}),
     ...overrides,
   };
 }

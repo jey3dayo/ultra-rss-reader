@@ -81,7 +81,7 @@ describe("useBrowserViewSurfaceState", () => {
     rerender({ isLoading: false });
 
     expect(result.current.activeSurfaceIssue).toEqual({
-      kind: "unsupported",
+      kind: "runtime_unavailable",
       title: labels.browserMode,
       description: labels.browserModeHint,
       detail: null,
@@ -430,13 +430,13 @@ describe("useBrowserViewSurfaceState", () => {
       { initialProps: { isLoading: false, runtimeUnavailable: true } },
     );
 
-    expect(result.current.activeSurfaceIssue?.kind).toBe("unsupported");
+    expect(result.current.activeSurfaceIssue?.kind).toBe("runtime_unavailable");
 
     rerender({ isLoading: true, runtimeUnavailable: true });
     expect(result.current.activeSurfaceIssue).toBeNull();
 
     rerender({ isLoading: false, runtimeUnavailable: true });
-    expect(result.current.activeSurfaceIssue?.kind).toBe("unsupported");
+    expect(result.current.activeSurfaceIssue?.kind).toBe("runtime_unavailable");
 
     rerender({ isLoading: false, runtimeUnavailable: false });
     expect(result.current.activeSurfaceIssue).toBeNull();

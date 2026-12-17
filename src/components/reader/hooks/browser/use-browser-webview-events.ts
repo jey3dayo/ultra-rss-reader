@@ -77,7 +77,7 @@ export function useBrowserWebviewEvents({
           }
           const fallbackPayload = Result.unwrap(result);
           const requestedUrl = useUiStore.getState().browserUrl;
-          if (requestedUrl && !isBrowserWebviewFallbackForRequestedUrl(fallbackPayload, requestedUrl)) {
+          if (!requestedUrl || !isBrowserWebviewFallbackForRequestedUrl(fallbackPayload, requestedUrl)) {
             return;
           }
           onFallback(fallbackPayload);
