@@ -588,21 +588,21 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
         let tx = db.writer().unchecked_transaction().unwrap();
         daily::change_folder(&tx, "a", "/different-fixture-folder").unwrap();
         tx.commit().unwrap();
-        let changed = scope(db.reader(), "a").unwrap().0;
+        let changed = daily::channel(db.reader(), "a").unwrap().unwrap();
         assert_eq!(changed.group, writer.scope.group);
-        assert_eq!(changed.receiver, writer.scope.receiver);
-        assert_ne!(changed.folder, writer.scope.folder);
+        assert_ne!(changed.folder.as_deref(), Some(writer.scope.folder.as_str()));
+        assert_eq!(inbox::receiver(db.reader(), "a").unwrap(), None);
     }
-    assert_eq!(
+    let read = || {
         writer.dispatch(
             Request {
                 client_id: client,
                 ..subscriptions(None, 50)
             },
-            Some(client)
-        ),
-        Err(Failure::AccessDenied)
-    );
+            Some(client),
+        )
+    };
+    assert_eq!(read(), Err(Failure::AccessDenied));
     let request = Uuid::new_v4();
     assert_eq!(
         writer.dispatch(
@@ -617,6 +617,16 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
         Err(Failure::AccessDenied)
     );
     assert_no_label_write(&writer, &preview, request, "Wrong folder");
+    {
+        let db = writer.db.lock().unwrap();
+        let tx = db.writer().unchecked_transaction().unwrap();
+        let channel = daily::channel(&tx, "a").unwrap().unwrap();
+        inbox::configure(&tx, &channel, true).unwrap();
+        tx.commit().unwrap();
+        let replacement = scope(db.reader(), "a").unwrap().0;
+        assert_ne!(replacement.receiver, writer.scope.receiver);
+    }
+    assert_eq!(read(), Err(Failure::AccessDenied));
 }
 
 #[test]
