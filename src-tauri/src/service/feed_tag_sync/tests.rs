@@ -464,7 +464,7 @@ fn rejected_history_is_not_overwritten_or_allowed_to_block_repair_and_new_edits(
 }
 
 #[test]
-fn changing_folders_skips_damaged_files_but_carries_known_and_unseen_deletions() {
+fn an_unreadable_shared_sequence_requires_repair_or_an_explicit_pause() {
     let old = tempfile::tempdir().unwrap();
     let new = tempfile::tempdir().unwrap();
     let a = member(&old.path().join("a.db"), old.path());
@@ -485,16 +485,35 @@ fn changing_folders_skips_damaged_files_but_carries_known_and_unseen_deletions()
     let history = scan(old.path(), &ch.group).unwrap().received;
     let damaged = operations(old.path(), &ch).join("00000002.json");
     std::fs::write(&damaged, "[").unwrap();
-    assert_eq!(scan(old.path(), &ch.group).unwrap().rejected, 1);
+    let destination = new.path().to_str().unwrap();
+    assert!(matches!(
+        configure(&a, "a", Setting::ChangeFolder, Some(destination.into())),
+        Err(AppError::UserVisibleWithKind {
+            kind: AppErrorKind::FeedTagSyncIncompleteHistory,
+            ..
+        })
+    ));
+    assert_eq!(channel(&a), ch);
+    assert!(std::fs::read_dir(new.path()).unwrap().next().is_none());
 
+    let outcome = run(&a).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert_eq!(outcome.rejected, 1);
+    assert!(outcome.changed);
+    configure(&a, "a", Setting::Pause, None).unwrap();
+    configure(&a, "a", Setting::ChangeFolder, Some(destination.into())).unwrap();
+    assert!(!status(&a, "a").unwrap().enabled);
     configure(
         &a,
         "a",
-        Setting::ChangeFolder,
-        Some(new.path().to_str().unwrap().into()),
+        Setting::Resume {
+            reviewed: vec![],
+            selected: vec![],
+        },
+        None,
     )
     .unwrap();
-    assert!(sync(&a));
+    sync(&a);
     let copied = scan(new.path(), &ch.group).unwrap();
     assert_eq!(copied.rejected, 0);
     assert_eq!(copied.received.len(), history.len());

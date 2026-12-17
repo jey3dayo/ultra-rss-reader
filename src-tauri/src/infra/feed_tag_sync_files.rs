@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -190,28 +189,6 @@ fn publish(dir: &Path, op: &Operation, mode: WriteMode) -> Result<(), FolderIssu
 pub(crate) struct Scan {
     pub received: Vec<Operation>,
     pub rejected: usize,
-    rejected_files: BTreeSet<(String, i64)>,
-}
-
-impl Scan {
-    fn reject_file(&mut self, device: &str, sequence: i64) {
-        self.rejected += 1;
-        self.rejected_files.insert((device.to_owned(), sequence));
-    }
-
-    pub(crate) fn has_unrecoverable_history(&self, missing: &[Operation]) -> bool {
-        if self.rejected == 0 {
-            return false;
-        }
-        let known = missing
-            .iter()
-            .filter(|op| {
-                self.rejected_files
-                    .contains(&(op.device.clone(), op.sequence))
-            })
-            .count();
-        known != self.rejected
-    }
 }
 
 pub(crate) fn publish_outbox(
@@ -255,10 +232,9 @@ fn write_operations(
     Ok(())
 }
 
-fn operation_sequence(name: &str) -> Option<i64> {
+fn operation_name(name: &str) -> bool {
     name.strip_suffix(".json")
-        .filter(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
-        .and_then(|stem| stem.parse().ok())
+        .is_some_and(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
 }
 
 pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
@@ -290,17 +266,16 @@ pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
             if name
                 .strip_prefix('.')
                 .and_then(|name| name.strip_suffix(".icloud"))
-                .and_then(operation_sequence)
-                .is_some()
+                .is_some_and(operation_name)
             {
                 return Err(FolderIssue::DownloadPending);
             }
-            let Some(sequence) = operation_sequence(name) else {
+            if !operation_name(name) {
                 continue;
-            };
+            }
             remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
             let Ok(bytes) = read(&path) else {
-                result.reject_file(source, sequence);
+                result.rejected += 1;
                 continue;
             };
             total += bytes.len() as u64;
@@ -308,15 +283,15 @@ pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
                 return Err(FolderIssue::Limit);
             }
             let Ok(op) = serde_json::from_slice::<Operation>(&bytes) else {
-                result.reject_file(source, sequence);
+                result.rejected += 1;
                 continue;
             };
             if op.device != source
                 || op.clock > i64::MAX / 2
-                || op.sequence != sequence
+                || dir.join(format!("{:08}.json", op.sequence)) != path
                 || op.validate(group).is_err()
             {
-                result.reject_file(source, sequence);
+                result.rejected += 1;
                 continue;
             }
             result.received.push(op);
