@@ -81,8 +81,6 @@ const MAX_ACCOUNTS_PER_SCHEDULER_TICK: usize = 1;
 static INVALID_NEXT_RETRY_CLEANUP_FAILURES: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static SCHEDULER_LIFECYCLE: OnceLock<Mutex<SchedulerLifecycle>> = OnceLock::new();
 
-const RETRY_AFTER_MESSAGE_PREFIX: &str = "Rate limit error: HTTP 429 ";
-
 /// Start a background task that periodically syncs accounts based on their
 /// individual `sync_interval_secs` settings.
 ///
