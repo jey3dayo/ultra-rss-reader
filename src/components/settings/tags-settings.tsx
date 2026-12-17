@@ -1,4 +1,4 @@
-import { useLayoutEffect, useReducer, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeTagColorForCommand, normalizeTagColorForView } from "@/api/schemas/commands";
 import type { TagDto } from "@/api/tauri-commands";
@@ -7,15 +7,18 @@ import { RenameTagDialogView } from "@/components/reader/rename-tag-dialog-view"
 import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import { TAG_COLOR_PRESETS } from "@/design-system";
-import { useDeleteTag, useRenameTag, useTags } from "@/hooks/use-tags";
+import { useCreateTag, useDeleteTag, useRenameTag, useTags } from "@/hooks/use-tags";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { useUiStore } from "@/stores/ui-store";
+import { TagNameCreateForm } from "./tag-name-create-form";
 
 const DEFAULT_TAG_EDIT_COLOR = TAG_COLOR_PRESETS[0] ?? null;
 
 function getEditableTagColor(color: string | null | undefined): string | null {
   return normalizeTagColorForView(color) ?? DEFAULT_TAG_EDIT_COLOR;
 }
+
+type ManagedTag = TagDto & { countLabel?: string };
 
 type TagsSettingsState = {
   editingTag: TagDto | null;
@@ -94,13 +97,52 @@ function tagsSettingsReducer(state: TagsSettingsState, action: TagsSettingsActio
   }
 }
 
-export function TagsSettings() {
+type NamedTagSettingsProps = {
+  kind: "label" | "tag";
+  tags: ManagedTag[];
+  writable: boolean;
+  loadFailureState?: string | null;
+  creating: boolean;
+  renaming: boolean;
+  deleting: boolean;
+  create: (name: string) => Promise<unknown>;
+  rename: (tagId: string, name: string, color: string | null) => Promise<unknown>;
+  remove: (tagId: string) => Promise<unknown>;
+  before?: (disabled: boolean) => ReactNode;
+  after?: ReactNode;
+};
+
+function normalizeName(name: string) {
+  return name.replace(/[A-Z]/g, (character) => character.toLowerCase());
+}
+
+function hasName(tags: readonly ManagedTag[], name: string, excludedId?: string) {
+  const normalized = normalizeName(name);
+  return tags.some((tag) => tag.id !== excludedId && normalizeName(tag.name) === normalized);
+}
+
+export function NamedTagSettings({
+  kind,
+  tags,
+  writable,
+  loadFailureState,
+  creating,
+  renaming,
+  deleting,
+  create,
+  rename,
+  remove,
+  before,
+  after,
+}: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tr } = useTranslation("reader");
-  const tagsQuery = useTags();
-  const tags = tagsQuery.data ?? [];
-  const renameTag = useRenameTag();
-  const deleteTag = useDeleteTag();
+  const { t: tc } = useTranslation("common");
+  const section = kind === "label" ? "labels" : "tags";
+  const article = kind === "tag";
+  const noun = tc(article ? "terms.tag" : "terms.label");
+  const nameRequired = t("tag_manage.name_required");
+  const duplicate = t("tag_manage.duplicate", { noun });
   const showToast = useUiStore((state) => state.showToast);
   const [state, dispatch] = useReducer(tagsSettingsReducer, initialTagsSettingsState);
   const nestedDialogPortalRef = useRef<HTMLDivElement>(null);
@@ -114,8 +156,8 @@ export function TagsSettings() {
   const { editingTag, editRevision, deletingTag, renameName, renameColor, renameError, deleteError } = state;
   const editDirty =
     editingTag !== null &&
-    (renameName.trim() !== editingTag.name || renameColor !== getEditableTagColor(editingTag.color));
-  const tagPending = renameTag.isPending || deleteTag.isPending;
+    (renameName.trim() !== editingTag.name || (article && renameColor !== getEditableTagColor(editingTag.color)));
+  const tagPending = creating || renaming || deleting;
   const deleteTargetKnown = deletingTag === null || tags.some((tag) => tag.id === deletingTag.id);
   useRegisterSettingsDirtyState({
     owner: "tag",
@@ -125,13 +167,16 @@ export function TagsSettings() {
   });
 
   const handleRename = async () => {
-    if (!editingTag) {
+    if (!editingTag || !writable) {
       return;
     }
 
     if (!tagsRef.current.some((tag) => tag.id === editingTag.id)) {
       dispatch({ type: "close-edit" });
-      showToast({ message: t("tags.rename_failed", { message: t("tags.deleted_resource_noop") }), severity: "error" });
+      showToast({
+        message: t(`${section}.rename_failed`, { message: t(`${section}.deleted_resource_noop`) }),
+        severity: "error",
+      });
       return;
     }
 
@@ -139,8 +184,12 @@ export function TagsSettings() {
     const nameChanged = trimmed !== editingTag.name;
     const nextColor = normalizeTagColorForCommand(renameColor);
     const currentColor = getEditableTagColor(editingTag.color);
-    const colorChanged = nextColor !== currentColor;
-    if (!trimmed || (!nameChanged && !colorChanged)) {
+    const colorChanged = article && nextColor !== currentColor;
+    if (!trimmed || hasName(tagsRef.current, trimmed, editingTag.id)) {
+      dispatch({ type: "set-rename-error", message: trimmed ? duplicate : nameRequired });
+      return;
+    }
+    if (!nameChanged && !colorChanged) {
       dispatch({ type: "close-edit" });
       return;
     }
@@ -149,44 +198,47 @@ export function TagsSettings() {
     const requestRevision = editRevision;
     dispatch({ type: "set-rename-error", message: null });
     try {
-      await renameTag.mutateAsync({
-        tagId: requestTagId,
-        name: trimmed,
-        color: nextColor,
-      });
+      await rename(requestTagId, trimmed, nextColor);
       if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
         return;
       }
       dispatch({ type: "close-edit" });
-      showToast(t("tags.rename_success"));
+      showToast(t(`${section}.rename_success`));
     } catch (error) {
       if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
         return;
       }
-      const message = t("tags.rename_failed", { message: getErrorMessage(error) });
+      const message = article
+        ? t("tags.rename_failed", { message: getErrorMessage(error) })
+        : t("labels.mutation_failed");
       dispatch({ type: "set-rename-error", message });
       showToast({ message, severity: "error" });
     }
   };
 
   const handleDelete = async () => {
-    if (!deletingTag) {
+    if (!deletingTag || !writable) {
       return;
     }
 
     if (!tagsRef.current.some((tag) => tag.id === deletingTag.id)) {
       dispatch({ type: "close-delete" });
-      showToast({ message: t("tags.delete_failed", { message: t("tags.deleted_resource_noop") }), severity: "error" });
+      showToast({
+        message: t(`${section}.delete_failed`, { message: t(`${section}.deleted_resource_noop`) }),
+        severity: "error",
+      });
       return;
     }
 
     dispatch({ type: "set-delete-error", message: null });
     try {
-      await deleteTag.mutateAsync({ tagId: deletingTag.id });
+      await remove(deletingTag.id);
       dispatch({ type: "close-delete" });
-      showToast(t("tags.delete_success"));
+      showToast(t(`${section}.delete_success`));
     } catch (error) {
-      const message = t("tags.delete_failed", { message: getErrorMessage(error) });
+      const message = article
+        ? t("tags.delete_failed", { message: getErrorMessage(error) })
+        : t("labels.mutation_failed");
       dispatch({ type: "set-delete-error", message });
       showToast({ message, severity: "error" });
     }
@@ -195,14 +247,26 @@ export function TagsSettings() {
   return (
     <div ref={nestedDialogPortalRef} className="contents">
       <TagsSettingsView
-        title={t("tags.heading")}
-        feedTagsHint={t("tags.feed_tags_hint")}
-        savedHeading={t("tags.saved")}
-        emptyState={t("tags.empty_state")}
-        loadFailureState={tagsQuery.isError ? t("tags.load_failed", { defaultValue: "Tags unavailable." }) : null}
+        title={t(`${section}.heading`)}
+        feedTagsHint={t(`${section}.feed_tags_hint`)}
+        savedHeading={t(`${section}.saved`)}
+        emptyState={t(`${section}.empty_state`)}
+        loadFailureState={loadFailureState}
+        before={before?.(tagPending || editingTag !== null || deletingTag !== null)}
+        after={after}
+        actionsDisabled={!writable || tagPending}
+        createForm={
+          <TagNameCreateForm
+            label={t(`${section}.new_name`)}
+            pending={creating}
+            disabled={!writable || renaming || deleting}
+            validate={(name) => (!name ? nameRequired : hasName(tagsRef.current, name) ? duplicate : null)}
+            onCreate={create}
+          />
+        }
         tags={tags}
-        editAriaLabel={(tagName) => t("tags.edit_aria_label", { name: tagName })}
-        deleteAriaLabel={(tagName) => t("tags.delete_aria_label", { name: tagName })}
+        editAriaLabel={(tagName) => t(`${section}.edit_aria_label`, { name: tagName })}
+        deleteAriaLabel={(tagName) => t(`${section}.delete_aria_label`, { name: tagName })}
         onEdit={(tagId) =>
           dispatch({
             type: "start-edit",
@@ -222,11 +286,13 @@ export function TagsSettings() {
         portalContainer={nestedDialogPortalRef}
         name={renameName}
         color={renameColor}
-        loading={renameTag.isPending}
+        loading={renaming}
+        title={article ? undefined : t("labels.rename_title")}
+        allowEmptySubmit
         onOpenChange={(open) => !open && dispatch({ type: "close-edit" })}
         onNameChange={(value) => dispatch({ type: "set-rename-name", value })}
         onColorChange={(value) => dispatch({ type: "set-rename-color", value })}
-        colorOptions={[...TAG_COLOR_PRESETS]}
+        colorOptions={article ? [...TAG_COLOR_PRESETS] : undefined}
         noColorLabel={tr("no_color")}
         errorMessage={renameError}
         onSubmit={() => void handleRename()}
@@ -236,13 +302,38 @@ export function TagsSettings() {
         modal={false}
         portalContainer={nestedDialogPortalRef}
         tagName={deletingTag?.name ?? ""}
-        loading={deleteTag.isPending}
-        confirmDisabled={!deleteTargetKnown}
-        confirmDisabledReason={t("tags.delete_target_unavailable")}
+        loading={deleting}
+        title={article ? undefined : t("labels.delete_title")}
+        description={article ? undefined : t("labels.confirm_delete", { name: deletingTag?.name ?? "" })}
+        confirmAccessibleLabel={article ? undefined : t("labels.delete_aria_label", { name: deletingTag?.name ?? "" })}
+        confirmDisabled={!writable || !deleteTargetKnown}
+        confirmDisabledReason={t(`${section}.delete_target_unavailable`)}
         errorMessage={deleteError}
         onOpenChange={(open) => !open && dispatch({ type: "close-delete" })}
         onConfirm={() => void handleDelete()}
       />
     </div>
+  );
+}
+
+export function TagsSettings() {
+  const { t } = useTranslation("settings");
+  const tags = useTags();
+  const create = useCreateTag();
+  const rename = useRenameTag();
+  const remove = useDeleteTag();
+  return (
+    <NamedTagSettings
+      kind="tag"
+      tags={tags.data ?? []}
+      writable={tags.data !== undefined && !tags.isError}
+      loadFailureState={tags.isError ? t("tags.load_failed") : null}
+      creating={create.isPending}
+      renaming={rename.isPending}
+      deleting={remove.isPending}
+      create={(name) => create.mutateAsync({ name })}
+      rename={(tagId, name, color) => rename.mutateAsync({ tagId, name, color })}
+      remove={(tagId) => remove.mutateAsync({ tagId })}
+    />
   );
 }

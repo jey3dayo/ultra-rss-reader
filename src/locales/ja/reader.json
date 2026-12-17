@@ -14,12 +14,14 @@
     "unassigned": "未設定",
     "unread": "未読 {{total, count}} 件",
     "missing": "選択した$t(common:terms.labels)が見つかりません。絞り込みを解除してください。",
+    "not_found": "$t(common:terms.labels)が見つかりません。",
     "retry": "$t(common:terms.labels)を再読み込み",
     "bulk_disabled": "$t(common:terms.labels)で絞り込み中は一括で既読にできません。",
     "desktop_only": "$t(common:terms.labels)ファイルの操作にはデスクトップアプリが必要です。",
     "duplicate": "同じ名前の$t(common:terms.labels)がすでにあります。",
     "empty": "$t(common:terms.labels)はまだありません",
-    "manage": "購読一覧を開く"
+    "manage": "購読一覧を開く",
+    "manage_settings": "設定で$t(common:terms.labels)を管理"
   },
   "articles": "記事",
   "feeds": "フィード",

@@ -158,6 +158,9 @@ export function useFeedTagSync(accountId: string) {
       );
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
+      if (setting.action === "enable_inbox" || setting.action === "disable_inbox") {
+        client.setQueryData(inboxNoticeKey(accountId), false);
+      }
       await client.invalidateQueries({ queryKey: statusKey(accountId) });
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);

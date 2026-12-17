@@ -3,6 +3,7 @@ import { Result } from "@praha/byethrow";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, expect, it, vi } from "vitest";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
@@ -226,6 +227,47 @@ it("clears a failed folder configuration after a successful automatic exchange",
     await syncFeedTags(client);
   });
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+});
+
+it("clears the old inbox failure when intake is disabled and enabled again, before the next sync finishes", async () => {
+  vi.resetAllMocks();
+  const { client, view } = renderSettings(true);
+  let inboxFolder: string | undefined = "fixture/inbox";
+  const synced = createDeferred<void>();
+  const status = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  vi.mocked(getFeedTagSync).mockImplementation(async () => Result.succeed({ ...status, inbox_folder: inboxFolder }));
+  vi.mocked(runFeedTagSync)
+    .mockResolvedValueOnce(
+      Result.succeed([{ account_id: "a", failed: false, changed: false, rejected: 0, inbox_failed: true }]),
+    )
+    .mockResolvedValueOnce(Result.succeed([]))
+    .mockImplementationOnce(async () => {
+      await synced.promise;
+      return Result.succeed([]);
+    });
+  vi.mocked(configureFeedTagSync).mockImplementation(async (_, setting) => {
+    inboxFolder = setting.action === "enable_inbox" ? "fixture/new-inbox" : undefined;
+    return Result.succeed(true);
+  });
+
+  try {
+    await view.findByRole("switch");
+    await act(async () => syncFeedTags(client));
+    await view.findByRole("alert");
+    fireEvent.click(view.getByRole("switch"));
+    await waitFor(() => expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
+    await waitFor(() => expect(view.getByRole("switch").hasAttribute("disabled")).toBe(false));
+    fireEvent.click(view.getByRole("switch"));
+    expect(await view.findByText("fixture/new-inbox")).toBeDefined();
+    expect(view.queryByRole("alert")).toBeNull();
+  } finally {
+    await act(async () => synced.resolve());
+  }
 });
 
 it("still exchanges files when the current settings survived a failed background refresh", async () => {

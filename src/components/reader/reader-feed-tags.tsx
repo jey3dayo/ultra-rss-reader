@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, Check } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Settings2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button, ControlChipButton } from "@/design-system";
@@ -12,6 +12,7 @@ import { SidebarNavButton } from "./sidebar-nav-button";
 export function SidebarFeedTags({ accountId, density }: { accountId: string; density: SidebarDensity }) {
   const { t } = useTranslation("reader");
   const { data: tags, isError } = useFeedTags(accountId);
+  const openSettings = useUiStore((s) => s.openSettings);
   const openSubscriptions = useUiStore((s) => s.openSubscriptionsIndex);
   const selection = useUiStore((s) => s.selection);
   const selectFeedTag = useUiStore((s) => s.selectFeedTag);
@@ -19,7 +20,20 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
 
   return (
     <section aria-label={t("feed_tags.title")} className="mb-1 border-b border-border/50 pb-1 pl-3">
-      <h3 className="px-1.5 py-1 text-xs font-medium text-foreground-soft">{t("feed_tags.title")}</h3>
+      <div className="flex items-center justify-between px-1.5">
+        <h3 className="py-1 text-xs font-medium text-foreground-soft">{t("feed_tags.title")}</h3>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-6 shrink-0"
+          aria-label={t("feed_tags.manage_settings")}
+          title={t("feed_tags.manage_settings")}
+          onClick={() => openSettings("labels")}
+        >
+          <Settings2 aria-hidden="true" className="size-3.5" />
+        </Button>
+      </div>
       {!tags?.length && (
         <>
           <p className="px-1.5 text-xs text-foreground-soft">

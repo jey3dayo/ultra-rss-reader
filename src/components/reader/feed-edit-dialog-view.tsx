@@ -1,4 +1,3 @@
-import { Bookmark } from "lucide-react";
 import { type ReactNode, type RefCallback, type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
@@ -111,23 +110,29 @@ function FeedEditTagRow({ accountId, feedId, disabled, buttonRef, edit }: FeedEd
   const query = useFeedTags(accountId);
   const ready = useI18nResourceNamespace("subscriptions");
   const assigned = query.data?.filter((tag) => tag.feed_ids.includes(feedId));
+  const status = t(query.isError ? "feed_tags.unavailable" : assigned ? "feed_tags.unassigned" : "feed_tags.loading");
   return (
-    <LabeledControlRow
-      label={t("feed_tags.title")}
-      leading={<Bookmark aria-hidden="true" className="size-4" />}
-      className={FEED_EDIT_ROW_CLASS_NAME}
-    >
+    <LabeledControlRow label={t("feed_tags.title")} className={FEED_EDIT_ROW_CLASS_NAME}>
       <div className="flex min-w-0 items-center gap-2 sm:justify-end">
-        <div id={summaryId} className="flex min-w-0 flex-wrap gap-1 text-xs text-foreground-soft sm:justify-end">
-          {assigned?.length
-            ? assigned.map((tag) => <TagChip key={tag.id} label={tag.name} className="max-w-full pr-2.5" />)
-            : t(query.isError ? "feed_tags.unavailable" : assigned ? "feed_tags.unassigned" : "feed_tags.loading")}
-        </div>
+        {assigned?.length ? (
+          <ul id={summaryId} className="flex min-w-0 flex-wrap gap-1 sm:justify-end">
+            {assigned.map((tag) => (
+              <li key={tag.id} className="min-w-0 max-w-full">
+                <TagChip label={tag.name} className="max-w-full pr-2.5" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span id={summaryId} className="text-xs text-foreground-soft">
+            {status}
+          </span>
+        )}
         <Button
           ref={buttonRef}
           type="button"
           variant="outline"
           size="sm"
+          className="shrink-0"
           aria-label={t("feed_tags.edit")}
           aria-describedby={summaryId}
           disabled={disabled || !ready}

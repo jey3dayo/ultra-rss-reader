@@ -10,7 +10,7 @@ function normalized(name: string) {
 
 function requireTag(accountId: string, tagId: string) {
   const tag = mockFeedTags.find((item) => item.account_id === accountId && item.id === tagId);
-  if (!tag) throw { type: "UserVisible", message: i18n.t("reader:feed_tags.missing") };
+  if (!tag) throw { type: "UserVisible", message: i18n.t("reader:feed_tags.not_found") };
   return tag;
 }
 

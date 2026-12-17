@@ -101,6 +101,28 @@ it("keeps a confirmed empty subscription tag summary visible while refreshing in
   }
 });
 
+it("lists all assigned labels while keeping the Edit labels button available", async () => {
+  const feed = sampleFeeds[0];
+  const { wrapper } = createQueryWrapper();
+  const names = Array.from({ length: 8 }, (_, i) => `Long assigned label ${i + 1}`);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  setupTauriMocks((cmd) => {
+    if (cmd !== "list_feed_tags") return undefined;
+    return [
+      ...names.map((name) => ({ account_id: feed.account_id, id: name, name, feed_ids: [feed.id] })),
+      { account_id: feed.account_id, id: "not-assigned", name: "Not assigned", feed_ids: [] },
+    ];
+  });
+  render(<FeedEditDialog feed={feed} open onOpenChange={vi.fn()} />, { wrapper });
+
+  const button = await screen.findByRole("button", { name: "Edit labels" });
+  for (const name of names) expect(await screen.findByText(name, { exact: true })).toBeVisible();
+  expect(screen.getByText("Labels")).toBeVisible();
+  expect(screen.queryByText("Not assigned")).not.toBeInTheDocument();
+  expect(button).toHaveAccessibleDescription(names.join(" "));
+  expect(button).toBeEnabled();
+});
+
 it("reopens Feed Edit without the previous tag pane while its write settles", async () => {
   const feed = sampleFeeds[0];
   const user = userEvent.setup();

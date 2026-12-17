@@ -1033,9 +1033,12 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByText("No tags.")).toBeInTheDocument();
     expect(
-      screen.getByText("Tags apply to articles. Use labels in Subscriptions to organize feeds."),
+      screen.getByText("Tags apply to articles. Manage subscription labels in Settings → Labels."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "New tag" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Labels" }));
+    expect(await screen.findByRole("heading", { name: "Labels" })).toBeVisible();
   });
 
   it("renames and deletes saved tags while preserving color state", async () => {

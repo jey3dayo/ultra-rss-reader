@@ -14,12 +14,14 @@
     "unassigned": "No $t(common:terms.label_plural) assigned",
     "unread": "{{total, count}} unread",
     "missing": "A selected $t(common:terms.label) is unavailable. Clear the filter to continue.",
+    "not_found": "This $t(common:terms.label) could not be found.",
     "retry": "Reload $t(common:terms.label_plural)",
     "bulk_disabled": "Clear the $t(common:terms.label) filter before marking articles read in bulk.",
     "desktop_only": "$t(common:terms.label_title) files require the desktop app.",
     "duplicate": "A $t(common:terms.label) with this name already exists.",
     "empty": "No $t(common:terms.label_plural) yet",
-    "manage": "Open subscriptions"
+    "manage": "Open subscriptions",
+    "manage_settings": "Manage $t(common:terms.label_plural) in Settings"
   },
   "articles": "Articles",
   "feeds": "Feeds",

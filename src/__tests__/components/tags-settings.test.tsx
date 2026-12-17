@@ -8,6 +8,7 @@ import { useUiStore } from "@/stores/ui-store";
 const tagHooks = vi.hoisted(() => ({
   tagsData: [] as Array<{ id: string; name: string; color: string | null }>,
   tagsIsError: false,
+  createTagMutateAsync: vi.fn<(input: { name: string; color?: string | null }) => Promise<unknown>>(),
   renameTagMutateAsync: vi.fn<(input: { tagId: string; name: string; color?: string | null }) => Promise<unknown>>(),
   deleteTagMutateAsync: vi.fn<(input: { tagId: string }) => Promise<unknown>>(),
   useRegisterSettingsDirtyState: vi.fn(),
@@ -15,6 +16,7 @@ const tagHooks = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-tags", () => ({
   useTags: () => ({ data: tagHooks.tagsData, isError: tagHooks.tagsIsError }),
+  useCreateTag: () => ({ isPending: false, mutateAsync: tagHooks.createTagMutateAsync }),
   useRenameTag: () => ({
     isPending: false,
     mutateAsync: tagHooks.renameTagMutateAsync,
@@ -33,10 +35,32 @@ describe("TagsSettings", () => {
   beforeEach(() => {
     tagHooks.tagsData = [];
     tagHooks.tagsIsError = false;
+    tagHooks.createTagMutateAsync.mockReset();
     tagHooks.renameTagMutateAsync.mockReset();
     tagHooks.deleteTagMutateAsync.mockReset();
     tagHooks.useRegisterSettingsDirtyState.mockReset();
     useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  it("creates new article tags and rejects blank or duplicate names", async () => {
+    const user = userEvent.setup();
+    tagHooks.tagsData = [{ id: "tag-1", name: "Review", color: null }];
+    tagHooks.createTagMutateAsync.mockResolvedValueOnce(undefined);
+    render(<TagsSettings />);
+
+    const input = screen.getByRole("textbox", { name: "New tag" });
+    const add = screen.getByRole("button", { name: "Add" });
+    await user.click(add);
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
+    await user.type(input, " review ");
+    await user.click(add);
+    expect(screen.getByRole("alert")).toHaveTextContent("A tag with this name already exists.");
+    expect(tagHooks.createTagMutateAsync).not.toHaveBeenCalled();
+    await user.clear(input);
+    await user.type(input, " Reading ");
+    await user.click(add);
+    expect(tagHooks.createTagMutateAsync).toHaveBeenCalledWith({ name: "Reading" });
+    expect(input).toHaveValue("");
   });
 
   it("does not mark settings dirty when the legacy tag page opens", () => {

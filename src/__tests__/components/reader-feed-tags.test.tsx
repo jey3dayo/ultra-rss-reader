@@ -246,6 +246,8 @@ describe("reader labels", () => {
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
     const labels = within(await screen.findByRole("region", { name: "Labels" }));
     expect(labels.getByText("No labels yet")).toBeVisible();
+    fireEvent.click(labels.getByRole("button", { name: "Manage labels in Settings" }));
+    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
     fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
     expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
   });

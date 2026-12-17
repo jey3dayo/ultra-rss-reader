@@ -107,6 +107,34 @@ describe("Labels", () => {
     });
   });
 
+  it.each([
+    ["local", false],
+    ["FreshRss", true],
+  ])("only suggests sync in both label editors for FreshRSS (%s)", async (kind, sync) => {
+    const user = userEvent.setup();
+    setup(kind);
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
+    const single = await screen.findByRole("dialog", { name: "「Alpha」のラベル" });
+    const description = sync ? /設定でラベルの同期を有効/ : "このアカウントの購読に付けるラベルです。";
+    expect(single).toHaveAccessibleDescription(description);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(single).not.toBeInTheDocument());
+    await user.click(await screen.findByRole("button", { name: "ラベルをまとめて編集" }));
+    expect(await screen.findByRole("dialog", { name: "ラベルをまとめて編集" })).toHaveAccessibleDescription(
+      description,
+    );
+  });
+
+  it("opens label settings from a feed’s label editor", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole("button", { name: "ラベルを編集", description: /Alpha/ }));
+    const editor = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
+    await user.click(editor.getByRole("button", { name: "設定でラベルを管理" }));
+    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("opens the single-feed editor by keyboard and restores focus without changing workspace", async () => {
     const user = userEvent.setup();
     const { calls } = setup();

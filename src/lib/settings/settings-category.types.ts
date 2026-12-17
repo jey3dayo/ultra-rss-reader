@@ -9,4 +9,5 @@ export type SettingsCategory =
   | "debug"
   | "info"
   | "tags"
+  | "labels"
   | "accounts";
