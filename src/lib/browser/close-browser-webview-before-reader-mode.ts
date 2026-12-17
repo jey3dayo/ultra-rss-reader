@@ -1,11 +1,37 @@
 import { Result } from "@praha/byethrow";
 import { closeBrowserWebview } from "@/api/tauri-commands";
+import { enqueueBrowserWebviewOperation } from "@/lib/browser/browser-webview-operation-queue";
+import { useUiStore } from "@/stores/ui-store";
 
 const BROWSER_WEBVIEW_CLOSE_TIMEOUT_MS = 2_000;
 
-export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
+type BrowserWebviewCloseResult = "closed" | "failed" | "timeout";
+
+let pendingNativeCloses = 0;
+
+export function hasPendingBrowserWebviewClose(): boolean {
+  return pendingNativeCloses > 0;
+}
+
+export function closeBrowserWebviewForReaderRequest(requestId: number) {
+  pendingNativeCloses += 1;
+  const result = enqueueBrowserWebviewOperation(() =>
+    useUiStore.getState().browserRequestId === requestId
+      ? closeBrowserWebview(false)
+      : Promise.resolve(Result.succeed(null)),
+  );
+  const release = () => {
+    pendingNativeCloses -= 1;
+  };
+  void result.then(release, release);
+  return result;
+}
+
+export async function closeBrowserWebviewBeforeReaderMode(
+  requestId = useUiStore.getState().browserRequestId,
+): Promise<BrowserWebviewCloseResult> {
   let timeoutId: number | null = null;
-  const closeCommand = closeBrowserWebview()
+  const closeCommand = closeBrowserWebviewForReaderRequest(requestId)
     .then((result) => {
       Result.pipe(
         result,
@@ -13,11 +39,11 @@ export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
           console.error("Failed to close embedded browser webview before returning to reader mode:", error);
         }),
       );
-      return "closed" as const;
+      return Result.isSuccess(result) ? ("closed" as const) : ("failed" as const);
     })
     .catch((error: unknown) => {
       console.error("Embedded browser webview close command rejected before returning to reader mode:", error);
-      return "closed" as const;
+      return "failed" as const;
     });
 
   const timeout = new Promise<"timeout">((resolve) => {
@@ -40,4 +66,5 @@ export async function closeBrowserWebviewBeforeReaderMode(): Promise<void> {
   if (result === "timeout") {
     console.warn("Timed out closing embedded browser webview before returning to reader mode.");
   }
+  return result;
 }

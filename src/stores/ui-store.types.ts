@@ -20,6 +20,7 @@ import type { SettingsControlFocusRequest, SettingsSearchTarget } from "@/lib/se
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
 import type { ShowToastOptions, ToastData } from "@/lib/ui/toast.types";
+import type { ReadingPosition } from "@/schemas/reading-position";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 
 export type UiStoreReaderSelection = ReaderQuerySelection;
@@ -82,6 +83,7 @@ export type UiState = {
   articleEngagement: ArticleEngagement;
   viewMode: ViewMode;
   browserUrl: string | null;
+  browserRequestId: number;
   browserArticleId: string | null;
   webPreviewSessionMode: WebPreviewSessionMode;
   browserNavigationState: BrowserNavigationState | null;
@@ -116,6 +118,7 @@ export type UiState = {
   toastAnnouncements: ToastAnnouncement[];
   recentlyReadIds: Set<string>;
   retainedArticleIds: Set<string>;
+  readingResume: ReadingPosition | null;
   articleReaderScrollPositions: Map<string, number>;
   confirmDialog: {
     open: boolean;
@@ -154,6 +157,7 @@ export type UiActions = {
   handleTagDeleted: (deletedTagId: string) => void;
   selectAll: () => void;
   restoreSelectionFromHistory: (index: number, options?: { expandFolderId?: string | null }) => void;
+  resumeReading: (position: ReadingPosition, folderId: string | null) => void;
   selectArticle: (
     id: string,
     options?: {
@@ -273,6 +277,7 @@ export type UiStoreReaderState = Pick<
   | "isTagsSectionOpen"
   | "recentlyReadIds"
   | "retainedArticleIds"
+  | "readingResume"
   | "articleReaderScrollPositions"
 >;
 
@@ -340,6 +345,7 @@ export type UiStoreReaderActions = Pick<
   | "handleTagDeleted"
   | "selectAll"
   | "restoreSelectionFromHistory"
+  | "resumeReading"
   | "selectArticle"
   | "clearArticle"
   | "openBrowser"
@@ -385,6 +391,7 @@ export type UiStoreReaderSelectionActions = Pick<
   | "handleTagDeleted"
   | "selectAll"
   | "restoreSelectionFromHistory"
+  | "resumeReading"
   | "selectArticle"
   | "clearArticle"
   | "openBrowser"

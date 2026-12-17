@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Tags } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
@@ -289,7 +289,7 @@ export function SubscriptionTagControls({ disabled }: { disabled: boolean }) {
         onClick={() => controls.edit()}
         disabled={disabled || controls.loading || controls.unavailable}
       >
-        <Tags aria-hidden="true" />
+        <Bookmark aria-hidden="true" />
         {t("feed_tags.bulk")}
       </Button>
       {controls.label ? (
@@ -331,7 +331,7 @@ export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
       title={names ? [label, names].join(": ") : label}
       onClick={(event) => controls.edit(row, event.currentTarget)}
     >
-      <Tags aria-hidden="true" />
+      <Bookmark aria-hidden="true" />
       {names ? <span className="truncate">{names}</span> : null}
     </Button>
   );

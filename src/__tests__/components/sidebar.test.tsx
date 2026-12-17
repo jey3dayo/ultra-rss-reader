@@ -15,10 +15,11 @@ import { AccountPane } from "@/components/reader/account-pane";
 import { ArticleList } from "@/components/reader/article-list";
 import { Sidebar } from "@/components/reader/sidebar";
 import { APP_EVENTS } from "@/constants/events";
-import { STORAGE_KEYS } from "@/constants/storage";
+import { READING_POSITION_VERSION, STORAGE_KEYS } from "@/constants/storage";
 import { useKeyboard } from "@/hooks/use-keyboard";
 import { formatAccountSyncRetryDateTime } from "@/lib/account/account-sync-status-format";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { saveReadingPosition } from "@/lib/reader/reading-position-storage";
 import { ACCOUNT_PANE_NAVIGATION_TARGET_ATTRIBUTE, ACCOUNT_PANE_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { resetManualSyncCooldownForTests } from "@/lib/sync/manual-sync";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -1553,6 +1554,37 @@ describe("Sidebar", () => {
     });
   });
 
+  it("focuses Resume reading with arrows without activating it until Enter or Space", async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({ selectedAccountId: "acc-1", selection: { type: "all" }, viewMode: "all" });
+    saveReadingPosition({
+      version: READING_POSITION_VERSION,
+      accountId: "acc-1",
+      articleId: "saved",
+      selection: { type: "all" },
+      viewMode: "all",
+      retained: false,
+      anchor: { block: 0, fingerprint: 1, fraction: 0, gap: 0 },
+    });
+    const { unmount } = render(<Sidebar />, { wrapper: createWrapper() });
+    try {
+      const resume = await screen.findByRole("button", { name: "Resume reading" });
+      const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-sidebar-navigation-target="true"]'));
+      const previous = targets[targets.indexOf(resume) - 1];
+      const activate = vi.fn((event: MouseEvent) => event.stopPropagation());
+      resume.addEventListener("click", activate);
+      previous.focus();
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(resume).toHaveFocus());
+      expect(activate).not.toHaveBeenCalled();
+      await user.keyboard("{Enter} ");
+      expect(activate).toHaveBeenCalledTimes(2);
+    } finally {
+      unmount();
+      window.localStorage.removeItem(STORAGE_KEYS.readingPosition);
+    }
+  });
+
   it("moves focus through all sidebar navigation rows with arrow keys", async () => {
     setupTauriMocks((cmd, args) => {
       switch (cmd) {
@@ -2890,7 +2922,7 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Subscriptions" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Unread/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Starred/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Legacy article tags" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tags" })).not.toBeInTheDocument();
   });
 
   it("keeps the feeds and tags section controls alongside the feed scroll area", async () => {
@@ -2915,7 +2947,7 @@ describe("Sidebar", () => {
 
     const [feedsButton, tagsButton] = await Promise.all([
       screen.findByRole("button", { name: "Subscriptions" }),
-      screen.findByRole("button", { name: "Legacy article tags" }),
+      screen.findByRole("button", { name: "Tags" }),
     ]);
     const scrollArea = screen.getByTestId("sidebar-feed-scroll-area");
 
@@ -3085,8 +3117,8 @@ describe("Sidebar", () => {
 
     render(<Sidebar />, { wrapper: createWrapper() });
 
-    fireEvent.contextMenu(await screen.findByRole("button", { name: "Legacy article tags" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Manage legacy article tags" }));
+    fireEvent.contextMenu(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Manage tags" }));
 
     expect(useUiStore.getState().settingsOpen).toBe(true);
     expect(useUiStore.getState().settingsCategory).toBe("tags");

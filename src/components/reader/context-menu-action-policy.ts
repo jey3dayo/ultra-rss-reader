@@ -29,6 +29,8 @@ export const CONTEXT_MENU_ACTION_IDS = {
   folderMarkOldUnreadReadDays: "folder-mark-old-unread-read-days",
   folderRename: "folder-rename",
   folderResetOrder: "folder-reset-order",
+  folderMoveUp: "folder-move-up",
+  folderMoveDown: "folder-move-down",
   folderSetDisplayPreset: "folder-set-display-preset",
   smartRecentClearHistory: "smart-recent-clear-history",
   smartStarredMarkAllRead: "smart-starred-mark-all-read",

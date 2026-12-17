@@ -128,14 +128,14 @@ describe("browse scope in the article list header", () => {
     expect(screen.queryByTestId("reader-browse-scope")).not.toBeInTheDocument();
     expect(useUiStore.getState().selection).toMatchObject({ type: "folder", feedTagIds: ["pick"] });
     await act(async () => lookup.resolve([primaryFeedTag]));
-    const label = `${primaryAccountName} › Tech › 購読タグ: 推し ｜ スター`;
+    const label = `${primaryAccountName} › Tech › ラベル: 推し ｜ スター`;
     expect(await screen.findByText(label)).toBeInTheDocument();
 
     failed = true;
     await act(async () => queryClient.invalidateQueries({ queryKey: queryKeys.feedTags.byAccount("acc-1") }));
     const scope = screen.getByTestId("reader-browse-scope");
     expect(
-      await within(scope).findByText(`${primaryAccountName} › Tech › 購読タグ: 確認できません ｜ スター`),
+      await within(scope).findByText(`${primaryAccountName} › Tech › ラベル: 確認できません ｜ スター`),
     ).toBeInTheDocument();
     expect(within(scope).queryByText(label)).not.toBeInTheDocument();
   });

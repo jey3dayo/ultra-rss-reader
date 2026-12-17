@@ -1,3 +1,4 @@
+export const READER_SCROLL_INTENT = "urr:reader-keyboard-scroll";
 const ARTICLE_CONTENT_SCROLL_ANCHOR_SELECTOR = '[data-reader-scroll-anchor="article-content"]';
 const ARTICLE_SCROLL_VIEWPORT_SELECTOR = '[data-slot="scroll-area-viewport"]';
 const ARTICLE_CONTENT_SCROLL_VIEWPORT_RATIO = 0.85;
@@ -38,7 +39,10 @@ function isScrolledToBottom(container: HTMLElement): boolean {
  * Returns "reached-end" when scrolling down while already at the bottom, so the
  * caller can fall back to next-article navigation instead of no-op scrolling.
  */
-export function scrollArticleContentByViewport(direction: 1 | -1): ArticleContentScrollResult {
+export function scrollArticleContentByViewport(
+  direction: 1 | -1,
+  origin: "keyboard" | "programmatic" = "programmatic",
+): ArticleContentScrollResult {
   const container = resolveArticleContentScrollContainer();
   if (!container) {
     return "unavailable";
@@ -49,6 +53,9 @@ export function scrollArticleContentByViewport(direction: 1 | -1): ArticleConten
   }
 
   const scrollAmount = Math.max(1, Math.round(container.clientHeight * ARTICLE_CONTENT_SCROLL_VIEWPORT_RATIO));
+  if (origin === "keyboard" && (direction === 1 || container.scrollTop > 0)) {
+    container.dispatchEvent(new CustomEvent(READER_SCROLL_INTENT, { detail: direction }));
+  }
   const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
   try {
     container.scrollBy({ top: direction * scrollAmount, behavior });

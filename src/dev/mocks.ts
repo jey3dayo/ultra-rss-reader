@@ -29,9 +29,14 @@ import type { DevLocalSyncSettings } from "@/dev/mock-settings-commands";
 import * as settingsMockCommands from "@/dev/mock-settings-commands";
 import { resetDevMockDataState } from "@/dev/mock-state";
 import * as tagMockCommands from "@/dev/mock-tag-commands";
+import i18n from "@/lib/i18n";
 import type { RuntimeSchema } from "@/schemas/parse";
 
 export const DEV_MOCK_PLATFORM_INFO = DEFAULT_PLATFORM_INFO;
+const desktopOnlyTagFiles = (): AppError => ({
+  type: "UserVisible",
+  message: i18n.t("reader:feed_tags.desktop_only"),
+});
 
 type MockCommandArgsSchema = RuntimeSchema<Record<string, unknown>>;
 const browserMockCommandArgsSchemas: CommandArgsSchemaRegistry = commandArgsSchemas satisfies Record<
@@ -128,6 +133,19 @@ export function setupDevMocks(
           mockCloudflareAccessClientIds,
         );
 
+      case "get_feed_tag_sync":
+        parseBrowserMockArgs("get_feed_tag_sync", rawIpcPayload);
+        return {
+          configured: false,
+          enabled: false,
+          changes: [],
+          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        };
+      case "configure_feed_tag_sync":
+        parseBrowserMockArgs("configure_feed_tag_sync", rawIpcPayload);
+        return false;
+      case "run_feed_tag_sync":
+        return [];
       case "get_sync_state":
         return false;
       case "get_account_sync_status":
@@ -338,6 +356,15 @@ export function setupDevMocks(
         parseBrowserMockArgs("reveal_exported_opml", rawIpcPayload);
         return null;
 
+      case "export_feed_tags":
+        parseBrowserMockArgs("export_feed_tags", rawIpcPayload);
+        throw desktopOnlyTagFiles();
+      case "preview_feed_tag_import":
+        parseBrowserMockArgs("preview_feed_tag_import", rawIpcPayload);
+        throw desktopOnlyTagFiles();
+      case "import_feed_tags":
+        parseBrowserMockArgs("import_feed_tags", rawIpcPayload);
+        throw desktopOnlyTagFiles();
       case "list_feed_tags":
         return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));
       case "create_feed_tag":
@@ -422,6 +449,7 @@ export function setupDevMocks(
       case "reload_browser_webview":
         return runtimeMockCommands.getMockBrowserWebviewNavigationState();
       case "close_browser_webview":
+        if (rawIpcPayload !== undefined) parseBrowserMockArgs("close_browser_webview", rawIpcPayload);
         return null;
 
       case "trigger_sync":

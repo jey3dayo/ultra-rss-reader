@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import i18n from "@/lib/i18n";
 import { TagListView } from "./tag-list-view";
 
 const meta = {
@@ -7,7 +8,7 @@ const meta = {
   component: TagListView,
   tags: ["autodocs"],
   args: {
-    tagsLabel: "Tags",
+    tagsLabel: i18n.t("sidebar:tags"),
     isOpen: true,
     onToggleOpen: fn(),
     tags: [

@@ -1,8 +1,14 @@
 import { ContextMenu } from "@/design-system/context-menu";
-import type { FolderOrderMode } from "@/lib/sidebar/folder-order";
+import type { FolderMoveDirection, FolderOrderMode } from "@/lib/sidebar/folder-order";
 import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 import { OldUnreadContextMenuItems, type OldUnreadDayPreset } from "./old-unread-context-menu-items";
+
+export type FolderMenuMovement = {
+  upDisabled: boolean;
+  downDisabled: boolean;
+  onMove: (direction: FolderMoveDirection) => void;
+};
 
 type FolderContextMenuViewProps = {
   bulkDisabled?: boolean;
@@ -10,6 +16,7 @@ type FolderContextMenuViewProps = {
   markOldUnreadReadLabel: string;
   oldUnreadDayLabel: (days: OldUnreadDayPreset) => string;
   resetOrderLabel: string;
+  movement?: FolderMenuMovement & { upLabel: string; downLabel: string };
   editLabel: string;
   onRename: () => void;
   hasUnreadArticles?: boolean;
@@ -25,6 +32,7 @@ export function FolderContextMenuView({
   markOldUnreadReadLabel,
   oldUnreadDayLabel,
   resetOrderLabel,
+  movement,
   editLabel,
   onRename,
   hasUnreadArticles = true,
@@ -63,17 +71,37 @@ export function FolderContextMenuView({
             dayLabel={oldUnreadDayLabel}
             onSelect={onMarkOldUnreadRead}
           />
-          {folderOrderMode === "manual" ? (
+          {movement || folderOrderMode === "manual" ? (
+            <ContextMenu.Separator className={contextMenuStyles.separator} />
+          ) : null}
+          {movement ? (
             <>
-              <ContextMenu.Separator className={contextMenuStyles.separator} />
               <ContextMenu.Item
-                data-action-id={CONTEXT_MENU_ACTION_IDS.folderResetOrder}
+                data-action-id={CONTEXT_MENU_ACTION_IDS.folderMoveUp}
                 className={contextMenuStyles.item}
-                onClick={onResetOrder}
+                disabled={movement.upDisabled}
+                onClick={() => movement.onMove("up")}
               >
-                {resetOrderLabel}
+                {movement.upLabel}
+              </ContextMenu.Item>
+              <ContextMenu.Item
+                data-action-id={CONTEXT_MENU_ACTION_IDS.folderMoveDown}
+                className={contextMenuStyles.item}
+                disabled={movement.downDisabled}
+                onClick={() => movement.onMove("down")}
+              >
+                {movement.downLabel}
               </ContextMenu.Item>
             </>
+          ) : null}
+          {folderOrderMode === "manual" ? (
+            <ContextMenu.Item
+              data-action-id={CONTEXT_MENU_ACTION_IDS.folderResetOrder}
+              className={contextMenuStyles.item}
+              onClick={onResetOrder}
+            >
+              {resetOrderLabel}
+            </ContextMenu.Item>
           ) : null}
         </ContextMenu.Popup>
       </ContextMenu.Positioner>

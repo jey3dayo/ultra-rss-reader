@@ -1,5 +1,6 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
+import { configureFeedTagSyncArgs, getFeedTagSyncArgs } from "../feed-tag-sync";
 import { getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
@@ -44,6 +45,7 @@ import {
 } from "./article";
 import {
   checkBrowserEmbedSupportArgs,
+  closeBrowserWebviewArgs,
   createOrUpdateBrowserWebviewArgs,
   setBrowserWebviewBoundsArgs,
 } from "./browser-webview";
@@ -68,7 +70,10 @@ import {
   addFeedTagLinksArgs,
   createFeedTagArgs,
   deleteFeedTagArgs,
+  exportFeedTagsArgs,
+  importFeedTagsArgs,
   listFeedTagsArgs,
+  previewFeedTagImportArgs,
   removeFeedTagLinksArgs,
   renameFeedTagArgs,
 } from "./feed-tag";
@@ -166,6 +171,7 @@ export const commandArgsSchemas = {
   open_in_browser: openInBrowserArgs,
   "plugin:opener|open_url": openExternalUrlArgs,
   check_browser_embed_support: checkBrowserEmbedSupportArgs,
+  close_browser_webview: closeBrowserWebviewArgs,
   create_or_update_browser_webview: createOrUpdateBrowserWebviewArgs,
   set_browser_webview_bounds: setBrowserWebviewBoundsArgs,
   import_opml: importOpmlArgs,
@@ -180,6 +186,11 @@ export const commandArgsSchemas = {
   set_preference: setPreferenceArgs,
   copy_to_clipboard: copyToClipboardArgs,
   add_to_reading_list: addToReadingListArgs,
+  configure_feed_tag_sync: configureFeedTagSyncArgs,
+  get_feed_tag_sync: getFeedTagSyncArgs,
+  export_feed_tags: exportFeedTagsArgs,
+  import_feed_tags: importFeedTagsArgs,
+  preview_feed_tag_import: previewFeedTagImportArgs,
   list_feed_tags: listFeedTagsArgs,
   create_feed_tag: createFeedTagArgs,
   rename_feed_tag: renameFeedTagArgs,

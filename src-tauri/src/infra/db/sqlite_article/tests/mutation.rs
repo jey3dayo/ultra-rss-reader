@@ -330,11 +330,9 @@ fn upsert_preserves_is_read_and_is_starred() {
     article.is_starred = false;
     repo.upsert(std::slice::from_ref(&article)).unwrap();
 
-    // Mark as read and starred
     repo.mark_as_read(&article.id, true).unwrap();
     repo.mark_as_starred(&article.id, true).unwrap();
 
-    // Upsert again with is_read=false, is_starred=false in the input
     article.title = "Updated Title".to_string();
     article.content_raw = "updated raw content".to_string();
     article.content_sanitized = "<p>Updated sanitized content</p>".to_string();

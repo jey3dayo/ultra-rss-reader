@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import i18n from "@/lib/i18n";
 import enCommon from "@/locales/en/common.json";
 import enReader from "@/locales/en/reader.json";
 import enSettings from "@/locales/en/settings.json";
@@ -442,8 +443,6 @@ describe("locale interpolation placeholders", () => {
     const jaDeletedNoop = jaReader.deleted_resource_noop;
     const enCommandPalette = enReader.command_palette;
     const jaCommandPalette = jaReader.command_palette;
-    const enSettingsTags = enSettings.tags;
-    const jaSettingsTags = jaSettings.tags;
     const enSettingsAccount = enSettings.account;
     const jaSettingsAccount = jaSettings.account;
     const enSettingsMute = enSettings.mute;
@@ -454,8 +453,8 @@ describe("locale interpolation placeholders", () => {
         article: enDeletedNoop.article,
         feed: enDeletedNoop.feed,
         feedLanding: enCommandPalette.feed_landing_deleted_feed_noop,
-        tag: enDeletedNoop.tag,
-        settingsTag: enSettingsTags.deleted_resource_noop,
+        tag: i18n.t("reader:deleted_resource_noop.tag", { lng: "en" }),
+        settingsTag: i18n.t("settings:tags.deleted_resource_noop", { lng: "en" }),
         account: enSettingsAccount.deleted_resource_noop,
         muteKeyword: enSettingsMute.deleted_resource_noop,
       },
@@ -463,8 +462,8 @@ describe("locale interpolation placeholders", () => {
         article: jaDeletedNoop.article,
         feed: jaDeletedNoop.feed,
         feedLanding: jaCommandPalette.feed_landing_deleted_feed_noop,
-        tag: jaDeletedNoop.tag,
-        settingsTag: jaSettingsTags.deleted_resource_noop,
+        tag: i18n.t("reader:deleted_resource_noop.tag", { lng: "ja" }),
+        settingsTag: i18n.t("settings:tags.deleted_resource_noop", { lng: "ja" }),
         account: jaSettingsAccount.deleted_resource_noop,
         muteKeyword: jaSettingsMute.deleted_resource_noop,
       },

@@ -171,7 +171,12 @@ export const WithSubscriptionTags: Story = {
     const restore = installStoryRuntimeTauriInternals();
     mockIPC((command) => {
       if (command === "list_feed_tags") {
-        return [{ id: "priority", account_id: "story-account", name: "Priority", feed_ids: ["story-feed"] }];
+        return ["Priority", "Design"].map((name) => ({
+          id: name,
+          account_id: "story-account",
+          name,
+          feed_ids: ["story-feed"],
+        }));
       }
       throw new Error(`Unhandled story command: ${command}`);
     });
@@ -182,5 +187,6 @@ export const WithSubscriptionTags: Story = {
     const edit = await dialog.findByRole("button", { name: i18n.t("reader:feed_tags.edit") });
     await expect(edit).toBeEnabled();
     await expect(await dialog.findByText("Priority")).toBeVisible();
+    await expect(dialog.getByText("Design")).toBeVisible();
   },
 };

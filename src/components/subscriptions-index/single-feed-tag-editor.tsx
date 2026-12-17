@@ -16,6 +16,8 @@ import {
 import { useChangeFeedTags, type useFeedTags } from "@/hooks/use-feed-tags";
 import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { useUiStore } from "@/stores/ui-store";
+import { SubscriptionTagDescription } from "./subscription-tag-description";
 
 type FeedTagQuery = Pick<
   ReturnType<typeof useFeedTags>,
@@ -204,6 +206,7 @@ export function SingleFeedTagPanel({
   onWritePendingChange,
 }: SingleFeedTagPanelProps) {
   const { t } = useTranslation("subscriptions");
+  const { t: tr } = useTranslation("reader");
   const nameId = useId();
   const { mutateAsync } = useChangeFeedTags();
   const queryClient = useQueryClient();
@@ -289,7 +292,7 @@ export function SingleFeedTagPanel({
         <DialogTitle ref={heading} tabIndex={focusHeading ? -1 : undefined} className="wrap-anywhere">
           {t("feed_tags.edit", { title: feed.title })}
         </DialogTitle>
-        <DialogDescription>{t("feed_tags.local")}</DialogDescription>
+        <SubscriptionTagDescription accountId={accountId} />
       </DialogHeader>
       <div ref={content} className="min-h-0 space-y-4 overflow-y-auto p-1">
         <TagFetchFeedback query={query} hasTags={hasTags} pending={pending} />
@@ -339,6 +342,17 @@ export function SingleFeedTagPanel({
         ) : null}
       </div>
       <DialogFooter>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={pending}
+          onClick={() => {
+            close();
+            useUiStore.getState().openSettings("labels");
+          }}
+        >
+          {tr("feed_tags.manage_settings")}
+        </Button>
         <Button type="button" variant="ghost" disabled={pending} onClick={close}>
           {closeLabel}
         </Button>

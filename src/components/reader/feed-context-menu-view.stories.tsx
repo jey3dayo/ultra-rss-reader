@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { CONTEXT_MENU_STORY_TRIGGER_CLASS } from "@/components/storybook/context-menu-story-trigger";
 import { ContextMenu } from "@/design-system/context-menu";
+import i18n from "@/lib/i18n";
 import { FeedContextMenuView } from "./feed-context-menu-view";
 
 const meta = {
@@ -16,7 +17,7 @@ const meta = {
     oldUnreadDayLabel: (days) => `${days} days`,
     unsubscribeLabel: "Unsubscribe…",
     editLabel: "Edit…",
-    editTagsLabel: "Edit subscription tags…",
+    editTagsLabel: i18n.t("reader:feed_tags.edit_menu"),
     onEditTags: fn(),
     onOpenSite: fn(),
     onOpenInSubscriptions: fn(),

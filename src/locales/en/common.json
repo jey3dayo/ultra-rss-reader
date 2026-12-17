@@ -1,4 +1,14 @@
 {
+  "terms": {
+    "labels": "Labels",
+    "label": "label",
+    "label_plural": "labels",
+    "label_title": "Label",
+    "tags": "Tags",
+    "tag": "tag",
+    "tag_plural": "tags",
+    "tag_title": "Tag"
+  },
   "cancel": "Cancel",
   "save": "Save",
   "saving": "Saving…",

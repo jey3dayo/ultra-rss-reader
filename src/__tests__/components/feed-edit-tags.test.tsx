@@ -15,7 +15,7 @@ afterEach(() => {
   useUiStore.setState(useUiStore.getInitialState());
 });
 
-it("edits subscription tags in the same dialog, preserves unsaved feed fields, and returns keyboard focus", async () => {
+it("edits labels in the same dialog, preserves unsaved feed fields, and returns keyboard focus", async () => {
   const feed = sampleFeeds[0];
   const user = userEvent.setup();
   const onOpenChange = vi.fn();
@@ -48,14 +48,15 @@ it("edits subscription tags in the same dialog, preserves unsaved feed fields, a
   const folder = current.getByRole("combobox", { name: "Folder" });
   await user.click(folder);
   await user.click(await screen.findByRole("option", { name: "Personal" }));
-  const editTags = current.getByRole("button", { name: "Edit subscription tags" });
+  expect(current.getByText("Labels")).toBeVisible();
+  const editTags = current.getByRole("button", { name: "Edit labels" });
   editTags.focus();
   const enterFocus = vi.fn();
   editTags.addEventListener("focusout", enterFocus);
   await user.keyboard("{Enter}");
   expect(enterFocus.mock.calls[0]?.[0].relatedTarget === dialog).toBe(true);
 
-  const tagTitle = await current.findByRole("heading", { name: /subscription tags/i });
+  const tagTitle = await current.findByRole("heading", { name: /labels/i });
   expect(screen.getAllByRole("dialog")).toEqual([dialog]);
   expect(tagTitle).toHaveFocus();
   expect(current.queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
@@ -73,7 +74,7 @@ it("edits subscription tags in the same dialog, preserves unsaved feed fields, a
   expect(await current.findByRole("textbox", { name: "Title" })).toHaveValue("Unsaved feed title");
   expect(current.getByRole("combobox", { name: "Folder" })).toHaveTextContent("Personal");
   expect(await current.findByText("Priority")).toBeVisible();
-  await waitFor(() => expect(current.getByRole("button", { name: "Edit subscription tags" })).toHaveFocus());
+  await waitFor(() => expect(current.getByRole("button", { name: "Edit labels" })).toHaveFocus());
   expect(onOpenChange).not.toHaveBeenCalled();
   expect(calls).toContainEqual({
     cmd: "add_feed_tag_links",
@@ -94,10 +95,32 @@ it("keeps a confirmed empty subscription tag summary visible while refreshing in
 
   try {
     await waitFor(() => expect(queryClient.isFetching({ queryKey })).toBe(1));
-    expect(screen.getByText("No tags assigned")).toBeVisible();
+    expect(screen.getByText("No labels assigned")).toBeVisible();
   } finally {
     await act(async () => refresh.resolve([]));
   }
+});
+
+it("lists all assigned labels while keeping the Edit labels button available", async () => {
+  const feed = sampleFeeds[0];
+  const { wrapper } = createQueryWrapper();
+  const names = Array.from({ length: 8 }, (_, i) => `Long assigned label ${i + 1}`);
+  useUiStore.setState({ selectedAccountId: feed.account_id });
+  setupTauriMocks((cmd) => {
+    if (cmd !== "list_feed_tags") return undefined;
+    return [
+      ...names.map((name) => ({ account_id: feed.account_id, id: name, name, feed_ids: [feed.id] })),
+      { account_id: feed.account_id, id: "not-assigned", name: "Not assigned", feed_ids: [] },
+    ];
+  });
+  render(<FeedEditDialog feed={feed} open onOpenChange={vi.fn()} />, { wrapper });
+
+  const button = await screen.findByRole("button", { name: "Edit labels" });
+  for (const name of names) expect(await screen.findByText(name, { exact: true })).toBeVisible();
+  expect(screen.getByText("Labels")).toBeVisible();
+  expect(screen.queryByText("Not assigned")).not.toBeInTheDocument();
+  expect(button).toHaveAccessibleDescription(names.join(" "));
+  expect(button).toBeEnabled();
 });
 
 it("reopens Feed Edit without the previous tag pane while its write settles", async () => {
@@ -117,19 +140,19 @@ it("reopens Feed Edit without the previous tag pane while its write settles", as
   const { rerender } = render(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />, { wrapper });
 
   try {
-    await user.click(await screen.findByRole("button", { name: "Edit subscription tags" }));
+    await user.click(await screen.findByRole("button", { name: "Edit labels" }));
     await user.click(await screen.findByRole("checkbox", { name: "Priority" }));
-    await screen.findByText("Updating subscription tags…");
+    await screen.findByText("Updating labels…");
     rerender(<FeedEditDialog feed={feed} open={false} onOpenChange={onOpenChange} />);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     rerender(<FeedEditDialog feed={feed} open onOpenChange={onOpenChange} />);
     expect(screen.queryByRole("textbox", { name: "Title" }) !== null).toBe(true);
-    expect(screen.getByRole("button", { name: "Edit subscription tags" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit labels" })).toBeDisabled();
     await user.keyboard("{Escape}");
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
     await act(async () => pendingWrite.resolve(null));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Edit subscription tags" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Edit labels" })).toBeEnabled());
     expect(calls.filter(({ cmd }) => cmd === "add_feed_tag_links")).toHaveLength(1);
   } finally {
     await act(async () => pendingWrite.resolve(null));

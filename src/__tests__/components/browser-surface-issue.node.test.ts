@@ -43,6 +43,16 @@ describe("browser-surface-issue", () => {
     });
   });
 
+  it.each(["", " \t\n "])("treats a blank fallback error as unsupported: %j", (errorMessage) => {
+    expect(createBrowserSurfaceFallback(errorMessage, labels)).toEqual({
+      kind: "unsupported",
+      title: labels.blocked,
+      description: labels.blockedHint,
+      detail: null,
+      canRetry: false,
+    });
+  });
+
   it("only shows the browser-mode issue when runtime is unavailable and loading is done", () => {
     expect(
       resolveRuntimeUnavailableSurfaceIssue({
@@ -51,7 +61,7 @@ describe("browser-surface-issue", () => {
         labels,
       }),
     ).toEqual({
-      kind: "unsupported",
+      kind: "runtime_unavailable",
       title: labels.browserMode,
       description: labels.browserModeHint,
       detail: null,

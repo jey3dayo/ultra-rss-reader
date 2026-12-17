@@ -13,6 +13,7 @@ export type SidebarSmartViewsProps = {
   views: SmartViewItemViewModel[];
   onSelectSmartView: (kind: SmartViewKind) => void;
   renderContextMenu?: (view: SmartViewItemViewModel) => ReactNode;
+  children?: ReactNode;
   sidebarDensity?: SidebarDensity;
 };
 
@@ -47,6 +48,7 @@ export function SmartViewsView({
   views,
   onSelectSmartView,
   renderContextMenu,
+  children,
   sidebarDensity = "normal",
 }: SidebarSmartViewsProps) {
   const tokens = getSidebarDensityTokens(sidebarDensity);
@@ -81,6 +83,7 @@ export function SmartViewsView({
             {renderContextMenu?.(view)}
           </ContextMenu.Root>
         ))}
+        {children}
       </div>
     </div>
   );

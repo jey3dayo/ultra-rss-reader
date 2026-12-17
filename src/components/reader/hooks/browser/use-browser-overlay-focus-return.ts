@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { cancelAnimationFrameHandle, scheduleAnimationFrame } from "@/lib/dom/animation-frame";
 import { queryElementByDataAttribute } from "@/lib/dom/data-attribute";
-import { topLayerOwnsFocus } from "@/lib/dom/top-layer";
+import { hasOpenDialogTopLayer, topLayerOwnsFocus } from "@/lib/dom/top-layer";
 import { isReaderFocusTargetDisabled } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -24,6 +24,8 @@ export function useBrowserOverlayFocusReturn({
   const overlayFocusReturnTargetRef = useRef<HTMLElement | null>(null);
   const overlayFocusReturnTargetKeyRef = useRef<string | null>(null);
   const wasBrowserOpenRef = useRef(false);
+  const resume = useUiStore((state) => state.readingResume);
+  const previousResume = useRef(resume);
   const focusReturnFrameRef = useRef<number | null>(null);
 
   const focusSelectedArticleRow = useCallback(() => {
@@ -57,7 +59,9 @@ export function useBrowserOverlayFocusReturn({
   useEffect(() => {
     let cancelled = false;
 
-    if (wasBrowserOpenRef.current && !isBrowserOpen && typeof document !== "undefined") {
+    const resuming = resume !== null && previousResume.current !== resume;
+    previousResume.current = resume;
+    if (wasBrowserOpenRef.current && !isBrowserOpen && !resuming && typeof document !== "undefined") {
       const previousTarget = overlayFocusReturnTargetRef.current;
       const previousTargetKey = overlayFocusReturnTargetKeyRef.current;
       overlayFocusReturnTargetRef.current = null;
@@ -70,7 +74,7 @@ export function useBrowserOverlayFocusReturn({
             return;
           }
 
-          if (topLayerOwnsFocus()) {
+          if (hasOpenDialogTopLayer() || topLayerOwnsFocus()) {
             return;
           }
 
@@ -129,7 +133,7 @@ export function useBrowserOverlayFocusReturn({
         focusReturnFrameRef.current = null;
       }
     };
-  }, [articleId, isBrowserOpen]);
+  }, [articleId, isBrowserOpen, resume]);
 
   return {
     focusSelectedArticleRow,

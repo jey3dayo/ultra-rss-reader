@@ -97,6 +97,7 @@ const initialState: UiState = {
   articleEngagement: "reading",
   viewMode: "unread",
   browserUrl: null,
+  browserRequestId: 0,
   browserArticleId: null,
   webPreviewSessionMode: "auto",
   browserNavigationState: null,
@@ -129,6 +130,7 @@ const initialState: UiState = {
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
+  readingResume: null,
   articleReaderScrollPositions: new Map(),
   confirmDialog: {
     open: false,

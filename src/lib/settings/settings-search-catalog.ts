@@ -36,7 +36,12 @@ const settingsSearchCatalog = {
   "show-sidebar-tags": {
     category: "general",
     labelKey: "general.show_tags",
-    synonyms: ["sidebar tags", "labels", "タグ", "ラベル"],
+    synonyms: ["sidebar tags", "タグ"],
+  },
+  "manage-labels": {
+    category: "labels",
+    labelKey: "labels.heading",
+    synonyms: ["labels", "label sync", "ラベル", "ラベル同期"],
   },
   "startup-folder-expansion": {
     category: "general",

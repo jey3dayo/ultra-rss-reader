@@ -9,7 +9,6 @@ import {
   DestructiveConfirmDialogView,
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -18,6 +17,7 @@ import {
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import { useUiStore } from "@/stores/ui-store";
+import { SubscriptionTagDescription } from "./subscription-tag-description";
 
 type EditorProps = {
   accountId: string;
@@ -266,7 +266,7 @@ export function SubscriptionTagEditor({
       <DialogContent showCloseButton={false} className="flex max-h-[90dvh] flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="break-words">{t("feed_tags.bulk")}</DialogTitle>
-          <DialogDescription>{t("feed_tags.local")}</DialogDescription>
+          <SubscriptionTagDescription accountId={accountId} />
         </DialogHeader>
         <div inert={pending} className="min-h-0 space-y-4 overflow-y-auto p-1">
           <FeedTargets rows={rows} ids={feedIds} change={setFeedIds} />

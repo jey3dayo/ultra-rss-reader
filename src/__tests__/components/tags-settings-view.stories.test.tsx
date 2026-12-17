@@ -12,7 +12,7 @@ describe("TagsSettingsView stories", () => {
     const firstRow = screen.getByTestId("tags-settings-row-tag-1");
     const secondRow = screen.getByTestId("tags-settings-row-tag-2");
 
-    expect(screen.getByRole("heading", { name: "Legacy article tags" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tags" })).toBeInTheDocument();
     expect(savedTagRows).toHaveLength(2);
     expect(firstRow).toBeInTheDocument();
     expect(secondRow).toBeInTheDocument();
@@ -31,7 +31,7 @@ describe("TagsSettingsView stories", () => {
   it("renders the empty state without any saved-tag rows", () => {
     renderStory(tagsSettingsMeta, Empty);
 
-    expect(screen.getByText("No legacy article tags.")).toBeInTheDocument();
+    expect(screen.getByText("No tags.")).toBeInTheDocument();
     expect(screen.queryByTestId("tags-settings-row-tag-1")).not.toBeInTheDocument();
   });
 });

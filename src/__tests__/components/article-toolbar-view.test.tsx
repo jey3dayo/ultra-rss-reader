@@ -18,6 +18,7 @@ import {
 } from "@/constants";
 import { useUiStore } from "@/stores/ui-store";
 
+const starLabels = { toggleStar: "Toggle star", star: "Star", unstar: "Unstar" };
 const motionIconSwapSelector = `.${MOTION_ICON_SWAP_CLASS_NAME}`;
 const motionIconSlotASelector = `[${MOTION_DATA_ICON_ATTRIBUTE}="${MOTION_ICON_SWAP_ICON_A}"]`;
 const motionIconSlotBSelector = `[${MOTION_DATA_ICON_ATTRIBUTE}="${MOTION_ICON_SWAP_ICON_B}"]`;
@@ -157,8 +158,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -197,6 +197,7 @@ describe("ArticleToolbarView", () => {
     expect(readButton).toHaveClass("text-foreground-soft");
     expect(readButton).toHaveClass("data-[pressed]:bg-transparent");
     expect(readButton).toHaveClass("data-[pressed]:focus-visible:bg-transparent");
+    expect(starButton).toHaveTextContent(/^$/);
     expect(starButton).toHaveClass("text-foreground-soft");
     expect(readButton).toHaveAttribute("aria-pressed", "true");
     expect(starButton).toHaveAttribute("aria-pressed", "false");
@@ -254,8 +255,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -302,8 +302,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -374,8 +373,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -425,8 +423,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -477,7 +474,8 @@ describe("ArticleToolbarView", () => {
             toggleRead: "この記事を既読または未読に切り替える",
             toggleReadShort: "未読にする",
             toggleStar: "この記事にスターを付けるまたは外す",
-            toggleStarShort: "スター付き",
+            star: "スターを付ける",
+            unstar: "スターを外す",
             copyLink: "記事のリンクをコピーする",
             previewToggleOff: "Webプレビューを開く",
             previewToggleOffShort: "プレビューを開く",
@@ -496,11 +494,7 @@ describe("ArticleToolbarView", () => {
       </div>,
     );
 
-    for (const label of [
-      "未読にする: この記事を既読または未読に切り替える",
-      "スター付き: この記事にスターを付けるまたは外す",
-      "プレビューを開く: Webプレビューを開く",
-    ]) {
+    for (const label of ["未読にする: この記事を既読または未読に切り替える", "プレビューを開く: Webプレビューを開く"]) {
       const button = screen.getByRole("button", { name: label });
       const visibleLabel = button.querySelector(".max-w-14.truncate");
 
@@ -537,8 +531,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -600,8 +593,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -652,8 +644,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -702,8 +693,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -760,8 +750,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -825,8 +814,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -877,8 +865,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -929,8 +916,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -984,8 +970,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -1004,10 +989,10 @@ describe("ArticleToolbarView", () => {
     );
 
     expect(screen.getByRole("button", { name: "Read: Toggle read" })).toHaveTextContent("Read");
-    expect(screen.getByRole("button", { name: "Star: Toggle star" })).toHaveTextContent("Star");
+    expect(screen.getByRole("button", { name: "Toggle star" })).toHaveTextContent(/^$/);
     expect(screen.getByRole("button", { name: "Preview: Open Web Preview" })).toHaveTextContent("Preview");
     expect(screen.getByRole("button", { name: "Read: Toggle read" })).toHaveClass("h-11", "min-w-6", "rounded-md");
-    expect(screen.getByRole("button", { name: "Star: Toggle star" })).toHaveClass("h-11", "min-w-6", "rounded-md");
+    expect(screen.getByRole("button", { name: "Toggle star" })).toHaveClass("touch:size-11", "rounded-md");
     expect(screen.getByRole("button", { name: "Preview: Open Web Preview" })).toHaveClass(
       "h-11",
       "min-w-6",
@@ -1018,7 +1003,7 @@ describe("ArticleToolbarView", () => {
       "hover:bg-transparent",
       "focus-visible:bg-transparent",
     );
-    for (const label of ["Read: Toggle read", "Star: Toggle star", "Preview: Open Web Preview"]) {
+    for (const label of ["Read: Toggle read", "Toggle star", "Preview: Open Web Preview"]) {
       expect(screen.getByRole("button", { name: label })).toHaveClass("inline-flex", "items-center", "justify-center");
     }
     expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
@@ -1063,8 +1048,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",
@@ -1118,8 +1102,7 @@ describe("ArticleToolbarView", () => {
           closeView: "Close article",
           toggleRead: "Toggle read",
           toggleReadShort: "Read",
-          toggleStar: "Toggle star",
-          toggleStarShort: "Star",
+          ...starLabels,
           copyLink: "Copy link",
           previewToggleOff: "Open Web Preview",
           previewToggleOffShort: "Preview",

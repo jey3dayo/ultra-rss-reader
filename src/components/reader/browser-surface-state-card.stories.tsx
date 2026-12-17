@@ -18,8 +18,8 @@ const meta = {
   args: {
     issue: {
       kind: "failed",
-      title: "Web Preview could not load.",
-      description: "Try again or open this page externally.",
+      title: "Web Preview couldn't display this page.",
+      description: "Try again or open the original page in your browser.",
       detail: "Navigation timed out while creating the embedded browser surface.",
       canRetry: true,
     },
@@ -29,7 +29,7 @@ const meta = {
     labels: {
       technicalDetail: "Technical detail",
       retryWebPreview: "Retry Web Preview",
-      openInExternalBrowser: "Open in External Browser",
+      openInExternalBrowser: "Open original page in external browser",
     },
   },
 } satisfies Meta<typeof BrowserSurfaceStateCard>;
@@ -42,9 +42,23 @@ export const RetryableIssue: Story = {};
 export const RuntimeUnavailableIssue: Story = {
   args: {
     issue: {
+      kind: "runtime_unavailable",
+      title: "Web Preview isn't available in this environment.",
+      description:
+        "The embedded preview requires the desktop app. You can still open the original page in your external browser.",
+      detail: null,
+      canRetry: false,
+    },
+    showTechnicalDetail: false,
+  },
+};
+
+export const UnsupportedPage: Story = {
+  args: {
+    issue: {
       kind: "unsupported",
-      title: "Embedded Web Preview is unavailable in this runtime.",
-      description: "Use the desktop app to inspect the embedded preview, or open the page externally.",
+      title: "This page can't be shown in Web Preview.",
+      description: "Open the original page in your browser instead.",
       detail: null,
       canRetry: false,
     },

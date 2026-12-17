@@ -11,11 +11,11 @@ describe("TagSectionContextMenuView", () => {
 
     render(
       <ContextMenu.Root open>
-        <TagSectionContextMenuView manageTagsLabel="Manage legacy article tags" onManageTags={onManageTags} />
+        <TagSectionContextMenuView manageTagsLabel="Manage tags" onManageTags={onManageTags} />
       </ContextMenu.Root>,
     );
 
-    const menuItem = screen.getByRole("menuitem", { name: "Manage legacy article tags" });
+    const menuItem = screen.getByRole("menuitem", { name: "Manage tags" });
     expect(screen.getAllByRole("menuitem")).toEqual([menuItem]);
     await user.click(menuItem);
     expect(onManageTags).toHaveBeenCalledOnce();

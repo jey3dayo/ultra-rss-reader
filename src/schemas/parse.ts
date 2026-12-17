@@ -9,6 +9,13 @@ type NullableParseResult<TSchema extends RuntimeSchema> = SchemaOutput<TSchema> 
 
 export const PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS = [
   {
+    owner: "reading position",
+    fallbackBoundary: "device-local reader position",
+    callsite: "src/lib/reader/reading-position-storage.ts",
+    callCount: 1,
+    fallbackBehavior: "Hide the resume action when the position is invalid or unreadable.",
+  },
+  {
     owner: "sidebar startup folder expansion",
     fallbackBoundary: "localStorage UI cache recovery",
     callsite: "src/components/reader/hooks/sidebar/use-sidebar-startup-folder-expansion.ts",

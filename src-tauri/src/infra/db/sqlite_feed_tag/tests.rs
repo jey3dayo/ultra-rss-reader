@@ -1,3 +1,5 @@
+mod transfer;
+
 use super::*;
 use crate::infra::db::migration::run_migrations;
 use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};

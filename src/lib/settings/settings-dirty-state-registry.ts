@@ -1,4 +1,5 @@
-type SettingsDirtyStateOwner = "account" | "add-account" | "tag" | "shortcut" | "preferences" | "data";
+type SettingsDirtyStateOwner =
+  "account" | "add-account" | "tag" | "feed-tag-transfer" | "shortcut" | "preferences" | "data";
 
 export type SettingsDirtyStateActions = { save: () => Promise<boolean>; discard: () => void };
 

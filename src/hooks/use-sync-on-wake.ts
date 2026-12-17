@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { triggerWakeSync } from "@/api/tauri-commands";
 import { APP_HIDDEN_DURATION_SYNC_THRESHOLD_MS } from "@/constants/ui-runtime";
 import { getCurrentTimeMs } from "@/lib/datetime";
 import { logRuntimeDiagnostic } from "@/lib/runtime/diagnostics";
 import { logWakeSyncResult } from "@/lib/sync/app-sync-results";
 
-export function useSyncOnWake(): void {
+export function useSyncOnWake(onVisible?: () => void): void {
+  const notifyVisible = useEffectEvent(() => onVisible?.());
   useEffect(() => {
     let hiddenAt = document.hidden ? getCurrentTimeMs() : undefined;
     let active = true;
@@ -25,6 +26,7 @@ export function useSyncOnWake(): void {
       ) {
         return;
       }
+      notifyVisible();
       inFlight = true;
       void triggerWakeSync()
         .then((result) => {

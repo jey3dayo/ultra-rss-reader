@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { flushPendingBrowserCloseAction } from "@/lib/actions";
 import { closeBrowserWebviewBeforeReaderMode } from "@/lib/browser/close-browser-webview-before-reader-mode";
 import { emitDebugInputTrace } from "@/lib/debug/debug-input-trace";
+import { hasOpenDialogTopLayer } from "@/lib/dom/top-layer";
 import { scheduleReaderFocusFrame } from "@/lib/reader-focus";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -43,16 +44,19 @@ export function useArticleBrowserOverlayClose({
     }
 
     closeFinalizedRef.current = true;
-    const pendingActions = [...useUiStore.getState().pendingBrowserCloseActionQueue];
+    const { browserRequestId, pendingBrowserCloseActionQueue } = useUiStore.getState();
+    const pendingActions = [...pendingBrowserCloseActionQueue];
+    const returnFocus = () => {
+      const current = useUiStore.getState();
+      if (current.browserRequestId !== browserRequestId || hasOpenDialogTopLayer()) return;
+      current.setFocusedPane("list");
+      focusSelectedArticleRowAfterClose(focusSelectedArticleRow);
+    };
     setBrowserOverlayClosedPreference();
     closeBrowser();
-    useUiStore.getState().setFocusedPane("list");
-    focusSelectedArticleRowAfterClose(focusSelectedArticleRow);
+    returnFocus();
     flushPendingBrowserCloseAction(pendingActions);
-    scheduleReaderFocusFrame(() => {
-      useUiStore.getState().setFocusedPane("list");
-      focusSelectedArticleRowAfterClose(focusSelectedArticleRow);
-    });
+    scheduleReaderFocusFrame(returnFocus);
   }, [closeBrowser, focusSelectedArticleRow, setBrowserOverlayClosedPreference]);
 
   const closeBrowserOverlay = useCallback(() => {
@@ -74,6 +78,7 @@ export function useArticleBrowserOverlayClose({
   }, [finalizeCloseBrowserOverlay, setBrowserCloseInFlight]);
 
   const finalizeClosedBrowserOverlay = useCallback(() => {
+    if (!useUiStore.getState().browserUrl) return;
     emitDebugInputTrace("close-browser native-closed");
     closeInFlightByHookRef.current = false;
     finalizeCloseBrowserOverlay();

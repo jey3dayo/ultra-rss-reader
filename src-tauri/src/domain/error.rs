@@ -77,6 +77,8 @@ pub enum DomainError {
     Auth(String),
     #[error("Validation error: {0}")]
     Validation(String),
+    #[error("Invalid subscription tag transfer target")]
+    InvalidFeedTagTransferTarget,
     #[error("Keychain error: {0}")]
     Keychain(String),
     #[error("Keychain error: {message}")]
