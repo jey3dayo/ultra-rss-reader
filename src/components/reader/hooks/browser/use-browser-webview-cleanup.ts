@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { useEffect } from "react";
-import { type AppError, closeBrowserWebview } from "@/api/tauri-commands";
+import type { AppError } from "@/api/tauri-commands";
+import { closeBrowserWebviewForReaderRequest } from "@/lib/browser/close-browser-webview-before-reader-mode";
 import { useUiStore } from "@/stores/ui-store";
 
 type BrowserWebviewCloseFailureCategory =
@@ -38,8 +39,8 @@ function logBrowserWebviewCloseFailure(error: AppError | unknown) {
   console.error(`Failed to close embedded browser webview (${category}):`, error);
 }
 
-function closeBrowserWebviewForCleanup() {
-  void closeBrowserWebview()
+function closeBrowserWebviewForCleanup(requestId = useUiStore.getState().browserRequestId) {
+  void closeBrowserWebviewForReaderRequest(requestId)
     .then((result) => {
       Result.pipe(
         result,
@@ -61,13 +62,15 @@ if (import.meta.hot) {
 
 export function useBrowserWebviewCleanup() {
   useEffect(() => {
-    const mountedBrowserUrl = useUiStore.getState().browserUrl;
+    const mounted = useUiStore.getState();
     return () => {
-      const currentBrowserUrl = useUiStore.getState().browserUrl;
-      if (currentBrowserUrl && currentBrowserUrl !== mountedBrowserUrl) {
+      const current = useUiStore.getState();
+      if (
+        current.browserUrl &&
+        (current.browserRequestId !== mounted.browserRequestId || current.browserUrl !== mounted.browserUrl)
+      )
         return;
-      }
-      closeBrowserWebviewForCleanup();
+      closeBrowserWebviewForCleanup(current.browserRequestId);
     };
   }, []);
 }

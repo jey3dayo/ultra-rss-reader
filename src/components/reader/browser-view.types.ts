@@ -79,6 +79,7 @@ export type BrowserViewController = {
   handleRetry: () => void;
   handleReload: () => Promise<void>;
   handleOpenExternal: () => Promise<void>;
+  handleOpenOriginal: () => Promise<void>;
   hostRef: RefObject<HTMLDivElement | null>;
   overlayRef: RefObject<HTMLDivElement | null>;
   stageRef: RefObject<HTMLDivElement | null>;
@@ -105,5 +106,5 @@ export type BrowserOverlayStageController = Pick<
   | "activeSurfaceIssue"
   | "showDiagnostics"
   | "handleRetry"
-  | "handleOpenExternal"
+  | "handleOpenOriginal"
 >;

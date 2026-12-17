@@ -2,6 +2,7 @@ import {
   BooleanResponseSchema,
   BrowserWebviewStateSchema,
   checkBrowserEmbedSupportArgs,
+  closeBrowserWebviewArgs,
   createOrUpdateBrowserWebviewArgs,
   NullResponseSchema,
   openExternalUrlArgs,
@@ -56,4 +57,9 @@ export const goForwardBrowserWebview = () =>
 
 export const reloadBrowserWebview = () => safeInvoke("reload_browser_webview", { response: BrowserWebviewStateSchema });
 
-export const closeBrowserWebview = () => safeInvoke("close_browser_webview", { response: NullResponseSchema });
+export const closeBrowserWebview = (emitClosedEvent?: boolean) =>
+  safeInvoke(
+    "close_browser_webview",
+    { response: NullResponseSchema, args: closeBrowserWebviewArgs },
+    emitClosedEvent === undefined ? undefined : { emitClosedEvent },
+  );

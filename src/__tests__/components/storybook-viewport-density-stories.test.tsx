@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { renderStory } from "@tests/helpers/render-story";
 import { describe, expect, it } from "vitest";
 import { MAX_DEV_WINDOW_DIMENSION_PX } from "@/api/schemas/platform-info";
@@ -130,9 +130,9 @@ describe("Storybook viewport density fixtures", () => {
     cleanup();
     renderStory(browserOverlayStageMeta, BrowserOverlayRetryableIssue);
 
-    expect(screen.getByText("Web Preview could not load.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Retry Web Preview" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Open in external browser" }).length).toBeGreaterThan(0);
+    const recovery = within(screen.getByTestId("browser-surface-state"));
+    expect(recovery.getByRole("button", { name: "Retry Web Preview" })).toBeEnabled();
+    expect(recovery.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
   });
 
   it("keeps the settings modal narrow fixture focused on modal controls and rails", () => {

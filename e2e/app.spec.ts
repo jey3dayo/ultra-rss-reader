@@ -182,7 +182,7 @@ test.describe("Ultra RSS Reader - mobile single-pane focus contract", () => {
         .getByRole("option")
         .first()
         .click();
-      await expect(page.getByRole("button", { name: /Toggle star|スターを切替/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Toggle star|スターを切り替え/i })).toBeVisible();
 
       await expectHiddenAppLayoutPanesBlockFocus(page, 3);
       await expectVisibleSlidingPaneFocusRestored(page, "article content pane");
@@ -245,8 +245,17 @@ test.describe("Ultra RSS Reader - basic rendering", () => {
     );
     const star = page.getByRole("button", { name: /Toggle star|スターを切り替え/i });
     await expect(star).toHaveAttribute("aria-description", "s");
+    await expect(star).toHaveText("");
+    const wasStarred = (await star.getAttribute("aria-pressed")) === "true";
+    const add = /^(Star|スターを付ける) \(s\)$/i;
+    const remove = /^(Unstar|スターを外す) \(s\)$/i;
     await star.hover();
-    await expect(page.getByText(/^(Toggle star|スターを切り替え) \(s\)$/i)).toBeVisible();
+    await expect(page.getByText(wasStarred ? remove : add)).toBeVisible();
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", String(!wasStarred));
+    await page.mouse.move(0, 0);
+    await star.hover();
+    await expect(page.getByText(wasStarred ? add : remove)).toBeVisible();
   });
 
   test("uses the light theme baseline by default", async ({ page }) => {
@@ -287,7 +296,7 @@ test.describe("Ultra RSS Reader - basic rendering", () => {
 
     expect(articleId).toBeTruthy();
     await firstStarredArticle.click();
-    await page.getByRole("button", { name: /Toggle star|スターを切替/i }).click();
+    await page.getByRole("button", { name: /Toggle star|スターを切り替え/i }).click();
 
     await expect(articleList.locator(`[data-article-id="${articleId}"]`)).toBeVisible();
 

@@ -75,3 +75,51 @@ fn local_feed_fetch_error_categories_are_stable_and_safe() {
         LocalFeedSyncErrorKind::Other
     );
 }
+
+#[test]
+fn batch_sync_stops_on_storage_failure_even_after_rewording() {
+    use crate::domain::error::DatabaseErrorKind;
+
+    for provider in [ProviderKind::Local, ProviderKind::FreshRss] {
+        for source in [
+            DomainError::Persistence("write failed".into()),
+            DomainError::DatabasePersistence {
+                kind: DatabaseErrorKind::DiskFull,
+                message: "no space left".into(),
+            },
+        ] {
+            let mut failure = LocalFeedFailure::from(source);
+            match &mut failure.error {
+                AppError::UserVisible { message }
+                | AppError::UserVisibleWithKind { message, .. } => {
+                    *message = "保存できませんでした".into();
+                }
+                _ => panic!("expected a user-visible storage failure"),
+            }
+            let error = failure
+                .into_warning("News", &provider)
+                .expect_err("storage failures stop the batch");
+            assert_eq!(error.to_string(), "保存できませんでした");
+        }
+    }
+}
+
+#[test]
+fn batch_sync_keeps_fetch_warnings_even_when_the_message_mentions_storage() {
+    for (provider, phase) in [
+        (ProviderKind::Local, "sync"),
+        (ProviderKind::FreshRss, "provider sync"),
+    ] {
+        let mut failure = LocalFeedFailure::from(DomainError::Parse("bad feed".into()));
+        failure.error = AppError::UserVisible {
+            message: "Persistence error: remote feed".into(),
+        };
+        let warning = failure
+            .into_warning("News", &provider)
+            .expect("parsing errors remain warnings");
+        assert_eq!(
+            warning.message,
+            format!("Local feed 'News' failed during {phase}: Persistence error: remote feed")
+        );
+    }
+}

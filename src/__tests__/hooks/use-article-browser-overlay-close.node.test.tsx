@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { act, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeBrowserWebview } from "@/api/tauri-commands";
 import { useArticleBrowserOverlayClose } from "@/components/reader/hooks/article/use-article-browser-overlay-close";
@@ -237,6 +238,7 @@ describe("useArticleBrowserOverlayClose", () => {
     useUiStore.setState({
       selectedArticleId: "art-1",
       contentMode: "browser",
+      browserUrl: "https://example.com/article",
       browserCloseInFlight: true,
       pendingBrowserCloseAction: "next-article",
       pendingBrowserCloseActionQueue: ["next-article"],
@@ -286,9 +288,47 @@ describe("useArticleBrowserOverlayClose", () => {
     }
   });
 
+  it("does not return focus to the reader after an editor opens before the native close focus frame", async () => {
+    const row = document.createElement("button");
+    const dialog = document.createElement("div");
+    const editor = document.createElement("input");
+    dialog.dataset.slot = "dialog-content";
+    dialog.dataset.open = "";
+    dialog.append(editor);
+    document.body.append(row);
+    const store = useUiStore.getState();
+    store.selectArticle("art-1");
+    store.openBrowser("https://example.com/article");
+    const focusSelectedArticleRow = vi.fn(() => row.focus());
+    const { result } = renderHook(() =>
+      useArticleBrowserOverlayClose({
+        closeBrowser: store.closeBrowser,
+        focusSelectedArticleRow,
+        setBrowserCloseInFlight: store.setBrowserCloseInFlight,
+        setBrowserOverlayClosedPreference: vi.fn(),
+      }),
+    );
+
+    try {
+      act(() => result.current.finalizeClosedBrowserOverlay());
+      expect(document.activeElement).toBe(row);
+      document.body.append(dialog);
+      editor.focus();
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+      });
+      expect(document.activeElement).toBe(editor);
+      expect(focusSelectedArticleRow).toHaveBeenCalledOnce();
+    } finally {
+      row.remove();
+      dialog.remove();
+    }
+  });
+
   it("finalizes the overlay close immediately when the native close command stalls", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    closeBrowserWebviewMock.mockReturnValue(new Promise(() => {}));
+    const delayedClose = createDeferred<ReturnType<typeof Result.succeed<null>>>();
+    closeBrowserWebviewMock.mockReturnValue(delayedClose.promise);
     const originalSetFocusedPane = useUiStore.getState().setFocusedPane;
     const setFocusedPane = vi.fn((pane: "sidebar" | "list" | "content") => originalSetFocusedPane(pane));
     useUiStore.setState({
@@ -326,6 +366,8 @@ describe("useArticleBrowserOverlayClose", () => {
       await vi.runOnlyPendingTimersAsync();
     });
 
+    delayedClose.resolve(Result.succeed(null));
+    await delayedClose.promise;
     expect(warn).toHaveBeenCalledWith("Timed out closing embedded browser webview before returning to reader mode.");
   });
 
