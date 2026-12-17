@@ -1,5 +1,6 @@
 import { Trans, useTranslation } from "react-i18next";
 import { DestructiveConfirmDialogView, type DestructiveConfirmDialogViewProps } from "@/design-system";
+import enCommon from "@/locales/en/common.json";
 
 type DeleteTagDialogViewProps = {
   open: boolean;
@@ -36,12 +37,10 @@ export function DeleteTagDialogView({
       portalContainer={portalContainer}
       title={t("delete_tag")}
       description={
-        <Trans
-          i18nKey="confirm_delete_tag"
-          ns="reader"
-          values={{ name: tagName }}
-          components={{ strong: <strong /> }}
-        />
+        <Trans i18nKey="confirm_delete_tag" ns="reader" values={{ name: tagName }}>
+          Are you sure you want to delete <strong>{tagName}</strong>? This {enCommon.terms.tag} will be removed from all
+          articles. This cannot be undone.
+        </Trans>
       }
       cancelLabel={tc("cancel")}
       confirmLabel={tc("delete")}

@@ -1,5 +1,6 @@
 import { Trans, useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
+import enCommon from "@/locales/en/common.json";
 import { UnsubscribeFeedDialogView } from "./unsubscribe-feed-dialog-view";
 
 type UnsubscribeDialogProps = {
@@ -37,12 +38,11 @@ export function UnsubscribeDialog({
       open={open}
       title={t("unsubscribe")}
       description={
-        <Trans
-          i18nKey="confirm_unsubscribe"
-          ns="reader"
-          values={{ title: feed.title }}
-          components={{ strong: <strong /> }}
-        />
+        <Trans i18nKey="confirm_unsubscribe" ns="reader" values={{ title: feed.title }}>
+          Unsubscribe from <strong>{feed.title}</strong>? This removes the articles, stars, and {enCommon.terms.label}{" "}
+          assignments saved for this feed on this device. If this subscription exists on the connected FreshRSS server,
+          it will also be removed there. This cannot be undone.
+        </Trans>
       }
       cancelLabel={tc("cancel")}
       confirmLabel={t("unsubscribe")}
