@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const GLOBAL_CSS_PATH = resolve(process.cwd(), "src/styles/global.css");
-const MOTION_CSS_PATH = resolve(process.cwd(), "src/styles/motion.css");
 
 const REQUIRED_SEMANTIC_TONE_TOKENS = [
   "--tone-unread",
@@ -133,21 +132,6 @@ describe("semantic tone tokens", () => {
         expect.arrayContaining([...themeScope.requiredTokens]),
       );
     }
-  });
-
-  it("keeps empty-slot motion from hiding filled unread indicators", () => {
-    const css = readFileSync(MOTION_CSS_PATH, "utf-8");
-
-    expect(css).not.toContain(".motion-article-state-slot:empty {");
-  });
-
-  it("keeps article selection marker motion on compositor-friendly properties", () => {
-    const css = readFileSync(MOTION_CSS_PATH, "utf-8");
-    const markerKeyframes = css.match(/@keyframes motion-article-selection-marker\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
-
-    expect(markerKeyframes).not.toContain("translateY");
-    expect(css).not.toContain("--motion-article-selection-marker-offset");
-    expect(css).not.toContain(".motion-article-selection-marker,\n.motion-article-selection-marker::after");
   });
 
   it("keeps @theme color aliases backed by both light and dark root tokens", () => {

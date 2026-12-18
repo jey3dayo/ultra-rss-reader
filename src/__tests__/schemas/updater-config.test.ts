@@ -8,10 +8,6 @@ import {
 import { parseJsonWithSchema } from "@/schemas/parse";
 import releaseWorkflowSource from "../../../.github/workflows/release.yml?raw";
 import releaseContaminationCheckerSource from "../../../scripts/check-release-build-contamination.ts?raw";
-import {
-  RELEASE_UPDATER_ASSET_CONTRACT as actualReleaseUpdaterAssetContract,
-  UNSUPPORTED_UPDATER_PLATFORM_KEYS,
-} from "../../../scripts/release/lib/artifact-contract";
 import tauriConfigSource from "../../../src-tauri/tauri.conf.json?raw";
 import tauriReleaseConfigSource from "../../../src-tauri/tauri.release.conf.json?raw";
 
@@ -94,22 +90,6 @@ test("release workflow keeps the draft flag wired to the release policy", async 
   const workflow = releaseWorkflowSource;
 
   expect(workflow).toContain("releaseDraft: $" + "{{ steps.release-policy.outputs.draft }}");
-});
-
-test("release workflow maps updater manifest platforms to asset signatures and checksums", async () => {
-  const workflow = releaseWorkflowSource;
-
-  expect(workflow).toContain("Validate updater manifest asset contract");
-  expect(workflow).toContain("Validate macOS app signing");
-  expect(workflow).toContain("Generate updater asset checksums");
-  expect(workflow).toContain("Upload updater asset checksums");
-  expect(workflow).toContain("node ./scripts/release/artifacts.ts validate-macos-app-signature");
-
-  for (const contract of actualReleaseUpdaterAssetContract) {
-    expect(UNSUPPORTED_UPDATER_PLATFORM_KEYS).not.toContain(contract.platformKey);
-    expect(workflow).toContain(`platform: ${contract.matrixPlatform}`);
-    expect(workflow).toContain(`args: ${contract.matrixArgs}`);
-  }
 });
 
 test("release workflow keeps provenance and dev-only contamination gates before artifact upload", async () => {

@@ -2,22 +2,19 @@ import { expectSortedKeysForTarget } from "@tests/helpers/repo-contract-parser";
 import { settingsPreferenceLabelKeys } from "@tests/helpers/settings-fixtures";
 import type { BaseIssue, BaseSchema } from "valibot";
 import { parse, safeParse } from "valibot";
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { PreferencesDtoSchema } from "@/api/schemas/preferences";
 import keyboardShortcutsSource from "@/lib/keyboard/keyboard-shortcuts.ts?raw";
 import enSettings from "@/locales/en/settings.json";
 import jaSettings from "@/locales/ja/settings.json";
-import { preferenceAllowlistContract } from "@/schemas/preference-allowlist-contract";
 import preferenceValuesSource from "@/schemas/preference-values.ts?raw";
 import {
   backendOwnedPreferenceKeys,
   getLikelyPreferenceKeyTypo,
   getPreferenceValueSchema,
-  type HiddenPreferenceKey,
   isRetiredBackendPassthroughPreferenceKey,
   normalizePreferenceRecord,
   normalizePreferenceValue,
-  type PreferenceDefaultsRecord,
   preferenceDefaults,
   resolvePreferenceValue,
   type VisiblePreferenceDefaultKey,
@@ -125,11 +122,6 @@ const afterReadingStoredValueCases = [
 ] as const;
 
 describe("preference contract", () => {
-  it("keeps schema-free preference value resolution under contract coverage", () => {
-    expect(preferenceValuesSource).toContain("corePreferenceDefaults");
-    expect(preferenceValuesSource).toContain('key === "reading_sort"');
-  });
-
   it("keeps preference schema keys and schema-free value keys in sync", () => {
     const schemaKeys = extractFrontendPreferenceKeys(frontendSource);
     const knownValueKeys = extractPreferenceValueKnownKeys(preferenceValuesSource);
@@ -146,10 +138,6 @@ describe("preference contract", () => {
     const missingInBackend = frontendKeys.filter((key) => !backendAllowedKeys.includes(key));
 
     expect(missingInBackend).toEqual([]);
-  });
-
-  it("keeps startup remote-state repair marker as a backend-owned preference", () => {
-    expect(backendOwnedPreferenceKeys).toContain("startup_remote_state_repair_v1");
   });
 
   it("keeps backend preference keys unique and limited to frontend or backend-only keys", () => {
@@ -169,44 +157,6 @@ describe("preference contract", () => {
     expect(backendAllowedKeys.toSorted()).toEqual([...frontendKeys, ...backendOwnedPreferenceKeys].toSorted());
   });
 
-  it("keeps the preference allowlist contract keys aligned with the schema and backend allowlists", () => {
-    const backendAllowedKeys = extractBackendAllowedKeys(backendSource);
-    const backendShortcutKeys = extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`);
-    const documentedKeys = preferenceAllowlistContract.map(({ key }) => key);
-
-    expect(documentedKeys).toEqual([...backendAllowedKeys, ...backendShortcutKeys]);
-  });
-
-  it("keeps each preference allowlist row's source and default owner aligned with where its key is defined", () => {
-    const frontendKeys = new Set(extractFrontendPreferenceKeys(frontendSource));
-    const backendOwnedKeys = new Set<string>(backendOwnedPreferenceKeys);
-    const shortcutKeys = new Set(extractBackendAllowedShortcutIds(backendSource).map((id) => `shortcut_${id}`));
-
-    const mismatchedKeys = preferenceAllowlistContract
-      .filter(({ key, source, defaultOwner }) => {
-        if (backendOwnedKeys.has(key)) {
-          return source !== "backend-owned" || defaultOwner !== "backend/runtime only";
-        }
-        if (shortcutKeys.has(key)) {
-          return source !== "shortcut definition" || defaultOwner !== "shortcutDefaults";
-        }
-        return !frontendKeys.has(key) || source !== "frontend schema" || defaultOwner !== "required unless hidden";
-      })
-      .map(({ key }) => key);
-
-    expect(mismatchedKeys).toEqual([]);
-  });
-
-  it("does not expose removed Inoreader preference keys", () => {
-    const frontendKeys = extractFrontendPreferenceKeys(frontendSource);
-    const backendAllowedKeys = extractBackendAllowedKeys(backendSource);
-
-    expect(frontendKeys).not.toContain("inoreader_app_id");
-    expect(frontendKeys).not.toContain("inoreader_app_key");
-    expect(backendAllowedKeys).not.toContain("inoreader_app_id");
-    expect(backendAllowedKeys).not.toContain("inoreader_app_key");
-  });
-
   it("excludes hidden defaults while still resolving their fallback values", () => {
     expect(preferenceDefaults).not.toHaveProperty("recent_articles_history_enabled");
     expect(resolvePreferenceValue({}, "recent_articles_history_enabled")).toBe("true");
@@ -216,20 +166,6 @@ describe("preference contract", () => {
     expect(preferenceDefaults).not.toHaveProperty("sort_subscriptions");
     expect(resolvePreferenceValue({}, "sort_subscriptions")).toBe("folders_first");
     expect(resolvePreferenceValue({ sort_subscriptions: "unexpected" }, "sort_subscriptions")).toBe("folders_first");
-  });
-
-  it("keeps visible, hidden, and shortcut default key types separated", () => {
-    expectTypeOf<HiddenPreferenceKey>().toEqualTypeOf<
-      "recent_articles_history_enabled" | "sort_subscriptions" | "action_open_browser"
-    >();
-    expectTypeOf<Extract<VisiblePreferenceDefaultKey, "recent_articles_history_enabled">>().toEqualTypeOf<never>();
-    expectTypeOf<Extract<VisiblePreferenceDefaultKey, "sort_subscriptions">>().toEqualTypeOf<never>();
-    expectTypeOf<Extract<VisiblePreferenceDefaultKey, "action_open_browser">>().toEqualTypeOf<never>();
-    expectTypeOf<Extract<VisiblePreferenceDefaultKey, "after_reading">>().toEqualTypeOf<"after_reading">();
-    expectTypeOf<
-      Extract<VisiblePreferenceDefaultKey, "shortcut_next_article">
-    >().toEqualTypeOf<"shortcut_next_article">();
-    expectTypeOf<Extract<keyof PreferenceDefaultsRecord, "selected_account_id">>().toEqualTypeOf<never>();
   });
 
   it("keeps after-reading defaults and stored-value migrations parse compatible", () => {

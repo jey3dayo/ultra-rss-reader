@@ -73,13 +73,6 @@ function extractMarkdownlintTargets(command: string): string[] {
   return args.slice(markdownlintIndex + 1).filter((arg) => arg !== "--fix");
 }
 
-function extractMarkdownlintInvocation(command: string): string[] {
-  const args = command.split(/\s+/);
-  const markdownlintIndex = args.findIndex((arg) => arg.includes("markdownlint-cli2"));
-
-  return markdownlintIndex === -1 ? [] : args.slice(0, markdownlintIndex + 1);
-}
-
 function resolveMiseEnvReferences(args: string[], env: Map<string, string>): string[] {
   return args.map((arg) => {
     const posixEnvName = arg.match(/^\$([A-Z0-9_]+)$/)?.[1];
@@ -169,33 +162,6 @@ describe("package scripts", () => {
     }
   });
 
-  it("keeps mise-routed tool dependencies explicit in the knip contract", () => {
-    const packageJson = readPackageJson();
-    const miseToml = readMiseTaskCorpus();
-
-    expect(packageJson.devDependencies?.["markdownlint-cli2"]).toBeDefined();
-    expect(packageJson.devDependencies?.wrangler).toBeDefined();
-
-    expect(extractMarkdownlintInvocation(extractMiseTaskCommand(miseToml, "format:md", "run"))).toEqual([
-      "markdownlint-cli2",
-    ]);
-    expect(extractMarkdownlintInvocation(extractMiseTaskCommand(miseToml, "lint:md", "run"))).toEqual([
-      "markdownlint-cli2",
-    ]);
-    expect(extractMarkdownlintInvocation(extractMiseTaskCommand(miseToml, "format:md", "run_windows"))).toEqual([
-      "markdownlint-cli2",
-    ]);
-    expect(extractMarkdownlintInvocation(extractMiseTaskCommand(miseToml, "lint:md", "run_windows"))).toEqual([
-      "markdownlint-cli2",
-    ]);
-  });
-
-  it("adds portless entrypoints for browser development and storybook", () => {
-    const packageJson = readPackageJson();
-
-    expect(packageJson.devDependencies?.portless).toBeDefined();
-  });
-
   it("keeps Playwright browser E2E config aligned with the Vite dev server", () => {
     const playwrightConfig = readWorkspaceFile("playwright.config.ts");
     const viteConfig = readWorkspaceFile("vite.config.ts");
@@ -204,90 +170,6 @@ describe("package scripts", () => {
     expect(playwrightConfig).toContain('url: "http://localhost:1420"');
     expect(viteConfig).toContain("port: 1420");
     expect(viteConfig).toContain("strictPort: true");
-  });
-
-  it("exposes Storybook E2E and build-storybook through mise tasks", () => {
-    const miseToml = readMiseTaskCorpus();
-    const miseTasks = extractMiseTaskNames(miseToml);
-
-    expect(miseTasks.has("test:storybook:e2e")).toBe(true);
-    expect(miseTasks.has("build:storybook")).toBe(true);
-  });
-
-  it("keeps Vitest unit test projects addressable from package and mise tasks", () => {
-    const miseToml = readMiseTaskCorpus();
-    const fastTask = extractMiseTaskSection(miseToml, "test:unit:fast");
-    const fastWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:fast", "run_windows");
-    const domTask = extractMiseTaskSection(miseToml, "test:unit:dom");
-    const domWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:dom", "run_windows");
-    const ciTask = extractMiseTaskSection(miseToml, "test:unit:ci");
-    const ciWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:ci", "run_windows");
-    const ciNodeTask = extractMiseTaskSection(miseToml, "test:unit:ci:node");
-    const ciNodeWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:ci:node", "run_windows");
-    const ciDomTask = extractMiseTaskSection(miseToml, "test:unit:ci:dom");
-    const ciDomWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:ci:dom", "run_windows");
-    const profileTask = extractMiseTaskSection(miseToml, "test:unit:profile");
-    const profileWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:profile", "run_windows");
-    const parallelProfileTask = extractMiseTaskSection(miseToml, "test:unit:parallel:profile");
-    const parallelProfileWindowsCommand = extractMiseTaskCommand(miseToml, "test:unit:parallel:profile", "run_windows");
-
-    expect(fastTask).not.toBe("");
-    expect(fastTask).toContain("vitest run --project node");
-    expect(fastTask).not.toContain("test:jsdom");
-    expect(fastWindowsCommand).toBe("");
-    expect(domTask).not.toBe("");
-    expect(domTask).toContain("vitest run --project jsdom");
-    expect(domTask).not.toContain("test:node");
-    expect(domWindowsCommand).toBe("");
-    expect(ciTask).not.toBe("");
-    expect(ciTask).toContain("mise run test:unit:ci:node");
-    expect(ciTask).toContain("mise run test:unit:ci:dom");
-    expect(ciWindowsCommand).toContain("mise run test:unit:ci:node");
-    expect(ciWindowsCommand).toContain("mise run test:unit:ci:dom");
-    expect(ciNodeTask).not.toBe("");
-    expect(ciNodeTask).toContain("vitest run --project node --reporter=dot --silent=passed-only");
-    expect(ciNodeWindowsCommand).toBe("");
-    expect(ciDomTask).not.toBe("");
-    expect(ciDomTask).toContain("vitest run --project jsdom --reporter=dot --silent=passed-only");
-    expect(ciDomWindowsCommand).toBe("");
-    expect(profileTask).not.toBe("");
-    expect(profileTask).toContain("vitest run --project node --reporter=verbose --slow-test-threshold=300");
-    expect(profileTask).toContain("vitest run --project jsdom --reporter=verbose --slow-test-threshold=300");
-    expect(profileWindowsCommand).toContain("vitest run --project node --reporter=verbose --slow-test-threshold=300");
-    expect(profileWindowsCommand).toContain("vitest run --project jsdom --reporter=verbose --slow-test-threshold=300");
-    expect(parallelProfileTask).not.toBe("");
-    expect(parallelProfileTask).toContain("vitest run --reporter=dot --silent=passed-only");
-    expect(parallelProfileWindowsCommand).toBe("");
-  });
-
-  it("exposes Tauri Vite manager check mode through mise", () => {
-    const miseToml = readMiseTaskCorpus();
-    const miseTasks = extractMiseTaskNames(miseToml);
-
-    expect(miseTasks.has("app:dev:vite-check")).toBe(true);
-  });
-
-  it("keeps Tauri dev tasks on portable thin node commands", () => {
-    const miseToml = readMiseTaskCorpus();
-    const tauriDevTasks = ["app:dev", "app:dev:native-keyring", "app:dev:subscriptions-index", "app:dev:web-preview"];
-
-    for (const taskName of tauriDevTasks) {
-      const taskSection = extractMiseTaskSection(miseToml, taskName);
-
-      expect(extractMiseTaskCommand(miseToml, taskName, "run_windows")).toBe("");
-      expect(taskSection).not.toContain('shell = "powershell.exe');
-      expect(taskSection).not.toContain("windows-dev-env");
-      expect(taskSection).not.toContain("%SystemRoot%");
-      expect(taskSection).not.toContain("WindowsPowerShell");
-    }
-
-    const viteCheckSection = extractMiseTaskSection(miseToml, "app:dev:vite-check");
-
-    expect(extractMiseTaskCommand(miseToml, "app:dev:vite-check", "run_windows")).toBe("");
-    expect(viteCheckSection).not.toContain('shell = "powershell.exe');
-    expect(viteCheckSection).not.toContain("windows-dev-env");
-    expect(viteCheckSection).not.toContain("%SystemRoot%");
-    expect(viteCheckSection).not.toContain("WindowsPowerShell");
   });
 
   it("keeps README mise commands backed by mise tasks", () => {

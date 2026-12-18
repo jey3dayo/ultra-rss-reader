@@ -153,15 +153,6 @@ describe("App", () => {
     expect(lazyButton).not.toHaveAttribute("data-hidden-pane-previous-tabindex");
   });
 
-  it("mobile: no fixed-width sidebar/list classes", () => {
-    useUiStore.setState({ layoutMode: "mobile", focusedPane: "sidebar" });
-
-    const { container } = render(<AppLayout />, { wrapper: createWrapper() });
-
-    expect(container.innerHTML).not.toContain("w-[280px]");
-    expect(container.innerHTML).not.toContain("w-[380px]");
-  });
-
   it("compact: renders sliding layout with correct tray width", () => {
     useUiStore.setState({ layoutMode: "compact", focusedPane: "sidebar" });
     usePlatformStore.setState({

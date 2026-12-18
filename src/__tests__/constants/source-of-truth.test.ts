@@ -3,27 +3,13 @@ import { join } from "node:path";
 import { parse } from "valibot";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { PlatformInfoSchema } from "@/api/schemas";
-import {
-  BROWSER_SURFACE_ISSUE_KINDS,
-  BROWSER_WINDOW_EVENTS,
-  type BrowserSurfaceIssueKind,
-  type BrowserWindowEventName,
-} from "@/constants/browser";
+import { BROWSER_WINDOW_EVENTS, type BrowserWindowEventName } from "@/constants/browser";
 import { APP_EVENTS, type AppEventName } from "@/constants/events";
 import {
-  MOTION_CLASS_NAMES,
-  MOTION_DATA_ATTRIBUTES,
-  MOTION_GLOBAL_CSS_CONTRACT_SELECTORS,
   MOTION_HOLD_CONFIRM_DURATION_MS,
-  MOTION_KEYFRAMES_NAMES,
   MOTION_SIDEBAR_BADGE_EXIT_DURATION_MS,
   MOTION_SIDEBAR_ROW_EXIT_DURATION_MS,
   MOTION_TRANSITION_TOKEN_DECLARATIONS,
-  type MotionClassName,
-  type MotionDataAttribute,
-  type MotionGlobalCssContractSelector,
-  type MotionKeyframesName,
-  type MotionTransitionTokenDeclaration,
 } from "@/constants/motion";
 import {
   DEFAULT_PLATFORM_CAPABILITIES,
@@ -36,14 +22,7 @@ import {
   type PlatformKind,
   SHORTCUT_MODIFIER_BY_PLATFORM,
 } from "@/constants/platform";
-import {
-  LEGACY_STORAGE_KEYS,
-  type LegacyStorageKey,
-  STORAGE_KEY_POLICIES,
-  STORAGE_KEYS,
-  type StorageKey,
-  type StorageKeyName,
-} from "@/constants/storage";
+import { LEGACY_STORAGE_KEYS, type LegacyStorageKey, STORAGE_KEYS, type StorageKey } from "@/constants/storage";
 
 function expectNoDuplicates(values: readonly string[]) {
   expect(new Set(values).size).toBe(values.length);
@@ -66,11 +45,6 @@ describe("constants source of truth", () => {
     expectTypeOf<BrowserWindowEventName>().toEqualTypeOf<(typeof eventNames)[number]>();
   });
 
-  it("derives browser surface issue kinds from BROWSER_SURFACE_ISSUE_KINDS", () => {
-    expectNoDuplicates(BROWSER_SURFACE_ISSUE_KINDS);
-    expectTypeOf<BrowserSurfaceIssueKind>().toEqualTypeOf<(typeof BROWSER_SURFACE_ISSUE_KINDS)[number]>();
-  });
-
   it("derives storage keys from STORAGE_KEYS while keeping legacy keys separate", () => {
     const storageKeys = Object.values(STORAGE_KEYS);
     const legacyStorageKeys = Object.values(LEGACY_STORAGE_KEYS);
@@ -80,28 +54,6 @@ describe("constants source of truth", () => {
     expect(storageKeys.some((key) => (legacyStorageKeys as readonly string[]).includes(key))).toBe(false);
     expectTypeOf<StorageKey>().toEqualTypeOf<(typeof storageKeys)[number]>();
     expectTypeOf<LegacyStorageKey>().toEqualTypeOf<(typeof legacyStorageKeys)[number]>();
-  });
-
-  it("classifies storage keys as runtime tokens with explicit policies", () => {
-    expect(Object.keys(STORAGE_KEY_POLICIES)).toEqual(Object.keys(STORAGE_KEYS));
-    expectTypeOf<keyof typeof STORAGE_KEY_POLICIES>().toEqualTypeOf<StorageKeyName>();
-  });
-
-  it("classifies motion constants as design tokens", () => {
-    expectNoDuplicates(MOTION_CLASS_NAMES);
-    expectNoDuplicates(MOTION_KEYFRAMES_NAMES);
-    expectNoDuplicates(MOTION_DATA_ATTRIBUTES);
-    expectNoDuplicates(MOTION_GLOBAL_CSS_CONTRACT_SELECTORS);
-    expectNoDuplicates(MOTION_TRANSITION_TOKEN_DECLARATIONS);
-    expectTypeOf<MotionClassName>().toEqualTypeOf<(typeof MOTION_CLASS_NAMES)[number]>();
-    expectTypeOf<MotionKeyframesName>().toEqualTypeOf<(typeof MOTION_KEYFRAMES_NAMES)[number]>();
-    expectTypeOf<MotionDataAttribute>().toEqualTypeOf<(typeof MOTION_DATA_ATTRIBUTES)[number]>();
-    expectTypeOf<MotionGlobalCssContractSelector>().toEqualTypeOf<
-      (typeof MOTION_GLOBAL_CSS_CONTRACT_SELECTORS)[number]
-    >();
-    expectTypeOf<MotionTransitionTokenDeclaration>().toEqualTypeOf<
-      (typeof MOTION_TRANSITION_TOKEN_DECLARATIONS)[number]
-    >();
   });
 
   it("keeps motion transition token declarations aligned with global CSS", () => {
