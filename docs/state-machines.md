@@ -154,7 +154,7 @@ owner: project-maintainers
 - 弱点: `clearArticle` は `selectedArticleId:null, contentMode:"empty"` のみで browser系フィールドを触らないため、アクション単体では `contentMode:"empty" && browserUrl≠null` を作れる。`contentMode:"reader" && selectedArticleId===null` 等が型上すべて表現可能。
 - 対比の良い例: `ArticleViewSelectionState`（`use-article-view-selection.ts:27-33`）は `{kind:"subscriptions-index"} | {kind:"browser-only", browserUrl} | {kind:"empty", emptyReason} | {kind:"loading"} | {kind:"not-found"} | {kind:"article", article}` と、表示に必要なデータが kind ごとに型で必須化されている。**store側の生フラグ群をこの共用体へ寄せるのが移行の雛形。**
 
-### 3.3 ブラウザ（WebView）ライフサイクル — 状態の三重符号化
+### 3.3 Webプレビュー（WebView）ライフサイクル — 状態の三重符号化
 
 - 場所: ローカル実体 `src/components/reader/hooks/browser/use-browser-view-runtime.ts:45` の `useState<BrowserWebviewState|null>`／store側ミラー `browserNavigationState`（同期は `src/components/reader/browser-webview-state.ts:14-33` が ref と両方へ手書き）／overlay開閉 `src/components/reader/browser-view.tsx:180-208` の `useReducer<boolean>`／失敗表現 `use-browser-view-surface-state.ts:62` の `surfaceIssue`＋props の `isLoading`／`runtimeUnavailable` から導く `activeSurfaceIssue`
 - 弱点: store の navigationState とローカル状態の乖離、`is_loading:true` のまま surfaceIssue（失敗）表示、`overlayOpen:false`（アニメーション前）なのに webview は生成済み、等。世代管理も `load_generation`・`fallbackInFlightRef`・request-id 系 ref に分散。
@@ -514,7 +514,7 @@ owner: project-maintainers
 
 ---
 
-## 10. Rust側：内蔵ブラウザ WebView
+## 10. Rust側：Webプレビュー
 
 ### 10.1 Tracker の複合状態（単一 pending スロット）
 
@@ -614,7 +614,7 @@ owner: project-maintainers
 - 遷移前に UI snapshot（browserUrl/contentMode/focusedPane/selectedArticleId/selection/selectionHistory/viewMode/webPreviewSessionMode）を取り、失敗時だけ最新リクエストの場合に `useUiStore.setState(snapshot)` で復元する明示的な中断・復帰設計がある箇所。
 - 弱点: snapshot に `browserArticleId/articleEngagement/browserCloseInFlight/pendingBrowserCloseActionQueue` が含まれない。途中まで進んだ後の失敗では、復元後も browserArticleId はランディング先のまま・engagement="preview" が残り、上記コンテンツ表示フローと不整合になり得る。
 
-### 12.6 ブラウザオーバーレイ自動開閉（Webプレビュー）
+### 12.6 Webプレビューの自動開閉
 
 - 場所: `src/lib/articles/article-display.ts:6,220-286`、`hooks/article/use-article-browser-overlay-display.ts:24-71`
 - store に「表示すべきか」の単一フィールドはなく、`webPreviewSessionMode="auto"|"forced-on"|"forced-off"`（セッション全体）×アプリ既定×フィード上書き×URL 有無を `resolveArticleDisplay` で合成し、その変化を effect が検知して `openBrowser/closeBrowser` を呼ぶ。手動で開く=`forced-on`、閉じる=`forced-off` に書く。
