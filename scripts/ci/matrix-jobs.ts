@@ -22,9 +22,8 @@ export function expectedMatrixJobs(plan: Plan): string[] {
       ? frontend.flatMap((os) => [1, 2].map((shard) => `Check: Test (jsdom ${os} shard ${shard})`))
       : []),
     ...(required.build ? ["Check: Build (ubuntu-latest)"] : []),
-    ...(required["rust-clippy"]
-      ? ["ubuntu-latest", "windows-latest", "macos-latest"].map((os) => `Check: Rust Clippy (${os})`)
-      : []),
+    ...(required["rust-clippy"] ? ["ubuntu-latest", "windows-latest"].map((os) => `Check: Rust Clippy (${os})`) : []),
+    ...(required["macos-native"] ? ["Check: macOS native smoke"] : []),
     ...(required["test-rust"] ? ["ubuntu-latest", "windows-latest"].map((os) => `Check: Test (Rust) (${os})`) : []),
   ];
 }
