@@ -57,6 +57,8 @@
       "title": "v{{version}} のリリースノート",
       "history": "バージョン履歴",
       "installed": "v{{version}}（インストール済み）",
+      "installed_badge": "インストール済み",
+      "page": "{{page}} ページ目",
       "newer": "新しいバージョン",
       "older": "以前のバージョン",
       "history_empty": "このページに公開版はありません。",
@@ -71,6 +73,8 @@
       "empty": "このバージョンのリリースノートは公開されていません。",
       "network_error": "GitHub に接続できませんでした。ネットワーク接続を確認してください。",
       "load_error": "GitHub からリリースノートを取得できませんでした。",
+      "store_network_error": "接続できませんでした。ネットワーク接続を確認してください。",
+      "store_load_error": "リリースノートを取得できませんでした。時間をおいてお試しください。",
       "unavailable": "この環境ではリリースノートを取得できません。",
       "open_github": "GitHub で開く"
     },

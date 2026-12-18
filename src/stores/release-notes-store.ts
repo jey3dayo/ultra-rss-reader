@@ -3,12 +3,12 @@ import { create } from "zustand";
 import { getReleaseNotes, openExternalUrl } from "@/api/tauri-commands";
 import { RELEASE_NOTES_URL } from "@/constants/browser";
 import { getRestorableActiveElement } from "@/lib/dom/focus-restore";
-import { formatStoreReleaseNotes, isMicrosoftStoreBuild, parseReleaseNotes } from "@/lib/release-notes";
+import { parseDisplayReleaseNotes } from "@/lib/release-notes";
 import { version as appVersion } from "../../package.json";
 
 type ReleaseNotesContent =
   | { status: "loading" | "empty" | "network_error" | "load_error" | "unavailable" }
-  | { status: "ready"; sections: ReturnType<typeof parseReleaseNotes> };
+  | { status: "ready"; sections: ReturnType<typeof parseDisplayReleaseNotes> };
 
 type ReleaseNotesRequest = { version: string; trigger: HTMLElement | null };
 
@@ -36,8 +36,7 @@ function setContent(request: ReleaseNotesRequest, content: ReleaseNotesContent):
 }
 
 function parseContent(body: string | null): ReleaseNotesContent {
-  const text = body ?? "";
-  const sections = parseReleaseNotes(isMicrosoftStoreBuild() ? formatStoreReleaseNotes(text) : text);
+  const sections = parseDisplayReleaseNotes(body ?? "");
   return sections.length > 0 ? { status: "ready", sections } : { status: "empty" };
 }
 
