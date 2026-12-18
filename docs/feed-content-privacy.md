@@ -228,7 +228,7 @@ Clipboard support-copy contract:
 Storage quota contract:
 
 - Browser storage quota exhaustion must not cascade into additional local storage writes for preferences, sidebar expanded-folder state, command history, or debug diagnostics.
-- Preferences, sidebar, history, and debug surfaces must continue with in-memory fallback and preserve recovery UI when persistence fails.
+- Preferences, sidebar expanded-folder state, command history, and debug diagnostics must all continue with in-memory fallback when local storage writes fail, and recovery UI must remain visible when persistence fails.
 - A warning-once diagnostic may be emitted only by the diagnostics owner and must not require a successful local storage write to suppress repeats.
 
 ### User-Facing Error Correlation
