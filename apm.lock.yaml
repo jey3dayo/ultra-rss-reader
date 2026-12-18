@@ -13,13 +13,13 @@ dependencies:
   - .claude/skills/tauri-icon-gen/SKILL.md
   - .claude/skills/tauri-icon-gen/scripts/remove_white_bg.py
   deployed_file_hashes:
-    .agents/skills/tauri-icon-gen/SKILL.md: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+    .agents/skills/tauri-icon-gen/SKILL.md: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
     .agents/skills/tauri-icon-gen/scripts/remove_white_bg.py: sha256:563bcd994524cd61b895bcde8561e247d29cd73cbd6af06759aa79c8fee592a7
-    .claude/skills/tauri-icon-gen/SKILL.md: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+    .claude/skills/tauri-icon-gen/SKILL.md: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
     .claude/skills/tauri-icon-gen/scripts/remove_white_bg.py: sha256:563bcd994524cd61b895bcde8561e247d29cd73cbd6af06759aa79c8fee592a7
   source: local
   local_path: ./.apm/skills/tauri-icon-gen
-  content_hash: sha256:3f2f5b8cbcf25e1144f87ad39dd95f9238e934c0dcb8382fc8ec74009f5ae498
+  content_hash: sha256:d17de3dc5f1540f0a1434a8b64eab6d80df2d530def50f547e23f596586623b7
 - repo_url: _local/tauri-webview-geometry
   name: tauri-webview-geometry
   version: unknown
@@ -39,14 +39,14 @@ dependencies:
     .agents/skills/tauri-webview-geometry/SKILL.md: sha256:a207ea36720f5f1a3cedff710ca36bf7f32411b9f3dd1485aa3a0266b20ce768
     .agents/skills/tauri-webview-geometry/agents/openai.yaml: sha256:4ed20d4f9141cf4909a2c34fb6226c738f38021887b3dc6b16922709527ebfa7
     .agents/skills/tauri-webview-geometry/references/geometry-model.md: sha256:3d31e2c9075415414b1acb1939329b51cce92a3cfe6d44f25b5c826c275c58b4
-    .agents/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
+    .agents/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
     .claude/skills/tauri-webview-geometry/SKILL.md: sha256:a207ea36720f5f1a3cedff710ca36bf7f32411b9f3dd1485aa3a0266b20ce768
     .claude/skills/tauri-webview-geometry/agents/openai.yaml: sha256:4ed20d4f9141cf4909a2c34fb6226c738f38021887b3dc6b16922709527ebfa7
     .claude/skills/tauri-webview-geometry/references/geometry-model.md: sha256:3d31e2c9075415414b1acb1939329b51cce92a3cfe6d44f25b5c826c275c58b4
-    .claude/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
+    .claude/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
   source: local
   local_path: ./.apm/skills/tauri-webview-geometry
-  content_hash: sha256:f60dff004e1bcfc64cd3761f4e7123d5c5fc6efb6f69b5ddd9480b7f91073a73
+  content_hash: sha256:ecdb9bd8aec0b907dbcf7e4b5823e1c930069e1d6ee2be632dd503b32948f01a
 - repo_url: apollographql/skills
   name: rust-best-practices
   host: github.com
@@ -339,7 +339,7 @@ deployments:
   - ./.apm/skills/tauri-icon-gen
   - .
   active_owner: ./.apm/skills/tauri-icon-gen
-  content_hash: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+  content_hash: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
 - kind: project-relative
   target: claude
   value: .claude/skills/tauri-icon-gen/scripts/remove_white_bg.py
@@ -399,7 +399,7 @@ deployments:
   - ./.apm/skills/tauri-webview-geometry
   - .
   active_owner: ./.apm/skills/tauri-webview-geometry
-  content_hash: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
+  content_hash: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
 - kind: project-relative
   target: claude
   value: .claude/skills/tauri/LICENSE
@@ -590,7 +590,7 @@ deployments:
   - ./.apm/skills/tauri-icon-gen
   - .
   active_owner: ./.apm/skills/tauri-icon-gen
-  content_hash: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+  content_hash: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
 - kind: project-relative
   target: codex
   value: .agents/skills/tauri-icon-gen/scripts/remove_white_bg.py
@@ -650,7 +650,7 @@ deployments:
   - ./.apm/skills/tauri-webview-geometry
   - .
   active_owner: ./.apm/skills/tauri-webview-geometry
-  content_hash: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
+  content_hash: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
 - kind: project-relative
   target: codex
   value: .agents/skills/tauri/LICENSE
@@ -730,15 +730,15 @@ local_deployed_files:
 - .claude/skills/tauri-webview-geometry/references/geometry-model.md
 - .claude/skills/tauri-webview-geometry/references/lifecycle-contracts.md
 local_deployed_file_hashes:
-  .agents/skills/tauri-icon-gen/SKILL.md: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+  .agents/skills/tauri-icon-gen/SKILL.md: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
   .agents/skills/tauri-icon-gen/scripts/remove_white_bg.py: sha256:563bcd994524cd61b895bcde8561e247d29cd73cbd6af06759aa79c8fee592a7
   .agents/skills/tauri-webview-geometry/SKILL.md: sha256:a207ea36720f5f1a3cedff710ca36bf7f32411b9f3dd1485aa3a0266b20ce768
   .agents/skills/tauri-webview-geometry/agents/openai.yaml: sha256:4ed20d4f9141cf4909a2c34fb6226c738f38021887b3dc6b16922709527ebfa7
   .agents/skills/tauri-webview-geometry/references/geometry-model.md: sha256:3d31e2c9075415414b1acb1939329b51cce92a3cfe6d44f25b5c826c275c58b4
-  .agents/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
-  .claude/skills/tauri-icon-gen/SKILL.md: sha256:4504f64c0d61854a6358164e25dc052a7e48e0b189a84427bec633c639a84570
+  .agents/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
+  .claude/skills/tauri-icon-gen/SKILL.md: sha256:a399058cb035101fbc14387a277e0dfa3fca5a1e8e0082492619ef899d232cd2
   .claude/skills/tauri-icon-gen/scripts/remove_white_bg.py: sha256:563bcd994524cd61b895bcde8561e247d29cd73cbd6af06759aa79c8fee592a7
   .claude/skills/tauri-webview-geometry/SKILL.md: sha256:a207ea36720f5f1a3cedff710ca36bf7f32411b9f3dd1485aa3a0266b20ce768
   .claude/skills/tauri-webview-geometry/agents/openai.yaml: sha256:4ed20d4f9141cf4909a2c34fb6226c738f38021887b3dc6b16922709527ebfa7
   .claude/skills/tauri-webview-geometry/references/geometry-model.md: sha256:3d31e2c9075415414b1acb1939329b51cce92a3cfe6d44f25b5c826c275c58b4
-  .claude/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:65bf7daba079327f1e28eea8781798260d083fe16ec8ccf234d99262c6302ac2
+  .claude/skills/tauri-webview-geometry/references/lifecycle-contracts.md: sha256:7507debcb383470e46b00448c17b0aaa13f3d8925b99314627f9adbcda4c96c7
