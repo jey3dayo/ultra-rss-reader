@@ -7,31 +7,6 @@ export type SchemaParseError = ValiError<RuntimeSchema>;
 
 type NullableParseResult<TSchema extends RuntimeSchema> = SchemaOutput<TSchema> | null;
 
-export const PARSE_JSON_WITH_SCHEMA_OR_NULL_CALLER_OWNERS = [
-  {
-    owner: "reading position",
-    fallbackBoundary: "device-local reader position",
-    callsite: "src/lib/reader/reading-position-storage.ts",
-    callCount: 1,
-    fallbackBehavior: "Hide the resume action when the position is invalid or unreadable.",
-  },
-  {
-    owner: "sidebar startup folder expansion",
-    fallbackBoundary: "localStorage UI cache recovery",
-    callsite: "src/components/reader/hooks/sidebar/use-sidebar-startup-folder-expansion.ts",
-    callCount: 3,
-    fallbackBehavior: "Drops malformed or schema-invalid expansion cache and rebuilds from visible accounts.",
-  },
-  {
-    owner: "subscription review decisions storage",
-    fallbackBoundary: "localStorage persisted decisions recovery",
-    callsite: "src/lib/subscriptions/subscription-review-storage.ts",
-    callCount: 1,
-    fallbackBehavior:
-      "Drops malformed or schema-invalid persisted decisions and continues with in-memory decisions for the session.",
-  },
-] as const;
-
 export function isSchemaParseError(error: unknown): error is SchemaParseError {
   return isValiError(error);
 }
