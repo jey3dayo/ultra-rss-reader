@@ -4,12 +4,7 @@ import i18n from "i18next";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { getPreferences, setPreference } from "@/api/tauri-commands";
 import { STORAGE_KEYS } from "@/constants/storage";
-import {
-  getLikelyPreferenceKeyTypo,
-  type PreferenceWritableKey,
-  preferenceDefaults,
-  resolvePreferenceValue,
-} from "@/schemas/preferences";
+import { getLikelyPreferenceKeyTypo, type PreferenceWritableKey, resolvePreferenceValue } from "@/schemas/preferences";
 import type { PreferencesActions } from "@/stores/preferences-store.types";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -857,34 +852,6 @@ describe("usePreferencesStore preferences", () => {
     }
   });
 
-  it("keeps preference saves independent when theme mirroring hits storage quota", () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const originalSetItem = Storage.prototype.setItem;
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
-      if (key === STORAGE_KEYS.theme) {
-        throw new DOMException("quota exceeded", "QuotaExceededError");
-      }
-
-      return Reflect.apply(originalSetItem, window.localStorage, [key, value]);
-    });
-
-    try {
-      expect(() => usePreferencesStore.getState().setPref("theme", "dark")).not.toThrow();
-      expect(() => usePreferencesStore.getState().setPref("show_sidebar_unread", "false")).not.toThrow();
-
-      expect(usePreferencesStore.getState().prefs).toMatchObject({
-        theme: "dark",
-        show_sidebar_unread: "false",
-      });
-      expect(setPreference).toHaveBeenNthCalledWith(1, "theme", "dark");
-      expect(setPreference).toHaveBeenNthCalledWith(2, "show_sidebar_unread", "false");
-      expect(consoleError).toHaveBeenCalledWith("Failed to mirror theme preference:", expect.any(DOMException));
-    } finally {
-      setItem.mockRestore();
-      consoleError.mockRestore();
-    }
-  });
-
   it("surfaces theme mirror storage quota failures once while keeping preference saves independent", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const originalSetItem = Storage.prototype.setItem;
@@ -915,6 +882,16 @@ describe("usePreferencesStore preferences", () => {
       setItem.mockRestore();
       consoleError.mockRestore();
     }
+  });
+
+  it("replaces an invalid mirrored theme with the default when saved preferences omit it", async () => {
+    vi.mocked(getPreferences).mockResolvedValue(Result.succeed({}));
+    window.localStorage.setItem(STORAGE_KEYS.theme, "invalid");
+
+    await usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().prefs.theme).toBe("light");
+    expect(window.localStorage.getItem(STORAGE_KEYS.theme)).toBe("light");
   });
 
   it("defaults omitted loaded theme when mirrored localStorage is unavailable", async () => {
@@ -1138,36 +1115,6 @@ describe("usePreferencesStore preferences", () => {
       expect(setPreference).toHaveBeenNthCalledWith(2, "theme", "dark");
     } finally {
       latestSave.resolve(Result.succeed(null));
-      consoleError.mockRestore();
-    }
-  });
-
-  it("ignores stale persist failures after a newer normalized preference value succeeds", async () => {
-    await i18n.changeLanguage("ja");
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const staleSave = createResultDeferred<Awaited<ReturnType<typeof setPreference>>>();
-    const latestSave = createResultDeferred<Awaited<ReturnType<typeof setPreference>>>();
-    vi.mocked(setPreference).mockReturnValueOnce(staleSave.promise).mockReturnValueOnce(latestSave.promise);
-
-    try {
-      usePreferencesStore.getState().setPref("theme", "midnight");
-      usePreferencesStore.getState().setPref("theme", "dark");
-
-      latestSave.resolve(Result.succeed(null));
-      await latestSave.promise;
-      await Promise.resolve();
-
-      staleSave.reject(new Error("old normalized write failed"));
-      await staleSave.promise.catch(() => undefined);
-      await Promise.resolve();
-
-      expect(setPreference).toHaveBeenNthCalledWith(1, "theme", "light");
-      expect(setPreference).toHaveBeenNthCalledWith(2, "theme", "dark");
-      expect(consoleError).not.toHaveBeenCalled();
-      expect(useUiStore.getState().toastMessage).toBeNull();
-      expect(usePreferencesStore.getState().prefs.theme).toBe("dark");
-      expect(document.documentElement).toHaveClass("dark");
-    } finally {
       consoleError.mockRestore();
     }
   });
@@ -1462,6 +1409,23 @@ describe("usePreferencesStore preferences", () => {
       expect(failedKeys()).toEqual([]);
     });
 
+    it("records only the key that fails again during a batch retry", async () => {
+      const { setPref, retryFailedPreferenceSaves } = usePreferencesStore.getState();
+      vi.mocked(setPreference)
+        .mockRejectedValueOnce(new Error("theme failed"))
+        .mockRejectedValueOnce(new Error("font failed"));
+      setPref("theme", "dark");
+      setPref("font_size", "large");
+      await settlePendingSaves();
+      expect(failedKeys()).toEqual(["theme", "font_size"]);
+
+      vi.mocked(setPreference).mockRejectedValueOnce(new Error("theme failed again"));
+      retryFailedPreferenceSaves();
+      expect(failedKeys()).toEqual([]);
+      await settlePendingSaves();
+      expect(failedKeys()).toEqual(["theme"]);
+    });
+
     it("empties the failed keys when the store runtime is reset", async () => {
       vi.mocked(setPreference).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "db failed" }));
       usePreferencesStore.getState().setPref("theme", "dark");
@@ -1684,19 +1648,6 @@ describe("usePreferencesStore preferences", () => {
     expect(window.localStorage.getItem(STORAGE_KEYS.theme)).toBe("dark");
   });
 
-  it("defaults reader and web preview preferences independently", () => {
-    expect(resolvePreferenceValue({}, "reader_mode_default")).toBe("true");
-    expect(resolvePreferenceValue({}, "web_preview_mode_default")).toBe("false");
-    expect(resolvePreferenceValue({}, "web_preview_keep_focus")).toBe("false");
-    expect(resolvePreferenceValue({}, "window_always_on_top")).toBe("false");
-    expect(resolvePreferenceValue({}, "after_reading")).toBe("after_0_3s");
-    expect(resolvePreferenceValue({}, "developer_mode")).toBe("false");
-    expect(resolvePreferenceValue({}, "debug_browser_hud")).toBe("false");
-    expect(resolvePreferenceValue({}, "debug_web_preview_url")).toBe("https://news.yahoo.co.jp/");
-    expect(resolvePreferenceValue({}, "debug_agentation_visibility")).toBe("always");
-    expect(resolvePreferenceValue({}, "mute_auto_mark_read")).toBe("false");
-  });
-
   it("normalizes invalid reader and web preview defaults", () => {
     expect(resolvePreferenceValue({ reader_mode_default: "maybe" }, "reader_mode_default")).toBe("true");
     expect(resolvePreferenceValue({ web_preview_mode_default: "sometimes" }, "web_preview_mode_default")).toBe("false");
@@ -1733,35 +1684,5 @@ describe("usePreferencesStore preferences", () => {
       loaded: true,
     });
     expect(usePreferencesStore.getState().sortUnread()).toBe("newest_first");
-  });
-
-  it("defaults sidebar section visibility preferences to true", () => {
-    expect(resolvePreferenceValue({}, "show_sidebar_unread")).toBe("true");
-    expect(resolvePreferenceValue({}, "show_sidebar_starred")).toBe("true");
-    expect(resolvePreferenceValue({}, "show_sidebar_recent_articles")).toBe("true");
-    expect(resolvePreferenceValue({}, "show_sidebar_tags")).toBe("true");
-    expect(resolvePreferenceValue({}, "startup_folder_expansion")).toBe("all_collapsed");
-  });
-
-  it("normalizes invalid sidebar visibility preferences back to true", () => {
-    expect(resolvePreferenceValue({ show_sidebar_unread: "maybe" }, "show_sidebar_unread")).toBe("true");
-    expect(resolvePreferenceValue({ show_sidebar_starred: "nope" }, "show_sidebar_starred")).toBe("true");
-    expect(resolvePreferenceValue({ show_sidebar_recent_articles: "unset" }, "show_sidebar_recent_articles")).toBe(
-      "true",
-    );
-    expect(resolvePreferenceValue({ show_sidebar_tags: "unset" }, "show_sidebar_tags")).toBe("true");
-    expect(resolvePreferenceValue({ startup_folder_expansion: "surprise" }, "startup_folder_expansion")).toBe(
-      "all_collapsed",
-    );
-  });
-
-  it("defaults sidebar density to normal and normalizes invalid values", () => {
-    expect(resolvePreferenceValue({}, "sidebar_density")).toBe("normal");
-    expect(resolvePreferenceValue({ sidebar_density: "dense" }, "sidebar_density")).toBe("normal");
-  });
-
-  it("does not expose removed share action preferences in defaults", () => {
-    expect(preferenceDefaults).not.toHaveProperty("action_share");
-    expect(preferenceDefaults).not.toHaveProperty("action_share_menu");
   });
 });

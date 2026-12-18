@@ -53,8 +53,6 @@ type SubscriptionsWorkspace = {
   navigationRequest?: SubscriptionsIndexNavigationRequest;
 };
 
-export type { SyncProgressEventDto } from "@/api/schemas/sync-progress";
-
 type SyncProgressStage = "started" | "account_started" | "account_finished" | "finished";
 type SyncProgressKind = "manual_all" | "manual_account" | "automatic";
 
@@ -245,16 +243,6 @@ export type UiActions = {
 
 export type UiStoreState = UiState & UiActions;
 
-export type UiStoreShellState = Pick<
-  UiStoreState,
-  "layoutMode" | "focusedPane" | "sidebarOpen" | "accountPaneOpen" | "commandPaletteOpen" | "shortcutsHelpOpen"
->;
-
-export type UiStoreLayoutState = Pick<
-  UiStoreState,
-  "layoutMode" | "focusedPane" | "sidebarOpen" | "accountPaneOpen" | "subscriptionsWorkspace"
->;
-
 export type UiStoreReaderState = Pick<
   UiStoreState,
   | "selectedAccountId"
@@ -281,8 +269,6 @@ export type UiStoreReaderState = Pick<
   | "articleReaderScrollPositions"
 >;
 
-export type UiStoreReaderSelectionState = UiStoreReaderState;
-
 export type UiStoreSettingsState = Pick<
   UiStoreState,
   | "settingsOpen"
@@ -293,39 +279,7 @@ export type UiStoreSettingsState = Pick<
   | "settingsLoading"
 >;
 
-export type UiStoreSettingsModalState = UiStoreSettingsState;
-
-export type UiStoreDialogState = Pick<
-  UiStoreState,
-  "isAddFeedDialogOpen" | "toastMessage" | "confirmDialog" | "accountSetupSession"
->;
-
 export type OperationToastSlot = "operationToast" | "companionToast";
-export type UiStoreToastState = Pick<UiStoreState, "toastMessage" | OperationToastSlot | "toastAnnouncements">;
-
-export type UiStoreSyncProgressState = Pick<UiStoreState, "syncProgress">;
-
-export type UiStoreAccountSetupState = Pick<UiStoreState, "accountSetupSession">;
-
-export type UiStoreLayoutActions = Pick<
-  UiStoreState,
-  | "setLayoutMode"
-  | "setFocusedPane"
-  | "openSidebar"
-  | "closeSidebar"
-  | "toggleSidebar"
-  | "openAccountPane"
-  | "closeAccountPane"
-  | "toggleAccountPane"
-  | "openSubscriptionsIndex"
-  | "closeSubscriptionsWorkspace"
-  | "openCommandPalette"
-  | "closeCommandPalette"
-  | "toggleCommandPalette"
-  | "openShortcutsHelp"
-  | "closeShortcutsHelp"
->;
-
 export type UiStoreReaderActions = Pick<
   UiStoreState,
   | "selectAccount"
@@ -373,47 +327,6 @@ export type UiStoreReaderActions = Pick<
   | "setArticleReaderScrollPosition"
 >;
 
-export type UiStoreReaderSelectionActions = Pick<
-  UiStoreState,
-  | "selectAccount"
-  | "handleAccountDeleted"
-  | "restoreAccountSelection"
-  | "clearSelectedAccount"
-  | "selectFeed"
-  | "selectFeedFromCurrentContext"
-  | "selectFolder"
-  | "selectFolderFromCurrentContext"
-  | "selectSmartView"
-  | "selectFeedTag"
-  | "handleFeedTagDeleted"
-  | "selectTag"
-  | "selectTagFromCurrentContext"
-  | "handleTagDeleted"
-  | "selectAll"
-  | "restoreSelectionFromHistory"
-  | "resumeReading"
-  | "selectArticle"
-  | "clearArticle"
-  | "openBrowser"
-  | "closeBrowser"
-  | "setWebPreviewSessionMode"
-  | "setBrowserNavigationState"
-  | "setBrowserCloseInFlight"
-  | "setPendingBrowserCloseAction"
-  | "setViewMode"
-  | "toggleFolder"
-  | "setExpandedFolders"
-  | "setIsFeedsSectionOpen"
-  | "setIsTagsSectionOpen"
-  | "addRecentlyRead"
-  | "removeRecentlyRead"
-  | "clearRecentlyRead"
-  | "retainArticle"
-  | "retainArticles"
-  | "clearRetainedArticles"
-  | "setArticleReaderScrollPosition"
->;
-
 export type UiStoreSettingsActions = Pick<
   UiStoreState,
   | "openSettings"
@@ -426,23 +339,6 @@ export type UiStoreSettingsActions = Pick<
   | "setSettingsAddAccount"
   | "setSettingsAccountsView"
   | "setSettingsLoading"
->;
-
-export type UiStoreSettingsModalActions = UiStoreSettingsActions;
-
-export type UiStoreDialogActions = Pick<
-  UiStoreState,
-  | "openAddFeedDialog"
-  | "closeAddFeedDialog"
-  | "showToast"
-  | "clearToast"
-  | "startAccountSetupVerification"
-  | "startAccountSetup"
-  | "markAccountSetupFailed"
-  | "markAccountSetupSucceeded"
-  | "clearAccountSetup"
-  | "showConfirm"
-  | "closeConfirm"
 >;
 
 export type UiStoreToastActions = Pick<
