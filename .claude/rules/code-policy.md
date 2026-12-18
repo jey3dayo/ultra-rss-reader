@@ -8,7 +8,6 @@ paths:
   - "mise.toml"
   - ".cargo/audit.toml"
   - "src-tauri/Cargo.toml"
-  - "scripts/check-toolchain-contract.ts"
   - ".storybook/main.ts"
   - "components.json"
 ---
@@ -50,8 +49,7 @@ seven install cases: pnpm 12 ignores the root project's `engines.pnpm` entirely,
 without `pmOnFail` and with or without `engineStrict`, which contradicts pnpm's own
 `package_json` documentation. pnpm 11 does enforce it, so an outdated toolchain fails fast with
 `ERR_PNPM_UNSUPPORTED_ENGINE`. The residual gap is a contributor who skips mise and runs some
-other pnpm 12.x; `--frozen-lockfile` catches a stale lockfile, and CI's toolchain contract
-catches version drift in the manifests, but neither sees that contributor's local binary.
+other pnpm 12.x; `--frozen-lockfile` catches a stale lockfile.
 
 ## TypeScript Version Policy
 

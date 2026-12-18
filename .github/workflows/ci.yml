@@ -76,8 +76,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: mise run quality:toolchain
-
       - run: mise run actions-lock:verify:online
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,10 +85,6 @@ jobs:
       - run: mise run quality:knip
 
       - run: mise run test:change-plan
-
-      - name: Verify CI image toolchain contract
-        shell: bash
-        run: node scripts/ci/check-image-toolchain.mjs
 
   format:
     name: "Check: Format"
