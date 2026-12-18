@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
-const expectedNode = String(packageJson.engines?.node ?? "");
+const miseToml = readFileSync("mise.toml", "utf8");
+const expectedNode = miseToml.match(/^node = "([^"]+)"$/m)?.[1] ?? "";
 const expectedPnpm = String(packageJson.engines?.pnpm ?? "");
 const actualPnpm = execFileSync("pnpm", ["--version"], { encoding: "utf8" }).trim();
 const failures = [];

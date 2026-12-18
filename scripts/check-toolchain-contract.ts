@@ -75,4 +75,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`toolchain contract ok: node ${miseNode} (engines ${expectedNode}), pnpm ${expectedPnpm}, ncu ${expectedNcu}`);
+console.log(
+  `toolchain contract ok: node ${miseNode} (engines ${expectedNode}), pnpm ${expectedPnpm}, ncu ${expectedNcu}`,
+);
