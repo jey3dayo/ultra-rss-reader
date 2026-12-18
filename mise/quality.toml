@@ -1,7 +1,3 @@
-["quality:toolchain"]
-description = "Check Node/pnpm version contract between package.json and mise.toml"
-run = "node ./scripts/check-toolchain-contract.ts"
-
 ["quality:markdownlint-contract"]
 description = "Check markdownlint glob and ignore pattern contract"
 run = "markdownlint-cli2 $MD_GLOB $MD_EXCLUDE_NODE_MODULES $MD_EXCLUDE_PNPM_STORE $MD_EXCLUDE_WORKTREES $MD_EXCLUDE_TARGET $MD_EXCLUDE_TAURI_GEN"

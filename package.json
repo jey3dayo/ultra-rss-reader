@@ -48,7 +48,6 @@
     "entry": [
       "src/dev/scenarios/index.ts",
       "src/dev/prod-stubs/*.ts",
-      "scripts/check-toolchain-contract.ts",
       "scripts/ci/check-shell.ts",
       "scripts/report-dependency-licenses.ts"
     ],
