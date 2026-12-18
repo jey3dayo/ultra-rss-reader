@@ -66,14 +66,19 @@ function folderNotice(error: unknown): Notice {
   }
 }
 
+function isInboxConfigurationAction(action: FeedTagSyncSetting["action"] | undefined) {
+  return action === "enable_inbox" || action === "disable_inbox";
+}
+
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, inbox_failed, reason, rejected, changed }) => {
-      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) =>
-        previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null,
-      );
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) => {
+        if (isInboxConfigurationAction(previous?.action)) return previous;
+        return previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null;
+      });
       client.setQueryData(inboxNoticeKey(id), Boolean(inbox_failed));
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
@@ -175,11 +180,11 @@ export function useAutomaticFeedTagSync(ready: boolean) {
 
 function inboxConfigurationRetry(
   failure: ConfigurationFailure | undefined,
-  status: { data?: { enabled: boolean }; isError: boolean },
+  syncEnabled: boolean | undefined,
   retry: (setting: FeedTagSyncSetting) => void,
 ) {
   const action = failure?.action;
-  if (action === "disable_inbox" || (action === "enable_inbox" && status.data?.enabled && !status.isError)) {
+  if (action === "disable_inbox" || (action === "enable_inbox" && syncEnabled)) {
     return { action, run: () => retry({ action }) };
   }
 }
@@ -211,7 +216,7 @@ export function useFeedTagSync(accountId: string) {
       );
       if (!ok) return;
       client.setQueryData<Notice>(noticeKey(accountId), null);
-      if (setting.action === "enable_inbox" || setting.action === "disable_inbox") {
+      if (isInboxConfigurationAction(setting.action)) {
         client.setQueryData(inboxNoticeKey(accountId), false);
       }
       await Promise.all([client.invalidateQueries({ queryKey: statusKey(accountId) }), refreshLocalMcpAccess(client)]);
@@ -246,7 +251,7 @@ export function useFeedTagSync(accountId: string) {
       }
       return !outcome.failed && !outcome.inbox_failed && outcome.rejected === 0;
     },
-    retryInbox: inboxConfigurationRetry(configurationFailure.data, status, configure.mutate),
+    retryInbox: inboxConfigurationRetry(configurationFailure.data, status.data?.enabled, configure.mutate),
   };
 }
 

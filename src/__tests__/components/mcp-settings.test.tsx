@@ -5,7 +5,9 @@ import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
+import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
 import { McpSettings } from "@/components/settings/mcp-settings";
+import { syncFeedTags } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -16,7 +18,7 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
-function setup({ inbox = false, read = false, paired = true } = {}) {
+function setup({ inbox = false, read = false, paired = true, reportExchange = false } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, i) => ({
@@ -27,6 +29,7 @@ function setup({ inbox = false, read = false, paired = true } = {}) {
       server_url: i ? "https://reader.example.test" : null,
     }));
   let accountsFailed = false;
+  let syncStatusFailed = false;
   let accessFailed = false;
   let failNextInboxChange = false;
   let accessDelay: Promise<void> | undefined;
@@ -36,6 +39,7 @@ function setup({ inbox = false, read = false, paired = true } = {}) {
         if (accountsFailed) throw new Error("Accounts are temporarily unavailable");
         return accounts;
       case "get_feed_tag_sync":
+        if (syncStatusFailed) throw new Error("Sync status is temporarily unavailable");
         return {
           configured: true,
           enabled: true,
@@ -56,7 +60,7 @@ function setup({ inbox = false, read = false, paired = true } = {}) {
         read = false;
         return true;
       case "run_feed_tag_sync":
-        return [];
+        return reportExchange ? [{ account_id: "remote", failed: false, rejected: 0, changed: false }] : [];
       case "get_local_mcp_access": {
         if (accessFailed) throw new Error("Access is temporarily unavailable");
         const snapshot = {
@@ -89,6 +93,9 @@ function setup({ inbox = false, read = false, paired = true } = {}) {
     },
     failAccess: (fail: boolean) => {
       accessFailed = fail;
+    },
+    failSyncStatus: (fail: boolean) => {
+      syncStatusFailed = fail;
     },
     failInbox: () => {
       failNextInboxChange = true;
@@ -229,4 +236,37 @@ it("keeps cached settings and the selected account after account refresh fails",
   expect(account).toHaveTextContent("News");
   expect(read).toBeVisible();
   expect(screen.getByRole("switch", { name: /requests from agents/ })).toBeVisible();
+});
+
+it("retains the explicit inbox enable retry through a status error and an unrelated successful exchange", async () => {
+  const user = userEvent.setup();
+  const { calls, failInbox, failSyncStatus, queryClient } = setup({ reportExchange: true });
+  await selectNews(user);
+  const intake = await screen.findByRole("switch", { name: /requests from agents/ });
+  failInbox();
+  await user.click(intake);
+  await screen.findByRole("button", { name: "Retry enabling requests" });
+
+  failSyncStatus(true);
+  const queryKey = [...createSchemaVersionedQueryKey("feedTagSync"), "remote"];
+  await act(() => queryClient.refetchQueries({ queryKey, exact: true }));
+  expect(queryClient.getQueryState(queryKey)?.status).toBe("error");
+  expect(await screen.findByRole("button", { name: "Retry enabling requests" })).toBeVisible();
+
+  await act(() => syncFeedTags(queryClient));
+  expect(queryClient.getQueryState(queryKey)?.status).toBe("error");
+  expect(intake).toHaveAttribute("aria-checked", "false");
+  const retry = await screen.findByRole("button", { name: "Retry enabling requests" });
+  expect(calls.filter(({ cmd }) => cmd === "configure_feed_tag_sync")).toHaveLength(1);
+
+  failSyncStatus(false);
+  await user.click(retry);
+  await waitFor(() => expect(intake).toHaveAttribute("aria-checked", "true"));
+  expect(calls.filter(({ cmd }) => cmd === "configure_feed_tag_sync")).toEqual(
+    Array.from({ length: 2 }, () => ({
+      cmd: "configure_feed_tag_sync",
+      args: { accountId: "remote", setting: { action: "enable_inbox" } },
+    })),
+  );
+  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
 });
