@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ChevronLeft, ChevronRight, ExternalLink, History } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -69,11 +70,19 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
   if (!request) return null;
 
   const githubUrl = getReleaseNotesUrl(request.version, status, showHistory);
+  const githubError = githubUrl && githubOpenFailed && (
+    <p role="alert" className="[overflow-wrap:anywhere]">
+      {t("updater.release_notes_open_failed", { url: githubUrl })}
+    </p>
+  );
   const noteTitle = t("updater.release_notes_dialog.title", { version: request.version });
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
-        className="max-h-[min(38rem,calc(100dvh-2rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-4 sm:max-w-xl sm:p-6"
+        className={cn(
+          "max-h-[min(38rem,calc(100dvh-2rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-4 sm:max-w-xl sm:p-6",
+          showHistory && "h-full",
+        )}
         initialFocus={closeButton}
         finalFocus={() => {
           const { trigger } = request;
@@ -114,23 +123,16 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
             {showHistory ? t("updater.release_notes_dialog.history") : noteTitle}
           </DialogTitle>
         </DialogHeader>
-        <ScrollArea
-          key={showHistory ? "history" : request.version}
-          keyboardScrollable
-          className={showHistory ? "-mx-2" : undefined}
-          contentClassName={showHistory ? "space-y-4" : "space-y-4 pr-2"}
-        >
-          {showHistory ? (
-            <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()} />
-          ) : (
+        {showHistory ? (
+          <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()}>
+            {githubError}
+          </ReleaseHistory>
+        ) : (
+          <ScrollArea key={request.version} keyboardScrollable contentClassName="space-y-4 pr-2">
             <ReleaseNoteContent />
-          )}
-          {githubUrl && githubOpenFailed && (
-            <p role="alert" className="[overflow-wrap:anywhere]">
-              {t("updater.release_notes_open_failed", { url: githubUrl })}
-            </p>
-          )}
-        </ScrollArea>
+            {githubError}
+          </ScrollArea>
+        )}
         <DialogFooter className="-mx-4 -mb-4 flex-row flex-wrap items-center justify-end px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
           {githubUrl && (
             <Button className="mr-auto px-1" variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
