@@ -104,6 +104,7 @@ import {
   updateMuteKeywordArgs,
 } from "@/api/schemas";
 import { BROWSER_WEBVIEW_BOUNDS_MAX_VALUE, MAX_IPC_PAGINATION_OFFSET } from "@/api/schemas/commands";
+import { devWebPreviewGeometryFixtureUrlSchema } from "@/api/schemas/commands/browser-webview";
 import { SETTINGS_PROFILE_IMPORT_MAX_BYTES } from "@/api/schemas/commands/settings-profile";
 import { webPreviewUrlSchema } from "@/api/schemas/commands/url";
 import { MAX_DEV_WINDOW_DIMENSION_PX } from "@/api/schemas/platform-info";
@@ -1927,6 +1928,21 @@ describe("BrowserWebviewDiagnosticsPayloadSchema", () => {
     ).toThrow();
   });
 
+  it("rejects non-finite native diagnostics coordinates", () => {
+    const rect = { x: 1, y: 2, width: 300, height: 200 };
+    for (const x of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        parse(BrowserWebviewDiagnosticsPayloadSchema, {
+          action: "resize",
+          requestedLogical: rect,
+          appliedLogical: { ...rect, x },
+          scaleFactor: 2,
+          nativeWebviewBounds: null,
+        }),
+      ).toThrow();
+    }
+  });
+
   it("rejects native diagnostics coordinates outside the support-safe cap", () => {
     expect(() =>
       parse(BrowserWebviewDiagnosticsPayloadSchema, {
@@ -2701,6 +2717,18 @@ describe("command args schemas", () => {
     expect(() => parse(browserWebviewBoundsArgs, { x: 0, y: 0, width: 0, height: 240 })).toThrow();
     expect(() => parse(browserWebviewBoundsArgs, { x: 0, y: 0, width: 320, height: -1 })).toThrow();
   });
+  it("limits the dev geometry fixture to its exact local URL", () => {
+    const fixture = "http://localhost:1420/dev-web-preview-geometry.html";
+    expect(parse(devWebPreviewGeometryFixtureUrlSchema, fixture)).toBe(fixture);
+    for (const url of [
+      "http://localhost:1420/preview",
+      `${fixture}?debug=1`,
+      "http://user:pass@localhost:1420/dev-web-preview-geometry.html",
+    ]) {
+      expect(() => parse(devWebPreviewGeometryFixtureUrlSchema, url)).toThrow();
+    }
+  });
+
   it("allows private Web Preview hosts while keeping the reading-list URL boundary strict", () => {
     const bounds = { x: 0, y: 0, width: 320, height: 240 };
     for (const url of [
@@ -2721,6 +2749,7 @@ describe("command args schemas", () => {
       "mailto:preview@example.com",
       "not-a-url",
       "http://user:pass@192.168.1.10/",
+      "http://user:pass@localhost:1420/dev-web-preview-geometry.html",
       "http://example.com/preview\nnext",
       "http://example.com/preview\rnext",
     ]) {

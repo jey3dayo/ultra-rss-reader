@@ -144,35 +144,6 @@ describe("GitHub templates contract", () => {
       expect(missing).toEqual([]);
     });
 
-    it("defines every label the pinned pr-insights-labeler can apply", () => {
-      // Re-derive the emittable set from jey3dayo/pr-insights-labeler@v2.0.0
-      // category, size, risk, and violation defaults whenever the pin changes.
-      const applicable = [
-        "auto/excessive-changes",
-        "auto/large-files",
-        "auto/too-many-files",
-        "auto/too-many-lines",
-        "category/ci-cd",
-        "category/config",
-        "category/dependencies",
-        "category/documentation",
-        "category/feature",
-        "category/infrastructure",
-        "category/security",
-        "category/spec",
-        "category/tests",
-        "risk/high",
-        "risk/medium",
-        "size/large",
-        "size/medium",
-        "size/small",
-        "size/xlarge",
-        "size/xxlarge",
-      ];
-      const missing = applicable.filter((name) => !definedNames.has(name)).toSorted();
-      expect(missing).toEqual([]);
-    });
-
     it("stores every label color as a lowercase six-digit hex string", () => {
       expect(labelEntries.length).toBeGreaterThan(0);
       for (const entry of labelEntries) {

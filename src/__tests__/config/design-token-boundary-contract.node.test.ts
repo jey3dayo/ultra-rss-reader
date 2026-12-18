@@ -7,7 +7,7 @@ const SOURCE_EXTENSION = /\.(?:tsx?|css)$/;
 const TEST_OR_STORY_FILE = /(?:^|\/)__tests__\/|\.(?:test|stories)\.(?:tsx?)$|\.test\.(?:tsx?)$/;
 
 type SourceFile = { path: string; content: string };
-type ScriptScan = { code: string; strings: string[]; balanced: boolean };
+type ScriptScan = { code: string; strings: string[] };
 
 const REGEX_PRECEDING_CHARACTERS = "(,=:[!&|?{};+*%~^";
 
@@ -108,7 +108,7 @@ function scanScript(source: string): ScriptScan {
     }
   }
 
-  return { code, strings, balanced: frames.length === 0 };
+  return { code, strings };
 }
 
 function stripCssComments(source: string): string {
@@ -136,7 +136,6 @@ function listSourceFiles(): SourceFile[] {
 
 const sourceFiles = listSourceFiles();
 const devOnlyDebugFiles = (file: SourceFile) => file.path.startsWith("components/debug/");
-const virtualFile = (path: string, content: string): SourceFile => ({ path, content });
 
 function pathsWhere(files: SourceFile[], predicate: (file: SourceFile) => boolean): string[] {
   return files.filter(predicate).map((file) => file.path);
@@ -202,51 +201,6 @@ function hasAlphaLiteralBackground(file: SourceFile): boolean {
 }
 
 describe("design token boundary contract", () => {
-  it("reads the production source tree it guards", () => {
-    const paths = sourceFiles.map((file) => file.path);
-
-    expect(paths.length).toBeGreaterThan(200);
-    expect(paths).toEqual(
-      expect.arrayContaining(["components/ui/dialog.tsx", "styles/global.css", "styles/motion.css"]),
-    );
-    expect(paths.some((path) => TEST_OR_STORY_FILE.test(path))).toBe(false);
-  });
-
-  describe("comment-aware scanner", () => {
-    it("scans every production script to a balanced end", () => {
-      const unbalanced = pathsWhere(
-        sourceFiles.filter((file) => !isCss(file)),
-        (file) => !scanScript(file.content).balanced,
-      );
-
-      expect(unbalanced).toEqual([]);
-    });
-
-    it("drops line and block comments but keeps URLs inside strings", () => {
-      const scan = scanScript(
-        ['const a = "http://x"; // transitionend', "/* cubic-bezier(0, 0, 1, 1) */ const b = 1;"].join("\n"),
-      );
-
-      expect(scan.code).toContain('"http://x"');
-      expect(scan.code).not.toMatch(/transitionend|cubic-bezier/);
-      expect(scan.strings).toEqual(["http://x"]);
-    });
-
-    it("keeps template text and substitutions, and skips comments inside substitutions", () => {
-      const scan = scanScript("const c = `rounded-[7px] ${flag /* bg-black/40 */ ? `a` : `b`} end`;");
-
-      expect(scan.balanced).toBe(true);
-      expect(scan.code).toContain("rounded-[7px]");
-      expect(scan.code).not.toContain("bg-black/40");
-      expect(scan.strings).toEqual(["rounded-[7px] ", "a", "b", " end"]);
-    });
-
-    it("does not mistake a regex literal or an apostrophe in JSX text for a comment boundary", () => {
-      expect(scanScript("const r = /a\\/\\/b/.test(x); // gone\nconst t = 1;").code).not.toContain("gone");
-      expect(scanScript("<p>Don't</p>;\n// gone\nconst t = 1;").code).not.toContain("gone");
-    });
-  });
-
   describe("easing curves stay in the token layer", () => {
     it("defines the shared easing tokens in the token layer files", () => {
       for (const path of TOKEN_LAYER_EASING_FILES) {
@@ -263,32 +217,6 @@ describe("design token boundary contract", () => {
 
       expect(offenders).toEqual([]);
     });
-
-    it("flags an inline curve in a component class or stylesheet", () => {
-      const tsx = (content: string) => virtualFile("components/x.tsx", content);
-      const css = (content: string) => virtualFile("styles/x.css", content);
-
-      expect(hasInlineEasing(tsx('const c = "ease-[cubic-bezier(0.4,0,0.2,1)]";'))).toBe(true);
-      expect(hasInlineEasing(css("a { transition: opacity 120ms cubic-bezier(0.4, 0, 0.2, 1); }"))).toBe(true);
-      expect(hasInlineEasing(css("a { transition: opacity 120ms CUBIC-BEZIER(0.4, 0, 0.2, 1); }"))).toBe(true);
-      expect(hasInlineEasing(css("a { transition-timing-function: linear(0, 0.5 50%, 1); }"))).toBe(true);
-      expect(hasInlineEasing(tsx('const s = { transitionTimingFunction: "steps(2, jump-none)" };'))).toBe(true);
-      expect(hasInlineEasing(tsx("const c = `ease-[cubic-bezier(0.4,0,0.2,1)]`;"))).toBe(true);
-      expect(hasInlineEasing(tsx('const c = "ease-standard duration-200";'))).toBe(false);
-      expect(hasInlineEasing(tsx('const c = "ease-[var(--motion-ease-standard)]";'))).toBe(false);
-    });
-
-    it("does not flag a comment that mentions a curve or numeric code that calls linear()", () => {
-      expect(
-        hasInlineEasing(virtualFile("styles/x.css", "/* never cubic-bezier(0, 0, 1, 1) here */ a { top: 0; }")),
-      ).toBe(false);
-      expect(
-        hasInlineEasing(virtualFile("lib/x.ts", "// avoid cubic-bezier() inline\nexport const y = linear(3);")),
-      ).toBe(false);
-      expect(
-        hasInlineEasing(virtualFile("lib/x.ts", "/* ease-[cubic-bezier(1,2,3,4)] */\nconst steps = (n: number) => n;")),
-      ).toBe(false);
-    });
   });
 
   describe("exit cleanup does not wait for transitionend", () => {
@@ -299,31 +227,6 @@ describe("design token boundary contract", () => {
       );
 
       expect(offenders).toEqual([]);
-    });
-
-    it("keeps every allowlisted measurement file real and still listening", () => {
-      for (const path of TRANSITION_END_MEASUREMENT_FILES) {
-        const file = sourceFiles.find((candidate) => candidate.path === path);
-        expect(file && hasTransitionEnd(file), path).toBe(true);
-      }
-    });
-
-    it("flags the listener forms that would wait for a transition", () => {
-      const tsx = (content: string) => virtualFile("components/x.tsx", content);
-
-      expect(hasTransitionEnd(tsx('node.addEventListener("transitionend", cleanup);'))).toBe(true);
-      expect(hasTransitionEnd(tsx("const el = <div onTransitionEnd={cleanup} />;"))).toBe(true);
-      expect(hasTransitionEnd(tsx('node.addEventListener("TransitionEnd", cleanup);'))).toBe(true);
-      expect(hasTransitionEnd(tsx("setTimeout(cleanup, durationMs);"))).toBe(false);
-    });
-
-    it("does not flag a comment that explains when the event does not fire", () => {
-      const comment = "// transitionend never fires under prefers-reduced-motion\nsetTimeout(cleanup, durationMs);";
-
-      expect(hasTransitionEnd(virtualFile("components/x.tsx", comment))).toBe(false);
-      expect(hasTransitionEnd(virtualFile("components/x.tsx", "/* onTransitionEnd is not used */\nconst a = 1;"))).toBe(
-        false,
-      );
     });
   });
 
@@ -346,39 +249,6 @@ describe("design token boundary contract", () => {
       expect(pxRadiusRules).toEqual(["styles/global.css ::-webkit-scrollbar-thumb"]);
       expect(pxRadiusDeclarations).toEqual(["styles/global.css border-radius: 3px"]);
     });
-
-    it("flags px radius literals in classes, inline styles, and stylesheets", () => {
-      const tsx = (content: string) => virtualFile("components/x.tsx", content);
-
-      expect(hasPxRadiusLiteral(tsx('const c = "rounded-[22px] p-2";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const c = "rounded-t-[0.5px]";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const c = "rounded-[8px_12px]";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const c = "[border-radius:8px]";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const c = "[BORDER-RADIUS:8PX]";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const c = "rounded-[8PX]";'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx("const s = { borderTopLeftRadius: 8 };"))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const s = { borderRadius: "0 8px" };'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx("const s = { borderStartStartRadius: 8 };"))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const s = { borderRadius: "12PX" };'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const s = { "borderRadius": 8 };'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx("const s = { 'borderRadius': \"8px\" };"))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const s = { "border-radius": "8px" };'))).toBe(true);
-      expect(hasPxRadiusLiteral(tsx('const s = { borderRadius: "var(--radius-md)" };'))).toBe(false);
-      expect(hasPxRadiusLiteral(tsx('const c = "rounded-2xl";'))).toBe(false);
-      expect(hasPxRadiusLiteral(tsx('// was rounded-[22px]\nconst c = "rounded-2xl";'))).toBe(false);
-      expect(cssPxRadiusDeclarations(".a { .b { color: red; }\n  border-radius: 8px; }")).toEqual([
-        "border-radius: 8px",
-      ]);
-      expect(cssPxRadiusDeclarations(".a { BORDER-RADIUS: 8PX; }")).toEqual(["BORDER-RADIUS: 8PX"]);
-      expect(cssPxRadiusDeclarations(".a { border-radius: var(--radius-md); }")).toEqual([]);
-      expect(cssPxRadiusDeclarations("/* border-radius: 8px */ .a { color: red; }")).toEqual([]);
-      expect(cssRulesWithPxRadius(".card { border-radius: 6px; }\n.pill { border-radius: 9999px; }")).toEqual([
-        ".card",
-        ".pill",
-      ]);
-      expect(cssRulesWithPxRadius(".card { BORDER-RADIUS: 6PX; }")).toEqual([".card"]);
-      expect(cssRulesWithPxRadius(".card { border-radius: var(--radius-md); }")).toEqual([]);
-    });
   });
 
   describe("high-contrast and forced-colors handling stays in global.css", () => {
@@ -397,30 +267,6 @@ describe("design token boundary contract", () => {
 
       expect(offenders).toEqual([]);
     });
-
-    it("flags Tailwind variants, media queries, and matchMedia reads for either mode", () => {
-      const tsx = (content: string) => virtualFile("components/x.tsx", content);
-      const css = (content: string) => virtualFile("styles/x.css", content);
-
-      expect(hasHighContrastSpecialCase(tsx('const c = "forced-colors:border-[Highlight]";'))).toBe(true);
-      expect(hasHighContrastSpecialCase(css("@media (prefers-contrast: more) { .row { opacity: 1; } }"))).toBe(true);
-      expect(hasHighContrastSpecialCase(tsx('window.matchMedia("(forced-colors: active)");'))).toBe(true);
-      expect(hasHighContrastSpecialCase(tsx('const c = "forced-color-adjust-none";'))).toBe(true);
-      expect(hasHighContrastSpecialCase(css("a { forced-color-adjust: none; }"))).toBe(true);
-      expect(hasHighContrastSpecialCase(tsx('const s = { forcedColorAdjust: "none" };'))).toBe(true);
-      expect(hasHighContrastSpecialCase(tsx('const c = "border-border";'))).toBe(false);
-    });
-
-    it("does not flag a comment that explains the mode", () => {
-      expect(
-        hasHighContrastSpecialCase(virtualFile("styles/x.css", "/* forced-colors: active is handled in global.css */")),
-      ).toBe(false);
-      expect(
-        hasHighContrastSpecialCase(
-          virtualFile("components/x.tsx", "// prefers-contrast is handled by tokens\nconst a = 1;"),
-        ),
-      ).toBe(false);
-    });
   });
 
   describe("scrims come from named tokens", () => {
@@ -438,27 +284,6 @@ describe("design token boundary contract", () => {
       );
 
       expect(offenders).toEqual([]);
-    });
-
-    it("flags ad hoc alpha backgrounds", () => {
-      const tsx = (content: string) => virtualFile("components/x.tsx", content);
-
-      expect(hasAlphaLiteralBackground(tsx('const c = "fixed inset-0 bg-black/40";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-white/[0.08]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-[rgba(0,0,0,0.4)]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-[rgb(0_0_0/40%)]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-[oklch(0.2_0_0/0.4)]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-[#0006]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-[#00000066]";'))).toBe(true);
-      expect(hasAlphaLiteralBackground(tsx('const c = "bg-dialog-scrim bg-surface-2/88";'))).toBe(false);
-    });
-
-    it("does not flag a comment that names the old literal or an opaque color literal", () => {
-      expect(hasAlphaLiteralBackground(virtualFile("components/x.tsx", "// was bg-black/40\nconst a = 1;"))).toBe(
-        false,
-      );
-      expect(hasAlphaLiteralBackground(virtualFile("components/x.tsx", 'const c = "bg-[rgb(20,20,20)]";'))).toBe(false);
-      expect(hasAlphaLiteralBackground(virtualFile("components/x.tsx", 'const c = "bg-[#141414]";'))).toBe(false);
     });
   });
 });

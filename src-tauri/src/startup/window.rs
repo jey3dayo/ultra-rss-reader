@@ -1,6 +1,7 @@
 #[cfg(not(test))]
 use crate::{MAIN_WINDOW_MIN_HEIGHT, MAIN_WINDOW_MIN_WIDTH};
 
+#[cfg(not(test))]
 pub(crate) fn main_window_title_bar_uses_overlay() -> bool {
     cfg!(target_os = "macos")
 }

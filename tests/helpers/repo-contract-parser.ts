@@ -8,18 +8,8 @@ export function expectSortedKeysForTarget(
   expect([...actualKeys].toSorted(), `${target} sorted keys`).toEqual([...expectedKeys].toSorted());
 }
 
-export function extractMarkdownInlineCode(source: string): string[] {
-  return [...source.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? "");
-}
-
 export function extractMarkdownLinks(source: string): string[] {
   return [...source.matchAll(/(?<!!)\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1] ?? "");
-}
-
-export function extractMarkdownRelativeLinks(source: string): string[] {
-  return extractMarkdownLinks(source)
-    .map((link) => link.match(/^(\.\/[^)#]+)(?:#[^)]+)?$/)?.[1] ?? "")
-    .filter((link) => link.length > 0);
 }
 
 function stripYamlComment(value: string): string {

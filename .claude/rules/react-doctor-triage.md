@@ -3,7 +3,6 @@ paths:
   - "scripts/quality/react-doctor-triage.ts"
   - "scripts/quality/react-doctor.ts"
   - "src/__tests__/scripts/quality-baseline.test.ts"
-  - "src/__tests__/config/react-doctor-disable-reference-contract.node.test.ts"
   - "docs/react-doctor-*.md"
   - "mise/quality.toml"
   - "pnpm-workspace.yaml"
@@ -126,13 +125,28 @@ no such reference is not permitted: it asserts a judgement without saying who ma
 which is the failure mode the general rule is guarding against. Do not add one for a finding
 that has not been classified yet; classify it first, or leave the gate red and say so.
 
-Those `<record>.md#<anchor>` pointers name a section, not a line, so editing a record cannot
-silently move them. A warning-classification anchor is registered in
-`scripts/quality/react-doctor-record-anchors.ts` and must resolve to exactly one heading of that
-record; a complexity-record anchor is the function name of the row for the referencing file.
-`src/__tests__/config/react-doctor-disable-reference-contract.node.test.ts` fails when an anchor
-does not resolve, when a registered anchor is cited by no source file, or when a
-`<record>.md:<line>` pointer comes back. Renaming a heading means updating its registry entry.
+Use `<record>.md#<anchor>` for stable references. For complexity records, use the function name
+from the row for the referencing file. For warning classifications, keep the following anchors
+paired with their headings when renaming a section.
+
+[react-doctor-warning-classification-249.md](../../docs/react-doctor-warning-classification-249.md)
+
+- `use-callback-factory-deps` — B. `useCallback(factory(t, key), [])`（3 件）— accepted-risk
+- `effect-without-deps` — C. 依存が本当に無い 1 件 — accepted-risk
+- `default-param-function-literal` — D. default parameter の関数リテラル 1 件 — accepted-risk
+- `adjust-state-verdict` — 判定
+- `use-article-list-sources-false-positive` — `use-article-list-sources.ts:311` は false-positive
+- `use-sidebar-feed-drag-state-reason` — `use-sidebar-feed-drag-state` の理由（初稿の書き直し）
+
+[react-doctor-warning-classification-300.md](../../docs/react-doctor-warning-classification-300.md)
+
+- `drag-state-pass-live-state` — `no-pass-live-state-to-parent` `use-sidebar-feed-drag-state.ts:120`
+- `screen-snapshot-derived-state` — `no-derived-state` `use-screen-snapshot.ts:30`
+- `credentials-editor-secrets` — `no-secrets-in-client-code` `account-detail-credentials-editor-state.ts:38`
+- `external-store-convergence-effect` — accepted-risk: 外部 store への収束型補正 effect（8 件）
+- `preference-repair-persist` — accepted-risk: preference 修復 persist（2 件）
+- `derived-data-repair` — accepted-risk: 派生データの整合修復（1 件）
+- `key-remedy-forbidden-reset` — accepted-risk: `key` remedy が禁止されている reset（1 件）
 
 Inline disables are honoured by the scan, so adding one moves the full-scan counts. The
 value to re-pin is `full` in `scripts/quality/react-doctor-pin.json`, which

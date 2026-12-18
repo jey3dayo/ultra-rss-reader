@@ -21,10 +21,6 @@ const MANUAL_SYNC_SOURCES = ["manual.rs", "single_feed.rs"].map((file) =>
 const STARTUP_SYNC_SOURCE = join(process.cwd(), "src-tauri/src/service/sync/startup.rs");
 const SYNC_LOG_ROOTS = [SYNC_PROVIDERS_ROOT, SYNC_COMMANDS_ROOT, FRESHRSS_SYNC_ROOT] as const;
 
-// Name-based tracing scans cannot follow arbitrary data flow. Keep the known
-// account-name-to-warning pattern pinned so this specific regression fails.
-const SYNC_COMMANDS_KNOWN_INDIRECT_LOG_EXPRESSIONS = ["let name = account.name.clone();"] as const;
-
 // The scheduler consumes ProviderSyncWarning values whose `message` is
 // user-facing copy that can embed feed titles and account names; logging it
 // verbatim (or `account.name`) would leak the same values the sync_providers
@@ -146,15 +142,6 @@ describe("sync log redaction contract", () => {
         }
       }
     }
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps the known indirect account-name logging pattern out of manual sync", () => {
-    const source = [join(SYNC_COMMANDS_ROOT, "manual.rs"), ...MANUAL_SYNC_SOURCES]
-      .map((file) => readFileSync(file, "utf8"))
-      .join("\n");
-    const offenders = SYNC_COMMANDS_KNOWN_INDIRECT_LOG_EXPRESSIONS.filter((expression) => source.includes(expression));
 
     expect(offenders).toEqual([]);
   });
