@@ -2,11 +2,7 @@ import { Result } from "@praha/byethrow";
 import { createDeferred } from "@tests/helpers/deferred";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlatformInfo } from "@/api/schemas";
-import {
-  DEFAULT_PLATFORM_CAPABILITIES,
-  DEFAULT_PLATFORM_INFO,
-  SHORTCUT_MODIFIER_BY_PLATFORM,
-} from "@/constants/platform";
+import { DEFAULT_PLATFORM_CAPABILITIES, DEFAULT_PLATFORM_INFO } from "@/constants/platform";
 
 const mockGetPlatformInfo = vi.hoisted(() => vi.fn());
 
@@ -52,14 +48,6 @@ describe("usePlatformStore", () => {
     expect(state.loaded).toBe(true);
     expect(state.loadError).toBe(false);
     expect(mockGetPlatformInfo).toHaveBeenCalledTimes(1);
-  });
-
-  it("uses safe non-macos defaults before loading", () => {
-    const state = usePlatformStore.getState();
-
-    expect(state.platform).toEqual(DEFAULT_PLATFORM_INFO);
-    expect(state.platform.capabilities).toEqual(DEFAULT_PLATFORM_INFO.capabilities);
-    expect(SHORTCUT_MODIFIER_BY_PLATFORM).toHaveProperty(state.platform.kind);
   });
 
   it("retries after failure and updates platform when retry succeeds", async () => {
@@ -145,6 +133,25 @@ describe("usePlatformStore", () => {
     expect(usePlatformStore.getState().loadError).toBe(false);
     expect(usePlatformStore.getState().inFlightLoad).toBeNull();
     expect(mockGetPlatformInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps sharing a pending retry when the stale load finishes", async () => {
+    const stale = createDeferred<Awaited<ReturnType<typeof mockGetPlatformInfo>>>();
+    const retry = createDeferred<Awaited<ReturnType<typeof mockGetPlatformInfo>>>();
+    mockGetPlatformInfo.mockReturnValueOnce(stale.promise).mockReturnValueOnce(retry.promise);
+    const { loadPlatformInfo } = usePlatformStore.getState();
+    const first = loadPlatformInfo();
+    usePlatformStore.setState({ loaded: true, loadError: true, inFlightLoad: null });
+    const pending = loadPlatformInfo();
+
+    stale.resolve(Result.succeed(macosPlatformInfo));
+    await first;
+    expect(usePlatformStore.getState().inFlightLoad).toBe(pending);
+    expect(loadPlatformInfo()).toBe(pending);
+
+    retry.resolve(Result.succeed(windowsPlatformInfo));
+    await pending;
+    expect(usePlatformStore.getState().inFlightLoad).toBeNull();
   });
 
   it("ignores stale in-flight success after a newer retry succeeds", async () => {

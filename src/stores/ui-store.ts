@@ -15,29 +15,10 @@ import { createUiStoreSyncActions, getIdleSyncProgress } from "@/stores/ui-store
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "../constants/ui-runtime";
 
 export type {
-  SyncProgressEventDto,
   SyncProgressUiState,
-  UiStoreAccountSetupActions,
-  UiStoreAccountSetupState,
-  UiStoreDialogActions,
-  UiStoreDialogState,
-  UiStoreLayoutActions,
-  UiStoreLayoutState,
-  UiStoreReaderActions,
-  UiStoreReaderSelection,
-  UiStoreReaderSelectionActions,
-  UiStoreReaderSelectionState,
   UiStoreReaderState,
-  UiStoreSettingsActions,
-  UiStoreSettingsModalActions,
-  UiStoreSettingsModalState,
   UiStoreSettingsState,
-  UiStoreShellState,
   UiStoreState,
-  UiStoreSyncProgressActions,
-  UiStoreSyncProgressState,
-  UiStoreToastActions,
-  UiStoreToastState,
 } from "@/stores/ui-store.types";
 
 const toastTimers: Partial<Record<ToastSlot, ReturnType<typeof setTimeout>>> = {};

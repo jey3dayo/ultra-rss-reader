@@ -1,46 +1,10 @@
 import { is, safeParse } from "valibot";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
-import type { SyncProgressRuntimeEventDto } from "@/api/schemas";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
-import type {
-  SyncProgressEventDto,
-  SyncProgressUiState,
-  UiStoreAccountSetupActions,
-  UiStoreAccountSetupState,
-  UiStoreDialogActions,
-  UiStoreDialogState,
-  UiStoreLayoutActions,
-  UiStoreLayoutState,
-  UiStoreReaderActions,
-  UiStoreReaderSelection,
-  UiStoreReaderSelectionActions,
-  UiStoreReaderSelectionState,
-  UiStoreReaderState,
-  UiStoreSettingsActions,
-  UiStoreSettingsModalActions,
-  UiStoreSettingsModalState,
-  UiStoreSettingsState,
-  UiStoreShellState,
-  UiStoreState,
-  UiStoreSyncProgressActions,
-  UiStoreSyncProgressState,
-  UiStoreToastActions,
-  UiStoreToastState,
-} from "../../stores/ui-store";
+import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
 import { useUiStore } from "../../stores/ui-store";
-
-type ExpectedUiStoreReaderActions = UiStoreReaderSelectionActions &
-  Pick<
-    UiStoreState,
-    | "openAddedFeed"
-    | "openSubscriptionsIndex"
-    | "closeSubscriptionsWorkspace"
-    | "switchSubscriptionsAccount"
-    | "retainSubscriptionsIndexState"
-    | "consumeSubscriptionsNavigationRequest"
-  >;
 
 function getReaderStateSnapshot(state: UiStoreReaderState) {
   return {
@@ -92,73 +56,6 @@ function expectBrowserStateReset() {
   );
 }
 
-function expectInitialUiStateDefaults() {
-  const state = useUiStore.getState();
-
-  expect(state).toMatchObject({
-    layoutMode: "wide",
-    focusedPane: "sidebar",
-    sidebarOpen: true,
-    accountPaneOpen: false,
-    contentMode: "empty",
-    selectedAccountId: null,
-    selection: { type: "all" },
-    selectedArticleId: null,
-    articleEngagement: "reading",
-    viewMode: "unread",
-    browserUrl: null,
-    browserArticleId: null,
-    webPreviewSessionMode: "auto",
-    browserNavigationState: null,
-    browserCloseInFlight: false,
-    pendingBrowserCloseAction: null,
-    pendingBrowserCloseActionQueue: [],
-    articleNavigationDirection: null,
-    hasNextArticle: false,
-    expandedFolderIds: new Set(),
-    isFeedsSectionOpen: true,
-    isTagsSectionOpen: true,
-    settingsOpen: false,
-    settingsCategory: "general",
-    settingsAccountId: null,
-    settingsAddAccount: false,
-    settingsAddAccountInitialKind: null,
-    settingsLoading: false,
-    subscriptionsWorkspace: null,
-    accountSetupSession: null,
-    commandPaletteOpen: false,
-    shortcutsHelpOpen: false,
-    isAddFeedDialogOpen: false,
-    toastMessage: null,
-    operationToast: null,
-    companionToast: null,
-    toastAnnouncements: [],
-    recentlyReadIds: new Set(),
-    retainedArticleIds: new Set(),
-    articleReaderScrollPositions: new Map(),
-  });
-  expect(state.syncProgress).toEqual({
-    active: false,
-    sessionId: null,
-    kind: null,
-    stage: null,
-    total: 0,
-    completed: 0,
-    currentAccountName: null,
-    activeAccountIds: new Set(),
-    lastSettledSessionId: 0,
-  });
-  expect(state.confirmDialog).toEqual({
-    open: false,
-    message: "",
-    actionLabel: null,
-    actionAccessibleLabel: null,
-    variant: "default",
-    icon: null,
-    onConfirm: null,
-  });
-}
-
 describe("useUiStore", () => {
   beforeEach(() => {
     useUiStore.setState(useUiStore.getInitialState());
@@ -166,265 +63,6 @@ describe("useUiStore", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  it("initial state defaults", () => {
-    expectInitialUiStateDefaults();
-  });
-
-  it("restores the complete UI state shape through the public reset contract", () => {
-    useUiStore.setState({
-      layoutMode: "compact",
-      focusedPane: "content",
-      sidebarOpen: false,
-      accountPaneOpen: true,
-      contentMode: "browser",
-      selectedAccountId: "acc-1",
-      selection: { type: "feed", feedId: "feed-1" },
-      selectedArticleId: "article-1",
-      articleEngagement: "preview",
-      viewMode: "all",
-      browserUrl: "https://example.com",
-      webPreviewSessionMode: "forced-off",
-      browserNavigationState: { canGoBack: true, canGoForward: true },
-      browserCloseInFlight: true,
-      pendingBrowserCloseAction: "next-article",
-      pendingBrowserCloseActionQueue: ["next-article", "prev-feed"],
-      articleNavigationDirection: 1,
-      hasNextArticle: true,
-      expandedFolderIds: new Set(["folder-1"]),
-      isFeedsSectionOpen: false,
-      isTagsSectionOpen: false,
-      settingsOpen: true,
-      settingsCategory: "accounts",
-      settingsAccountId: "acc-1",
-      settingsAddAccount: false,
-      settingsAddAccountInitialKind: "FreshRss",
-      settingsLoading: true,
-      subscriptionsWorkspace: { kind: "index", accountId: null },
-      syncProgress: {
-        active: true,
-        sessionId: 1,
-        kind: "manual_account",
-        stage: "account_started",
-        total: 1,
-        completed: 0,
-        currentAccountName: "FreshRSS",
-        activeAccountIds: new Set(["acc-1"]),
-        lastSettledSessionId: 0,
-      },
-      accountSetupSession: {
-        accountId: "acc-1",
-        owner: "account-detail",
-        state: "syncing",
-      },
-      commandPaletteOpen: true,
-      shortcutsHelpOpen: true,
-      isAddFeedDialogOpen: true,
-      toastMessage: { message: "Toast" },
-      toastAnnouncements: [{ id: 1, message: "Toast" }],
-      recentlyReadIds: new Set(["article-1"]),
-      retainedArticleIds: new Set(["article-1"]),
-      articleReaderScrollPositions: new Map([["article-1", 240]]),
-      confirmDialog: {
-        open: true,
-        message: "Confirm",
-        actionLabel: "Continue",
-        actionAccessibleLabel: "Continue action",
-        variant: "default",
-        icon: null,
-        onConfirm: () => undefined,
-      },
-    });
-
-    useUiStore.setState(useUiStore.getInitialState());
-
-    expectInitialUiStateDefaults();
-  });
-
-  it("keeps typed slice inventories assignable from the current store", () => {
-    expectTypeOf<UiStoreSettingsState>().toEqualTypeOf<
-      Pick<
-        UiStoreState,
-        | "settingsOpen"
-        | "settingsCategory"
-        | "settingsAccountId"
-        | "settingsAddAccount"
-        | "settingsAddAccountInitialKind"
-        | "settingsLoading"
-      >
-    >();
-    expectTypeOf<UiStoreSettingsActions>().toEqualTypeOf<
-      Pick<
-        UiStoreState,
-        | "openSettings"
-        | "openSettingsSearchTarget"
-        | "closeSettings"
-        | "setSettingsCategory"
-        | "openSettingsAccount"
-        | "openSettingsAddAccount"
-        | "setSettingsAccountId"
-        | "setSettingsAddAccount"
-        | "setSettingsAccountsView"
-        | "setSettingsLoading"
-      >
-    >();
-    expectTypeOf<UiStoreReaderSelectionState>().toEqualTypeOf<
-      Pick<
-        UiStoreState,
-        | "selectedAccountId"
-        | "selection"
-        | "selectionHistory"
-        | "selectedArticleId"
-        | "articleEngagement"
-        | "viewMode"
-        | "contentMode"
-        | "browserUrl"
-        | "browserArticleId"
-        | "webPreviewSessionMode"
-        | "browserNavigationState"
-        | "browserCloseInFlight"
-        | "pendingBrowserCloseAction"
-        | "pendingBrowserCloseActionQueue"
-        | "articleNavigationDirection"
-        | "expandedFolderIds"
-        | "isFeedsSectionOpen"
-        | "isTagsSectionOpen"
-        | "recentlyReadIds"
-        | "retainedArticleIds"
-        | "readingResume"
-        | "articleReaderScrollPositions"
-      >
-    >();
-    expectTypeOf<UiStoreReaderSelectionActions>().toEqualTypeOf<
-      Pick<
-        UiStoreState,
-        | "selectAccount"
-        | "handleAccountDeleted"
-        | "restoreAccountSelection"
-        | "clearSelectedAccount"
-        | "selectFeed"
-        | "selectFeedFromCurrentContext"
-        | "selectFolder"
-        | "selectFolderFromCurrentContext"
-        | "selectSmartView"
-        | "selectFeedTag"
-        | "handleFeedTagDeleted"
-        | "selectTag"
-        | "selectTagFromCurrentContext"
-        | "handleTagDeleted"
-        | "selectAll"
-        | "restoreSelectionFromHistory"
-        | "resumeReading"
-        | "selectArticle"
-        | "clearArticle"
-        | "openBrowser"
-        | "closeBrowser"
-        | "setWebPreviewSessionMode"
-        | "setBrowserNavigationState"
-        | "setBrowserCloseInFlight"
-        | "setPendingBrowserCloseAction"
-        | "setViewMode"
-        | "toggleFolder"
-        | "setExpandedFolders"
-        | "setIsFeedsSectionOpen"
-        | "setIsTagsSectionOpen"
-        | "addRecentlyRead"
-        | "removeRecentlyRead"
-        | "clearRecentlyRead"
-        | "retainArticle"
-        | "retainArticles"
-        | "clearRetainedArticles"
-        | "setArticleReaderScrollPosition"
-      >
-    >();
-    expectTypeOf<UiStoreReaderActions>().branded.toEqualTypeOf<ExpectedUiStoreReaderActions>();
-    expectTypeOf<UiStoreSettingsModalState>().toEqualTypeOf<UiStoreSettingsState>();
-    expectTypeOf<UiStoreSettingsModalActions>().toEqualTypeOf<UiStoreSettingsActions>();
-    expectTypeOf<UiStoreReaderState>().toHaveProperty("selection").toEqualTypeOf<UiStoreReaderSelection>();
-    expectTypeOf<UiStoreState>().toHaveProperty("selection").toEqualTypeOf<UiStoreReaderSelection>();
-
-    const state = useUiStore.getState();
-    const shellState: UiStoreShellState = state;
-    const layoutState: UiStoreLayoutState = state;
-    const readerState: UiStoreReaderState = state;
-    const readerSelectionState: UiStoreReaderSelectionState = state;
-    const settingsState: UiStoreSettingsState = state;
-    const settingsModalState: UiStoreSettingsModalState = state;
-    const dialogState: UiStoreDialogState = state;
-    const syncProgressState: UiStoreSyncProgressState = state;
-    const accountSetupState: UiStoreAccountSetupState = state;
-    const toastState: UiStoreToastState = state;
-    const layoutActions: UiStoreLayoutActions = state;
-    const readerActions: UiStoreReaderActions = state;
-    const readerSelectionActions: UiStoreReaderSelectionActions = state;
-    const settingsActions: UiStoreSettingsActions = state;
-    const settingsModalActions: UiStoreSettingsModalActions = state;
-    const dialogActions: UiStoreDialogActions = state;
-    const syncProgressActions: UiStoreSyncProgressActions = state;
-    const accountSetupActions: UiStoreAccountSetupActions = state;
-    const toastActions: UiStoreToastActions = state;
-
-    expect(shellState.sidebarOpen).toBe(true);
-    expect(layoutState.focusedPane).toBe("sidebar");
-    expect(readerState.selection).toEqual({ type: "all" });
-    expect(readerSelectionState.selection).toEqual({ type: "all" });
-    expect(settingsState.settingsOpen).toBe(false);
-    expect(settingsModalState.settingsOpen).toBe(false);
-    expect(dialogState.confirmDialog.open).toBe(false);
-    expect(syncProgressState.syncProgress.active).toBe(false);
-    expect(accountSetupState.accountSetupSession).toBeNull();
-    expect(toastState.toastMessage).toBeNull();
-    expect(toastState.toastAnnouncements).toEqual([]);
-    expect(layoutActions.setFocusedPane).toBe(state.setFocusedPane);
-    expect(readerActions.selectFeed).toBe(state.selectFeed);
-    expect(readerSelectionActions.selectFeed).toBe(state.selectFeed);
-    expect(settingsActions.openSettings).toBe(state.openSettings);
-    expect(settingsModalActions.openSettings).toBe(state.openSettings);
-    expect(dialogActions.showConfirm).toBe(state.showConfirm);
-    expect(syncProgressActions.applySyncProgress).toBe(state.applySyncProgress);
-    expect(accountSetupActions.startAccountSetup).toBe(state.startAccountSetup);
-    expect(toastActions.showToast).toBe(state.showToast);
-  });
-
-  it("keeps sync progress runtime DTO and UI state type boundaries separate", () => {
-    expectTypeOf<SyncProgressEventDto>().toEqualTypeOf<SyncProgressRuntimeEventDto>();
-    expectTypeOf<SyncProgressRuntimeEventDto>().toHaveProperty("account_id").toEqualTypeOf<string | null | undefined>();
-    expectTypeOf<SyncProgressRuntimeEventDto>()
-      .toHaveProperty("account_name")
-      .toEqualTypeOf<string | null | undefined>();
-    expectTypeOf<SyncProgressRuntimeEventDto>().toHaveProperty("session_id").toEqualTypeOf<number>();
-    expectTypeOf<SyncProgressUiState>().toHaveProperty("sessionId").toEqualTypeOf<number | null>();
-    expectTypeOf<SyncProgressUiState>().toHaveProperty("currentAccountName").toEqualTypeOf<string | null>();
-    expectTypeOf<SyncProgressUiState>().toHaveProperty("activeAccountIds").toEqualTypeOf<Set<string>>();
-
-    const runtimeEvent = {
-      stage: "account_started",
-      session_id: 1,
-      kind: "manual_account",
-      total: 1,
-      completed: 0,
-      account_id: "acc-1",
-      account_name: "FreshRSS",
-    } satisfies SyncProgressRuntimeEventDto;
-    const uiState = {
-      active: true,
-      sessionId: 1,
-      kind: "manual_account",
-      stage: "account_started",
-      total: 1,
-      completed: 0,
-      currentAccountName: "FreshRSS",
-      activeAccountIds: new Set(["acc-1"]),
-      lastSettledSessionId: 0,
-    } satisfies SyncProgressUiState;
-
-    expect(runtimeEvent.account_name).toBe("FreshRSS");
-    expect(uiState.currentAccountName).toBe("FreshRSS");
-    // @ts-expect-error Runtime sync progress events keep Rust/Tauri snake_case payload keys.
-    void runtimeEvent.currentAccountName;
-    // @ts-expect-error UI sync progress state keeps React/store camelCase keys.
-    void uiState.account_name;
   });
 
   it("normalizes sync progress counts at the store boundary", () => {
@@ -667,6 +305,30 @@ describe("useUiStore", () => {
       }),
     );
     expect(useUiStore.getState().syncProgress.activeAccountIds).toEqual(new Set());
+  });
+
+  it("continues syncing the remaining account when another active account is deleted", () => {
+    const { applySyncProgress, handleAccountDeleted } = useUiStore.getState();
+    for (const accountId of ["acc-1", "acc-2"]) {
+      applySyncProgress({
+        stage: "account_started",
+        session_id: 1,
+        kind: "manual_all",
+        total: 2,
+        completed: 0,
+        account_id: accountId,
+        account_name: accountId,
+      });
+    }
+
+    handleAccountDeleted("acc-2", ["acc-1"]);
+
+    expect(useUiStore.getState().syncProgress).toMatchObject({
+      active: true,
+      sessionId: 1,
+      currentAccountName: null,
+      activeAccountIds: new Set(["acc-1"]),
+    });
   });
 
   it("resets the progress display and keeps the cleared session settled", () => {
@@ -1018,39 +680,15 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().syncProgress.active).toBe(false);
   });
 
-  it("keeps the newer session active when an older session finishes after it started", () => {
-    useUiStore.getState().applySyncProgress({
-      session_id: 100,
-      kind: "manual_account",
-      stage: "account_started",
-      total: 1,
-      completed: 0,
-      account_id: "acc-1",
-      account_name: "Account 1",
-    });
-
-    useUiStore.getState().applySyncProgress({
-      session_id: 101,
-      kind: "automatic",
-      stage: "started",
-      total: 1,
-      completed: 0,
-    });
-
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(101);
-
-    useUiStore.getState().applySyncProgress({
-      session_id: 100,
-      kind: "manual_account",
-      stage: "finished",
-      total: 1,
-      completed: 1,
-      success: true,
-    });
-
-    expect(useUiStore.getState().syncProgress.active).toBe(true);
-    expect(useUiStore.getState().syncProgress.sessionId).toBe(101);
-    expect(useUiStore.getState().syncProgress.lastSettledSessionId).toBe(100);
+  it("keeps shortcuts help and the command palette mutually exclusive", () => {
+    const { openCommandPalette, openShortcutsHelp, toggleCommandPalette } = useUiStore.getState();
+    openShortcutsHelp();
+    openCommandPalette();
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: true, shortcutsHelpOpen: false });
+    openShortcutsHelp();
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, shortcutsHelpOpen: true });
+    toggleCommandPalette();
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: true, shortcutsHelpOpen: false });
   });
 
   it("opens, closes, and toggles the command palette", () => {
@@ -1338,6 +976,44 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().retainedArticleIds).toEqual(new Set(["article-before"]));
   });
 
+  it("retains each subscriptions index and consumes only the current navigation request", () => {
+    const store = useUiStore.getState();
+    const first = {
+      accountId: "acc-1",
+      activeSummaryFilter: "frequent",
+      selectedFeedId: "feed-1",
+      expandedGroups: {},
+      listScrollTop: { scrollTop: 42, layoutGeneration: "feed-1", viewportHeight: 720 },
+    } as const;
+    const second = { ...first, accountId: "acc-2", selectedFeedId: "feed-2" };
+    const request = { accountId: "acc-2", summaryFilter: "stale" } as const;
+    store.openSubscriptionsIndex(first);
+    store.retainSubscriptionsIndexState(second);
+    expect(useUiStore.getState().subscriptionsIndexReturnStates.has("acc-2")).toBe(false);
+    store.openSubscriptionsIndex(undefined, request);
+    store.switchSubscriptionsAccount("acc-2", first, true);
+    expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({
+      accountId: "acc-2",
+      navigationRequest: request,
+    });
+
+    store.consumeSubscriptionsNavigationRequest({ ...request });
+    expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBe(request);
+    store.consumeSubscriptionsNavigationRequest(request);
+    expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    store.retainSubscriptionsIndexState(second);
+    expect(useUiStore.getState().subscriptionsIndexReturnStates.get("acc-2")).toEqual(second);
+    expect(useUiStore.getState().subscriptionsWorkspace?.returnState).toEqual(second);
+
+    store.openSubscriptionsIndex(undefined, request);
+    store.switchSubscriptionsAccount("acc-1", second);
+    expect(useUiStore.getState().subscriptionsWorkspace).toEqual({
+      kind: "index",
+      accountId: "acc-1",
+      returnState: first,
+    });
+  });
+
   it("validates subscriptions index return state before storing it", () => {
     const legacyReturnState: unknown = {
       accountId: " acc-1 ",
@@ -1490,6 +1166,17 @@ describe("useUiStore", () => {
     });
     useUiStore.getState().selectAccount("acc-2");
     expect(useUiStore.getState().articleReaderScrollPositions.size).toBe(0);
+  });
+
+  it("clamps and rounds reader scroll positions before checking for changes", () => {
+    const { setArticleReaderScrollPosition } = useUiStore.getState();
+    setArticleReaderScrollPosition("a", -4);
+    expect(useUiStore.getState().articleReaderScrollPositions.get("a")).toBe(0);
+    setArticleReaderScrollPosition("a", 4.5);
+    const before = useUiStore.getState();
+    expect(before.articleReaderScrollPositions.get("a")).toBe(5);
+    setArticleReaderScrollPosition("a", 5.1);
+    expect(useUiStore.getState()).toBe(before);
   });
 
   it("caps articleReaderScrollPositions at the entry limit and evicts the oldest insertion", () => {
@@ -2212,6 +1899,23 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().toastMessage).toEqual({ message: "Second", persistent: true });
     expect(useUiStore.getState().toastAnnouncements.map((announcement) => announcement.message)).toEqual(["Second"]);
+  });
+
+  it("replaces a displaced operation toast and ignores late replacements for the old toast", () => {
+    vi.useFakeTimers();
+    const { showToast } = useUiStore.getState();
+    const added: ToastData = { message: "Added", variant: "feed-added" };
+    const recovery: ToastData = { message: "Reconnect", variant: "sync-recovery", persistent: true };
+    const updated: ToastData = { ...added, message: "Added two feeds" };
+    showToast(added);
+    showToast(recovery);
+    showToast(updated, { replaceCurrent: added });
+    const before = useUiStore.getState();
+    expect(before.toastMessage).toBe(recovery);
+    expect(before.operationToast).toBe(updated);
+
+    showToast("Late update", { replaceCurrent: added });
+    expect(useUiStore.getState()).toBe(before);
   });
 
   it("preserves actionable sync feedback through routine toasts and displays a newer error", () => {

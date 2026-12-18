@@ -21,6 +21,20 @@ describe("useSubscriptionReviewStore", () => {
     expect(keptOf("acc-2")).toEqual(["feed-a", "feed-b"]);
   });
 
+  it("preserves state on redundant decisions and removes the last unkept account entry", () => {
+    const { keep, unkeep, clear } = useSubscriptionReviewStore.getState();
+    keep("acc-1", "feed-a");
+    const before = useSubscriptionReviewStore.getState();
+
+    keep("acc-1", "feed-a");
+    unkeep("acc-1", "missing");
+    clear("acc-2");
+    expect(useSubscriptionReviewStore.getState()).toBe(before);
+
+    unkeep("acc-1", "feed-a");
+    expect(useSubscriptionReviewStore.getState().kept.has("acc-1")).toBe(false);
+  });
+
   it("returns the previous set on clear and adds it back with restore without dropping newer decisions", () => {
     const { keep, clear, restore } = useSubscriptionReviewStore.getState();
     keep("acc-1", "feed-a");
