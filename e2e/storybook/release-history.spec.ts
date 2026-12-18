@@ -11,7 +11,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/iframe.html?id=settings-shell-releasenotesdialog--direct&viewMode=story");
+    await page.goto("/iframe.html?id=settings-shell-releasenotesdialog--pagination&viewMode=story");
 
     const dialog = page.getByRole("dialog");
     const list = dialog.locator('[data-slot="scroll-area-viewport"]');
@@ -20,7 +20,7 @@ for (const viewport of [
     const positions = () =>
       Promise.all([dialog, list, older, close].map((target) => expectMeasurableBox(target, target.toString())));
 
-    await expect(dialog.getByRole("button", { name: "Release notes for v0.65.4" })).toBeVisible({
+    await expect(dialog.getByRole("button", { name: /^v0\.65\.4 / })).toBeVisible({
       timeout: 30000,
     });
     await expect(older).toBeEnabled();

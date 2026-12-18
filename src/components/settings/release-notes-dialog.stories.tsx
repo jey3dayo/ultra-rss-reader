@@ -75,7 +75,7 @@ const meta = {
     const github = dialog.queryByRole("button", { name: i18n.t("updater.release_notes_dialog.open_github") });
     if (parameters.store) await expect(github).not.toBeInTheDocument();
     else await expect(github).toBeVisible();
-    if (!parameters.loadFailure) {
+    if (!parameters.loadFailure && !parameters.skipHistoryNavigation) {
       await userEvent.click(dialog.getByRole("button", { name: /^v0\.65\.4 / }));
       await userEvent.click(
         dialog.getByRole("button", { name: i18n.t("updater.release_notes_dialog.back_to_history") }),
@@ -91,6 +91,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Direct: Story = {};
+export const Pagination: Story = { parameters: { skipHistoryNavigation: true } };
 export const MicrosoftStore: Story = { parameters: { store: true } };
 export const Narrow: Story = { parameters: { ...denseNarrowViewportParameters, store: true } };
 export const Retry: Story = {
