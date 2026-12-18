@@ -59,6 +59,9 @@ export type MuteSettingsViewProps = {
   addErrorMessage?: string | null;
   savedHeading: string;
   emptyState: string;
+  hasSavedList?: boolean;
+  loadingMessage?: string;
+  loadRecovery?: { message: string; retryLabel: string; retrying: boolean; onRetry: () => void };
   rules: MuteSettingsKeywordRow[];
   ruleScopeErrorMessage?: string | null;
   savedScopeAriaLabel: (keyword: string) => string;
@@ -119,6 +122,9 @@ export function MuteSettingsView({
   addErrorMessage,
   savedHeading,
   emptyState,
+  hasSavedList = true,
+  loadingMessage,
+  loadRecovery,
   rules,
   ruleScopeErrorMessage,
   savedScopeAriaLabel,
@@ -241,7 +247,32 @@ export function MuteSettingsView({
             headingClassName="mb-2"
           >
             <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
-            {rules.length === 0 ? (
+            {loadRecovery && (
+              <div className="flex flex-wrap items-center gap-2">
+                {loadRecovery.retrying ? (
+                  <p role="status" className="min-w-0 flex-auto py-2 text-sm text-foreground-soft">
+                    {loadRecovery.message}
+                  </p>
+                ) : (
+                  <MuteSettingsErrorAlert message={loadRecovery.message} className="min-w-0 flex-auto" />
+                )}
+                <SettingsLoadingActionButton
+                  type="button"
+                  size="standalone"
+                  loading={loadRecovery.retrying}
+                  focusableWhenDisabled
+                  onClick={loadRecovery.onRetry}
+                >
+                  {loadRecovery.retryLabel}
+                </SettingsLoadingActionButton>
+              </div>
+            )}
+            {loadingMessage && (
+              <p role="status" className="py-2 text-sm text-foreground-soft">
+                {loadingMessage}
+              </p>
+            )}
+            {hasSavedList && rules.length === 0 && (
               <p
                 {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
                 className={cn(
@@ -252,7 +283,8 @@ export function MuteSettingsView({
               >
                 {emptyState}
               </p>
-            ) : (
+            )}
+            {rules.length > 0 && (
               <div>
                 {rules.map((rule) => (
                   <div
