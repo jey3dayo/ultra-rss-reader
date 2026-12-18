@@ -25,7 +25,7 @@ paths:
 - 開始経路は Local CLI の annotated `v*` tag push、または `release-start.yml` の **Start Release**。Actions は reviewed exact-main SHA の CI 成功を確認し、annotated tag と draft を作って tag ref で release build を起動する。詳細・復旧の正本は `docs/release-actions-start.md`
 - `tauri-apps/tauri-action@v1.0.0` を使用してビルド・Release 作成・アーティファクト添付を行う
 - tag push の既定ビルドマトリクスは macOS arm64（`macos-latest`）+ Windows（`windows-latest`）の 2 並列。`workflow_dispatch` の `build_linux=true` では updater 対象外の Ubuntu `.deb` / AppImage を追加する
-- release workflow は Draft を維持する。両 entry point の Phase 4 が、元の build run・必須ゲート・アーティファクト・適用される手動確認と公開承認を確認し、認証済み CLI または GitHub UI で Publish する
+- release workflow は Draft を維持する。両 entry point の Phase 4 が、元の build run・必須ゲート・アーティファクト・適用される手動確認と公開承認を確認し、認証済み CLI の `publish-draft.ts` で Publish する（GitHub UI で直接公開しない）
 - `generateReleaseNotes` は `false`。Local CLI は `gh release edit/create`、Actions は reviewed `CHANGELOG.md` の version section から本文を管理する
 - 失敗・再試行・dry run・asset 再利用の判断は [Actions runbook の Failure and recovery](../../docs/release-actions-start.md#failure-and-recovery) を正本にする。ここでは条件を重複定義しない
 - GitHub Actions の action 参照は `.github/workflows/actions.lock` で固定する
