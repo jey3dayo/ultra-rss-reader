@@ -19,7 +19,7 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
-function setup({ inbox = false, read = false, paired = true, reportExchange = false } = {}) {
+function setup({ inbox = false, read = false, paired = true, reportExchange = false, copy = () => null } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, i) => ({
@@ -87,7 +87,7 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
         read = args.enabled === true;
         return read ? "enabled" : "disabled";
       case "copy_to_clipboard":
-        return null;
+        return copy();
       default:
         return undefined;
     }
@@ -152,6 +152,28 @@ it("scopes both permissions to the chosen FreshRSS account and copies only the c
   await waitFor(() => expect(read).toHaveAttribute("aria-checked", "false"));
   expect(screen.queryByText(/Paired/)).not.toBeInTheDocument();
   expect(useUiStore.getState().selectedAccountId).toBe("local");
+});
+
+it("reports a clipboard rejection and allows retrying the same client configuration", async () => {
+  const user = userEvent.setup();
+  const copy = vi
+    .fn(() => null)
+    .mockImplementationOnce(() => {
+      throw new Error("Clipboard is unavailable");
+    });
+  const { calls } = setup({ copy });
+  await selectNews(user);
+  const button = await screen.findByRole("button", { name: "Copy settings JSON" });
+  await user.click(button);
+  expect(await screen.findByText("Copy failed. Select the JSON above and copy it manually.")).toBeVisible();
+  expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+  expect(screen.getByText(/"mcpServers"/)).toBeVisible();
+
+  await user.click(button);
+  expect(await screen.findByText("Copied")).toBeVisible();
+  const attempts = calls.filter(({ cmd }) => cmd === "copy_to_clipboard");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
 });
 
 it("keeps the JSON inbox available without exposing MCP on Store installations", async () => {
