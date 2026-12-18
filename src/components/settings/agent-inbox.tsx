@@ -12,7 +12,7 @@ type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "fai
 
 export function AgentInboxSection({ accountId }: { accountId: string }) {
   const sync = useFeedTagSync(accountId);
-  return <AgentInboxView {...sync} />;
+  return <AgentInboxView {...sync} failed={sync.failed || sync.inboxConfigurationFailed} />;
 }
 
 export function AgentInboxView({ status, pending, change, failed, inboxFailed, retry, retryInbox }: Props) {

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -6,6 +6,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
+import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
 import { McpSettings } from "@/components/settings/mcp-settings";
 import { syncFeedTags } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -29,6 +30,7 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
       server_url: i ? "https://reader.example.test" : null,
     }));
   let accountsFailed = false;
+  let remoteRemoved = false;
   let syncStatusFailed = false;
   let accessFailed = false;
   let failNextInboxChange = false;
@@ -37,7 +39,16 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
     switch (cmd) {
       case "list_accounts":
         if (accountsFailed) throw new Error("Accounts are temporarily unavailable");
-        return accounts;
+        return remoteRemoved
+          ? accounts
+              .filter(({ id }) => id !== "remote")
+              .map((account) => ({
+                ...account,
+                kind: "FreshRss",
+                server_url: "https://spare.example.test",
+                name: "Spare",
+              }))
+          : accounts;
       case "get_feed_tag_sync":
         if (syncStatusFailed) throw new Error("Sync status is temporarily unavailable");
         return {
@@ -88,6 +99,12 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
   return {
     calls: recorder.calls,
     queryClient,
+    mountLabelsSync: () => render(<FeedTagSyncSection accountId="remote" />, { wrapper }),
+    removeRemote: () => {
+      remoteRemoved = true;
+      read = false;
+      inbox = false;
+    },
     failAccounts: () => {
       accountsFailed = true;
     },
@@ -268,5 +285,44 @@ it("retains the explicit inbox enable retry through a status error and an unrela
       args: { accountId: "remote", setting: { action: "enable_inbox" } },
     })),
   );
+  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
+});
+
+it("reports successful manual label sync while retaining the inbox setup retry only in MCP settings", async () => {
+  const user = userEvent.setup();
+  const { failInbox, mountLabelsSync } = setup({ reportExchange: true });
+  await selectNews(user);
+  const inbox = await screen.findByRole("switch", { name: /requests from agents/ });
+  failInbox();
+  await user.click(inbox);
+  const retry = await screen.findByRole("button", { name: "Retry enabling requests" });
+
+  const labels = within(mountLabelsSync().container);
+  const sync = await labels.findByRole("button", { name: "Sync labels now" });
+  expect(labels.queryByRole("alert")).not.toBeInTheDocument();
+  await user.click(sync);
+  expect(await labels.findByRole("button", { name: "Sync completed" })).toBeVisible();
+  expect(labels.queryByRole("alert")).not.toBeInTheDocument();
+  expect(retry).toBeVisible();
+  expect(inbox).toHaveAttribute("aria-checked", "false");
+});
+
+it("requires selecting an account again when the selected account is removed", async () => {
+  const user = userEvent.setup();
+  const { calls, queryClient, removeRemote } = setup({ inbox: true, read: true });
+  await selectNews(user);
+  expect(await screen.findByRole("switch", { name: "Allow read access" })).toHaveAttribute("aria-checked", "true");
+
+  removeRemote();
+  await act(() => queryClient.refetchQueries({ queryKey: queryKeys.accounts.root }));
+  expect(await screen.findByText(/The selected account is no longer available/)).toBeVisible();
+  expect(screen.queryByRole("switch", { name: "Allow read access" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch", { name: /requests from agents/ })).not.toBeInTheDocument();
+  expect(calls).not.toContainEqual({ cmd: "get_local_mcp_access", args: { accountId: "local" } });
+
+  await user.click(screen.getByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "Spare" }));
+  expect(await screen.findByRole("switch", { name: "Allow read access" })).toHaveAttribute("aria-checked", "false");
+  expect(calls).toContainEqual({ cmd: "get_local_mcp_access", args: { accountId: "local" } });
   expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
 });

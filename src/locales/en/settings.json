@@ -251,6 +251,8 @@
     "error": "Could not change local MCP access. Check that label requests are enabled and that the system credential store is available.",
     "target": "Target account",
     "checking": "Checking settings…",
+    "pick_account": "Choose an account",
+    "account_removed": "The selected account is no longer available. Choose an account to continue.",
     "accounts_refresh_failed": "Could not refresh accounts. Showing the last loaded accounts.",
     "stale_access": "Could not refresh MCP access. The switches show the last known state. Check access again to change permissions, or turn read access off.",
     "check_failed": "Could not check access.",

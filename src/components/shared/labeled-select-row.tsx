@@ -15,6 +15,7 @@ export type LabeledSelectRowProps = {
   value: string;
   options: readonly OptionWithLabel[];
   onChange: (value: string) => void;
+  requireOptionPress?: boolean;
   disabled?: boolean;
   open?: boolean;
   rowClassName?: string;
@@ -31,6 +32,7 @@ export function LabeledSelectRow({
   value,
   options,
   onChange,
+  requireOptionPress = false,
   disabled,
   open,
   rowClassName,
@@ -52,7 +54,19 @@ export function LabeledSelectRow({
       className={rowClassName}
       labelClassName={cn("whitespace-nowrap", labelClassName)}
     >
-      <Select name={name} value={value} onValueChange={handleValueChange} disabled={disabled} open={open}>
+      <Select
+        name={name}
+        value={value}
+        onValueChange={(next, details) => {
+          if (requireOptionPress && details.reason !== "item-press") {
+            details.cancel();
+            return;
+          }
+          handleValueChange(next);
+        }}
+        disabled={disabled}
+        open={open}
+      >
         <SelectTrigger
           aria-labelledby={resolvedLabelId}
           data-settings-control={settingsControlId}

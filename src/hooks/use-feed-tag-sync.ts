@@ -70,6 +70,11 @@ function isInboxConfigurationAction(action: FeedTagSyncSetting["action"] | undef
   return action === "enable_inbox" || action === "disable_inbox";
 }
 
+function separateConfigurationFailures(failure: ConfigurationFailure | undefined) {
+  const inboxConfigurationFailed = isInboxConfigurationAction(failure?.action);
+  return { inboxConfigurationFailed, syncFailure: inboxConfigurationFailed ? null : failure };
+}
+
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
@@ -224,15 +229,15 @@ export function useFeedTagSync(accountId: string) {
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
   });
+  const { syncFailure, inboxConfigurationFailed } = separateConfigurationFailures(configurationFailure.data);
   return {
     status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
     inboxFailed: Boolean(status.data?.enabled && status.data.inbox_folder && inboxNotice.data),
-    failed:
-      status.isError ||
-      Boolean(configurationFailure.data || (status.data?.enabled && (notice.data || unavailable.data))),
-    reason: configurationFailure.data
-      ? configurationFailure.data.reason
+    inboxConfigurationFailed,
+    failed: status.isError || Boolean(syncFailure || (status.data?.enabled && (notice.data || unavailable.data))),
+    reason: syncFailure
+      ? syncFailure.reason
       : status.data?.enabled && !status.isError && !unavailable.data
         ? notice.data
         : null,

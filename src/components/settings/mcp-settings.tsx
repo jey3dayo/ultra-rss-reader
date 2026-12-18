@@ -25,31 +25,57 @@ function McpAccountSettings() {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
-  const defaultId = useUiStore((state) => state.subscriptionsWorkspace?.accountId ?? state.selectedAccountId);
-  const [accountId, setAccountId] = useState<string | null>(null);
-  const items = accounts.data ?? [];
-  const current = items.find(({ id }) => id === (accountId ?? defaultId)) ?? items[0];
-  if (!current) {
+  if (!accounts.data) {
     return (
       <p role="status" className="text-sm text-foreground-soft">
-        {accounts.isPending ? tc("loading") : t(accounts.isError ? "labels.accounts_failed" : "labels.no_account")}
+        {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
       </p>
     );
   }
+
+  return <McpAccountPicker items={accounts.data} refreshFailed={accounts.isRefetchError} />;
+}
+
+function McpAccountPicker({ items, refreshFailed }: { items: readonly AccountDto[]; refreshFailed: boolean }) {
+  const { t } = useTranslation("settings");
+  const defaultId = useUiStore((state) => state.subscriptionsWorkspace?.accountId ?? state.selectedAccountId);
+  const [accountId, setAccountId] = useState(() => items.find(({ id }) => id === defaultId)?.id ?? items[0]?.id);
+  const current = items.find(({ id }) => id === accountId);
+
+  if (!items.length) {
+    return (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("labels.no_account")}
+      </p>
+    );
+  }
+
+  const options = items.map(({ id, name }) => ({ value: id, label: name }));
+  if (!current) options.unshift({ value: "", label: t("local_mcp.pick_account") });
+
   return (
     <div className="min-w-0 space-y-4">
-      {accounts.isRefetchError && <SettingsErrorCard message={t("local_mcp.accounts_refresh_failed")} />}
+      {refreshFailed && <SettingsErrorCard message={t("local_mcp.accounts_refresh_failed")} />}
       <SettingsSection heading={t("local_mcp.target")} surface="flat">
         <LabeledSelectRow
           label={t("labels.account")}
           name="mcp-account"
           settingsControlId="mcp-account"
-          value={current.id}
-          options={items.map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={setAccountId}
+          value={current?.id ?? ""}
+          options={options}
+          requireOptionPress
+          onChange={(id) => {
+            if (id) setAccountId(id);
+          }}
         />
       </SettingsSection>
-      <McpForAccount key={current.id} account={current} />
+      {current ? (
+        <McpForAccount key={current.id} account={current} />
+      ) : accountId ? (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("local_mcp.account_removed")}
+        </p>
+      ) : null}
     </div>
   );
 }
