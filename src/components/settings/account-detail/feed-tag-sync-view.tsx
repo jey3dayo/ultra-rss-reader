@@ -170,6 +170,34 @@ function feedTagSyncSummary({
   return status.enabled ? "on" : "paused";
 }
 
+function useSyncFeedback({
+  pending: configuring,
+  failed,
+  inboxFailed,
+  retry,
+}: Pick<Props, "pending" | "failed" | "inboxFailed" | "retry">) {
+  const [feedback, setFeedback] = useState<"idle" | "syncing" | "success" | "failed">("idle");
+  const retrying = feedback === "syncing";
+  const pending = configuring || retrying;
+  const handleRetry = async () => {
+    if (pending) return;
+    setFeedback("syncing");
+    try {
+      setFeedback((await retry()) ? "success" : "idle");
+    } catch {
+      setFeedback("failed");
+    }
+  };
+  return {
+    pending,
+    retrying,
+    succeeded: feedback === "success" && !failed && !inboxFailed,
+    hasError: failed || feedback === "failed",
+    handleRetry,
+    clearFeedback: () => setFeedback("idle"),
+  };
+}
+
 export function FeedTagSyncView({
   status,
   failed,
@@ -181,23 +209,16 @@ export function FeedTagSyncView({
 }: Props) {
   const { t } = useTranslation("settings");
   const disclosure = useContext(FeedTagSyncDisclosureContext);
-  const [feedback, setFeedback] = useState<"idle" | "syncing" | "success" | "failed">("idle");
-  const retrying = feedback === "syncing";
-  const pending = configuring || retrying;
+  const { pending, retrying, succeeded, hasError, handleRetry, clearFeedback } = useSyncFeedback({
+    pending: configuring,
+    failed,
+    inboxFailed,
+    retry,
+  });
   const change = (setting: FeedTagSyncSetting) => {
-    setFeedback("idle");
+    clearFeedback();
     configure(setting);
   };
-  const handleRetry = async () => {
-    if (pending) return;
-    setFeedback("syncing");
-    try {
-      setFeedback((await retry()) ? "success" : "idle");
-    } catch {
-      setFeedback("failed");
-    }
-  };
-  const hasError = failed || feedback === "failed";
   const state = feedTagSyncSummary({ status, failed: hasError, inboxFailed, pending, retrying });
   const controls = (
     <>
@@ -220,7 +241,7 @@ export function FeedTagSyncView({
               disabled={pending}
               loading={retrying}
               loadingLabel={t("account.syncing_now")}
-              success={feedback === "success" && !failed && !inboxFailed}
+              success={succeeded}
               successLabel={t("account.sync_now_succeeded")}
               onClick={() => void handleRetry()}
             >
