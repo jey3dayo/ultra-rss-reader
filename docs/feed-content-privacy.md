@@ -89,9 +89,7 @@ Provider parse failures must not persist raw response samples, raw feed bodies, 
 
 ### Provider Scale Guidance Decision
 
-Account settings may show provider-specific feed and article count guidance as advisory performance guidance, not as an enforced maximum. The copy must say Ultra RSS Reader has no fixed provider-wide hard limit in this release, and that actual performance depends on provider latency, article body size, image-heavy feeds, local database size, and device resources.
-
-Warning thresholds must be driven by observed performance diagnostics or release-tested guidance, not by treating FreshRSS or Local accounts as having a protocol maximum. Diagnostics may record account kind, coarse feed count bucket, coarse article count bucket, sync duration class, body-cap class, and whether the warning came from import, sync, or render smoke. Diagnostics must not include raw account names, feed URLs, article URLs, article bodies, credentials, tokens, cookies, or local paths.
+Account settings may show provider-specific feed and article count guidance as advisory performance guidance, not as an enforced maximum: Ultra RSS Reader has no fixed provider-wide hard limit in this release. The governing contract is [Provider Count Guidance In Account Settings](#provider-count-guidance-in-account-settings). Warning thresholds must be driven by observed performance diagnostics or release-tested guidance, not by treating FreshRSS or Local accounts as having a protocol maximum.
 
 ## Local Data Privacy Decisions
 
@@ -703,7 +701,7 @@ Link opener contract:
 - Reader title, content, and site links (summary and detail) follow `open_links`. Meta/Ctrl-click and middle-click use the existing external opener and its `open_links_background` preference.
 - Reader-controlled in-app navigation validates HTTP(S) URLs without userinfo or control characters, then applies the existing `automaticRequest` host-privacy classification to the normalized hostname. Local/private destinations require the existing warning confirmation dialog before navigation. The warning and tooltip show only the hostname. Cancel, selection changes, dismissal, and newer navigation invalidate the pending action.
 - Credentialed, malformed, unsupported-scheme, and control-character links are rejected, including before relative URL resolution. Confirmation never overrides URL validation.
-- Rust sanitizer version 7 preserves valid credential-free absolute HTTP(S) anchor targets and relative anchor `href`s for explicit navigation. The frontend resolves relative `href`s against the article URL before applying the same URL validation and local/private-destination confirmation. The existing version-keyed read/startup repair regenerates saved `content_sanitized` from `content_raw`; no schema migration is needed. Frontend rendering retains private anchor targets only in the Reader body with confirmation routing installed. Image, `src`, `srcset`, and automatic-request host restrictions remain unchanged.
+- The Rust sanitizer (versioned by `SANITIZER_VERSION` in `src-tauri/src/infra/sanitizer.rs`) preserves valid credential-free absolute HTTP(S) anchor targets and relative anchor `href`s for explicit navigation. The frontend resolves relative `href`s against the article URL before applying the same URL validation and local/private-destination confirmation. The existing version-keyed read/startup repair regenerates saved `content_sanitized` from `content_raw`; no schema migration is needed. Frontend rendering retains private anchor targets only in the Reader body with confirmation routing installed. Image, `src`, `srcset`, and automatic-request host restrictions remain unchanged.
 - The external opener retains UserNavigation policy: it permits LAN hostnames and Tailscale addresses, while rejecting literal private/loopback addresses. The in-app confirmation does not grant an external-policy override.
 - Link policy changes must be verified against sanitized article content and external opener behavior separately from embedded Web Preview navigation.
 
@@ -812,7 +810,10 @@ Reduced-data contract:
 Decision: show stale-content warning surfaces only when the reader is presenting
 cached content that may be older than the latest attempted sync result. Do not
 block reading cached articles, and do not treat a visible stale warning as a
-freshness success.
+freshness success. Which sync states count as stale or partial is defined by
+the partial freshness display contract in [Provider Sync Contract](#provider-sync-contract);
+this policy covers only when the warning surface is shown and how dismissal
+persists.
 
 Stale banner scope contract:
 
@@ -1131,8 +1132,10 @@ do not merge reader-mode privacy impact with embedded-browser compatibility.
 - [ ] Web Preview: publisher page load, navigation, and browser controls are
       checked separately from reader-mode thumbnails and sanitized article
       rendering.
-- [ ] Feed favicon: favicon requests use an HTTPS proxy, send no referrer, strip
-      feed path/query data, and fall back without retry loops after image failures.
+- [ ] Feed favicon: favicon loading tries the feed-provided `icon_url` directly
+      and falls back to Google's favicon service with only the site hostname,
+      sends no referrer, and falls back to the local initial icon without retry
+      loops after image failures.
 - [ ] Sanitizer: `SANITIZER_VERSION`, saved-article behavior, new-sync behavior,
       and re-sanitize needs are recorded before implementation.
 - [ ] Packaging: any privacy change that affects remote content is verified in a

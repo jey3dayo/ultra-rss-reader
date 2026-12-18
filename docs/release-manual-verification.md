@@ -189,17 +189,17 @@ Confirm:
   expired or rejected tokens surface as auth failure/backoff instead of a
   background refresh loop.
 - Initial sync completes without manual DB cleanup.
-- Existing FreshRSS subscription reconciliation removes provider-managed local
-  feeds missing from the remote subscription snapshot. Separately, remote
-  folder deletion removes the local folder only after a successful complete
-  folder snapshot and detaches its feeds into the no-folder bucket. Folder
-  cleanup does not remove local starred articles, pending read/star mutations,
-  tags, history, or OPML-exportable subscription metadata.
-- Many-account sync drains overdue accounts fairly, and one slow or
-  retry-delayed account does not prevent another ready account from syncing on a
-  later tick or manual sync.
+- Existing FreshRSS subscription reconciliation and folder cleanup behave as
+  defined in the [provider sync contract](./feed-content-privacy.md#provider-sync-contract),
+  including what folder cleanup must not remove (local starred articles,
+  pending read/star mutations, tags, history, or OPML-exportable subscription
+  metadata).
+- Many-account sync drains overdue accounts fairly per the scheduler fairness
+  contract in that document, and one slow or retry-delayed account does not
+  prevent another ready account from syncing on a later tick or manual sync.
 - Partial sync success remains visible with matching freshness language in
-  account detail, sidebar/feed list, and article list surfaces.
+  account detail, sidebar/feed list, and article list surfaces, per the
+  partial freshness display contract in that document.
 - Basic article read/unread and star actions still round-trip correctly.
 - The verification record contains only pass/fail status and sanitized account labels, not credential values.
 
@@ -513,13 +513,15 @@ Confirm:
 
 Use an installed older build plus a signed draft release.
 
-Before testing against an existing profile, show or record user-facing guidance
-that recommends preserving a private OS-level copy of the complete app data
-directory or database backup set. In local-file credential mode, `credentials.json` (unencrypted) lives in the app data folder and is not part of a database backup set alone, so back up the complete app data directory to include it. The copy must say that this backup is private
-user data, is not app-encrypted by Ultra RSS Reader, and should be stored in a
-private location before continuing with installer replacement or updater
-verification. The user can continue without a backup only when the flow records
-that the profile is disposable or already backed up elsewhere.
+Before testing against an existing profile, show or record the user-facing
+guidance required by [feed-content-privacy.md](./feed-content-privacy.md#backup-and-export-privacy-levels):
+recommend a private OS-level copy of the complete app data directory or
+database backup set before replacement (in local-file credential mode the app
+data directory contains plaintext `credentials.json`, so that copy must stay
+private), and state that the backup can contain private reading/subscription
+history and is not app-encrypted by Ultra RSS Reader. The user can continue
+without a backup only when the flow records that the profile is disposable or
+already backed up elsewhere.
 
 Before verifying the updater UI, classify the release notes, `CHANGELOG.md`
 entry, and in-app updater message from the same user-visible change set.
@@ -674,22 +676,18 @@ If a release changes import/export/backup dialogs, confirm and record:
   `guarded`, or `unsupported`.
 - Permission denied, disk full, and OS sleep interruption are reported as distinct outcomes.
 
-If a release adds tray or background resident behavior, confirm and record:
+If a release adds tray or background resident behavior, confirm and record
+against the contract in [feed-content-privacy.md](./feed-content-privacy.md#system-tray-and-background-resident-mode):
 
-- Close-to-tray, full quit, updater restart, OS shutdown, and force quit have separate user-visible behavior.
-- Dirty settings forms, pending imports/exports, in-flight backups, and sync writes can block close or restart with clear copy.
+- Close-to-tray, full quit, updater restart, OS shutdown, and force quit have separate user-visible behavior, and dirty settings forms, pending imports/exports, in-flight backups, and sync writes can block close or restart with clear copy.
 - Background sync, updater checks, file export, and database backup are either disabled while the window is hidden or explicitly documented as resident operations.
-- Users can disable background activity and can quit the app completely.
-- Reopen from tray, quit, update restart, and relaunch after OS login if enabled were verified in a packaged build.
+- Users can disable background activity and can quit the app completely; reopen from tray, quit, update restart, and relaunch after OS login if enabled were verified in a packaged build.
 
-If a release adds or changes single-instance, second-launch, custom protocol, or deep-link behavior, confirm and record:
+If a release adds or changes single-instance, second-launch, custom protocol, or deep-link behavior, confirm and record against the contracts in [feed-content-privacy.md](./feed-content-privacy.md#single-instance-and-second-launch-routing) and [Custom Protocol And Deep Link Routing](./feed-content-privacy.md#custom-protocol-and-deep-link-routing):
 
-- Second launch with no route focuses or restores the existing main window without starting duplicate sync, updater, import/export, or backup work.
-- Hidden and minimized windows are shown and focused; focus failure is diagnostics-only and leaves sync/update/dirty state unchanged.
-- Dirty settings, add-feed drafts, sync in-flight, update pending, pending imports/exports, and in-flight backups block or defer routed actions with clear copy.
-- Update restart requests are handled separately from normal second launch and are not converted into custom-protocol actions.
-- Custom protocol routes use the reviewed production or development scheme and versioned route shape, reject unknown versions, malformed links, userinfo URLs, oversized payloads, repeated parameters, private hosts, and local paths before mutation, and log only route class plus failure reason.
-- Single-instance route delivery waits for startup readiness, focuses the main window, and applies only allowlisted actions after sync/update/dirty-state gates allow them.
+- Second launch with no route focuses or restores the existing main window without starting duplicate sync, updater, import/export, or backup work, and route delivery waits for startup readiness and applies only allowlisted actions after sync/update/dirty-state gates allow them.
+- Hidden and minimized windows are shown and focused; focus failure is diagnostics-only and leaves sync/update/dirty state unchanged. Dirty settings, add-feed drafts, sync in-flight, update pending, pending imports/exports, and in-flight backups block or defer routed actions with clear copy, and update restart requests are not converted into custom-protocol actions.
+- Custom protocol routes reject unknown versions, malformed links, userinfo URLs, oversized payloads, repeated parameters, private hosts, and local paths before mutation, and log only route class plus failure reason.
 
 Evidence to save:
 
@@ -736,7 +734,7 @@ Confirm and record:
 - Reinstalling the same or a newer version does not silently depend on stale support/debug logs or support dumps.
 - Private data reset guidance covers the local database, `-wal` / `-shm` sidecars, OS keyring credentials, local-file credential mode (`credentials.json`, when enabled), preferences/local app state, release logs, stale support/debug logs, support dumps, and migration backups.
 - Database backup/export copy says backups are private and not app-encrypted, and OPML export copy says subscription titles and URLs may be private even when secrets are excluded.
-- App settings export/import is presented as a settings transfer, not as a backup or recovery path. Confirm the build still has a schema version, a source app identifier, strict future-version import behavior, and the secret exclusion policy; the profile shows a counts-based conflict preview with confirmation and is plaintext JSON, so copy must not present it as a backup or imply an item-level conflict preview.
+- App settings export/import is presented as a settings transfer, not as a backup or recovery path, per the [settings profile contract](./feed-content-privacy.md#app-settings-exportimport-contract). Confirm the build still has a schema version, a source app identifier, strict future-version import behavior, and the secret exclusion policy; the profile shows a counts-based conflict preview with confirmation and is plaintext JSON, so copy must not present it as a backup or imply an item-level conflict preview.
 - Settings profile export copy in `src/locales/*/settings.json` says the file carries each account's server URL and username, and that it restores neither the article library nor sign-ins. Confirm both statements survive any release that touches settings profile copy; a contract test pins the substantive tokens, but reworded copy must keep the disclosure itself.
 - Manual log deletion and support dump deletion are documented as separate cleanup steps after an incident is resolved.
 - Support dumps are not generated before explicit user consent and a redaction preview; if the preview cannot be produced, generation fails closed.
@@ -747,7 +745,7 @@ Confirm and record:
 
 ### 9a. Import/Export Cancellation Verification
 
-Verify this when a release changes OPML import/export, database backup/restore, settings data portability, file dialogs, or long-running operation progress.
+Verify this when a release changes OPML import/export, database backup/restore, settings data portability, file dialogs, or long-running operation progress. The governing contract is [Import/Export Progress Cancellation](./feed-content-privacy.md#importexport-progress-cancellation).
 
 Confirm and record:
 

@@ -124,19 +124,14 @@ owner: project-maintainers
 
 鮮度インジケーターの契約:
 
-- アカウント表示では、アカウント全体の最終成功同期時刻（`last successful sync`）と stale なフィード件数を示す。
-- フィード表示では、そのフィードの最終成功同期時刻（`last successful feed sync`）を示す。
+- 鮮度判定と共通の鮮度語彙は [feed-content-privacy.md の Partial freshness display contract](./feed-content-privacy.md#provider-sync-contract) を正とする。アカウント表示はアカウント全体の最終成功同期時刻と stale なフィード件数、フィード表示はそのフィードの最終成功同期時刻を示す。
 - 記事一覧表示では、現在の `ReaderQuery` に含まれるフィードの中に stale なものがあるかを示す。
 - 部分成功（Partial success）は成功トーストだけで終わらせず、stale なフィード件数をアカウント・フィード・記事一覧のいずれでも確認できる状態にする。
-- 全件失敗（All failed）およびオフライン検知（Offline detected）では、古い記事を読める状態であっても「現在の内容が最新とは限らない」ことを明示する。
 - 手動同期に失敗しても既存記事は消さず stale 状態を維持し、空状態へ置き換えない。
 
 stale content banner のポリシー:
 
-- アカウントビュー: 全件失敗、オフライン検知、または stale なフィードが 1 件以上あり最終成功同期時刻が表示閾値を超えたときに表示する。
-- フィードビュー: そのフィードの同期が失敗中、オフライン検知、または最終成功同期時刻が表示閾値を超えたときに表示する。
-- 記事一覧・本文ビュー: 現在開いている記事または一覧が stale なフィードに属する場合に表示する。
-- バナーの非表示状態はセッション内のみ保持し、アカウントやフィードを切り替えた際に別スコープの stale 状態を隠さない。
+- バナーの表示スコープと非表示（dismiss）の保持範囲は [feed-content-privacy.md の Offline-First Stale Content Banner Policy](./feed-content-privacy.md#offline-first-stale-content-banner-policy) を正とする。リーダー固有の表示条件として、アカウントビューとフィードビューでは最終成功同期時刻が表示閾値を超えた場合も表示対象とする。
 - エラートーストは一時的な失敗通知、stale content banner は閲覧中データの鮮度表示として役割を分ける。
 
 ## Transition Rules
