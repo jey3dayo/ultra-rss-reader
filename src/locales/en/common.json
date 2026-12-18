@@ -56,7 +56,8 @@
     "release_notes_dialog": {
       "title": "Release notes for v{{version}}",
       "history": "Version history",
-      "installed": "v{{version}} (installed)",
+      "installed_badge": "Installed",
+      "page": "Page {{page}}",
       "newer": "Newer releases",
       "older": "Older releases",
       "history_empty": "No stable releases on this page.",
@@ -71,6 +72,8 @@
       "empty": "No release notes have been published for this version.",
       "network_error": "Couldn't connect to GitHub. Check your internet connection.",
       "load_error": "Couldn't load release notes from GitHub.",
+      "store_network_error": "Couldn't connect. Check your internet connection.",
+      "store_load_error": "Couldn't load release notes. Try again later.",
       "unavailable": "Release notes can't be loaded in this environment.",
       "open_github": "Open on GitHub"
     },

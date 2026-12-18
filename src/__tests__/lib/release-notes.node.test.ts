@@ -50,6 +50,35 @@ describe("parseReleaseNotes", () => {
   });
 });
 describe("formatStoreReleaseNotes", () => {
+  it("hides links to the app repository without hiding ordinary links or technical prose", () => {
+    const repo = "https://github.com/jey3dayo/ultra-rss-reader";
+    const body = [
+      `- [Open on GitHub](${repo})`,
+      `- [更新履歴](${repo}/releases/tag/v1.2.3)を確認。`,
+      `- [Notes](<${repo}/releases> "Download") and [help](${repo}/wiki/Setup_(Mac)).`,
+      `- <${repo}/releases/latest>`,
+      `- ${repo}/compare/v1.0.0...v1.1.0`,
+      `- GitHub Actions and [the guide](${repo}-guide) are unchanged.`,
+      "- [Store](https://apps.microsoft.com/detail/9N85DQ7XKQ20)",
+    ];
+    expect(formatStoreReleaseNotes(body.join("\n")).split("\n").filter(Boolean)).toEqual([
+      "- 更新履歴を確認。",
+      "- Notes and help.",
+      body[5],
+      body[6],
+    ]);
+  });
+
+  it("does not advertise obsolete direct-download actions in historical Store entries", () => {
+    const body = [
+      "- リリースノートを表示します。「GitHub で開く」も、補助のリンクとして残しています。 (#1035)",
+      "- Microsoft Store 版の配布を開始しました。README とランディングページから案内し、直接配布版は引き続き GitHub Releases から入手できます。",
+    ];
+    expect(formatStoreReleaseNotes(body.join("\n"))).toBe(
+      "- リリースノートを表示します。\n- Microsoft Store 版の配布を開始しました。",
+    );
+  });
+
   it("removes trailing tracker ranges without stripping ranges in prose", () => {
     const body = [
       "- 内部処理を整理しました。(#365–#371、#374、#376–#382、#385)",

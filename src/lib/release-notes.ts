@@ -59,7 +59,9 @@ export function parseReleaseNotes(body: string): ReleaseNoteSection[] {
   if (section.blocks.length > 0) sections.push(section);
   return sections;
 }
-const TRACKER_URL = String.raw`https://github\.com/jey3dayo/ultra-rss-reader/(?:pull|issues)/[1-9]\d*(?:#[\w-]+)?`;
+
+const REPOSITORY = String.raw`https?://(?:www\.)?github\.com/jey3dayo/ultra-rss-reader`;
+const TRACKER_URL = String.raw`${REPOSITORY}/(?:pull|issues)/[1-9]\d*(?:#[\w-]+)?`;
 const TRACKER_NUMBER = String.raw`(?:PR\s+|Issue\s+)?#[1-9]\d*`;
 const TRACKER_NUMBER_LINK = String.raw`\[${TRACKER_NUMBER}\]\(${TRACKER_URL}\)`;
 const TRACKER_RANGE = String.raw`${TRACKER_NUMBER}\s*[-–—〜～~]\s*${TRACKER_NUMBER}`;
@@ -69,20 +71,44 @@ const TRACKER_SUFFIX = new RegExp(
   String.raw`(?:\s*（${TRACKER_LIST}）|(?:^|\s+|(?<=[。.!?]))\(${TRACKER_LIST}\)|(?:^|\s+)${TRACKER_NUMBER_LINK})\s*$`,
   "i",
 );
-const TRACKER_LINK = new RegExp(String.raw`\[([^\]\n]+)\]\(${TRACKER_URL}\)`, "gi");
+const URL_PATH = String.raw`[/?#](?:[^\s<>()\[\]、。，（）「」]|\([^()\s]*\))*(?<![.,])`;
+const PROJECT_URL = String.raw`${REPOSITORY}(?![\w-]|\.\w)(?:${URL_PATH})?`;
+const LINK_TITLE = String.raw`(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?`;
+const PROJECT_LINK = new RegExp(
+  String.raw`\[([^\[\]\n]+)\]\(\s*<?${PROJECT_URL}>?${LINK_TITLE}\s*\)|<${PROJECT_URL}>|${PROJECT_URL}`,
+  "gi",
+);
+const DIRECT_DOWNLOAD_NOTICES = [
+  "「GitHub で開く」も、補助のリンクとして残しています。",
+  "README とランディングページから案内し、直接配布版は引き続き GitHub Releases から入手できます。",
+];
 
 export function isMicrosoftStoreBuild(): boolean {
   return typeof __URR_MICROSOFT_STORE_BUILD__ !== "undefined" && __URR_MICROSOFT_STORE_BUILD__;
 }
 
-function stripTrackerLinksOutsideCode(text: string): string {
+export function parseDisplayReleaseNotes(body: string) {
+  return parseReleaseNotes(isMicrosoftStoreBuild() ? formatStoreReleaseNotes(body) : body);
+}
+
+function stripProjectLinks(text: string): string {
+  let result = text.replace(PROJECT_LINK, (_, label?: string) =>
+    label && !/^(?:open on )?github(?:\s*で開く| releases?)?$|^https?:\/\/(?:www\.)?github\.com\//i.test(label.trim())
+      ? label
+      : "",
+  );
+  for (const notice of DIRECT_DOWNLOAD_NOTICES) result = result.replaceAll(notice, "");
+  return result;
+}
+
+function stripProjectLinksOutsideCode(text: string): string {
   let result = "";
   let end = 0;
   for (const code of text.matchAll(/(`+).*?\1/g)) {
-    result += text.slice(end, code.index).replace(TRACKER_LINK, "$1") + code[0];
+    result += stripProjectLinks(text.slice(end, code.index)) + code[0];
     end = code.index + code[0].length;
   }
-  return result + text.slice(end).replace(TRACKER_LINK, "$1");
+  return result + stripProjectLinks(text.slice(end));
 }
 
 export function formatStoreReleaseNotes(body: string): string {
@@ -101,8 +127,9 @@ export function formatStoreReleaseNotes(body: string): string {
       }
       let text = line;
       while (TRACKER_SUFFIX.test(text)) text = text.replace(TRACKER_SUFFIX, "");
+      text = stripProjectLinksOutsideCode(text);
       if (text !== line && /^\s*[-*+]?\s*$/.test(text)) return "";
-      return stripTrackerLinksOutsideCode(text);
+      return text;
     })
     .join("\n");
 }

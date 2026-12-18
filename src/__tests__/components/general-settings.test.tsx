@@ -124,7 +124,7 @@ describe("GeneralSettings and InfoSettings", () => {
     await user.click(trigger);
     const history = await screen.findByRole("dialog", { name: "Version history" });
     await waitFor(() => expect(within(history).queryByRole("status")).toBeNull());
-    await user.click(within(history).getByRole("button", { name: `v${appVersion} (installed)` }));
+    await user.click(within(history).getByRole("button", { name: `v${appVersion} Installed An app setting` }));
     const dialog = await screen.findByRole("dialog", { name: `Release notes for v${appVersion}` });
     expect(await within(dialog).findByText("An app setting")).toBeVisible();
     expect(calls).toContainEqual({ cmd: "get_release_history", args: { page: 1 } });

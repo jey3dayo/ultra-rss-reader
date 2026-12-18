@@ -80,8 +80,15 @@ describe("ReleaseNotesDialog", () => {
     await user.click(await screen.findByRole("button", { name: "v1.2.2" }));
     expect(await screen.findByText("No release notes have been published for this version.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Version history" }));
-    await user.click(await screen.findByRole("button", { name: "Older releases" }));
-    await user.click(await screen.findByRole("button", { name: "v1.2.1" }));
+    const olderReleases = await screen.findByRole("button", { name: "Older releases" });
+    olderReleases.focus();
+    await user.keyboard("{Enter}");
+    const older = await screen.findByRole("button", { name: "v1.2.1 <b>Older</b>" });
+    expect(olderReleases).toHaveFocus();
+    expect(olderReleases).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(older.querySelector("b")).toBeNull();
+    await user.click(older);
     expect(await screen.findByText("<b>Older</b>")).toBeVisible();
     expect(screen.getByRole("button", { name: "Version history" })).toHaveFocus();
     expect(requests).toEqual(["1.2.3", "page-1", "page-2"]);
@@ -95,7 +102,19 @@ describe("ReleaseNotesDialog", () => {
     setupTauriMocks((cmd) => {
       if (cmd === "get_release_notes") return { body: `${warning}\n- Feed tags （#1115, #1116, #1117, #1139）` };
       if (cmd === "get_release_history") {
-        return { releases: [{ version: "1.2.2", body: "- Earlier changes (#1005)" }], has_more: false };
+        return {
+          releases: [
+            {
+              version: appVersion,
+              body: `${warning}\n## Features\n- Feed tags sync with clients, e.g. Node.js apps. (#1115)`,
+            },
+            {
+              version: "1.2.2",
+              body: "- [Earlier changes](https://github.com/jey3dayo/ultra-rss-reader/releases) (#1005)",
+            },
+          ],
+          has_more: false,
+        };
       }
       return null;
     });
@@ -108,9 +127,32 @@ describe("ReleaseNotesDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
-    await user.click(await screen.findByRole("button", { name: "v1.2.2" }));
+    const previous = await screen.findByRole("button", { name: "v1.2.2 Earlier changes" });
+    expect(
+      screen.getByRole("button", { name: `v${appVersion} Installed Feed tags sync with clients, e.g. Node.js apps.` }),
+    ).toBeVisible();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/GitHub|#1005|#1115/i);
+    await user.click(previous);
     expect(await screen.findByText("Earlier changes")).toBeVisible();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/GitHub|#1005/i);
     expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
+  });
+
+  it.each([
+    { type: "Retryable", message: "Couldn't connect. Check your internet connection." },
+    { type: "UserVisible", message: "Couldn't load release notes. Try again later." },
+  ])("keeps Store $type failures within the app", async ({ type, message }) => {
+    vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_release_notes") throw { type, message: "GitHub release request failed" };
+      return null;
+    });
+    const user = userEvent.setup();
+    renderReleaseNotes();
+    await user.click(screen.getByRole("button", { name: "Release notes" }));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/github/i);
+    expect(screen.getByRole("button", { name: "Version history" })).toBeEnabled();
   });
 
   it("keeps the installed version accessible when history fails and allows retry", async () => {
@@ -127,7 +169,7 @@ describe("ReleaseNotesDialog", () => {
     await user.click(screen.getByRole("button", { name: "Release notes" }));
     await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load version history");
-    expect(screen.getByRole("button", { name: `v${appVersion} (installed)` })).toBeEnabled();
+    expect(screen.getByRole("button", { name: `v${appVersion} Installed` })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("No stable releases on this page.")).toBeVisible();
   });

@@ -1,8 +1,7 @@
-import { ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, History } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ReleaseHistory } from "@/components/settings/release-history";
-import { RELEASE_NOTES_URL } from "@/constants/browser";
 import {
   Button,
   Dialog,
@@ -22,11 +21,46 @@ import {
   useReleaseNotesStore,
 } from "@/stores/release-notes-store";
 
+function ReleaseNoteContent() {
+  const { t } = useTranslation("common", { keyPrefix: "updater.release_notes_dialog" });
+  const content = useReleaseNotesStore((state) => state.content);
+  if (content.status !== "ready") {
+    const key =
+      isMicrosoftStoreBuild() && (content.status === "network_error" || content.status === "load_error")
+        ? (`store_${content.status}` as const)
+        : content.status;
+    return (
+      <div role="status" className="space-y-2 text-foreground-soft">
+        <p>{t(key)}</p>
+        {content.status === "loading" && <IndeterminateProgress />}
+      </div>
+    );
+  }
+  return content.sections.map(({ line, heading, blocks }) => (
+    <section key={line} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+      <h3 className="font-semibold">{heading.kind === "custom" ? heading.text : t(heading.kind)}</h3>
+      {blocks.map((block) =>
+        block.kind === "list" ? (
+          <ul key={block.line} className="list-disc space-y-1 pl-5 leading-relaxed">
+            {block.items.map((item) => (
+              <li key={item.line}>{item.text}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={block.line} className="leading-relaxed">
+            {block.text}
+          </p>
+        ),
+      )}
+    </section>
+  ));
+}
+
 export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: () => HTMLElement | null }) {
   const { t } = useTranslation("common");
   const open = useReleaseNotesStore((state) => state.open);
   const request = useReleaseNotesStore((state) => state.request);
-  const content = useReleaseNotesStore((state) => state.content);
+  const status = useReleaseNotesStore((state) => state.content.status);
   const githubOpenFailed = useReleaseNotesStore((state) => state.githubOpenFailed);
   const view = useReleaseNotesStore((state) => state.view);
   const showHistory = view !== "note";
@@ -34,15 +68,11 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
   const closeButton = useRef<HTMLButtonElement>(null);
   if (!request) return null;
 
-  const githubUrl = isMicrosoftStoreBuild()
-    ? undefined
-    : showHistory
-      ? RELEASE_NOTES_URL
-      : getReleaseNotesUrl(request.version, content.status);
+  const githubUrl = getReleaseNotesUrl(request.version, status, showHistory);
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
-        className="max-h-[min(38rem,calc(100dvh-2rem))] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
+        className="max-h-[min(38rem,calc(100dvh-2rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-4 sm:max-w-xl sm:p-6"
         initialFocus={closeButton}
         finalFocus={() => {
           const { trigger } = request;
@@ -54,13 +84,18 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         showCloseButton={false}
       >
         <DialogHeader className="flex-row flex-wrap items-center justify-between">
-          <DialogTitle className="min-w-0 leading-snug [overflow-wrap:anywhere]" aria-live="polite">
+          <DialogTitle
+            className="flex min-w-0 items-center gap-2 font-semibold leading-snug [overflow-wrap:anywhere]"
+            aria-live="polite"
+          >
+            {showHistory && <History aria-hidden="true" className="h-5 w-6 shrink-0 text-foreground-soft" />}
             {showHistory
               ? t("updater.release_notes_dialog.history")
               : t("updater.release_notes_dialog.title", { version: request.version })}
           </DialogTitle>
-          {view !== "history" && content.status !== "unavailable" && (
-            <Button ref={historyButton} variant="outline" onClick={toggleReleaseHistory}>
+          {view !== "history" && status !== "unavailable" && (
+            <Button ref={historyButton} variant="ghost" size="sm" onClick={toggleReleaseHistory}>
+              {showHistory ? <ArrowLeft aria-hidden="true" /> : <History aria-hidden="true" />}
               {showHistory ? t("back") : t("updater.release_notes_dialog.history")}
             </Button>
           )}
@@ -68,36 +103,13 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         <ScrollArea
           key={showHistory ? "history" : request.version}
           keyboardScrollable
-          contentClassName="space-y-4 pr-2"
+          className={showHistory ? "-mx-2" : undefined}
+          contentClassName={showHistory ? "space-y-4" : "space-y-4 pr-2"}
         >
           {showHistory ? (
             <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()} />
-          ) : content.status === "ready" ? (
-            content.sections.map(({ line, heading, blocks }) => (
-              <section key={line} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                <h3 className="font-semibold">
-                  {heading.kind === "custom" ? heading.text : t(`updater.release_notes_dialog.${heading.kind}`)}
-                </h3>
-                {blocks.map((block) =>
-                  block.kind === "list" ? (
-                    <ul key={block.line} className="list-disc space-y-1 pl-5 leading-relaxed">
-                      {block.items.map((item) => (
-                        <li key={item.line}>{item.text}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p key={block.line} className="leading-relaxed">
-                      {block.text}
-                    </p>
-                  ),
-                )}
-              </section>
-            ))
           ) : (
-            <div role="status" className="space-y-2 text-foreground-soft">
-              <p>{t(`updater.release_notes_dialog.${content.status}`)}</p>
-              {content.status === "loading" && <IndeterminateProgress />}
-            </div>
+            <ReleaseNoteContent />
           )}
           {githubUrl && githubOpenFailed && (
             <p role="alert" className="[overflow-wrap:anywhere]">
@@ -105,14 +117,14 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
             </p>
           )}
         </ScrollArea>
-        <DialogFooter>
+        <DialogFooter className="-mx-4 -mb-4 flex-row flex-wrap items-center justify-end px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
           {githubUrl && (
-            <Button variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
+            <Button className="mr-auto px-1" variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
               <ExternalLink aria-hidden="true" />
               {t("updater.release_notes_dialog.open_github")}
             </Button>
           )}
-          <Button ref={closeButton} variant="outline" onClick={closeReleaseNotes}>
+          <Button ref={closeButton} className="min-w-20" variant="outline" onClick={closeReleaseNotes}>
             {t("close")}
           </Button>
         </DialogFooter>
