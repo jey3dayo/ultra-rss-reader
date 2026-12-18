@@ -161,7 +161,7 @@ Execution steps for headless browser checks when no dedicated browser tool is av
 
 ### Rust Backend (`src-tauri/src/`)
 
-Layered architecture. `domain/`, `repository/`, and `infra/` do not import `commands/`; `service/sync_scheduler/` is the exception and imports `commands::dto`, `commands::sync_commands`, and `AppState`:
+Layered architecture. `domain/`, `repository/`, and `infra/` do not import `commands/`, and neither does `service/` (including `service/sync_scheduler/`): the dependency runs the other way, with `commands/` and the app entry calling into services.
 
 ```text
 Commands (IPC boundary)
@@ -177,8 +177,8 @@ Commands (IPC boundary)
 | `repository/`      | Data access trait definitions                                                      |
 | `infra/db/`        | SQLite implementations, migrations, DbManager                                      |
 | `infra/provider/`  | FeedProvider implementations (local RSS, FreshRSS GReader)                         |
-| `service/`         | article_materializer, local_account_sync, local_account_sync_apply, sync_scheduler |
-| `commands/`        | Tauri IPC handlers, DTOs, AppState, AppError                                       |
+| `service/`         | app_error, article_materializer, feed_tag_sync, feed_validation, local_account_sync, local_account_sync_apply, opml, settings_profile, sync, sync_scheduler |
+| `commands/`        | Tauri IPC handlers, DTOs, AppState                                                 |
 | `browser_webview/` | Native child WebView lifecycle, bounds, and navigation for Web Preview             |
 | `menu/`            | Native application menu construction and action routing                            |
 | `platform/`        | Platform capability detection and OS-specific runtime behavior                     |
@@ -191,7 +191,7 @@ Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, 
 
 | Mechanism                  | Location                              | Purpose                                                                                                            |
 | -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `AtomicBool` + `SyncGuard` | `commands/sync_commands/progress.rs`  | Prevents overlapping sync runs (scheduler vs manual trigger)                                                       |
+| `AtomicBool` + `SyncGuard` | `service/sync/progress.rs`            | Prevents overlapping sync runs (scheduler vs manual trigger)                                                       |
 | WAL journal mode           | `infra/db/connection/mod.rs`          | Allows concurrent reads during writes                                                                              |
 | `busy_timeout = 5000`      | `infra/db/connection/mod.rs`          | Retries on lock contention for up to 5 seconds                                                                     |
 | Reader/writer split        | `DbManager`                           | Dedicated connections for reads and writes                                                                         |

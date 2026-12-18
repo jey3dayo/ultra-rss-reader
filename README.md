@@ -64,10 +64,10 @@ A paid version is also available from the [Microsoft Store](https://apps.microso
 
 ### First launch
 
-If the article list is empty and you see **Add account…**, select it to get started.
+If the article list is empty and you see **Choose how to get started**, pick how to begin.
 
-- To read on this device without signing up, choose **Local Feeds** → **Add**. Use **+** in the top left to enter a site or feed URL.
-- To sync, choose **FreshRSS**, enter your server URL, username, and API password, then select **Add**.
+- To read on this device without signing up, choose **Add a URL** and enter a site or feed URL. If you already have a subscription list, use **Import subscriptions (OPML)** to bring it in.
+- To sync, choose **Connect to FreshRSS** and enter your server URL, username, and API password.
 
 If you reinstall the app, your previous data may still be on the device.
 
@@ -79,7 +79,7 @@ To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - 🔍 **Full-text search** — SQLite FTS5 across all articles, instant and offline
 - 🔄 **Sync** — Background periodic sync, sync-on-wake, manual trigger, and bidirectional pending mutations (read status, stars)
 - 🔐 **Cloudflare Access for FreshRSS** — Optional Service Token authentication for HTTPS FreshRSS servers; enter the Client ID and Client Secret when adding or editing an account
-- 🗂️ **Folders & tags** — Organize feeds into folders, tag articles, mute keywords
+- 🗂️ **Folders & labels** — Organize feeds into folders, label feeds, mute keywords
 - 🧭 **Command palette** — `⌘K` / `Ctrl+K`, type `@` to jump to any subscription
 - 🌐 **Web Preview** — Embedded publisher pages with dedicated browser controls
 - 🧹 **Subscription review** — A subscriptions index workspace that flags stale feeds and fetch errors, and helps you exclude feeds from review or unsubscribe
