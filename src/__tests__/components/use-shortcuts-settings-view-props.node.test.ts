@@ -52,7 +52,7 @@ describe("buildShortcutsSettingsViewProps", () => {
       tReader,
       platformKind: "windows",
       recordingId: "show_unread",
-      conflictMessage: "Resolve shortcut conflicts",
+      conflictMessage: { id: "next_article", message: "Resolve shortcut conflicts" },
       hasCustomBindings: false,
       getKey: (id) => (id === "open_settings" ? "⌘," : id === "show_unread" ? "⌘+1" : ""),
       findConflict: (id) => (id === "show_unread" ? "Toggle read / unread" : null),
@@ -68,7 +68,7 @@ describe("buildShortcutsSettingsViewProps", () => {
     expect(props).toEqual(
       expect.objectContaining({
         title: t("shortcuts.heading"),
-        conflictMessage: "Resolve shortcut conflicts",
+        conflictMessage: { id: "next_article", message: "Resolve shortcut conflicts" },
         pressAKeyLabel: t("shortcuts.press_a_key"),
         resetAllLabel: t("shortcuts.reset_to_defaults"),
         resetDisabled: true,

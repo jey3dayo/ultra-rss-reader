@@ -20,7 +20,7 @@ describe("ShortcutsSettingsView", () => {
     render(
       <ShortcutsSettingsView
         title="Shortcuts"
-        conflictMessage="Shortcut j is already used by Next article"
+        conflictMessage={{ id: "next_article", message: "Shortcut j is already used by Next article" }}
         pressAKeyLabel="Press a key"
         resetAllLabel="Reset all to defaults"
         resetDisabled={true}
@@ -68,10 +68,10 @@ describe("ShortcutsSettingsView", () => {
       "bg-state-danger-surface",
       "text-state-danger-foreground",
     );
-    expect(screen.getByText("Already used")).toHaveClass("text-state-danger-foreground");
+    expect(screen.getByRole("button", { name: "Next article: J" })).toHaveAccessibleDescription(/Already used/);
     expect(screen.getByText("⌘ ,")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reset Open settings shortcut" })).toBeNull();
-    expect(screen.getByRole("button", { name: "J" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Next article: J" })).toHaveClass(
       "min-h-8",
       "border-state-danger-border",
       "bg-state-danger-surface",
@@ -81,11 +81,10 @@ describe("ShortcutsSettingsView", () => {
     expect(screen.getByRole("button", { name: "Reset all to defaults" })).toHaveClass("h-8", "touch:h-11", "px-3");
     expect(screen.getByRole("button", { name: "Reset all to defaults" })).not.toHaveClass("w-full");
     expect(screen.queryByRole("button", { name: "Reset to defaults" })).toBeNull();
-    expect(screen.getByRole("button", { name: "J" })).not.toHaveClass("w-full");
-    expect(screen.getByText("Already used")).toHaveClass("text-xs", "break-words");
+    expect(screen.getByRole("button", { name: "Next article: J" })).not.toHaveClass("w-full");
     expect(screen.getByText("⌘ ,")).toHaveClass("min-h-8", "text-foreground-soft");
 
-    await user.click(screen.getByRole("button", { name: "J" }));
+    await user.click(screen.getByRole("button", { name: "Next article: J" }));
 
     expect(onStartRecording).toHaveBeenCalledTimes(1);
     const resetButton = screen.getByRole("button", {
@@ -221,7 +220,7 @@ describe("ShortcutsSettingsView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "J" }));
+    await user.click(screen.getByRole("button", { name: "Next article: J" }));
 
     expect(onStartRecording).toHaveBeenCalledTimes(1);
 
@@ -255,7 +254,7 @@ describe("ShortcutsSettingsView", () => {
       />,
     );
 
-    const recordingButton = screen.getByRole("button", { name: "Press a key" });
+    const recordingButton = screen.getByRole("button", { name: "Next article: Press a key" });
     expect(recordingButton).not.toHaveClass("w-full");
     expect(recordingButton).toHaveClass("min-h-8");
     expect(recordingButton).toHaveClass("bg-ring/14");

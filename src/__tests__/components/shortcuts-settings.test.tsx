@@ -379,6 +379,25 @@ describe("ShortcutsSettings", () => {
     expect(screen.getByText(/"Shift \+ \?" is already assigned to "Open shortcuts help"/)).toBeInTheDocument();
   });
 
+  it("keeps both bindings when another action owns the default key on reset", async () => {
+    const user = userEvent.setup();
+    const setPref = vi.fn();
+    usePreferencesStore.setState({
+      prefs: { shortcut_next_article: "n", shortcut_prev_article: "j" },
+      loaded: true,
+      setPref,
+    });
+    render(<ShortcutsSettings />, { wrapper: createWrapper() });
+
+    await user.click(screen.getByRole("button", { name: "Reset Next article shortcut to defaults" }));
+
+    expect(setPref).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/"j" is already assigned to "Previous article"/);
+    expect(screen.getByRole("button", { name: "Next article: n" })).toHaveAccessibleDescription(
+      /"j" is already assigned to "Previous article"/,
+    );
+  });
+
   it("resets one shortcut row without resetting all bindings", async () => {
     const user = userEvent.setup();
     const setPref = vi.fn();

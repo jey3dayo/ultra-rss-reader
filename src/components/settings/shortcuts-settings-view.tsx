@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { RotateCcw } from "lucide-react";
-import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, useRef } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, type Ref, useEffect, useId, useRef } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -36,7 +36,7 @@ type ShortcutsSettingsCategory = {
 export type ShortcutsSettingsViewProps = {
   title: string;
   categories: ShortcutsSettingsCategory[];
-  conflictMessage: string | null;
+  conflictMessage: { id: string; message: string } | null;
   pressAKeyLabel: string;
   resetAllLabel: string;
   resetDisabled: boolean;
@@ -47,6 +47,7 @@ export type ShortcutsSettingsViewProps = {
 type ShortcutKeyBadgeProps = {
   item: ShortcutsSettingsItem;
   pressAKeyLabel: string;
+  rejection?: string;
   resetDisabled?: boolean;
 };
 
@@ -61,10 +62,12 @@ function ShortcutResetButton({
   item,
   disabled = item.resetDisabled,
   forceVisible = false,
+  describedBy,
 }: {
   item: ShortcutsSettingsItem;
   disabled?: boolean;
   forceVisible?: boolean;
+  describedBy?: string;
 }) {
   if (!forceVisible && item.resetDisabled !== false) {
     return null;
@@ -78,6 +81,7 @@ function ShortcutResetButton({
       disabled={disabled}
       onClick={item.onReset}
       aria-label={item.resetAriaLabel}
+      aria-describedby={describedBy}
     >
       <RotateCcw className="size-3.5" aria-hidden="true" />
     </SettingsActionButton>
@@ -128,8 +132,16 @@ export function ShortcutKeyButton({
   );
 }
 
-function ShortcutKeyBadge({ item, pressAKeyLabel, resetDisabled }: ShortcutKeyBadgeProps) {
+function revealRejection(message: HTMLParagraphElement | null) {
+  message?.scrollIntoView?.({ block: "nearest" });
+}
+
+function ShortcutKeyBadge({ item, pressAKeyLabel, rejection, resetDisabled }: ShortcutKeyBadgeProps) {
   const badgeRef = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
+  const keyLabel = item.isRecording ? pressAKeyLabel : item.displayKey;
+  const conflict = !item.isRecording && item.conflictLabel;
+  const describedBy = rejection || conflict ? messageId : undefined;
 
   useEffect(() => {
     if (!item.isRecording) return;
@@ -144,25 +156,36 @@ function ShortcutKeyBadge({ item, pressAKeyLabel, resetDisabled }: ShortcutKeyBa
   }, [item.isRecording, item.onKeyDown]);
 
   return (
-    <div className="flex min-w-0 flex-col items-end gap-1">
-      <div className="flex items-center justify-end gap-1">
-        <ShortcutResetButton item={item} disabled={resetDisabled} />
+    <>
+      <div className="flex min-w-0 items-center justify-end gap-1">
+        <ShortcutResetButton item={item} disabled={resetDisabled} describedBy={describedBy} />
         <ShortcutKeyButton
           ref={badgeRef}
+          aria-label={`${item.label}: ${keyLabel}`}
+          aria-describedby={describedBy}
           data-testid={`shortcut-badge-${item.id}`}
           onClick={item.onStartRecording}
           recording={item.isRecording}
           conflict={Boolean(item.conflictLabel)}
         >
-          {item.isRecording ? pressAKeyLabel : item.displayKey}
+          {keyLabel}
         </ShortcutKeyButton>
       </div>
-      {item.conflictLabel && !item.isRecording && (
-        <span className="max-w-72 break-words text-right text-xs leading-tight text-state-danger-foreground">
-          {item.conflictLabel}
-        </span>
+      {describedBy && (
+        <div id={messageId} className="col-span-full mt-1 grid gap-1 text-xs text-state-danger-foreground">
+          {conflict && <span className="break-words">{conflict}</span>}
+          {rejection && (
+            <p
+              ref={revealRejection}
+              role="alert"
+              className="scroll-mb-8 rounded-md border border-state-danger-border bg-state-danger-surface px-3 py-2 leading-normal text-state-danger-foreground"
+            >
+              {rejection}
+            </p>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -170,14 +193,14 @@ function ShortcutSettingRow({ children, item }: { children: ReactNode; item: Sho
   return (
     <div
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-border/55 last:border-b-0",
+        "grid grid-cols-[minmax(0,1fr)_fit-content(60%)] items-center gap-x-3 border-b border-border/55 last:border-b-0",
         SETTINGS_LIST_ROW_CLASS,
       )}
     >
-      <span className="min-w-0 truncate font-sans text-(length:--font-size-sm) leading-[1.35] font-medium text-[color:var(--form-row-label)]">
+      <span className="min-w-0 wrap-anywhere text-balance font-sans text-(length:--font-size-sm) leading-[1.35] font-medium text-[color:var(--form-row-label)]">
         {item.label}
       </span>
-      <div className="min-w-0">{children}</div>
+      {children}
     </div>
   );
 }
@@ -222,6 +245,7 @@ export function ShortcutsSettingsView({
             <ShortcutKeyBadge
               item={item}
               pressAKeyLabel={pressAKeyLabel}
+              rejection={conflictMessage?.id === item.id ? conflictMessage.message : undefined}
               resetDisabled={hasRecordingShortcut || item.resetDisabled}
             />
           )}
@@ -248,18 +272,12 @@ export function ShortcutsSettingsView({
         </div>
       }
     >
-      {conflictMessage && (
-        <div className="mb-4 rounded-md border border-state-danger-border bg-state-danger-surface px-4 py-2 text-sm text-state-danger-foreground">
-          {conflictMessage}
-        </div>
-      )}
-
-      <div className="-mb-3 grid gap-4 md:grid-cols-2 md:items-start">
-        <div className="grid gap-4">
+      <div className="-mb-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-4">
+        <div className="grid min-w-0 gap-4">
           {firstCategory ? renderCategory(firstCategory) : null}
           {remainingCategories.map(renderCategory)}
         </div>
-        <div className="grid gap-4">{secondCategory ? renderCategory(secondCategory) : null}</div>
+        <div className="grid min-w-0 gap-4">{secondCategory ? renderCategory(secondCategory) : null}</div>
       </div>
     </SettingsContentLayout>
   );
