@@ -59,6 +59,8 @@ export type MuteSettingsViewProps = {
   addErrorMessage?: string | null;
   savedHeading: string;
   emptyState: string;
+  loadingMessage?: string;
+  loadFailure?: { message: string; retryLabel: string; retrying: boolean; onRetry: () => void };
   rules: MuteSettingsKeywordRow[];
   ruleScopeErrorMessage?: string | null;
   savedScopeAriaLabel: (keyword: string) => string;
@@ -119,6 +121,8 @@ export function MuteSettingsView({
   addErrorMessage,
   savedHeading,
   emptyState,
+  loadingMessage,
+  loadFailure,
   rules,
   ruleScopeErrorMessage,
   savedScopeAriaLabel,
@@ -241,7 +245,25 @@ export function MuteSettingsView({
             headingClassName="mb-2"
           >
             <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
-            {rules.length === 0 ? (
+            {loadFailure && (
+              <div className="flex flex-wrap items-center gap-2">
+                <MuteSettingsErrorAlert message={loadFailure.message} className="min-w-0 flex-auto" />
+                <SettingsLoadingActionButton
+                  type="button"
+                  size="standalone"
+                  loading={loadFailure.retrying}
+                  onClick={loadFailure.onRetry}
+                >
+                  {loadFailure.retryLabel}
+                </SettingsLoadingActionButton>
+              </div>
+            )}
+            {loadingMessage && (
+              <p role="status" className="py-2 text-sm text-foreground-soft">
+                {loadingMessage}
+              </p>
+            )}
+            {rules.length === 0 && !loadingMessage && !loadFailure && (
               <p
                 {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
                 className={cn(
@@ -252,7 +274,8 @@ export function MuteSettingsView({
               >
                 {emptyState}
               </p>
-            ) : (
+            )}
+            {rules.length > 0 && (
               <div>
                 {rules.map((rule) => (
                   <div
