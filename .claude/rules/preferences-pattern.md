@@ -24,7 +24,7 @@ Preference は UI state であると同時に local persisted data でもある�
 
 ## Preference Allowlist
 
-許可される preference key の一覧は `src/schemas/preference-allowlist-contract.ts` が持つ。手で保守する契約で、preference schema contract test が Rust preference allowlist と shortcut id（順序込み）との一致を検証する。
+許可される preference key とその定義元・デフォルト値の管理元は `src/schemas/preference-allowlist-contract.ts` を正本とし、手動で保守・確認する。`preferences-schema-contract.test.ts` は、Rust の静的 allowlist が frontend schema のキーと backend 専用キーの和集合に一致することと、frontend と Rust の shortcut ID が順序も含めて一致することを検証する。
 
 ## 例
 

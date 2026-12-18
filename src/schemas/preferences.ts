@@ -29,12 +29,10 @@ import {
 export {
   backendOwnedPreferenceKeys,
   getLikelyPreferenceKeyTypo,
-  type HiddenPreferenceKey,
   isRetiredBackendPassthroughPreferenceKey,
   type KnownPreferenceKey,
   normalizePreferenceRecord,
   normalizePreferenceValue,
-  type PreferenceDefaultsRecord,
   type PreferenceWritableKey,
   preferenceDefaults,
   resolvePreferenceValue,

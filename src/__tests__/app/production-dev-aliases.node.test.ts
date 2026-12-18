@@ -1,13 +1,43 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import viteConfig from "../../../vite.config";
+
+const stubAliases = {
+  "@/dev/scenario-ids": fileURLToPath(new URL("../../../src/dev/prod-stubs/scenario-ids.ts", import.meta.url)),
+  "@/dev/use-dev-intent": fileURLToPath(new URL("../../../src/dev/prod-stubs/use-dev-intent.ts", import.meta.url)),
+  "@/dev/use-resolved-dev-intent": fileURLToPath(
+    new URL("../../../src/dev/prod-stubs/use-resolved-dev-intent.ts", import.meta.url),
+  ),
+};
+
+function getAliases(command: "build" | "serve", mode: string) {
+  const aliases = viteConfig({ command, mode }).resolve?.alias ?? {};
+  return Array.isArray(aliases)
+    ? Object.fromEntries(aliases.map(({ find, replacement }) => [find, replacement]))
+    : aliases;
+}
 
 describe("production dev aliases", () => {
-  it("replaces dev-intent runtime modules with production stubs during production builds", () => {
-    const viteConfig = readFileSync("vite.config.ts", "utf8");
+  beforeEach(() => {
+    vi.stubEnv("SENTRY_AUTH_TOKEN", undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
-    expect(viteConfig).toContain('"@/dev/use-dev-intent"');
-    expect(viteConfig).toContain('"@/dev/use-resolved-dev-intent"');
-    expect(viteConfig).toContain('"@/dev/scenario-ids"');
-    expect(viteConfig).toContain("src/dev/prod-stubs");
+  it("replaces dev-intent runtime modules with production stubs during production builds", () => {
+    expect(getAliases("build", "production")).toMatchObject(stubAliases);
+  });
+
+  it.each([
+    ["build", "development"],
+    ["serve", "production"],
+    ["serve", "development"],
+  ] as const)("keeps dev-intent runtime modules available for %s in %s mode", (command, mode) => {
+    const aliases = getAliases(command, mode);
+
+    for (const specifier of Object.keys(stubAliases)) {
+      expect(aliases).not.toHaveProperty(specifier);
+    }
   });
 });

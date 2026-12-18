@@ -2,6 +2,23 @@ import { installNodeTestStorage } from "@tests/helpers/node-test-storage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { recordLaunch } from "@/hooks/updater/use-upgrade-notice";
+import { parseLaunchVersion } from "@/schemas/stable-version";
+
+describe("parseLaunchVersion", () => {
+  it("accepts a 128-character stable version and rejects longer versions", () => {
+    const version = `1.2.3+${"a".repeat(122)}`;
+    expect(parseLaunchVersion(version)).toBe(version);
+    expect(parseLaunchVersion(`${version}a`)).toBeNull();
+  });
+
+  it.each(["01.2.3", "1.02.3", "1.2.03"])("rejects the leading zero in %s", (version) => {
+    expect(parseLaunchVersion(version)).toBeNull();
+  });
+
+  it("trims surrounding whitespace from a stable version", () => {
+    expect(parseLaunchVersion(" 1.2.3\n")).toBe("1.2.3");
+  });
+});
 
 describe("launch version", () => {
   const key = STORAGE_KEYS.highestLaunchedVersion;

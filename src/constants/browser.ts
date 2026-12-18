@@ -13,7 +13,7 @@ export const BROWSER_WINDOW_EVENTS = {
 } as const;
 export type BrowserWindowEventName = (typeof BROWSER_WINDOW_EVENTS)[keyof typeof BROWSER_WINDOW_EVENTS];
 
-export const BROWSER_SURFACE_ISSUE_KINDS = ["failed", "unsupported", "runtime_unavailable"] as const;
+const BROWSER_SURFACE_ISSUE_KINDS = ["failed", "unsupported", "runtime_unavailable"] as const;
 export type BrowserSurfaceIssueKind = (typeof BROWSER_SURFACE_ISSUE_KINDS)[number];
 
 export const BROWSER_WINDOW_LOAD_TIMEOUT_MS = 10_000;

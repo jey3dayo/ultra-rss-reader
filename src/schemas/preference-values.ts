@@ -92,9 +92,9 @@ const hiddenPreferenceDefaultKeys = [
   "sort_subscriptions",
   "action_open_browser",
 ] as const satisfies readonly KnownPreferenceKey[];
-export type HiddenPreferenceKey = (typeof hiddenPreferenceDefaultKeys)[number];
+type HiddenPreferenceKey = (typeof hiddenPreferenceDefaultKeys)[number];
 export type VisiblePreferenceDefaultKey = Exclude<KnownPreferenceKey, HiddenPreferenceKey> | ShortcutPreferenceKey;
-export type PreferenceDefaultsRecord = Partial<Record<VisiblePreferenceDefaultKey, string>>;
+type PreferenceDefaultsRecord = Partial<Record<VisiblePreferenceDefaultKey, string>>;
 
 const hiddenPreferenceDefaultKeySet = new Set<string>(hiddenPreferenceDefaultKeys);
 

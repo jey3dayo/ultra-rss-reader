@@ -8,10 +8,10 @@ export const STORAGE_KEYS = {
   subscriptionReviewDecisions: "ultra-rss:subscription-review-decisions",
   folderOrderConfirmations: "ultra-rss:folder-order-confirmations",
 } as const;
-export type StorageKeyName = keyof typeof STORAGE_KEYS;
+type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
 
-export type StorageKeySchemaPolicy =
+type StorageKeySchemaPolicy =
   | "reading-position-json"
   | "theme-preference"
   | "stable-version"
@@ -21,7 +21,7 @@ export type StorageKeySchemaPolicy =
   | "subscription-review-decisions-json"
   | "folder-order-confirmations-json";
 export type StorageKeyCleanupPolicy = "device-only" | "mirror-retained" | "user-clearable" | "startup-window-expiring";
-export type StorageKeyOwner =
+type StorageKeyOwner =
   | "reading-position"
   | "preferences-store"
   | "upgrade-notice"
@@ -31,7 +31,7 @@ export type StorageKeyOwner =
   | "subscription-review-store"
   | "folder-order-confirmation";
 
-export const STORAGE_KEY_POLICIES = {
+const STORAGE_KEY_POLICIES = {
   readingPosition: {
     owner: "reading-position",
     schema: "reading-position-json",

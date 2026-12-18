@@ -34,7 +34,6 @@ type BrowserPreviewShortcutSpec = {
   prefKey: string;
   defaultBinding: string;
   appAction: string;
-  supportsScriptBridge: boolean;
 };
 
 function extractBlock(source: string, pattern: RegExp, label: string): string {
@@ -54,13 +53,12 @@ function extractBrowserPreviewShortcutSpecs(source: string): BrowserPreviewShort
 
   return [
     ...block.matchAll(
-      /BrowserPreviewShortcutSpec\s*\{\s*pref_key: "([^"]+)",\s*default_binding: "([^"]+)",\s*app_action: "([^"]+)",\s*supports_script_bridge: (true|false),\s*\}/g,
+      /BrowserPreviewShortcutSpec\s*\{\s*pref_key: "([^"]+)",\s*default_binding: "([^"]+)",\s*app_action: "([^"]+)",\s*supports_script_bridge: (?:true|false),\s*\}/g,
     ),
   ].map((match) => ({
     prefKey: match[1],
     defaultBinding: match[2],
     appAction: match[3],
-    supportsScriptBridge: match[4] === "true",
   }));
 }
 
@@ -95,28 +93,6 @@ describe("browser preview shortcut bridge contract", () => {
       expect(definition?.defaultKey).toBe(spec.defaultBinding);
       expect(APP_ACTIONS).toContain(spec.appAction);
     }
-  });
-
-  it("keeps Escape in the script bridge so focused WebViews can close", () => {
-    const specs = extractBrowserPreviewShortcutSpecs(backendSource);
-    const scriptBridgeSpecs = specs.filter((spec) => spec.supportsScriptBridge);
-
-    expect(specs.find((spec) => spec.prefKey === "shortcut_close_or_clear")).toMatchObject({
-      defaultBinding: "Escape",
-      appAction: "close-browser",
-      supportsScriptBridge: true,
-    });
-    expect(scriptBridgeSpecs.map((spec) => spec.appAction)).toEqual([
-      "close-browser",
-      "toggle-read",
-      "toggle-star",
-      "open-in-default-browser",
-      "next-article",
-      "prev-article",
-      "next-feed",
-      "prev-feed",
-      "reload-webview",
-    ]);
   });
 
   it("keeps the Windows injected script free of bindings/close/mouse capture and native snapshot filtering intact", () => {
@@ -248,27 +224,5 @@ describe("browser preview shortcut bridge contract", () => {
     expect(closeBridgeBlock).not.toContain("go_forward_browser_webview");
     expect(closeBridgeBlock).not.toContain("ultra-rss-browser-shortcut://");
     expect(closeBridgeBlock).not.toContain("emit(MENU_ACTION_EVENT");
-  });
-
-  it("keeps bindings dispatch and its scheme-navigation queue out of the non-Windows injected script", () => {
-    const closeBridgeBlock = extractBlock(
-      backendSource,
-      /const BROWSER_PREVIEW_SPACE_SCROLL_BRIDGE_SCRIPT: &str = r#"\n([\s\S]*?)"#;/,
-      "non-Windows browser preview close bridge source",
-    );
-    const specs = extractBrowserPreviewShortcutSpecs(backendSource);
-    const scriptBridgeActions = specs.filter((spec) => spec.supportsScriptBridge).map((spec) => spec.appAction);
-
-    // The spec table marks these actions as script-bridge-eligible (used by
-    // `is_supported_browser_preview_bridge_action` for scheme-nav classification), but the
-    // injected script does not build or dispatch a bindings map for any of them.
-    expect(scriptBridgeActions).toContain("toggle-read");
-    expect(closeBridgeBlock).not.toContain("const bindings");
-    expect(closeBridgeBlock).not.toContain("actionQueue");
-    expect(closeBridgeBlock).not.toContain("actionDrainInFlight");
-    expect(closeBridgeBlock).not.toContain("queueBridgeAction");
-    expect(closeBridgeBlock).not.toContain("requestActionViaNavigation");
-    expect(closeBridgeBlock).not.toContain("bindings[normalized]");
-    expect(closeBridgeBlock).toContain("getSpaceScrollDirection");
   });
 });

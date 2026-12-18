@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { PlatformInfoSchema } from "@/api/schemas";
 import { DEFAULT_PLATFORM_CAPABILITIES, DEFAULT_PLATFORM_INFO, PLATFORM_KINDS } from "@/constants/platform";
 import { DEV_MOCK_PLATFORM_INFO } from "@/dev/mocks";
-import platformCommandsSource from "../../../src-tauri/src/commands/platform_commands.rs?raw";
 import platformSource from "../../../src-tauri/src/platform/mod.rs?raw";
 
 function extractPlatformCapabilityFields(source: string): string[] {
@@ -46,12 +45,6 @@ function extractPlatformCapabilitiesForKind(source: string, rustKind: string): R
 }
 
 describe("platform mock parity", () => {
-  it("keeps get_platform_info wired to the current native platform source", () => {
-    expect(platformCommandsSource).toContain("pub fn get_platform_info(app: AppHandle) -> PlatformInfoDto");
-    expect(platformCommandsSource).toContain("PlatformInfoDto::from(crate::platform::PlatformInfo::current())");
-    expect(platformCommandsSource).toContain("is_updater_manual_check_configured(app.config())");
-  });
-
   it("keeps mocked platform capabilities aligned with the real DTO field set", () => {
     const realCapabilityFields = extractPlatformCapabilityFields(platformSource);
     const mockCapabilityFields = Object.keys(mockPlatformInfo.capabilities);

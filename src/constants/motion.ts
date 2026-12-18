@@ -88,7 +88,6 @@ export const MOTION_CLASS_NAMES = [
   MOTION_SIDEBAR_BADGE_CLASS_NAME,
   MOTION_SIDEBAR_ROW_COLLAPSE_CLASS_NAME,
 ] as const;
-export type MotionClassName = (typeof MOTION_CLASS_NAMES)[number];
 
 const MOTION_VERTICAL_WIPE_KEYFRAMES_NAME = "vertical-wipe";
 const MOTION_CONTENT_SWAP_ENTER_KEYFRAMES_NAME = "motion-content-swap-enter";
@@ -110,7 +109,6 @@ export const MOTION_KEYFRAMES_NAMES = [
   MOTION_LOADING_PULSE_KEYFRAMES_NAME,
   MOTION_LIST_ITEM_ENTER_KEYFRAMES_NAME,
 ] as const;
-export type MotionKeyframesName = (typeof MOTION_KEYFRAMES_NAMES)[number];
 
 export const MOTION_DATA_PHASE_ATTRIBUTE = "data-motion-phase";
 export const MOTION_DATA_STATE_ATTRIBUTE = "data-state";
@@ -150,7 +148,6 @@ export const MOTION_DATA_ATTRIBUTES = [
   MOTION_DATA_SIDEBAR_BADGE_LEAVING_ATTRIBUTE,
   MOTION_DATA_SIDEBAR_ROW_LEAVING_ATTRIBUTE,
 ] as const;
-export type MotionDataAttribute = (typeof MOTION_DATA_ATTRIBUTES)[number];
 
 const MOTION_POPUP_SIDE_TOP = "top";
 const MOTION_POPUP_SIDE_RIGHT = "right";
@@ -199,7 +196,6 @@ export const MOTION_TRANSITION_TOKEN_DECLARATIONS = [
   "--motion-ease-collapse: cubic-bezier(0.4, 0, 0.2, 1);",
   "--motion-ease-switch: cubic-bezier(0.26, 0.75, 0.38, 0.45);",
 ] as const;
-export type MotionTransitionTokenDeclaration = (typeof MOTION_TRANSITION_TOKEN_DECLARATIONS)[number];
 
 export const MOTION_GLOBAL_CSS_CONTRACT_SELECTORS = [
   `.${MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME}`,
@@ -234,4 +230,3 @@ export const MOTION_GLOBAL_CSS_CONTRACT_SELECTORS = [
   `.${MOTION_SIDEBAR_ROW_COLLAPSE_CLASS_NAME}[${MOTION_DATA_SIDEBAR_ROW_LEAVING_ATTRIBUTE}="true"]`,
   `:root[${MOTION_DATA_APP_BOOTING_ATTRIBUTE}="true"] .${MOTION_RESIZE_SURFACE_CLASS_NAME}`,
 ] as const;
-export type MotionGlobalCssContractSelector = (typeof MOTION_GLOBAL_CSS_CONTRACT_SELECTORS)[number];

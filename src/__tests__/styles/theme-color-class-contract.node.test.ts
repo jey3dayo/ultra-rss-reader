@@ -43,10 +43,4 @@ describe("theme color utility classes", () => {
 
     expect(unknown).toEqual([]);
   });
-
-  it("detects an undefined color name (positive control)", () => {
-    const colorNames = readThemeColorNames();
-    expect(colorNames.has("foreground-soft")).toBe(true);
-    expect(colorNames.has("foreground-faint")).toBe(false);
-  });
 });

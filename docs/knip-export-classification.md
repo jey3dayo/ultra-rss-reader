@@ -271,3 +271,7 @@ Knip 6.45.1 reports one additional unused export with unchanged repository surfa
 - The Residual Follow-Up open decision is resolved: `get_platform_permission_denied_recovery` was retired in #703 (2026-11-19).
 - `SETTINGS_PROFILE_IMPORT_TOO_LARGE_MESSAGE` is no longer exported (`src/api/schemas/commands/settings-profile.ts:7`), and `knipBaseline` is now 0/0 (`scripts/quality/knip.ts:10-13`).
 - The Knip baseline has narrowed since the 2026-11-16 re-baseline (4 issues / 4 findings, Knip 6.45.1) to 0/0 (Knip 6.51.1); the current values live in `scripts/quality/knip.ts`.
+
+## Update (2026-12-18)
+
+- **Accepted risk (`files`)** — [preference-allowlist-contract.ts](../src/schemas/preference-allowlist-contract.ts) is the hand-maintained canonical reference for allowed preference keys, their sources, and their default owners, as required by the [preference rules](../.claude/rules/preferences-pattern.md#preference-allowlist). It has no runtime or test consumer. Manual review keeps the reference aligned with the implementation.
