@@ -2,6 +2,21 @@ import { describe, expect, it } from "vitest";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 
 describe("AppError IPC compatibility", () => {
+  it.each([null, { type: "Unknown", message: "Unexpected" }, { type: "UserVisible" }])(
+    "returns null for malformed errors %j",
+    (input) => {
+      expect(parseAppErrorOrNull(input)).toBeNull();
+    },
+  );
+
+  it("accepts zero delay and rejects negative, fractional or unsafe retry delays", () => {
+    const error = { type: "Retryable", message: "Try again", retry_after_seconds: 0 };
+    expect(parseAppErrorOrNull(error)).toEqual(error);
+    for (const retry_after_seconds of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(parseAppErrorOrNull({ ...error, retry_after_seconds })).toBeNull();
+    }
+  });
+
   it("retains a known kind alongside the original error type and message", () => {
     const error = { type: "UserVisible", message: "お待ちください", kind: "database_maintenance_busy" };
 

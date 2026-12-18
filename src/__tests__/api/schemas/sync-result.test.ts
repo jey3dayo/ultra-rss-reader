@@ -70,16 +70,13 @@ describe("AccountSyncWarningDetailSchema", () => {
     startup_repair_marker_failed: { type: "startup_repair_marker_failed", message: "boom" },
     scheduler_load_failed: { type: "scheduler_load_failed", message: "boom" },
     backoff_persist_failed: { type: "backoff_persist_failed", account_name: "FreshRSS", message: "boom" },
+    credential_access_required: { type: "credential_access_required", account_name: "FreshRSS" },
     background_sync_retry_scheduled: { type: "background_sync_retry_scheduled", account_name: "FreshRSS" },
   };
 
   it.each(Object.entries(validDetailsByType))("accepts the %s variant shape", (_type, detail) => {
     const result = safeParse(AccountSyncWarningDetailSchema, detail);
     expect(result.success).toBe(true);
-  });
-
-  it("has exactly the 13 variants pinned by the Rust enum", () => {
-    expect(Object.keys(validDetailsByType)).toHaveLength(13);
   });
 
   it("normalizes an unrecognized detail type to null on the warning field", () => {

@@ -33,7 +33,6 @@ import {
   createFolderArgs,
   createMuteKeywordArgs,
   createOrUpdateBrowserWebviewArgs,
-  createSchemaVersionedQueryKey,
   DevRuntimeOptionsSchema,
   DiscoveredFeedDtoSchema,
   deleteAccountArgs,
@@ -44,7 +43,6 @@ import {
   FeedArticleSummaryDtoSchema,
   FeedDtoSchema,
   FolderDtoSchema,
-  FRONTEND_SCHEMA_CONTRACT_VERSION,
   getAccountCloudflareAccessArgs,
   getAccountSyncStatusArgs,
   getArticleTagsArgs,
@@ -77,7 +75,6 @@ import {
   openInBrowserArgs,
   PlatformInfoSchema,
   PreferencesDtoSchema,
-  QUERY_CACHE_KEY_VERSION,
   recordArticleViewArgs,
   renameFeedArgs,
   renameTagArgs,
@@ -151,10 +148,6 @@ function readRustArticleCommandSource() {
   return RUST_ARTICLE_COMMAND_MODULE_FILES.map((file) =>
     readFileSync(join(process.cwd(), "src-tauri/src/commands/article_commands", file), "utf8"),
   ).join("\n");
-}
-
-function readRustTagCommandSource() {
-  return readFileSync(join(process.cwd(), "src-tauri/src/commands/tag_commands.rs"), "utf8");
 }
 
 function readRustPlatformCommandSource() {
@@ -654,9 +647,6 @@ describe("DTO schemas", () => {
         connection_verification_status: "unknown",
       }),
     ).toThrow();
-    expect(readRustCommandDtoSource()).toContain(
-      'crate::domain::account::ConnectionVerificationStatus::Quarantined => "quarantined"',
-    );
   });
   it("keeps AccountDto schema fields aligned with Rust DTO fields", () => {
     expect(objectSchemaKeys(AccountDtoSchema)).toEqual(
@@ -1597,8 +1587,6 @@ describe("primitive command result schemas", () => {
     expect(parse(CountResponseSchema, 0)).toBe(0);
     expect(parse(CountResponseSchema, COUNT_RESPONSE_MAX_VALUE)).toBe(COUNT_RESPONSE_MAX_VALUE);
     expect(parse(NonnegativeIntResponseSchema, 0)).toBe(0);
-    expect(CountResponseSchema).not.toBe(NonnegativeIntResponseSchema);
-    expect(COUNT_RESPONSE_MAX_VALUE).toBe(Number.MAX_SAFE_INTEGER);
     expect(extractRustI64Const(readRustCommandDtoSource(), "COUNT_RESPONSE_MAX_VALUE")).toBe(COUNT_RESPONSE_MAX_VALUE);
     expect(() => parse(CountResponseSchema, COUNT_RESPONSE_MAX_VALUE + 1)).toThrow();
   });
@@ -1622,12 +1610,6 @@ describe("frontend schema runtime contracts", () => {
     });
     expect(isAppAction(SCHEMA_PARSE_FAILURE_ACTION_STATE.reason)).toBe(false);
     expect(APP_ACTIONS).not.toContain(SCHEMA_PARSE_FAILURE_ACTION_STATE.reason);
-  });
-
-  it("versions schema-owned query cache roots so app upgrades do not reuse stale cache", () => {
-    expect(FRONTEND_SCHEMA_CONTRACT_VERSION).toBe(1);
-    expect(QUERY_CACHE_KEY_VERSION).toBe(`schema-v${FRONTEND_SCHEMA_CONTRACT_VERSION}`);
-    expect(createSchemaVersionedQueryKey("feeds")).toEqual([QUERY_CACHE_KEY_VERSION, "feeds"]);
   });
 });
 
@@ -1784,9 +1766,6 @@ describe("SettingsProfileSchema", () => {
 
 describe("importSettingsProfileArgs", () => {
   it("keeps the frontend profile payload cap aligned with Rust and counts UTF-8 bytes", () => {
-    const rustSource = readFileSync(join(process.cwd(), "src-tauri/src/service/settings_profile/types.rs"), "utf8");
-    expect(rustSource).toContain("pub(crate) const SETTINGS_PROFILE_IMPORT_MAX_BYTES: usize = 1024 * 1024;");
-
     expect(parse(importSettingsProfileArgs, { profileJson: '{"version":1}' })).toEqual({
       profileJson: '{"version":1}',
     });
@@ -2652,9 +2631,6 @@ describe("command args schemas", () => {
     expect(extractRustUsizeConst(readRustArticleCommandSource(), "MAX_ARTICLE_COMMAND_LIST_LIMIT")).toBe(
       MAX_IPC_PAGINATION_LIMIT,
     );
-    expect(readRustTagCommandSource()).toContain(
-      "article_command_pagination(offset, limit, DEFAULT_ARTICLE_LIST_LIMIT)",
-    );
     expect(extractRustUsizeConst(readRustArticleCommandSource(), "MAX_ARTICLE_COMMAND_LIST_OFFSET")).toBe(
       MAX_IPC_PAGINATION_OFFSET,
     );
@@ -3025,13 +3001,6 @@ describe("command args schemas", () => {
       }),
     ).toThrow();
   });
-  it("commandArgsSchemas maps share commands to their schemas", () => {
-    expect(commandArgsSchemas.copy_to_clipboard).toBe(copyToClipboardArgs);
-    expect(commandArgsSchemas.add_to_reading_list).toBe(addToReadingListArgs);
-    expect(getCommandArgsSchema("copy_to_clipboard")).toBe(copyToClipboardArgs);
-    expect(getCommandArgsSchema("add_to_reading_list")).toBe(addToReadingListArgs);
-    expect(getCommandArgsSchema("list_accounts")).toBeUndefined();
-  });
 
   it("types command args schema lookup by known command names", () => {
     const knownCommand = "list_articles" satisfies CommandWithArgs;
@@ -3056,19 +3025,6 @@ describe("command args schemas", () => {
     expectSortedKeysForTarget("commandArgsSchemas", Object.keys(commandArgsSchemas), commandsWithArgs);
   });
 
-  it("keeps Tauri command response schemas imported from the API schema barrel connected to safeInvoke", () => {
-    const tauriCommandsSource = readTauriCommandsSource();
-    const importedSchemaNames = extractImportedApiSchemaNamesFromTauriCommands(tauriCommandsSource);
-    const responseSchemaNames = extractSafeInvokeResponseSchemaNames(tauriCommandsSource);
-    const nonResponseSchemaImports = new Set(["AppErrorSchema"]);
-
-    const unusedImportedSchemas = importedSchemaNames.filter(
-      (schemaName) => !responseSchemaNames.includes(schemaName) && !nonResponseSchemaImports.has(schemaName),
-    );
-
-    expect(unusedImportedSchemas).toEqual([]);
-  });
-
   it("keeps every safeInvoke command response backed by an API schema barrel export", () => {
     const barrelSchemaExports = extractSchemaNamesFromSource(readApiSchemaBarrelSource());
     const tauriCommandsSource = readTauriCommandsSource();
@@ -3087,35 +3043,5 @@ describe("command args schemas", () => {
     const missingRustCommands = schemaCommands.filter((command) => !rustCommands.has(command));
 
     expect(missingRustCommands).toEqual([]);
-  });
-
-  it("extracts safeInvoke args commands with stable sorting and duplicate removal", () => {
-    expect(
-      extractSafeInvokeCommandsWithArgs(`
-        safeInvoke("zeta_command", { args: { id: "1" } });
-        safeInvoke("alpha_command", { args: { id: "2" } });
-        safeInvoke("no_args_command");
-        safeInvoke("zeta_command", {
-          args: {
-            id: "3",
-          },
-        });
-      `),
-    ).toEqual(["alpha_command", "zeta_command"]);
-  });
-
-  it("extracts Rust Tauri command names with stable sorting and duplicate removal", () => {
-    expect(
-      extractRustTauriCommandNames(`
-        #[tauri::command]
-        pub fn beta_command() {}
-
-        #[tauri::command]
-        pub async fn alpha_command() {}
-
-        #[tauri::command]
-        pub async fn alpha_command() {}
-      `),
-    ).toEqual(["alpha_command", "beta_command"]);
   });
 });

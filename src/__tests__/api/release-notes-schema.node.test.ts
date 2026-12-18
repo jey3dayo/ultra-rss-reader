@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { commandArgsSchemas, ReleaseHistoryDtoSchema, ReleaseNotesDtoSchema } from "@/api/schemas";
+import { commandArgsSchemas, downloadUpdateArgs, ReleaseHistoryDtoSchema, ReleaseNotesDtoSchema } from "@/api/schemas";
 import { parseWithSchema } from "@/schemas/parse";
 
 describe("release notes IPC contract", () => {
+  it("accepts five releases per page and rejects a sixth", () => {
+    const releases = Array.from({ length: 5 }, (_, index) => ({ version: `1.0.${5 - index}`, body: null }));
+    const page = { releases, has_more: true };
+    expect(parseWithSchema(ReleaseHistoryDtoSchema, page)).toEqual(page);
+    releases.push({ version: "1.0.0", body: null });
+    expect(() => parseWithSchema(ReleaseHistoryDtoSchema, page)).toThrow();
+  });
+
   it("rejects invalid pages and unstable tags before they can be used for history", () => {
     for (const page of [0, -1, 1.5, 101]) {
       expect(() => parseWithSchema(commandArgsSchemas.get_release_history, { page })).toThrow();
@@ -36,4 +44,23 @@ describe("release notes IPC contract", () => {
       expect(() => parseWithSchema(ReleaseNotesDtoSchema, payload)).toThrow();
     },
   );
+});
+
+describe("downloadUpdateArgs", () => {
+  it("accepts one to twenty decimal digits and supported languages", () => {
+    for (const args of [
+      { candidateId: "1", review: false, language: "en" },
+      { candidateId: "9".repeat(20), review: true, language: "ja" },
+    ]) {
+      expect(parseWithSchema(downloadUpdateArgs, args)).toEqual(args);
+    }
+  });
+
+  it("rejects malformed candidate IDs and unsupported languages", () => {
+    const args = { candidateId: "1", review: false, language: "en" };
+    for (const candidateId of ["", "1a", "9".repeat(21)]) {
+      expect(() => parseWithSchema(downloadUpdateArgs, { ...args, candidateId })).toThrow();
+    }
+    expect(() => parseWithSchema(downloadUpdateArgs, { ...args, language: "fr" })).toThrow();
+  });
 });

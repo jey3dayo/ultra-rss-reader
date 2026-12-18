@@ -1,6 +1,17 @@
 import { parse } from "valibot";
 import { expect, it } from "vitest";
-import { configureFeedTagSyncArgs, FeedTagSyncStatusSchema } from "@/api/schemas";
+import { configureFeedTagSyncArgs, FeedTagSyncStatusSchema, LocalMcpAccessInfoSchema } from "@/api/schemas";
+
+it.each(["0", "01"])("rejects change ID %s when resuming sync", (id) => {
+  const setting = { action: "resume", reviewed: [id], selected: [] };
+  expect(() => parse(configureFeedTagSyncArgs, { accountId: "a", setting })).toThrow();
+});
+
+it("allows a missing local MCP command as null but rejects an empty string", () => {
+  const access = { status: "disabled", paired: false, command: null };
+  expect(parse(LocalMcpAccessInfoSchema, access)).toEqual(access);
+  expect(() => parse(LocalMcpAccessInfoSchema, { ...access, command: "" })).toThrow();
+});
 
 it("accepts reviewed selection but does not accept a folder path through IPC", () => {
   const accountId = "a";
