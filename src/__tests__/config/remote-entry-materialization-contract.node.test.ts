@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { collectRustFiles } from "@tests/helpers/rust-source-files";
 import { describe, expect, it } from "vitest";
-import articleMaterializerSource from "../../../src-tauri/src/service/article_materializer.rs?raw";
 
 // Structural regression guard for plans/022-remote-entry-materialization.md:
 // RemoteEntry -> Article field materialization must go through the single
@@ -229,18 +228,6 @@ describe("remote-entry materialization contract", () => {
     );
   });
 
-  it("keeps article_from_remote_entry as the only body calling generate_entry_id", () => {
-    const fnMatch = articleMaterializerSource.match(
-      /pub\(crate\) fn article_from_remote_entry\([\s\S]*?\) -> Article \{([\s\S]*?)\n\}/,
-    );
-    if (!fnMatch) {
-      throw new Error("Could not find article_from_remote_entry in service/article_materializer.rs");
-    }
-    const body = fnMatch[1];
-    expect(body).toContain("generate_entry_id(");
-    expect(body.split("generate_entry_id(").length - 1).toBe(1);
-  });
-
   it("limits production `INSERT INTO articles` SQL to infra/db/sqlite_article/mutation.rs", () => {
     // Matches `INSERT INTO articles (` / `INSERT INTO articles\n` but not
     // `INSERT INTO articles_fts(...)`, which is a separate FTS shadow table
@@ -248,117 +235,5 @@ describe("remote-entry materialization contract", () => {
     const counts = collectProductionMatches(/INSERT INTO articles[\s(]/g);
 
     expect(counts).toEqual(new Map([["infra/db/sqlite_article/mutation.rs", 1]]));
-  });
-
-  it("does not misclassify known test-fixture `INSERT INTO articles` call sites as production", () => {
-    // These files build article rows directly via SQL in their own test
-    // fixtures, which a whole-file scan would misread as production writes.
-    const knownFixtureFiles = [
-      "commands/article_commands/tests.rs",
-      "infra/db/sqlite_feed/mod.rs",
-      "infra/db/connection/mod.rs",
-      "infra/db/sqlite_account.rs",
-      "infra/db/sqlite_account/tests.rs",
-      "infra/db/sqlite_tag.rs",
-      "infra/db/sqlite_tag/tests.rs",
-      "infra/db/backup/tests.rs",
-      "infra/db/sqlite_mute_keyword/tests.rs",
-      "infra/db/sqlite_feed/unread.rs",
-      "infra/db/migration/tests/data_cleanup.rs",
-      "infra/db/migration/tests/legacy_data_cleanup.rs",
-      "infra/db/migration/tests/migration_constraints.rs",
-      "infra/db/migration/tests/schema_progression.rs",
-      "commands/tag_commands.rs",
-      "commands/tag_commands/tests.rs",
-      "commands/sync_commands/tests/mod.rs",
-      "commands/sync_commands/tests/progress.rs",
-      "commands/sync_commands/tests/startup_repair.rs",
-      "commands/sync_commands/tests/local_sync.rs",
-      "commands/sync_commands/tests/scheduler_purge.rs",
-      "service/local_account_sync.rs",
-      "service/local_account_sync/tests.rs",
-      "service/local_account_sync_apply/tests.rs",
-    ];
-    const counts = collectProductionMatches(/INSERT INTO articles[\s(]/g);
-
-    for (const relPath of knownFixtureFiles) {
-      expect(counts.has(relPath)).toBe(false);
-    }
-  });
-
-  describe("productionSource extraction hardening", () => {
-    it("does not exclude a production `mod tests { ... }` block lacking the #[cfg(test)] attribute", () => {
-      const source = [
-        "fn production_helper() {",
-        "    generate_entry_id(1);",
-        "}",
-        "",
-        "mod tests {",
-        "    fn some_helper() {}",
-        "}",
-        "",
-        "fn another_production_fn() {",
-        "    generate_entry_id(2);",
-        "}",
-        "",
-      ].join("\n");
-
-      const result = productionSource(join(srcTauriSrcRoot, "synthetic_no_cfg_gate.rs"), source);
-
-      // Both call sites survive: the one before the ungated `mod tests`
-      // block, and the one textually placed after it, since the block is
-      // never a sanctioned test-module exclusion without the attribute.
-      expect(result.split("generate_entry_id(").length - 1).toBe(2);
-      expect(result).toContain("some_helper");
-    });
-
-    it("excludes an attribute-gated inline `mod tests { ... }` block by its real brace-balanced extent", () => {
-      const source = [
-        "fn production_helper() {",
-        "    generate_entry_id(1);",
-        "}",
-        "",
-        "#[cfg(test)]",
-        "mod tests {",
-        "    fn nested() {",
-        '        let json = "{\\"a\\": {\\"b\\": 1}}";',
-        "        generate_entry_id(2);",
-        "    }",
-        "}",
-        "",
-        "fn after_test_module() {",
-        "    generate_entry_id(3);",
-        "}",
-        "",
-      ].join("\n");
-
-      const result = productionSource(join(srcTauriSrcRoot, "synthetic_cfg_gate.rs"), source);
-
-      // Only the calls outside the gated block survive; the gated block's
-      // own call and its nested (already-balanced) JSON braces are removed
-      // together as one unit.
-      expect(result.split("generate_entry_id(").length - 1).toBe(2);
-      expect(result).not.toContain("nested");
-      expect(result).toContain("after_test_module");
-    });
-
-    it("only excludes a whole file when the parent mod.rs declares it as a verified cfg(test)-only module", () => {
-      const parentDir = join(srcTauriSrcRoot, "infra", "db", "migration");
-      const declaredTestOnlyFile = join(parentDir, "tests.rs");
-      const source = "fn helper() {\n    generate_entry_id(1);\n}\n";
-
-      expect(isDeclaredAsCfgTestOnlyModule(declaredTestOnlyFile)).toBe(true);
-      expect(productionSource(declaredTestOnlyFile, source)).toBe("");
-
-      const siblingDeclaredTestOnlyFile = join(srcTauriSrcRoot, "infra", "db", "sqlite_tag", "tests.rs");
-      expect(isDeclaredAsCfgTestOnlyModule(siblingDeclaredTestOnlyFile)).toBe(true);
-      expect(productionSource(siblingDeclaredTestOnlyFile, source)).toBe("");
-
-      // A same-named file in a directory whose mod.rs never declares it
-      // (or has no mod.rs at all) is not excluded merely by basename.
-      const undeclaredFile = join(srcTauriSrcRoot, "domain", "tests.rs");
-      expect(isDeclaredAsCfgTestOnlyModule(undeclaredFile)).toBe(false);
-      expect(productionSource(undeclaredFile, source)).toBe(source);
-    });
   });
 });

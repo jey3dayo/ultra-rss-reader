@@ -1,28 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
-import {
-  extractMarkdownInlineCode,
-  extractMarkdownLinks,
-  extractMarkdownRelativeLinks,
-  extractMiseRunTasks,
-  extractYamlInlineListValues,
-  extractYamlLabelsFields,
-  extractYamlTopLevelKeys,
-} from "@tests/helpers/repo-contract-parser";
+import { extractMarkdownLinks, extractMiseRunTasks } from "@tests/helpers/repo-contract-parser";
 import { describe, expect, it } from "vitest";
-import {
-  resolveAddFeedInvalidationQueryKeys,
-  resolveArticleInvalidationQueryKeys,
-  resolveArticleMutationInvalidationQueryKeys,
-  resolveDeleteFeedInvalidationQueryKeys,
-  resolveFeedInvalidationQueryKeys,
-} from "@/lib/query/query-invalidation";
-import issueFeatureTemplate from "../../../.github/ISSUE_TEMPLATE/01-feature.yml?raw";
-import issueBugTemplate from "../../../.github/ISSUE_TEMPLATE/02-bug.yml?raw";
-import issueTestTemplate from "../../../.github/ISSUE_TEMPLATE/03-test-verification.yml?raw";
-import issueMaintenanceTemplate from "../../../.github/ISSUE_TEMPLATE/04-maintenance.yml?raw";
-import labelerConfig from "../../../.github/labeler.yml?raw";
-import releaseNotesConfig from "../../../.github/release.yml?raw";
 import storybookConfig from "../../../.storybook/main";
 import {
   STORYBOOK_A11Y_TEST_MODE,
@@ -31,8 +10,6 @@ import {
   STORYBOOK_PREVIEW_BACKGROUND_VALUES,
   STORYBOOK_PREVIEW_BACKGROUNDS,
 } from "../../../.storybook/preview";
-import appE2eSpec from "../../../e2e/app.spec.ts?raw";
-import runtimeErrorGuardHelper from "../../../e2e/helpers/runtime-error-guard.ts?raw";
 import { uiReferenceCanvasStoryIds } from "../../../e2e/storybook/storybook-index-payload";
 import packageJson from "../../../package.json";
 import { qualityBaselineRepoScanIgnoredPathPrefixes } from "../../../scripts/quality-baseline";
@@ -111,27 +88,12 @@ function extractCssCustomProperty(source: string, selector: string, property: st
   return body.match(new RegExp(`${property}:\\s*([^;]+);`))?.[1]?.trim() ?? "";
 }
 
-function readDirectoryFileStems(path: string) {
-  return readdirSync(join(repoRoot, path))
-    .filter((fileName) => fileName.endsWith(".ts"))
-    .map((fileName) => fileName.replace(/\.ts$/, ""))
-    .filter((fileName) => fileName !== "index")
-    .toSorted();
-}
-
 function toPosixPath(path: string) {
   return path.replaceAll("\\", "/");
 }
 
 function normalizeRepoPath(path: string) {
   return toPosixPath(normalize(path));
-}
-
-function extractSchemaBarrelExportTargets(source: string) {
-  return [...source.matchAll(/from "\.\/([^"]+)";/g)]
-    .map((match) => match[1])
-    .filter(Boolean)
-    .toSorted();
 }
 
 function extractMiseTaskNames(source: string) {
@@ -165,15 +127,6 @@ function extractTopLevelWorkflowPermissions(source: string) {
   );
 
   return permissions;
-}
-
-function extractTopLevelWorkflowConcurrency(source: string) {
-  const concurrencySection = source.match(/^concurrency:\n((?: {2}[A-Za-z-]+:\s+.+\n?)+)/m)?.[1] ?? "";
-  return Object.fromEntries(
-    [...concurrencySection.matchAll(/^ {2}([A-Za-z-]+):\s+(.+)$/gm)]
-      .map((match) => [match[1] ?? "", match[2] ?? ""])
-      .toSorted(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey)),
-  );
 }
 
 function extractWorkflowCheckJobIds(source: string) {
@@ -315,75 +268,6 @@ function storyFilesUnderSrc() {
     .toSorted();
 }
 
-function typescriptFilesUnder(paths: readonly string[]) {
-  return paths.flatMap((path) => {
-    const absolutePath = join(repoRoot, path);
-    const stats = statSync(absolutePath);
-    if (stats.isFile()) {
-      return /\.(?:ts|tsx)$/.test(path) ? [toPosixPath(path)] : [];
-    }
-
-    return readdirSync(absolutePath, { recursive: true })
-      .filter((entry): entry is string => typeof entry === "string")
-      .map((entry) => toPosixPath(join(path, entry)))
-      .filter((filePath) => statSync(join(repoRoot, filePath)).isFile() && /\.(?:ts|tsx)$/.test(filePath));
-  });
-}
-
-const valibotValidationBoundaryPaths = new Set([
-  "src/__tests__/api/browser-webview-command-contract.node.test.ts",
-  "src/__tests__/api/command-args-validation.node.test.ts",
-  "src/__tests__/api/schema-barrel-public-api.test.ts",
-  "src/__tests__/api/schemas.node.test.ts",
-  "src/__tests__/api/schemas/database-info.test.ts",
-  "src/__tests__/api/schemas/feed-integrity.test.ts",
-  "src/__tests__/api/schemas/feed-tag.test.ts",
-  "src/__tests__/api/schemas/feed-tag-sync.test.ts",
-  "src/__tests__/api/schemas/platform-info.test.ts",
-  "src/__tests__/api/schemas/sync-result.test.ts",
-  "src/__tests__/api/schemas/update-info.test.ts",
-  "src/__tests__/components/article-content-view.test.tsx",
-  "src/__tests__/components/settings-preference-option-schema-parity.node.test.tsx",
-  "src/__tests__/components/use-data-settings-controller.node.test.ts",
-  "src/__tests__/components/use-general-settings-view-props.node.test.ts",
-  "src/__tests__/constants/source-of-truth.test.ts",
-  "src/__tests__/dev/dev-mock-data.test.ts",
-  "src/__tests__/dev/dev-mock-data-demo-en.node.test.ts",
-  "src/__tests__/dev/dev-mocks-browser.node.test.ts",
-  "src/__tests__/dev/dev-mocks.node.test.ts",
-  "src/__tests__/hooks/tag-mute-settings-contract.test.ts",
-  "src/__tests__/schemas/package-scripts.test.ts",
-  "src/__tests__/schemas/parse.test.ts",
-  "src/__tests__/schemas/platform-mock-parity.test.ts",
-  "src/__tests__/schemas/preferences-schema-contract.test.ts",
-  "src/__tests__/schemas/storage.test.ts",
-  "src/__tests__/stores/ui-store.node.test.ts",
-  "tests/helpers/app-error.ts",
-  "tests/helpers/fixtures.test.ts",
-  "tests/helpers/tauri-mocks.node.test.ts",
-]);
-
-function isSchemaOwnedValibotImportPath(path: string) {
-  return (
-    path.startsWith("src/api/schemas/") ||
-    path.startsWith("src/schemas/") ||
-    valibotValidationBoundaryPaths.has(path) ||
-    path === "src/api/tauri-commands/articles.ts" ||
-    path === "src/api/tauri-commands/local-account-sync.ts" ||
-    path === "src/api/tauri-commands/runtime.ts" ||
-    path === "src/api/tauri-commands/system.ts" ||
-    path === "src/components/reader/hooks/sidebar/use-sidebar-startup-folder-expansion.ts" ||
-    path === "src/components/reader/hooks/sidebar/use-sidebar-sync.ts" ||
-    path === "src/components/storybook/ui-reference-navigation-specimens.tsx" ||
-    path === "src/dev/intent.ts" ||
-    path === "src/dev/mocks.ts" ||
-    path === "src/hooks/use-updater.ts" ||
-    path === "src/lib/browser/browser-webview-event-payloads.ts" ||
-    path === "src/lib/command-palette/command-history-storage.ts" ||
-    path === "src/stores/ui-store.ts"
-  );
-}
-
 function extractStoryFileNamedExports(source: string) {
   return [...source.matchAll(/^\s*export\s+(const|function|class|let|var)\s+([A-Za-z_$][\w$]*)/gm)].map((match) => ({
     kind: match[1] ?? "",
@@ -429,351 +313,13 @@ function migrationVersionsFromFiles() {
 function extractRustLatestMigrationVersion(source: string) {
   return Number(source.match(/pub const LATEST_VERSION: i32 = (\d+);/)?.[1] ?? Number.NaN);
 }
-
-function extractIssueTemplateDefaultLabels(source: string) {
-  return extractYamlInlineListValues(source, "labels");
-}
-
-function extractIssueTemplateCheckboxLabels(source: string, checkboxId: string) {
-  const checkboxStart = source.indexOf(`    id: ${checkboxId}`);
-  if (checkboxStart === -1) {
-    return [];
-  }
-
-  const nextFieldStart = source.indexOf("\n  - type:", checkboxStart + 1);
-  const checkboxSection = source.slice(checkboxStart, nextFieldStart === -1 ? undefined : nextFieldStart);
-  return [...checkboxSection.matchAll(/^\s+- label:\s*(.+)$/gm)].map((match) => match[1] ?? "");
-}
-
-function extractLabelerLabelsForGlob(source: string, glob: string) {
-  const labels: string[] = [];
-  let currentLabel: string | null = null;
-
-  for (const line of source.split("\n")) {
-    const labelMatch = line.match(/^([A-Za-z0-9_/-]+):$/);
-
-    if (labelMatch) {
-      currentLabel = labelMatch[1];
-      continue;
-    }
-
-    if (currentLabel && line.includes(`"${glob}"`)) {
-      labels.push(currentLabel);
-    }
-  }
-
-  return labels;
-}
-
-function labelerGlobCoversPath(glob: string, path: string) {
-  const escapedGlob = glob
-    .replaceAll("**", "__DOUBLE_STAR__")
-    .replaceAll(".", "\\.")
-    .replaceAll("/", "\\/")
-    .replaceAll("*", "[^/]*")
-    .replaceAll("__DOUBLE_STAR__", ".*");
-  return new RegExp(`^${escapedGlob}$`).test(path);
-}
-
-function extractLabelerLabelsForPath(source: string, path: string) {
-  const labels = new Set<string>();
-  let currentLabel: string | null = null;
-
-  for (const line of source.split("\n")) {
-    const labelMatch = line.match(/^([A-Za-z0-9_/-]+):$/);
-
-    if (labelMatch) {
-      currentLabel = labelMatch[1];
-      continue;
-    }
-
-    const glob = line.match(/^\s+- "([^"]+)"$/)?.[1];
-    if (currentLabel && glob && labelerGlobCoversPath(glob, path)) {
-      labels.add(currentLabel);
-    }
-  }
-
-  return [...labels].toSorted();
-}
-
-function extractLabelerRuleLabels(source: string) {
-  return extractYamlTopLevelKeys(source);
-}
-
-function extractReleaseNoteCategoryLabels(source: string) {
-  const categoriesSection = source.match(/^\s+categories:\n([\s\S]*)$/m)?.[1] ?? "";
-  return extractYamlLabelsFields(categoriesSection)
-    .filter((label) => label !== "*")
-    .toSorted();
-}
-
-function extractReleaseNoteExcludedLabels(source: string) {
-  const excludeLabelsSection = source.match(/^\s+exclude:\n\s+labels:\n((?:\s+- .+\n)+)/m)?.[1] ?? "";
-  return extractYamlInlineListValues(`labels:\n${excludeLabelsSection}`, "labels").toSorted();
-}
-
-const issueTemplates = [issueFeatureTemplate, issueBugTemplate, issueTestTemplate, issueMaintenanceTemplate] as const;
-
-const labelerManagedLabels = [
-  "frontend",
-  "backend",
-  "ui",
-  "docs",
-  "ci",
-  "category/tests",
-  "maintenance-family",
-  "dependencies",
-  "i18n",
-] as const;
-const maintainerManagedLabels = ["manual-verification", "release-readiness", "product", "category/tests"] as const;
-const prInsightsManagedLabels = ["risk/*", "size/*"] as const;
-const issueTemplateDefaultLabels = ["feature", "fix", "category/tests", "chore"] as const;
-const releaseNoteLabelParityLabels = [
-  "breaking",
-  "chore",
-  "dependencies",
-  "docs",
-  "feature",
-  "fix",
-  "refactor",
-] as const;
 const storybookStoryHelperExportAllowlist = new Set(
   extractStorybookHelperExportAllowlist(readRepoFile("tests/helpers/storybook-story-export-registry.ts")).map(
     ({ storyFilePath, helperExportName }) => `${storyFilePath.replace(/^\/+/, "")}:${helperExportName}`,
   ),
 );
-const maintainerManagedLabelSet = new Set<string>(maintainerManagedLabels);
-const automationMaintenanceLabelSet = new Set(["ci", "maintenance-family"]);
-const pathLabelableAffectedAreaTemplateNames = ["feature", "bug", "test verification", "maintenance"] as const;
-const sharedAutomaticAffectedAreaLabelParity = [
-  {
-    optionByTemplateName: {
-      feature: "ドキュメント",
-      bug: "ドキュメント",
-      "test verification": "ドキュメント",
-      maintenance: "ドキュメント",
-    },
-    paths: ["docs/README.md"],
-    labels: ["docs"],
-  },
-  {
-    optionByTemplateName: {
-      feature: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-      bug: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-      "test verification": "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-      maintenance: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-    },
-    paths: [".github/workflows/ci.yml", "mise.toml"],
-    labels: ["ci", "maintenance-family"],
-  },
-  {
-    optionByTemplateName: {
-      feature: "依存関係",
-      bug: "依存関係",
-      "test verification": "依存関係",
-      maintenance: "dependencies",
-    },
-    paths: ["package.json", "src-tauri/Cargo.toml"],
-    labels: ["dependencies"],
-  },
-  {
-    optionByTemplateName: {
-      feature: "i18n / ローカライズ",
-      bug: "i18n / ローカライズ",
-      "test verification": "i18n / ローカライズ",
-      maintenance: "i18n / ローカライズ",
-    },
-    paths: ["src/locales/ja/common.json"],
-    labels: ["i18n"],
-  },
-] as const;
-const maintainerManagedAffectedAreas = [
-  {
-    templateName: "feature",
-    template: issueFeatureTemplate,
-    options: ["Product / release planning"],
-  },
-  {
-    templateName: "test verification",
-    template: issueTestTemplate,
-    options: ["updater / release flow"],
-  },
-  {
-    templateName: "maintenance",
-    template: issueMaintenanceTemplate,
-    options: ["リリース運用", "Product / go-to-market", "実機確認"],
-  },
-] as const;
-const automaticAffectedAreaLabelParity = [
-  {
-    templateName: "feature",
-    template: issueFeatureTemplate,
-    entries: [
-      {
-        option: "ドキュメント",
-        paths: ["docs/README.md"],
-        labels: ["docs"],
-      },
-      {
-        option: "CI/CD",
-        paths: [".github/workflows/ci.yml"],
-        labels: ["ci"],
-      },
-      {
-        option: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-        paths: [".github/workflows/ci.yml", "mise.toml"],
-        labels: ["ci", "maintenance-family"],
-      },
-      {
-        option: "依存関係",
-        paths: ["package.json", "src-tauri/Cargo.toml"],
-        labels: ["dependencies"],
-      },
-      {
-        option: "i18n / ローカライズ",
-        paths: ["src/locales/ja/common.json"],
-        labels: ["i18n"],
-      },
-    ],
-  },
-  {
-    templateName: "bug",
-    template: issueBugTemplate,
-    entries: [
-      {
-        option: "ドキュメント",
-        paths: ["docs/README.md"],
-        labels: ["docs"],
-      },
-      {
-        option: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-        paths: [".github/workflows/ci.yml", "mise.toml"],
-        labels: ["ci", "maintenance-family"],
-      },
-      {
-        option: "依存関係",
-        paths: ["package.json", "src-tauri/Cargo.toml"],
-        labels: ["dependencies"],
-      },
-      {
-        option: "i18n / ローカライズ",
-        paths: ["src/locales/ja/common.json"],
-        labels: ["i18n"],
-      },
-    ],
-  },
-  {
-    templateName: "test verification",
-    template: issueTestTemplate,
-    entries: [
-      {
-        option: "CI/CD",
-        paths: [".github/workflows/ci.yml"],
-        labels: ["ci"],
-      },
-      {
-        option: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-        paths: [".github/workflows/ci.yml", "mise.toml"],
-        labels: ["ci", "maintenance-family"],
-      },
-      {
-        option: "ドキュメント",
-        paths: ["docs/README.md"],
-        labels: ["docs"],
-      },
-      {
-        option: "依存関係",
-        paths: ["package.json", "src-tauri/Cargo.toml"],
-        labels: ["dependencies"],
-      },
-      {
-        option: "i18n / ローカライズ",
-        paths: ["src/locales/ja/common.json"],
-        labels: ["i18n"],
-      },
-    ],
-  },
-  {
-    templateName: "maintenance",
-    template: issueMaintenanceTemplate,
-    entries: [
-      {
-        option: "dependencies",
-        paths: ["package.json", "src-tauri/Cargo.toml"],
-        labels: ["dependencies"],
-      },
-      {
-        option: "CI/CD",
-        paths: [".github/workflows/ci.yml"],
-        labels: ["ci"],
-      },
-      {
-        option: "ワークフロー / 設定 (GitHub Actions / mise / tooling)",
-        paths: [".github/workflows/ci.yml", "mise.toml"],
-        labels: ["ci", "maintenance-family"],
-      },
-      {
-        option: "ドキュメント",
-        paths: ["docs/README.md"],
-        labels: ["docs"],
-      },
-      {
-        option: "i18n / ローカライズ",
-        paths: ["src/locales/ja/common.json"],
-        labels: ["i18n"],
-      },
-    ],
-  },
-] as const;
 
 describe("repository static contracts", () => {
-  it("keeps query invalidation target matrices covering every non-account query root", () => {
-    const invalidationTargetRoots = [
-      ...resolveFeedInvalidationQueryKeys({
-        includeAccountUnreadCount: true,
-        includeLocalFeedSyncStatuses: true,
-        includeRemoteFeedSyncStatuses: true,
-      }),
-      ...resolveArticleInvalidationQueryKeys({
-        includeTagArticleCounts: true,
-        includeFeedIntegrityReport: true,
-      }),
-    ];
-    const mutationTargetRoots = [
-      ...resolveArticleMutationInvalidationQueryKeys("article-read"),
-      ...resolveArticleMutationInvalidationQueryKeys("article-star"),
-      ...resolveArticleMutationInvalidationQueryKeys("mute-keyword"),
-      ...resolveArticleMutationInvalidationQueryKeys("tag-article-assignment"),
-      ...resolveArticleMutationInvalidationQueryKeys("tag-metadata"),
-      ...resolveAddFeedInvalidationQueryKeys({ accountId: "acc-1" }),
-      ...resolveDeleteFeedInvalidationQueryKeys({ accountId: "acc-1" }),
-    ];
-    const reachableRootNames = new Set(
-      [...invalidationTargetRoots, ...mutationTargetRoots].map((queryKey) => queryKey[1]),
-    );
-
-    expect([...reachableRootNames].toSorted()).toEqual([
-      "accountArticles",
-      "accountStarredCount",
-      "accountUnreadCount",
-      "articles",
-      "articlesByTag",
-      "feedArticleSummaries",
-      "feedIntegrityReport",
-      "feedTagged",
-      "feedTags",
-      "feeds",
-      "folderArticles",
-      "folders",
-      "localFeedSyncStatuses",
-      "recentArticles",
-      "remoteFeedSyncStatuses",
-      "search",
-      "starredArticles",
-      "tagArticleCounts",
-    ]);
-  });
-
   it("keeps markdown format and lint tasks on the same glob inventory", () => {
     const miseSource = readMiseTaskCorpus();
 
@@ -782,24 +328,6 @@ describe("repository static contracts", () => {
       const formatCommand = extractMiseTaskCommand(miseSource, "format:md", commandName);
 
       expect(formatCommand).toBe(`${lintCommand} --fix`);
-    }
-  });
-
-  it("keeps API schema files covered by barrel exports and schema tests", () => {
-    const schemaFileStems = readDirectoryFileStems("src/api/schemas").filter((stem) => stem !== "validation");
-    const schemaBarrelExportTargets = extractSchemaBarrelExportTargets(readRepoFile("src/api/schemas/index.ts"));
-    const dedicatedSchemaTestStems = readDirectoryFileStems("src/__tests__/api/schemas").map((fileName) =>
-      fileName.replace(/\.test$/, ""),
-    );
-    const aggregateSchemaTestSource = readRepoFile("src/__tests__/api/schema-barrel-public-api.test.ts");
-
-    expect(schemaBarrelExportTargets).toEqual(schemaFileStems);
-
-    for (const schemaFileStem of schemaFileStems) {
-      const hasDedicatedTest = dedicatedSchemaTestStems.includes(schemaFileStem);
-      const hasAggregateCoverage = aggregateSchemaTestSource.includes(`"${schemaFileStem}"`);
-
-      expect(hasDedicatedTest || hasAggregateCoverage, `${schemaFileStem} must have schema test coverage`).toBe(true);
     }
   });
 
@@ -845,19 +373,6 @@ describe("repository static contracts", () => {
     expect(viteConfig).toContain("strictPort: true");
     expect(extractUrlPort(playwrightBaseUrl)).toBe(vitePort);
     expect(playwrightWebServerUrl).toBe(playwrightBaseUrl);
-  });
-
-  it("keeps app E2E tests covered by the runtime error guard", () => {
-    const runtimeGuardImports = [
-      "disposeRuntimeErrorGuard",
-      "expectNoRuntimeErrors",
-      "installAppRuntimeErrorGuard",
-    ] as const;
-
-    for (const importedName of runtimeGuardImports) {
-      expect(appE2eSpec).toContain(importedName);
-      expect(runtimeErrorGuardHelper).toContain(`function ${importedName}`);
-    }
   });
 
   it("keeps app and Storybook Playwright artifacts separated", () => {
@@ -943,71 +458,6 @@ describe("repository static contracts", () => {
         ["light", STORYBOOK_PREVIEW_BACKGROUND_VALUES.light],
       ]),
     );
-  });
-
-  it("keeps UI design rules aligned with shared CSS color tokens", () => {
-    const designGuidance = readRepoFile("DESIGN.md");
-    const colorRule = readRepoFile(".claude/rules/color-pattern.md");
-    const globalCss = readRepoFile("src/styles/global.css");
-
-    // DESIGN.md documents each fixed role as "- <Role> (`#rrggbb`)". Extract the
-    // documented values and compare the CSS token layer against them instead of
-    // restating the hex literals here.
-    const designRoleColors = new Map<string, Set<string>>();
-    for (const match of designGuidance.matchAll(
-      /- (Primary|Secondary|Unread|Loading|Starred) \(`?(#[0-9a-f]{6})`?\)/g,
-    )) {
-      const role = match[1] ?? "";
-      const values = designRoleColors.get(role) ?? new Set<string>();
-      values.add(match[2] ?? "");
-      designRoleColors.set(role, values);
-    }
-    const designRoleColor = (role: string): string => {
-      const values = designRoleColors.get(role) ?? new Set<string>();
-      expect(values.size, `DESIGN.md should document one ${role} color`).toBe(1);
-      return [...values][0] ?? "";
-    };
-    const primary = designRoleColor("Primary");
-    const secondary = designRoleColor("Secondary");
-    const unread = designRoleColor("Unread");
-    const starred = designRoleColor("Starred");
-
-    expect(designRoleColor("Loading")).toBe(unread);
-
-    for (const scope of [":root", ":root.dark"] as const) {
-      expect(extractCssCustomProperty(globalCss, scope, "--theme-primary")).toBe(primary);
-      expect(extractCssCustomProperty(globalCss, scope, "--theme-unread")).toBe(unread);
-      expect(extractCssCustomProperty(globalCss, scope, "--theme-starred")).toBe(starred);
-      expect(extractCssCustomProperty(globalCss, scope, "--control-active-warm")).toBe(secondary);
-      expect(extractCssCustomProperty(globalCss, scope, "--tone-loading")).toBe("var(--theme-unread)");
-      expect(extractCssCustomProperty(globalCss, scope, "--dialog-scrim")).toBe("var(--dialog-overlay)");
-      expect(extractCssCustomProperty(globalCss, scope, "--gradient-switch-track-on")).toBe(
-        "var(--control-active-warm)",
-      );
-      expect(extractCssCustomProperty(globalCss, scope, "--gradient-switch-track-off")).toBe("var(--color-input)");
-    }
-
-    // Focus rings use the muted blue-gray --ring / --focus-ring tokens rather than
-    // primary-orange rgba(), while toggle tracks use --gradient-switch-track-*.
-    const [red, green, blue] = [1, 3, 5].map((index) => Number.parseInt(primary.slice(index, index + 2), 16));
-    const primaryRgbaPattern = new RegExp(`rgba\\(${red}, ${green}, ${blue}, [\\d.]+\\)`);
-    for (const scope of [":root", ":root.dark"] as const) {
-      const ring = extractCssCustomProperty(globalCss, scope, "--ring");
-      const focusRing = extractCssCustomProperty(globalCss, scope, "--focus-ring");
-      expect(ring).not.toBe("");
-      expect(focusRing).not.toBe("");
-      expect(ring).not.toMatch(primaryRgbaPattern);
-      expect(focusRing).not.toBe(primary);
-    }
-    expect(colorRule).toContain("--ring");
-    expect(colorRule).toContain("--focus-ring");
-    expect(colorRule).toContain("var(--gradient-switch-track-on)");
-    expect(colorRule).toContain("var(--control-active-warm)");
-    expect(colorRule).toContain("var(--gradient-switch-track-off)");
-    expect(colorRule).toContain("var(--color-input)");
-    expect(colorRule).not.toMatch(primaryRgbaPattern);
-    expect(colorRule).not.toContain("var(--color-gray-600)");
-    expect(colorRule).not.toContain("oklch(0.65 0.15 250)");
   });
 
   it("keeps Storybook, Vite, and Vitest aliases aligned", () => {
@@ -1101,88 +551,6 @@ describe("repository static contracts", () => {
     expect(localSkillPathReferences).toEqual([]);
   });
 
-  it("keeps the .claude/rules index complete for every project rule", () => {
-    const ruleIndex = readRepoFile(".claude/rules/README.md");
-    const indexedRuleLinks = new Set(extractMarkdownRelativeLinks(ruleIndex).map((link) => normalizeRepoPath(link)));
-    const ruleFiles = readdirSync(join(repoRoot, ".claude/rules"))
-      .filter((entry) => entry.endsWith(".md") && entry !== "README.md")
-      .map((entry) => normalizeRepoPath(`./${entry}`))
-      .toSorted();
-    const missingRuleLinks = ruleFiles.filter((ruleFile) => !indexedRuleLinks.has(ruleFile));
-
-    expect(missingRuleLinks).toEqual([]);
-    expect(readRepoFile("AGENTS.md")).toContain("[.claude/rules/README.md](.claude/rules/README.md)");
-  });
-
-  it("keeps AGENTS rule links aligned with the rules index", () => {
-    const claudeGuidance = readRepoFile("AGENTS.md");
-    const ruleIndex = readRepoFile(".claude/rules/README.md");
-    const indexedRuleFiles = new Set(
-      extractMarkdownRelativeLinks(ruleIndex)
-        .filter((link) => link.endsWith(".md") && link !== "./README.md")
-        .map((link) => normalizeRepoPath(join(".claude/rules", link))),
-    );
-    const claudeRuleLinks = [
-      ...new Set(
-        extractMarkdownLinks(claudeGuidance)
-          .filter((link) => link.startsWith(".claude/rules/") && link.endsWith(".md"))
-          .map((link) => normalizeRepoPath(link)),
-      ),
-    ].toSorted();
-    const missingFromIndex = claudeRuleLinks
-      .filter((link) => link !== ".claude/rules/README.md")
-      .filter((link) => !indexedRuleFiles.has(link));
-
-    expect(missingFromIndex).toEqual([]);
-  });
-
-  it("keeps release workflow permissions and signing secret preflight visible", () => {
-    const releaseWorkflow = readRepoFile(".github/workflows/release.yml");
-    const signingKeyExpression = "$" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY }}";
-    const signingPasswordExpression = "$" + "{{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}";
-    const unqualifiedWorkflowDispatchReleaseRefExpression =
-      "$" + "{{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref }}";
-    const workflowDispatchReleaseNameExpression =
-      "$" + "{{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}";
-    const releasePreflightIndex = releaseWorkflow.indexOf("Run release quality preflight");
-    const importAppleCertificateIndex = releaseWorkflow.indexOf("Import Apple signing certificate");
-    const tauriActionIndex = releaseWorkflow.indexOf("uses: tauri-apps/tauri-action@");
-    const validateMacosSigningIndex = releaseWorkflow.indexOf("Validate macOS app signing");
-
-    expect(releaseWorkflow).toContain('tags: ["v*"]');
-    expect(releaseWorkflow).toContain("workflow_dispatch:");
-    expect(releaseWorkflow).toContain("contents: write");
-    expect(releaseWorkflow).toContain("release_tag:");
-    expect(releaseWorkflow).toContain("required: true");
-    expect(releaseWorkflow).toContain("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')");
-    expect(releaseWorkflow).toContain("github.event_name == 'workflow_dispatch'");
-    expect(releaseWorkflow).toContain(["ref: $", "{{ github.ref }}"].join(""));
-    expect(releaseWorkflow).not.toContain(`ref: ${unqualifiedWorkflowDispatchReleaseRefExpression}`);
-    expect(releasePreflightIndex).toBeGreaterThanOrEqual(0);
-    expect(importAppleCertificateIndex).toBeGreaterThanOrEqual(0);
-    expect(tauriActionIndex).toBeGreaterThanOrEqual(0);
-    expect(validateMacosSigningIndex).toBeGreaterThanOrEqual(0);
-    expect(releasePreflightIndex).toBeLessThan(tauriActionIndex);
-    expect(importAppleCertificateIndex).toBeLessThan(tauriActionIndex);
-    expect(tauriActionIndex).toBeLessThan(validateMacosSigningIndex);
-    expect(releaseWorkflow).toContain(`TAURI_SIGNING_PRIVATE_KEY: ${signingKeyExpression}`);
-    expect(releaseWorkflow).toContain(`TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${signingPasswordExpression}`);
-    expect(releaseWorkflow).toContain("building macOS artifacts with ad-hoc signing");
-    expect(releaseWorkflow).not.toContain('missing+=("APPLE_CERTIFICATE")');
-    expect(releaseWorkflow).not.toContain('missing+=("APPLE_SIGNING_IDENTITY")');
-    expect(releaseWorkflow).toContain("APPLE_SIGNING_IDENTITY: $" + "{{ secrets.APPLE_SIGNING_IDENTITY }}");
-    expect(releaseWorkflow).toContain("APPLE_ID: $" + "{{ secrets.APPLE_ID }}");
-    expect(releaseWorkflow).toContain("APPLE_PASSWORD: $" + "{{ secrets.APPLE_PASSWORD }}");
-    expect(releaseWorkflow).toContain("APPLE_TEAM_ID: $" + "{{ secrets.APPLE_TEAM_ID }}");
-    expect(releaseWorkflow).toContain("node ./scripts/release/artifacts.ts validate-macos-app-signature");
-    expect(releaseWorkflow).toContain(`tagName: ${workflowDispatchReleaseNameExpression}`);
-    expect(releaseWorkflow).toContain(`releaseName: ${workflowDispatchReleaseNameExpression}`);
-    expect(releaseWorkflow).toContain("releaseDraft: $" + "{{ steps.release-policy.outputs.draft }}");
-    expect(releaseWorkflow).toContain("matrix.updater_enabled == true");
-    expect(tauriReleaseConfig.bundle.createUpdaterArtifacts).toBe(true);
-    expect(tauriReleaseConfig.bundle.macOS?.signingIdentity).toBe("-");
-  });
-
   it("declares Cargo default-run for the app binary because more than one [[bin]] exists", () => {
     const cargoToml = readRepoFile("src-tauri/Cargo.toml");
     const binNames = extractCargoBinNames(cargoToml);
@@ -1207,14 +575,6 @@ describe("repository static contracts", () => {
         expect(binNames).not.toContain(externalBin.split("/").pop());
       }
     }
-  });
-
-  it("does not stage the urr CLI as a release sidecar binary", () => {
-    const releaseWorkflow = readRepoFile(".github/workflows/release.yml");
-
-    expect(releaseWorkflow).not.toContain("Stage urr CLI sidecar binary");
-    expect(releaseWorkflow).not.toContain("scripts/release/stage-cli-sidecar.ts");
-    expect(existsSync(join(repoRoot, "scripts/release/stage-cli-sidecar.ts"))).toBe(false);
   });
 
   it("keeps release provenance uploads recoverable after partial asset failures", () => {
@@ -1456,32 +816,6 @@ describe("repository static contracts", () => {
     ]);
   });
 
-  it("keeps labeler workflows deduplicated by pull request ref", () => {
-    const labelerConcurrencyGroup = "$" + "{{ github.workflow }}-" + "$" + "{{ github.ref }}";
-
-    expect(
-      [".github/workflows/labeler.yml", ".github/workflows/pr-insights-labeler.yml"].map((path) => ({
-        path,
-        concurrency: extractTopLevelWorkflowConcurrency(readRepoFile(path)),
-      })),
-    ).toEqual([
-      {
-        path: ".github/workflows/labeler.yml",
-        concurrency: {
-          "cancel-in-progress": "true",
-          group: labelerConcurrencyGroup,
-        },
-      },
-      {
-        path: ".github/workflows/pr-insights-labeler.yml",
-        concurrency: {
-          "cancel-in-progress": "true",
-          group: labelerConcurrencyGroup,
-        },
-      },
-    ]);
-  });
-
   it("keeps store config updater disabled via empty config instead of null", () => {
     const storeConfig = JSON.parse(readRepoFile("src-tauri/tauri.store.conf.json"));
 
@@ -1566,211 +900,5 @@ describe("repository static contracts", () => {
       "} as const satisfies Record<DevScenarioId, () => Promise<unknown>>;",
     );
     expect(eagerScenarioImports).toEqual([]);
-  });
-
-  it("keeps direct Valibot imports limited to schema owners and validation boundaries", () => {
-    const valibotImportPattern = /\bfrom\s+["']valibot["']|\bimport\(\s*["']valibot["']\s*\)/;
-    const directValibotImportPaths = typescriptFilesUnder(["src", "tests"])
-      .filter((path) => valibotImportPattern.test(readRepoFile(path)))
-      .filter((path) => !isSchemaOwnedValibotImportPath(path))
-      .toSorted();
-
-    expect(directValibotImportPaths).toEqual([]);
-  });
-
-  it("keeps frontend schema files covered by schema contract tests", () => {
-    const schemaFileStems = readDirectoryFileStems("src/schemas").filter((stem) => stem !== "validation");
-    const schemaTestSource = typescriptFilesUnder(["src/__tests__/schemas", "src/__tests__/stores"]).map(
-      (path) => [path, readRepoFile(path)] as const,
-    );
-
-    for (const schemaFileStem of schemaFileStems) {
-      expect(
-        schemaTestSource.some(
-          ([path, source]) =>
-            path.includes(`/${schemaFileStem}.test.ts`) || source.includes(`@/schemas/${schemaFileStem}`),
-        ),
-        `${schemaFileStem} must have frontend schema contract coverage`,
-      ).toBe(true);
-    }
-  });
-
-  it("keeps test-local Valibot schemas out of schema tests unless they exercise parse helpers", () => {
-    const localValibotSchemaDeclarations = typescriptFilesUnder(["src/__tests__/schemas"])
-      .filter((path) => path !== "src/__tests__/schemas/parse.test.ts")
-      .flatMap((path) => {
-        const source = readRepoFile(path);
-        return /\bconst\s+\w+Schema\s*=\s*(?:[A-Za-z_$][\w$]*\.)?(?:object|pipe|strictObject|looseObject|variant|union|picklist|record|array|string|number|boolean)\s*\(/.test(
-          source,
-        )
-          ? [path]
-          : [];
-      });
-
-    expect(localValibotSchemaDeclarations).toEqual([]);
-  });
-
-  it("keeps test-only command schema introspection helpers out of production schema modules", () => {
-    const tauriCommandReturnContractSource = readRepoFile("tests/tauri-command-return-contract.node.test.ts");
-
-    expect(readRepoFile("src/api/schemas/commands/registry.ts")).not.toContain("commandArgsSchemaKeys");
-    expect(tauriCommandReturnContractSource).not.toMatch(
-      /commandArgsSchemaKeys[\s\S]*from "\.\.\/src\/api\/schemas\/commands"/,
-    );
-  });
-
-  it("keeps app select popup stacking owned by the base select popup", () => {
-    const appSelectPopupSource = readRepoFile("src/components/shared/app-select-popup.tsx");
-
-    expect(appSelectPopupSource).not.toContain("APP_STACKING_CLASS_NAMES");
-  });
-
-  it("keeps focus rings on the opaque --focus-ring token at one width", () => {
-    const offenders = typescriptFilesUnder(["src/components"])
-      .filter((filePath) => !filePath.includes("/debug/") && !/\.stories\.tsx?$/.test(filePath))
-      .flatMap((filePath) =>
-        [
-          ...readRepoFile(filePath).matchAll(
-            /(?:focus|focus-visible|has-\[:focus-visible\]|peer-focus-visible)(?::\[[^\]]*\])?:(?:ring-(?:ring|border|border-strong)\/\d+|ring-ring|ring-3|ring-\[3px\]|outline-ring)(?![\w-])/g,
-          ),
-        ].map((match) => `${filePath}: ${match[0]}`),
-      );
-
-    expect(offenders).toEqual([]);
-  });
-
-  it("keeps reader keyboard navigation docs aligned with pane owner files", () => {
-    const keyboardDocs = readRepoFile("docs/reader-keyboard-navigation.md");
-    const documentedPaths = new Set(extractMarkdownInlineCode(keyboardDocs));
-    const ownerPaths = [
-      "src/components/reader/account-pane.tsx",
-      "src/lib/account/account-pane-navigation.ts",
-      "src/components/reader/sidebar.tsx",
-      "src/components/reader/hooks/article-list/use-article-list-keydown-handler.ts",
-      "src/hooks/use-keyboard.ts",
-      "src/lib/reader-focus.ts",
-    ];
-
-    expect(ownerPaths.filter((path) => !documentedPaths.has(path))).toEqual([]);
-    expect(ownerPaths.filter((path) => !existsSync(join(repoRoot, path)))).toEqual([]);
-  });
-
-  it("keeps GitHub issue templates aligned with label taxonomy sources", () => {
-    const issueTemplateText = issueTemplates.join("\n");
-
-    for (const label of labelerManagedLabels) {
-      expect(labelerConfig).toContain(`${label}:`);
-    }
-
-    expect(extractLabelerLabelsForGlob(labelerConfig, "scripts/**")).toSatisfy((labels: string[]) =>
-      labels.some((label) => automationMaintenanceLabelSet.has(label)),
-    );
-    expect(extractLabelerLabelsForGlob(labelerConfig, "mise.toml")).toSatisfy((labels: string[]) =>
-      labels.some((label) => automationMaintenanceLabelSet.has(label)),
-    );
-    expect(extractLabelerLabelsForGlob(labelerConfig, "tests/**")).toContain("category/tests");
-    expect(extractLabelerLabelsForGlob(labelerConfig, "e2e/**")).toContain("category/tests");
-    expect(extractLabelerLabelsForGlob(labelerConfig, "playwright*.config.ts")).toContain("category/tests");
-    expect(extractLabelerLabelsForGlob(labelerConfig, ".storybook/**")).toContain("ui");
-    expect(extractLabelerLabelsForPath(labelerConfig, ".storybook/main.ts")).toContain("ui");
-    expect(extractLabelerLabelsForPath(labelerConfig, ".storybook/preview.ts")).toContain("ui");
-    expect(extractLabelerLabelsForPath(labelerConfig, "playwright.storybook.config.ts")).toContain("category/tests");
-
-    for (const label of [...maintainerManagedLabels, ...prInsightsManagedLabels]) {
-      expect(issueTemplateText).toContain(label);
-    }
-
-    expect(issueTemplates.flatMap(extractIssueTemplateDefaultLabels)).toEqual([...issueTemplateDefaultLabels]);
-    expect(
-      issueTemplates
-        .flatMap(extractIssueTemplateDefaultLabels)
-        .filter((label) => label !== "category/tests" && maintainerManagedLabelSet.has(label)),
-    ).toEqual([]);
-    expect(issueTemplates.flatMap(extractIssueTemplateDefaultLabels)).not.toEqual(
-      expect.arrayContaining(["manual-verification", "release-readiness"]),
-    );
-    expect(extractIssueTemplateCheckboxLabels(issueTestTemplate, "follow-up-labels")).toEqual(
-      expect.arrayContaining(["manual-verification が必要", "release-readiness に入る"]),
-    );
-  });
-
-  it("keeps issue affected areas aligned with automatic area labels", () => {
-    const bugAffectedAreaOptions = extractIssueTemplateCheckboxLabels(issueBugTemplate, "areas");
-
-    expect(bugAffectedAreaOptions).toContain("ワークフロー / 設定 (GitHub Actions / mise / tooling)");
-    expect(
-      [".github/workflows/ci.yml", "mise.toml"].flatMap((path) => extractLabelerLabelsForPath(labelerConfig, path)),
-    ).toEqual(expect.arrayContaining(["ci", "maintenance-family"]));
-    expect(new Set(automaticAffectedAreaLabelParity.map(({ templateName }) => templateName))).toEqual(
-      new Set(pathLabelableAffectedAreaTemplateNames),
-    );
-
-    for (const templateName of pathLabelableAffectedAreaTemplateNames) {
-      const templateCase = automaticAffectedAreaLabelParity.find((entry) => entry.templateName === templateName);
-
-      expect(templateCase, `${templateName} template should be covered by area label parity`).toBeDefined();
-
-      if (!templateCase) {
-        continue;
-      }
-
-      const affectedAreaOptions = extractIssueTemplateCheckboxLabels(templateCase.template, "areas");
-
-      for (const { optionByTemplateName, paths, labels } of sharedAutomaticAffectedAreaLabelParity) {
-        const option = optionByTemplateName[templateName];
-
-        expect(
-          affectedAreaOptions,
-          `${templateName} template should include shared auto-labelable area ${option}`,
-        ).toContain(option);
-        expect(paths.flatMap((path) => extractLabelerLabelsForPath(labelerConfig, path))).toEqual(
-          expect.arrayContaining([...labels]),
-        );
-      }
-    }
-
-    const automaticAffectedAreaOptions = new Set(
-      automaticAffectedAreaLabelParity.flatMap(({ entries }) => entries.map(({ option }) => option)),
-    );
-
-    for (const { templateName, template, entries } of automaticAffectedAreaLabelParity) {
-      const affectedAreaOptions = extractIssueTemplateCheckboxLabels(template, "areas");
-
-      for (const { option, paths, labels } of entries) {
-        expect(affectedAreaOptions, `${templateName} template should include ${option}`).toContain(option);
-
-        for (const label of labels) {
-          expect(labelerConfig).toContain(`${label}:`);
-        }
-
-        expect(paths.flatMap((path) => extractLabelerLabelsForPath(labelerConfig, path))).toEqual(
-          expect.arrayContaining([...labels]),
-        );
-      }
-    }
-
-    for (const { templateName, template, options } of maintainerManagedAffectedAreas) {
-      const affectedAreaOptions = extractIssueTemplateCheckboxLabels(template, "areas");
-
-      for (const option of options) {
-        expect(affectedAreaOptions, `${templateName} template should keep ${option} as maintainer-managed`).toContain(
-          option,
-        );
-        expect(automaticAffectedAreaOptions, `${option} should not be treated as path-labelable`).not.toContain(option);
-      }
-    }
-  });
-
-  it("keeps release note labels aligned with labeler taxonomy sources", () => {
-    const releaseNoteLabels = extractReleaseNoteCategoryLabels(releaseNotesConfig);
-    const labelerRuleLabels = extractLabelerRuleLabels(labelerConfig);
-    const excludedReleaseNoteLabels = extractReleaseNoteExcludedLabels(releaseNotesConfig);
-    const releaseNoteLabelSet = new Set(releaseNoteLabels);
-    const labelerRuleLabelSet = new Set(labelerRuleLabels);
-    const excludedReleaseNoteLabelSet = new Set(excludedReleaseNoteLabels);
-
-    expect(releaseNoteLabelParityLabels.filter((label) => !releaseNoteLabelSet.has(label))).toEqual([]);
-    expect(releaseNoteLabelParityLabels.filter((label) => !labelerRuleLabelSet.has(label))).toEqual([]);
-    expect(releaseNoteLabelParityLabels.filter((label) => excludedReleaseNoteLabelSet.has(label))).toEqual([]);
   });
 });

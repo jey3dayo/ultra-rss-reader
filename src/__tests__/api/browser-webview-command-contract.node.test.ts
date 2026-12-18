@@ -136,6 +136,20 @@ describe("browser webview command contract", () => {
     }
   });
 
+  it("rejects a non-string current URL response", async () => {
+    const consoleError = suppressConsoleError();
+    setupTauriMocks(() => ({ url: "https://example.com" }));
+    const result = await getBrowserWebviewCurrentUrl();
+    expect(Result.isFailure(result)).toBe(true);
+    expectTauriCommandValidationError(consoleError, "get_browser_webview_current_url", "response");
+  });
+
+  it("accepts legacy closed events without a payload", () => {
+    const schema = BROWSER_WEBVIEW_EVENT_PAYLOAD_SCHEMAS[BROWSER_WEBVIEW_EVENT_NAMES.closed];
+    expect(parse(schema, null)).toBeNull();
+    expect(parse(schema, undefined)).toBeUndefined();
+  });
+
   it("reads the native current page as a string rather than a tracker snapshot", async () => {
     const url = "https://example.com/redirected?ref=preview";
     const calls: string[] = [];

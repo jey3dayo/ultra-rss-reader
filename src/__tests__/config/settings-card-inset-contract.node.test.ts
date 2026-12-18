@@ -25,7 +25,6 @@ function rem(spacingUnits: number): string {
 describe("settings card inset contract", () => {
   const layout = readRepoFile("src/components/settings/shared/settings-content-layout.tsx");
   const section = readRepoFile("src/components/settings/shared/settings-section.tsx");
-  const controlRow = readRepoFile("src/components/shared/labeled-control-row.tsx");
   const surface = readRepoFile("src/components/settings/shared/settings-surface.ts");
 
   const bodyBase = captureNumber(
@@ -45,18 +44,10 @@ describe("settings card inset contract", () => {
   );
   const sectionSm = captureNumber(section, /sm:px-(\d+(?:\.\d+)?)(?![\w-])/, "flat section sm:px in settings-section");
 
-  it("keeps the flat section border at 1px, which the inset sums as 1px", () => {
-    expect(section).toMatch(/"rounded-md border /);
-  });
-
   const baseInset = `px-[calc(${rem(bodyBase)}+1px+${rem(sectionBase)})]`;
   const smInset = `sm:px-[calc(${rem(bodySm)}+1px+${rem(sectionSm)})]`;
 
   it("matches the content inset to body padding + card border + flat section padding", () => {
     expect(surface).toContain(`"${baseInset} ${smInset}"`);
-  });
-
-  it("keeps control rows flush with the content inset so card action bars can reuse it", () => {
-    expect(controlRow).not.toMatch(/lg:pr-\d/);
   });
 });

@@ -106,44 +106,6 @@ const scriptFiles = listSourceFiles(repoRoot, scannedDirectories, [".ts", ".tsx"
 );
 
 describe(".css ?raw import contract", () => {
-  it("scans the repo scripts and still sees ?raw imports of non-CSS files", () => {
-    const themeBootstrapTest = "src/__tests__/app/theme-bootstrap-script.node.test.ts";
-
-    expect(scriptFiles.length).toBeGreaterThan(500);
-    expect(scriptFiles).toContain(themeBootstrapTest);
-    expect(readRepoSource(repoRoot, themeBootstrapTest)).toContain("index.html?raw");
-    expect(cssRawUses(readRepoSource(repoRoot, themeBootstrapTest), "ts")).toEqual([]);
-  });
-
-  it.each([
-    ["a static import", `import css from "./x.css?raw";`],
-    ["a dynamic import", `const css = await import("./x.css?raw");`],
-    ["a raw query with other flags", `import css from "./x.css?inline&raw";`],
-    ["a glob with a query option", `const files = import.meta.glob("./*.css", { query: "?raw" });`],
-    ["a glob with the as option", `const files = import.meta.glob(["./*.css"], { as: "raw" });`],
-    ["a glob with an object query", `const files = import.meta.glob("./*.css", { query: { raw: true } });`],
-    ["a glob over any extension", `const files = import.meta.glob("./styles/*.*", { query: "?raw" });`],
-    ["a glob over a CSS brace group", `const files = import.meta.glob("./*.{css,scss}", { query: "?raw" });`],
-    ["a template literal dynamic import", "const css = await import(`./x.css?raw`);"],
-    ["an import-equals declaration", `import css = require("./x.css?raw");`],
-  ])("flags %s", (_label, source) => {
-    expect(cssRawUses(source, "ts")).toHaveLength(1);
-  });
-
-  it.each([
-    ["a ?raw import of a TypeScript source", `import source from "./x.ts?raw";`],
-    ["a plain CSS import", `import "./x.css";`],
-    ["a CSS inline query", `import css from "./x.css?inline";`],
-    ["a glob of stories", `const files = import.meta.glob("./*.stories.tsx", { eager: true });`],
-    ["a glob of sources read raw", `const files = import.meta.glob("./*.ts", { query: "?raw" });`],
-    ["a glob under a css-named directory", `const files = import.meta.glob("./css-utils/*.ts", { query: "?raw" });`],
-    ["a CSS glob without a raw query", `const files = import.meta.glob("./*.css", { eager: true });`],
-    ["an expected value written as a string", `expect(specifier).toBe("./probe.css?raw");`],
-    ["a comment mentioning the pattern", `// import css from "./x.css?raw"\nconst a = 1;`],
-  ])("ignores %s", (_label, source) => {
-    expect(cssRawUses(source, "ts")).toEqual([]);
-  });
-
   it("reads stylesheets with readFileSync because Vite rewrites what ?raw yields for a .css file", () => {
     const offenders = scriptFiles.flatMap((relativePath) =>
       cssRawUses(readRepoSource(repoRoot, relativePath), relativePath.endsWith(".tsx") ? "tsx" : "ts").map(

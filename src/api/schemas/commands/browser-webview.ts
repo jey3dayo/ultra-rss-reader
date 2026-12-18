@@ -20,7 +20,7 @@ function isDevWebPreviewGeometryFixtureUrl(value: string): boolean {
   );
 }
 
-const devWebPreviewGeometryFixtureUrlSchema = v.pipe(
+export const devWebPreviewGeometryFixtureUrlSchema = v.pipe(
   v.string(),
   v.trim(),
   v.check(isDevWebPreviewGeometryFixtureUrl, "Only the dev web preview geometry fixture may target localhost"),

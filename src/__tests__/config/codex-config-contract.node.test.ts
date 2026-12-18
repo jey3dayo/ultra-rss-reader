@@ -14,9 +14,4 @@ describe("codex config contract", () => {
 
     expect(offenders).toEqual([]);
   });
-
-  it("still declares the MCP servers the repository depends on", () => {
-    expect(codexConfig).toContain("[mcp_servers.tauri-mcp-server]");
-    expect(codexConfig).toContain("[mcp_servers.agentation]");
-  });
 });

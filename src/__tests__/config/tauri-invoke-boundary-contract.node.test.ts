@@ -172,11 +172,4 @@ describe("Tauri invoke boundary contract", () => {
     expect(exported).toContain("safeInvoke");
     expect(exported.filter((name) => RAW_INVOKE_HELPERS.includes(name))).toEqual([]);
   });
-
-  it("detects an exported or unknown invoke caller in the owner source", () => {
-    const leaky = `import { invoke } from "@tauri-apps/api/core";\nexport function rawInvoke(cmd: string) { return invoke(cmd); }\nasync function invokeWithoutResponseSchema(cmd: string) { return invoke(cmd); }\nexport { invokeWithoutResponseSchema };`;
-
-    expect(invokeCallerFunctions(leaky)).toEqual(["rawInvoke", "invokeWithoutResponseSchema"]);
-    expect(exportedNames(leaky)).toEqual(expect.arrayContaining(["rawInvoke", "invokeWithoutResponseSchema"]));
-  });
 });

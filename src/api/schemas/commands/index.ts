@@ -1,6 +1,12 @@
 export * from "./account";
 export * from "./article";
-export * from "./browser-webview";
+export {
+  browserWebviewBoundsArgs,
+  checkBrowserEmbedSupportArgs,
+  closeBrowserWebviewArgs,
+  createOrUpdateBrowserWebviewArgs,
+  setBrowserWebviewBoundsArgs,
+} from "./browser-webview";
 export * from "./credential-storage";
 export * from "./feed-folder";
 export * from "./feed-tag";

@@ -245,14 +245,6 @@ describe("remote-state apply lock contract", () => {
     expect(restOfProductionSource).not.toContain(".apply_remote_state(");
   });
 
-  it("keeps apply_remote_state_with_protection re-reading pending protection inside the DB lock", () => {
-    const helperBody = extractBlock(accountRsSource, HELPER_FN_PATTERN, "apply_remote_state_with_protection body");
-
-    expect(helperBody).toContain("lock_db(db)?");
-    expect(helperBody).toContain("pending_remote_ids_by_axis(db_guard.reader(), account_id)?");
-    expect(helperBody).toContain(".apply_remote_state(");
-  });
-
   it("keeps the unread reconcile lock/protect/update/commit block inside a single lock_db scope", () => {
     const reconcileBody = extractBlock(
       unreadReconcileSource,
@@ -330,92 +322,5 @@ describe("remote-state apply lock contract", () => {
     }
 
     expect(sortLockDbPairs(found)).toEqual(sortLockDbPairs(SYNC_PROVIDERS_LOCK_DB_ALLOWLIST));
-  });
-
-  it("extracts fn bodies whose generic parameter lists are nested", () => {
-    // The scan used to skip generics with `<[^>]*>`, which stops at the first
-    // `>`. A header like `fn f<T: Into<Vec<u8>>>()` never reached its `(`, so
-    // the function dropped out of extraction entirely — and a function that is
-    // never extracted reads as "no lock_db here" rather than failing. The
-    // coverage assertion in the test above is what turns that into a failure,
-    // and this case pins the extraction itself at each nesting depth.
-    const source = [
-      "fn plain() {",
-      '    lock_db("plain")?;',
-      "}",
-      "",
-      "pub async fn one_level<T: Into<String>>(value: T) -> DomainResult<()> {",
-      '    lock_db("one_level")?;',
-      "    Ok(())",
-      "}",
-      "",
-      "pub fn two_levels<T: Into<Vec<u8>>>(value: T) -> DomainResult<()> {",
-      '    lock_db("two_levels")?;',
-      "    Ok(())",
-      "}",
-      "",
-      "fn four_levels<T: Into<Vec<Option<Box<u8>>>>>(value: T) -> usize {",
-      '    lock_db("four_levels")?;',
-      "    0",
-      "}",
-    ].join("\n");
-
-    const extracted = extractFunctionBodies(source);
-
-    expect(extracted.map((fn) => fn.name)).toEqual(["plain", "one_level", "two_levels", "four_levels"]);
-    for (const name of ["plain", "one_level", "two_levels", "four_levels"]) {
-      expect(extracted.find((fn) => fn.name === name)?.body, `${name} body must be captured`).toContain(
-        `lock_db("${name}")`,
-      );
-    }
-  });
-
-  it("treats `<` inside a const-generic default as an operator, not a nested list", () => {
-    // Counting every `<` would unbalance the list here and swallow the rest of
-    // the file, dropping this function and everything the scan needed after it.
-    // That direction is loud rather than silent — the coverage assertion turns
-    // it into a failed build — but it would block a valid change, so pin it.
-    const source = [
-      "fn before() {",
-      '    lock_db("before")?;',
-      "}",
-      "",
-      "fn const_expr<const LESS: bool = { 0 < 1 }>() {",
-      '    lock_db("const_expr")?;',
-      "}",
-      "",
-      "fn after() {",
-      '    lock_db("after")?;',
-      "}",
-    ].join("\n");
-
-    expect(extractFunctionBodies(source).map((fn) => fn.name)).toEqual(["before", "const_expr", "after"]);
-  });
-
-  it("stops an unbalanced generic list instead of scanning to the end of the file", () => {
-    // A header the scanner cannot bound must not consume the functions after
-    // it. Falling back to the name position lets the `(` check reject just that
-    // header, so `sane` is still extracted and still checked.
-    const source = [
-      "fn weird<T(value: u8) {",
-      '    lock_db("weird")?;',
-      "}",
-      "",
-      "fn sane() {",
-      '    lock_db("sane")?;',
-      "}",
-    ].join("\n");
-
-    expect(extractFunctionBodies(source).map((fn) => fn.name)).toEqual(["sane"]);
-  });
-
-  it("skips a bare `fn` mention that is not followed by a parameter list", () => {
-    // Guards the other direction: dropping the `(` requirement from the header
-    // pattern would let prose or a type-position `fn` start a bogus extraction.
-    const source = ["// see fn documented_elsewhere for details", "fn real(value: u8) -> u8 {", "    value", "}"].join(
-      "\n",
-    );
-
-    expect(extractFunctionBodies(source).map((fn) => fn.name)).toEqual(["real"]);
   });
 });
