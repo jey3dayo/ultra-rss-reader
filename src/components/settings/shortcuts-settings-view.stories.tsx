@@ -88,3 +88,53 @@ export const Recording: Story = {
     ],
   },
 };
+
+export const NarrowConflict: Story = {
+  args: {
+    conflictMessage: {
+      id: "cycle_filter",
+      message: "「j」は「次の記事」に割り当て済みです。先にそのショートカットを変更してください。",
+    },
+    title: "ショートカット",
+    resetAllLabel: "初期設定に戻す",
+    categories: [
+      {
+        id: "actions",
+        heading: "アクション",
+        items: [
+          {
+            id: "cycle_filter",
+            label: "フィルターを切り替え (すべて / 未読 / スター)",
+            displayKey: "Ctrl f",
+            isRecording: false,
+            resetDisabled: false,
+            resetAriaLabel: "フィルター切り替えを初期設定に戻す",
+            onReset: fn(),
+            onStartRecording: fn(),
+          },
+          {
+            id: "reload_webview",
+            label: "Webプレビューを再読み込み",
+            displayKey: "r",
+            isRecording: false,
+            onStartRecording: fn(),
+          },
+          {
+            id: "open_in_app_browser",
+            label: "Webプレビューを開く",
+            displayKey: "v",
+            isRecording: false,
+            onStartRecording: fn(),
+          },
+        ],
+      },
+    ],
+  },
+  decorators: [
+    (Story) => (
+      <div className="max-w-[320px]">
+        <Story />
+      </div>
+    ),
+  ],
+};

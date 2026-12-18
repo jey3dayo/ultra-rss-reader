@@ -17,7 +17,7 @@ export type BuildShortcutsSettingsViewPropsParams = {
   tReader: TFunction<"reader">;
   platformKind: PlatformInfo["kind"];
   recordingId: ShortcutActionId | null;
-  conflictMessage: string | null;
+  conflictMessage: ShortcutsSettingsViewProps["conflictMessage"];
   hasCustomBindings: boolean;
   getKey: (id: ShortcutActionId) => string;
   findConflict: (targetId: ShortcutActionId, key: string) => string | null;

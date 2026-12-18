@@ -113,13 +113,16 @@ export function ShortcutsSettings() {
       return null;
     }
 
-    return t("shortcuts.conflict_message", {
-      key: formatKeyForDisplay(conflictMessageState.key, platformKind),
-      name: conflict,
-    });
+    return {
+      id: conflictMessageState.id,
+      message: t("shortcuts.conflict_message", {
+        key: formatKeyForDisplay(conflictMessageState.key, platformKind),
+        name: conflict,
+      }),
+    };
   }, [conflictMessageState, findConflict, platformKind, t]);
 
-  const handleKeyRecorded = useCallback(
+  const assignShortcut = useCallback(
     (id: ShortcutActionId, key: string) => {
       const conflict = findConflict(id, key);
       if (conflict) {
@@ -158,10 +161,10 @@ export function ShortcutsSettings() {
 
       const recorded = normalizeRecordedKey(event);
       if (recorded) {
-        handleKeyRecorded(id, recorded);
+        assignShortcut(id, recorded);
       }
     },
-    [handleCancel, handleKeyRecorded, recordingId],
+    [handleCancel, assignShortcut, recordingId],
   );
 
   const showConfirm = useUiStore((s) => s.showConfirm);
@@ -187,16 +190,10 @@ export function ShortcutsSettings() {
 
   const handleResetShortcut = useCallback(
     (id: ShortcutActionId) => {
-      const def = shortcutDefinitions.find((shortcut) => shortcut.id === id);
-      if (!def || isLockedShortcutActionId(def.id)) {
-        return;
-      }
-
-      setConflictMessageState(null);
-      setRecordingId(null);
-      setPref(shortcutPrefKey(def.id), def.defaultKey);
+      if (isLockedShortcutActionId(id)) return;
+      assignShortcut(id, getDefaultShortcutKey(id));
     },
-    [setPref],
+    [assignShortcut],
   );
 
   const hasCustomBindings = shortcutDefinitions.some((def) => {
