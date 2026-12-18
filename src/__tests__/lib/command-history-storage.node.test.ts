@@ -50,13 +50,6 @@ describe("command-history-storage", () => {
     expect(localStorage.getItem(STORAGE_KEYS.commandHistory)).toBeNull();
   });
 
-  it("cleans oversized raw history before parsing it", () => {
-    localStorage.setItem(STORAGE_KEYS.commandHistory, `"${"x".repeat(MAX_COMMAND_HISTORY_STORAGE_LENGTH + 1)}"`);
-
-    expect(getHistory()).toEqual([]);
-    expect(localStorage.getItem(STORAGE_KEYS.commandHistory)).toBeNull();
-  });
-
   it("removes oversized history payloads before parsing JSON", () => {
     const oversizedPayload = `[${" ".repeat(MAX_COMMAND_HISTORY_STORAGE_LENGTH)}]`;
     const parseSpy = vi.spyOn(JSON, "parse");

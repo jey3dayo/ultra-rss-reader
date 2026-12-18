@@ -108,4 +108,21 @@ describe("debug-input-trace", () => {
     expect(resolveDebugTraceSource("open_log_dir")).toBe("app");
     expect(resolveDebugTraceSource("rotate_file_log")).toBe("app");
   });
+
+  it("marks clipboard truncation only beyond 4000 characters", () => {
+    const format = (trace: string) =>
+      buildDebugHudClipboardText({
+        focusedPane: "list",
+        contentMode: "reader",
+        selectedArticleId: null,
+        browserCloseInFlight: false,
+        pendingBrowserCloseAction: null,
+        activeElementDescription: "body",
+        traces: [trace],
+      });
+    const trace = "x".repeat(4000 - format("").length);
+    const full = format(trace);
+    expect(full).toHaveLength(4000);
+    expect(format(`${trace}y`)).toBe(`${full}\ntrace_truncated=true`);
+  });
 });

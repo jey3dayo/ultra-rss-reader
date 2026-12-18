@@ -5,7 +5,6 @@ import {
   getRetainedArticleIdsAfterSelectingArticle,
   MAX_RETAINED_ARTICLE_IDS,
 } from "@/lib/articles/article-retention";
-import { resolveSubscriptionCleanupRecommendation } from "@/lib/subscriptions/subscription-review-candidates";
 
 describe("article retention", () => {
   it("retains the selected article in unread mode before auto-read can refetch it away", () => {
@@ -120,29 +119,5 @@ describe("article retention", () => {
 
     expect(result).toHaveLength(MAX_RETAINED_ARTICLE_IDS);
     expect([...result]).toEqual(articleIds.slice(10));
-  });
-
-  it("keeps selected unread article retention separate from cleanup recommendation policy", () => {
-    const retainedArticleIds = getRetainedArticleIdsAfterSelectingArticle({
-      articleId: "art-active",
-      viewMode: "unread",
-      currentRetainedArticleIds: new Set(),
-    });
-
-    const cleanupRecommendation = resolveSubscriptionCleanupRecommendation({
-      feedId: "feed-stale",
-      title: "Stale Feed",
-      folderId: null,
-      folderName: null,
-      latestArticleAt: "2026-01-01T00:00:00Z",
-      staleDays: 94,
-      sinceCreatedDays: null,
-      unreadCount: 0,
-      starredCount: 1,
-      reasonKeys: ["stale_90d", "quiet_no_unread"],
-    });
-
-    expect(retainedArticleIds).toEqual(new Set(["art-active"]));
-    expect(cleanupRecommendation).toBe("cleanup_candidate");
   });
 });

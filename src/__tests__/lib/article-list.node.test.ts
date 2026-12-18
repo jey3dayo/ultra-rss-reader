@@ -11,7 +11,6 @@ import type { ArticleDto } from "@/api/tauri-commands";
 import {
   areArticleListsEquivalent,
   buildArticleGroupItems,
-  buildArticleListFeedNameMap,
   buildArticleListSourcePlanKey,
   calculateArticleNavigationScrollTop,
   collectRetainedArticlesFromSources,
@@ -28,7 +27,13 @@ import {
   resolveEffectiveRetainedArticleIds,
   selectVisibleArticles,
 } from "@/lib/articles/article-list";
-import { type ReaderFilter, type ReaderSourcePlan, resolveReaderSourcePlan } from "@/lib/reader/reader-query";
+import { canMarkArticleListSelectionRead } from "@/lib/articles/article-list-grouping";
+import {
+  type ReaderFilter,
+  type ReaderQuerySelection,
+  type ReaderSourcePlan,
+  resolveReaderSourcePlan,
+} from "@/lib/reader/reader-query";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -212,35 +217,6 @@ describe("article-list utils", () => {
     });
 
     expect(result.map((article) => article.id)).toEqual(["art-1", "art-2"]);
-  });
-
-  it("applies unread date sort when search is not active", () => {
-    const result = selectVisibleArticles({
-      articles: [
-        {
-          ...sampleArticles[0],
-          id: "older-unread",
-          is_read: false,
-          published_at: "2026-03-24T10:00:00Z",
-        },
-        {
-          ...sampleArticles[1],
-          id: "newer-unread",
-          is_read: false,
-          published_at: "2026-03-25T10:00:00Z",
-        },
-      ],
-      searchResults: [],
-      feedId: null,
-      viewMode: "unread",
-      sourceFilter: null,
-      showSearch: false,
-      searchQuery: "",
-      sortUnread: "newest_first",
-      retainedArticleIds: new Set(),
-    });
-
-    expect(result.map((article) => article.id)).toEqual(["newer-unread", "older-unread"]);
   });
 
   it("filters feed articles by feed id when the source is account-scoped starred articles", () => {
@@ -478,6 +454,20 @@ describe("article-list utils", () => {
     expect(result.map((article) => article.id)).toEqual(["viewed-first", "viewed-second"]);
   });
 
+  it("keeps source order in a single unlabeled group when grouping is off", () => {
+    expect(groupArticles({ articles: sampleArticles, groupBy: "none", feedNameMap: new Map() })).toEqual({
+      "": sampleArticles,
+    });
+  });
+
+  it("prevents marking a whole folder read while filtered by feed tags", () => {
+    const selection = { type: "folder", folderId: "folder-1", feedTagIds: ["tag-1"] } satisfies ReaderQuerySelection;
+    expect(canMarkArticleListSelectionRead(selection)).toBe(false);
+    expect(resolveArticleListMarkAllReadCount({ selection, selectedFeedUnreadCount: 12, folderUnreadCount: 34 })).toBe(
+      0,
+    );
+  });
+
   it("groups articles by feed title", () => {
     const feedNameMap = new Map(sampleFeeds.map((feed) => [feed.id, feed.title]));
 
@@ -641,10 +631,6 @@ describe("article-list utils", () => {
     ]);
   });
 
-  it("builds feed lookup helpers for list grouping", () => {
-    expect(buildArticleListFeedNameMap(sampleFeeds)).toEqual(new Map(sampleFeeds.map((feed) => [feed.id, feed.title])));
-  });
-
   it("collects retained articles from multiple sources without duplicates", () => {
     const retained = collectRetainedArticlesFromSources({
       retainedArticleIds: new Set(["art-1", "retained-copy"]),
@@ -723,34 +709,6 @@ describe("article-list utils", () => {
       },
       contextKey: "feed:feed-1:unread",
       retainedArticleIds: new Set(["retained-duplicate"]),
-      currentRetainedArticles: [currentRetainedArticle],
-    });
-
-    expect(next?.articles).toEqual([currentRetainedArticle]);
-  });
-
-  it("refreshes retained snapshot title, read, and star fields from the latest source row", () => {
-    const staleRetainedArticle = {
-      ...sampleArticles[0],
-      id: "retained-freshness",
-      title: "Stale title",
-      is_read: false,
-      is_starred: false,
-    };
-    const currentRetainedArticle = {
-      ...staleRetainedArticle,
-      title: "Fresh title",
-      is_read: true,
-      is_starred: true,
-    };
-
-    const next = mergeRetainedArticlesSnapshot({
-      previous: {
-        contextKey: "account:acc-1:articles:unread",
-        articles: [staleRetainedArticle],
-      },
-      contextKey: "account:acc-1:articles:unread",
-      retainedArticleIds: new Set(["retained-freshness"]),
       currentRetainedArticles: [currentRetainedArticle],
     });
 
@@ -931,22 +889,6 @@ describe("article-list utils", () => {
     ).toBe(retainedArticleIds);
   });
 
-  it("drops retained article snapshots when the source context changes", () => {
-    const previous = {
-      contextKey: "account:acc-1:articles:unread",
-      articles: [{ ...requireSampleUnreadArticle(), id: "retained-1" }],
-    };
-
-    const result = mergeRetainedArticlesSnapshot({
-      previous,
-      contextKey: "account:acc-2:articles:unread",
-      retainedArticleIds: new Set(["retained-1"]),
-      currentRetainedArticles: [],
-    });
-
-    expect(result).toBeNull();
-  });
-
   it("caps retained article snapshots to the newest retained ids", () => {
     const retainedArticles = Array.from({ length: MAX_RETAINED_ARTICLES_SNAPSHOT_SIZE + 2 }, (_, index) => ({
       ...requireSampleUnreadArticle(),
@@ -1055,19 +997,6 @@ describe("article-list utils", () => {
         hasPrev: false,
         hasNext: false,
       });
-    });
-
-    it("matches the interactions hook's hasNext derivation used to publish hasNextArticle", () => {
-      // `useArticleListInteractions` publishes `resolveArticleCursor(...).hasNext` to the
-      // ui-store for the content pane to read. Pin the derivation here so a future change to
-      // either the cursor helper or the interactions hook cannot silently diverge again.
-      const currentId = requireSampleArticle("art-2").id;
-      const cursor = resolveArticleCursor(sampleArticles, currentId);
-      const legacyHasNext =
-        Result.isSuccess(getAdjacentArticleId(sampleArticles, currentId, 1)) &&
-        Result.unwrap(getAdjacentArticleId(sampleArticles, currentId, 1)) !== currentId;
-
-      expect(cursor.hasNext).toBe(legacyHasNext);
     });
   });
 

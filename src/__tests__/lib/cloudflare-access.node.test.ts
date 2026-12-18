@@ -157,4 +157,22 @@ describe("deriveCloudflareAccessDraftState", () => {
       dirty: false,
     });
   });
+
+  it("allows removal during authorization recovery", () => {
+    expect(
+      deriveCloudflareAccessDraftState({ ...base, status: "authorization_required", recoveryAction: "remove" }),
+    ).toMatchObject({ dirty: true, update: { action: "remove" } });
+  });
+
+  it("keeps a removal request clean when there are no saved credentials", () => {
+    expect(
+      deriveCloudflareAccessDraftState({
+        ...base,
+        enabled: false,
+        removalRequested: true,
+        savedClientId: null,
+        savedOrigin: null,
+      }),
+    ).toMatchObject({ dirty: false, update: { action: "keep" } });
+  });
 });

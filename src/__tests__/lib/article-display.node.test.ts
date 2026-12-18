@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   type ArticleDisplayPreset,
-  buildFeedDisplayPresetOptions,
   displayPresetToModes,
   displayPresetToPreferenceValues,
   displayPresetToTriStateModes,
@@ -15,7 +14,6 @@ import {
   resolveArticleDisplay,
   resolveFeedDisplayOverrides,
   resolveFeedDisplayPreset,
-  resolveFeedDisplayPresetLabel,
   webPreviewSessionModeToOverride,
 } from "@/lib/articles/article-display";
 
@@ -81,37 +79,6 @@ describe("article-display preset conversions", () => {
     expect(feedModesToDisplayPresetOption("on", "off")).toBe("standard");
     expect(feedModesToDisplayPresetOption("on", "on")).toBe("preview");
     expect(feedModesToDisplayPresetOption("off", "on")).toBe("preview");
-  });
-
-  it.each([
-    ["default", "Use default"],
-    ["standard", "Standard"],
-    ["preview", "Preview"],
-  ] as const)("resolves feed display preset %s labels", (preset, expected) => {
-    expect(
-      resolveFeedDisplayPresetLabel({
-        preset,
-        labels: {
-          default: "Use default",
-          standard: "Standard",
-          preview: "Preview",
-        },
-      }),
-    ).toBe(expected);
-  });
-
-  it("builds feed display preset options in selector order", () => {
-    expect(
-      buildFeedDisplayPresetOptions({
-        default: "Use default",
-        standard: "Standard",
-        preview: "Preview",
-      }),
-    ).toEqual([
-      { value: "default", label: "Use default" },
-      { value: "standard", label: "Standard" },
-      { value: "preview", label: "Preview" },
-    ]);
   });
 
   it("narrows unknown values to feed display preset options", () => {

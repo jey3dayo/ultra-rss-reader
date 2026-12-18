@@ -5,7 +5,6 @@ import {
   addAccountFormReducer,
   buildAddAccountPayload,
   formatAddAccountValidationError,
-  getAddAccountFormConfig,
   isAddAccountFormDirty,
   isAddAccountFormSubmittable,
 } from "@/lib/account/add-account-form";
@@ -13,26 +12,6 @@ import enSettings from "@/locales/en/settings.json";
 import jaSettings from "@/locales/ja/settings.json";
 
 describe("add-account-form utils", () => {
-  it("returns local form config", () => {
-    expect(getAddAccountFormConfig("Local")).toEqual({
-      sectionHeadingKey: "account.account",
-      showServerUrl: false,
-      credentialLabelKey: null,
-      credentialName: null,
-      requiresCredentials: false,
-    });
-  });
-
-  it("returns FreshRSS form config", () => {
-    expect(getAddAccountFormConfig("FreshRss")).toEqual({
-      sectionHeadingKey: "account.server",
-      showServerUrl: true,
-      credentialLabelKey: "account.username",
-      credentialName: "username",
-      requiresCredentials: true,
-    });
-  });
-
   it("builds a local payload and falls back to provider name", () => {
     const result = buildAddAccountPayload({
       kind: "Local",
@@ -276,5 +255,20 @@ describe("add-account-form utils", () => {
       expect(enSettings.account[key]).toBeTruthy();
       expect(jaSettings.account[key]).toBeTruthy();
     }
+  });
+
+  it("clears both Cloudflare Access credentials when disabled", () => {
+    expect(
+      addAccountFormReducer(
+        {
+          ...addAccountFormInitialState,
+          kind: "FreshRss",
+          cloudflareAccessEnabled: true,
+          cloudflareAccessClientId: "client",
+          cloudflareAccessClientSecret: "dummy",
+        },
+        { type: "setCloudflareAccessEnabled", value: false },
+      ),
+    ).toMatchObject({ cloudflareAccessEnabled: false, cloudflareAccessClientId: "", cloudflareAccessClientSecret: "" });
   });
 });

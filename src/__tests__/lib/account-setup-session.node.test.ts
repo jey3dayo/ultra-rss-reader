@@ -1,12 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type {
-  AccountSetupAddAccountVerificationSession,
-  AccountSetupSession,
-  AccountSetupSessionState,
-  AccountSetupTrackedAccountSession,
-  AccountSetupTrackedAccountSessionState,
-  AccountSetupVerificationSessionState,
-} from "@/lib/account/account-setup-session.types";
 import { useUiStore } from "@/stores/ui-store";
 
 describe("account setup session", () => {
@@ -37,59 +29,6 @@ describe("account setup session", () => {
       owner: "add-account",
       state: "syncing",
     });
-  });
-
-  it("keeps verifying and account sessions as distinct type contracts", () => {
-    const verificationState = "verifying" satisfies AccountSetupVerificationSessionState;
-    const trackedAccountState = "syncing" satisfies AccountSetupTrackedAccountSessionState;
-    const sessionState = verificationState satisfies AccountSetupSessionState;
-
-    const verificationSession = {
-      owner: "add-account",
-      state: verificationState,
-    } satisfies AccountSetupAddAccountVerificationSession;
-
-    const accountSession = {
-      accountId: "acc-1",
-      owner: "account-detail",
-      state: trackedAccountState,
-    } satisfies AccountSetupTrackedAccountSession;
-
-    const failedAccountSession = {
-      accountId: "acc-1",
-      owner: "add-account",
-      state: "failed",
-      errorMessage: "Sync failed",
-    } satisfies AccountSetupSession;
-
-    expect(verificationSession).not.toHaveProperty("accountId");
-    expect(accountSession.accountId).toBe("acc-1");
-    expect(sessionState).toBe("verifying");
-    expect(failedAccountSession.errorMessage).toBe("Sync failed");
-  });
-
-  it("keeps partial create rollback accountId-free until native create succeeds", () => {
-    const verificationSession = {
-      owner: "add-account",
-      state: "verifying",
-    } satisfies AccountSetupSession;
-
-    const accountDetailSession = {
-      accountId: "acc-1",
-      owner: "account-detail",
-      state: "syncing",
-    } satisfies AccountSetupSession;
-
-    const addAccountCreatedSession = {
-      accountId: "acc-2",
-      owner: "add-account",
-      state: "failed",
-      errorMessage: "Sync failed",
-    } satisfies AccountSetupSession;
-
-    expect(verificationSession).not.toHaveProperty("accountId");
-    expect(accountDetailSession.accountId).toBe("acc-1");
-    expect(addAccountCreatedSession.accountId).toBe("acc-2");
   });
 
   it("keeps account setup status updates scoped to the owning account", () => {

@@ -49,4 +49,17 @@ describe("hidden pane focus", () => {
 
     expect(blurSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("restores the original tab order after repeated disables and restores", () => {
+    const root = document.createElement("section");
+    const button = document.createElement("button");
+    button.tabIndex = 3;
+    root.append(button);
+    disableHiddenPaneFocus(root);
+    disableHiddenPaneFocus(root);
+    expect(button.tabIndex).toBe(-1);
+    restoreHiddenPaneFocus(root);
+    restoreHiddenPaneFocus(root);
+    expect(button.tabIndex).toBe(3);
+  });
 });

@@ -1,6 +1,22 @@
 import { Result } from "@praha/byethrow";
 import { expect, it, vi } from "vitest";
-import { logWakeSyncResult } from "@/lib/sync/app-sync-results";
+import { logStartupSyncResult, logWakeSyncResult } from "@/lib/sync/app-sync-results";
+
+it("logs command failures separately for startup and wake sync", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = { type: "UserVisible", message: "Sync failed" } as const;
+  try {
+    logStartupSyncResult(Result.succeed(null));
+    logStartupSyncResult(Result.fail(error));
+    logWakeSyncResult(Result.fail(error));
+    expect(warn.mock.calls).toEqual([["Startup sync failed:", error]]);
+    expect(logError.mock.calls).toEqual([["Sync on wake failed:", error]]);
+  } finally {
+    warn.mockRestore();
+    logError.mockRestore();
+  }
+});
 
 it("reports each failed wake account and treats planned deferrals as normal", () => {
   const logError = vi.spyOn(console, "error").mockImplementation(() => {});

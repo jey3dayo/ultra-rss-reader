@@ -103,6 +103,12 @@ describe("account-sync-status-format", () => {
       });
     });
 
+    it("localizes the keychain recovery instruction without repeating its English detail", () => {
+      expect(
+        getAccountSyncErrorTranslationKey("Keychain error: Credential access needs attention. Open settings."),
+      ).toEqual({ key: "keychain_needs_auth", params: { message: "" } });
+    });
+
     it("trims persisted error text before classifying it", () => {
       expect(getAccountSyncErrorTranslationKey("  Auth error:  unauthorized  ")).toEqual({
         key: "auth",
