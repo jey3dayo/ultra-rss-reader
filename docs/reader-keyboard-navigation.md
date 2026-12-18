@@ -151,15 +151,15 @@ Implementation ownership:
 
 ## Long Article Selection And Search Highlight Contract
 
-Before article-content virtualization is introduced, article content remains a single rendered reading surface. Any future virtualization work must preserve the current reader contracts instead of treating offscreen content as disposable DOM.
+This section follows the pre-virtualization selection contract in [feed-content-privacy.md](./feed-content-privacy.md#article-content-selection-and-search-highlight-contract): before article-content virtualization exists, article content stays one contiguous sanitized DOM surface, text selection remains native DOM selection, and browser find works against the rendered text. Any future virtualization work must preserve the current reader contracts instead of treating offscreen content as disposable DOM.
 
-Virtualization preconditions:
+Virtualization preconditions for keyboard, selection, and focus behavior:
 
-- Text selection owned by the browser must not be cleared by scroll restoration, article-local re-rendering, image load completion, or background preference updates while the selected article stays the same.
+- Browser-owned text selection must not be cleared by scroll restoration, article-local re-rendering, image load completion, or background preference updates while the selected article stays the same.
 - Find-in-article and search highlights must be anchored to normalized text ranges or stable content nodes, not viewport row indexes. A highlight outside the viewport must be recoverable when the user scrolls to it.
-- Reader scroll restoration must use a stable article/content anchor and offset. Restoring by virtual row index is not enough because sanitizer output, image loading, and future content blocks can change layout height.
-- Lazy image loading may defer network and layout work, but it must not reorder text, steal focus from article content, or move a restored text/search highlight without a follow-up correction.
-- Print, share, and copy-full-article behavior remain future scope. Do not infer that virtualized offscreen DOM is the complete article body for those actions without a separate contract.
+- Reader scroll restoration must use a stable article/content anchor and offset, not a virtual row index alone.
+- Lazy image loading must not reorder text, steal focus from article content, or move a restored text/search highlight without a follow-up correction.
+- Print, share, and copy-full-article behavior remain future scope, as in the canonical contract.
 
 ## Visual Focus Contract
 

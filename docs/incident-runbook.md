@@ -89,9 +89,7 @@ Attachment contract:
 
 User-facing error correlation contract:
 
-- User-facing copy may show a stable support code for the broad recovery area, such as network, account auth, keyring, database recovery, or migration recovery.
-- Diagnostics IDs are ephemeral log-correlation values generated per event or export. They must not encode private data and must not be reused as stable user, device, account, or environment identifiers.
-- Recovery guidance must stay separate from raw diagnostic detail. If a support code or diagnostics ID is shown, the visible copy still needs an action the user can take.
+- Follow [User-Facing Error Correlation](./feed-content-privacy.md#user-facing-error-correlation) in feed-content-privacy.md: support codes name the broad recovery area, diagnostics IDs are ephemeral per-event correlation values, and recovery guidance stays separate from raw diagnostic detail, so the visible copy still needs an action the user can take.
 
 CI failure artifact contract:
 
@@ -104,18 +102,12 @@ CI failure artifact contract:
 Size and truncation contract:
 
 - Packaged release logs are capped at 5 MB per file (`max_file_size = 5_000_000`) and rotated with `RotationStrategy::KeepAll`. Startup cleanup removes rotated files older than 7 days and never removes the current `app.log`, so the effective maximum retained release-log surface is 35 MB.
-- Runtime diagnostics events must be capped at 16 KiB per event before they enter support/debug copy.
-- In-memory diagnostics history must behave as a 256 KiB ring buffer and evict oldest entries before writing new diagnostics.
-- If support/debug copy still exceeds the cap or cannot be copied, truncate from the middle, include `[ultra-rss-reader:diagnostics-truncated]`, and direct the user to share a manually redacted app.log excerpt instead.
-- Truncation must not remove the redaction preview, artifact class list, or warning that support artifacts are private.
-- Feed parser failure samples must be support-safe by default. Do not save raw feed responses, article bodies, feed URLs, article URLs, credentials, tokens, cookies, or local paths in diagnostics; record only the parser boundary, status/content-type class, cap class, coarse account/provider class, and consent/redaction state unless a private support flow explicitly accepts a raw sample.
+- Diagnostics event and history caps, emergency truncation, and clipboard fallback follow the diagnostics size contract in [Support Dump Consent And Redaction Preview](./feed-content-privacy.md#support-dump-consent-and-redaction-preview).
+- Feed parser failure samples must be support-safe by default under the [Feed Parser Error Sample Policy](./feed-content-privacy.md#feed-parser-error-sample-policy): record only failure classes and redacted classes unless a private support flow explicitly accepts a raw sample.
 
 Storage pressure contract:
 
-- Treat browser storage quota exhaustion as a diagnostics boundary failure, not as a reason to write more warning state into browser storage.
-- Preferences, sidebar expanded-folder state, command history, and debug diagnostics must all continue with in-memory fallback when local storage writes fail.
-- Only the diagnostics owner may emit a warning-once event for storage quota exhaustion, and that warning-once state must not depend on another local storage write.
-- Recovery UI and destructive-action fallback copy must remain visible even when preferences, sidebar state, command history, or debug storage persistence failed.
+- Browser storage quota exhaustion follows the storage quota contract in [Support Dump Consent And Redaction Preview](./feed-content-privacy.md#support-dump-consent-and-redaction-preview): no cascading storage writes, in-memory fallback for preferences, sidebar, history, and debug surfaces, and warning-once only from the diagnostics owner.
 - When triaging command/action persistence failures, classify the failing surface before recovery: `shortcut_*` preference keys require preference migration or quarantine handling, command palette recent actions require history cleanup or explicit stale-entry ignore behavior, and debug input trace strings are evidence for the current build rather than data that should be migrated.
 
 Platform permission denied copy contract:
@@ -132,7 +124,7 @@ Platform permission denied copy contract:
 - Check the migration error output first to find the redacted database or backup label and backup directory label for the failed startup.
 - Do not delete backup files until you have confirmed the app can reopen the database safely.
 - Treat the main `.db` file and any matching `-wal` / `-shm` sidecars as a backup set.
-- Treat database backup sets as private, unencrypted user data. They may contain subscription history, article metadata/content, tags, folders, read/star state, and sync metadata even though production credentials are kept outside the database (in the OS keyring by default, or in unencrypted `credentials.json` in local-file mode, which is not part of a database backup).
+- Treat database backup sets as private, unencrypted user data. What a backup can contain, and how production credentials stay outside it, is defined in [Backup And Export Privacy Levels](./feed-content-privacy.md#backup-and-export-privacy-levels).
 - App-created database backups run `integrity_check` before copying, checkpoint WAL with `TRUNCATE` before the copy, write through a temporary file plus rename, write metadata, and run `integrity_check` again on the backup before reporting success.
 - Automatic restore runs `integrity_check` on the backup before staging files, restores the `.db` plus matching `-wal` / `-shm` set through temporary files and rollback files, checkpoints WAL with `TRUNCATE`, and runs `integrity_check` on the restored database before reopening it.
 - Migrations run inside one SQLite transaction. If any migration step fails, the transaction rolls back to the original schema version; startup then restores the preserved pre-migration backup when one exists, otherwise the failed database and logs must be preserved for manual recovery.
@@ -193,12 +185,13 @@ If any surface cannot be removed because of OS permissions, file locks, or an un
 
 Destructive recovery copy contract:
 
-- Before private data reset, clear history, cleanup orphans, or delete account recovery actions, show the target scope, whether undo is unavailable, and whether a backup should be preserved first.
+- The governing copy contract is [Destructive Action Copy And Private Names](./feed-content-privacy.md#destructive-action-copy-and-private-names): show the target scope, state whether undo is unavailable, and whether a backup should be preserved first; if the target scope cannot be identified, disable the action and show a recovery reason instead of allowing a generic delete.
 - If the action has a dry-run or preview mode, present the preview before the destructive run and keep the destructive run as a separate confirmation.
-- If the app cannot identify the target account/feed/tag/history scope, disable the destructive action and show a recovery reason instead of allowing a generic delete.
 - Retry copy after a failed destructive action must say whether nothing changed, the result is unknown, or a partial result may require backup restore.
 
 Account recovery contract:
+
+The three recovery paths (credential reset, server URL or username fix, cache clear) stay separate, and partial cleanup is reported as partial, per [Destructive Action Copy And Private Names](./feed-content-privacy.md#destructive-action-copy-and-private-names). Operational details:
 
 - Credential reset means re-entering and saving the account password. If saving the account update fails after writing the new credential, restore the previous keyring entry; if the previous credential cannot be read, leave the account unchanged and ask the user to re-enter credentials.
 - Server URL or username fix means updating account credentials metadata and then testing the connection. When either value changes, clear account-scoped `sync_state` and `pending_mutations`; when they do not change, keep the cache and pending queue.
@@ -217,19 +210,16 @@ App data namespace migration contract:
 
 ### Export And Settings Portability
 
-- OPML export is a subscription list export. It should not contain credentials, tokens, cookies, article content, read/star state, sync metadata, local paths, or database backup metadata, but feed titles, folder names, and feed URLs can still be private.
-- OPML export must not include a generated privacy summary comment by default. Privacy guidance belongs in the export UI and docs, not in the OPML artifact.
-- Imported OPML feeds are owned by the account selected for import. Cross-account duplicates may be reported, but they must not be silently merged, moved, overwritten, or de-duplicated across account boundaries.
+- OPML export is a subscription list export under [Backup And Export Privacy Levels](./feed-content-privacy.md#backup-and-export-privacy-levels): it excludes credentials, tokens, cookies, article content, read/star state, sync metadata, local paths, and backup metadata, and carries no generated privacy summary comment by default, but feed titles, folder names, and feed URLs can still be private. Imported feeds are owned by the account selected for import; cross-account duplicates may be reported, but they must not be silently merged, moved, overwritten, or de-duplicated across account boundaries.
 - A cross-account subscription move is a separate explicit recovery/action flow. Record source account, destination account, affected feed/folder scope, and whether read/star/tag/history state was copied, moved, or left behind.
 - Import/export/backup file dialogs must treat cancel as a neutral result, require explicit overwrite confirmation for existing targets, and reject unsupported extensions or directory selections before parsing or writing.
 - Filesystem paths must use native path APIs at their boundary: app-owned log, backup, and dev credential paths stay app-owned and are not exposed as raw webview recovery copy; user-selected export paths keep the selected native path only for the write surface; the settings profile artifact keeps no local filesystem paths at all.
-- Remote feed content and provider metadata must never provide filename or path suggestions for import, export, backup, log, or temporary artifacts. Treat publisher titles, article titles, URL path segments, enclosure filenames, favicons, `Content-Disposition`, and parser error text as display-only untrusted data.
+- Remote feed content and provider metadata must never provide filename or path suggestions for import, export, backup, log, or temporary artifacts; treat them as display-only untrusted data per [Provider Response Trust Boundary](./feed-content-privacy.md#provider-response-trust-boundary).
 - Atomic writes must use a temporary file in the target directory followed by rename for export, database backup/restore, and the dev credential store. A stale temporary file is not a successful artifact and must be ignored or cleaned before retry.
 - If OS sleep, app restart, permission denial, or disk full interrupts an updater download, export, or backup, preserve logs and treat any partial artifact as untrusted until the flow reports a clean retry or cleanup.
 - The per-surface baseline sleep/resume stance (updater download, OPML export, database backup) is recorded in the stance table in the "Sleep And Long-Running Native Operation Cancellation" section of [feed-content-privacy.md](./feed-content-privacy.md); do not re-derive or restate it here.
-- App settings export/import ships as a versioned settings profile, but it is not a supported recovery promise: it carries preferences, account skeletons, tags, and mute keywords only, with no articles, feeds, folders, or history. Version and content type are checked strictly on import, and passwords, tokens, Cloudflare Access Client IDs and Client Secrets, cookies, and OS keyring references are excluded from the artifact. An import shows a counts-based conflict preview and requires confirmation, and the file is plaintext JSON.
-- Do not recommend exporting settings as an uninstall/reinstall backup. Point the user at a database backup plus re-entering credentials in the OS keyring; the settings profile restores neither the article library nor secrets.
-- An exported settings profile still contains `server_url` and `username` per account. They are not secrets, but they are private identifiers: treat a shared profile like a support artifact and confirm the user intended to share it.
+- App settings export/import ships as a versioned settings profile under [App Settings Export/Import Contract](./feed-content-privacy.md#app-settings-exportimport-contract). It is not a backup or recovery promise: it carries preferences, account skeletons, tags, and mute keywords only, excludes secrets and OS keyring references, and is plaintext JSON. Do not recommend it as an uninstall/reinstall backup; point the user at a database backup plus re-entering credentials in the OS keyring.
+- An exported settings profile still contains `server_url` and `username` per account: not secrets, but private identifiers, so treat a shared profile like a support artifact and confirm the user intended to share it.
 - If import/export cancellation is reported, record whether the user confirmed before canceling, which phase was running, and whether a partial artifact or partial feed/folder mutation may remain.
 - If feed discovery added the wrong feed, record the displayed title, normalized URL class, redirect/private-host warning state, and add action result separately. Do not treat the discovery title as trusted evidence.
 
@@ -242,16 +232,9 @@ App data namespace migration contract:
 
 Use the provider sync contract in [feed-content-privacy.md](./feed-content-privacy.md) before treating a sync issue as data loss.
 
-- Existing FreshRSS subscription reconciliation removes provider-managed local
-  feeds missing from the remote subscription snapshot. Separately, a missing
-  folder is removed only after a successful complete folder snapshot for that
-  account; its feeds are detached into the no-folder bucket while articles,
-  stars, history, tags, OPML metadata, and pending read/star mutations remain
-  local. A folder-fetch or authentication/network failure does not delete
-  folders; restore the remote category and sync again for recovery.
-- FreshRSS token expiry is server-defined and not reported. A sync that gets HTTP 401 or 403 after reauthentication should be handled as account auth recovery with scheduler backoff, not as a repeated background refresh loop.
-- Many-account freshness issues should be triaged per account. One slow or retry-delayed account should not block another ready account; collect the account that is retry-pending separately from the account that is stale.
-- Partial sync success must stay visible. Account detail, sidebar/feed list, and article list evidence should agree on whether the state is all-success, partial-success, all-failed, or stale cached content.
+- Deletion, auth refresh, scheduler fairness, and freshness semantics are defined by the [provider sync contract](./feed-content-privacy.md#provider-sync-contract); do not re-derive them during triage. Folder recovery is remote-first: restore the remote category, then sync again; a folder-fetch or authentication/network failure does not delete folders.
+- A sync that gets HTTP 401 or 403 after reauthentication is account auth recovery with scheduler backoff, not a repeated background refresh loop.
+- Triage freshness per account: collect the account that is retry-pending separately from the account that is stale, and keep partial sync success visible and consistent across account detail, sidebar/feed list, and article list evidence.
 - Manual sync can bypass automatic-scheduler suppression, but it must still report the provider result and must not clear stale or partial indicators for unrelated accounts or feeds.
 - A feed whose unread count matches the server was previously excluded from reconciliation, so a read/unread membership drift could remain indefinitely while the count stayed correct. It is now periodically reconciled by a 24-hour cooldown rotation, with at most three matching-count feeds checked per sync. A report that the unread badge count is correct but an article marked read remains unread may therefore be waiting for rotation and can lag by several cycles; feeds that return chronically incomplete snapshots are a known limitation and may effectively receive no drift check. See [remote-state-reconciliation.md](../.claude/rules/remote-state-reconciliation.md) for details.
 
@@ -284,9 +267,8 @@ Downloaded artifact cleanup:
 
 Single-instance and deep-link triage:
 
-- Treat normal second launch as a focus/restore request unless a reviewed single-instance route contract says otherwise. Do not use a second launch to clear dirty forms, cancel sync, retry an updater install, or recover a partial export or backup.
-- If the first instance is syncing, downloading an update, waiting on dirty settings or add-feed drafts, or running an import/export/backup, the second launch may restore focus and report the blocked lifecycle route, but it must leave the pending operation owned by the first instance.
-- If a custom protocol or deep link is involved in an incident, record only the route class, app scheme, version, validation failure reason, and focus result. Do not paste raw deep links that may contain private URLs, account names, feed titles, local paths, or import sources into public issues.
+- Treat a normal second launch as a focus/restore request under the [single-instance contract](./feed-content-privacy.md#single-instance-and-second-launch-routing). Do not use a second launch to clear dirty forms, cancel sync, retry an updater install, or recover a partial export or backup; pending operations stay owned by the first instance, which may restore focus and report the blocked lifecycle route.
+- If a custom protocol or deep link is involved in an incident, record only the route class, app scheme, version, validation failure reason, and focus result (see [Custom Protocol And Deep Link Routing](./feed-content-privacy.md#custom-protocol-and-deep-link-routing)). Do not paste raw deep links that may contain private URLs, account names, feed titles, local paths, or import sources into public issues.
 
 ## Failure-Specific Steps
 
