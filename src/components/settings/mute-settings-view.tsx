@@ -59,8 +59,9 @@ export type MuteSettingsViewProps = {
   addErrorMessage?: string | null;
   savedHeading: string;
   emptyState: string;
+  hasSavedList?: boolean;
   loadingMessage?: string;
-  loadFailure?: { message: string; retryLabel: string; retrying: boolean; onRetry: () => void };
+  loadRecovery?: { message: string; retryLabel: string; retrying: boolean; onRetry: () => void };
   rules: MuteSettingsKeywordRow[];
   ruleScopeErrorMessage?: string | null;
   savedScopeAriaLabel: (keyword: string) => string;
@@ -121,8 +122,9 @@ export function MuteSettingsView({
   addErrorMessage,
   savedHeading,
   emptyState,
+  hasSavedList = true,
   loadingMessage,
-  loadFailure,
+  loadRecovery,
   rules,
   ruleScopeErrorMessage,
   savedScopeAriaLabel,
@@ -245,16 +247,23 @@ export function MuteSettingsView({
             headingClassName="mb-2"
           >
             <MuteSettingsErrorAlert message={ruleScopeErrorMessage} className="mb-2" />
-            {loadFailure && (
+            {loadRecovery && (
               <div className="flex flex-wrap items-center gap-2">
-                <MuteSettingsErrorAlert message={loadFailure.message} className="min-w-0 flex-auto" />
+                {loadRecovery.retrying ? (
+                  <p role="status" className="min-w-0 flex-auto py-2 text-sm text-foreground-soft">
+                    {loadRecovery.message}
+                  </p>
+                ) : (
+                  <MuteSettingsErrorAlert message={loadRecovery.message} className="min-w-0 flex-auto" />
+                )}
                 <SettingsLoadingActionButton
                   type="button"
                   size="standalone"
-                  loading={loadFailure.retrying}
-                  onClick={loadFailure.onRetry}
+                  loading={loadRecovery.retrying}
+                  focusableWhenDisabled
+                  onClick={loadRecovery.onRetry}
                 >
-                  {loadFailure.retryLabel}
+                  {loadRecovery.retryLabel}
                 </SettingsLoadingActionButton>
               </div>
             )}
@@ -263,7 +272,7 @@ export function MuteSettingsView({
                 {loadingMessage}
               </p>
             )}
-            {rules.length === 0 && !loadingMessage && !loadFailure && (
+            {hasSavedList && rules.length === 0 && (
               <p
                 {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
                 className={cn(

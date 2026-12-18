@@ -72,8 +72,9 @@ export function MuteSettings() {
   const { t } = useTranslation("settings");
   const showToast = useUiStore((state) => state.showToast);
   const prefs = usePreferencesStore((state) => state.prefs);
-  const { data: rules = [], isPending, isError, isFetching, refetch } = useMuteKeywords();
+  const { data, isPending, isFetched, isError, isFetching, refetch } = useMuteKeywords();
   const { t: commonT } = useTranslation("common");
+  const rules = data ?? [];
   const createMuteKeyword = useCreateMuteKeyword();
   const deleteMuteKeyword = useDeleteMuteKeyword();
   const setMuteAutoMarkRead = useSetMuteAutoMarkRead();
@@ -243,14 +244,18 @@ export function MuteSettings() {
     },
   });
 
+  const loadingMessage = commonT("loading");
+  const loadErrorKey = data === undefined ? "mute.load_failed" : "mute.refresh_failed";
+
   return (
     <MuteSettingsView
       {...viewProps}
-      loadingMessage={isPending ? commonT("loading") : undefined}
-      loadFailure={
-        isError
+      hasSavedList={data !== undefined}
+      loadingMessage={isPending && !isFetched ? loadingMessage : undefined}
+      loadRecovery={
+        isError || (isPending && isFetched)
           ? {
-              message: rules.length ? t("mute.refresh_failed") : t("mute.load_failed"),
+              message: isFetching ? loadingMessage : t(loadErrorKey),
               retryLabel: t("mute.retry"),
               retrying: isFetching,
               onRetry: () => void refetch(),

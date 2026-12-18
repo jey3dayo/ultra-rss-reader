@@ -971,7 +971,12 @@ describe("SettingsModal", () => {
   it("distinguishes loading and failure from an empty mute list, then retries without losing the draft", async () => {
     const user = userEvent.setup();
     const first = createDeferred<never>();
-    const list = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue([]);
+    const retryResult = createDeferred<never>();
+    const list = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(retryResult.promise)
+      .mockResolvedValue([]);
     setupTauriMocks((cmd) => (cmd === "list_mute_keywords" ? list() : undefined));
     render(<SettingsModal />, { wrapper: createWrapper() });
 
@@ -984,11 +989,23 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load saved keywords.");
     expect(screen.queryByText("No mute keywords yet.")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    const retry = screen.getByRole("button", { name: "Retry" });
+    retry.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(retry).toHaveAttribute("aria-busy", "true"));
+    expect(retry).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    await user.keyboard("{Enter}");
+    expect(list).toHaveBeenCalledTimes(2);
+
+    retryResult.reject(new Error("still unavailable"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load saved keywords.");
+    expect(retry).toHaveFocus();
+    await user.keyboard("{Enter}");
 
     expect(await screen.findByText("No mute keywords yet.")).toBeInTheDocument();
     expect(field).toHaveValue("spoiler");
-    expect(list).toHaveBeenCalledTimes(2);
+    expect(list).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the previous mute list visible when a refresh fails", async () => {
@@ -1005,6 +1022,21 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not refresh saved keywords.");
     expect(screen.getByText("Kindle Unlimited")).toBeInTheDocument();
+  });
+
+  it("keeps the previously loaded empty mute list visible when a refresh fails", async () => {
+    const user = userEvent.setup();
+    const list = vi.fn().mockResolvedValueOnce([]).mockRejectedValue(new Error("unavailable"));
+    setupTauriMocks((cmd) => (cmd === "list_mute_keywords" ? list() : undefined));
+    const { queryClient, wrapper } = createQueryWrapper();
+    render(<SettingsModal />, { wrapper });
+    await user.click(await screen.findByRole("button", { name: "Mute" }));
+    expect(await screen.findByText("No mute keywords yet.")).toBeInTheDocument();
+
+    await act(() => queryClient.refetchQueries({ queryKey: MUTE_KEYWORD_QUERY_KEY }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not refresh saved keywords.");
+    expect(screen.getByText("No mute keywords yet.")).toBeInTheDocument();
   });
 
   it("switches to mute settings and shows the empty state", async () => {

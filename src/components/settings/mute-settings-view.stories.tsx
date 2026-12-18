@@ -81,25 +81,38 @@ export const Empty: Story = {
 };
 
 export const Loading: Story = {
-  args: { rules: [], loadingMessage: "Loading…" },
+  args: { rules: [], hasSavedList: false, loadingMessage: "Loading…" },
 };
 
 export const LoadFailure: Story = {
   args: {
     rules: [],
-    loadFailure: { message: "Could not load saved keywords.", retryLabel: "Retry", retrying: false, onRetry: fn() },
+    hasSavedList: false,
+    loadRecovery: { message: "Could not load saved keywords.", retryLabel: "Retry", retrying: false, onRetry: fn() },
+  },
+};
+
+export const Retrying: Story = {
+  args: {
+    rules: [],
+    hasSavedList: false,
+    loadRecovery: { message: "Loading…", retryLabel: "Retry", retrying: true, onRetry: fn() },
   },
 };
 
 export const RefreshFailure: Story = {
   args: {
-    loadFailure: {
+    loadRecovery: {
       message: "Could not refresh saved keywords. Showing the previous list.",
       retryLabel: "Retry",
       retrying: false,
       onRetry: fn(),
     },
   },
+};
+
+export const EmptyRefreshFailure: Story = {
+  args: { ...RefreshFailure.args, rules: [] },
 };
 
 export const ConfirmingDelete: Story = {
