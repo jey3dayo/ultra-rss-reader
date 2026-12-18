@@ -174,6 +174,20 @@ function SettingsContent({
     }
     return null;
   }
+  return (
+    <SettingsCategoryContent
+      settingsCategory={settingsCategory}
+      focusCredentialStorage={focusCredentialStorage}
+      onCredentialStorageFocused={onCredentialStorageFocused}
+    />
+  );
+}
+
+function SettingsCategoryContent({
+  settingsCategory,
+  focusCredentialStorage,
+  onCredentialStorageFocused,
+}: Pick<SettingsContentProps, "settingsCategory" | "focusCredentialStorage" | "onCredentialStorageFocused">) {
   switch (settingsCategory) {
     case "appearance":
       return <AppearanceSettings />;

@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { copyToClipboard } from "@/api/tauri-commands/share";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
+import { copyMcpClientSettings } from "../lib/mcp-client-settings";
 import { McpAccessView } from "../mcp-access-view";
 
 export function LocalMcpAccessSetting({ accountId }: { accountId: string }) {
@@ -37,7 +37,7 @@ export function LocalMcpAccessSetting({ accountId }: { accountId: string }) {
       pending={pending}
       failed={failed}
       change={change}
-      copy={copyToClipboard}
+      copy={copyMcpClientSettings}
     />
   );
 }

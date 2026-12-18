@@ -1,4 +1,3 @@
-import { Result } from "@praha/byethrow";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
 import { loadSettingsNamespace } from "@/components/storybook/settings-namespace-loader";
@@ -15,7 +14,7 @@ const meta = {
     pending: false,
     failed: false,
     change: fn(),
-    copy: fn(async () => Result.succeed(null)),
+    copy: fn(async () => true),
   },
   decorators: [
     (Story) => (

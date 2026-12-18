@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSelectRow } from "@/design-system";
@@ -46,26 +47,37 @@ function McpAccountSettings() {
           onChange={setAccountId}
         />
       </SettingsSection>
-      {current.kind !== "FreshRss" ? (
+      <McpForAccount key={current.id} account={current} />
+    </div>
+  );
+}
+
+function McpForAccount({ account }: { account: AccountDto }) {
+  const { t } = useTranslation("settings");
+  if (account.kind !== "FreshRss") {
+    return (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("local_mcp.freshrss")}
+      </p>
+    );
+  }
+  if (!isValidRequiredHttpServerUrl(account.server_url?.trim() ?? "")) {
+    return (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("tag_sync.server_url_required")}
+      </p>
+    );
+  }
+  return (
+    <>
+      <AgentInboxSection accountId={account.id} />
+      {isMicrosoftStoreBuild() ? (
         <p role="status" className="text-sm text-foreground-soft">
-          {t("local_mcp.freshrss")}
-        </p>
-      ) : !isValidRequiredHttpServerUrl(current.server_url?.trim() ?? "") ? (
-        <p role="status" className="text-sm text-foreground-soft">
-          {t("tag_sync.server_url_required")}
+          {t("local_mcp.unsupported")}
         </p>
       ) : (
-        <>
-          <AgentInboxSection key={`inbox-${current.id}`} accountId={current.id} />
-          {isMicrosoftStoreBuild() ? (
-            <p role="status" className="text-sm text-foreground-soft">
-              {t("local_mcp.unsupported")}
-            </p>
-          ) : (
-            <LocalMcpAccessSetting key={current.id} accountId={current.id} />
-          )}
-        </>
+        <LocalMcpAccessSetting accountId={account.id} />
       )}
-    </div>
+    </>
   );
 }

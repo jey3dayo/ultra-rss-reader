@@ -1,7 +1,5 @@
-import { Result } from "@praha/byethrow";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { copyToClipboard } from "@/api/tauri-commands/share";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -11,7 +9,7 @@ import type { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 type Access = ReturnType<typeof useLocalMcpAccess>;
 type Props = Pick<Access, "paired" | "command" | "pending" | "failed" | "change"> & {
   status: Exclude<Access["status"], undefined | "unsupported">;
-  copy: typeof copyToClipboard;
+  copy: (text: string) => Promise<boolean>;
 };
 
 export function McpAccessView({ status, paired, command, pending, failed, change, copy }: Props) {
@@ -62,7 +60,7 @@ function ClientSettings({ command, copy }: { command: string; copy: Props["copy"
   const handleCopy = async () => {
     setState("copying");
     const result = await copy(JSON.stringify(config));
-    setState(Result.isSuccess(result) ? "copied" : "failed");
+    setState(result ? "copied" : "failed");
   };
   return (
     <>
