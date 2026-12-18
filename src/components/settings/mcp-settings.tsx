@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -28,7 +29,7 @@ function McpAccountSettings() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const items = accounts.data ?? [];
   const current = items.find(({ id }) => id === (accountId ?? defaultId)) ?? items[0];
-  if (accounts.isError || !current) {
+  if (!current) {
     return (
       <p role="status" className="text-sm text-foreground-soft">
         {accounts.isPending ? tc("loading") : t(accounts.isError ? "labels.accounts_failed" : "labels.no_account")}
@@ -37,6 +38,7 @@ function McpAccountSettings() {
   }
   return (
     <div className="min-w-0 space-y-4">
+      {accounts.isRefetchError && <SettingsErrorCard message={t("local_mcp.accounts_refresh_failed")} />}
       <SettingsSection heading={t("local_mcp.target")} surface="flat">
         <LabeledSelectRow
           label={t("labels.account")}

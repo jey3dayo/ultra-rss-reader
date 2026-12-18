@@ -10,25 +10,23 @@ type Access = ReturnType<typeof useLocalMcpAccess>;
 type Props = Pick<Access, "paired" | "command" | "pending" | "failed" | "change"> & {
   status: Exclude<Access["status"], undefined | "unsupported">;
   copy: (text: string) => Promise<boolean>;
+  recheck?: { pending: boolean; run: () => void };
 };
 
-export function McpAccessView({ status, paired, command, pending, failed, change, copy }: Props) {
+export function McpAccessView({ status, paired, command, pending, failed, change, copy, recheck }: Props) {
   const { t } = useTranslation("settings");
   const readEnabled = status === "enabled" || status === "write_enabled";
   return (
     <>
       <SettingsSection heading={t("local_mcp.heading")} note={t("local_mcp.note")} surface="flat">
         {failed && <SettingsErrorCard message={t("local_mcp.error")} />}
-        <p role="status" className="pb-2 text-sm text-foreground-soft">
-          {t(`local_mcp.${status}`)}
-          {readEnabled && <> · {t(paired ? "local_mcp.paired" : "local_mcp.waiting")}</>}
-        </p>
+        <McpStatus status={status} paired={paired} recheck={recheck} />
         <LabeledSwitchRow
           label={t("local_mcp.access")}
           descriptionPlacement="below"
           description={t("local_mcp.read_tools")}
           checked={readEnabled}
-          disabled={pending || status === "blocked" || status === "other_account"}
+          disabled={pending || status === "blocked" || status === "other_account" || (Boolean(recheck) && !readEnabled)}
           onChange={(enabled) => change({ enabled })}
         />
         <LabeledSwitchRow
@@ -36,7 +34,7 @@ export function McpAccessView({ status, paired, command, pending, failed, change
           descriptionPlacement="below"
           description={t("local_mcp.write_tools")}
           checked={status === "write_enabled"}
-          disabled={pending || !readEnabled}
+          disabled={pending || !readEnabled || Boolean(recheck)}
           onChange={(writeAccess) => change({ enabled: true, writeAccess })}
         />
         <p className="text-sm text-foreground-soft">{t("local_mcp.excluded")}</p>
@@ -50,6 +48,28 @@ export function McpAccessView({ status, paired, command, pending, failed, change
         )}
       </SettingsSection>
     </>
+  );
+}
+
+function McpStatus({ status, paired, recheck }: Pick<Props, "status" | "paired" | "recheck">) {
+  const { t } = useTranslation("settings");
+  if (recheck) {
+    return (
+      <div className="space-y-2 pb-2">
+        <SettingsErrorCard message={t("local_mcp.stale_access")} />
+        <SettingsActionButton disabled={recheck.pending} onClick={recheck.run}>
+          {t("local_mcp.retry")}
+        </SettingsActionButton>
+      </div>
+    );
+  }
+  return (
+    <p role="status" className="pb-2 text-sm text-foreground-soft">
+      {t(`local_mcp.${status}`)}
+      {(status === "enabled" || status === "write_enabled") && (
+        <> · {t(paired ? "local_mcp.paired" : "local_mcp.waiting")}</>
+      )}
+    </p>
   );
 }
 

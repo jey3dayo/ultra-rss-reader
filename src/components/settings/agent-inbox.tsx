@@ -7,6 +7,7 @@ import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
 type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "failed" | "inboxFailed" | "change"> & {
   retry: () => void;
+  retryInbox?: ReturnType<typeof useFeedTagSync>["retryInbox"];
 };
 
 export function AgentInboxSection({ accountId }: { accountId: string }) {
@@ -14,7 +15,7 @@ export function AgentInboxSection({ accountId }: { accountId: string }) {
   return <AgentInboxView {...sync} />;
 }
 
-export function AgentInboxView({ status, pending, change, failed, inboxFailed, retry }: Props) {
+export function AgentInboxView({ status, pending, change, failed, inboxFailed, retry, retryInbox }: Props) {
   const { t } = useTranslation("settings");
   return (
     <SettingsSection heading={t("tag_sync.inbox_heading")} surface="flat" contentClassName="space-y-2">
@@ -22,8 +23,8 @@ export function AgentInboxView({ status, pending, change, failed, inboxFailed, r
       {failed && (
         <>
           <SettingsErrorCard message={t("tag_sync.failed")} />
-          <SettingsActionButton disabled={pending} onClick={() => void retry()}>
-            {t("tag_sync.retry_status")}
+          <SettingsActionButton disabled={pending} onClick={() => void (retryInbox ? retryInbox.run() : retry())}>
+            {t(retryInbox ? `local_mcp.retry_${retryInbox.action}` : "tag_sync.retry_status")}
           </SettingsActionButton>
         </>
       )}

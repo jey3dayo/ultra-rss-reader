@@ -164,6 +164,17 @@ export function useAutomaticFeedTagSync(ready: boolean) {
   }, [client, ready]);
 }
 
+function inboxConfigurationRetry(
+  failure: ConfigurationFailure | undefined,
+  status: { data?: { enabled: boolean }; isError: boolean },
+  retry: (setting: FeedTagSyncSetting) => void,
+) {
+  const action = failure?.action;
+  if (action === "disable_inbox" || (action === "enable_inbox" && status.data?.enabled && !status.isError)) {
+    return { action, run: () => retry({ action }) };
+  }
+}
+
 export function useFeedTagSync(accountId: string) {
   const client = useQueryClient();
   const status = useQuery({
@@ -199,6 +210,13 @@ export function useFeedTagSync(accountId: string) {
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
   });
+  const retry = async () => {
+    if (status.isError || !status.data) {
+      const refreshed = await status.refetch();
+      if (!status.data?.enabled || !refreshed.data?.enabled) return;
+    }
+    await syncFeedTags(client);
+  };
   return {
     status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
@@ -212,13 +230,8 @@ export function useFeedTagSync(accountId: string) {
         ? notice.data
         : null,
     change: configure.mutate,
-    retry: async () => {
-      if (status.isError || !status.data) {
-        const refreshed = await status.refetch();
-        if (!status.data?.enabled || !refreshed.data?.enabled) return;
-      }
-      await syncFeedTags(client);
-    },
+    retry,
+    retryInbox: inboxConfigurationRetry(configurationFailure.data, status, configure.mutate),
   };
 }
 
@@ -245,12 +258,14 @@ export function useLocalMcpAccess(accountId: string) {
     onSettled: () => refreshLocalMcpAccess(client),
   });
   return {
-    status: configuration.isError ? undefined : configuration.data?.status,
+    status: configuration.data?.status,
+    statusFailed: configuration.isError,
+    statusFetching: configuration.isFetching,
     paired: configuration.data?.paired ?? false,
     command: configuration.data?.command ?? null,
     retry: configuration.refetch,
     change: mutation.mutate,
-    pending: configuration.isFetching || mutation.isPending,
-    failed: configuration.isError || mutation.isError,
+    pending: configuration.isPending || mutation.isPending,
+    failed: mutation.isError,
   };
 }

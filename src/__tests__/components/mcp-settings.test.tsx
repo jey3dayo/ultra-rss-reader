@@ -1,10 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { McpSettings } from "@/components/settings/mcp-settings";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
 afterEach(() => {
@@ -14,7 +16,7 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
-function setup() {
+function setup({ inbox = false, read = false, paired = true } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, i) => ({
@@ -24,11 +26,14 @@ function setup() {
       kind: i ? "FreshRss" : "Local",
       server_url: i ? "https://reader.example.test" : null,
     }));
-  let inbox = false;
-  let read = false;
+  let accountsFailed = false;
+  let accessFailed = false;
+  let failNextInboxChange = false;
+  let accessDelay: Promise<void> | undefined;
   const recorder = createTauriMockCallRecorder((cmd, args) => {
     switch (cmd) {
       case "list_accounts":
+        if (accountsFailed) throw new Error("Accounts are temporarily unavailable");
         return accounts;
       case "get_feed_tag_sync":
         return {
@@ -39,13 +44,30 @@ function setup() {
           report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
         };
       case "configure_feed_tag_sync":
-        inbox = !inbox;
+        if (failNextInboxChange) {
+          failNextInboxChange = false;
+          throw new Error("Inbox setup failed");
+        }
+        inbox =
+          typeof args.setting === "object" &&
+          args.setting !== null &&
+          "action" in args.setting &&
+          args.setting.action === "enable_inbox";
         read = false;
         return true;
       case "run_feed_tag_sync":
         return [];
-      case "get_local_mcp_access":
-        return { status: !inbox ? "blocked" : read ? "enabled" : "disabled", paired: read, command };
+      case "get_local_mcp_access": {
+        if (accessFailed) throw new Error("Access is temporarily unavailable");
+        const snapshot = {
+          status: !inbox ? "blocked" : read ? "enabled" : "disabled",
+          paired: read && paired,
+          command,
+        };
+        const delay = accessDelay;
+        accessDelay = undefined;
+        return delay ? delay.then(() => snapshot) : snapshot;
+      }
       case "set_local_mcp_access":
         read = args.enabled === true;
         return read ? "enabled" : "disabled";
@@ -57,14 +79,29 @@ function setup() {
   });
   setupTauriMocks(recorder.handler);
   useUiStore.setState({ selectedAccountId: "local" });
-  const { wrapper } = createQueryWrapper();
+  const { wrapper, queryClient } = createQueryWrapper();
   render(<McpSettings />, { wrapper });
-  return recorder.calls;
+  return {
+    calls: recorder.calls,
+    queryClient,
+    failAccounts: () => {
+      accountsFailed = true;
+    },
+    failAccess: (fail: boolean) => {
+      accessFailed = fail;
+    },
+    failInbox: () => {
+      failNextInboxChange = true;
+    },
+    delayAccess: (until: Promise<void>) => {
+      accessDelay = until;
+    },
+  };
 }
 
 it("scopes both permissions to the chosen FreshRSS account and copies only the client configuration", async () => {
   const user = userEvent.setup();
-  const calls = setup();
+  const { calls } = setup();
   expect(await screen.findByText(/Local accounts are not supported/)).toBeVisible();
   expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(false);
   await user.click(screen.getByRole("combobox", { name: "Account" }));
@@ -96,11 +133,100 @@ it("scopes both permissions to the chosen FreshRSS account and copies only the c
 it("keeps the JSON inbox available without exposing MCP on Store installations", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
   const user = userEvent.setup();
-  const calls = setup();
+  const { calls } = setup();
   await user.click(await screen.findByRole("combobox", { name: "Account" }));
   await user.click(await screen.findByRole("option", { name: "News" }));
   expect(await screen.findByRole("switch", { name: /requests from agents/ })).toBeVisible();
   expect(await screen.findByText(/unavailable in this build/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Copy settings JSON" })).not.toBeInTheDocument();
   expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(false);
+});
+
+async function selectNews(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "News" }));
+}
+
+it("allows revoking read access while the pairing status is being refreshed", async () => {
+  const user = userEvent.setup();
+  const { calls, delayAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
+  await selectNews(user);
+  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
+  const read = screen.getByRole("switch", { name: "Allow read access" });
+  const refresh = createDeferred<void>();
+  const queryKey = queryKeys.localMcpAccess.byAccount("remote");
+  delayAccess(refresh.promise);
+  await act(async () => {
+    void queryClient.refetchQueries({ queryKey });
+  });
+  try {
+    expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe("fetching");
+    await user.click(read);
+    expect(calls).toContainEqual({ cmd: "set_local_mcp_access", args: { accountId: "remote", enabled: false } });
+    await waitFor(() => expect(read).toHaveAttribute("aria-checked", "false"));
+  } finally {
+    await act(async () => refresh.resolve());
+  }
+});
+
+it("keeps the switches and JSON visible after an access refresh fails, without allowing new approvals", async () => {
+  const user = userEvent.setup();
+  const { calls, failAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
+  await selectNews(user);
+  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
+  const read = screen.getByRole("switch", { name: "Allow read access" });
+  failAccess(true);
+  await act(() => queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") }));
+  expect(await screen.findByText(/Could not refresh MCP access/)).toBeVisible();
+  expect(screen.queryByText(/Read access approved/)).not.toBeInTheDocument();
+  expect(read).toBeVisible();
+  expect(read).toHaveAttribute("aria-checked", "true");
+  const write = screen.getByRole("switch", { name: "Allow write access" });
+  expect(write).toHaveAttribute("aria-disabled", "true");
+  await user.click(write);
+  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
+  expect(screen.getByRole("button", { name: "Copy settings JSON" })).toBeVisible();
+  expect(read).not.toHaveAttribute("aria-disabled");
+  failAccess(false);
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(write).not.toHaveAttribute("aria-disabled"));
+  expect(screen.queryByText(/Could not refresh MCP access/)).not.toBeInTheDocument();
+});
+
+it.each([
+  { initiallyOn: false, action: "enable_inbox", name: "Retry enabling requests" },
+  { initiallyOn: true, action: "disable_inbox", name: "Retry disabling requests" },
+])("retries $action explicitly without granting MCP access", async ({ initiallyOn, action, name }) => {
+  const user = userEvent.setup();
+  const { calls, failInbox } = setup({ inbox: initiallyOn });
+  await selectNews(user);
+  const intake = await screen.findByRole("switch", { name: /requests from agents/ });
+  failInbox();
+  await user.click(intake);
+  const retry = await screen.findByRole("button", { name });
+  expect(intake).toHaveAttribute("aria-checked", String(initiallyOn));
+  await user.click(retry);
+  await waitFor(() => expect(intake).toHaveAttribute("aria-checked", String(!initiallyOn)));
+  expect(calls.filter(({ cmd }) => cmd === "configure_feed_tag_sync")).toEqual(
+    Array.from({ length: 2 }, () => ({
+      cmd: "configure_feed_tag_sync",
+      args: { accountId: "remote", setting: { action } },
+    })),
+  );
+  expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
+});
+
+it("keeps cached settings and the selected account after account refresh fails", async () => {
+  const user = userEvent.setup();
+  const { failAccounts, queryClient } = setup();
+  await selectNews(user);
+  const account = screen.getByRole("combobox", { name: "Account" });
+  const read = await screen.findByRole("switch", { name: "Allow read access" });
+  failAccounts();
+  await act(() => queryClient.refetchQueries({ queryKey: queryKeys.accounts.root }));
+  expect(await screen.findByText(/Showing the last loaded accounts/)).toBeVisible();
+  expect(account).toHaveTextContent("News");
+  expect(read).toBeVisible();
+  expect(screen.getByRole("switch", { name: /requests from agents/ })).toBeVisible();
 });
