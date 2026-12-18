@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getReleaseHistory } from "@/api/tauri-commands";
-import { Button, LabelChip, NavRowButton, Skeleton } from "@/design-system";
+import { Button, LabelChip, NavRowButton, ScrollArea, Skeleton } from "@/design-system";
 import { unwrapReadQueryResult } from "@/hooks/create-query";
 import { parseDisplayReleaseNotes } from "@/lib/release-notes";
 import { selectRelease, useReleaseNotesStore } from "@/stores/release-notes-store";
@@ -59,7 +61,7 @@ function HistoryRow({ version, body, onSelect }: HistoryRowProps) {
   );
 }
 
-export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
+export function ReleaseHistory({ onSelect, children }: { onSelect: () => void; children?: ReactNode }) {
   const { t } = useTranslation("common", { keyPrefix: "updater.release_notes_dialog" });
   const page = useReleaseNotesStore((state) => state.historyPage);
   const { data, isPending, isError, refetch } = useQuery({
@@ -73,70 +75,76 @@ export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
   const others = data?.releases.filter(({ version }) => version !== appVersion);
   const releases = [installed ?? { version: appVersion, body: undefined }, ...(others ?? [])];
   return (
-    <div className="space-y-2 p-0.5">
-      <ul>
-        {releases.map(({ version, body }) => (
-          <HistoryRow
-            key={version}
-            version={version}
-            body={body}
-            onSelect={() => {
-              onSelect();
-              selectRelease(version, body);
-            }}
-          />
-        ))}
-      </ul>
-      {isPending && (
-        <div role="status" className="space-y-5 pl-9">
-          <span className="sr-only">{t("history_loading")}</span>
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-          <Skeleton className="h-4 w-3/4" />
-        </div>
-      )}
-      {isError && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-1 p-3">
-          {t("history_error")}
-          <Button variant="outline" onClick={() => void refetch()}>
-            {t("retry")}
-          </Button>
-        </div>
-      )}
-      {data?.releases.length === 0 && (
-        <p role="status" className="px-3 text-foreground-soft">
-          {t("history_empty")}
-        </p>
-      )}
-      {(page > 1 || data?.has_more) && (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-self-end hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
-            focusableWhenDisabled
-            disabled={page === 1}
-            onClick={() => useReleaseNotesStore.setState({ historyPage: page - 1 })}
-          >
-            <ChevronLeft aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("newer")}</span>
-          </Button>
-          <span aria-live="polite" className="text-xs font-medium text-foreground-soft tabular-nums">
-            {t("page", { page })}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-self-start hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
-            focusableWhenDisabled
-            disabled={!data?.has_more}
-            onClick={() => useReleaseNotesStore.setState({ historyPage: page + 1 })}
-          >
-            <span className="max-sm:sr-only">{t("older")}</span>
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </div>
-      )}
+    <div className="-mx-2 grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-2">
+      <ScrollArea key={page} keyboardScrollable contentClassName="space-y-2 p-0.5">
+        <ul>
+          {releases.map(({ version, body }) => (
+            <HistoryRow
+              key={version}
+              version={version}
+              body={body}
+              onSelect={() => {
+                onSelect();
+                selectRelease(version, body);
+              }}
+            />
+          ))}
+        </ul>
+        {isPending && (
+          <div role="status" className="space-y-5 pl-9">
+            <span className="sr-only">{t("history_loading")}</span>
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+        )}
+        {isError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-1 p-3">
+            {t("history_error")}
+            <Button variant="outline" onClick={() => void refetch()}>
+              {t("retry")}
+            </Button>
+          </div>
+        )}
+        {data?.releases.length === 0 && (
+          <p role="status" className="px-3 text-foreground-soft">
+            {t("history_empty")}
+          </p>
+        )}
+        {children}
+      </ScrollArea>
+      <div
+        className={cn(
+          "grid grid-cols-[1fr_auto_1fr] items-center gap-3 p-0.5",
+          page === 1 && !data?.has_more && "invisible",
+        )}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-self-end hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+          focusableWhenDisabled
+          disabled={page === 1}
+          onClick={() => useReleaseNotesStore.setState({ historyPage: page - 1 })}
+        >
+          <ChevronLeft aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("newer")}</span>
+        </Button>
+        <span aria-live="polite" className="text-xs font-medium text-foreground-soft tabular-nums">
+          {t("page", { page })}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-self-start hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+          focusableWhenDisabled
+          disabled={!data?.has_more}
+          onClick={() => useReleaseNotesStore.setState({ historyPage: page + 1 })}
+        >
+          <span className="max-sm:sr-only">{t("older")}</span>
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
     </div>
   );
 }
