@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { getReleaseNotes, openExternalUrl } from "@/api/tauri-commands";
 import { RELEASE_NOTES_URL } from "@/constants/browser";
 import { getRestorableActiveElement } from "@/lib/dom/focus-restore";
-import { parseDisplayReleaseNotes } from "@/lib/release-notes";
+import { isMicrosoftStoreBuild, parseDisplayReleaseNotes } from "@/lib/release-notes";
 import { version as appVersion } from "../../package.json";
 
 type ReleaseNotesContent =
@@ -98,8 +98,11 @@ export function closeReleaseNotes(): void {
   useReleaseNotesStore.setState({ open: false });
 }
 
-export function getReleaseNotesUrl(version: string, status: ReleaseNotesContent["status"]): string {
-  return status === "empty" ? RELEASE_NOTES_URL : `${RELEASE_NOTES_URL}/tag/v${encodeURIComponent(version)}`;
+export function getReleaseNotesUrl(version: string, status: ReleaseNotesContent["status"], showHistory: boolean) {
+  if (isMicrosoftStoreBuild()) return undefined;
+  return showHistory || status === "empty"
+    ? RELEASE_NOTES_URL
+    : `${RELEASE_NOTES_URL}/tag/v${encodeURIComponent(version)}`;
 }
 
 export async function openReleaseNotesOnGitHub(url: string): Promise<void> {

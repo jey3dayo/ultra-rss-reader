@@ -83,11 +83,10 @@ describe("ReleaseNotesDialog", () => {
     const olderReleases = await screen.findByRole("button", { name: "Older releases" });
     olderReleases.focus();
     await user.keyboard("{Enter}");
-    const older = await screen.findByRole("button", { name: "v1.2.1" });
+    const older = await screen.findByRole("button", { name: "v1.2.1 <b>Older</b>" });
     expect(olderReleases).toHaveFocus();
     expect(olderReleases).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Enter}");
-    expect(older).toHaveAccessibleDescription("<b>Older</b>");
     expect(older.querySelector("b")).toBeNull();
     await user.click(older);
     expect(await screen.findByText("<b>Older</b>")).toBeVisible();
@@ -105,7 +104,10 @@ describe("ReleaseNotesDialog", () => {
       if (cmd === "get_release_history") {
         return {
           releases: [
-            { version: appVersion, body: `${warning}\n## Features\n- Feed tags. Share them across devices. (#1115)` },
+            {
+              version: appVersion,
+              body: `${warning}\n## Features\n- Feed tags sync with clients, e.g. Node.js apps. (#1115)`,
+            },
             {
               version: "1.2.2",
               body: "- [Earlier changes](https://github.com/jey3dayo/ultra-rss-reader/releases) (#1005)",
@@ -125,11 +127,10 @@ describe("ReleaseNotesDialog", () => {
 
     await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
-    const previous = await screen.findByRole("button", { name: "v1.2.2" });
-    expect(screen.getByRole("button", { name: `v${appVersion} (installed)` })).toHaveAccessibleDescription(
-      "Feed tags.",
-    );
-    expect(previous).toHaveAccessibleDescription("Earlier changes");
+    const previous = await screen.findByRole("button", { name: "v1.2.2 Earlier changes" });
+    expect(
+      screen.getByRole("button", { name: `v${appVersion} Installed Feed tags sync with clients, e.g. Node.js apps.` }),
+    ).toBeVisible();
     expect(screen.getByRole("dialog")).not.toHaveTextContent(/GitHub|#1005|#1115/i);
     await user.click(previous);
     expect(await screen.findByText("Earlier changes")).toBeVisible();
@@ -168,7 +169,7 @@ describe("ReleaseNotesDialog", () => {
     await user.click(screen.getByRole("button", { name: "Release notes" }));
     await user.click(screen.getByRole("button", { name: "Version history" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load version history");
-    expect(screen.getByRole("button", { name: `v${appVersion} (installed)` })).toBeEnabled();
+    expect(screen.getByRole("button", { name: `v${appVersion} Installed` })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("No stable releases on this page.")).toBeVisible();
   });

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { getReleaseHistory } from "@/api/tauri-commands";
 import { Button, LabelChip, NavRowButton, Skeleton } from "@/design-system";
@@ -17,21 +16,18 @@ type HistoryRowProps = {
 
 function HistoryRow({ version, body, onSelect }: HistoryRowProps) {
   const { t } = useTranslation("common", { keyPrefix: "updater.release_notes_dialog" });
-  const descriptionId = useId();
   const installed = version === appVersion;
   const blocks = body ? parseDisplayReleaseNotes(body).flatMap((section) => section.blocks) : [];
   const feature = blocks.find((block) => block.kind === "list");
   const summary = feature?.items[0]?.text ?? (blocks[0]?.kind === "text" ? blocks[0].text : undefined);
-  const preview = summary?.split(/(?<=[。！？])|(?<=[.!?])\s+/, 1)[0];
+  const preview = summary?.split(/(?<=[。！？])/, 1)[0];
   return (
     <li className="group/release relative">
       <NavRowButton
-        aria-label={installed ? t("installed", { version }) : `v${version}`}
-        aria-describedby={preview ? descriptionId : undefined}
-        className="min-h-14 items-center gap-2 py-2.5 pl-9"
+        className="min-h-16 items-center gap-2 py-2.5 pl-9 pr-2"
         title={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="truncate font-semibold tabular-nums">v{version}</span>
+            <span className="truncate font-semibold tabular-nums">v{version}</span>{" "}
             {installed && (
               <LabelChip tone="success" size="compact" className="gap-1">
                 <Check aria-hidden="true" className="size-3" />
@@ -40,8 +36,8 @@ function HistoryRow({ version, body, onSelect }: HistoryRowProps) {
             )}
           </span>
         }
-        description={preview && <span id={descriptionId}>{preview}</span>}
-        descriptionClassName="truncate leading-relaxed text-foreground-muted"
+        description={preview}
+        descriptionClassName="truncate leading-5 text-foreground-soft"
         trailing={
           <ChevronRight aria-hidden="true" className="size-4 text-foreground-muted group-hover:text-foreground" />
         }
@@ -77,7 +73,7 @@ export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
   const others = data?.releases.filter(({ version }) => version !== appVersion);
   const releases = [installed ?? { version: appVersion, body: undefined }, ...(others ?? [])];
   return (
-    <div className="space-y-3 p-0.5">
+    <div className="space-y-2 p-0.5">
       <ul>
         {releases.map(({ version, body }) => (
           <HistoryRow
@@ -113,11 +109,11 @@ export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
         </p>
       )}
       {(page > 1 || data?.has_more) && (
-        <div className="flex items-center justify-center gap-3 border-t border-border pt-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
-            className="hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+            className="justify-self-end hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
             focusableWhenDisabled
             disabled={page === 1}
             onClick={() => useReleaseNotesStore.setState({ historyPage: page - 1 })}
@@ -131,7 +127,7 @@ export function ReleaseHistory({ onSelect }: { onSelect: () => void }) {
           <Button
             variant="ghost"
             size="sm"
-            className="hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+            className="justify-self-start hover:bg-surface-3 data-disabled:pointer-events-none data-disabled:opacity-50"
             focusableWhenDisabled
             disabled={!data?.has_more}
             onClick={() => useReleaseNotesStore.setState({ historyPage: page + 1 })}

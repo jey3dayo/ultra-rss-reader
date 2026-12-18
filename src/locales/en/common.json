@@ -56,7 +56,6 @@
     "release_notes_dialog": {
       "title": "Release notes for v{{version}}",
       "history": "Version history",
-      "installed": "v{{version}} (installed)",
       "installed_badge": "Installed",
       "page": "Page {{page}}",
       "newer": "Newer releases",

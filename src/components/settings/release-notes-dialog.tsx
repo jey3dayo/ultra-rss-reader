@@ -2,7 +2,6 @@ import { ArrowLeft, ExternalLink, History } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ReleaseHistory } from "@/components/settings/release-history";
-import { RELEASE_NOTES_URL } from "@/constants/browser";
 import {
   Button,
   Dialog,
@@ -69,15 +68,11 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
   const closeButton = useRef<HTMLButtonElement>(null);
   if (!request) return null;
 
-  const githubUrl = isMicrosoftStoreBuild()
-    ? undefined
-    : showHistory
-      ? RELEASE_NOTES_URL
-      : getReleaseNotesUrl(request.version, status);
+  const githubUrl = getReleaseNotesUrl(request.version, status, showHistory);
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
-        className="max-h-[min(38rem,calc(100dvh-2rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
+        className="max-h-[min(38rem,calc(100dvh-2rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden p-4 sm:max-w-xl sm:p-6"
         initialFocus={closeButton}
         finalFocus={() => {
           const { trigger } = request;
@@ -89,10 +84,11 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         showCloseButton={false}
       >
         <DialogHeader className="flex-row flex-wrap items-center justify-between">
-          <DialogTitle className="min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]" aria-live="polite">
-            {showHistory && (
-              <History aria-hidden="true" className="mr-2 inline size-5 align-text-bottom text-foreground-soft" />
-            )}
+          <DialogTitle
+            className="flex min-w-0 items-center gap-2 font-semibold leading-snug [overflow-wrap:anywhere]"
+            aria-live="polite"
+          >
+            {showHistory && <History aria-hidden="true" className="h-5 w-6 shrink-0 text-foreground-soft" />}
             {showHistory
               ? t("updater.release_notes_dialog.history")
               : t("updater.release_notes_dialog.title", { version: request.version })}
@@ -107,7 +103,8 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         <ScrollArea
           key={showHistory ? "history" : request.version}
           keyboardScrollable
-          contentClassName="space-y-4 pr-2"
+          className={showHistory ? "-mx-2" : undefined}
+          contentClassName={showHistory ? "space-y-4" : "space-y-4 pr-2"}
         >
           {showHistory ? (
             <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()} />
@@ -120,7 +117,7 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
             </p>
           )}
         </ScrollArea>
-        <DialogFooter className="flex-row flex-wrap items-center justify-end">
+        <DialogFooter className="-mx-4 -mb-4 flex-row flex-wrap items-center justify-end px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
           {githubUrl && (
             <Button className="mr-auto px-1" variant="ghost" onClick={() => void openReleaseNotesOnGitHub(githubUrl)}>
               <ExternalLink aria-hidden="true" />
