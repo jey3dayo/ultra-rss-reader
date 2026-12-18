@@ -20,7 +20,10 @@ for (const viewport of [
     const positions = () =>
       Promise.all([dialog, list, older, close].map((target) => expectMeasurableBox(target, target.toString())));
 
-    await expect(older).toBeEnabled({ timeout: 30000 });
+    await expect(dialog.getByRole("button", { name: "Release notes for v0.65.4" })).toBeVisible({
+      timeout: 30000,
+    });
+    await expect(older).toBeEnabled();
     await expect(older).toBeInViewport({ ratio: 1 });
     await expect(close).toBeInViewport({ ratio: 1 });
     const firstPage = await positions();

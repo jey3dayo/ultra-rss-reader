@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ArrowLeft, ExternalLink, History } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, History } from "lucide-react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ReleaseHistory } from "@/components/settings/release-history";
@@ -75,6 +75,7 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
       {t("updater.release_notes_open_failed", { url: githubUrl })}
     </p>
   );
+  const noteTitle = t("updater.release_notes_dialog.title", { version: request.version });
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeReleaseNotes()}>
       <DialogContent
@@ -92,22 +93,35 @@ export function ReleaseNotesDialog({ getFallbackFocus }: { getFallbackFocus?: ()
         }}
         showCloseButton={false}
       >
-        <DialogHeader className="flex-row flex-wrap items-center justify-between">
+        <DialogHeader className="items-start text-left">
+          {view !== "history" && status !== "unavailable" && (
+            <Button
+              ref={historyButton}
+              variant="ghost"
+              size="sm"
+              aria-label={showHistory ? undefined : t("updater.release_notes_dialog.back_to_history")}
+              onClick={toggleReleaseHistory}
+            >
+              {showHistory ? (
+                <>
+                  {noteTitle}
+                  <ChevronRight aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <ChevronLeft aria-hidden="true" />
+                  {t("updater.release_notes_dialog.history")}
+                </>
+              )}
+            </Button>
+          )}
           <DialogTitle
             className="flex min-w-0 items-center gap-2 font-semibold leading-snug [overflow-wrap:anywhere]"
             aria-live="polite"
           >
             {showHistory && <History aria-hidden="true" className="h-5 w-6 shrink-0 text-foreground-soft" />}
-            {showHistory
-              ? t("updater.release_notes_dialog.history")
-              : t("updater.release_notes_dialog.title", { version: request.version })}
+            {showHistory ? t("updater.release_notes_dialog.history") : noteTitle}
           </DialogTitle>
-          {view !== "history" && status !== "unavailable" && (
-            <Button ref={historyButton} variant="ghost" size="sm" onClick={toggleReleaseHistory}>
-              {showHistory ? <ArrowLeft aria-hidden="true" /> : <History aria-hidden="true" />}
-              {showHistory ? t("back") : t("updater.release_notes_dialog.history")}
-            </Button>
-          )}
         </DialogHeader>
         {showHistory ? (
           <ReleaseHistory onSelect={() => (historyButton.current ?? closeButton.current)?.focus()}>

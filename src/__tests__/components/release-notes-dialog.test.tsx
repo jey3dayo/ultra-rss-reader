@@ -76,10 +76,15 @@ describe("ReleaseNotesDialog", () => {
     await user.click(trigger);
     expect(await screen.findByText("Current")).toBeVisible();
     expect(requests).toEqual(["1.2.3"]);
-    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(screen.getByRole("button", { name: "Back to version history" }));
+    expect(screen.getByRole("button", { name: "Release notes for v1.2.3" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Release notes for v1.2.3" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Back to version history" })).toHaveFocus();
+    await user.keyboard("{Enter}");
     await user.click(await screen.findByRole("button", { name: "v1.2.2" }));
     expect(await screen.findByText("No release notes have been published for this version.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(screen.getByRole("button", { name: "Back to version history" }));
     const olderReleases = await screen.findByRole("button", { name: "Older releases" });
     olderReleases.focus();
     await user.keyboard("{Enter}");
@@ -90,7 +95,7 @@ describe("ReleaseNotesDialog", () => {
     expect(older.querySelector("b")).toBeNull();
     await user.click(older);
     expect(await screen.findByText("<b>Older</b>")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Version history" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Back to version history" })).toHaveFocus();
     expect(requests).toEqual(["1.2.3", "page-1", "page-2"]);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -125,7 +130,7 @@ describe("ReleaseNotesDialog", () => {
     expect(screen.getByText(warning)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(screen.getByRole("button", { name: "Back to version history" }));
     expect(screen.queryByRole("button", { name: "Open on GitHub" })).toBeNull();
     const previous = await screen.findByRole("button", { name: "v1.2.2 Earlier changes" });
     expect(
@@ -152,7 +157,7 @@ describe("ReleaseNotesDialog", () => {
     await user.click(screen.getByRole("button", { name: "Release notes" }));
     expect(await screen.findByText(message)).toBeVisible();
     expect(screen.getByRole("dialog")).not.toHaveTextContent(/github/i);
-    expect(screen.getByRole("button", { name: "Version history" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Back to version history" })).toBeEnabled();
   });
 
   it("keeps the installed version accessible when history fails and allows retry", async () => {
@@ -167,7 +172,7 @@ describe("ReleaseNotesDialog", () => {
     const user = userEvent.setup();
     renderReleaseNotes();
     await user.click(screen.getByRole("button", { name: "Release notes" }));
-    await user.click(screen.getByRole("button", { name: "Version history" }));
+    await user.click(screen.getByRole("button", { name: "Back to version history" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load version history");
     expect(screen.getByRole("button", { name: `v${appVersion} Installed` })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Retry" }));

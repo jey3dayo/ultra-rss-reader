@@ -56,6 +56,7 @@
     "release_notes_dialog": {
       "title": "v{{version}} のリリースノート",
       "history": "バージョン履歴",
+      "back_to_history": "バージョン履歴へ戻る",
       "installed_badge": "インストール済み",
       "page": "{{page}} ページ目",
       "newer": "新しいバージョン",
