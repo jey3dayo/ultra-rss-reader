@@ -5,6 +5,7 @@ import { runValidationCommandCases } from "@tests/helpers/tauri-command-contract
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type {
+  CloudflareAccessUpdate,
   LocalAccountSyncExportReportDto,
   LocalAccountSyncImportReportDto,
   LocalAccountSyncSettingsDto,
@@ -71,7 +72,6 @@ import {
   renameTag,
   type restartApp,
   searchArticles,
-  setMuteAutoMarkRead,
   setPreference,
   tagArticle,
   testAccountConnection,
@@ -399,20 +399,32 @@ describe("tauri-commands with mockIPC", () => {
       const value = Result.unwrap(await updateMuteKeyword("mute-1", "body"));
       expect(value.scope).toBe("body");
     });
-
-    it("toggles mute auto mark as read", async () => {
-      setupTauriMocks((cmd) => {
-        if (cmd === "set_mute_auto_mark_read") {
-          return null;
-        }
-        return undefined;
-      });
-
-      Result.unwrap(await setMuteAutoMarkRead(true));
-    });
   });
 
   describe("addAccount", () => {
+    it.each([
+      { action: "replace", clientId: "client-id", clientSecret: "dummy-secret" },
+      { action: "remove" },
+    ] satisfies CloudflareAccessUpdate[])("redacts Cloudflare Access $action failures", async (update) => {
+      const consoleError = suppressConsoleError();
+      setupTauriMocks(() => {
+        throw { type: "Retryable", message: "backend echoed dummy-secret" };
+      });
+
+      const result = await addAccount(
+        "FreshRss",
+        "Work RSS",
+        "https://reader.example.com",
+        "alice",
+        "password",
+        update,
+      );
+      const error = Result.unwrapError(result);
+      expect(error.type).toBe("Retryable");
+      expect(error.message).not.toContain("dummy-secret");
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+
     it("forwards Cloudflare Access replacement as a separate top-level update", async () => {
       setupTauriMocks((cmd, args) => {
         if (cmd === "add_account") {

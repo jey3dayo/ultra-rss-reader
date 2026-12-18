@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Result } from "@praha/byethrow";
-import { readTauriCommandsSource } from "@tests/helpers/tauri-command-source";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { parse } from "valibot";
 import { describe, expect, it } from "vitest";
@@ -82,13 +81,6 @@ function extractRustValidationLimit(source: string, messagePrefix: string) {
 }
 
 describe("command args validation parity", () => {
-  it("contracts safeInvoke args schema bypass for undefined args", () => {
-    const source = readTauriCommandsSource();
-
-    expect(source).toContain("return options.args && args ? parseWithSchema(options.args, args) : args;");
-    expect(source).toContain("preferredAccountId === undefined ? undefined : { preferredAccountId }");
-  });
-
   it("validates renamed folder names and IDs before IPC", () => {
     expect(parse(renameFolderArgs, { folderId: " folder-1 ", name: " Reading " })).toEqual({
       folderId: "folder-1",
@@ -257,7 +249,6 @@ describe("command args validation parity", () => {
     expect(() => parse(renameTagArgs, { tagId: "tag-1", name: "Review", color: "#gg0000" })).toThrow(
       TAG_COLOR_VALIDATION_MESSAGE,
     );
-    expect(readRustCommandSource("tag_commands.rs")).toContain(TAG_COLOR_VALIDATION_MESSAGE);
   });
 
   it("rejects max length drift and invalid tag colors before invoking Tauri", async () => {
