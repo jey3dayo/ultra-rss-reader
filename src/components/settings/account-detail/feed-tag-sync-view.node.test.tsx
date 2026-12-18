@@ -307,7 +307,7 @@ it("keeps the folder recovery instructions while the source still has rejected h
     await act(async () => {
       await syncFeedTags(client);
     });
-    expect(view.queryByRole("alert")?.textContent).toBe(rejected ? warning : undefined);
+    await waitFor(() => expect(view.queryByRole("alert")?.textContent).toBe(rejected ? warning : undefined));
   }
 });
 

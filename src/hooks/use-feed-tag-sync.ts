@@ -86,7 +86,7 @@ async function exchange(client: QueryClient) {
 }
 
 type SyncResults = Awaited<ReturnType<typeof exchange>> | undefined;
-type Batch = { again: boolean; done: Promise<SyncResults> };
+type Batch = { again: boolean; manual: boolean; done: Promise<SyncResults> };
 const active = new WeakMap<QueryClient, Batch>();
 
 const timers = new WeakMap<QueryClient, ReturnType<typeof setTimeout>>();
@@ -108,13 +108,15 @@ export function scheduleFeedTagSync(client: QueryClient) {
 
 export function syncFeedTags(client: QueryClient, source: "automatic" | "manual" = "automatic") {
   const current = active.get(client);
-  if (current && source === "manual") return current.done;
+  const manual = source === "manual";
+  if (current?.manual && manual) return current.done;
   cancelScheduled(client);
   if (current) {
     current.again = true;
+    current.manual ||= manual;
     return current.done;
   }
-  const batch: Batch = { again: false, done: Promise.resolve(undefined) };
+  const batch: Batch = { again: false, manual, done: Promise.resolve(undefined) };
   active.set(client, batch);
   batch.done = (async () => {
     try {
