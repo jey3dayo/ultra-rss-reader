@@ -272,6 +272,7 @@
     "unsupported_folder": "Could not create a hard link. Choose a writable folder that supports hard links.",
     "local_conflicts": "{{total}} $t(common:terms.label_plural) conflict with changes kept on this device. Change the local $t(common:terms.label) name to check again.",
     "pause": "Pause sync",
+    "unconfirmed": "Could not verify the sync result for this account. Check your sync settings and try again.",
     "sync_now": "Sync $t(common:terms.label_plural) now",
     "review": "Choose which changes made while paused to send to other devices. Select a new $t(common:terms.label) before selecting its assignments.",
     "resume": "Resume without sending paused changes",

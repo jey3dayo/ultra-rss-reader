@@ -35,7 +35,7 @@ it("coalesces automatic refreshes and does not queue a second scan after a manua
     await vi.advanceTimersByTimeAsync(1000);
     expect(run).toHaveBeenCalledTimes(1);
     scheduleFeedTagSync(client);
-    await syncFeedTags(client);
+    await Promise.all([syncFeedTags(client, "manual"), syncFeedTags(client, "manual")]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(run).toHaveBeenCalledTimes(2);
   } finally {
