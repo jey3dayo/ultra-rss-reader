@@ -1,6 +1,7 @@
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  READER_SCROLL_INTENT,
   resolveArticleContentScrollContainer,
   scrollArticleContentByViewport,
 } from "@/lib/reader/reader-content-scroll";
@@ -54,6 +55,25 @@ describe("reader content scroll", () => {
 
     expect(result).toBe("scrolled");
     expect(scrollBySpy).toHaveBeenCalledWith(expect.objectContaining({ top: 340 }));
+  });
+
+  it.each([
+    [1, "keyboard", 795, "scrolled", true],
+    [1, "keyboard", 796, "reached-end", false],
+    [-1, "keyboard", 1, "scrolled", true],
+    [-1, "keyboard", 0, "scrolled", false],
+    [1, "programmatic", 0, "scrolled", false],
+  ] as const)("scrolls %i by %s at scrollTop %i with a maximum of 800", (direction, origin, top, result, emits) => {
+    const viewport = renderScrollableArticleContent();
+    stubScrollMetrics(viewport, { clientHeight: 400, scrollHeight: 1200 });
+    viewport.scrollTop = top;
+    viewport.scrollBy = vi.fn();
+    const intent = vi.fn();
+    viewport.addEventListener(READER_SCROLL_INTENT, intent);
+
+    expect(scrollArticleContentByViewport(direction, origin)).toBe(result);
+    expect(intent).toHaveBeenCalledTimes(emits ? 1 : 0);
+    if (emits) expect(intent).toHaveBeenCalledWith(expect.objectContaining({ detail: direction }));
   });
 
   it("scrolls up when direction is -1", () => {

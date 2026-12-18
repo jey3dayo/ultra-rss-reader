@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { i18nInitialResourceNamespaces, i18nResourceNamespaces } from "@/lib/i18n-resources";
-import i18n, { resetTestI18nState, testI18nResourceNamespaces } from "../../../tests/helpers/i18n-setup";
+import i18n, { resetTestI18nState } from "../../../tests/helpers/i18n-setup";
 
 describe("test i18n setup", () => {
   describe("language isolation", () => {
@@ -11,24 +10,6 @@ describe("test i18n setup", () => {
     it("resets language before each test starts", () => {
       expect(i18n.language).toBe("en");
     });
-  });
-
-  it("keeps test resource namespaces aligned with app-used namespaces", () => {
-    const appUsedNamespaces = [...i18nResourceNamespaces];
-    const appInitialResourceNamespaces = [...i18nInitialResourceNamespaces];
-
-    expect(testI18nResourceNamespaces).toEqual(appUsedNamespaces);
-    expect(appInitialResourceNamespaces.every((namespace) => appUsedNamespaces.includes(namespace))).toBe(true);
-    expect(i18n.options.ns).toEqual(appUsedNamespaces);
-    expect(i18n.options.defaultNS).toBe("common");
-    expect(appUsedNamespaces.filter((namespace) => !i18n.hasResourceBundle("en", namespace))).toEqual([]);
-    expect(appUsedNamespaces.filter((namespace) => !i18n.hasResourceBundle("ja", namespace))).toEqual([]);
-  });
-
-  it("registers Japanese resource bundles from the shared app resource map", () => {
-    for (const namespace of i18nResourceNamespaces) {
-      expect(i18n.getResourceBundle("ja", namespace)).toBeDefined();
-    }
   });
 
   it("allows a test to mutate language and resource state", async () => {

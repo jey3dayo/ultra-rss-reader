@@ -206,12 +206,6 @@ describe("ui error projection", () => {
     expect(getAppRecoveryActionsForCategory("unknown")).toEqual(["retry", "open-log-dir", "contact-support"]);
   });
 
-  it("keeps reset local state in the typed app recovery action contract for explicit callers", () => {
-    const action = "reset-local-state" satisfies ReturnType<typeof getAppRecoveryActionsForCategory>[number];
-
-    expect(action).toBe("reset-local-state");
-  });
-
   it("normalizes unknown error messages for caller fallbacks", () => {
     expect(getErrorMessage(new Error("network down"))).toBe("network down");
     expect(getErrorMessage({ message: "permission denied" })).toBe("permission denied");

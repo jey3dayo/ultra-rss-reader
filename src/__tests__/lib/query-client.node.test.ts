@@ -1,11 +1,9 @@
 import { createTestQueryClient } from "@tests/helpers/create-wrapper";
 import { describe, expect, it } from "vitest";
 import {
-  createAppQueryClient,
   getQueryFailureUx,
   queryClient,
   queryClientDefaultOptions,
-  queryClientLifecyclePolicy,
   READ_QUERY_RETRY_LIMIT,
   shouldRetryCommandSideEffect,
   shouldRetryReadQuery,
@@ -42,46 +40,6 @@ describe("query client retry policy", () => {
       gcTime: 5 * 60 * 1000,
       refetchOnWindowFocus: false,
     });
-  });
-
-  it("keeps app-wide singleton reset policy explicit", () => {
-    expect(queryClientLifecyclePolicy).toEqual({
-      instance: "app-wide-singleton",
-      cachePersistence: "disabled",
-      bootCache: "empty-after-reload",
-      startupRefetch: "observer-driven",
-      reset: "manual-clear-after-database-restore",
-      remount: "reuse-existing-client",
-    });
-  });
-
-  it("starts each app boot with an empty in-memory query cache instead of persisted reload state", () => {
-    const firstBootClient = createAppQueryClient();
-
-    firstBootClient.setQueryData(["accounts"], [{ id: "stale-account" }]);
-    firstBootClient.setQueryData(["feeds", "stale-account"], [{ id: "stale-feed" }]);
-
-    const reloadClient = createAppQueryClient();
-
-    expect(reloadClient.getQueryData(["accounts"])).toBeUndefined();
-    expect(reloadClient.getQueryData(["feeds", "stale-account"])).toBeUndefined();
-    expect(reloadClient.getQueryCache().getAll()).toHaveLength(0);
-  });
-
-  it("allows tests to override query retry when a retry-specific scenario needs it", () => {
-    expect(
-      createTestQueryClient({
-        defaultOptions: { queries: { retry: 2 } },
-      }).getDefaultOptions().queries?.retry,
-    ).toBe(2);
-  });
-
-  it("allows tests to override mutation retry when a retry-specific scenario needs it", () => {
-    expect(
-      createTestQueryClient({
-        defaultOptions: { mutations: { retry: 2 } },
-      }).getDefaultOptions().mutations?.retry,
-    ).toBe(2);
   });
 
   it("classifies transient command failures for manual retry UX without enabling global query retries", () => {

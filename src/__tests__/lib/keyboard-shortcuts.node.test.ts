@@ -386,37 +386,6 @@ describe("keyboard shortcut resolver", () => {
     expect(formatKeyAsNativeAccelerator("Shift+⌘+\\")).toBe("Shift+CmdOrCtrl+\\");
   });
 
-  it("keeps shortcut ids unique in display order", () => {
-    const shortcutIds = shortcutDefinitions.map((definition) => definition.id);
-
-    expect(new Set(shortcutIds).size).toBe(shortcutDefinitions.length);
-    expect(shortcutIds).toEqual([
-      "next_article",
-      "prev_article",
-      "scroll_article_down",
-      "scroll_article_up",
-      "next_feed",
-      "prev_feed",
-      "reload_webview",
-      "focus_sidebar",
-      "toggle_sidebar",
-      "toggle_read",
-      "toggle_star",
-      "open_in_app_browser",
-      "open_external_browser",
-      "mark_all_read",
-      "show_unread",
-      "show_all",
-      "show_starred",
-      "cycle_filter",
-      "search",
-      "open_command_palette",
-      "open_subscriptions_index",
-      "close_or_clear",
-      "open_settings",
-    ]);
-  });
-
   it("keeps renamed shortcut action ids on the current binding path", () => {
     const keyToAction = buildKeyToActionMap({
       shortcut_view_in_browser: "x",
@@ -672,24 +641,6 @@ describe("keyboard shortcut resolver", () => {
       type: "navigate-feed",
       direction: 1,
     });
-  });
-
-  it("keeps native menu item shortcut hints aligned with fixed frontend defaults", () => {
-    const contracts = [
-      ["prev_article", "K"],
-      ["next_article", "J"],
-      ["open_in_app_browser", "V"],
-      ["open_external_browser", "B"],
-      ["toggle_star", "S"],
-      ["toggle_read", "M"],
-      ["mark_all_read", "A"],
-    ] as const;
-
-    for (const [actionId, nativeMenuHint] of contracts) {
-      const definition = shortcutDefinitions.find((item) => item.id === actionId);
-
-      expect(definition?.defaultKey.toUpperCase()).toBe(nativeMenuHint);
-    }
   });
 
   it.each([

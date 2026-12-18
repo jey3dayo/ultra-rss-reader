@@ -10,7 +10,6 @@ import {
   loadI18nResourceNamespace,
 } from "@/lib/i18n-resources";
 
-export const testI18nResourceNamespaces = i18nResourceNamespaces;
 const testI18nDefaultLanguage = "en";
 
 function throwTestI18nMissingKey(key: string): never {
@@ -30,7 +29,7 @@ function createTestI18nOptions() {
     lng: testI18nDefaultLanguage,
     fallbackLng: testI18nDefaultLanguage,
     defaultNS: "common",
-    ns: testI18nResourceNamespaces,
+    ns: i18nResourceNamespaces,
     interpolation: { escapeValue: false, format: formatI18nInterpolation },
     parseMissingKeyHandler: throwTestI18nMissingKey,
   } as const;

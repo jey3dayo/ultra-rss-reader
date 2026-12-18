@@ -45,19 +45,6 @@ export const queryClientDefaultOptions = {
   },
 } as const satisfies DefaultOptions;
 
-export const queryClientLifecyclePolicy = {
-  instance: "app-wide-singleton",
-  cachePersistence: "disabled",
-  bootCache: "empty-after-reload",
-  startupRefetch: "observer-driven",
-  reset: "manual-clear-after-database-restore",
-  remount: "reuse-existing-client",
-} as const;
-
-export function createAppQueryClient() {
-  return new QueryClient({
-    defaultOptions: queryClientDefaultOptions,
-  });
-}
-
-export const queryClient = createAppQueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: queryClientDefaultOptions,
+});

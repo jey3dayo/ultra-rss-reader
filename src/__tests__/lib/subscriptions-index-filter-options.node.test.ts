@@ -1,21 +1,23 @@
+import { requireSampleFeed } from "@tests/helpers/reader-fixtures";
 import { describe, expect, it } from "vitest";
 import {
   buildSubscriptionsFilterBarModel,
   resolveSubscriptionsFetchStatuses,
 } from "@/components/subscriptions-index/hooks/subscriptions-index-filter-options";
 import type { QueryLoadState } from "@/components/subscriptions-index/hooks/subscriptions-index-load-state";
-import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
+import type { SubscriptionListRow, SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
 
 const ready: QueryLoadState = { pending: false, error: false, hasData: true, fetching: false, retry: () => {} };
 const labels = { group: "g", all: "all", stale: "stale", frequent: "freq", frequentCriteria: "c", fetchErrors: "err" };
 
 function buildModel(overrides: {
+  rows?: SubscriptionListRow[];
   activeSummaryFilter?: SubscriptionSummaryFilterKey;
   summaries?: QueryLoadState;
   fetchStatuses?: { applicable: boolean; hasData: boolean; pending: boolean; error: boolean };
 }) {
   return buildSubscriptionsFilterBarModel({
-    rows: [],
+    rows: overrides.rows ?? [],
     keptFeedIds: new Set(),
     activeSummaryFilter: overrides.activeSummaryFilter ?? "all",
     accountSelected: true,
@@ -44,6 +46,28 @@ describe("buildSubscriptionsFilterBarModel", () => {
       fetchStatuses: { applicable: true, hasData: true, pending: false, error: true },
     }).options;
     expect(unreadyStatuses.at(-1)?.count).toBeNull();
+  });
+
+  it("shows unselected fetch errors with a positive count and describes the active frequent filter", () => {
+    const row: SubscriptionListRow = {
+      feed: requireSampleFeed("feed-1"),
+      folderId: null,
+      folderName: null,
+      latestArticleAt: null,
+      latestArticleDays: null,
+      inactiveDays: null,
+      recentArticleCount: 0,
+      status: { labelKey: "normal" },
+      reasonTooltipKey: "remote_fetch_error",
+      remoteFetchFailure: { lastSuccessAt: "2026-11-10T00:00:00Z" },
+    };
+    const model = buildModel({ rows: [row], activeSummaryFilter: "frequent" });
+
+    expect(model.options.find((option) => option.filterKey === "fetch_errors")).toMatchObject({
+      count: 1,
+      isActive: false,
+    });
+    expect(model.activeDescription).toBe(labels.frequentCriteria);
   });
 
   it("shows numeric stale and frequent counts once the derived queries are ready", () => {

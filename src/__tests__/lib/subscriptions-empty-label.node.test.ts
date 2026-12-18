@@ -28,6 +28,21 @@ function build(overrides: Partial<Parameters<typeof buildSubscriptionsEmptyLabel
   });
 }
 
+describe("resolveSubscriptionsEmptyExceptionLabel", () => {
+  it("distinguishes unknown fetch status from known failures", () => {
+    expect(resolveSubscriptionsEmptyExceptionLabel("fetch_errors", null, false, exceptionLabels)).toBe(
+      exceptionLabels.fetchErrorsUnknown,
+    );
+    expect(resolveSubscriptionsEmptyExceptionLabel("fetch_errors", 1, false, exceptionLabels)).toBeNull();
+  });
+
+  it("explains why frequent subscriptions cannot be identified without summaries", () => {
+    expect(resolveSubscriptionsEmptyExceptionLabel("frequent", null, true, exceptionLabels)).toBe(
+      exceptionLabels.summariesUnavailable,
+    );
+  });
+});
+
 describe("buildSubscriptionsEmptyLabel", () => {
   it("names both the filter and the search query when both are active", () => {
     expect(build({ activeSummaryFilter: "stale", searchQuery: "Missing" })).toBe(

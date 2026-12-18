@@ -58,11 +58,11 @@ export function getAccountPaneNavigationTargetSelector(): string {
   return getReaderFocusBooleanSelector(ACCOUNT_PANE_NAVIGATION_TARGET_ATTRIBUTE);
 }
 
-export function getAccountPaneSelectedTargetSelector(): string {
+function getAccountPaneSelectedTargetSelector(): string {
   return getReaderFocusBooleanSelector(ACCOUNT_PANE_SELECTED_TARGET_ATTRIBUTE);
 }
 
-export function getSidebarSmartViewKindSelector(kind: SmartViewKind): string {
+function getSidebarSmartViewKindSelector(kind: SmartViewKind): string {
   return `[${SIDEBAR_SMART_VIEW_KIND_ATTRIBUTE}="${kind}"]`;
 }
 

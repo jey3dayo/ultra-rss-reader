@@ -3,6 +3,7 @@ import {
   areQueriesReady,
   isQueryUnavailable,
   type QueryLoadState,
+  resolveListLoadState,
   resolveListPaneDisplay,
 } from "@/components/subscriptions-index/hooks/subscriptions-index-load-state";
 
@@ -30,6 +31,28 @@ describe("areQueriesReady", () => {
     expect(areQueriesReady(false, [query({ error: true, hasData: false })])).toBe(false);
     expect(areQueriesReady(true, [query({ hasData: true }), query({ error: true, hasData: false })])).toBe(false);
     expect(areQueriesReady(true, [query({ hasData: true })])).toBe(true);
+  });
+});
+
+describe("resolveListLoadState", () => {
+  const labels = { loading: "Loading", failure: "Failed", retry: "Retry" };
+
+  it("prioritizes feed errors over pending rows and preserves cached data and retry state", () => {
+    const feeds = query({ error: true, hasData: true, fetching: true });
+    expect(resolveListLoadState({ accountSelected: true, rowsPending: true, feeds, labels })).toEqual({
+      status: "error",
+      failure: { message: labels.failure, retryLabel: labels.retry, retrying: true, onRetry: feeds.retry },
+      hasData: true,
+    });
+  });
+
+  it.each([
+    [true, true, "loading"],
+    [false, true, "ready"],
+    [true, false, "ready"],
+    [false, false, "ready"],
+  ] as const)("with accountSelected=%s and rowsPending=%s returns %s", (accountSelected, rowsPending, status) => {
+    expect(resolveListLoadState({ accountSelected, rowsPending, feeds: query({}), labels }).status).toBe(status);
   });
 });
 

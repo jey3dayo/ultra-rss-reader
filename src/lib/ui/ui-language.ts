@@ -1,8 +1,7 @@
 import { i18nResourceLocales } from "@/lib/i18n-resources";
 
-export const uiLanguagePreferences = ["system", ...i18nResourceLocales] as const;
-export type UiLanguagePreference = (typeof uiLanguagePreferences)[number];
 export type ResolvedUiLanguage = (typeof i18nResourceLocales)[number];
+export type UiLanguagePreference = "system" | ResolvedUiLanguage;
 
 function isSupportedLanguage(preference: UiLanguagePreference): preference is ResolvedUiLanguage {
   return i18nResourceLocales.some((language) => language === preference);

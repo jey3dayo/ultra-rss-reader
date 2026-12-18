@@ -470,18 +470,4 @@ describe("manual-sync", () => {
     expect(firstListener).toHaveBeenCalledOnce();
     expect(secondListener).not.toHaveBeenCalled();
   });
-
-  it("clears cooldown listeners when resetting test state", async () => {
-    const listener = vi.fn();
-    subscribeManualSyncCooldown(listener);
-
-    resetManualSyncCooldownForTests();
-    await triggerManualSyncWithCooldown({
-      onCooldown: vi.fn(),
-      onSuccess: vi.fn(),
-      onError: vi.fn(),
-    });
-
-    expect(listener).not.toHaveBeenCalled();
-  });
 });

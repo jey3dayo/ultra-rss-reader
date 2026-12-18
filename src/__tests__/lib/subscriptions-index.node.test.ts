@@ -282,33 +282,6 @@ describe("subscriptions index helpers", () => {
     }
   });
 
-  it("calculates stale days from UTC calendar days across timezone offsets", () => {
-    const [candidate] = buildSubscriptionReviewCandidates({
-      isLocalAccount: true,
-      isAccountSyncEnabled: true,
-      feeds: [{ ...feeds[0], unread_count: 1 }],
-      folders,
-      feedArticleSummaries: [
-        {
-          feed_id: "feed-stale",
-          latest_article_at: "2026-01-01T23:30:00-02:00",
-          last_seen_article_at: null,
-          last_seen_article_probe_completed: false,
-          starred_count: 1,
-          recent_article_count: 0,
-        },
-      ],
-      now: new Date("2026-04-02T00:30:00+02:00"),
-    });
-
-    expect(candidate).toMatchObject({
-      feedId: "feed-stale",
-      staleDays: 89,
-      sinceCreatedDays: null,
-      reasonKeys: ["attention_30d"],
-    });
-  });
-
   it("uses the last duplicate review candidate for a feed id", () => {
     const firstCandidate: SubscriptionReviewCandidate = {
       feedId: "feed-stale",

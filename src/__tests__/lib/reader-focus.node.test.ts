@@ -10,10 +10,6 @@ import {
   focusSelectedAccountPaneTarget,
   focusSelectedSidebarTarget,
   focusSidebarSmartViewTargetWhenReady,
-  getAccountPaneNavigationTargetSelector,
-  getAccountPaneSelectedTargetSelector,
-  getReaderFocusBooleanSelector,
-  getSidebarSmartViewKindSelector,
   isArticleListPaneTarget,
   isArticleListRowTarget,
   isSidebarPaneTarget,
@@ -41,24 +37,6 @@ describe("reader-focus", () => {
     expect(focusSelectedSidebarTarget()).toBe(true);
 
     expect(selectedTarget).toHaveFocus();
-  });
-
-  it("keeps reader focus boolean selector contracts tied to exported attributes", () => {
-    expect(getReaderFocusBooleanSelector(SIDEBAR_SELECTED_TARGET_ATTRIBUTE)).toBe(
-      '[data-sidebar-selected-target="true"]',
-    );
-    expect(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE)).toBe(
-      '[data-sidebar-fallback-target="true"]',
-    );
-    expect(getReaderFocusBooleanSelector(ACCOUNT_PANE_SELECTED_TARGET_ATTRIBUTE)).toBe(
-      '[data-account-pane-selected-target="true"]',
-    );
-    expect(getAccountPaneSelectedTargetSelector()).toBe('[data-account-pane-selected-target="true"]');
-    expect(getReaderFocusBooleanSelector(ACCOUNT_PANE_NAVIGATION_TARGET_ATTRIBUTE)).toBe(
-      '[data-account-pane-navigation-target="true"]',
-    );
-    expect(getAccountPaneNavigationTargetSelector()).toBe('[data-account-pane-navigation-target="true"]');
-    expect(getSidebarSmartViewKindSelector("unread")).toBe('[data-sidebar-smart-view-kind="unread"]');
   });
 
   it("falls back to the sidebar fallback target when the selected target cannot receive focus", () => {

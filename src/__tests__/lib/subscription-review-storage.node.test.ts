@@ -35,6 +35,20 @@ describe("subscription-review-storage", () => {
     expect(readSubscriptionReviewDecisions().size).toBe(0);
   });
 
+  it("returns an empty map when access to localStorage is blocked", () => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new Error("access denied");
+    });
+    expect(readSubscriptionReviewDecisions()).toEqual(new Map());
+  });
+
+  it("returns an empty map when reading decisions fails", () => {
+    vi.spyOn(nodeTestStorage.localStorage, "getItem").mockImplementation(() => {
+      throw new Error("read failed");
+    });
+    expect(readSubscriptionReviewDecisions()).toEqual(new Map());
+  });
+
   it("round-trips decisions per account through storage", () => {
     writeSubscriptionReviewDecisions(
       new Map([
