@@ -360,20 +360,15 @@ When the optional job is enabled, verify:
   `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, and
   `librsvg2-dev` (plus `patchelf` for AppImage bundling).
 - The release contains one `.deb` and one `.AppImage` artifact, and does not
-  contain an `.rpm` artifact. The read-only release verifier requires both
-  versioned `amd64` binaries together with `release-provenance-linux-x86_64.json`
-  (23 assets including the 20 core assets). It compares both binary hashes
-  against downloaded bytes and GitHub digest/size metadata, and binds the
-  proof to the exact source, tag target, release tag, dispatch run, attempt,
-  ref, Linux platform, and the Release ID returned by the original Tauri build.
-  The producer records that ID from `LINUX_RELEASE_ID`; upload checks its
-  draft/tag through the fixed-ID API and posts only to that ID's upload URL.
-  A deleted/recreated draft cannot receive the old proof. Existing proof assets
-  cause a failure for manual inspection; no automatic deletion or retry occurs.
-  The selected attempt's jobs must include a
-  successful `Generate Linux release provenance` step in a successful job;
-  absent, skipped, or failed generation rejects Linux assets even when the
-  supplied proof matches. A core-only release still requires 20 assets.
+  contain an `.rpm` artifact. Verify the Linux family with the read-only draft
+  verifier described in the
+  [release artifact verification guide](../.codex/skills/release/references/artifact-verification.md):
+  both versioned `amd64` binaries and `release-provenance-linux-x86_64.json`
+  must be present together (23 assets including the 20 core assets), the proof
+  must bind to the exact source, tag target, release tag, dispatch run,
+  attempt, and the Release ID recorded from `LINUX_RELEASE_ID`, and a missing,
+  skipped, or failed `Generate Linux release provenance` step rejects the
+  Linux assets. A core-only release still requires 20 assets.
 - The Linux job remains excluded from the updater manifest in this change. The
   verifier continues to validate only the existing macOS and Windows updater
   signatures and aliases.

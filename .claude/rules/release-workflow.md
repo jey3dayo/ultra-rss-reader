@@ -42,25 +42,14 @@ paths:
   - ロック対象はすべて public である必要がある。private / internal の action を追加するときは `--verify-local` へ戻す（`GITHUB_TOKEN` は現在のリポジトリにしかアクセスできないため）
   - lefthook の pre-commit は offline の `actions-lock:verify` のまま維持する
 - `fail-fast: false` で一部のプラットフォーム失敗が他に波及しないようにする
-- macOS は Developer ID なし前提でリリースする。`src-tauri/tauri.release.conf.json` は ad-hoc signing（`signingIdentity: "-"`）を使い、workflow は `codesign --verify --deep --strict` を必須検証にする
-- Gatekeeper / notarization 評価は Apple 公証情報が設定されている場合のみ必須。未設定時の `spctl` reject は既知の配布制約として記録し、release failure 扱いにしない
+- macOS の署名・Gatekeeper の基準（Developer ID なしの ad-hoc signing、`codesign --verify --deep --strict` の必須検証、公証未設定時の `spctl` の扱い）は [release-manual-verification.md の macOS Signing Baseline](../../docs/release-manual-verification.md#macos-signing-baseline) を正本にする
 - schema bump（`src-tauri/src/infra/db/migration/mod.rs` の `LATEST_VERSION` 変更）を含むリリースでは、リリースノートに「このバージョンへ更新後は旧バージョンへのダウングレード起動がブロックされる」旨を明記する
 
 ## バージョン管理
 
-- バージョンは `src-tauri/tauri.conf.json` の `version`、`src-tauri/Cargo.toml` の `version`、`package.json` の `version`、`src-tauri/Cargo.lock` の `ultra-rss-reader` package entry、`msix/Package.appxmanifest` の `Identity Version`（形式は `X.Y.Z.0`）の 5 箇所で管理される
-- バージョンを変更するときは `node scripts/release/bump-version.ts <new_version>` を使い、5 箇所を一括更新する
-- Microsoft Store 版は tauri updater を使わず、Partner Center への再提出で更新する。手順と既知の制約は [docs/microsoft-store-distribution.md](../../docs/microsoft-store-distribution.md) を参照する
-- Store MSIX の提出条件と安全ガード:
-  - 成功した tag-push Release workflow の完了後、または stable release の `published` イベントで開始する（前者は Release workflow が `GITHUB_TOKEN` で公開し GitHub が後続イベントを抑止する場合の経路で、source tag / SHA と公開状態を再検証する）
-  - `workflow_dispatch`（dry run を含む）は fallback 対象外。手動の Store dispatch は build-only が既定で、submit には checkout ref と一致する公開済み stable release tag が必要
-  - 送信直前に MSIX 内の実 manifest version と tag の一致、および Partner Center に pending submission がないことを検証し、いずれも証明できない場合は停止する
-  - base price の tier（環境変数 `MSSTORE_PRICE_ID`）が未設定なら送信しない（空の `priceId` は意図せず無料扱いになるため。経緯は `docs/microsoft-store-distribution.md` の「Base price tier」を参照）
-  - Action 参照はバージョンタグを `actions.lock` で commit SHA に固定する
-- タグ作成前に 5 箇所のバージョンが一致していることを確認する
-- release タグは version / CHANGELOG 変更を含む reviewed commit に作成する。Local CLI は release commit の `HEAD`、Actions は merge 後に CI 成功を確認した exact-main SHA を使う
-- Local CLI の push 前に `git rev-list -n 1 vX.Y.Z` と release commit hash、tag 先の 5 箇所の `X.Y.Z`（MSIX は `X.Y.Z.0`）一致を確認する。Actions starter も同じ version / tag target 契約を検証する
-- Local CLI の push 前に `RELEASE_TAG=vX.Y.Z mise run release:preflight:local` を実行する。Actions は exact-main CI と既存 release workflow の必須ゲートを使い、ローカルで未実行のチェックを実行済みと扱わない。Release の quality ジョブは `workflow_dispatch` では `format:check` と `lint:types` だけを実行し、`test:unit:ci` は exact-main CI が検証済みのためスキップする（tag push ではすべて実行する）
+- バージョンの管理箇所（5 箇所）と bump 手順の正本は [phase-2-generate.md](../../.codex/skills/release/references/phase-2-generate.md)。バージョンを変更するときは `node scripts/release/bump-version.ts <new_version>` で一括更新する
+- タグ作成・push 前のバージョン一致確認と preflight の正本は [phase-3-publish.md](../../.codex/skills/release/references/phase-3-publish.md) と [Actions runbook](../../docs/release-actions-start.md)。ここでは確認条件を重複定義しない
+- Microsoft Store 版は tauri updater を使わず、Partner Center への再提出で更新する。提出条件と安全ガード（開始条件、pending submission、価格 tier、manifest 照合）の正本は [docs/microsoft-store-distribution.md](../../docs/microsoft-store-distribution.md)
 - セマンティックバージョニング（semver）に従う
 
 ## 開発フロー（ラベル運用とリリースノート分類）
@@ -71,29 +60,22 @@ paths:
 - `.github/release.yml` はラベルごとのリリースノート分類定義を保持する（通常の release workflow では `generateReleaseNotes: false` のため、`CHANGELOG.md` や GitHub UI で手動生成する際の分類基準として利用する）
 - `skip-changelog` ラベルで特定 PR をリリースノートから除外できる
 
-## コミット・ラベル・リリースノートの対応
+## コミット・ラベルの対応
 
-| コミット prefix              | PR ラベル      | リリースノートカテゴリ |
-| ---------------------------- | -------------- | ---------------------- |
-| `feat:`                      | `feature`      | 🚀 Features            |
-| `fix:`                       | `fix`          | 🐛 Bug Fixes           |
-| `docs:`                      | `docs`         | 📚 Documentation       |
-| `chore:`/`refactor:`/`test:` | `chore`        | 🔧 Maintenance         |
-| (依存更新)                   | `dependencies` | 📦 Dependencies        |
-| (breaking change)            | `breaking`     | 💥 Breaking Changes    |
+| コミット prefix              | PR ラベル      |
+| ---------------------------- | -------------- |
+| `feat:`                      | `feature`      |
+| `fix:`                       | `fix`          |
+| `docs:`                      | `docs`         |
+| `chore:`/`refactor:`/`test:` | `chore`        |
+| (依存更新)                   | `dependencies` |
+| (breaking change)            | `breaking`     |
+
+リリースノートの分類（GitHub Release / CHANGELOG のカテゴリ）の正本は [phase-2-generate.md の分類表](../../.codex/skills/release/references/phase-2-generate.md) とし、ここでは再掲しない。
 
 ## リリースコマンド構造
 
-`/release` コマンドは 4 フェーズで構成される:
-
-以下は Local CLI 経路。Actions は Phase 1–3 を version PR → exact-main CI → Start Release に置き換え、Phase 4 に合流する。
-
-1. Phase 1: Pre-checks + Version Choice — ブランチ、ワークツリー、`origin/main` との一致、`mise run check` 成功と整形後の clean tree 再確認、現在バージョン、bump 種別を確認
-2. Phase 2: Changes + Release Notes — 5 つの version owner、`CHANGELOG.md`、リリースノート、該当する `todo.txt` を更新
-3. Phase 3: Commit + Tag + Push — release commit、annotated tag、preflight、atomic push、draft Release ノート反映と workflow trigger の確認
-4. Phase 4: Build Wait + Publish — 対応する `release.yml` run の成功とアーティファクトを検証して draft を解除
-
-ユーザーが bump 種別と公開意図を明示している場合、各フェーズ間で同じ確認を繰り返さず、必須チェックと検証に失敗した場合だけ停止する。公開意図がない場合は、リリースノート確認と push 前確認を行う。
+`/release` のフェーズ構成（Phase 1–4）と各フェーズの手順は [release skill](../../.codex/skills/release/SKILL.md) と [.claude/commands/release.md](../commands/release.md) を正本とし、ここでは再掲しない。Actions 経路は Phase 1–3 を version PR → exact-main CI → Start Release に置き換え、Phase 4 に合流する。
 
 ## 根拠
 
