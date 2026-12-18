@@ -68,13 +68,22 @@ const meta = {
       <ReleaseNotesDialog />
     </StoryQueryClientProvider>
   ),
-  play: async ({ canvasElement, parameters }) => {
+  play: async ({ canvasElement, parameters, userEvent }) => {
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
     if (parameters.loadFailure) await expect(await dialog.findByRole("alert")).toBeVisible();
     else await expect(await dialog.findByRole("button", { name: /^v0\.65\.4 / })).toBeVisible();
     const github = dialog.queryByRole("button", { name: i18n.t("updater.release_notes_dialog.open_github") });
     if (parameters.store) await expect(github).not.toBeInTheDocument();
     else await expect(github).toBeVisible();
+    if (!parameters.loadFailure) {
+      await userEvent.click(dialog.getByRole("button", { name: /^v0\.65\.4 / }));
+      await userEvent.click(
+        dialog.getByRole("button", { name: i18n.t("updater.release_notes_dialog.back_to_history") }),
+      );
+      await expect(
+        await dialog.findByRole("heading", { name: i18n.t("updater.release_notes_dialog.history") }),
+      ).toBeVisible();
+    }
   },
 } satisfies Meta<typeof ReleaseNotesDialog>;
 
