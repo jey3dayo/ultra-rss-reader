@@ -13,9 +13,9 @@ paths:
 - アカウント削除時は keyring エントリも削除する（`delete_password` は NotFound を無視する）
 - keyring のパスワード操作（get / set / delete）の失敗は `DomainError::CredentialStore` に、それ以外（ロック取得、保存モード、OS keyring バックエンド、移行など）は `DomainError::Keychain` にマッピングする
 
-## Dev モード（Keychain バイパス）
+## Dev モード（OS keyring バイパス）
 
-環境変数 `DEV_CREDENTIALS=1`（エイリアス: `ULTRA_RSS_DEV_CREDENTIALS`）がセットされている場合、開発ビルドでは OS Keychain の代わりにファイルベースの dev ストア（`infra/keyring_store/dev_store_path.rs` が解決する OS 別のデータディレクトリ配下の `dev-credentials.json`）へ保存する。
+環境変数 `DEV_CREDENTIALS=1`（エイリアス: `ULTRA_RSS_DEV_CREDENTIALS`）がセットされている場合、開発ビルドでは OS keyring の代わりにファイルベースの dev ストア（`infra/keyring_store/dev_store_path.rs` が解決する OS 別のデータディレクトリ配下の `dev-credentials.json`）へ保存する。
 
 - `mise run app:dev` は `mise.toml` で `DEV_CREDENTIALS=1` を設定するため自動的に有効
 - `mise run app:dev:native-keyring`、`mise run app:dev:signed`、および本番ビルド（`mise run app:build`）では無効（設定で選択されたストレージモードを使用）

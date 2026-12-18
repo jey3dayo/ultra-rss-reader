@@ -21,7 +21,7 @@ Ultra RSS Reader is currently compatibility-first for feed content.
 - The reader renders Rust-sanitized article HTML only.
 - App scripts and main-webview frames remain locked to `'self'` (`script-src 'self'`, `frame-src 'self'`).
 - Remote `http:` / `https:` images are allowed so normal article bodies and thumbnails can render.
-- Web Preview loads publisher pages in a dedicated native child WebView rather than allowing remote iframes inside the main reader webview.
+- Web Preview loads publisher pages in a dedicated native child webview rather than allowing remote iframes inside the main reader webview.
 - The local app database is not encrypted by Ultra RSS Reader at rest in this release.
 - Support/debug copy must not include a stable app or environment fingerprint by default.
 - The app ships no outbound product analytics and no app-action telemetry. It does ship one narrowly scoped outbound crash-reporting path: Sentry error monitoring, described under [Remote Error Monitoring](#remote-error-monitoring).
@@ -129,7 +129,7 @@ Native file selection policy:
 - OPML import should accept `.opml` and `.xml` files selected through a native open dialog; directory selection and unsupported extensions must fail before parsing.
 - OS file drop and drag-and-drop import surfaces, if added, must enter the same OPML import boundary as the native open dialog. Dropped OPML files must apply the same extension allowlist, file-size cap, symlink/private-path refusal policy, content parser, URL validation, account ownership, duplicate handling, diagnostics redaction, cancellation, and progress-state behavior before any persistence mutation.
 - Dropped directories, unsupported extensions, multiple-file drops, symlink files, oversized files, and unreadable files must fail or be ignored before parsing with user-visible feedback that does not reveal raw local paths. A drop cancellation must leave import state idle and must not partially import feeds.
-- Until that boundary exists, app shell surfaces must not subscribe to OS file-drop events or expose a shell-wide file-drop overlay. The browser overlay titlebar drag rail and toolbar actions keep pointer priority through their scoped overlay root, and must not become a fallback file-drop target.
+- Until that boundary exists, app shell surfaces must not subscribe to OS file-drop events or expose a shell-wide file-drop overlay. The Web Preview overlay titlebar drag rail and toolbar actions keep pointer priority through their scoped overlay root, and must not become a fallback file-drop target.
 - OPML export and database backup flows must use native save dialogs, append the expected extension only when the user did not provide one, and show a clear overwrite confirmation before replacing an existing file.
 - Dialog cancellation is a neutral result, not an error. It must not create, delete, or overwrite files and must leave progress state idle.
 - Database backup save locations must be treated as private user-chosen paths and must not be logged or shown in support copy unless redacted.
@@ -391,7 +391,7 @@ Before a custom protocol is registered, the feature contract must define:
 
 Until this contract exists, external URLs must continue to use normal OS/browser handling and must not dispatch app actions through a custom protocol.
 
-### Browser Webview And Article Reader Origin Boundaries
+### Web Preview And Article Reader Origin Boundaries
 
 Decision: treat the embedded browser webview and the article reader as separate origin and state boundaries.
 
@@ -1051,7 +1051,7 @@ preserving the compatibility-first threat-model decision recorded in
 ### Open A Focused Follow-Up
 
 Issue #33 keeps the default policy compatibility-first: reader remote images and
-Web Preview navigation in the native child WebView remain allowed by default, app
+Web Preview navigation in the native child webview remain allowed by default, app
 scripts and main-webview frames remain locked to `script-src 'self'` and
 `frame-src 'self'`, and reader mode must not be described as offline,
 tracker-free, or private browsing. Open a new focused issue instead of deciding

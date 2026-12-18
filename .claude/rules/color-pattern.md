@@ -19,7 +19,7 @@ paths:
 - **設定トグル（`GradientSwitch`）**
   - ON: `var(--gradient-switch-track-on)`（暖色セカンダリの `var(--control-active-warm)`）
   - OFF: `var(--gradient-switch-track-off)`（`var(--color-input)`）
-- **ベース UI の `Switch` / `Checkbox`（`src/components/ui/`）**
+- **Base UI の `Switch` / `Checkbox`（`src/components/ui/`）**
   - ON / チェック済み: `bg-state-success-surface` / `text-state-success-foreground`（`Checkbox` はさらに `border-state-success-border`）
   - OFF / 未チェック: `Switch` は `bg-input`、`Checkbox` は `border-border bg-surface-1`
 
