@@ -44,3 +44,21 @@ describe("resolveArticleListItemPresentation preview noise", () => {
     expect(presentation.normalizedSummary).toBe("1位を獲得しました");
   });
 });
+
+it("hides the secondary row when both previews are disabled despite available content", () => {
+  const row = resolveArticleListItemPresentation({
+    title: "Article title",
+    summary: "Available preview",
+    thumbnail: "https://example.com/image.jpg",
+    isRead: false,
+    isStarred: false,
+    isRecentlyRead: false,
+    textPreview: "false",
+    imagePreviews: "off",
+    unreadSuffix: "unread",
+    starredSuffix: "starred",
+    untitledFallback: "Untitled article",
+  });
+
+  expect(row).toMatchObject({ showSummary: false, showThumbnail: false, showSecondaryRow: false });
+});

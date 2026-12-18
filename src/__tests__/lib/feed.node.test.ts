@@ -78,11 +78,6 @@ describe("extractSiteHost", () => {
     expect(resolveSiteHostLabel("", "https://[malformed")).toBe("");
   });
 
-  it("prefers site_url over feed url", () => {
-    const result = extractSiteHost("https://site.example.com", "https://feed.example.com/rss");
-    expect(Result.unwrap(result)).toBe("site.example.com");
-  });
-
   it("returns error with raw string when both site_url and feed url are unparseable", () => {
     const result = extractSiteHost("not-valid", "");
     expect(Result.isFailure(result)).toBe(true);

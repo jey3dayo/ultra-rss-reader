@@ -12,6 +12,12 @@ function article(overrides: Partial<ArticleReadStateSnapshot>): ArticleReadState
 }
 
 describe("shouldKeepArticleInListQuery", () => {
+  it("keeps only unread starred rows in unreadStarred mode", () => {
+    expect(shouldKeepArticleInListQuery("unreadStarred", article({ is_starred: true }))).toBe(true);
+    expect(shouldKeepArticleInListQuery("unreadStarred", article({ is_starred: true, is_read: true }))).toBe(false);
+    expect(shouldKeepArticleInListQuery("unreadStarred", article({ is_starred: false }))).toBe(false);
+  });
+
   it.each<{
     name: string;
     mode: ReaderFilter | null;

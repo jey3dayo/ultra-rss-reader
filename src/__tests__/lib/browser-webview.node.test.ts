@@ -89,4 +89,16 @@ describe("browser-webview helpers", () => {
       });
     },
   );
+
+  it("scales fractional coordinates before rounding physical pixels", () => {
+    const options = { unit: "physical", scaleFactor: 1.5 } as const;
+    expect(Result.unwrap(toBrowserWebviewBoundsResult(new DOMRect(1.4, 2.4, 3.4, 4.4), options))).toEqual({
+      x: 2,
+      y: 4,
+      width: 5,
+      height: 7,
+      unit: "physical",
+    });
+    expect(Result.unwrapError(toBrowserWebviewBoundsResult(new DOMRect(0, 0, 0.3, 1), options))).toBe("empty_bounds");
+  });
 });

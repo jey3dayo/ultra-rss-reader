@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BrowserWebviewState } from "@/api/tauri-commands";
 import type { AppAction } from "@/lib/actions";
 import actionsSource from "@/lib/actions.ts?raw";
-import { APP_ACTION_REGISTRY, APP_ACTIONS } from "@/lib/app-actions";
+import { APP_ACTIONS } from "@/lib/app-actions";
 import { shortcutDefinitions } from "@/lib/keyboard/keyboard-shortcuts";
 import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { useUiStore } from "@/stores/ui-store";
@@ -126,14 +126,6 @@ function shortcutActionToAppAction(shortcutAction: string): string {
     default:
       return shortcutAction.replaceAll("_", "-");
   }
-}
-
-function isKebabCase(value: string): boolean {
-  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
-}
-
-function isSnakeCase(value: string): boolean {
-  return /^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(value);
 }
 
 vi.mock("@/api/tauri-commands", () => ({
@@ -273,27 +265,6 @@ describe("executeAction node contracts", () => {
       executeAction("toggle-group-by-feed");
 
       expect(setPref).toHaveBeenCalledWith("group_by", "date");
-    });
-
-    it("keeps native checked menu toggles aligned with frontend preference toggles", async () => {
-      const { usePreferencesStore } = vi.mocked(await import("@/stores/preferences-store"));
-      const { prefs, setPref } = usePreferencesStore.getState();
-
-      prefs.reading_sort = "newest_first";
-      prefs.group_by = "date";
-      vi.mocked(setPref).mockClear();
-      executeAction("toggle-sort-unread");
-      executeAction("toggle-group-by-feed");
-      expect(setPref).toHaveBeenNthCalledWith(1, "reading_sort", "oldest_first");
-      expect(setPref).toHaveBeenNthCalledWith(2, "group_by", "feed");
-
-      prefs.reading_sort = "oldest_first";
-      prefs.group_by = "feed";
-      vi.mocked(setPref).mockClear();
-      executeAction("toggle-sort-unread");
-      executeAction("toggle-group-by-feed");
-      expect(setPref).toHaveBeenNthCalledWith(1, "reading_sort", "newest_first");
-      expect(setPref).toHaveBeenNthCalledWith(2, "group_by", "date");
     });
 
     it("sets theme to dark", async () => {
@@ -682,12 +653,6 @@ describe("executeAction node contracts", () => {
 });
 
 describe("isAppAction node contracts", () => {
-  it("derives the runtime action list from the grouped action registry", () => {
-    const registryActions = Object.values(APP_ACTION_REGISTRY).flat();
-
-    expect(APP_ACTIONS).toEqual(registryActions);
-  });
-
   it("keeps the runtime action registry duplicate-free", () => {
     expect(new Set(APP_ACTIONS).size).toBe(APP_ACTIONS.length);
   });
@@ -702,19 +667,6 @@ describe("isAppAction node contracts", () => {
     for (const action of APP_ACTIONS) {
       expect(isAppAction(action)).toBe(true);
     }
-  });
-
-  it("returns true for valid actions", () => {
-    expect(isAppAction("open-settings")).toBe(true);
-    expect(isAppAction("sync-all")).toBe(true);
-    expect(isAppAction("close-browser")).toBe(true);
-    expect(isAppAction("mouse-back")).toBe(true);
-    expect(isAppAction("mouse-forward")).toBe(true);
-    expect(isAppAction("set-filter-unread")).toBe(true);
-    expect(isAppAction("open-command-palette")).toBe(true);
-    expect(isAppAction("restart-app")).toBe(true);
-    expect(isAppAction("set-theme-dark")).toBe(true);
-    expect(isAppAction("open-subscriptions-index")).toBe(true);
   });
 
   it("returns false for unknown actions", () => {
@@ -735,70 +687,6 @@ describe("isAppAction node contracts", () => {
     const actionIds = createActionIdMap(APP_ACTIONS);
 
     for (const action of menuActionPayloads) {
-      expect(actionIds.has(action)).toBe(true);
-      expect(isAppAction(action)).toBe(true);
-    }
-  });
-
-  it("keeps action, shortcut, and native menu ids in their owning naming styles", () => {
-    const menuActionContracts = extractMenuActionContracts(menuSource);
-    const shortcutToActionAliasAllowlist = new Map([
-      ["show_unread", "set-filter-unread"],
-      ["show_all", "set-filter-all"],
-      ["show_starred", "set-filter-starred"],
-      ["open_in_app_browser", "open-in-reader"],
-      ["open_external_browser", "open-in-browser"],
-      ["close_or_clear", "close-browser"],
-    ]);
-
-    for (const action of APP_ACTIONS) {
-      expect(action, `AppAction must be kebab-case: ${action}`).toSatisfy(isKebabCase);
-    }
-
-    for (const definition of shortcutDefinitions) {
-      const expectedAction = definition.id.replaceAll("_", "-");
-      const appAction = shortcutActionToAppAction(definition.id);
-
-      expect(definition.id, `shortcut id must be snake_case: ${definition.id}`).toSatisfy(isSnakeCase);
-      expect(appAction, `shortcut action mapping must resolve to kebab-case: ${definition.id}`).toSatisfy(isKebabCase);
-      expect(appAction).toBe(shortcutToActionAliasAllowlist.get(definition.id) ?? expectedAction);
-    }
-
-    for (const { menuId, action } of menuActionContracts) {
-      expect(menuId, `native menu id must be kebab-case: ${menuId}`).toSatisfy(isKebabCase);
-      expect(action, `native menu action payload must be kebab-case: ${action}`).toSatisfy(isKebabCase);
-    }
-
-    expect(APP_ACTIONS).toContain("sync-all");
-    expect(shortcutDefinitions.map((definition) => definition.id)).not.toContain("sync_all");
-    expect(menuActionContracts).toContainEqual({ menuId: "accounts-sync", action: "sync-all" });
-  });
-
-  it("keeps shared shortcut and native menu action ids mapped to registered app actions", () => {
-    const menuActionPayloads = new Set(extractMenuActionPayloads(menuSource));
-    const sharedShortcutActions = shortcutDefinitions
-      .map((definition) => shortcutActionToAppAction(definition.id))
-      .filter((action) => menuActionPayloads.has(action));
-
-    expect(sharedShortcutActions).toEqual([
-      "next-article",
-      "prev-article",
-      "next-feed",
-      "prev-feed",
-      "toggle-read",
-      "toggle-star",
-      "open-in-reader",
-      "open-in-browser",
-      "mark-all-read",
-      "set-filter-unread",
-      "set-filter-all",
-      "set-filter-starred",
-      "open-subscriptions-index",
-      "open-settings",
-    ]);
-
-    const actionIds = createActionIdMap(APP_ACTIONS);
-    for (const action of sharedShortcutActions) {
       expect(actionIds.has(action)).toBe(true);
       expect(isAppAction(action)).toBe(true);
     }

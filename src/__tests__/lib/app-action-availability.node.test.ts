@@ -96,4 +96,19 @@ describe("non-menu surfaces", () => {
     expect(getAppActionUnavailableReason("open-command-palette", surface, context)).toBeNull();
     expect(getAppActionUnavailableReason("sync-all", surface, context)).toBe("modal-open");
   });
+
+  it.each(["sync-all", "open-add-feed", "mark-all-read"] as const)(
+    "requires an account for %s even inside the open palette",
+    (action) => {
+      const context = { ...idleContext, commandPaletteOpen: true };
+      expect(getAppActionUnavailableReason(action, "commandPalette", { ...context, selectedAccountId: null })).toBe(
+        "unavailable",
+      );
+      expect(getAppActionUnavailableReason(action, "commandPalette", context)).toBeNull();
+    },
+  );
+  it.each(["reload-webview", "close-browser"] as const)("requires browser mode for %s", (action) => {
+    expect(getAppActionUnavailableReason(action, "dispatcher", idleContext)).toBe("unavailable");
+    expect(getAppActionUnavailableReason(action, "dispatcher", { ...idleContext, contentMode: "browser" })).toBeNull();
+  });
 });

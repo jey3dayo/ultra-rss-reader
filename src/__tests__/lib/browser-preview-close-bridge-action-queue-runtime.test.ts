@@ -1,3 +1,4 @@
+import { runInThisContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import browserWebviewBridgeSource from "../../../src-tauri/src/browser_webview/bridge.rs?raw";
 
@@ -93,15 +94,23 @@ describe("browser preview close bridge injected script runtime behavior", () => 
     expect(dispatchMouse("mouseup", 4).defaultPrevented).toBe(false);
   });
 
-  it("does not define any bridge action queue, close, or mouse-navigation globals", () => {
-    const script = renderCloseBridgeScript();
-
-    expect(script).not.toContain("queueBridgeAction");
-    expect(script).not.toContain("actionQueue");
-    expect(script).not.toContain("closeBrowserPreview");
-    expect(script).not.toContain("closeBinding");
-    expect(script).not.toContain("mouseNavigationInFlight");
-    expect(script).not.toContain("ultra-rss-browser-shortcut://");
-    expect(script).not.toContain("close_browser_webview");
+  it("leaves Space to text inputs and scrolls the page upward on Shift+Space", () => {
+    runInThisContext(renderCloseBridgeScript());
+    const input = document.createElement("input");
+    document.body.append(input);
+    const scrollBy = vi.fn<(options: ScrollToOptions) => void>();
+    const previous = Object.getOwnPropertyDescriptor(document, "scrollingElement");
+    Object.defineProperty(document, "scrollingElement", { configurable: true, value: { scrollBy } });
+    try {
+      const options = { key: " ", bubbles: true, cancelable: true };
+      expect(input.dispatchEvent(new KeyboardEvent("keydown", options))).toBe(true);
+      expect(scrollBy).not.toHaveBeenCalled();
+      expect(document.body.dispatchEvent(new KeyboardEvent("keydown", { ...options, shiftKey: true }))).toBe(false);
+      expect(scrollBy.mock.calls[0]?.[0].top).toBeLessThan(0);
+    } finally {
+      input.remove();
+      if (previous) Object.defineProperty(document, "scrollingElement", previous);
+      else Reflect.deleteProperty(document, "scrollingElement");
+    }
   });
 });

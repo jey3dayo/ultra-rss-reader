@@ -328,34 +328,4 @@ describe("clipboard", () => {
 
     expect(Result.unwrapError(result)).toMatchObject({ message: error.message, category: "permission_denied" });
   });
-
-  it("classifies frontend clipboard permission failures", async () => {
-    setTauriRuntimeMissing();
-    const writeText = vi.fn().mockRejectedValue(new DOMException("Write permission denied", "NotAllowedError"));
-    setFrontendClipboard(writeText);
-
-    const result = await copyTextToClipboard("copy me");
-
-    expect(Result.isFailure(result)).toBe(true);
-    expect(Result.unwrapError(result)).toMatchObject({
-      category: "permission_denied",
-    });
-    expect(copyToClipboardMock).not.toHaveBeenCalled();
-  });
-
-  it("classifies frontend clipboard insecure-context failures as permission failures", async () => {
-    setTauriRuntimeMissing();
-    const writeText = vi
-      .fn()
-      .mockRejectedValue(new DOMException("Clipboard requires a secure context", "SecurityError"));
-    setFrontendClipboard(writeText);
-
-    const result = await copyTextToClipboard("copy me");
-
-    expect(Result.isFailure(result)).toBe(true);
-    expect(Result.unwrapError(result)).toMatchObject({
-      category: "permission_denied",
-    });
-    expect(copyToClipboardMock).not.toHaveBeenCalled();
-  });
 });

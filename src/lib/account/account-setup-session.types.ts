@@ -1,10 +1,10 @@
 export type AccountSetupSessionOwner = "add-account" | "account-detail";
 
-export type AccountSetupVerificationSessionState = "verifying";
-export type AccountSetupTrackedAccountSessionState = "syncing" | "failed" | "succeeded";
+type AccountSetupVerificationSessionState = "verifying";
+type AccountSetupTrackedAccountSessionState = "syncing" | "failed" | "succeeded";
 export type AccountSetupSessionState = AccountSetupVerificationSessionState | AccountSetupTrackedAccountSessionState;
 
-export type AccountSetupAddAccountVerificationSession = {
+type AccountSetupAddAccountVerificationSession = {
   owner: "add-account";
   state: AccountSetupVerificationSessionState;
 };
@@ -26,7 +26,7 @@ type AccountSetupTrackedAccountFailedSession = AccountSetupTrackedAccountSession
 
 type AccountSetupTrackedAccountSucceededSession = AccountSetupTrackedAccountSessionBase<"succeeded">;
 
-export type AccountSetupTrackedAccountSession =
+type AccountSetupTrackedAccountSession =
   | AccountSetupTrackedAccountSyncingSession
   | AccountSetupTrackedAccountFailedSession
   | AccountSetupTrackedAccountSucceededSession;

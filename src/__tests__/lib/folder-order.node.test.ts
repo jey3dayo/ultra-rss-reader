@@ -4,6 +4,7 @@ import {
   applyVisibleReorderToFullOrder,
   buildFullFolderOrderAfterVisibleMove,
   buildNameOrderedFolderIds,
+  resolveVisibleFolderNeighbor,
   sortSidebarFolders,
 } from "@/lib/sidebar/folder-order";
 
@@ -69,5 +70,43 @@ describe("folder-order", () => {
 
   it("builds name ordered folder ids", () => {
     expect(buildNameOrderedFolderIds(folders)).toEqual(["folder-a", "folder-b", "folder-c"]);
+  });
+
+  it("resolves visible neighbors and insertion indices without wrapping", () => {
+    const ids = ["a", "b", "c"];
+    expect(resolveVisibleFolderNeighbor(ids, "b", "up")).toEqual({
+      neighborId: "a",
+      targetVisibleIndex: 0,
+      position: 1,
+    });
+    expect(resolveVisibleFolderNeighbor(ids, "b", "down")).toEqual({
+      neighborId: "c",
+      targetVisibleIndex: 3,
+      position: 3,
+    });
+    expect(resolveVisibleFolderNeighbor(ids, "a", "up")).toBeNull();
+    expect(resolveVisibleFolderNeighbor(ids, "c", "down")).toBeNull();
+    expect(resolveVisibleFolderNeighbor(ids, "missing", "down")).toBeNull();
+  });
+
+  it("breaks manual order ties by id even when names sort differently", () => {
+    const tied = folders.map((folder) => ({
+      ...folder,
+      sort_order: 0,
+      name: folder.id === "folder-a" ? "Zulu" : folder.name,
+    }));
+    expect(sortSidebarFolders(tied, "manual").map((folder) => folder.id)).toEqual(["folder-a", "folder-b", "folder-c"]);
+  });
+
+  it("preserves the full order when the moved id is absent from the visible list", () => {
+    expect(
+      buildFullFolderOrderAfterVisibleMove({
+        folders,
+        folderOrderMode: "manual",
+        visibleOrderedFolderIds: ["folder-a", "folder-c"],
+        movedFolderId: "missing",
+        targetVisibleIndex: 0,
+      }),
+    ).toEqual(["folder-a", "folder-b", "folder-c"]);
   });
 });

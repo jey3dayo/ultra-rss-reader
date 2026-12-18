@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPreferredAccountId } from "@/lib/account/account-selection";
+import { getPreferredAccountId, resolveReaderAccounts } from "@/lib/account/account-selection";
 
 const accounts = [{ id: "acc-disabled", disabled: true }, { id: "acc-1" }, { id: "acc-2" }];
 
@@ -19,7 +19,38 @@ describe("account selection", () => {
         "acc-disabled",
       ),
     ).toBe("acc-active");
+  });
 
-    expect(getPreferredAccountId([{ id: "acc-existing" }], "acc-existing")).toBe("acc-existing");
+  it("returns null when every account is disabled", () => {
+    expect(
+      getPreferredAccountId(
+        [
+          { id: "a", disabled: true },
+          { id: "b", enabled: false },
+        ],
+        "b",
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("resolveReaderAccounts", () => {
+  it("waits for a successful idle query before treating an empty list as first run", () => {
+    expect(resolveReaderAccounts({ isSuccess: true, fetchStatus: "fetching", data: [] })).toEqual({
+      accounts: undefined,
+      isFirstRun: false,
+    });
+    expect(resolveReaderAccounts({ isSuccess: false, fetchStatus: "idle", data: [] })).toEqual({
+      accounts: undefined,
+      isFirstRun: false,
+    });
+    expect(resolveReaderAccounts({ isSuccess: true, fetchStatus: "idle", data: [] })).toEqual({
+      accounts: [],
+      isFirstRun: true,
+    });
+    expect(resolveReaderAccounts({ isSuccess: true, fetchStatus: "idle", data: accounts })).toEqual({
+      accounts,
+      isFirstRun: false,
+    });
   });
 });
