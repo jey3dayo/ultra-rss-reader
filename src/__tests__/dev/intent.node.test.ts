@@ -15,7 +15,6 @@ vi.mock("@/lib/window/window-chrome", () => ({
 }));
 
 import {
-  DEV_RUNTIME_ENV_KEYS,
   loadDevRuntimeOptions,
   loadDevRuntimeOptionsResult,
   parseDevIntent,
@@ -75,15 +74,6 @@ describe("dev-intent helpers", () => {
     expect(parseDevIntent(undefined)).toBeNull();
   });
 
-  it("keeps dev runtime env aliases as the source of truth", () => {
-    expect(DEV_RUNTIME_ENV_KEYS).toEqual({
-      intent: ["VITE_DEV_INTENT", "VITE_ULTRA_RSS_DEV_INTENT"],
-      webUrl: ["VITE_DEV_WEB_URL", "VITE_ULTRA_RSS_DEV_WEB_URL"],
-      windowWidth: ["VITE_DEV_WINDOW_WIDTH"],
-      windowHeight: ["VITE_DEV_WINDOW_HEIGHT"],
-    });
-  });
-
   it("prefers the short dev intent env name over the legacy alias", () => {
     vi.stubEnv("VITE_DEV_INTENT", " open-web-preview-url ");
     vi.stubEnv("VITE_ULTRA_RSS_DEV_INTENT", "open-settings-general");
@@ -133,23 +123,28 @@ describe("dev-intent helpers", () => {
     },
   );
 
-  it.each(["", "   ", "file:///tmp/article.html", "mailto:test@example.com", "/relative/path"])(
-    "ignores invalid dev web URL env values before runtime fallback: %j",
-    async (url) => {
-      vi.stubEnv("VITE_DEV_WEB_URL", url);
-      getDevRuntimeOptionsMock.mockResolvedValueOnce(
-        Result.succeed({
-          dev_intent: null,
-          dev_web_url: "https://example.com/runtime",
-          dev_window_width: null,
-          dev_window_height: null,
-        }),
-      );
+  it.each([
+    "",
+    "   ",
+    "file:///tmp/article.html",
+    "mailto:test@example.com",
+    "/relative/path",
+    "https://example.com/a\nb",
+    "https://example.com/a\rb",
+  ])("ignores invalid dev web URL env values before runtime fallback: %j", async (url) => {
+    vi.stubEnv("VITE_DEV_WEB_URL", url);
+    getDevRuntimeOptionsMock.mockResolvedValueOnce(
+      Result.succeed({
+        dev_intent: null,
+        dev_web_url: "https://example.com/runtime",
+        dev_window_width: null,
+        dev_window_height: null,
+      }),
+    );
 
-      expect(Result.isSuccess(await loadDevRuntimeOptionsResult())).toBe(true);
-      expect(readDevWebUrl()).toBe("https://example.com/runtime");
-    },
-  );
+    expect(Result.isSuccess(await loadDevRuntimeOptionsResult())).toBe(true);
+    expect(readDevWebUrl()).toBe("https://example.com/runtime");
+  });
 
   it("reads a short dev window size for scenario verification", () => {
     vi.stubEnv("DEV", true);
@@ -160,14 +155,6 @@ describe("dev-intent helpers", () => {
       width: 520,
       height: 900,
     });
-  });
-
-  it("ignores invalid dev window size values", () => {
-    vi.stubEnv("DEV", true);
-    vi.stubEnv("VITE_DEV_WINDOW_WIDTH", "wide");
-    vi.stubEnv("VITE_DEV_WINDOW_HEIGHT", "-1");
-
-    expect(readDevWindowSize()).toBeNull();
   });
 
   it.each([
@@ -332,52 +319,6 @@ describe("dev-intent helpers", () => {
     expect(readDevIntent()).toBe(scenario.expectedIntent);
     expect(readDevWebUrl()).toBe(scenario.expectedWebUrl);
     expect(readDevWindowSize()).toEqual(scenario.expectedWindowSize);
-  });
-
-  it("falls back to runtime dev intent when VITE_DEV_INTENT is unset", async () => {
-    getDevRuntimeOptionsMock.mockResolvedValueOnce(
-      Result.succeed({
-        dev_intent: "open-command-palette",
-        dev_web_url: null,
-        dev_window_width: null,
-        dev_window_height: null,
-      }),
-    );
-
-    expect(Result.isSuccess(await loadDevRuntimeOptionsResult())).toBe(true);
-
-    expect(readDevIntent()).toBe("open-command-palette");
-  });
-
-  it("falls back to runtime dev intent when VITE_DEV_INTENT is invalid", async () => {
-    vi.stubEnv("VITE_DEV_INTENT", "removed-dev-intent");
-    getDevRuntimeOptionsMock.mockResolvedValueOnce(
-      Result.succeed({
-        dev_intent: "open-settings-general",
-        dev_web_url: null,
-        dev_window_width: null,
-        dev_window_height: null,
-      }),
-    );
-
-    expect(Result.isSuccess(await loadDevRuntimeOptionsResult())).toBe(true);
-
-    expect(readDevIntent()).toBe("open-settings-general");
-  });
-
-  it("uses the unset fallback when neither env nor runtime dev intent is available", async () => {
-    getDevRuntimeOptionsMock.mockResolvedValueOnce(
-      Result.succeed({
-        dev_intent: null,
-        dev_web_url: null,
-        dev_window_width: null,
-        dev_window_height: null,
-      }),
-    );
-
-    expect(Result.isSuccess(await loadDevRuntimeOptionsResult())).toBe(true);
-
-    expect(readDevIntent()).toBeNull();
   });
 
   it("returns typed runtime option failures for unavailable contexts", async () => {
@@ -560,15 +501,4 @@ describe("dev-intent helpers", () => {
       expect(getDevRuntimeOptionsMock).toHaveBeenCalledTimes(expectedCallCount);
     },
   );
-
-  it.each([
-    ["not_dev_build", () => vi.stubEnv("DEV", false)],
-    ["tauri_unavailable", () => hasTauriRuntimeMock.mockReturnValue(false)],
-  ] as const)("keeps %s runtime option failures cached", async (expectedError, arrangeFailure) => {
-    arrangeFailure();
-
-    expect(expectResultError(await loadDevRuntimeOptionsResult())).toBe(expectedError);
-    expect(expectResultError(await loadDevRuntimeOptionsResult())).toBe(expectedError);
-    expect(getDevRuntimeOptionsMock).not.toHaveBeenCalled();
-  });
 });

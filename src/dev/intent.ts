@@ -15,7 +15,7 @@ export type DevWindowSize = {
   height: number | null;
 };
 
-export const DEV_RUNTIME_ENV_KEYS = {
+const DEV_RUNTIME_ENV_KEYS = {
   intent: ["VITE_DEV_INTENT", "VITE_ULTRA_RSS_DEV_INTENT"],
   webUrl: ["VITE_DEV_WEB_URL", "VITE_ULTRA_RSS_DEV_WEB_URL"],
   windowWidth: ["VITE_DEV_WINDOW_WIDTH"],

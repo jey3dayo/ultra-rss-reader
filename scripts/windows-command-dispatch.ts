@@ -15,7 +15,7 @@ import {
 
 export { isWslEnvironment, pickWindowsEnvOverrides } from "./lib/windows-dispatch.ts";
 
-export function buildLocalCommandSpawnSpec(command: string, args: string[]): SpawnSpec {
+function buildLocalCommandSpawnSpec(command: string, args: string[]): SpawnSpec {
   return { command, args };
 }
 

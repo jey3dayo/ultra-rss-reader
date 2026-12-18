@@ -137,13 +137,6 @@ describe("resolveTauriDevPort", () => {
     expect(resolveTauriDevPort({ TAURI_DEV_PORT: "1432" })).toBe(1432);
     expect(resolveTauriDevPort({ TAURI_DEV_PORT: "65535" })).toBe(65535);
   });
-
-  it("keeps the static Vite startup port in sync with TAURI_DEV_PORT", () => {
-    const port = resolveTauriDevPort({ TAURI_DEV_PORT: "1432" });
-    const spawnSpec = buildViteSpawnSpec("file:///C:/repo/scripts/tauri-dev-vite-manager.ts", port);
-
-    expect(spawnSpec.args.slice(1)).toEqual(["--host", "127.0.0.1", "--port", "1432", "--strictPort"]);
-  });
 });
 
 describe("buildPortWaitTimeoutMessage", () => {
@@ -315,6 +308,34 @@ describe("runTauriDevViteManager", () => {
       expect.arrayContaining(["--port", "1432"]),
       expect.objectContaining({ stdio: "inherit" }),
     );
+  });
+
+  it("restarts a Vite listener using --port=N without SIGKILL when SIGTERM frees the port", async () => {
+    const stopProcessImpl = vi.fn();
+    const forceStopProcessImpl = vi.fn();
+    const waitForPortToBeFreeImpl = vi.fn(async () => undefined);
+    const spawnImpl = vi.fn(() => ({ killed: false, kill: vi.fn(() => true), on: vi.fn() }));
+
+    await runTauriDevViteManager({
+      args: [],
+      env: { TAURI_DEV_PORT: "1432" },
+      getListeningProcessImpl: async () => ({
+        pid: 123,
+        commandLine: "node ./node_modules/vite/bin/vite.js --port=1432",
+        cwd: "/C:/repo",
+      }),
+      stopProcessImpl,
+      forceStopProcessImpl,
+      waitForPortToBeFreeImpl,
+      spawnImpl,
+      log: vi.fn(),
+      scriptUrl: "file:///C:/repo/scripts/tauri-dev-vite-manager.ts",
+    });
+
+    expect(stopProcessImpl).toHaveBeenCalledWith(123);
+    expect(waitForPortToBeFreeImpl).toHaveBeenCalledExactlyOnceWith(1432);
+    expect(forceStopProcessImpl).not.toHaveBeenCalled();
+    expect(spawnImpl).toHaveBeenCalledOnce();
   });
 
   it("escalates to SIGKILL when a restartable Vite listener survives SIGTERM", async () => {

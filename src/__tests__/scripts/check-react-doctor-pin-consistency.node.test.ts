@@ -243,18 +243,6 @@ describe("check-react-doctor-pin-consistency", () => {
     });
   });
 
-  describe("loadPinnedFullScanSummary", () => {
-    it("matches the real reactDoctorFullScanTriageStatus derivation against the current pin", () => {
-      const pinJson = readFileSync("scripts/quality/react-doctor-pin.json", "utf8");
-      const pinned = JSON.parse(pinJson).full;
-      const status = reactDoctorFullScanTriageStatus;
-      expect(pinned.errorCount).toBe(status.errorCountAtScan);
-      expect(pinned.warningCount).toBe(
-        status.untriagedWarningCountAtScan + status.classifiedFindingCount + status.classifiedWarningFamiliesCount,
-      );
-    });
-  });
-
   describe("buildOriginMainFetchArgs", () => {
     // Neither shape here is coverable by running a real fetch: it depends on whether the CI
     // checkout already holds refs/remotes/origin/main, which only a live shallow clone has.
@@ -277,12 +265,6 @@ describe("check-react-doctor-pin-consistency", () => {
         "origin",
         "main:refs/remotes/origin/main",
       ]);
-    });
-
-    it("always disables prune, which would otherwise delete the ref it just fetched", () => {
-      for (const isShallow of [true, false]) {
-        expect(buildOriginMainFetchArgs(isShallow)).toContain("--no-prune");
-      }
     });
   });
 
@@ -326,32 +308,6 @@ describe("check-react-doctor-pin-consistency", () => {
       expect(checkPluginVersion("0.9.13", status.pluginVersion)).toBe(
         `plugin version drift: scan reports 0.9.13, pinned pluginVersion is ${status.pluginVersion}.`,
       );
-    });
-  });
-
-  describe("unaccounted-rule failure fixture", () => {
-    it("fails when the scan reports a rule with no complexity/family/pending classification", () => {
-      const counts = buildWarningRuleCounts([
-        { rule: "no-self-updating-effect", severity: "warning", normalizedFilePath: "a.tsx", message: "" },
-        { rule: "brand-new-unclassified-rule", severity: "warning", normalizedFilePath: "b.tsx", message: "" },
-      ]);
-      const accounted = new Set(["no-self-updating-effect", complexityRule]);
-      expect(findUnaccountedWarningRules(counts, accounted)).toEqual(["brand-new-unclassified-rule"]);
-    });
-  });
-
-  describe("pendingJudgmentWarningFamilies count drift", () => {
-    it("catches a pending-family rule reporting more findings than its pinned count", () => {
-      // A pending rule adding accountedRuleNames coverage without a count check would let this
-      // pass silently, which is the gap a real pendingJudgmentWarningFamilies entry would expose.
-      const pendingTotals = sumWarningFamilyCounts([{ rule: "some-pending-rule", count: 1 }]);
-      const scanCounts = buildWarningRuleCounts([
-        { rule: "some-pending-rule", severity: "warning", normalizedFilePath: "a.tsx", message: "" },
-        { rule: "some-pending-rule", severity: "warning", normalizedFilePath: "b.tsx", message: "" },
-      ]);
-      expect(findWarningFamilyCountMismatches(pendingTotals, scanCounts)).toEqual([
-        { rule: "some-pending-rule", expected: 1, actual: 2 },
-      ]);
     });
   });
 

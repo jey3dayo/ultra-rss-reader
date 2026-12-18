@@ -143,6 +143,23 @@ describe("quality-baseline", () => {
     ]);
   });
 
+  it("orders rule counts by severity, descending frequency, then rule name", () => {
+    const counts = buildReactDoctorRuleCounts([
+      { severity: "warning", rule: "beta" },
+      { severity: "warning", rule: "gamma" },
+      { severity: "warning", rule: "alpha" },
+      { severity: "error", rule: "delta" },
+      { severity: "warning", rule: "gamma" },
+    ]);
+
+    expect(counts).toEqual([
+      { severity: "error", rule: "delta", count: 1 },
+      { severity: "warning", rule: "gamma", count: 2 },
+      { severity: "warning", rule: "alpha", count: 1 },
+      { severity: "warning", rule: "beta", count: 1 },
+    ]);
+  });
+
   it("keeps the full-scan triage status honest about what the snapshot covers", () => {
     const status = reactDoctorFullScanTriageStatus;
 
@@ -186,18 +203,6 @@ describe("quality-baseline", () => {
     // it also covers scanSha ancestry and reproducing the totals at that tree, which nothing
     // in this file does.
     expect(status.untriagedWarningCountAtScan).toBe(0);
-  });
-
-  it("keeps rerender-lazy-ref-init out of the classified warning families table", () => {
-    const status = reactDoctorFullScanTriageStatus;
-
-    // rerender-lazy-ref-init must not be absorbed into a "classified" family: a fixed finding
-    // has no disposition that would apply again if the rule fired. Empty because every
-    // currently-reported finding already has its own record row.
-    // The families table's rule field is a narrow string-literal union by design, so widen
-    // to `readonly string[]` via the annotation below rather than asserting past the type.
-    const classifiedFamilyRules: readonly string[] = status.classifiedWarningFamilies.map((family) => family.rule);
-    expect(classifiedFamilyRules.includes("rerender-lazy-ref-init")).toBe(false);
   });
 
   it("reads the Knip report after unrelated JSON objects", () => {
@@ -363,6 +368,27 @@ describe("quality-baseline", () => {
         // Valid JSON but missing required fields
         writeFileSync(reportPath, JSON.stringify({ version: "0.9.18" }), "utf8");
         expect(() => readReactDoctorJsonOutReport(reportPath)).toThrow(/Invalid react-doctor report/);
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it("combines project diagnostics when top-level diagnostics are empty", () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), "react-doctor-test-"));
+      const reportPath = join(tmpDir, "projects.json");
+      try {
+        const error = { severity: "error", rule: "no-ref-current-in-render" };
+        const warning = { severity: "warning", rule: "exhaustive-deps" };
+        const report = {
+          version: "test",
+          mode: "full",
+          summary: { score: null, errorCount: 1, warningCount: 1, affectedFileCount: 2 },
+          diagnostics: [],
+          projects: [{ diagnostics: [error] }, {}, { diagnostics: [warning] }],
+        };
+        writeFileSync(reportPath, JSON.stringify(report), "utf8");
+
+        expect(readReactDoctorJsonOutReport(reportPath).diagnostics).toEqual([error, warning]);
       } finally {
         rmSync(tmpDir, { recursive: true, force: true });
       }

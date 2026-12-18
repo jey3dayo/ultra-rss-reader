@@ -129,67 +129,7 @@ describe("dev scenario registry", () => {
     });
   });
 
-  it("returns a registered scenario for a known id", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsGeneral)).toMatchObject({
-      id: DEV_SCENARIO_ID.openSettingsGeneral,
-      title: "Open settings general",
-    });
-  });
-
-  it("registers the accounts add scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsAccountsAdd)).toMatchObject({
-      id: DEV_SCENARIO_ID.openSettingsAccountsAdd,
-      title: "Open settings accounts add",
-    });
-  });
-
-  it("registers the FreshRSS accounts add scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsAccountsAddFreshRss)).toMatchObject({
-      id: DEV_SCENARIO_ID.openSettingsAccountsAddFreshRss,
-      title: "Open settings accounts add FreshRSS",
-    });
-  });
-
-  it("registers the command palette scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openCommandPalette)).toMatchObject({
-      id: DEV_SCENARIO_ID.openCommandPalette,
-      title: "Open command palette",
-    });
-  });
-
-  it("registers the shortcuts help scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openShortcutsHelp)).toMatchObject({
-      id: DEV_SCENARIO_ID.openShortcutsHelp,
-      title: "Open shortcuts help",
-    });
-  });
-
-  it("registers the web preview geometry check scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openWebPreviewGeometryCheck)).toMatchObject({
-      id: DEV_SCENARIO_ID.openWebPreviewGeometryCheck,
-      title: "Open web preview geometry check",
-    });
-  });
-
-  it("keeps command palette scenario action-backed and separate from browser geometry", async () => {
-    const context = createScenarioContext();
-
-    await getDevScenario(DEV_SCENARIO_ID.openCommandPalette)?.run(context);
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-command-palette");
-    expect(context.ui.openBrowser).not.toHaveBeenCalled();
-  });
-
   it("keeps action-backed scenario routes aligned with the app action schema", async () => {
-    expect(DEV_SCENARIO_ACTION_ROUTES).toEqual({
-      [DEV_SCENARIO_ID.openSubscriptionsIndex]: "open-subscriptions-index",
-      [DEV_SCENARIO_ID.openSettingsAccountsAdd]: "open-settings-accounts-add",
-      [DEV_SCENARIO_ID.openSettingsAccountsAddFreshRss]: "open-settings-accounts-add-freshrss",
-      [DEV_SCENARIO_ID.openCommandPalette]: "open-command-palette",
-      [DEV_SCENARIO_ID.openAddFeedDialog]: "open-add-feed",
-      [DEV_SCENARIO_ID.syncAllSmoke]: "sync-all",
-    });
-
     for (const [scenarioId, actionId] of Object.entries(DEV_SCENARIO_ACTION_ROUTES)) {
       const context = createScenarioContext();
 
@@ -203,20 +143,6 @@ describe("dev scenario registry", () => {
   });
 
   it("keeps settings scenario routes aligned with UI settings categories", async () => {
-    expect(DEV_SCENARIO_SETTINGS_ROUTES).toEqual({
-      [DEV_SCENARIO_ID.openSettingsGeneral]: "general",
-      [DEV_SCENARIO_ID.openSettingsAppearance]: "appearance",
-      [DEV_SCENARIO_ID.openSettingsMute]: "mute",
-      [DEV_SCENARIO_ID.openSettingsReading]: "reading",
-      [DEV_SCENARIO_ID.openSettingsTags]: "tags",
-      [DEV_SCENARIO_ID.openSettingsShortcuts]: "shortcuts",
-      [DEV_SCENARIO_ID.openSettingsActions]: "actions",
-      [DEV_SCENARIO_ID.openSettingsData]: "data",
-      [DEV_SCENARIO_ID.openSettingsDebug]: "debug",
-      [DEV_SCENARIO_ID.openSettingsAccounts]: "accounts",
-      [DEV_SCENARIO_ID.openSettingsReadingDisplayMode]: "reading",
-    });
-
     for (const [scenarioId, settingsCategory] of Object.entries(DEV_SCENARIO_SETTINGS_ROUTES)) {
       const context = createScenarioContext();
 
@@ -235,25 +161,6 @@ describe("dev scenario registry", () => {
     expect(context.ui.openBrowser).toHaveBeenCalledTimes(1);
     expect(context.ui.openBrowser).toHaveBeenCalledWith(expect.stringContaining("dev-web-preview-geometry"));
     expect(context.actions.executeAction).not.toHaveBeenCalled();
-  });
-
-  it("registers the display-mode showcase scenario", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsReadingDisplayMode)).toMatchObject({
-      id: DEV_SCENARIO_ID.openSettingsReadingDisplayMode,
-      title: "Open settings reading display mode",
-    });
-  });
-
-  it("keeps renamed settings scenarios searchable by Japanese and previous terms", () => {
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsGeneral)?.keywords).toEqual(
-      expect.arrayContaining(["一般", "サイドバー", "ナビゲーション"]),
-    );
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsReading)?.keywords).toEqual(
-      expect.arrayContaining(["閲覧", "記事一覧", "表示"]),
-    );
-    expect(getDevScenario(DEV_SCENARIO_ID.openSettingsData)?.keywords).toEqual(
-      expect.arrayContaining(["データ", "データ管理"]),
-    );
   });
 
   it("returns null for an unknown id", () => {

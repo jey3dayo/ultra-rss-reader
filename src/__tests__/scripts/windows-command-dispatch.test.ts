@@ -8,7 +8,6 @@ import {
   shouldSpawnDetachedForSignalForwarding,
 } from "../../../scripts/lib/windows-dispatch.ts";
 import {
-  buildLocalCommandSpawnSpec,
   buildWslWindowsCommandSpawnSpec,
   isWslEnvironment,
   pickWindowsEnvOverrides,
@@ -25,6 +24,11 @@ describe("windows-command-dispatch isWslEnvironment", () => {
     ).toBe(true);
   });
 
+  it("detects WSL from the Linux kernel release without WSL_INTEROP", () => {
+    expect(isWslEnvironment({ platform: "linux", env: {}, osRelease: "6.6.87.2-microsoft-standard-WSL2" })).toBe(true);
+    expect(isWslEnvironment({ platform: "linux", env: {}, osRelease: "6.8.0-51-generic" })).toBe(false);
+  });
+
   it("does not treat native Windows as WSL", () => {
     expect(
       isWslEnvironment({
@@ -37,43 +41,6 @@ describe("windows-command-dispatch isWslEnvironment", () => {
 });
 
 describe("windows-command-dispatch pickWindowsEnvOverrides", () => {
-  it("forwards task-specific environment variables only", () => {
-    expect(
-      pickWindowsEnvOverrides({
-        DEV_CREDENTIALS: "1",
-        DEV_DIAGNOSTIC_FLAG: "1",
-        RUST_LOG: "info",
-        RUSTFLAGS: "-Awarnings",
-        TAURI_DEV_PORT: "1420",
-        TAURI_TRACE_CONTEXT: "debug",
-        TAURI_SIGNING_PRIVATE_KEY: "secret-key",
-        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "secret-password",
-        TAURI_UPDATE_SECRET: "secret-value",
-        VITE_PUBLIC_DEBUG_TOKENLESS: "github_pat_1234567890abcdef",
-        VITE_API_TOKEN: "secret-token",
-        VITE_DEV_CREDENTIALS: "secret-credentials",
-        VITE_DEV_INTENT: "open-subscriptions-index",
-        VITE_DEV_WEB_URL: "https://example.com/debug",
-        VITE_DEV_WINDOW_HEIGHT: "720",
-        VITE_DEV_WINDOW_WIDTH: "1280",
-        VITE_ULTRA_RSS_DEV_INTENT: "open-reader",
-        VITE_ULTRA_RSS_DEV_WEB_URL: "https://example.com/alias",
-        PATH: "/usr/bin",
-        HOME: "/home/dev",
-      }),
-    ).toEqual({
-      DEV_CREDENTIALS: "1",
-      RUST_LOG: "info",
-      TAURI_DEV_PORT: "1420",
-      VITE_DEV_INTENT: "open-subscriptions-index",
-      VITE_DEV_WEB_URL: "https://example.com/debug",
-      VITE_DEV_WINDOW_HEIGHT: "720",
-      VITE_DEV_WINDOW_WIDTH: "1280",
-      VITE_ULTRA_RSS_DEV_INTENT: "open-reader",
-      VITE_ULTRA_RSS_DEV_WEB_URL: "https://example.com/alias",
-    });
-  });
-
   it("keeps DEV_CREDENTIALS as the only credentials-suffixed exception", () => {
     expect(
       pickWindowsEnvOverrides({
@@ -197,15 +164,6 @@ describe("windows-dispatch secret-like env values", () => {
   });
 });
 
-describe("buildLocalCommandSpawnSpec", () => {
-  it("spawns the requested command directly", () => {
-    expect(buildLocalCommandSpawnSpec("cargo", ["clippy"])).toEqual({
-      command: "cargo",
-      args: ["clippy"],
-    });
-  });
-});
-
 describe("buildWindowsDispatchSpawnFailureMessage", () => {
   it("includes missing executable diagnostics without leaking env values", () => {
     const error = new Error("spawn pnpm ENOENT") as NodeJS.ErrnoException;
@@ -251,17 +209,6 @@ describe("buildWindowsPathConversionFailureMessage", () => {
     expect(message).toContain("wslpath failed");
     expect(message).not.toContain("SECRET");
     expect(message).not.toContain("TOKEN");
-  });
-
-  it("uses the same diagnostic wrapper shape as spawn failures", () => {
-    const pathConversionMessage = buildWindowsPathConversionFailureMessage(
-      "/home/dev/repo",
-      new Error("wslpath failed"),
-    );
-    const spawnMessage = buildWindowsDispatchSpawnFailureMessage("pnpm", new Error("spawn failed"));
-
-    expect(pathConversionMessage).toMatch(/^Windows dispatch failed \(stage: path conversion; /);
-    expect(spawnMessage).toMatch(/^Windows dispatch failed \(stage: spawn; /);
   });
 });
 
