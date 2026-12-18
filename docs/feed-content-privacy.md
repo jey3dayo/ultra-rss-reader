@@ -228,14 +228,14 @@ Clipboard support-copy contract:
 Storage quota contract:
 
 - Browser storage quota exhaustion must not cascade into additional local storage writes for preferences, sidebar expanded-folder state, command history, or debug diagnostics.
-- Preferences, sidebar, history, and debug surfaces must continue with in-memory fallback and preserve recovery UI when persistence fails.
+- Preferences, sidebar expanded-folder state, command history, and debug diagnostics must all continue with in-memory fallback when local storage writes fail, and recovery UI must remain visible when persistence fails.
 - A warning-once diagnostic may be emitted only by the diagnostics owner and must not require a successful local storage write to suppress repeats.
 
 ### User-Facing Error Correlation
 
 Decision: user-facing copy may show a stable support code for the error category, but diagnostics identifiers are ephemeral log-correlation values and must not be treated as stable user or device identifiers.
 
-Support codes should identify broad recovery areas such as network, account auth, keyring, database recovery, or migration recovery. Diagnostics IDs may be generated per event or per export for support correlation, but they must not encode private data and must not be reused across unrelated support tickets. User-facing copy must keep recovery guidance separate from raw diagnostic detail.
+User-facing copy may show a stable support code for the broad recovery area, such as network, account auth, keyring, database recovery, or migration recovery. Diagnostics IDs are ephemeral log-correlation values generated per event or export. They must not encode private data, must not be reused across unrelated support tickets, and must not be reused as stable user, device, account, or environment identifiers. Recovery guidance must stay separate from raw diagnostic detail: if a support code or diagnostics ID is shown, the visible copy still needs an action the user can take.
 
 ### Local App Action Diagnostics
 
