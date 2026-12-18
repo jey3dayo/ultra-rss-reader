@@ -171,19 +171,19 @@ Commands (IPC boundary)
                       └── Infra (SQLite, HTTP, providers)
 ```
 
-| Module             | Responsibility                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| `domain/`          | Core types (Account, Feed, Article, Folder), DomainError, provider traits          |
-| `repository/`      | Data access trait definitions                                                      |
-| `infra/db/`        | SQLite implementations, migrations, DbManager                                      |
-| `infra/provider/`  | FeedProvider implementations (local RSS, FreshRSS GReader)                         |
+| Module             | Responsibility                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`          | Core types (Account, Feed, Article, Folder), DomainError, provider traits                                                                                   |
+| `repository/`      | Data access trait definitions                                                                                                                               |
+| `infra/db/`        | SQLite implementations, migrations, DbManager                                                                                                               |
+| `infra/provider/`  | FeedProvider implementations (local RSS, FreshRSS GReader)                                                                                                  |
 | `service/`         | app_error, article_materializer, feed_tag_sync, feed_validation, local_account_sync, local_account_sync_apply, opml, settings_profile, sync, sync_scheduler |
-| `commands/`        | Tauri IPC handlers, DTOs, AppState                                                 |
-| `browser_webview/` | Native child WebView lifecycle, bounds, and navigation for Web Preview             |
-| `menu/`            | Native application menu construction and action routing                            |
-| `platform/`        | Platform capability detection and OS-specific runtime behavior                     |
-| `startup/`         | App initialization, logging, panic hook, and database bootstrap                    |
-| `cli/`             | CLI diagnostics and command-line helpers                                           |
+| `commands/`        | Tauri IPC handlers, DTOs, AppState                                                                                                                          |
+| `browser_webview/` | Native child WebView lifecycle, bounds, and navigation for Web Preview                                                                                      |
+| `menu/`            | Native application menu construction and action routing                                                                                                     |
+| `platform/`        | Platform capability detection and OS-specific runtime behavior                                                                                              |
+| `startup/`         | App initialization, logging, panic hook, and database bootstrap                                                                                             |
+| `cli/`             | CLI diagnostics and command-line helpers                                                                                                                    |
 
 Error mapping: `DomainError` → `AppError` at the command boundary (`Network`, `ResponseHeaderTimeout`, `RateLimit` → `Retryable`; `RateLimitWithRetryAfter` → `RetryableWithMetadata`; `CredentialStore` → `AppError::CredentialStore`; others → `UserVisible`).
 
