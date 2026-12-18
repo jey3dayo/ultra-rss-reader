@@ -119,6 +119,17 @@ describe("readImageSize", () => {
     expect(readImageSize(jpegWithSof(3200, 1800))).toEqual({ width: 3200, height: 1800 });
   });
 
+  it("rejects PNG and JPEG headers cut short by one dimension byte", () => {
+    expect(() => readImageSize(pngHeader(3200, 1800).subarray(0, 23))).toThrow(/Unsupported or truncated/);
+    expect(() => readImageSize(jpegWithSof(3200, 1800).subarray(0, -1))).toThrow(/Unsupported or truncated/);
+  });
+
+  it("skips 0xff padding immediately before the JPEG frame marker", () => {
+    const jpeg = jpegWithSof(3200, 1800);
+    const padded = new Uint8Array([...jpeg.subarray(0, 12), 0xff, ...jpeg.subarray(12)]);
+    expect(readImageSize(padded)).toEqual({ width: 3200, height: 1800 });
+  });
+
   it("rejects data that is neither PNG nor JPEG", () => {
     expect(() => readImageSize(new Uint8Array([1, 2, 3, 4, 5]))).toThrow(/Unsupported or truncated/);
   });

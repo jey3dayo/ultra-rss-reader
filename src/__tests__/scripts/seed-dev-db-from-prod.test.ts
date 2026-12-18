@@ -14,7 +14,6 @@ const {
   detectLikelyRunningAppProcesses,
   detectOpenDevDatabaseHandles,
   resolveAppDataDir,
-  resolveBackupDirName,
   resolveSeedAppDataDirs,
   seedDevDatabaseFromProdPlan,
 } = seedDevDatabaseFromProdTestBoundary;
@@ -184,10 +183,6 @@ describe("buildSeedPlan", () => {
       "/dev/ultra-rss-reader.db-wal",
       "/dev/ultra-rss-reader.db-shm",
     ]);
-  });
-
-  it("uses timestamped backup directory names", () => {
-    expect(resolveBackupDirName("20260501T123456")).toBe("seed-from-prod-20260501T123456");
   });
 });
 

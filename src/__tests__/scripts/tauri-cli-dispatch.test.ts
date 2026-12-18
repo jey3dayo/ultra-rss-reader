@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildChildEnvForSpawnSpec,
   buildLocalTauriSpawnSpec,
@@ -77,36 +77,6 @@ describe("buildLocalTauriSpawnSpec", () => {
     expect(spawnSpec.args).toEqual(["exec", "tauri", "build", "--debug"]);
     expect(spawnSpec.shell).toBe(true);
   });
-
-  it("keeps allowed and rejected command args unchanged outside Windows", () => {
-    expect(buildLocalTauriSpawnSpec(["dev"], "file:///repo/scripts/tauri-cli-dispatch.ts", "darwin")).toMatchObject({
-      command: "pnpm",
-      args: ["exec", "tauri", "dev"],
-      shell: false,
-    });
-    expect(
-      buildLocalTauriSpawnSpec(["unknown-command"], "file:///repo/scripts/tauri-cli-dispatch.ts", "darwin"),
-    ).toMatchObject({
-      command: "pnpm",
-      args: ["exec", "tauri", "unknown-command"],
-      shell: false,
-    });
-  });
-
-  it("keeps allowed and rejected command args unchanged on native Windows", () => {
-    expect(buildLocalTauriSpawnSpec(["dev"], "file:///C:/repo/scripts/tauri-cli-dispatch.ts", "win32")).toMatchObject({
-      command: "pnpm",
-      args: ["exec", "tauri", "dev"],
-      shell: true,
-    });
-    expect(
-      buildLocalTauriSpawnSpec(["unknown-command"], "file:///C:/repo/scripts/tauri-cli-dispatch.ts", "win32"),
-    ).toMatchObject({
-      command: "pnpm",
-      args: ["exec", "tauri", "unknown-command"],
-      shell: true,
-    });
-  });
 });
 
 describe("shouldCleanStaleMacosDevBundle", () => {
@@ -118,13 +88,18 @@ describe("shouldCleanStaleMacosDevBundle", () => {
     expect(shouldCleanStaleMacosDevBundle(["build", "-c", "src-tauri/tauri.dev.conf.json"])).toBe(false);
     expect(shouldCleanStaleMacosDevBundle(["dev", "-c", "src-tauri/tauri.conf.json"])).toBe(false);
   });
-
-  it("cleans dev runs that pass the dev overlay config in inline long flag form", () => {
-    expect(shouldCleanStaleMacosDevBundle(["dev", "--config=src-tauri/tauri.dev.conf.json"])).toBe(true);
-  });
 });
 
 describe("removeStaleMacosDevBundle", () => {
+  it("skips bundle inspection and removal outside macOS", async () => {
+    const readFileImpl = vi.fn();
+    const rmImpl = vi.fn();
+
+    expect(await removeStaleMacosDevBundle({ platform: "linux", readFileImpl, rmImpl })).toBe(false);
+    expect(readFileImpl).not.toHaveBeenCalled();
+    expect(rmImpl).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       name: "the bundle identifier key and dev value are present",

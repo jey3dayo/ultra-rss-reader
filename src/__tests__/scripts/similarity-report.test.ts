@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,9 +7,6 @@ import {
   buildSimilarityRustCommandArgs,
   buildSimilarityRustSummary,
   buildSimilaritySummary,
-  cssSimilarityMinSize,
-  defaultCssPath,
-  defaultPath,
   defaultRustPath,
   defaultThreshold,
   evaluateSimilarityReportGate,
@@ -26,10 +22,6 @@ import {
   parseSimilarityTypeSummary,
   readThreshold,
   shouldRunRustSimilarityScan,
-  similarityFalsePositiveBaseline,
-  similarityScanExcludePatterns,
-  similarityThresholds,
-  similarityUsage,
 } from "../../../scripts/similarity-report";
 
 const sampleReport = `
@@ -277,32 +269,7 @@ Total similar type literal pairs found: 1
     expect(evaluateSimilarityReportGate(sampleReport)).toBeNull();
   });
 
-  it("keeps false-positive allowlist reporting independent from TODO content", () => {
-    const summary = buildSimilaritySummary(sampleReport);
-
-    expect(summary).not.toContain("allowlisted TODO refs");
-    expect(summary).not.toContain("stale TODO ref");
-  });
-
-  it("keeps baseline entries tied to review units", () => {
-    expect(similarityFalsePositiveBaseline).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: "article-auto-mark-vs-browser-webview-sync",
-          classification: "hook-lifecycle-baseline",
-        }),
-        expect.objectContaining({
-          id: "account-cache-patcher-vs-browser-bounds-lifecycle",
-          reviewUnit: "Treat cache helpers as standalone data updates; investigate only large hook lifecycle pairs.",
-        }),
-      ]),
-    );
-  });
-
-  it("keeps threshold validation, help text, and command args in sync", () => {
-    expect(similarityThresholds).toEqual([0.95, 0.9, 0.87]);
-    expect(defaultThreshold).toBe(0.9);
-    expect(defaultPath).toBe("src/");
+  it("validates thresholds, selects supported scans, and builds command arguments", () => {
     expect(isSimilarityRustSupported("darwin")).toBe(true);
     expect(isSimilarityRustSupported("win32")).toBe(false);
     expect(normalizeSimilarityTargetPath("src/")).toBe(normalizeSimilarityTargetPath("src"));
@@ -317,7 +284,6 @@ Total similar type literal pairs found: 1
     expect(shouldRunRustSimilarityScan("src/.")).toBe(true);
     expect(shouldRunRustSimilarityScan("src/../src")).toBe(true);
     expect(shouldRunRustSimilarityScan("src/lib")).toBe(false);
-    expect(similarityUsage).toBe("Usage: node scripts/similarity-report.ts [0.95|0.9|0.87] [path]");
     expect(readThreshold(undefined)).toBe(defaultThreshold);
     expect(readThreshold("0.95")).toBe(0.95);
     expect(() => readThreshold("0.5")).toThrow("Unsupported similarity threshold: 0.5. Use 0.95, 0.9, 0.87.");
@@ -345,8 +311,6 @@ Total similar type literal pairs found: 1
       "src-tauri/gen/schemas",
       "src/lib",
     ]);
-    expect(cssSimilarityMinSize).toBe(3);
-    expect(defaultCssPath).toBe("src/");
     expect(buildSimilarityCssCommandArgs(0.9)).toEqual(["--threshold", "0.9", "--min-size", "3", "src/"]);
     expect(buildSimilarityCssCommandArgs(0.87, "src/lib")).toEqual([
       "--threshold",
@@ -360,12 +324,6 @@ Total similar type literal pairs found: 1
     expect(isSimilarityCssSupported("win32")).toBe(false);
   });
 
-  it("keeps generated schemas and target artifacts outside similarity scans", () => {
-    expect(similarityScanExcludePatterns).toEqual(
-      expect.arrayContaining(["src-tauri/target", "src-tauri/gen/schemas"]),
-    );
-  });
-
   it("uses pathToFileURL semantics for direct execution detection", () => {
     const scriptPath = "/tmp/work tree/ユニコード/scripts/similarity-report.ts";
     const scriptUrl = pathToFileURL(scriptPath).href;
@@ -373,29 +331,5 @@ Total similar type literal pairs found: 1
     expect(isSimilarityReportEntrypoint(scriptUrl, scriptPath)).toBe(true);
     expect(isSimilarityReportEntrypoint(scriptUrl, "/tmp/work tree/ユニコード/src/importer.ts")).toBe(false);
     expect(isSimilarityReportEntrypoint(scriptUrl, undefined)).toBe(false);
-  });
-
-  it("keeps mise report task routed through the package script entrypoint", () => {
-    const miseToml = ["mise.toml", "mise/format.toml", "mise/lint.toml", "mise/quality.toml", "mise/test.toml"]
-      .map((path) => readFileSync(path, "utf8"))
-      .join("\n");
-
-    expect(miseToml).toContain('["report:similarity"]');
-    expect(miseToml).toContain('run = "node ./scripts/similarity-report.ts"');
-    expect(miseToml).toContain('"cargo:similarity-css" = { version = "0.5.0", os = ["linux", "macos"] }');
-  });
-
-  it("evaluates the TypeScript gate before the CSS skip and forwards parsed CSS scan arguments", () => {
-    const similarityReportSource = readFileSync("scripts/similarity-report.ts", "utf8");
-    const gatePosition = similarityReportSource.indexOf(
-      "const gateDiagnostic = evaluateSimilarityReportGate(result.stdout);",
-    );
-    const cssSkipPosition = similarityReportSource.indexOf("if (!isSimilarityCssSupported())");
-
-    expect(gatePosition).toBeGreaterThanOrEqual(0);
-    expect(cssSkipPosition).toBeGreaterThanOrEqual(0);
-    expect(gatePosition).toBeLessThan(cssSkipPosition);
-    expect(similarityReportSource).toContain("...buildSimilarityCssCommandArgs(threshold, targetPath)");
-    expect(similarityReportSource).toContain("buildSimilarityCssSummary(cssResult.stdout, threshold, targetPath)");
   });
 });

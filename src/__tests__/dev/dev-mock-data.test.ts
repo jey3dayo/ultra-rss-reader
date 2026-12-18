@@ -8,9 +8,6 @@ import {
   TagDtoListSchema,
 } from "@/api/schemas";
 import {
-  DEV_MOCK_FIXTURE_BOUNDARIES,
-  DEV_MOCK_NETWORK_ISOLATION_POLICY,
-  listDevMockFixtureBoundaryKeys,
   mockAccounts,
   mockArticles,
   mockDataSeeds,
@@ -66,22 +63,7 @@ describe("dev mock data", () => {
     expect(parse(TagDtoListSchema, mockTags)).toEqual(mockTags);
   });
 
-  it("does not include the known ORB-blocked thumbnail URL", () => {
-    const blockedUrl = "https://images.unsplash.com/photo-1529927120475-1f638e42f5c3?w=400&h=300&fit=crop";
-
-    expect(mockArticles.some((article) => article.thumbnail === blockedUrl)).toBe(false);
-  });
-
   it("keeps real-domain dev fixtures isolated from accidental asset network requests", () => {
-    expect(DEV_MOCK_NETWORK_ISOLATION_POLICY).toMatchObject({
-      realDomainUrls: "allowed-for-text-and-recorded-navigation-only",
-      remoteAssetUrls: "forbidden",
-      faviconRequests: "use-runtime-mocks-or-local-rendering-only",
-      externalOpen: "record-only",
-      browserWebview: "state-only",
-      feedDiscovery: "synthetic",
-    });
-
     expect(mockFeeds.some((feed) => new URL(feed.url).hostname !== "example.com")).toBe(true);
     expect(
       mockArticles.some(
@@ -217,32 +199,5 @@ describe("dev mock data", () => {
     const staleCount = candidates.filter((candidate) => hasSubscriptionReviewReason(candidate, "stale_90d")).length;
 
     expect(staleCount).toBeGreaterThanOrEqual(3);
-  });
-
-  it("documents fixture boundaries by dev usage surface", () => {
-    expect(DEV_MOCK_FIXTURE_BOUNDARIES).toEqual({
-      reader: ["accounts", "folders", "feeds", "articles", "tags", "articleTags"],
-      settings: ["accounts", "folders", "feeds", "tags"],
-      browser: ["articles"],
-      subscriptions: ["accounts", "folders", "feeds", "articles"],
-    });
-    expect(listDevMockFixtureBoundaryKeys("browser")).toEqual(["articles"]);
-  });
-
-  it("keeps dev fixture boundaries aligned with seed groups and usage surfaces", () => {
-    const seedGroups = new Set(Object.keys(mockDataSeeds));
-
-    for (const fixtureKeys of Object.values(DEV_MOCK_FIXTURE_BOUNDARIES)) {
-      expect(fixtureKeys.every((fixtureKey) => seedGroups.has(fixtureKey))).toBe(true);
-    }
-
-    expect(listDevMockFixtureBoundaryKeys("reader")).toEqual(
-      expect.arrayContaining(["accounts", "folders", "feeds", "articles", "tags", "articleTags"]),
-    );
-    expect(listDevMockFixtureBoundaryKeys("settings")).not.toEqual(expect.arrayContaining(["articles", "articleTags"]));
-    expect(listDevMockFixtureBoundaryKeys("browser")).toEqual(["articles"]);
-    expect(listDevMockFixtureBoundaryKeys("subscriptions")).not.toEqual(
-      expect.arrayContaining(["tags", "articleTags"]),
-    );
   });
 });

@@ -20,15 +20,6 @@ import { addLocalDays, getCurrentDate } from "@/lib/datetime";
 const now = getCurrentDate();
 const yesterday = addLocalDays(now, -1);
 
-export const DEV_MOCK_NETWORK_ISOLATION_POLICY = {
-  realDomainUrls: "allowed-for-text-and-recorded-navigation-only",
-  remoteAssetUrls: "forbidden",
-  faviconRequests: "use-runtime-mocks-or-local-rendering-only",
-  externalOpen: "record-only",
-  browserWebview: "state-only",
-  feedDiscovery: "synthetic",
-} as const;
-
 const relativeMockArticlePublishedAtJa: RelativeMockArticlePublishedAtMap = {
   "art-1": { dayOffset: 0, hours: 9, minutes: 7 },
   "art-2": { dayOffset: 0, hours: 8, minutes: 30 },
@@ -728,19 +719,6 @@ const mockArticleSeeds = [
   },
   ...generatedMockArticles,
 ] satisfies readonly ArticleDto[];
-
-export const DEV_MOCK_FIXTURE_BOUNDARIES = {
-  reader: ["accounts", "folders", "feeds", "articles", "tags", "articleTags"],
-  settings: ["accounts", "folders", "feeds", "tags"],
-  browser: ["articles"],
-  subscriptions: ["accounts", "folders", "feeds", "articles"],
-} as const;
-
-export type DevMockFixtureBoundary = keyof typeof DEV_MOCK_FIXTURE_BOUNDARIES;
-
-export function listDevMockFixtureBoundaryKeys(boundary: DevMockFixtureBoundary): string[] {
-  return [...DEV_MOCK_FIXTURE_BOUNDARIES[boundary]];
-}
 
 function cloneMockItems<T>(items: readonly T[]): T[] {
   return items.map((item) => structuredClone(item));

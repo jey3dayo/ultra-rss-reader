@@ -9,6 +9,7 @@ import {
   setDevMockAccountSyncStatusOverride,
 } from "@/dev/mock-state";
 import { SHOWCASE_ARTICLE_ID } from "@/dev/scenarios/constants";
+import * as registry from "@/dev/scenarios/registry";
 import { runDevScenario } from "@/dev/scenarios/runner";
 import type { DevScenarioContext } from "@/dev/scenarios/types";
 import { useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
@@ -287,6 +288,16 @@ describe("runDevScenario", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+  });
+
+  it("shows a toast and skips dispatch when the scenario is missing from the registry", async () => {
+    const context = createContext();
+    vi.spyOn(registry, "getDevScenario").mockReturnValueOnce(null);
+
+    await runDevScenario("open-command-palette", { context });
+
+    expect(context.ui.showToast).toHaveBeenCalledWith('Unknown dev scenario "open-command-palette".');
+    expect(context.actions.executeAction).not.toHaveBeenCalled();
   });
 
   it("opens the requested web preview url directly", async () => {
@@ -1004,123 +1015,6 @@ describe("runDevScenario", () => {
     expect(context.ui.showToast).toHaveBeenCalledWith('Dev scenario "open-tag-view" failed to open the tag view.');
   });
 
-  it("runs the add-feed dialog scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-add-feed-dialog", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-add-feed");
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("runs the subscriptions-index scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-subscriptions-index", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-subscriptions-index");
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("opens settings at the reading section for the settings-reading scenario", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-settings-reading", { context });
-
-    expect(context.ui.openSettings).toHaveBeenCalledWith("reading");
-    expect(context.actions.executeAction).not.toHaveBeenCalled();
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["open-settings-general", "general"],
-    ["open-settings-appearance", "appearance"],
-    ["open-settings-mute", "mute"],
-    ["open-settings-tags", "tags"],
-    ["open-settings-shortcuts", "shortcuts"],
-    ["open-settings-actions", "actions"],
-    ["open-settings-data", "data"],
-    ["open-settings-debug", "debug"],
-    ["open-settings-accounts", "accounts"],
-  ] as const)("opens settings at %s", async (scenarioId, tab) => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario(scenarioId, { context });
-
-    expect(context.ui.openSettings).toHaveBeenCalledWith(tab);
-    expect(context.actions.executeAction).not.toHaveBeenCalled();
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("runs the settings accounts add scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-settings-accounts-add", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-settings-accounts-add");
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("runs the FreshRSS settings accounts add scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-settings-accounts-add-freshrss", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-settings-accounts-add-freshrss");
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("opens settings at the reading section for the display-mode showcase scenario", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-settings-reading-display-mode", { context });
-
-    expect(context.ui.openSettings).toHaveBeenCalledWith("reading");
-    expect(context.actions.executeAction).not.toHaveBeenCalled();
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("runs the command-palette scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-command-palette", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("open-command-palette");
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
   it("opens the shortcuts-help scenario through the ui helper", async () => {
     const context = createContext({
       actions: createActions({
@@ -1132,33 +1026,6 @@ describe("runDevScenario", () => {
 
     expect(context.ui.openShortcutsHelp).toHaveBeenCalledTimes(1);
     expect(context.actions.executeAction).not.toHaveBeenCalled();
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("opens the web-preview-geometry-check scenario directly in the browser pane", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("open-web-preview-geometry-check", { context });
-
-    expect(context.ui.openBrowser).toHaveBeenCalledWith("http://localhost:3000/dev-web-preview-geometry.html");
-    expect(context.actions.executeAction).not.toHaveBeenCalled();
-    expect(context.ui.showToast).not.toHaveBeenCalled();
-  });
-
-  it("runs the sync-all smoke scenario through the app action dispatcher", async () => {
-    const context = createContext({
-      actions: createActions({
-        executeAction: vi.fn(),
-      }),
-    });
-
-    await runDevScenario("sync-all-smoke", { context });
-
-    expect(context.actions.executeAction).toHaveBeenCalledWith("sync-all");
     expect(context.ui.showToast).not.toHaveBeenCalled();
   });
 

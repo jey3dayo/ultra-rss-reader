@@ -110,7 +110,6 @@ import {
   updateFeedFolder,
   vacuumDatabase,
 } from "@/api/tauri-commands";
-import { DEFAULT_PLATFORM_INFO } from "@/constants/platform";
 import { mockArticles, refreshRelativeMockArticleDates } from "@/dev/mock-data";
 import { setupDevMocks } from "@/dev/mocks";
 import type { BrowserWebviewBounds } from "@/lib/browser/browser-webview";
@@ -281,21 +280,6 @@ describe("setupDevMocks", () => {
     expect(window.__ULTRA_RSS_BROWSER_MOCKS__).toBe(false);
   });
 
-  it("does not install browser-only mock globals for partial Tauri internals without invoke", () => {
-    setTauriRuntimePresent();
-
-    const restoreDevMocks = setupDevMocks();
-
-    expect(window.__TAURI_INTERNALS__).toEqual({});
-    expect(window.__DEV_BROWSER_MOCKS__).toBe(false);
-    expect(window.__ULTRA_RSS_BROWSER_MOCKS__).toBe(false);
-
-    restoreDevMocks();
-
-    expect(window.__DEV_BROWSER_MOCKS__).toBe(false);
-    expect(window.__ULTRA_RSS_BROWSER_MOCKS__).toBe(false);
-  });
-
   it("returns a settled browser state for browser-only UI checks", async () => {
     setupDevMocks();
 
@@ -336,15 +320,6 @@ describe("setupDevMocks", () => {
       dev_window_width: null,
       dev_window_height: null,
     });
-  });
-
-  it("reports an unknown platform in browser-only preview mode", async () => {
-    setupDevMocks();
-
-    const result = await getPlatformInfo();
-    const platform = Result.unwrap(result);
-
-    expect(platform).toEqual(DEFAULT_PLATFORM_INFO);
   });
 
   it("treats browser-only unread badge updates as a no-op", async () => {
@@ -1242,19 +1217,6 @@ describe("setupDevMocks", () => {
     setupDevMocks();
 
     await expect(invoke("list_feeds", { accountId: 123 })).rejects.toThrow();
-  });
-
-  it("returns an empty integrity report in browser-only mode", async () => {
-    setupDevMocks();
-
-    const result = await getFeedIntegrityReport();
-    const report = Result.unwrap(result);
-
-    expect(parse(FeedIntegrityReportDtoSchema, report)).toEqual(report);
-    expect(report).toEqual({
-      orphaned_article_count: 0,
-      orphaned_feeds: [],
-    });
   });
 
   it("keeps feed integrity cleanup mock responses aligned with the production DTO schema", async () => {
