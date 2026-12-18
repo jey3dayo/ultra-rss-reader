@@ -30,6 +30,27 @@ pub enum Status {
     OtherAccount,
 }
 
+#[derive(Serialize)]
+pub struct AccessInfo {
+    status: Status,
+    paired: bool,
+    command: Option<String>,
+}
+
+#[cfg(any(
+    all(debug_assertions, feature = "local-mcp-preview"),
+    feature = "local-mcp-direct"
+))]
+fn companion_command() -> Option<String> {
+    let path = std::env::current_exe()
+        .ok()?
+        .with_file_name(format!("urr-mcp{}", std::env::consts::EXE_SUFFIX));
+    if !path.is_absolute() || !path.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    path.into_os_string().into_string().ok()
+}
+
 fn unavailable() -> AppError {
     AppError::UserVisible {
         message: "Local MCP access is unavailable".into(),
@@ -41,7 +62,7 @@ pub async fn get_local_mcp_access(
     app: AppHandle,
     window: Webview,
     account_id: String,
-) -> Result<Status, AppError> {
+) -> Result<AccessInfo, AppError> {
     if window.label() != "main" {
         return Err(unavailable());
     }
@@ -52,7 +73,12 @@ pub async fn get_local_mcp_access(
     return tauri::async_runtime::spawn_blocking(move || {
         let state = app.try_state::<AppState>().ok_or_else(unavailable)?;
         let access = app.try_state::<Access>().ok_or_else(unavailable)?;
-        Ok(access.status(&state.db, &account_id))
+        let (status, paired) = access.snapshot(&state.db, &account_id);
+        Ok(AccessInfo {
+            status,
+            paired,
+            command: companion_command(),
+        })
     })
     .await
     .map_err(|_| unavailable())?;
@@ -63,7 +89,11 @@ pub async fn get_local_mcp_access(
     )))]
     {
         let _ = (app, account_id);
-        Ok(Status::Unsupported)
+        Ok(AccessInfo {
+            status: Status::Unsupported,
+            paired: false,
+            command: None,
+        })
     }
 }
 
@@ -105,7 +135,7 @@ pub async fn set_local_mcp_access(
                 }),
             )
             .map_err(|_| unavailable())?;
-        Ok(access.status(&state.db, &account_id))
+        Ok(access.snapshot(&state.db, &account_id).0)
     })
     .await
     .map_err(|_| unavailable())?;

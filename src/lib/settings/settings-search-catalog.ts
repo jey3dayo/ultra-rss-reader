@@ -38,6 +38,11 @@ const settingsSearchCatalog = {
     labelKey: "general.show_tags",
     synonyms: ["sidebar tags", "タグ"],
   },
+  "mcp-account": {
+    category: "mcp",
+    labelKey: "nav.mcp",
+    synonyms: ["urr-mcp", "model context protocol", "pairing", "ペアリング", "クライアント設定"],
+  },
   "manage-labels": {
     category: "labels",
     labelKey: "labels.heading",

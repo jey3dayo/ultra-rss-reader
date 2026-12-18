@@ -68,43 +68,6 @@ type Props = {
   retry: () => void;
 };
 
-type AgentInboxProps = Pick<Props, "pending" | "change"> & {
-  status: FeedTagSyncStatus;
-};
-
-function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
-  const { t } = useTranslation("settings");
-  const { enabled, inbox_folder, inbox_held } = status;
-  if (!status.configured) return null;
-
-  return (
-    <div className="space-y-2 border-t border-border pt-3">
-      <h3 className="text-sm font-medium text-foreground">{t("tag_sync.inbox_heading")}</h3>
-      <LabeledSwitchRow
-        label={t("tag_sync.inbox_enable")}
-        description={t("tag_sync.inbox_note")}
-        descriptionPlacement="below"
-        rowClassName="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto]"
-        checked={Boolean(inbox_folder)}
-        disabled={pending || (!enabled && !inbox_folder)}
-        onChange={(on) => {
-          if (!on || enabled) change({ action: on ? "enable_inbox" : "disable_inbox" });
-        }}
-      />
-      {enabled && inbox_held && (
-        <p role="status" className="text-sm text-foreground-soft">
-          {t("tag_sync.inbox_held")}
-        </p>
-      )}
-      {enabled && inbox_folder && (
-        <p className="break-all text-sm">
-          {t("tag_sync.inbox_path")} <code>{inbox_folder}</code>
-        </p>
-      )}
-    </div>
-  );
-}
-
 function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
   const { t } = useTranslation("settings");
   const [confirming, setConfirming] = useState(false);
@@ -229,7 +192,6 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: 
         </>
       )}
       {status?.configured && <FolderActions pending={pending} change={change} />}
-      {status && <AgentInboxControls status={status} pending={pending} change={change} />}
     </>
   );
 

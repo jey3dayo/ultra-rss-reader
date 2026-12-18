@@ -27,6 +27,7 @@ import {
 import { useSettingsModalViewProps } from "@/components/settings/hooks/use-settings-modal-view-props";
 import { useSettingsSearchNavigation } from "@/components/settings/hooks/use-settings-search-navigation";
 import { InfoSettings } from "@/components/settings/info-settings";
+import { McpSettings } from "@/components/settings/mcp-settings";
 import { MuteSettings } from "@/components/settings/mute-settings";
 import { PreferenceSaveFailureBanner } from "@/components/settings/preference-save-failure-banner";
 import { ReadingSettings } from "@/components/settings/reading-settings";
@@ -182,6 +183,8 @@ function SettingsContent({
       return <MuteSettings />;
     case "tags":
       return <TagsSettings />;
+    case "mcp":
+      return <McpSettings />;
     case "labels":
       return <FeedLabelsSettings />;
     case "shortcuts":

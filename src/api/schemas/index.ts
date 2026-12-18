@@ -183,6 +183,7 @@ export {
   type FeedTagSyncStatus,
   FeedTagSyncStatusSchema,
   getFeedTagSyncArgs,
+  LocalMcpAccessInfoSchema,
   LocalMcpAccessSchema,
   setLocalMcpAccessArgs,
 } from "./feed-tag-sync";

@@ -4,7 +4,7 @@ Local MCP is optional. The normal macOS and Windows installers can include the `
 
 ## Connect an installed client
 
-In **Settings → Labels**, select a FreshRSS account with label sync and agent label requests enabled. Turn on local MCP read access. Keep URR running and configure a trusted local MCP client, such as Claude Desktop, using the full installed path:
+In **Settings → Labels**, select a FreshRSS account and enable label sync. In **Settings → MCP**, choose the same account, enable agent label requests, then grant MCP read access. Agent requests also enable the JSON inbox; MCP permission is separate. Keep URR running and copy the displayed JSON into a trusted local MCP client, such as Claude Desktop. It contains the installed companion path, for example:
 
 ```json
 {

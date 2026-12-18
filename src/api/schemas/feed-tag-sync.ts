@@ -36,6 +36,11 @@ export const LocalMcpAccessSchema = v.picklist([
   "write_enabled",
   "other_account",
 ]);
+export const LocalMcpAccessInfoSchema = s.strictObject({
+  status: LocalMcpAccessSchema,
+  paired: v.boolean(),
+  command: v.nullable(v.pipe(v.string(), v.nonEmpty())),
+});
 export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
 
 export const FeedTagSyncStatusSchema = s.strictObject({

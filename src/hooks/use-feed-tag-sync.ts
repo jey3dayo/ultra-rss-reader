@@ -228,6 +228,11 @@ export function useLocalMcpAccess(accountId: string) {
   const configuration = useQuery({
     queryKey,
     refetchOnMount: "always",
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const info = state.data;
+      return info && !info.paired && (info.status === "enabled" || info.status === "write_enabled") ? 3000 : false;
+    },
     queryFn: async () => Result.unwrap(await getLocalMcpAccess(accountId)),
   });
   const mutation = useMutation({
@@ -237,12 +242,15 @@ export function useLocalMcpAccess(accountId: string) {
           ? setLocalMcpAccess(accountId, enabled)
           : setLocalMcpAccess(accountId, enabled, writeAccess)),
       ),
-    onSuccess: () => refreshLocalMcpAccess(client),
+    onSettled: () => refreshLocalMcpAccess(client),
   });
   return {
-    status: configuration.isRefetchError && configuration.data !== "unsupported" ? "blocked" : configuration.data,
+    status: configuration.isError ? undefined : configuration.data?.status,
+    paired: configuration.data?.paired ?? false,
+    command: configuration.data?.command ?? null,
+    retry: configuration.refetch,
     change: mutation.mutate,
     pending: configuration.isFetching || mutation.isPending,
-    failed: configuration.isRefetchError || mutation.isError,
+    failed: configuration.isError || mutation.isError,
   };
 }
