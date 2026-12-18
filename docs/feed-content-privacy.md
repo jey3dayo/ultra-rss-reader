@@ -235,7 +235,7 @@ Storage quota contract:
 
 Decision: user-facing copy may show a stable support code for the error category, but diagnostics identifiers are ephemeral log-correlation values and must not be treated as stable user or device identifiers.
 
-User-facing copy may show a stable support code for the broad recovery area, such as network, account auth, keyring, database recovery, or migration recovery. Diagnostics IDs are ephemeral log-correlation values generated per event or export. They must not encode private data and must not be reused as stable user, device, account, or environment identifiers. Recovery guidance must stay separate from raw diagnostic detail: if a support code or diagnostics ID is shown, the visible copy still needs an action the user can take.
+User-facing copy may show a stable support code for the broad recovery area, such as network, account auth, keyring, database recovery, or migration recovery. Diagnostics IDs are ephemeral log-correlation values generated per event or export. They must not encode private data, must not be reused across unrelated support tickets, and must not be reused as stable user, device, account, or environment identifiers. Recovery guidance must stay separate from raw diagnostic detail: if a support code or diagnostics ID is shown, the visible copy still needs an action the user can take.
 
 ### Local App Action Diagnostics
 
