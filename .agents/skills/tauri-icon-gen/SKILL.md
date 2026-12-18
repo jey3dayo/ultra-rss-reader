@@ -56,8 +56,8 @@ SKILL_ROOT="$PWD/.apm/skills/tauri-icon-gen"
 python3 "$SKILL_ROOT/scripts/remove_white_bg.py" <input.png> [output.png]
 ```
 
-- `threshold=235`: この値以上の RGB は完全透過 (alpha=0)
-- `soft_threshold=215`: threshold 未満でもこの値以上なら半透過（エッジのスムージング）
+- `threshold=235`: この値より大きい RGB（236 以上）は完全透過 (alpha=0)
+- `soft_threshold=215`: threshold 以下でもこの値より大きい RGB なら半透過（エッジのスムージング）
 - output を省略すると input を上書き
 - 白いカード、白いバッジ、ライトテーマの背景が意図したデザインである場合は、白背景除去を盲目的に実行しない。作業用コピーで試し、目視比較してから採用する。
 
@@ -122,6 +122,11 @@ magick assets/app-icon.png -crop 1116x1116+69+69 +repage -resize 1024x1024 \
 
 # 明示 source から全プラットフォーム向けに生成
 pnpm tauri icon assets/app-icon-tauri-source.png
+
+# 通常は mise タスクを使う（上記と同じ生成を行う）
+mise run app:icon
+# Liquid Glass 版は macOS 専用で、src-tauri/icons/Assets.car も生成する
+mise run app:icon:liquid
 
 # 確認
 sips -g hasAlpha -g pixelWidth -g pixelHeight src-tauri/icons/icon.png

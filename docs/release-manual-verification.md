@@ -211,14 +211,12 @@ Install the published release artifact downloaded from GitHub Releases. Do not u
 
 Confirm and record:
 
-- Release artifact name and source release URL
 - Published release artifact name and release URL
 - Release asset digest, for example `sha256:<digest>`
 - Updater signature sidecar asset name, source release URL, and whether the
   sidecar matches the published artifact being installed
 - Codesign result, for example `codesign --verify --deep --strict --verbose=2 <app>`
 - Gatekeeper result, for example `spctl --assess --type execute --verbose <app>`, or the skipped-by-policy reason when Apple notarization credentials are not configured
-- Gatekeeper assessment result or ad-hoc signing policy result
 - Installed app identifier or bundle identifier observed from the packaged app
 - Installed app version shown by the packaged app
 - Quarantine and first-launch result from the published artifact path, or the
@@ -248,7 +246,6 @@ Confirm and record:
 - PR number or merge commit subject for the source commit.
 - Source commit SHA checked out by the release workflow.
 - Release automation run id or URL, including the triggering ref when available.
-- GitHub workflow run id and run URL.
 - For each published app artifact: target platform, release URL, SHA-256 digest,
   and the matching updater checksum/signature evidence when the platform uses
   updater sidecars.
@@ -256,11 +253,9 @@ Confirm and record:
 - Updater signature sidecar asset.
 - Provenance, license, dependency, or SBOM evidence attached to the release, or
   the explicit reason that no such record exists for this release.
-- SBOM or dependency provenance record.
 - Draft release attachment inventory before publishing, grouped by platform and
   evidence type so missing or mismatched artifacts are visible without relying
   on hard-coded file names.
-- Draft release attachment list before publishing.
 - If updater signing secrets are unavailable, the workflow must stop before
   artifact build or draft Release upload. Record the missing secret names shown
   by the workflow copy, or record that `workflow_dispatch` used `dry_run=true`
@@ -367,7 +362,7 @@ When the optional job is enabled, verify:
 - The release contains one `.deb` and one `.AppImage` artifact, and does not
   contain an `.rpm` artifact. The read-only release verifier requires both
   versioned `amd64` binaries together with `release-provenance-linux-x86_64.json`
-  (19 assets including the 16 core assets). It compares both binary hashes
+  (23 assets including the 20 core assets). It compares both binary hashes
   against downloaded bytes and GitHub digest/size metadata, and binds the
   proof to the exact source, tag target, release tag, dispatch run, attempt,
   ref, Linux platform, and the Release ID returned by the original Tauri build.
@@ -378,7 +373,7 @@ When the optional job is enabled, verify:
   The selected attempt's jobs must include a
   successful `Generate Linux release provenance` step in a successful job;
   absent, skipped, or failed generation rejects Linux assets even when the
-  supplied proof matches. A core-only release still requires 16 assets.
+  supplied proof matches. A core-only release still requires 20 assets.
 - The Linux job remains excluded from the updater manifest in this change. The
   verifier continues to validate only the existing macOS and Windows updater
   signatures and aliases.
