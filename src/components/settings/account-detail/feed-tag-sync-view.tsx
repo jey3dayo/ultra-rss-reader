@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
+import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
@@ -65,7 +66,7 @@ type Props = {
   inboxFailed?: boolean;
   reason?: ReturnType<typeof useFeedTagSync>["reason"];
   change: (setting: FeedTagSyncSetting) => void;
-  retry: () => void;
+  retry: ReturnType<typeof useFeedTagSync>["retry"];
 };
 
 function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
@@ -132,24 +133,59 @@ function feedTagSyncSummary({
   return status.enabled ? "on" : "paused";
 }
 
-export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: configuring, change, retry }: Props) {
-  const { t } = useTranslation("settings");
-  const disclosure = useContext(FeedTagSyncDisclosureContext);
-  const [retrying, setRetrying] = useState(false);
+function useSyncFeedback({
+  pending: configuring,
+  failed,
+  inboxFailed,
+  retry,
+}: Pick<Props, "pending" | "failed" | "inboxFailed" | "retry">) {
+  const [feedback, setFeedback] = useState<"idle" | "syncing" | "success" | "failed">("idle");
+  const retrying = feedback === "syncing";
   const pending = configuring || retrying;
   const handleRetry = async () => {
     if (pending) return;
-    setRetrying(true);
+    setFeedback("syncing");
     try {
-      await retry();
-    } finally {
-      setRetrying(false);
+      setFeedback((await retry()) ? "success" : "idle");
+    } catch {
+      setFeedback("failed");
     }
   };
-  const state = feedTagSyncSummary({ status, failed, inboxFailed, pending, retrying });
+  return {
+    pending,
+    retrying,
+    succeeded: feedback === "success" && !failed && !inboxFailed,
+    hasError: failed || feedback === "failed",
+    handleRetry,
+    clearFeedback: () => setFeedback("idle"),
+  };
+}
+
+export function FeedTagSyncView({
+  status,
+  failed,
+  inboxFailed,
+  reason,
+  pending: configuring,
+  change: configure,
+  retry,
+}: Props) {
+  const { t } = useTranslation("settings");
+  const disclosure = useContext(FeedTagSyncDisclosureContext);
+  const { pending, retrying, succeeded, hasError, handleRetry, clearFeedback } = useSyncFeedback({
+    pending: configuring,
+    failed,
+    inboxFailed,
+    retry,
+  });
+  const change = (setting: FeedTagSyncSetting) => {
+    clearFeedback();
+    configure(setting);
+  };
+  const state = feedTagSyncSummary({ status, failed: hasError, inboxFailed, pending, retrying });
   const controls = (
     <>
-      <SyncErrors failed={failed} inboxFailed={inboxFailed} reason={reason} />
+      <SyncErrors failed={hasError} inboxFailed={inboxFailed} reason={reason} />
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
           {t("tag_sync.retry_status")}
@@ -164,9 +200,16 @@ export function FeedTagSyncView({ status, failed, inboxFailed, reason, pending: 
       {status?.enabled && (
         <>
           <div className="flex flex-wrap gap-2">
-            <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
+            <SettingsLoadingActionButton
+              disabled={pending}
+              loading={retrying}
+              loadingLabel={t("account.syncing_now")}
+              success={succeeded}
+              successLabel={t("account.sync_now_succeeded")}
+              onClick={() => void handleRetry()}
+            >
               {t("tag_sync.sync_now")}
-            </SettingsActionButton>
+            </SettingsLoadingActionButton>
             <SettingsActionButton disabled={pending} onClick={() => change({ action: "pause" })}>
               {t("tag_sync.pause")}
             </SettingsActionButton>

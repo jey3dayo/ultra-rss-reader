@@ -44,6 +44,7 @@ type Notice =
   | "unsupported_folder"
   | "download_pending"
   | "unavailable"
+  | "unconfirmed"
   | "folder_unavailable"
   | "incomplete_history"
   | null;
@@ -81,9 +82,11 @@ async function exchange(client: QueryClient) {
       ]);
     }),
   );
+  return outcomes;
 }
 
-type Batch = { again: boolean; done: Promise<void> };
+type SyncResults = Awaited<ReturnType<typeof exchange>> | undefined;
+type Batch = { again: boolean; manual: boolean; done: Promise<SyncResults> };
 const active = new WeakMap<QueryClient, Batch>();
 
 const timers = new WeakMap<QueryClient, ReturnType<typeof setTimeout>>();
@@ -103,23 +106,29 @@ export function scheduleFeedTagSync(client: QueryClient) {
   );
 }
 
-export function syncFeedTags(client: QueryClient): Promise<void> {
-  cancelScheduled(client);
+export function syncFeedTags(client: QueryClient, source: "automatic" | "manual" = "automatic") {
   const current = active.get(client);
+  const manual = source === "manual";
+  if (current?.manual && manual) return current.done;
+  cancelScheduled(client);
   if (current) {
     current.again = true;
+    current.manual ||= manual;
     return current.done;
   }
-  const batch: Batch = { again: false, done: Promise.resolve() };
+  const batch: Batch = { again: false, manual, done: Promise.resolve(undefined) };
   active.set(client, batch);
   batch.done = (async () => {
     try {
+      let outcomes: SyncResults;
       do {
         batch.again = false;
-        await exchange(client).catch(() => {
+        outcomes = await exchange(client).catch(() => {
           client.setQueryData([...root, "unavailable"], true);
+          return undefined;
         });
       } while (batch.again);
+      return outcomes;
     } finally {
       active.delete(client);
     }
@@ -210,13 +219,6 @@ export function useFeedTagSync(accountId: string) {
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
   });
-  const retry = async () => {
-    if (status.isError || !status.data) {
-      const refreshed = await status.refetch();
-      if (!status.data?.enabled || !refreshed.data?.enabled) return;
-    }
-    await syncFeedTags(client);
-  };
   return {
     status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
@@ -230,7 +232,20 @@ export function useFeedTagSync(accountId: string) {
         ? notice.data
         : null,
     change: configure.mutate,
-    retry,
+    retry: async () => {
+      if (status.isError || !status.data) {
+        const refreshed = await status.refetch();
+        if (!status.data?.enabled || !refreshed.data?.enabled) return false;
+      }
+      const outcomes = await syncFeedTags(client, "manual");
+      if (!outcomes) return false;
+      const outcome = outcomes.find((item) => item.account_id === accountId);
+      if (!outcome) {
+        client.setQueryData<Notice>(noticeKey(accountId), "unconfirmed");
+        return false;
+      }
+      return !outcome.failed && !outcome.inbox_failed && outcome.rejected === 0;
+    },
     retryInbox: inboxConfigurationRetry(configurationFailure.data, status, configure.mutate),
   };
 }

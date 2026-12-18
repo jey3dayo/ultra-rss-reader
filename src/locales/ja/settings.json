@@ -299,6 +299,7 @@
     "unsupported_folder": "ハードリンクを作成できませんでした。ハードリンクに対応した書き込み可能なフォルダを選んでください。",
     "local_conflicts": "端末内だけの$t(common:terms.labels)変更と名前が重なるため、{{total}}件をこの端末で保留しています。$t(common:terms.labels)名を変更すると、もう一度照合します。",
     "pause": "同期を停止",
+    "unconfirmed": "このアカウントの同期結果を確認できませんでした。同期設定を確認して、もう一度お試しください。",
     "sync_now": "$t(common:terms.labels)を今すぐ同期",
     "review": "停止中の変更です。他の端末へ送るものだけ選んでください。新しい$t(common:terms.labels)に購読を追加する場合は、$t(common:terms.labels)も選んでください。",
     "resume": "停止中の変更を送らずに再開",

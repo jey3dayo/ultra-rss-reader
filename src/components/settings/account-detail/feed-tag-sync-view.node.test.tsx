@@ -211,6 +211,74 @@ it("recovers the setup action after an initial status failure without running a 
   await waitFor(() => expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "choose" }));
 });
 
+it("shows progress, coalesces clicks and confirms even an unchanged manual sync for this account", async () => {
+  const done = createDeferred<void>();
+  vi.mocked(runFeedTagSync).mockImplementationOnce(async () => {
+    await done.promise;
+    return Result.succeed([
+      { account_id: "b", failed: true, changed: false, rejected: 0 },
+      { account_id: "a", failed: false, changed: false, rejected: 0 },
+    ]);
+  });
+  const { view } = renderSettings(true);
+  const [sync, pause] = await view.findAllByRole("button");
+  fireEvent.click(sync);
+  fireEvent.click(sync);
+  expect(sync.getAttribute("aria-busy")).toBe("true");
+  expect(sync.hasAttribute("disabled")).toBe(true);
+  expect(pause.hasAttribute("disabled")).toBe(true);
+  expect(sync.textContent).toMatch(/同期中|Syncing|syncing_now/);
+  await act(async () => done.resolve());
+  await waitFor(() => expect(sync.textContent).toMatch(/同期完了|Sync completed|sync_now_succeeded/));
+  expect(runFeedTagSync).toHaveBeenCalledTimes(1);
+  expect(sync.hasAttribute("disabled")).toBe(false);
+  expect(view.queryByRole("alert")).toBeNull();
+});
+
+it.each(["exception", "failed", "rejected", "missing"] as const)(
+  "does not report success after %s and lets the user retry",
+  async (failure) => {
+    const success = { account_id: "a", failed: false, changed: false, rejected: 0 };
+    vi.mocked(runFeedTagSync)
+      .mockImplementationOnce(async () => {
+        if (failure === "exception") throw new Error("private-folder");
+        if (failure === "failed") return Result.succeed([{ ...success, failed: true }]);
+        return Result.succeed(
+          failure === "missing" ? [{ ...success, account_id: "b" }] : [{ ...success, rejected: 1 }],
+        );
+      })
+      .mockResolvedValueOnce(Result.succeed([success]));
+    const { view } = renderSettings(true);
+    const [sync] = await view.findAllByRole("button");
+    fireEvent.click(sync);
+    expect((await view.findByRole("alert")).textContent).not.toContain("private-folder");
+    expect(sync.textContent).not.toMatch(/同期完了|Sync completed|sync_now_succeeded/);
+    fireEvent.click(sync);
+    await waitFor(() => expect(sync.textContent).toMatch(/同期完了|Sync completed|sync_now_succeeded/));
+    expect(view.queryByRole("alert")).toBeNull();
+  },
+);
+
+it("does not carry manual sync feedback over to another account", async () => {
+  const done = createDeferred<void>();
+  vi.mocked(runFeedTagSync).mockImplementationOnce(async () => {
+    await done.promise;
+    return Result.succeed([{ account_id: "a", failed: false, changed: true, rejected: 0 }]);
+  });
+  const { view, client } = renderSettings(true);
+  const [sync] = await view.findAllByRole("button");
+  fireEvent.click(sync);
+  view.rerender(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="b" />
+    </QueryClientProvider>,
+  );
+  const [other] = await view.findAllByRole("button");
+  await act(async () => done.resolve());
+  expect(other.textContent).toMatch(/今すぐ同期|Sync labels now|sync_now$/);
+  expect(other.hasAttribute("disabled")).toBe(false);
+});
+
 it("shows an iCloud download notice instead of a generic folder change failure", async () => {
   vi.clearAllMocks();
   vi.mocked(configureFeedTagSync).mockResolvedValueOnce(
@@ -240,7 +308,7 @@ it("keeps the folder recovery instructions while the source still has rejected h
     await act(async () => {
       await syncFeedTags(client);
     });
-    expect(view.queryByRole("alert")?.textContent).toBe(rejected ? warning : undefined);
+    await waitFor(() => expect(view.queryByRole("alert")?.textContent).toBe(rejected ? warning : undefined));
   }
 });
 
