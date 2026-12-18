@@ -135,7 +135,7 @@ export function setupDevMocks(
 
       case "get_local_mcp_access":
         parseBrowserMockArgs("get_local_mcp_access", rawIpcPayload);
-        return "unsupported";
+        return { status: "unsupported", paired: false, command: null };
       case "set_local_mcp_access":
         parseBrowserMockArgs("set_local_mcp_access", rawIpcPayload);
         throw new Error("Local MCP access is unavailable");

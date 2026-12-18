@@ -1,37 +1,45 @@
 import { useTranslation } from "react-i18next";
+import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { LabeledSwitchRow } from "@/design-system";
-
 import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
+import { copyMcpClientSettings } from "../lib/mcp-client-settings";
+import { McpAccessView } from "../mcp-access-view";
 
 export function LocalMcpAccessSetting({ accountId }: { accountId: string }) {
   const { t } = useTranslation("settings");
-  const { status, change, pending, failed } = useLocalMcpAccess(accountId);
-  if (!status || status === "unsupported") return null;
-  const readEnabled = status === "enabled" || status === "write_enabled";
+  const { status, change, pending, failed, paired, command, retry, statusFetching, statusFailed } =
+    useLocalMcpAccess(accountId);
+  if (!status) {
+    return statusFailed ? (
+      <div className="space-y-2">
+        <SettingsErrorCard message={t("local_mcp.check_failed")} />
+        <SettingsActionButton disabled={statusFetching} onClick={() => void retry()}>
+          {t("local_mcp.retry")}
+        </SettingsActionButton>
+      </div>
+    ) : (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("local_mcp.checking")}
+      </p>
+    );
+  }
+  if (status === "unsupported") {
+    return (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("local_mcp.unsupported")}
+      </p>
+    );
+  }
   return (
-    <SettingsSection
-      heading={t("local_mcp.heading")}
-      note={t("local_mcp.note")}
-      surface="flat"
-      className="mb-6 sm:mb-7"
-    >
-      {failed && <SettingsErrorCard message={t("local_mcp.error")} />}
-      {status === "other_account" && <p className="text-sm text-foreground-soft">{t("local_mcp.other_account")}</p>}
-      <LabeledSwitchRow
-        label={t("local_mcp.access")}
-        checked={readEnabled}
-        disabled={pending || status === "blocked" || status === "other_account"}
-        onChange={(enabled) => change({ enabled })}
-      />
-      <LabeledSwitchRow
-        label={t("local_mcp.write_access")}
-        checked={status === "write_enabled"}
-        disabled={pending || !readEnabled}
-        onChange={(writeAccess) => change({ enabled: true, writeAccess })}
-      />
-      {readEnabled && <p className="text-sm text-foreground-soft">{t("local_mcp.write_note")}</p>}
-    </SettingsSection>
+    <McpAccessView
+      status={status}
+      paired={paired}
+      command={command}
+      pending={pending}
+      failed={failed}
+      recheck={statusFailed ? { pending: statusFetching, run: retry } : undefined}
+      change={change}
+      copy={copyMcpClientSettings}
+    />
   );
 }

@@ -64,11 +64,23 @@ fn subscriptions(after: Option<String>, limit: u16) -> Request {
 fn read_scope_is_off_by_default_and_invalidates_on_inbox_replacement() {
     let db = Mutex::new(manager());
     let access = Access::default();
-    assert!(matches!(access.status(&db, "local"), Status::Blocked));
-    assert!(matches!(access.status(&db, "a"), Status::Blocked));
+    assert!(matches!(
+        access.snapshot(&db, "local"),
+        (Status::Blocked, false)
+    ));
+    assert!(matches!(
+        access.snapshot(&db, "a"),
+        (Status::Blocked, false)
+    ));
     let grant = enable(db.lock().unwrap().writer(), "a");
-    assert!(matches!(access.status(&db, "a"), Status::Disabled));
-    assert!(matches!(access.status(&db, "b"), Status::Blocked));
+    assert!(matches!(
+        access.snapshot(&db, "a"),
+        (Status::Disabled, false)
+    ));
+    assert!(matches!(
+        access.snapshot(&db, "b"),
+        (Status::Blocked, false)
+    ));
 
     let guard = db.lock().unwrap();
     let conn = guard.writer();
@@ -174,6 +186,7 @@ async fn revocation_waits_until_the_reply_task_has_stopped() {
     let runtime = Handle::current();
     std::thread::spawn(move || {
         Session {
+            paired: Arc::default(),
             scope,
             permission: Permission::Read,
             writes: Arc::new(Mutex::new(Writes::default())),

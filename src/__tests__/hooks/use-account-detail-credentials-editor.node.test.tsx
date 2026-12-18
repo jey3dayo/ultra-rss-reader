@@ -193,8 +193,8 @@ describe("useAccountDetailCredentialsEditor", () => {
     const { wrapper, queryClient } = createQueryWrapper();
     const next = field === "server_url" ? "https://reader2.example.com" : "reader2";
     getLocalMcpAccessMock.mockReset();
-    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed("enabled"));
-    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed("blocked"));
+    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed({ status: "enabled", paired: false, command: null }));
+    getLocalMcpAccessMock.mockResolvedValueOnce(Result.succeed({ status: "blocked", paired: false, command: null }));
     updateAccountCredentialsMock.mockResolvedValue(Result.succeed({ ...account, [field]: next }));
     const { result, unmount } = renderHook(
       () => ({

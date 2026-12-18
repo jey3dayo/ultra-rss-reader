@@ -10,4 +10,5 @@ export type SettingsCategory =
   | "info"
   | "tags"
   | "labels"
+  | "mcp"
   | "accounts";

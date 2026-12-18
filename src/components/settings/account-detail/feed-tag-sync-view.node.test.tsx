@@ -14,12 +14,13 @@ import {
 } from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { AgentInboxSection, AgentInboxView } from "../agent-inbox";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
-  getLocalMcpAccess: vi.fn(async () => Result.succeed("unsupported")),
+  getLocalMcpAccess: vi.fn(async () => Result.succeed({ status: "unsupported", paired: false, command: null })),
   setLocalMcpAccess: vi.fn(),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
@@ -117,7 +118,7 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
 
 it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {
   const change = vi.fn();
-  const props = { change, failed: false, pending: false, retry: vi.fn() };
+  const props = { change, failed: false, inboxFailed: false, pending: false, retry: vi.fn() };
   const active = {
     configured: true,
     enabled: true,
@@ -125,24 +126,24 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
     report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
   };
   const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
-  const view = render(<FeedTagSyncView {...props} status={active} />);
+  const view = render(<AgentInboxView {...props} status={active} />);
   const toggle = view.getByRole("switch");
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   fireEvent.click(toggle);
   expect(change).toHaveBeenCalledWith({ action: "enable_inbox" });
-  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder }} />);
+  view.rerender(<AgentInboxView {...props} status={{ ...active, inbox_folder }} />);
   expect(view.getByText(inbox_folder)).toBeDefined();
   fireEvent.click(view.getByRole("switch"));
   expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
-  view.rerender(<FeedTagSyncView {...props} status={{ ...active, inbox_folder, inbox_held: true }} />);
+  view.rerender(<AgentInboxView {...props} status={{ ...active, inbox_folder, inbox_held: true }} />);
   expect(view.getByRole("status").textContent).toBeTruthy();
-  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
+  view.rerender(<AgentInboxView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
   expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   fireEvent.click(view.getByRole("switch"));
   expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
   expect(view.queryByText(inbox_folder)).toBeNull();
   change.mockClear();
-  view.rerender(<FeedTagSyncView {...props} status={{ ...active, enabled: false }} />);
+  view.rerender(<AgentInboxView {...props} status={{ ...active, enabled: false }} />);
   fireEvent.click(view.getByRole("switch"));
   expect(change).not.toHaveBeenCalled();
 });
@@ -152,22 +153,22 @@ it.each([
   ["en", "Accept label requests from agents", "Agent requests will not be applied"],
 ])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
   const { default: i18n } = await import("@/lib/i18n");
-  const { default: meta, AgentInboxEnabled } = await import("./feed-tag-sync-view.stories");
+  const { default: meta, AgentInboxEnabled } = await import("../agent-inbox.stories");
   const previous = i18n.language;
   await act(async () => {
     await i18n.changeLanguage(language);
     for (const load of meta.loaders) await load();
   });
-  const view = render(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} />);
+  const view = render(<AgentInboxView {...meta.args} {...AgentInboxEnabled.args} />);
   try {
     expect(view.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
     const status = AgentInboxEnabled.args?.status;
     if (!status) throw new Error("The enabled inbox story must supply its status");
     view.rerender(
-      <FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
+      <AgentInboxView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
     );
     expect(view.getByRole("status").textContent).toContain(notice);
-    view.rerender(<FeedTagSyncView {...meta.args} {...AgentInboxEnabled.args} inboxFailed />);
+    view.rerender(<AgentInboxView {...meta.args} {...AgentInboxEnabled.args} inboxFailed />);
     expect(view.getByText(i18n.t("settings:tag_sync.inbox_failed"))).toBeDefined();
     expect(view.queryByText(i18n.t("settings:tag_sync.failed"))).toBeNull();
   } finally {
@@ -178,7 +179,7 @@ it.each([
   }
 });
 
-function renderSettings(enabled: boolean) {
+function renderSettings(enabled: boolean, Section = FeedTagSyncSection) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   vi.mocked(getFeedTagSync).mockResolvedValue(
     Result.succeed({
@@ -190,7 +191,7 @@ function renderSettings(enabled: boolean) {
   );
   const view = render(
     <QueryClientProvider client={client}>
-      <FeedTagSyncSection accountId="a" />
+      <Section accountId="a" />
     </QueryClientProvider>,
   );
   return { client, view };
@@ -329,7 +330,7 @@ it("clears a failed folder configuration after a successful automatic exchange",
 
 it("clears the old inbox failure when intake is disabled and enabled again, before the next sync finishes", async () => {
   vi.resetAllMocks();
-  const { client, view } = renderSettings(true);
+  const { client, view } = renderSettings(true, AgentInboxSection);
   let inboxFolder: string | undefined = "fixture/inbox";
   const synced = createDeferred<void>();
   const status = {
@@ -469,9 +470,13 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
   }
 });
 
+function accessInfo(status: "enabled" | "disabled" | "write_enabled" | "blocked") {
+  return Result.succeed({ status, paired: false, command: null });
+}
+
 it("enables read access only on explicit opt in for the selected account", async () => {
   let status: "disabled" | "enabled" = "disabled";
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(status));
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(status));
   vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled) => {
     status = enabled ? "enabled" : "disabled";
     return Result.succeed(status);
@@ -507,7 +512,7 @@ it("reloads MCP access after a successful folder change without switching accoun
       report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
     }),
   );
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(access));
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(access));
   vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
     access = "disabled";
     return Result.succeed(true);
@@ -517,6 +522,7 @@ it("reloads MCP access after a successful folder change without switching accoun
   const view = render(
     <QueryClientProvider client={client}>
       <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
   const toggle = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
@@ -529,7 +535,7 @@ it("reloads MCP access after a successful folder change without switching accoun
 });
 
 const mcpReadName = /local_mcp\.access|Allow read access|読み取りを許可/u;
-const mcpWriteName = /local_mcp\.write_access|Allow creating|作成・割り当てを許可/u;
+const mcpWriteName = /local_mcp\.write_access|Allow write access|書き込みを許可/u;
 const changeFolderName = /tag_sync\.change_folder|Change folder|フォルダを変更/u;
 const mcpSyncStatus = {
   configured: true,
@@ -553,6 +559,7 @@ function renderMcpDuringFolderChange() {
   const view = render(
     <QueryClientProvider client={client}>
       <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
   return { client, view, nextSyncStatus };
@@ -562,8 +569,8 @@ it("discards an initial MCP read that started before a successful folder change"
   vi.clearAllMocks();
   const oldAccess = createDeferred<"write_enabled">();
   vi.mocked(getLocalMcpAccess)
-    .mockImplementationOnce(async () => Result.succeed(await oldAccess.promise))
-    .mockResolvedValue(Result.succeed("blocked"));
+    .mockImplementationOnce(async () => accessInfo(await oldAccess.promise))
+    .mockResolvedValue(accessInfo("blocked"));
   const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
   try {
     const changeFolder = await view.findByRole("button", { name: changeFolderName });
@@ -595,9 +602,9 @@ it("does not re-show revoked access when an earlier MCP permission change return
   const oldPermission = createDeferred<"write_enabled">();
   const refreshedPermission = createDeferred<"blocked">();
   vi.mocked(getLocalMcpAccess)
-    .mockResolvedValueOnce(Result.succeed("enabled"))
-    .mockResolvedValueOnce(Result.succeed("blocked"))
-    .mockImplementation(async () => Result.succeed(await refreshedPermission.promise));
+    .mockResolvedValueOnce(accessInfo("enabled"))
+    .mockResolvedValueOnce(accessInfo("blocked"))
+    .mockImplementation(async () => accessInfo(await refreshedPermission.promise));
   vi.mocked(setLocalMcpAccess).mockImplementationOnce(async () => Result.succeed(await oldPermission.promise));
   const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
   try {
@@ -631,7 +638,7 @@ it("does not re-show revoked access when an earlier MCP permission change return
 it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folder change is %s", async (outcome) => {
   vi.clearAllMocks();
   vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
-  vi.mocked(getLocalMcpAccess).mockResolvedValue(Result.succeed("write_enabled"));
+  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("write_enabled"));
   vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
     if (outcome === "failed") throw new Error("fixture folder change failure");
     return Result.succeed(false);
@@ -640,6 +647,7 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
   const view = render(
     <QueryClientProvider client={client}>
       <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
   try {
@@ -661,7 +669,7 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
 it("requires a second explicit change before enabling local MCP label writes", async () => {
   vi.clearAllMocks();
   let status: "disabled" | "enabled" | "write_enabled" = "disabled";
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => Result.succeed(status));
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(status));
   vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled, writeAccess) => {
     status = enabled ? (writeAccess === true ? "write_enabled" : "enabled") : "disabled";
     return Result.succeed(status);
@@ -674,7 +682,7 @@ it("requires a second explicit change before enabling local MCP label writes", a
   );
   const read = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
   const write = await view.findByRole("switch", {
-    name: /local_mcp\.write_access|Allow creating|作成・割り当てを許可/u,
+    name: /local_mcp\.write_access|Allow write access|書き込みを許可/u,
   });
   expect(write.hasAttribute("aria-disabled")).toBe(true);
   expect(write.getAttribute("aria-checked")).toBe("false");

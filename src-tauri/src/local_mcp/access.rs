@@ -1,4 +1,5 @@
 use std::io::ErrorKind;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -36,6 +37,7 @@ impl Default for Access {
 }
 
 struct Session {
+    paired: Arc<AtomicBool>,
     scope: Scope,
     permission: Permission,
     writes: Arc<Mutex<Writes>>,
@@ -100,27 +102,28 @@ fn account_scope(db: &Mutex<DbManager>, account: &str) -> Result<Scope, Failure>
 }
 
 impl Access {
-    pub(crate) fn status(&self, db: &Mutex<DbManager>, account: &str) -> Status {
+    pub(crate) fn snapshot(&self, db: &Mutex<DbManager>, account: &str) -> (Status, bool) {
         let Ok(mut active) = self.active.lock() else {
-            return Status::Blocked;
+            return (Status::Blocked, false);
         };
         Self::retire_stale(&mut active, db);
         match (active.as_ref(), account_scope(db, account)) {
             (Some(session), Ok(current))
                 if session.scope == current && !session.worker.is_finished() =>
             {
-                match session.permission {
+                let status = match session.permission {
                     Permission::Read => Status::Enabled,
                     Permission::Write => Status::WriteEnabled,
-                }
+                };
+                (status, session.paired.load(Ordering::Relaxed))
             }
             (Some(session), Ok(_))
                 if session.scope.account != account && !session.worker.is_finished() =>
             {
-                Status::OtherAccount
+                (Status::OtherAccount, false)
             }
-            (_, Ok(_)) => Status::Disabled,
-            _ => Status::Blocked,
+            (_, Ok(_)) => (Status::Disabled, false),
+            _ => (Status::Blocked, false),
         }
     }
 
@@ -163,11 +166,13 @@ impl Access {
             permit: Arc::clone(&self.readers),
             on_label_change,
         };
+        let paired = Arc::new(AtomicBool::new(false));
         *active = Some(Session {
+            paired: Arc::clone(&paired),
             scope,
             permission,
             writes: Arc::clone(&worker_state.writes),
-            worker: tokio::spawn(serve(listener, key, worker_state)),
+            worker: tokio::spawn(serve(listener, key, worker_state, paired)),
             runtime: Handle::current(),
         });
         Ok(())
@@ -291,7 +296,12 @@ impl WorkerState {
     }
 }
 
-async fn serve(mut listener: Listener, key: Credential, state: WorkerState) {
+async fn serve(
+    mut listener: Listener,
+    key: Credential,
+    state: WorkerState,
+    paired: Arc<AtomicBool>,
+) {
     let mut client_id = None;
     let mut failures = 0;
     loop {
@@ -322,6 +332,7 @@ async fn serve(mut listener: Listener, key: Credential, state: WorkerState) {
             };
             if result.is_ok() {
                 client_id.get_or_insert(requested_id);
+                paired.store(true, Ordering::Relaxed);
             }
             tracing::info!(
                 code = result.as_ref().err().map_or("ok", Failure::code),
