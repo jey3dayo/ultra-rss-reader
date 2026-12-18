@@ -22,6 +22,7 @@ import {
   closeBrowserWebview,
   createOrUpdateBrowserWebview,
   focusBrowserWebview,
+  getBrowserWebviewCurrentUrl,
   goBackBrowserWebview,
   goForwardBrowserWebview,
   reloadBrowserWebview,
@@ -133,6 +134,20 @@ describe("browser webview command contract", () => {
       expect(Result.isFailure(result), command).toBe(true);
       expect(Result.unwrapError(result).message).toContain("validation failed");
     }
+  });
+
+  it("reads the native current page as a string rather than a tracker snapshot", async () => {
+    const url = "https://example.com/redirected?ref=preview";
+    const calls: string[] = [];
+    setupTauriMocks((cmd) => {
+      calls.push(cmd);
+      return url;
+    });
+
+    const result = await getBrowserWebviewCurrentUrl();
+
+    expect(Result.unwrap(result)).toBe(url);
+    expect(calls).toEqual(["get_browser_webview_current_url"]);
   });
 
   it("validates browser webview null command responses", async () => {

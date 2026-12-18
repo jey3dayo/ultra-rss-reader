@@ -56,6 +56,7 @@ export const TAURI_COMMAND_NAMES = [
   "get_release_history",
   "get_release_notes",
   "get_tag_article_counts",
+  "get_browser_webview_current_url",
   "go_back_browser_webview",
   "go_forward_browser_webview",
   "import_feed_tags",

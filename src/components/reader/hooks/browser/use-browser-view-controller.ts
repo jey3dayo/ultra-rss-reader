@@ -81,7 +81,7 @@ export function useBrowserViewController({
     nativeDiagnostics,
   });
 
-  const { resetBrowserWebviewSyncState, syncBrowserWebview } = useBrowserWebviewSync({
+  const { resetBrowserWebviewSyncState, syncBrowserWebview, isWebviewReady } = useBrowserWebviewSync({
     hostRef,
     platformKind,
     browserStateRef,
@@ -128,18 +128,26 @@ export function useBrowserViewController({
 
   useBrowserOverlayShortcuts({ browserUrl, handleCloseOverlay });
 
-  const { handleGoBack, handleGoForward, handleRetry, handleReload, handleOpenExternal, handleOpenOriginal } =
-    useBrowserViewActions({
-      browserUrl,
-      browserStateRef,
-      setBrowserState,
-      resetBrowserWebviewSyncState,
-      clearSurfaceIssue,
-      showToast,
-      syncBrowserWebview,
-      initialBrowserState,
-      fallbackInFlightRef,
-    });
+  const {
+    handleGoBack,
+    handleGoForward,
+    handleRetry,
+    handleReload,
+    handleOpenExternal,
+    handleOpenOriginal,
+    handleCurrentPageLink,
+  } = useBrowserViewActions({
+    browserUrl,
+    browserStateRef,
+    setBrowserState,
+    resetBrowserWebviewSyncState,
+    clearSurfaceIssue,
+    showToast,
+    syncBrowserWebview,
+    isWebviewReady,
+    initialBrowserState,
+    fallbackInFlightRef,
+  });
 
   const presentation = useMemo(
     () =>
@@ -169,6 +177,7 @@ export function useBrowserViewController({
     handleReload,
     handleOpenExternal,
     handleOpenOriginal,
+    handleCurrentPageLink,
     hostRef,
     overlayRef,
     stageRef,

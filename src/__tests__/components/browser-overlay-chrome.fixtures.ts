@@ -66,6 +66,9 @@ export function createController(overrides?: Partial<BrowserOverlayChromeControl
     handleGoForward: vi.fn(async () => {}),
     handleReload: vi.fn(async () => {}),
     handleOpenExternal: vi.fn(async () => {}),
+    handleCurrentPageLink: vi.fn(async (action) => {
+      await action("https://example.com/article");
+    }),
     ...overrides,
   };
 }

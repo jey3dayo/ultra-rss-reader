@@ -12,7 +12,7 @@ describe("BrowserOverlayStage stories", () => {
   it("renders the loading story with the main chrome action and loading state", () => {
     renderStory(browserOverlayStageMeta, Loading);
 
-    expect(screen.getByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
     expect(screen.getByTestId("browser-loading-state")).toBeInTheDocument();
     expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
@@ -21,7 +21,7 @@ describe("BrowserOverlayStage stories", () => {
   it("renders the loaded story without loading or issue state", () => {
     renderStory(browserOverlayStageMeta, Loaded);
 
-    expect(screen.getByRole("button", { name: "Close Web Preview" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close WebView" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous page" })).toBeInTheDocument();
     expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();

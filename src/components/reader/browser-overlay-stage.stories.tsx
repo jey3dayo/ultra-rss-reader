@@ -103,6 +103,9 @@ function createChromeController(overrides?: Partial<BrowserOverlayChromeControll
     handleGoForward: fn(async () => {}),
     handleReload: fn(async () => {}),
     handleOpenExternal: fn(async () => {}),
+    handleCurrentPageLink: fn(async (action) => {
+      await action("https://example.com/article");
+    }),
     ...overrides,
   };
 }
@@ -133,7 +136,7 @@ function BrowserOverlayStageStory({
   chromeController = createChromeController(),
   stageController = createStageController(),
   presentation = createPresentation(),
-  closeWebPreviewLabel = "Close Web Preview",
+  closeWebPreviewLabel = "Close WebView",
 }: BrowserOverlayStageStoryProps) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--browser-overlay-shell)] text-foreground">
@@ -189,7 +192,7 @@ const meta = {
     chromeController: createChromeController(),
     stageController: createStageController(),
     presentation: createPresentation(),
-    closeWebPreviewLabel: "Close Web Preview",
+    closeWebPreviewLabel: "Close WebView",
   },
 } satisfies Meta<typeof BrowserOverlayStageStory>;
 

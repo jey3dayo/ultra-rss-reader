@@ -69,6 +69,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "create_or_update_browser_webview"
         | "set_browser_webview_bounds"
         | "focus_browser_webview"
+        | "get_browser_webview_current_url"
         | "go_back_browser_webview"
         | "go_forward_browser_webview"
         | "reload_browser_webview"

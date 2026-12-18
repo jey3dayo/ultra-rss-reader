@@ -8,6 +8,7 @@ import { useArticlePaneShortcuts } from "@/components/reader/hooks/article/use-a
 import { useArticleViewUiState } from "@/components/reader/hooks/article/use-article-view-ui-state";
 import { useRecordArticleView, useSetRead } from "@/hooks/use-articles";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
+import { copyArticleLink } from "../../article-browser-actions";
 import type { ArticlePaneProps, ArticlePaneToolbarState } from "../../article-pane-view";
 import type { BrowserOverlayToolbarAction } from "../../browser-view.types";
 
@@ -65,7 +66,6 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
     articleUrl: article.url,
     overlay: { onToggle: handleToggleBrowserOverlay, onClose: handleCloseBrowserOverlay },
   });
-  const canCopyLink = Boolean(article.url);
   const setRead = useSetRead();
   const recordArticleView = useRecordArticleView();
   const isRecentSmartView = selection.type === "smart" && selection.kind === "recent";
@@ -124,17 +124,16 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
       onBrowserWebviewClosed: handleBrowserWebviewClosed,
       showBrowserView: isBrowserOpen,
     },
-    browserOverlayToolbarActions: canCopyLink
-      ? [
-          {
-            key: "copy-link",
-            label: t("copy_link"),
-            onClick: commands.copyLink,
-            disabled: !canCopyLink,
-            icon: <Copy aria-hidden="true" className="size-4" />,
-          },
-        ]
-      : undefined,
+    browserOverlayToolbarActions: [
+      {
+        key: "copy-link",
+        label: t("copy_link"),
+        onClick: async (url) => {
+          await copyArticleLink(url, { showToast, successMessage: t("link_copied") });
+        },
+        icon: <Copy aria-hidden="true" className="size-4" />,
+      },
+    ],
     showWebPreviewUnavailableWarning: resolvedDisplay.fallbackReason === "missing_web_preview",
     webPreviewUnavailableLabel: t("web_preview_unavailable"),
     showReaderBody: resolvedDisplay.readerMode,

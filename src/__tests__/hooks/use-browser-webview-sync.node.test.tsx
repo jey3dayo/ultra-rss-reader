@@ -98,6 +98,7 @@ function renderBrowserWebviewSync(hostElement: HTMLDivElement, showSurfaceFailur
       clearSurfaceIssue: vi.fn(),
       showToast: vi.fn(),
       syncBrowserWebview: webviewSync.syncBrowserWebview,
+      isWebviewReady: webviewSync.isWebviewReady,
       initialBrowserState,
       fallbackInFlightRef: useRef(false),
     });

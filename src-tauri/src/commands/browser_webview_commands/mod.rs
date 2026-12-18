@@ -202,6 +202,16 @@ pub fn set_browser_webview_bounds(
 }
 
 #[tauri::command]
+pub async fn get_browser_webview_current_url(window: Window) -> Result<String, AppError> {
+    let webview = browser_webview(&window).ok_or_else(browser_webview_not_open_error)?;
+    let url = webview
+        .url()
+        .map_err(|_| browser_webview_error("Failed to read the current WebView URL"))?;
+    crate::commands::parse_browser_http_url(url.as_str())?;
+    Ok(url.to_string())
+}
+
+#[tauri::command]
 pub fn go_back_browser_webview(
     window: Window,
     state: State<'_, AppState>,
