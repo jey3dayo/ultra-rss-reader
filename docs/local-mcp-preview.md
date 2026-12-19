@@ -6,10 +6,10 @@ Local MCP is optional. The normal macOS and Windows installers can include the `
 
 Select the account in **Settings → MCP**. Choose the access you want to grant.
 
-- **Allow reading without sync** lets a client list subscriptions and labels for a Local or FreshRSS account using data on this device, including unshared labels and assignments. It is off by default and requires no sync folder. It grants no writes or JSON intake.
+- **Allow MCP clients on this device to read** lets a client list subscriptions and labels for a Local or FreshRSS account using data on this device, including unshared labels and assignments. It is off by default and requires no sync folder. It grants no writes or JSON intake.
 - **Agent requests** requires a FreshRSS account with label sync configured in **Settings → Feed tags**. It enables MCP reads, label creation and assignment, and JSON intake through the sync folder. While active, it uses the shared catalog even if both settings are on. Device-only label changes are excluded.
 
-Keep URR running. Use **Copy MCP client settings** to configure your local client. The copied settings name the installed companion and select the account, for example:
+Keep URR running. Use **Copy connection settings** to configure your local client. The copied settings name the installed companion and select the account, for example:
 
 ```json
 {
@@ -24,7 +24,7 @@ Keep URR running. Use **Copy MCP client settings** to configure your local clien
 
 On Windows, use the absolute path to `urr-mcp.exe` alongside the installed URR executable, escaping backslashes in JSON. Use the fixed companion filename rather than a versioned build path. No token or password belongs in the client settings. Authorize the OS credential store if it prompts.
 
-Both settings persist across restarts and apply to any tool running under your OS user. Turning off **Allow reading without sync** leaves active agent requests available. Pausing sync or turning off **Agent requests** stops writes and JSON intake. If the separate read permission remains on, MCP reads switch to local data and can now include unshared changes. To revoke all access, turn off both settings.
+Both settings persist across restarts and apply to any tool running under your OS user. Turning off **Allow MCP clients on this device to read** leaves active agent requests available. Pausing sync or turning off **Agent requests** stops writes and JSON intake. If the separate read permission remains on, MCP reads switch to local data and can now include unshared changes. To revoke all access, turn off both settings.
 
 Copy settings for each account separately. Clients with no arguments work only when exactly one account allows MCP reads through either setting.
 

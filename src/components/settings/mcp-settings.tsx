@@ -101,7 +101,9 @@ function McpForAccount({ account }: { account: AccountDto }) {
       ) : (
         <LocalMcpAccessSetting accountId={accountId} canSync={canSync} />
       )}
-      {!canSync && <p className="text-sm text-foreground-soft">{t("local_mcp.freshrss")}</p>}
+      {account.kind === "FreshRss" && !canSync && (
+        <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>
+      )}
     </>
   );
 }

@@ -530,9 +530,9 @@ it("reloads MCP access after a successful folder change without switching accoun
       <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
-  await view.findByText(/local_mcp\.copy|Copy MCP client settings/u);
+  await view.findByText(/local_mcp\.copy|Copy connection settings/u);
   fireEvent.click(view.getByRole("button", { name: changeFolderName }));
-  await waitFor(() => expect(view.queryByText(/local_mcp\.copy|Copy MCP client settings/u)).toBeNull());
+  await waitFor(() => expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull());
   expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
   expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
   view.unmount();
@@ -585,7 +585,7 @@ it("discards an initial MCP read that started before a successful folder change"
       await oldAccess.promise;
     });
     await waitFor(() => {
-      expect(view.queryByText(/local_mcp\.copy|Copy MCP client settings/u)).toBeNull();
+      expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull();
     });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
   } finally {
@@ -615,7 +615,7 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
     </QueryClientProvider>,
   );
   try {
-    const copy = await view.findByText(/local_mcp\.copy|Copy MCP client settings/u);
+    const copy = await view.findByText(/local_mcp\.copy|Copy connection settings/u);
 
     const changeFolder = view.getByRole("button", { name: changeFolderName });
     await act(async () => fireEvent.click(changeFolder));

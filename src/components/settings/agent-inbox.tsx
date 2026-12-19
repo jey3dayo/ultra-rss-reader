@@ -58,32 +58,7 @@ export function AgentInboxView({
       )}
       {status && (
         <>
-          <p className="text-sm font-medium">
-            {t("local_mcp.json_intake")} ·{" "}
-            {t(
-              (!status.enabled && status.inbox_folder) || status.inbox_held
-                ? "local_mcp.paused"
-                : status.inbox_folder
-                  ? "local_mcp.on"
-                  : "local_mcp.off",
-            )}
-          </p>
-          {!status.enabled && (
-            <div className="space-y-2">
-              <p className="text-sm text-foreground-soft">
-                {t(
-                  status.reconnect_required
-                    ? "tag_sync.reconnect_required"
-                    : status.configured
-                      ? "local_mcp.sync_paused"
-                      : "local_mcp.sync_required",
-                )}
-              </p>
-              <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels", accountId)}>
-                {t("nav.labels")}
-              </SettingsActionButton>
-            </div>
-          )}
+          <AgentInboxStatus status={status} accountId={accountId} />
           <AgentInboxControls
             canEnable={canEnable}
             status={status}
@@ -99,6 +74,40 @@ export function AgentInboxView({
         </>
       )}
     </div>
+  );
+}
+
+function AgentInboxStatus({ status, accountId }: Pick<Props, "accountId"> & { status: NonNullable<Props["status"]> }) {
+  const { t } = useTranslation("settings");
+  return (
+    <>
+      <p className="text-sm font-medium">
+        {t("local_mcp.json_intake")} ·{" "}
+        {t(
+          (!status.enabled && status.inbox_folder) || status.inbox_held
+            ? "local_mcp.paused"
+            : status.inbox_folder
+              ? "local_mcp.on"
+              : "local_mcp.off",
+        )}
+      </p>
+      {!status.enabled && (
+        <div className="space-y-2">
+          <p className="text-sm text-foreground-soft">
+            {t(
+              status.reconnect_required
+                ? "tag_sync.reconnect_required"
+                : status.configured
+                  ? "local_mcp.sync_paused"
+                  : "local_mcp.sync_required",
+            )}
+          </p>
+          <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels", accountId)}>
+            {t("nav.labels")}
+          </SettingsActionButton>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -125,8 +134,9 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
       <ul className="list-disc space-y-1 ps-5 text-sm text-foreground-soft">
         {mcpSupport === "supported" && (
           <>
-            <li>{t("local_mcp.inherited")}</li>
+            {!(enabled && inbox_folder) && <li>{t("local_mcp.inherited")}</li>}
             <li>{t("local_mcp.write_tools")}</li>
+            <li>{t("local_mcp.assign_tag")}</li>
           </>
         )}
         <li>{t("local_mcp.intake_scope")}</li>
