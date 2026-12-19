@@ -8,7 +8,10 @@ use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};
 use crate::local_mcp::protocol::Page;
 
 fn manager() -> DbManager {
-    let manager = DbManager::new_in_memory().unwrap();
+    populated_manager(DbManager::new_in_memory().unwrap())
+}
+
+fn populated_manager(manager: DbManager) -> DbManager {
     let conn = manager.writer();
     for account in ["a", "b", "local"] {
         AccountFixture::local(account).insert(conn);
@@ -128,6 +131,11 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         writes: Arc::default(),
         replies_enabled: Arc::new(RwLock::new(true)),
         on_label_change: Arc::new(|_| {}),
+        on_folder_change: Arc::new(|_| {}),
+        syncing: Arc::default(),
+        organization_writes: Arc::default(),
+        remote_move: None,
+        organization_gate: Arc::default(),
     };
     let server_key = Credential::new();
     let client_key = serde_json::from_value(serde_json::to_value(&server_key).unwrap()).unwrap();
@@ -364,6 +372,74 @@ async fn unavailable_reader_is_not_replaced_until_its_blocking_query_exits() {
     assert_eq!(start_read(&access.readers, || 7).unwrap().await.unwrap(), 7);
 }
 
+#[tokio::test]
+async fn a_second_client_authenticates_and_gets_busy_during_an_in_flight_request() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let state = write_worker();
+    let db = state.db.clone();
+    let server_key = Credential::new();
+    let client_key: Credential =
+        serde_json::from_value(serde_json::to_value(&server_key).unwrap()).unwrap();
+    let endpoint = server_key.endpoint;
+    let listener = Listener::bind(endpoint).unwrap();
+    let (routes, current) = watch::channel(BTreeMap::from([("a".to_owned(), state)]));
+    let permit = Arc::new(Semaphore::new(1));
+    let session = Session {
+        routes,
+        worker: tokio::spawn(serve(listener, server_key, current, permit.clone())),
+        runtime: Handle::current(),
+    };
+    let (release, held) = std::sync::mpsc::channel();
+    let (holding, lock_held) = tokio::sync::oneshot::channel();
+    let database_lock = tokio::task::spawn_blocking(move || {
+        let _manager = db.lock().unwrap();
+        holding.send(()).unwrap();
+        let _ = held.recv();
+    });
+    lock_held.await.unwrap();
+
+    let first_key: Credential =
+        serde_json::from_value(serde_json::to_value(&client_key).unwrap()).unwrap();
+    let first = tokio::spawn(async move {
+        let mut connection = super::super::transport::connect(endpoint).await.unwrap();
+        protocol::call(&mut connection, &first_key, subscriptions(None, 1)).await
+    });
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while permit.available_permits() != 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the first request must hold the operation permit");
+
+    let second = tokio::time::timeout(Duration::from_secs(1), async {
+        let mut connection = super::super::transport::connect(endpoint).await.unwrap();
+        protocol::call(&mut connection, &client_key, subscriptions(None, 1)).await
+    })
+    .await;
+    release.send(()).unwrap();
+    database_lock.await.unwrap();
+    assert_eq!(second.unwrap().unwrap(), Err(Failure::Busy));
+    assert!(first.await.unwrap().unwrap().is_ok());
+
+    let mut unfinished = super::super::transport::connect(endpoint).await.unwrap();
+    unfinished
+        .write_all(Uuid::new_v4().as_bytes())
+        .await
+        .unwrap();
+    unfinished.read_exact(&mut [0; 48]).await.unwrap();
+    tokio::task::spawn_blocking(move || session.stop())
+        .await
+        .unwrap();
+    assert!(tokio::time::timeout(TIMEOUT, unfinished.read_u8())
+        .await
+        .unwrap()
+        .is_err());
+    drop(unfinished);
+    super::super::tests::assert_listener_closed(&client_key).await;
+}
+
 #[test]
 fn changed_account_identity_or_deletion_revokes_scope_but_display_name_does_not() {
     let db = manager();
@@ -412,6 +488,11 @@ fn write_worker() -> WorkerState {
         writes: Arc::new(Mutex::new(Writes::default())),
         replies_enabled: Arc::new(RwLock::new(true)),
         on_label_change: Arc::new(|_| {}),
+        on_folder_change: Arc::new(|_| {}),
+        syncing: Arc::default(),
+        organization_writes: Arc::default(),
+        remote_move: None,
+        organization_gate: Arc::default(),
     }
 }
 
@@ -534,7 +615,10 @@ fn toggling_standalone_read_preserves_the_existing_inbox_write_preview() {
         };
         old_routes = refresh_routes(
             original.db.clone(),
+            original.syncing.clone(),
+            original.organization_gate.clone(),
             original.on_label_change.clone(),
+            original.on_folder_change.clone(),
             scopes,
             old_routes,
         )
@@ -883,4 +967,716 @@ fn assert_no_label_write(writer: &WorkerState, preview: &Value, request: Uuid, n
         )
         .unwrap();
     assert_eq!(events, 0);
+}
+
+fn organization_worker(account: &str, inbox_enabled: bool) -> (Access, WorkerState) {
+    let db = manager();
+    let conn = db.writer();
+    FeedFixture::new(&AccountId("local".into()), "local-feed").insert(conn);
+    if inbox_enabled {
+        join_inbox(conn, account);
+    }
+    let db = Arc::new(Mutex::new(db));
+    let access = Access::default();
+    access.set_organization_grant(&db, account, true).unwrap();
+    let scopes = eligible_scopes(db.lock().unwrap().reader()).unwrap();
+    let mut routes = refresh_routes(
+        db,
+        Arc::default(),
+        access.organization_gate.clone(),
+        Arc::new(|_| {}),
+        Arc::new(|_| {}),
+        scopes,
+        BTreeMap::new(),
+    )
+    .unwrap();
+    (access, routes.remove(account).unwrap())
+}
+
+fn organization_request(account: &str, client_id: Uuid, operation: Operation) -> Request {
+    Request {
+        account: Some(account.to_owned()),
+        operation,
+        page: Page::default(),
+        client_id,
+    }
+}
+
+#[test]
+fn local_mcp_organization_creates_sets_removes_and_replays_without_inbox() {
+    use crate::local_mcp::write::{Assign, SetLabels};
+
+    let (access, worker) = organization_worker("local", false);
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("local", client, operation));
+    let listing = call(Operation::ListSubscriptions).unwrap();
+    let subscription_id = listing["subscriptions"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let create = |change| {
+        Operation::CreateLabel(crate::local_mcp::write::Create {
+            name: "Organized".into(),
+            change,
+        })
+    };
+    let preview = call(create(mcp_control(Uuid::new_v4(), None))).unwrap();
+    let create_result = call(create(mcp_control(
+        Uuid::new_v4(),
+        Some(preview_token(&preview)),
+    )))
+    .unwrap();
+    let label_id = create_result["label_id"].as_str().unwrap().to_string();
+
+    let set = |change| {
+        Operation::SetSubscriptionLabels(SetLabels {
+            subscription_id: subscription_id.clone(),
+            label_ids: vec![label_id.clone()],
+            change,
+        })
+    };
+    let preview = call(set(mcp_control(Uuid::new_v4(), None))).unwrap();
+    assert_eq!(preview["assignments_to_add"], 1);
+    let request_id = Uuid::new_v4();
+    let result = call(set(mcp_control(request_id, Some(preview_token(&preview))))).unwrap();
+    assert_eq!(result["assignments_added"], 1);
+    assert_eq!(
+        call(set(mcp_control(request_id, Some(preview_token(&preview))))),
+        Ok(result)
+    );
+
+    let remove = |change| {
+        Operation::RemoveLabelAssignments(Assign {
+            label_id: label_id.clone(),
+            subscription_ids: vec![subscription_id.clone()],
+            change,
+        })
+    };
+    let preview = call(remove(mcp_control(Uuid::new_v4(), None))).unwrap();
+    assert_eq!(preview["assignments_to_remove"], 1);
+    let removed = call(remove(mcp_control(
+        Uuid::new_v4(),
+        Some(preview_token(&preview)),
+    )))
+    .unwrap();
+    assert_eq!(removed["assignments_removed"], 1);
+    assert_eq!(
+        call(Operation::ListSubscriptions).unwrap()["subscriptions"][0]["label_ids"],
+        json!([])
+    );
+    assert_eq!(
+        call(Operation::ListLabels).unwrap()["labels"][0]["id"],
+        label_id
+    );
+
+    access
+        .set_organization_grant(&worker.db, "local", false)
+        .unwrap();
+    assert_eq!(call(Operation::ListFolders), Err(Failure::AccessDenied));
+    assert_eq!(
+        call(create(mcp_control(Uuid::new_v4(), None))),
+        Err(Failure::AccessDenied)
+    );
+    let db = worker.db.lock().unwrap();
+    let receipts: i64 = db
+        .reader()
+        .query_row(
+            "SELECT count(*) FROM local_mcp_organization_receipts",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(receipts, 0);
+}
+
+#[test]
+fn fresh_rss_organization_denies_cross_account_and_requires_new_preview_after_assignment_changes() {
+    use crate::local_mcp::write::SetLabels;
+
+    let (_, worker) = organization_worker("a", true);
+    let client = Uuid::new_v4();
+    let listing = worker.dispatch(subscriptions(None, 50)).unwrap();
+    let id = listing["subscriptions"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (tag, feed) = {
+        let db = worker.db.lock().unwrap();
+        let tag = SqliteFeedTagRepository::new(db.reader(), "a")
+            .unwrap()
+            .list()
+            .unwrap()[0]
+            .id
+            .clone();
+        let feed = inbox::local_subscription_ids(db.reader(), "a")
+            .unwrap()
+            .into_iter()
+            .find(|(_, opaque)| *opaque == id)
+            .unwrap()
+            .0;
+        (tag, feed)
+    };
+    let set = |change| {
+        Operation::SetSubscriptionLabels(SetLabels {
+            subscription_id: id.clone(),
+            label_ids: vec![tag.clone()],
+            change,
+        })
+    };
+    assert_eq!(
+        worker.dispatch(organization_request(
+            "b",
+            client,
+            set(mcp_control(Uuid::new_v4(), None))
+        )),
+        Err(Failure::AccessDenied)
+    );
+    let preview = worker
+        .dispatch(organization_request(
+            "a",
+            client,
+            set(mcp_control(Uuid::new_v4(), None)),
+        ))
+        .unwrap();
+    {
+        use crate::domain::feed_tag::FeedTagChange;
+        let db = worker.db.lock().unwrap();
+        SqliteFeedTagRepository::new(db.writer(), "a")
+            .unwrap()
+            .change_links(FeedTagChange::Add, std::slice::from_ref(&tag), &[feed])
+            .unwrap();
+    }
+    assert_eq!(
+        worker.dispatch(organization_request(
+            "a",
+            client,
+            set(mcp_control(Uuid::new_v4(), Some(preview_token(&preview))))
+        )),
+        Err(Failure::PreviewChanged)
+    );
+}
+
+#[test]
+fn advisory_read_and_legacy_inbox_cannot_change_organization() {
+    use crate::local_mcp::write::SetLabels;
+
+    let worker = write_worker();
+    let client = Uuid::new_v4();
+    let listing = worker.dispatch(subscriptions(None, 50)).unwrap();
+    let subscription_id = listing["subscriptions"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let operation = Operation::SetSubscriptionLabels(SetLabels {
+        subscription_id,
+        label_ids: vec![],
+        change: mcp_control(Uuid::new_v4(), None),
+    });
+    assert_eq!(
+        worker.dispatch(organization_request("a", client, operation)),
+        Err(Failure::AccessDenied)
+    );
+    assert_eq!(
+        worker.dispatch(organization_request("a", client, Operation::ListFolders)),
+        Err(Failure::AccessDenied)
+    );
+}
+
+#[test]
+fn local_organization_moves_only_after_folder_preview_and_reports_committed_change() {
+    use crate::local_mcp::write::MoveToFolder;
+    let (_, mut worker) = organization_worker("local", false);
+    let changes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let observations = changes.clone();
+    worker.on_folder_change = Arc::new(move |account| {
+        assert_eq!(account, "local");
+        observations.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    });
+    worker.db.lock().unwrap().writer().execute(
+        "INSERT INTO folders (id, account_id, name) VALUES ('destination','local','Destination')", [],
+    ).unwrap();
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("local", client, operation));
+    let subscriptions = call(Operation::ListSubscriptions).unwrap();
+    let folders = call(Operation::ListFolders).unwrap();
+    let subscription_id = subscriptions["subscriptions"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let folder_id = folders["folders"][0]["id"].as_str().unwrap().to_owned();
+    let action = |change| {
+        Operation::MoveSubscriptionToFolder(MoveToFolder {
+            subscription_id: subscription_id.clone(),
+            folder_id: folder_id.clone(),
+            change,
+        })
+    };
+    let preview = call(action(mcp_control(Uuid::new_v4(), None))).unwrap();
+    assert_eq!(preview["move"]["destination_folder"]["name"], "Destination");
+    assert_eq!(
+        call(Operation::ListSubscriptions).unwrap()["subscriptions"][0]["folder"],
+        Value::Null
+    );
+    let request = Uuid::new_v4();
+    let move_result = call(action(mcp_control(request, Some(preview_token(&preview))))).unwrap();
+    assert_eq!(move_result["subscriptions_moved"], 1);
+    assert_eq!(
+        call(action(mcp_control(request, Some(preview_token(&preview))))),
+        Ok(move_result)
+    );
+    assert_eq!(
+        call(Operation::ListSubscriptions).unwrap()["subscriptions"][0]["folder"],
+        "Destination"
+    );
+    assert_eq!(changes.load(std::sync::atomic::Ordering::Relaxed), 1);
+}
+
+#[test]
+fn an_existing_inbox_preview_still_applies_after_organization_is_enabled() {
+    let old = write_worker();
+    let client = Uuid::new_v4();
+    let preview = old
+        .dispatch(create_label(
+            "Inbox still works",
+            Uuid::new_v4(),
+            None,
+            client,
+        ))
+        .unwrap();
+    let access = Access::default();
+    access.set_organization_grant(&old.db, "a", true).unwrap();
+    let scopes = eligible_scopes(old.db.lock().unwrap().reader()).unwrap();
+    let mut routes = refresh_routes(
+        old.db.clone(),
+        old.syncing.clone(),
+        access.organization_gate.clone(),
+        old.on_label_change.clone(),
+        old.on_folder_change.clone(),
+        scopes,
+        BTreeMap::from([("a".into(), old)]),
+    )
+    .unwrap();
+    let result = routes
+        .remove("a")
+        .unwrap()
+        .dispatch(create_label(
+            "Inbox still works",
+            Uuid::new_v4(),
+            Some(preview_token(&preview)),
+            client,
+        ))
+        .unwrap();
+    assert_eq!(result["labels_created"], 1);
+}
+
+#[tokio::test]
+async fn fresh_rss_dispatch_reconciles_pending_move_after_failed_response_without_resending() {
+    check_pending_move_recovery(403).await;
+}
+
+#[tokio::test]
+async fn fresh_rss_dispatch_recovers_accepted_edit_after_local_rollback_and_restart() {
+    check_pending_move_recovery(200).await;
+}
+
+async fn check_pending_move_recovery(edit_status: usize) {
+    use crate::infra::provider::{
+        greader::GReaderProvider,
+        traits::{Credentials, FeedProvider},
+    };
+    use crate::local_mcp::write::MoveToFolder;
+    use crate::service::sync::freshrss::GReaderSession;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let mut server = mockito::Server::new_async().await;
+    let server_url = server.url();
+    let auth = server
+        .mock("POST", "/api/greader.php/accounts/ClientLogin")
+        .with_body("Auth=tok\n")
+        .expect(2)
+        .create_async()
+        .await;
+    let authorized = "GoogleLogin auth=tok";
+    let destination = "user/-/label/New";
+    let folders_mock = server
+        .mock("GET", "/api/greader.php/reader/api/0/tag/list")
+        .match_query(mockito::Matcher::UrlEncoded("output".into(), "json".into()))
+        .match_header("Authorization", authorized)
+        .with_body(json!({"tags": [{"id": destination}]}).to_string())
+        .expect(2)
+        .create_async()
+        .await;
+    let provider_feed = |categories: Value| {
+        json!({"subscriptions": [{
+            "id": "feed/7", "url": "https://example.test/feeds/a-1.xml", "title": "Test Feed",
+            "categories": categories
+        }]})
+        .to_string()
+    };
+    let source = server
+        .mock("GET", "/api/greader.php/reader/api/0/subscription/list")
+        .match_query(mockito::Matcher::UrlEncoded("output".into(), "json".into()))
+        .match_header("Authorization", authorized)
+        .with_body(provider_feed(json!([])))
+        .expect(1)
+        .create_async()
+        .await;
+    let edit = server
+        .mock("POST", "/api/greader.php/reader/api/0/subscription/edit")
+        .match_header("Authorization", authorized)
+        .with_status(edit_status)
+        .expect(1)
+        .create_async()
+        .await;
+
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("organization.db");
+    let db = Arc::new(Mutex::new(populated_manager(
+        DbManager::new(&path).unwrap(),
+    )));
+    let notifications = Arc::new(AtomicUsize::new(0));
+    {
+        let guard = db.lock().unwrap();
+        guard
+            .writer()
+            .execute(
+                "UPDATE accounts SET server_url=?1 WHERE id='a'",
+                [&server_url],
+            )
+            .unwrap();
+        guard.writer().execute(
+            "INSERT INTO folders (id, account_id, name, remote_id) VALUES ('new', 'a', 'New', ?1)",
+            [destination],
+        ).unwrap();
+        if edit_status == 200 {
+            guard.writer().execute_batch(
+                "CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON local_mcp_organization_receipts
+                 BEGIN SELECT RAISE(ABORT, 'simulated local receipt failure'); END;"
+            ).unwrap();
+        }
+    }
+    let access = Access::default();
+    access.set_organization_grant(&db, "a", true).unwrap();
+    let routes = || {
+        let notifications = notifications.clone();
+        let scopes = eligible_scopes(db.lock().unwrap().reader()).unwrap();
+        refresh_routes(
+            db.clone(),
+            Arc::default(),
+            access.organization_gate.clone(),
+            Arc::new(|_| {}),
+            Arc::new(move |account| {
+                assert_eq!(account, "a");
+                notifications.fetch_add(1, Ordering::Relaxed);
+            }),
+            scopes,
+            BTreeMap::new(),
+        )
+        .unwrap()
+    };
+    let executor: TestRemoteMove = Arc::new(move |plan, pending, persist| {
+        let runtime = Handle::current();
+        let action = runtime.block_on(async {
+            let mut provider = GReaderProvider::for_freshrss(&server_url);
+            provider
+                .authenticate(&Credentials {
+                    password: Some("fixture".into()),
+                    token: Some("fixture".into()),
+                })
+                .await
+                .expect("mock FreshRSS authentication");
+            folders::prepare_with_session(
+                plan,
+                pending,
+                GReaderSession::from_provider_for_tests(provider),
+            )
+            .await
+        })?;
+        persist()?;
+        runtime.block_on(action.send())
+    });
+    let mut state = routes().remove("a").unwrap();
+    state.remote_move = Some(executor.clone());
+    let ids = inbox::local_subscription_ids(db.lock().unwrap().reader(), "a").unwrap();
+    let folder = state
+        .dispatch(organization_request(
+            "a",
+            Uuid::new_v4(),
+            Operation::ListFolders,
+        ))
+        .unwrap();
+    let folder_id = folder["folders"][0]["id"].as_str().unwrap().to_owned();
+    let actor = Uuid::new_v4();
+    let preview = state
+        .dispatch(organization_request(
+            "a",
+            actor,
+            Operation::MoveSubscriptionToFolder(MoveToFolder {
+                subscription_id: ids["a-1"].clone(),
+                folder_id: folder_id.clone(),
+                change: mcp_control(Uuid::new_v4(), None),
+            }),
+        ))
+        .unwrap();
+    let apply_id = Uuid::new_v4();
+    let apply_request = |subscription_id: String, recipient| {
+        organization_request(
+            "a",
+            recipient,
+            Operation::MoveSubscriptionToFolder(MoveToFolder {
+                subscription_id,
+                folder_id: folder_id.clone(),
+                change: mcp_control(apply_id, Some(preview_token(&preview))),
+            }),
+        )
+    };
+    let request = apply_request(ids["a-1"].clone(), actor);
+    let failed = tokio::task::spawn_blocking(move || state.dispatch(request))
+        .await
+        .unwrap();
+    assert_eq!(failed, Err(Failure::Unavailable));
+    source.assert_async().await;
+    edit.assert_async().await;
+    {
+        let db = db.lock().unwrap();
+        let current: Option<String> = db
+            .reader()
+            .query_row("SELECT folder_id FROM feeds WHERE id='a-1'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(current, None);
+        let pending: bool = db
+            .reader()
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM local_mcp_pending_folder_moves WHERE request_id=?1)",
+                [apply_id.to_string()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(pending);
+    }
+
+    assert_eq!(notifications.load(Ordering::Relaxed), 0);
+    *db.lock().unwrap() = DbManager::new(&path)
+        .expect("reopen the persisted database without the temporary failure trigger");
+    let server_moved = server
+        .mock("GET", "/api/greader.php/reader/api/0/subscription/list")
+        .match_query(mockito::Matcher::UrlEncoded("output".into(), "json".into()))
+        .match_header("Authorization", authorized)
+        .with_body(provider_feed(json!([{"id": destination, "label": "New"}])))
+        .expect(1)
+        .create_async()
+        .await;
+    let mut restarted = routes().remove("a").unwrap();
+    restarted.remote_move = Some(executor);
+    assert_eq!(
+        restarted.dispatch(apply_request(ids["a-2"].clone(), Uuid::new_v4())),
+        Err(Failure::RequestIdConflict)
+    );
+    let request = apply_request(ids["a-1"].clone(), Uuid::new_v4());
+    let committed = tokio::task::spawn_blocking(move || restarted.dispatch(request))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(committed["subscriptions_moved"], 1);
+    let restarted = routes().remove("a").unwrap();
+    assert_eq!(
+        restarted.dispatch(apply_request(ids["a-1"].clone(), Uuid::new_v4())),
+        Ok(committed)
+    );
+    assert_eq!(notifications.load(Ordering::Relaxed), 1);
+    let cache: (String, i64) = db.lock().unwrap().reader().query_row(
+        "SELECT folder_id, (SELECT count(*) FROM local_mcp_pending_folder_moves) FROM feeds WHERE id='a-1'",
+        [], |row| Ok((row.get(0)?, row.get(1)?))
+    ).unwrap();
+    assert_eq!(cache, ("new".into(), 0));
+    access.set_organization_grant(&db, "a", false).unwrap();
+    assert_eq!(
+        restarted.dispatch(apply_request(ids["a-1"].clone(), Uuid::new_v4())),
+        Err(Failure::AccessDenied)
+    );
+    server_moved.assert_async().await;
+    auth.assert_async().await;
+    folders_mock.assert_async().await;
+    edit.assert_async().await;
+}
+
+#[test]
+fn an_organization_receipt_owns_its_id_even_when_an_inbox_preview_exists() {
+    let old = write_worker();
+    let client = Uuid::new_v4();
+    let inbox_preview = old
+        .dispatch(create_label("Inbox conflict", Uuid::new_v4(), None, client))
+        .unwrap();
+    let access = Access::default();
+    access.set_organization_grant(&old.db, "a", true).unwrap();
+    let scopes = eligible_scopes(old.db.lock().unwrap().reader()).unwrap();
+    let new = refresh_routes(
+        old.db.clone(),
+        old.syncing.clone(),
+        access.organization_gate.clone(),
+        old.on_label_change.clone(),
+        old.on_folder_change.clone(),
+        scopes,
+        BTreeMap::from([("a".into(), old)]),
+    )
+    .unwrap()
+    .remove("a")
+    .unwrap();
+    let org_preview = new
+        .dispatch(create_label(
+            "Organization origin",
+            Uuid::new_v4(),
+            None,
+            client,
+        ))
+        .unwrap();
+    let request = Uuid::new_v4();
+    let applied = new
+        .dispatch(create_label(
+            "Organization origin",
+            request,
+            Some(preview_token(&org_preview)),
+            client,
+        ))
+        .unwrap();
+    assert_eq!(
+        new.dispatch(create_label(
+            "Inbox conflict",
+            request,
+            Some(preview_token(&inbox_preview)),
+            client
+        )),
+        Err(Failure::RequestIdConflict)
+    );
+    assert_eq!(
+        new.dispatch(create_label(
+            "Organization origin",
+            request,
+            Some(preview_token(&org_preview)),
+            client
+        )),
+        Ok(applied)
+    );
+}
+
+#[test]
+fn replacing_more_than_32_existing_assignments_requests_a_smaller_change() {
+    use crate::local_mcp::write::SetLabels;
+
+    let (_, worker) = organization_worker("local", false);
+    let subscription_id = {
+        let db = worker.db.lock().unwrap();
+        let conn = db.writer();
+        for index in 0..33 {
+            let id = Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO feed_tags (account_id, id, name) VALUES ('local', ?1, ?2)",
+                params![id, format!("Tag {index}")],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO feed_tag_links (account_id, feed_id, tag_id) VALUES ('local', 'local-feed', ?1)",
+                [id],
+            ).unwrap();
+        }
+        inbox::local_subscription_ids(conn, "local")
+            .unwrap()
+            .remove("local-feed")
+            .unwrap()
+    };
+    let client = Uuid::new_v4();
+    let result = worker.dispatch(organization_request(
+        "local",
+        client,
+        Operation::SetSubscriptionLabels(SetLabels {
+            subscription_id,
+            label_ids: Vec::new(),
+            change: mcp_control(Uuid::new_v4(), None),
+        }),
+    ));
+    assert_eq!(result, Err(Failure::TooManyAssignmentChanges));
+    let count: i64 = worker
+        .db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row(
+            "SELECT count(*) FROM feed_tag_links WHERE account_id='local'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 33);
+}
+
+#[test]
+fn app_only_exposes_preview_pairing_arguments_with_explicit_dev_credentials() {
+    let directory = std::env::temp_dir().join("app-profile");
+    assert!(Access::for_app_data(&directory, false)
+        .client_args()
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        Access::for_app_data(&directory, true)
+            .client_args()
+            .unwrap()
+            .is_some(),
+        cfg!(all(
+            target_os = "macos",
+            debug_assertions,
+            not(feature = "local-mcp-direct")
+        ))
+    );
+}
+
+#[cfg(all(
+    target_os = "macos",
+    debug_assertions,
+    not(feature = "local-mcp-direct")
+))]
+#[tokio::test]
+async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone_client() {
+    let profile = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let directory = profile.path().join("mcp-preview-pairing");
+    let client_pairing = credential::Store::for_dev_companion(&directory).unwrap();
+    let isolated_client =
+        credential::Store::for_dev_companion(&other.path().join("mcp-preview-pairing")).unwrap();
+    let access = Arc::new(Access::for_app_data(profile.path(), true));
+    let db = Arc::new(Mutex::new(manager()));
+    let refresh = || {
+        let access = Arc::clone(&access);
+        let db = Arc::clone(&db);
+        tokio::task::spawn_blocking(move || {
+            access.refresh(db, Arc::default(), Arc::new(|_| {}), Arc::new(|_| {}))
+        })
+    };
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(client_pairing.read(), Err(Failure::AppNotRunning)));
+
+    access.set_read_grant(&db, "a", true).unwrap();
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(
+        isolated_client.read(),
+        Err(Failure::AppNotRunning)
+    ));
+    let key = client_pairing.read().unwrap();
+    let mut transport = super::super::transport::connect(key.endpoint)
+        .await
+        .unwrap();
+    let catalog = protocol::call(&mut transport, &key, subscriptions(None, 50))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(catalog["subscriptions"].as_array().unwrap().len(), 2);
+
+    access.set_read_grant(&db, "a", false).unwrap();
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(client_pairing.read(), Err(Failure::AppNotRunning)));
+    assert!(super::super::transport::connect(key.endpoint)
+        .await
+        .is_err());
 }

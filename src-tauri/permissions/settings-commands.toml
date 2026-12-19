@@ -10,6 +10,7 @@ commands.allow = [
   "configure_feed_tag_sync",
   "get_local_mcp_access",
   "set_local_mcp_read_access",
+  "set_local_mcp_organization_access",
   "run_feed_tag_sync",
   "get_local_account_sync_settings",
   "set_local_account_sync_settings",

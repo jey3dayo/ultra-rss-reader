@@ -99,6 +99,10 @@ pub(super) fn write_dev_store(path: &Path, store: &HashMap<String, String>) -> D
             "Dev store exceeds maximum size of {DEV_CREDENTIALS_MAX_BYTES} bytes"
         )));
     }
+    write_owner_only_file(path, json.as_bytes())
+}
+
+pub(super) fn write_owner_only_file(path: &Path, contents: &[u8]) -> DomainResult<()> {
     let temp_path = dev_store_temp_path(path);
     if let Err(error) = std::fs::remove_file(&temp_path) {
         if error.kind() != ErrorKind::NotFound {
@@ -121,7 +125,7 @@ pub(super) fn write_dev_store(path: &Path, store: &HashMap<String, String>) -> D
         .open(&temp_path)
         .map_err(|e| dev_store_recovery_error(format!("Failed to write dev store: {e}")))?;
     if let Err(error) = temp_file
-        .write_all(json.as_bytes())
+        .write_all(contents)
         .and_then(|()| temp_file.sync_all())
     {
         cleanup_failed_dev_store_temp_file(&temp_path);

@@ -1,6 +1,7 @@
 import "@testing-library/react/dont-cleanup-after-each";
 import { Result } from "@praha/byethrow";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { listen } from "@tauri-apps/api/event";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
@@ -11,6 +12,7 @@ import {
   getLocalMcpAccess,
   runFeedTagSync,
 } from "@/api/tauri-commands/feed-tag-sync";
+import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { AgentInboxSection, AgentInboxView } from "../agent-inbox";
@@ -18,9 +20,18 @@ import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
   getLocalMcpAccess: vi.fn(async () =>
-    Result.succeed({ status: "unsupported", write_status: "unsupported", read_granted: false, command: null }),
+    Result.succeed({
+      status: "unsupported",
+      write_status: "unsupported",
+      read_granted: false,
+      organization_status: "unsupported",
+      organization_granted: false,
+      command: null,
+    }),
   ),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
@@ -476,6 +487,32 @@ function Automatic() {
   return null;
 }
 
+it("refreshes subscriptions and folder results after an MCP move", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const keys = [
+    queryKeys.feeds.byAccount("a"),
+    [...queryKeys.folders.root, "a"],
+    [...queryKeys.folderArticles.root, "folder"],
+  ];
+  for (const key of keys) client.setQueryData(key, []);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Automatic />
+    </QueryClientProvider>,
+  );
+  try {
+    const event = APP_EVENTS.mcpFoldersChanged;
+    const listener = vi.mocked(listen).mock.calls.find(([name]) => name === event)?.[1];
+    listener?.({ id: 1, event, payload: "a" });
+    await waitFor(() => {
+      for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    });
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
 it("a subscription refresh invalidates tag queries only when reconciliation changes tags", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   const tags = [queryKeys.feedTags.byAccount("a"), [...queryKeys.feedTagged.root, "a", "tag"]];
@@ -503,7 +540,14 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
 });
 
 function accessInfo(status: "enabled" | "disabled" | "blocked") {
-  return Result.succeed({ status, write_status: status, read_granted: false, command: "/fixture/urr-mcp" });
+  return Result.succeed({
+    status,
+    write_status: status,
+    read_granted: false,
+    organization_status: "disabled",
+    organization_granted: false,
+    command: "/fixture/urr-mcp",
+  });
 }
 it("reloads MCP access after a successful folder change without switching accounts", async () => {
   vi.clearAllMocks();

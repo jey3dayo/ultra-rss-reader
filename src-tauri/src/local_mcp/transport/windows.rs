@@ -1,11 +1,9 @@
 use std::io;
 use std::mem::size_of;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-use std::pin::Pin;
 use std::ptr::{null_mut, NonNull};
-use std::task::{Context, Poll};
 
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use futures::future::select_all;
 use tokio::net::windows::named_pipe::{
     ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions,
 };
@@ -85,7 +83,7 @@ fn user_sid() -> io::Result<String> {
     }
 }
 
-fn create_pipe(address: &str, sid: &str) -> io::Result<NamedPipeServer> {
+fn create_pipe(address: &str, sid: &str, first: bool) -> io::Result<NamedPipeServer> {
     let sddl = format!("D:P(A;;GA;;;{sid})")
         .encode_utf16()
         .chain(Some(0))
@@ -111,9 +109,9 @@ fn create_pipe(address: &str, sid: &str) -> io::Result<NamedPipeServer> {
             bInheritHandle: 0,
         };
         ServerOptions::new()
-            .first_pipe_instance(true)
+            .first_pipe_instance(first)
             .reject_remote_clients(true)
-            .max_instances(1)
+            .max_instances(super::MAX_CONNECTIONS)
             .create_with_security_attributes_raw(
                 address,
                 (&mut security as *mut SECURITY_ATTRIBUTES).cast(),
@@ -121,85 +119,114 @@ fn create_pipe(address: &str, sid: &str) -> io::Result<NamedPipeServer> {
     }
 }
 
-pub(in crate::local_mcp) struct Listener(NamedPipeServer);
+pub(in crate::local_mcp) type Connection = NamedPipeServer;
+
+pub(in crate::local_mcp) struct Listener {
+    idle: Vec<Connection>,
+}
 
 impl Listener {
     pub fn bind(endpoint: Uuid) -> io::Result<Self> {
-        let server = create_pipe(&pipe_name(endpoint), &user_sid()?)?;
-        Ok(Self(server))
+        let address = pipe_name(endpoint);
+        let sid = user_sid()?;
+        let idle = (0..super::MAX_CONNECTIONS)
+            .map(|index| create_pipe(&address, &sid, index == 0))
+            .collect::<io::Result<_>>()?;
+        Ok(Self { idle })
     }
 
-    pub async fn accept(&mut self) -> io::Result<Connection<'_>> {
-        match self.0.connect().await {
-            Ok(()) => Ok(Connection(&mut self.0)),
+    pub async fn accept(&mut self) -> io::Result<Connection> {
+        if self.idle.is_empty() {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        let (result, index, _) = select_all(
+            self.idle
+                .iter()
+                .map(|connection| Box::pin(connection.connect())),
+        )
+        .await;
+        match result {
+            Ok(()) => Ok(self.idle.swap_remove(index)),
             Err(error)
                 if error.raw_os_error().is_some_and(|code| {
                     code == ERROR_NO_DATA as i32 || code == ERROR_PIPE_NOT_CONNECTED as i32
                 }) =>
             {
-                let _ = self.0.disconnect();
+                let _ = self.idle[index].disconnect();
                 Err(io::ErrorKind::ConnectionAborted.into())
             }
             Err(error) => Err(error),
         }
     }
-}
 
-pub(in crate::local_mcp) struct Connection<'a>(&'a mut NamedPipeServer);
-
-impl Drop for Connection<'_> {
-    fn drop(&mut self) {
-        // Reuse the same instance; a recently closed handle can still count
-        // against a Windows pipe's instance limit until its I/O is drained.
-        let _ = self.0.disconnect();
+    pub fn recycle(&mut self, connection: Connection) {
+        // Reuse instances because closed handles may count against the pipe limit
+        // until Windows finishes draining I/O.
+        let _ = connection.disconnect();
+        self.idle.push(connection);
     }
 }
 
-impl AsyncRead for Connection<'_> {
-    fn poll_read(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &mut ReadBuf<'_>,
-    ) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_read(cx, buf)
-    }
-}
+const PIPE_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
 
-impl AsyncWrite for Connection<'_> {
-    fn poll_write(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &[u8],
-    ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut *self.0).poll_write(cx, buf)
-    }
-
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_flush(cx)
-    }
-
-    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut *self.0).poll_shutdown(cx)
-    }
+fn open_pipe(address: &str) -> io::Result<NamedPipeClient> {
+    ClientOptions::new()
+        .security_qos_flags(SECURITY_IDENTIFICATION)
+        .open(address)
 }
 
 pub(in crate::local_mcp) async fn connect(endpoint: Uuid) -> io::Result<NamedPipeClient> {
     let address = pipe_name(endpoint);
     let deadline = tokio::time::Instant::now() + crate::local_mcp::protocol::TIMEOUT;
     loop {
-        match ClientOptions::new()
-            .security_qos_flags(SECURITY_IDENTIFICATION)
-            .open(&address)
-        {
+        match open_pipe(&address) {
             Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => {
                 if tokio::time::Instant::now() >= deadline {
                     return Err(io::ErrorKind::TimedOut.into());
                 }
-                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                tokio::time::sleep(PIPE_RETRY_DELAY).await;
             }
             result => return result,
         }
     }
+}
+
+#[cfg(test)]
+pub(in crate::local_mcp) async fn assert_endpoint_closed(
+    key: &crate::local_mcp::protocol::Credential,
+    request: crate::local_mcp::protocol::Request,
+) {
+    use crate::local_mcp::protocol::{self, TIMEOUT};
+    use tokio::time::{interval, timeout_at, Instant};
+    use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+
+    let address = pipe_name(key.endpoint);
+    let deadline = Instant::now() + TIMEOUT;
+    let mut probe = interval(PIPE_RETRY_DELAY);
+    let mut request = Some(request);
+    timeout_at(deadline, async {
+        loop {
+            probe.tick().await;
+            // Cancelled overlapped connects can retain the handle until IOCP delivers completion.
+            match open_pipe(&address) {
+                Err(error) if error.raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32) => break,
+                Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => {}
+                Ok(mut peer) => {
+                    if let Some(request) = request.take() {
+                        assert!(
+                            protocol::call_until(&mut peer, key, request, deadline)
+                                .await
+                                .is_err(),
+                            "a stopped listener must not return an authenticated reply",
+                        );
+                    }
+                }
+                Err(error) => panic!("unexpected error probing the closed pipe: {error}"),
+            }
+        }
+    })
+    .await
+    .expect("the closed listener's Windows pipe must disappear");
 }
 
 #[cfg(test)]

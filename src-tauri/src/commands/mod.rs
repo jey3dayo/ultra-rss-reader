@@ -171,6 +171,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_feed_tag_sync"
         | "get_local_mcp_access"
         | "set_local_mcp_read_access"
+        | "set_local_mcp_organization_access"
         | "configure_feed_tag_sync"
         | "run_feed_tag_sync"
         | "trigger_sync"

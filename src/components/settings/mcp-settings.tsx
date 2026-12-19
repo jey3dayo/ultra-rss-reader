@@ -99,7 +99,7 @@ function McpForAccount({ account }: { account: AccountDto }) {
       {isMicrosoftStoreBuild() ? (
         canSync && <AgentInboxSection accountId={accountId} mcpSupport="unsupported" />
       ) : (
-        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} />
+        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={account.kind === "FreshRss"} />
       )}
       {account.kind === "FreshRss" && !canSync && (
         <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>

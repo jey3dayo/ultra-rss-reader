@@ -1,3 +1,5 @@
+pub(super) const MAX_CONNECTIONS: usize = 4;
+
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]

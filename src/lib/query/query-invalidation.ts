@@ -20,7 +20,13 @@ import {
   QUERY_INVALIDATION_INTENT_MATRIX,
 } from "./query-invalidation-matrix";
 import type { QueryInvalidationKey } from "./query-keys";
-import { accountSyncStatusQueryKey, getArticleDetailQueryId, QUERY_KEY_ROOTS, queryKeys } from "./query-keys";
+import {
+  accountSyncStatusQueryKey,
+  getArticleDetailQueryId,
+  isArticleSearchQueryKeyInScope,
+  QUERY_KEY_ROOTS,
+  queryKeys,
+} from "./query-keys";
 
 export {
   ARTICLE_CACHE_QUERY_ROOTS,
@@ -219,6 +225,16 @@ export function invalidateFeedRootQueries(
     actionOwner === "feed-folder-move" ? [...matrixEntry.queryKeys, queryKeys.feedTagged.root] : matrixEntry.queryKeys,
     { actionOwner },
   );
+}
+
+export function invalidateFeedFolderMoveQueries(qc: QueryClient) {
+  invalidateFeedRootQueries(qc, "feed-folder-move");
+  const scopedSearchKeys = qc
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.search.root })
+    .map((query) => query.queryKey)
+    .filter((queryKey) => isArticleSearchQueryKeyInScope(queryKey, "folder"));
+  invalidateQueryKeysLogOnly(qc, scopedSearchKeys, { actionOwner: "feed-folder-move" });
 }
 
 export function invalidateFeedEditQueries(queryClient: QueryClient, feedsChanged: boolean) {

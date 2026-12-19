@@ -5,7 +5,7 @@ use tokio::io::{duplex, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
 
 use super::protocol::{self, Credential, Operation, Page, Request, TIMEOUT};
-use super::transport::{connect, Listener};
+use super::transport::{connect, Listener, MAX_CONNECTIONS};
 
 fn request() -> Request {
     Request {
@@ -32,6 +32,7 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
                 .await
                 .expect("the peer that disconnected should not leave a pending read");
             assert!(result.is_err());
+            listener.recycle(disconnected);
         }
         Err(error) => assert_eq!(error.kind(), ErrorKind::ConnectionAborted),
     }
@@ -45,15 +46,22 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     .expect("the wrong-key peer should reach the listening server after the previous disconnect")
     .expect("wrong-key peer should connect without sharing credentials");
     assert_pairing_declined(&mut wrong, &mut peer, &invalid, &key).await;
-    drop(peer);
+    listener.recycle(peer);
     drop(wrong);
 
-    for _ in 0..2 {
+    for _ in 0..=MAX_CONNECTIONS {
         assert_authenticated_round_trip(&mut listener, &key).await;
     }
 
     drop(listener);
-    assert!(connect(endpoint).await.is_err());
+    assert_listener_closed(&key).await;
+}
+
+pub(super) async fn assert_listener_closed(key: &Credential) {
+    #[cfg(unix)]
+    assert!(connect(key.endpoint).await.is_err());
+    #[cfg(windows)]
+    super::transport::assert_endpoint_closed(key, request()).await;
 }
 
 #[tokio::test]
@@ -119,6 +127,7 @@ async fn assert_authenticated_round_trip(listener: &mut Listener, key: &Credenti
         result.unwrap().unwrap(),
         json!({"labels": [], "next_cursor": null})
     );
+    listener.recycle(connection);
 }
 
 #[tokio::test]
@@ -172,4 +181,43 @@ async fn mutual_proof_round_trips_the_request_and_result() {
     .await
     .unwrap();
     assert_eq!(reply.unwrap().unwrap(), json!({"labels": []}));
+}
+
+#[tokio::test]
+async fn move_apply_can_reply_after_the_authentication_deadline() {
+    use super::write::{Control, Mode, MoveToFolder};
+    use std::time::Duration;
+    use tokio::time::{sleep_until, Instant};
+
+    let key = Credential::new();
+    let (mut client, mut server) = duplex(1024);
+    let deadline = Instant::now() + Duration::from_millis(250);
+    let mut request = request();
+    request.operation = Operation::MoveSubscriptionToFolder(MoveToFolder {
+        subscription_id: "a".repeat(64),
+        folder_id: "b".repeat(64),
+        change: Control {
+            request_id: Uuid::new_v4(),
+            mode: Mode::Apply,
+            preview_id: Some(Uuid::new_v4()),
+        },
+    });
+    let serve = async {
+        let (request, nonce, proof) = protocol::receive(&mut server, &key).await.unwrap();
+        assert!(request.operation.is_move_apply());
+        sleep_until(deadline).await;
+        protocol::reply(
+            &mut server,
+            &key,
+            (nonce, proof),
+            Ok(json!({"subscriptions_moved":1})),
+        )
+        .await
+        .unwrap();
+    };
+    let (_, response) = tokio::join!(
+        serve,
+        protocol::call_until(&mut client, &key, request, deadline)
+    );
+    assert_eq!(response.unwrap().unwrap(), json!({"subscriptions_moved":1}));
 }

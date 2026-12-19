@@ -56,24 +56,34 @@ impl<'a> SqliteFeedTagRepository<'a> {
     }
 
     pub fn create(&self, name: &str) -> DomainResult<FeedTag> {
-        let name = validate_name(name)?;
         let id = uuid::Uuid::new_v4().to_string();
         let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let tag = Self::create_in_transaction(&tx, self.account_id, &id, name)?;
+        tx.commit()?;
+        Ok(tag)
+    }
+
+    pub(crate) fn create_in_transaction(
+        tx: &Transaction<'_>,
+        account: &str,
+        id: &str,
+        name: &str,
+    ) -> DomainResult<FeedTag> {
+        let name = validate_name(name)?;
         let inserted = tx
             .execute(
                 "INSERT INTO feed_tags (account_id, id, name)
                  SELECT id, ?2, ?3 FROM accounts WHERE id = ?1",
-                params![self.account_id, id, name],
+                params![account, id, name],
             )
             .map_err(map_name_error)?;
         if inserted == 0 {
             return Err(DomainError::Validation("Account not found".into()));
         }
-        daily::record_name(&tx, self.account_id, &id, name)?;
-        tx.commit()?;
+        daily::record_name(tx, account, id, name)?;
         Ok(FeedTag {
-            id,
-            account_id: self.account_id.to_owned(),
+            id: id.to_owned(),
+            account_id: account.to_owned(),
             name: name.to_owned(),
             feed_ids: Vec::new(),
         })
@@ -137,15 +147,27 @@ impl<'a> SqliteFeedTagRepository<'a> {
         feed_ids: &[String],
     ) -> DomainResult<()> {
         let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        Self::change_links_in_transaction(&tx, self.account_id, change, tag_ids, feed_ids)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn change_links_in_transaction(
+        tx: &Transaction<'_>,
+        account: &str,
+        change: FeedTagChange,
+        tag_ids: &[String],
+        feed_ids: &[String],
+    ) -> DomainResult<usize> {
         let tags = checked_targets(
-            &tx,
-            self.account_id,
+            tx,
+            account,
             tag_ids,
             "SELECT 1 FROM feed_tags WHERE account_id = ?1 AND id = ?2",
         )?;
         let feeds = checked_targets(
-            &tx,
-            self.account_id,
+            tx,
+            account,
             feed_ids,
             "SELECT 1 FROM feeds WHERE account_id = ?1 AND id = ?2",
         )?;
@@ -160,20 +182,14 @@ impl<'a> SqliteFeedTagRepository<'a> {
             let mut stmt = tx.prepare(sql)?;
             for tag in tags {
                 for feed in &feeds {
-                    if stmt.execute([self.account_id, tag, *feed])? != 0 {
+                    if stmt.execute([account, tag, *feed])? != 0 {
                         affected.push((tag, *feed));
                     }
                 }
             }
         }
-        daily::record_links(
-            &tx,
-            self.account_id,
-            &affected,
-            matches!(change, FeedTagChange::Add),
-        )?;
-        tx.commit()?;
-        Ok(())
+        daily::record_links(tx, account, &affected, matches!(change, FeedTagChange::Add))?;
+        Ok(affected.len())
     }
 }
 

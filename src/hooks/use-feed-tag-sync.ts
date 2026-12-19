@@ -9,10 +9,16 @@ import {
   getFeedTagSync,
   getLocalMcpAccess,
   runFeedTagSync,
+  setLocalMcpOrganizationAccess,
   setLocalMcpReadAccess,
 } from "@/api/tauri-commands/feed-tag-sync";
 import { APP_EVENTS } from "@/constants/events";
-import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
+import {
+  getQueryKeyRootName,
+  invalidateFeedFolderMoveQueries,
+  invalidateQueryKeysLogOnly,
+  queryKeys,
+} from "@/lib/query/query-invalidation";
 import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
@@ -169,6 +175,13 @@ export function useAutomaticFeedTagSync(ready: boolean) {
       }
     });
     const stopMcp = attachTauriListeners([
+      listenTauriEvent<unknown>(APP_EVENTS.mcpFoldersChanged, ({ payload }) => {
+        if (typeof payload !== "string" || !payload.trim()) return;
+        invalidateFeedFolderMoveQueries(client);
+        void invalidateQueryKeysLogOnly(client, [queryKeys.folders.root, queryKeys.folderArticles.root], {
+          actionOwner: "feed-folder-move",
+        });
+      }),
       listenTauriEvent<unknown>(APP_EVENTS.mcpLabelsChanged, ({ payload }) => {
         if (typeof payload !== "string" || !payload.trim()) return;
         void refreshTags(client, payload);
@@ -267,7 +280,10 @@ export function useFeedTagSync(accountId: string) {
 export function useLocalMcpAccess(accountId: string) {
   const client = useQueryClient();
   const grant = useMutation({
-    mutationFn: async (enabled: boolean) => Result.unwrap(await setLocalMcpReadAccess(accountId, enabled)),
+    mutationFn: async ({ permission, enabled }: { permission: "read" | "organization"; enabled: boolean }) => {
+      const setAccess = permission === "read" ? setLocalMcpReadAccess : setLocalMcpOrganizationAccess;
+      return Result.unwrap(await setAccess(accountId, enabled));
+    },
     onSettled: () => refreshLocalMcpAccess(client),
   });
   const queryKey = queryKeys.localMcpAccess.byAccount(accountId);
@@ -285,8 +301,11 @@ export function useLocalMcpAccess(accountId: string) {
     status: configuration.data?.status,
     writeStatus: configuration.data?.write_status,
     readGranted: configuration.data?.read_granted ?? false,
+    organizationStatus: configuration.data?.organization_status,
+    organizationGranted: configuration.data?.organization_granted ?? false,
     grant,
     command: configuration.data?.command ?? null,
+    clientArgs: configuration.data?.client_args,
     retry: configuration.refetch,
     statusFetching: configuration.isFetching,
     statusFailed: configuration.isError,

@@ -11,6 +11,8 @@ const commandArgExportNameOverrides = new Map<string, string>([
   ["mark_old_unread_read", "oldUnreadArticlesArgs"],
   ["plugin:opener|open_url", "openExternalUrlArgs"],
   ["preview_settings_profile_import", "importSettingsProfileArgs"],
+  ["set_local_mcp_organization_access", "setLocalMcpAccessArgs"],
+  ["set_local_mcp_read_access", "setLocalMcpAccessArgs"],
   ["trigger_startup_sync", "startupSyncArgs"],
   ["trigger_sync_account", "syncAccountArgs"],
   ["trigger_sync_feed", "syncFeedArgs"],
