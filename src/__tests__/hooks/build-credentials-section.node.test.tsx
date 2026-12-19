@@ -30,6 +30,21 @@ function sectionProps(
 }
 
 describe("buildCredentialsSection failure notices", () => {
+  it("omits credentials for local accounts", () => {
+    const section = buildCredentialsSection({
+      account: { ...sampleAccounts[0], kind: "Local" },
+      controller: createAccountDetailControllerStub(),
+      t: i18n.getFixedT("en", "settings"),
+      isSetupSyncing: false,
+      isSetupFailed: false,
+      isSetupActive: false,
+      isQuarantined: false,
+      credentialStoreKind: "keychain",
+    });
+
+    expect(section).toBeUndefined();
+  });
+
   it("keeps the Access load failure visible while a password failure is shown", () => {
     const props = sectionProps({
       cloudflareAccessStatus: "error",
@@ -87,6 +102,13 @@ describe("buildCredentialsSection persisted auth failure", () => {
       expect(sectionProps({}, status).passwordFailureNotice).toBeUndefined();
     },
   );
+
+  it("suppresses a stored password error while Cloudflare Access fails to load", () => {
+    const props = sectionProps({ cloudflareAccessStatus: "error" }, "error");
+
+    expect(props.cloudflareAccess?.failureNotice).toBeDefined();
+    expect(props.passwordFailureNotice).toBeUndefined();
+  });
 
   it("lets a failure from this session replace the stored authentication failure", () => {
     const props = sectionProps(

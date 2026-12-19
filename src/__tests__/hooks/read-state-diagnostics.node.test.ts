@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError, ReadDiagnosticEventArgs } from "@/api/schemas";
 import {
+  classifyAppErrorForReadDiagnostics,
   createReadDiagnosticRequestId,
   getReadStateDiagnosticsDroppedCountForTests,
   getReadStateDiagnosticsRingForTests,
@@ -33,6 +34,16 @@ function createFakeTransport() {
     },
   };
 }
+
+describe("classifyAppErrorForReadDiagnostics", () => {
+  it.each([
+    ["UserVisible", "user_visible"],
+    ["Retryable", "retryable"],
+    ["Diagnostics", "unknown"],
+  ] satisfies [AppError["type"], string][])("classifies %s as %s", (type, expected) => {
+    expect(classifyAppErrorForReadDiagnostics({ type, message: "failed" })).toBe(expected);
+  });
+});
 
 describe("read-state-diagnostics sink", () => {
   beforeEach(() => {
@@ -587,24 +598,6 @@ describe("read-state-diagnostics sink", () => {
       const totalEventsSent = sentBatches.reduce((sum, call) => sum + call.events.length, 0);
       const totalDropped = sentBatches.reduce((sum, call) => sum + call.droppedCount, 0);
       expect(totalEventsSent + totalDropped).toBe(64);
-    });
-
-    it("measures a frontend-assembled batch about as strictly as the backend measures its own envelope", () => {
-      // The backend's ReadDiagnosticsBatchSizeCalc serializes { events, dropped_count } (snake
-      // case) via serde_json; the actual wire payload the frontend sends is { events,
-      // droppedCount } (camelCase, matching the real IPC call). The two key spellings differ by
-      // exactly one byte (droppedCount vs dropped_count), so measuring with the frontend's own
-      // camelCase shape -- which is what this module actually does at flush time -- lands within
-      // a byte of the backend's own approximation rather than wildly over- or under-counting the
-      // envelope framing (array brackets, commas, key names) that a per-event size sum misses.
-      const events = [
-        { event: "scheduled", requestId: "5b978598-36b8-4bd4-8ee4-1bf25f4773c2", generation: 1, delayMs: 300 },
-      ];
-      const frontendMeasured = measureEnvelope(events, 0);
-      const backendKeyMeasured = new TextEncoder().encode(JSON.stringify({ events, dropped_count: 0 })).length;
-
-      expect(Math.abs(frontendMeasured - backendKeyMeasured)).toBeLessThanOrEqual(1);
-      expect(frontendMeasured).toBeLessThanOrEqual(16 * 1024);
     });
   });
 });

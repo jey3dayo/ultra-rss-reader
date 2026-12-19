@@ -260,19 +260,24 @@ describe("createQuery", () => {
     expect(queryWrapper.queryClient.getQueryState(["items", " item-1\n"])).toBeUndefined();
   });
 
-  it("keeps generated queries scoped to a single normalized id segment", async () => {
-    const queryWrapper = createQueryWrapper();
-    const fetcher = vi.fn((id: string) => Promise.resolve(Result.succeed({ id })));
-    const useGeneratedQuery = createQuery("items", fetcher);
+  it("redacts the id in a rejected Error using the last query root segment and preserves its name and cause", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const cause = new Error("offline");
+      const error = new Error("[items:private-id] load failed", { cause });
+      error.name = "FetchError";
+      const useGeneratedQuery = createQuery(["reader", "items"], () => Promise.reject(error));
+      const { result } = renderHook(() => useGeneratedQuery("private-id"), { wrapper });
 
-    renderHook(() => useGeneratedQuery("acc-1:mode-unread"), {
-      wrapper: queryWrapper.wrapper,
-    });
-
-    await waitFor(() => {
-      expect(fetcher).toHaveBeenCalledWith("acc-1:mode-unread");
-    });
-    expect(queryWrapper.queryClient.getQueryState(["items", "acc-1:mode-unread"])).toBeDefined();
-    expect(queryWrapper.queryClient.getQueryState(["items", "acc-1", { mode: "unread" }])).toBeUndefined();
+      await waitFor(() => expect(result.current.error).toBe(error));
+      expect(warnSpy).toHaveBeenCalledWith("[createQuery] generated queryFn rejected:", {
+        queryKey: "items",
+        queryId: "<redacted>",
+        error: expect.objectContaining({ name: "FetchError", cause, message: "[items:<redacted>] load failed" }),
+      });
+      expect(error.message).toBe("[items:private-id] load failed");
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

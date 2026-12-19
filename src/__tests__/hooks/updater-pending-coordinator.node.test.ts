@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cancelPendingUpdate,
+  isUpdatePending,
   resetPendingUpdateForTests,
+  retryPendingUpdate,
   startPendingUpdate,
 } from "@/hooks/updater/updater-pending-coordinator";
 import { useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
@@ -16,6 +18,63 @@ describe("pending updater coordinator", () => {
     resetPendingUpdateForTests();
     vi.useRealTimers();
   });
+  it("retries a failed command directly when no retry callback is registered", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ type: "failed", reason: "offline" })
+      .mockResolvedValue({ type: "done" });
+    startPendingUpdate({ kind: "restart", version: "1", run });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useUpdaterPendingStore.getState().pending).toMatchObject({ status: "failed", reason: "offline" });
+    expect(isUpdatePending()).toBe(false);
+
+    retryPendingUpdate();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(useUpdaterPendingStore.getState().pending.status).toBe("idle");
+  });
+
+  it("clears a thrown command failure before handing retry to the callback", async () => {
+    const run = vi.fn().mockRejectedValue(new Error("IPC closed"));
+    const onRetry = vi.fn(() => useUpdaterPendingStore.getState().pending.status);
+    startPendingUpdate({ kind: "restart", version: "1", run, onRetry });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useUpdaterPendingStore.getState().pending).toMatchObject({ status: "failed", reason: "IPC closed" });
+
+    retryPendingUpdate();
+    expect(onRetry).toHaveReturnedWith("idle");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a blocked command and notifies the caller", async () => {
+    const run = vi.fn().mockResolvedValue({ type: "blocked" });
+    const onBlocked = vi.fn();
+    startPendingUpdate({ kind: "restart", version: "1", run, onBlocked });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useUpdaterPendingStore.getState().pending.status).toBe("idle");
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+  });
+
+  it("defers an initially busy update and ignores competing starts while waiting and attempting", async () => {
+    const run = vi.fn().mockResolvedValue({ type: "done" });
+    const competing = vi.fn();
+    startPendingUpdate({ kind: "restart", version: "1", run }, true);
+    expect(isUpdatePending()).toBe(true);
+    expect(useUpdaterPendingStore.getState().pending.status).toBe("waiting");
+    startPendingUpdate({ kind: "restart", version: "2", run: competing });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(run).not.toHaveBeenCalled();
+
+    useUiStore.setState({ syncProgress: { ...useUiStore.getState().syncProgress, active: false } });
+    expect(isUpdatePending()).toBe(true);
+    expect(useUpdaterPendingStore.getState().pending.status).toBe("attempting");
+    startPendingUpdate({ kind: "restart", version: "2", run: competing });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(competing).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(isUpdatePending()).toBe(false);
+  });
+
   it("preserves cancellation across toast changes and ignores later triggers", async () => {
     const run = vi.fn().mockResolvedValue({ type: "busy" });
     const onCancel = vi.fn();

@@ -205,7 +205,6 @@ export {
   MuteKeywordDtoListSchema,
   MuteKeywordDtoSchema,
   type MuteKeywordScope,
-  MuteKeywordScopeSchema,
 } from "./mute-keyword";
 export {
   type CredentialStorageDto,

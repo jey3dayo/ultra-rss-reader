@@ -214,6 +214,46 @@ describe("useAccountDetailNameEditor", () => {
     expect(result.current.editingName).toBe(false);
   });
 
+  it.each([
+    { draft: "   ", editing: true, error: "Account name is required" },
+    { draft: " FreshRSS ", editing: false, error: null },
+  ])("skips rename for draft '$draft' with editing=$editing", async ({ draft, editing, error }) => {
+    const account = { ...sampleAccounts[1], name: "FreshRSS" };
+    const queryClient = createTestQueryClient();
+    const { result } = renderHook(() => useAccountDetailNameEditor({ account, queryClient, t }));
+    act(() => {
+      result.current.startEditingName();
+      result.current.setNameDraft(draft);
+    });
+
+    await act(async () => {
+      await result.current.commitRename();
+    });
+
+    expect(renameAccountMock).not.toHaveBeenCalled();
+    expect(result.current.editingName).toBe(editing);
+    expect(result.current.renameErrorMessage).toBe(error);
+  });
+
+  it("shows a rejected rename and releases the saving state for retry", async () => {
+    renameAccountMock.mockRejectedValue(new Error("IPC closed"));
+    const account = sampleAccounts[1];
+    const queryClient = createTestQueryClient();
+    const { result } = renderHook(() => useAccountDetailNameEditor({ account, queryClient, t }));
+    act(() => {
+      result.current.startEditingName();
+      result.current.setNameDraft("Work");
+    });
+
+    await act(async () => {
+      await result.current.commitRename();
+    });
+
+    expect(result.current.renameErrorMessage).toBe("Failed to rename account: IPC closed");
+    expect(result.current.editingName).toBe(true);
+    expect(result.current.savingName).toBe(false);
+  });
+
   it("keeps the editor open and clears saving state when rename fails", async () => {
     const account = { ...sampleAccounts[1], name: "FreshRSS" };
     renameAccountMock.mockResolvedValue(Result.fail({ message: "network down" }));

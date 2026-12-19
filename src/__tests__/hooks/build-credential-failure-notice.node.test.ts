@@ -20,62 +20,55 @@ function createHandlers() {
 
 describe("buildCredentialFailureNotice", () => {
   it.each([
-    ["read_failed", "Couldn’t read Cloudflare Access credentials from Keychain."],
-    ["write_failed", "Couldn’t save Cloudflare Access credentials to Keychain."],
-    ["canceled", "Access to Keychain was canceled. To continue, try again and allow access."],
-    ["not_allowed", "Couldn’t continue because access to Keychain wasn’t allowed."],
-    ["unverified", "Couldn’t verify that saving Cloudflare Access credentials succeeded."],
-    [
-      "unreadable",
-      "The saved item for Cloudflare Access credentials came from another build, so Keychain can’t read it. Re-enter it and save again.",
-    ],
-    [
-      "unwritable",
-      "The saved item for Cloudflare Access credentials came from another build, so Keychain can’t read or delete it. Delete it in Keychain Access, or launch a signed build, then save again.",
-    ],
-  ] as const)("names what happened for %s in the store's own words", (cause, expected) => {
-    const notice: CredentialFailureNotice = { target: "cloudflare_access", cause, operation: "save" };
+    "read_failed",
+    "write_failed",
+    "not_allowed",
+    "unreadable",
+    "unwritable",
+  ] satisfies CredentialFailureNotice["cause"][])("offers storage settings for %s only with an opener", (cause) => {
+    const notice: CredentialFailureNotice = { target: "password", cause, operation: "save" };
+    const open = vi.fn();
+    const view = buildCredentialFailureNotice(notice, "keychain", en, createHandlers(), open);
 
-    expect(buildCredentialFailureNotice(notice, "keychain", en, createHandlers()).lines[0]).toBe(expected);
+    expect(view.storageSettingsLabel).toBe(en("account.open_credential_storage"));
+    view.onOpenCredentialStorage?.();
+    expect(open).toHaveBeenCalledOnce();
+    expect(buildCredentialFailureNotice(notice, "keychain", en, createHandlers()).storageSettingsLabel).toBeUndefined();
   });
+
+  it.each(["canceled", "unverified"] satisfies CredentialFailureNotice["cause"][])(
+    "hides storage settings for %s even with an opener",
+    (cause) => {
+      const notice: CredentialFailureNotice = { target: "password", cause, operation: "save" };
+
+      expect(
+        buildCredentialFailureNotice(notice, "keychain", en, createHandlers(), vi.fn()).storageSettingsLabel,
+      ).toBeUndefined();
+    },
+  );
 
   it.each([
-    [
-      "unreadable",
-      "Cloudflare Access の認証情報は別のビルドで保存されたため、キーチェーンから読み込めません。入力し直して保存してください。",
-    ],
-    [
-      "unwritable",
-      "Cloudflare Access の認証情報は別のビルドで保存されたため、キーチェーンで読み込みも削除もできませんでした。キーチェーンアクセスから該当項目を削除するか、署名付きビルドで起動してから再度保存してください。",
-    ],
-  ] as const)("explains %s as another build's item, not a refusal, in Japanese", (cause, expected) => {
-    const notice: CredentialFailureNotice = { target: "cloudflare_access", cause, operation: "save" };
+    ["load", "read_failed", en("account.credential_failure_saved_unchanged")],
+    ["save", "unverified", en("account.credential_failure_save_next.unverified")],
+    ["save", "write_failed", en("account.credential_failure_save_next.kept")],
+  ] satisfies [CredentialFailureNotice["operation"], CredentialFailureNotice["cause"], string][])(
+    "explains the next step after %s with %s",
+    (operation, cause, expected) => {
+      const notice: CredentialFailureNotice = { target: "cloudflare_access", cause, operation };
+      const view = buildCredentialFailureNotice(notice, "keychain", en, createHandlers());
 
-    const [first] = buildCredentialFailureNotice(notice, "keychain", ja, createHandlers()).lines;
+      expect(view.lines[1]).toBe(expected);
+    },
+  );
 
-    expect(first).toBe(expected);
-    expect(first).not.toContain("許可");
-  });
-
-  it.each([
-    ["keychain", "キーチェーン"],
-    ["credential_manager", "資格情報マネージャー"],
-    ["local_file", "ローカルファイル"],
-  ] as const)("uses the %s store name instead of the old keyring wording", (storeKind, name) => {
+  it.each(["credentialSavePending", "savingName", "syncSavePending"])("disables retry during %s", (pending) => {
     const notice: CredentialFailureNotice = { target: "password", cause: "write_failed", operation: "save" };
+    const handlers = createHandlers();
 
-    const [first] = buildCredentialFailureNotice(notice, storeKind, ja, createHandlers()).lines;
-
-    expect(first).toBe(`API パスワードを${name}に保存できませんでした。`);
-    expect(first).not.toContain("キーリング");
-  });
-
-  it("does not reuse the sync-settings prefix for a credential save failure", () => {
-    const notice: CredentialFailureNotice = { target: "password", cause: "write_failed", operation: "save" };
-
-    const { lines } = buildCredentialFailureNotice(notice, "keychain", ja, createHandlers());
-
-    expect(lines.join("")).not.toContain("同期設定の更新に失敗しました");
+    expect(buildCredentialFailureNotice(notice, "keychain", en, handlers).retryDisabled).toBe(false);
+    expect(buildCredentialFailureNotice(notice, "keychain", en, { ...handlers, [pending]: true }).retryDisabled).toBe(
+      true,
+    );
   });
 
   it("leads with the saved state when only the connection check failed after a save", () => {

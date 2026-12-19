@@ -64,6 +64,37 @@ describe("reader UI state hooks", () => {
     expect(result.current.groupBy).toBe("date");
   });
 
+  it("retains current and legacy article list shortcuts while excluding unrelated preferences", () => {
+    const shortcuts = { shortcut_next_article: "Shift+J", shortcut_view_in_browser: "B" };
+    usePreferencesStore.setState({ prefs: { ...shortcuts, reading_sort: "oldest_first", shortcut_unknown: "X" } });
+
+    const { result } = renderHook(() => useArticleListUiState());
+
+    expect(result.current.keyboardPrefs).toEqual(shortcuts);
+  });
+
+  it.each([
+    { loaded: true, loadError: false, flag: true, available: true, known: true },
+    { loaded: true, loadError: false, flag: false, available: false, known: true },
+    { loaded: true, loadError: false, flag: undefined, available: false, known: false },
+    { loaded: false, loadError: false, flag: true, available: true, known: false },
+    { loaded: true, loadError: true, flag: true, available: true, known: false },
+  ])(
+    "reports manual update availability for loaded=$loaded loadError=$loadError flag=$flag",
+    ({ loaded, loadError, flag, available, known }) => {
+      usePlatformStore.setState({
+        loaded,
+        loadError,
+        platform: { ...usePlatformStore.getState().platform, manual_update_check_available: flag },
+      });
+
+      const { result } = renderHook(() => useCommandPaletteUiState());
+
+      expect(result.current.manualUpdateCheckAvailable).toBe(available);
+      expect(result.current.manualUpdateCheckAvailabilityKnown).toBe(known);
+    },
+  );
+
   it("keeps command palette public return names while reading the shared UI store slice", () => {
     useUiStore.setState({
       ...useUiStore.getInitialState(),

@@ -21,6 +21,47 @@ describe("buildSyncSection", () => {
   const language = "ja";
   const t = i18n.getFixedT(language, "settings");
 
+  const oversizedStore = {
+    account: { ...account, sync_enabled: true },
+    controller: createAccountDetailControllerStub(),
+    t,
+    syncStatusRows: [],
+    isSyncing: false,
+    syncStatus: createSyncStatus({ waiting_for_credential_access: true, last_error: "Dev store exceeds maximum size" }),
+    canRecoverDevCredentialsStore: true,
+    isSetupSyncing: false,
+    isSetupFailed: false,
+    isSetupActive: false,
+    isQuarantined: false,
+  };
+
+  it("disables sync settings and hides all actions during quarantine", () => {
+    const props = buildSyncSection({ ...oversizedStore, isQuarantined: true });
+
+    expect(props.syncInterval.disabled).toBe(true);
+    expect(props.syncOnStartup.disabled).toBe(true);
+    expect(props.syncOnWake.disabled).toBe(true);
+    expect(props.keepReadItems.disabled).toBe(true);
+    expect(props.onSyncNow).toBeUndefined();
+    expect(props.onSecondaryAction).toBeUndefined();
+    expect(props.secondaryActionLabel).toBeUndefined();
+    expect(props.onDevCredentialsRecoveryAction).toBeUndefined();
+    expect(props.devCredentialsRecoveryActionLabel).toBeUndefined();
+  });
+
+  it("offers dev store recovery only for oversized stores with recovery enabled", () => {
+    const props = buildSyncSection(oversizedStore);
+    expect(props.onDevCredentialsRecoveryAction).toBe(oversizedStore.controller.handleResetDevCredentials);
+    expect(props.devCredentialsRecoveryActionLabel).toBe(t("account.dev_credentials_recovery_action"));
+
+    const disabled = buildSyncSection({ ...oversizedStore, canRecoverDevCredentialsStore: false });
+    expect(disabled.onDevCredentialsRecoveryAction).toBeUndefined();
+    expect(disabled.devCredentialsRecoveryActionLabel).toBeUndefined();
+
+    const unrelated = buildSyncSection({ ...oversizedStore, syncStatus: createSyncStatus({ last_error: "Timeout" }) });
+    expect(unrelated.onDevCredentialsRecoveryAction).toBeUndefined();
+  });
+
   it.each([
     { isSyncing: true, syncActionInFlight: false, busy: true },
     { isSyncing: false, syncActionInFlight: true, busy: true },

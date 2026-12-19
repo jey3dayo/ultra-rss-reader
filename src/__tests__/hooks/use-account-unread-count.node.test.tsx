@@ -1,8 +1,10 @@
+import { Result } from "@praha/byethrow";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as tauriCommands from "@/api/tauri-commands";
 import { useAccountUnreadCount } from "@/hooks/use-account-unread-count";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
@@ -10,6 +12,7 @@ setupBrowserTestDom();
 
 afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
@@ -17,6 +20,28 @@ describe("useAccountUnreadCount", () => {
   beforeEach(() => {
     teardownTauriMocks();
     setupTauriMocks();
+  });
+
+  it("skips a valid account when fetching is disabled", () => {
+    const count = vi.spyOn(tauriCommands, "countAccountUnreadArticles");
+    const { wrapper } = createQueryWrapper();
+
+    const { result } = renderHook(() => useAccountUnreadCount("acc-1", false), { wrapper });
+
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it("enters the error state when the unread count fails", async () => {
+    vi.spyOn(tauriCommands, "countAccountUnreadArticles").mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "count unavailable" }),
+    );
+    const { wrapper } = createQueryWrapper();
+
+    const { result } = renderHook(() => useAccountUnreadCount("acc-1", true), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 
   it("keeps whitespace-only account ids disabled", () => {
