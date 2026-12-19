@@ -1,6 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
 import type { MouseEventHandler } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { normalizeArticleDisplayTitle } from "@/lib/articles/article-list-item-presentation";
 import { FeedSiteLink } from "./feed-site-link";
 import { ReaderInlineActionButton } from "./reader-inline-action-button";
@@ -64,8 +63,7 @@ export function ArticleMetaView({
                 onOpen={siteLink.onOpen}
                 className="inline-flex min-w-0 items-center gap-1"
               >
-                <span className="truncate">{siteLink.label}</span>
-                <ArrowUpRight aria-hidden="true" className="size-[1.1em] shrink-0" />
+                {siteLink.label}
               </FeedSiteLink>
             </span>
           ) : null}
@@ -104,7 +102,7 @@ function ArticleMetaFeedName({ feedName, onShowFeed }: { feedName: string; onSho
       className="inline-block min-w-0 max-w-full text-left [overflow-wrap:anywhere]"
       title={t("article_meta_show_feed_title", { feedName })}
     >
-      {t("article_meta_show_feed", { feedName })}
+      <Trans ns="reader" i18nKey="article_meta_show_feed" components={{ feed: <bdi>{feedName}</bdi> }} />
     </ReaderInlineActionButton>
   );
 }
