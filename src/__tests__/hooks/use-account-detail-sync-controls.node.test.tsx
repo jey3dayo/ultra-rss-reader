@@ -182,6 +182,41 @@ describe("useAccountDetailSyncControls", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
+  it("clears the previous failure while a manual retry is running and releases the button on completion", async () => {
+    const account = sampleAccounts[1];
+    const queryClient = createTestQueryClient();
+    const retry = createDeferred<ReturnType<typeof Result.succeed<typeof successfulSyncResult>>>();
+    syncAccountMock
+      .mockResolvedValueOnce(
+        Result.succeed({
+          ...successfulSyncResult,
+          failed: [{ account_id: account.id, account_name: account.name }],
+        }),
+      )
+      .mockReturnValueOnce(retry.promise);
+    const { result } = renderHook(() => useAccountDetailSyncControls({ account, queryClient, t }));
+
+    await act(async () => {
+      await result.current.handleSyncNow();
+    });
+    expect(result.current.syncSectionErrorMessage).toContain(account.name);
+    expect(result.current.syncActionInFlight).toBe(false);
+
+    let pending: Promise<void> = Promise.resolve();
+    await act(async () => {
+      pending = result.current.handleSyncNow();
+    });
+    expect(result.current.syncActionInFlight).toBe(true);
+    expect(result.current.syncSectionErrorMessage).toBeNull();
+
+    await act(async () => {
+      retry.resolve(Result.succeed(successfulSyncResult));
+      await pending;
+    });
+    expect(result.current.syncActionInFlight).toBe(false);
+    expect(result.current.syncNowSucceeded).toBe(true);
+  });
+
   it("shows only the current manual sync success and clears it when the next run starts", async () => {
     const account = sampleAccounts[1];
     const otherAccount = { ...account, id: "another-account" };

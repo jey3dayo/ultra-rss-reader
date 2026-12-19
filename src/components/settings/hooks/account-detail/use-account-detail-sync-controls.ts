@@ -313,6 +313,7 @@ export function useAccountDetailSyncControls({
     const requestAccountId = account.id;
     const requestGeneration = selectedAccountGenerationRef.current;
     setSyncNowSuccess(null);
+    setSyncSectionErrorMessage(null);
     syncActionInFlightRef.current = true;
     setSyncActionInFlight(true);
     try {
@@ -326,9 +327,6 @@ export function useAccountDetailSyncControls({
           invalidateAccountSyncNowQueries(queryClient);
           onSyncStatusChanged?.();
           const feedback = summarizeSyncResult(syncResult);
-          if (feedback.kind === "success") {
-            setSyncSectionErrorMessage(null);
-          }
           setSyncNowSuccess(
             feedback.kind === "success" ? { accountId: requestAccountId, generation: requestGeneration } : null,
           );
