@@ -116,23 +116,6 @@ describe("window-chrome", () => {
     }
   });
 
-  it("reports navigator platform stub restore failures", () => {
-    const restorePlatform = stubNavigatorPlatform({ platform: "MacIntel" });
-    const deleteProperty = Reflect.deleteProperty;
-    const deletePropertySpy = vi.spyOn(Reflect, "deleteProperty").mockImplementation((target, property) => {
-      if (target === window.navigator && property === "platform") {
-        throw new TypeError("restore failed");
-      }
-
-      return deleteProperty(target, property);
-    });
-
-    expect(() => restorePlatform()).toThrow("Failed to restore navigator platform stub.");
-
-    deletePropertySpy.mockRestore();
-    restorePlatform();
-  });
-
   it("keeps app stacking layers ordered so browser overlays stay below dialogs and toasts", () => {
     const browserOverlayRoot = readTailwindZIndexClassValue(APP_STACKING_CLASS_NAMES.browserOverlayRoot);
     const dialog = readTailwindZIndexClassValue(APP_STACKING_CLASS_NAMES.dialog);

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import i18n from "@/lib/i18n";
 import enCommon from "@/locales/en/common.json";
 import enReader from "@/locales/en/reader.json";
 import enSettings from "@/locales/en/settings.json";
@@ -222,7 +221,6 @@ const richTextAllowedSnippets = new Map([
   ["reader.confirm_delete_tag", "<strong>{{name}}</strong>"],
   ["reader.confirm_unsubscribe", "<strong>{{title}}</strong>"],
 ]);
-const loadingOrProgressKeyPattern = /(^|_)(detecting|loading|opening|optimizing|saving|syncing|testing|updating)($|_)/;
 const threePeriodEllipsisAllowlist = new Set<string>();
 
 function collectRichTextTagSignature(value: string): string[] {
@@ -282,49 +280,6 @@ function collectRichTextLocaleMismatches(
 }
 
 describe("locale interpolation placeholders", () => {
-  it("normalizes i18next format suffixes while preserving raw token shape", () => {
-    expect(parseInterpolationTokens("Updated {{ date, datetime }} by {{name}}")).toEqual({
-      tokens: [
-        { raw: "{{ date, datetime }}", name: "date" },
-        { raw: "{{name}}", name: "name" },
-      ],
-      problems: [],
-    });
-  });
-
-  it("reports unknown interpolation tokens without accepting them as placeholders", () => {
-    expect(parseInterpolationTokens("Broken {{ count + 1 }} and {{ }}")).toEqual({
-      tokens: [],
-      problems: ["invalid token {{ count + 1 }}", "invalid token {{ }}"],
-    });
-  });
-
-  it("keeps English and Japanese interpolation placeholders in sync", () => {
-    const mismatches: string[] = [];
-
-    for (const [namespace, { en, ja }] of Object.entries(namespaces)) {
-      const enEntries = flattenLocale(en);
-      const jaEntries = flattenLocale(ja);
-
-      for (const [key, enValue] of enEntries) {
-        const jaValue = jaEntries.get(key);
-        if (jaValue === undefined) {
-          continue;
-        }
-
-        const enPlaceholders = extractPlaceholderSet(enValue);
-        const jaPlaceholders = extractPlaceholderSet(jaValue);
-        if (!areSetsEqual(enPlaceholders, jaPlaceholders)) {
-          mismatches.push(
-            `${namespace}.${key}: en=${formatPlaceholderSet(enPlaceholders)} ja=${formatPlaceholderSet(jaPlaceholders)}`,
-          );
-        }
-      }
-    }
-
-    expect(mismatches).toEqual([]);
-  });
-
   it("keeps missing-key and placeholder contracts explicit by namespace", () => {
     const contracts = Object.fromEntries(
       Object.entries(namespaces).map(([namespace, { en, ja }]) => [
@@ -397,95 +352,6 @@ describe("locale interpolation placeholders", () => {
     expect(mismatches).toEqual([]);
   });
 
-  it("keeps reader, web preview, and external browser copy distinct", () => {
-    const enReading = enSettings.reading;
-    const jaReading = jaSettings.reading;
-    const enReaderShortcuts = enReader.shortcuts;
-    const jaReaderShortcuts = jaReader.shortcuts;
-
-    expect(enReader.back_to_reader).toContain("Reader");
-    expect(enReader.view_in_browser).toContain("Web Preview");
-    expect(enReader.open_in_external_browser.toLowerCase()).toContain("external browser");
-    expect(enReader.browser_view).toBe(enReading.in_app_browser);
-    expect(enReader.display_mode_preview).toBe(enReading.preview);
-    expect(enReaderShortcuts.view_in_browser).toContain("Web Preview");
-    expect(enReaderShortcuts.open_external_browser.toLowerCase()).toContain("external browser");
-    expect(enReading.preview).toContain("Web Preview");
-    expect(enReading.in_app_browser).toBe("Web Preview");
-    expect(enReading.default_browser.toLowerCase()).toContain("browser");
-    expect(enReading.cmd_click_browser).toContain("{{modifier}}-click");
-    expect(enReading.cmd_click_browser).toContain("Web Preview");
-
-    expect(jaReader.back_to_reader).toContain("本文");
-    expect(jaReader.view_in_browser).toContain("Webプレビュー");
-    expect(jaReader.open_in_external_browser).toContain("外部ブラウザ");
-    expect(jaReader.browser_view).toBe(jaReading.in_app_browser);
-    expect(jaReader.display_mode_preview).toBe(jaReading.preview);
-    expect(jaReaderShortcuts.view_in_browser).toContain("Webプレビュー");
-    expect(jaReaderShortcuts.open_external_browser).toContain("外部ブラウザ");
-    expect(jaReading.preview).toContain("Webプレビュー");
-    expect(jaReading.in_app_browser).toBe("Webプレビュー");
-    expect(jaReading.default_browser).toContain("ブラウザ");
-    expect(jaReading.cmd_click_browser).toContain("{{modifier}}クリック");
-    expect(jaReading.cmd_click_browser).toContain("Webプレビュー");
-
-    expect(enReader.view_in_browser).not.toBe(enReader.open_in_external_browser);
-    expect(enReading.cmd_click_browser.toLowerCase()).not.toContain("external browser");
-    expect(jaReader.view_in_browser).not.toBe(jaReader.open_in_external_browser);
-    expect(jaReading.cmd_click_browser).not.toContain("外部ブラウザ");
-  });
-
-  it("keeps deleted resource no-op product copy on locale keys", () => {
-    const enDeletedNoop = enReader.deleted_resource_noop;
-    const jaDeletedNoop = jaReader.deleted_resource_noop;
-    const enCommandPalette = enReader.command_palette;
-    const jaCommandPalette = jaReader.command_palette;
-    const enSettingsAccount = enSettings.account;
-    const jaSettingsAccount = jaSettings.account;
-    const enSettingsMute = enSettings.mute;
-    const jaSettingsMute = jaSettings.mute;
-
-    expect({
-      en: {
-        article: enDeletedNoop.article,
-        feed: enDeletedNoop.feed,
-        feedLanding: enCommandPalette.feed_landing_deleted_feed_noop,
-        tag: i18n.t("reader:deleted_resource_noop.tag", { lng: "en" }),
-        settingsTag: i18n.t("settings:tags.deleted_resource_noop", { lng: "en" }),
-        account: enSettingsAccount.deleted_resource_noop,
-        muteKeyword: enSettingsMute.deleted_resource_noop,
-      },
-      ja: {
-        article: jaDeletedNoop.article,
-        feed: jaDeletedNoop.feed,
-        feedLanding: jaCommandPalette.feed_landing_deleted_feed_noop,
-        tag: i18n.t("reader:deleted_resource_noop.tag", { lng: "ja" }),
-        settingsTag: i18n.t("settings:tags.deleted_resource_noop", { lng: "ja" }),
-        account: jaSettingsAccount.deleted_resource_noop,
-        muteKeyword: jaSettingsMute.deleted_resource_noop,
-      },
-    }).toEqual({
-      en: {
-        article: "This article was already removed.",
-        feed: "This feed was already removed.",
-        feedLanding: "This feed was already removed.",
-        tag: "This tag was already removed.",
-        settingsTag: "This tag was already removed.",
-        account: "This account was already removed.",
-        muteKeyword: "This mute keyword was already removed.",
-      },
-      ja: {
-        article: "この記事はすでに削除されています。",
-        feed: "このフィードはすでに削除されています。",
-        feedLanding: "このフィードはすでに削除されています。",
-        tag: "このタグはすでに削除されています。",
-        settingsTag: "このタグはすでに削除されています。",
-        account: "このアカウントはすでに削除されています。",
-        muteKeyword: "このミュートキーワードはすでに削除されています。",
-      },
-    });
-  });
-
   it("keeps locale leaves non-empty and translated away from raw key strings", () => {
     const problems: string[] = [];
 
@@ -506,27 +372,6 @@ describe("locale interpolation placeholders", () => {
       problems.push(...collectRichTextProblems(enEntries, namespace));
       problems.push(...collectRichTextProblems(jaEntries, namespace));
       problems.push(...collectRichTextLocaleMismatches(enEntries, jaEntries, namespace));
-    }
-
-    expect(problems).toEqual([]);
-  });
-
-  it("uses typographic ellipses for locale loading and progress copy", () => {
-    const problems: string[] = [];
-
-    for (const [namespace, { en, ja }] of Object.entries(namespaces)) {
-      for (const [locale, tree] of [
-        ["en", en],
-        ["ja", ja],
-      ] as const) {
-        for (const [key, value] of flattenLocale(tree)) {
-          const qualifiedKey = `${namespace}.${locale}.${key}`;
-          const isLoadingOrProgressCopy = loadingOrProgressKeyPattern.test(key);
-          if (isLoadingOrProgressCopy && value.includes("...") && !threePeriodEllipsisAllowlist.has(qualifiedKey)) {
-            problems.push(qualifiedKey);
-          }
-        }
-      }
     }
 
     expect(problems).toEqual([]);

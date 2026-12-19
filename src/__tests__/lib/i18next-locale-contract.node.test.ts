@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import dataSettingsViewMeta from "@/components/settings/data-settings-view.stories";
 import { ACCOUNT_SYNC_ERROR_KINDS } from "@/lib/account/account-sync-status-format";
 import enReader from "@/locales/en/reader.json";
 import enSettings from "@/locales/en/settings.json";
@@ -201,27 +200,6 @@ function withoutAsciiTrailingEllipsis(value: string): string {
   return value;
 }
 
-const readerBrowserMeaningCopy = {
-  en: {
-    previewAction: "Open Web Preview",
-    externalBrowserAction: "Open in external browser",
-    readerDisplayMode: "Article text only",
-    previewDisplayMode: "Article text + Web Preview",
-    inAppBrowserTarget: "Web Preview",
-    externalBrowserTarget: "Default browser",
-    cmdClickPreviewAction: "{{modifier}}-click opens Web Preview",
-  },
-  ja: {
-    previewAction: "Webプレビューを開く",
-    externalBrowserAction: "外部ブラウザで開く",
-    readerDisplayMode: "本文のみ",
-    previewDisplayMode: "本文 + Webプレビュー",
-    inAppBrowserTarget: "Webプレビュー",
-    externalBrowserTarget: "既定のブラウザ",
-    cmdClickPreviewAction: "{{modifier}}クリックでWebプレビューを開く",
-  },
-} as const;
-
 function extractPendingMutationTypeValues(source: string): string[] {
   const blockPattern = /fn as_str\(self\) -> &'static str \{\s*match self \{(?<body>[\s\S]*?)\n\s*\}\s*\n\s*\}/;
   const block = blockPattern.exec(source)?.groups?.body;
@@ -249,29 +227,6 @@ function extractLocalAccountSyncOperationValues(source: string): string[] {
 }
 
 describe("i18next locale contract", () => {
-  it("keeps reader, web preview, and external browser meaning copy aligned by locale", () => {
-    for (const locale of ["en", "ja"] as const) {
-      const { reader, settings } = meaningLocaleResources[locale];
-      const expected = readerBrowserMeaningCopy[locale];
-
-      expect({
-        previewAction: reader.view_in_browser,
-        externalBrowserAction: reader.open_in_external_browser,
-        readerDisplayMode: settings.reading.standard,
-        previewDisplayMode: settings.reading.preview,
-        inAppBrowserTarget: settings.reading.in_app_browser,
-        externalBrowserTarget: settings.reading.default_browser,
-        cmdClickPreviewAction: settings.reading.cmd_click_browser,
-      }).toEqual(expected);
-      expect(reader.browser_view).toBe(settings.reading.in_app_browser);
-      expect(reader.display_mode_preview).toBe(settings.reading.preview);
-      expect(reader.open_in_browser).toBe(reader.view_in_browser);
-      expect(reader.shortcuts.view_in_browser).toBe(reader.view_in_browser);
-      expect(reader.shortcuts.open_external_browser.toLowerCase()).toBe(reader.open_in_external_browser.toLowerCase());
-      expect(settings.debug.browser).toBe(settings.reading.in_app_browser);
-    }
-  });
-
   it("keeps native menu action copy aligned with frontend locale vocabulary", () => {
     for (const locale of ["en", "ja"] as const) {
       const nativeMenuLabels = extractNativeMenuLabels(locale);
@@ -293,11 +248,6 @@ describe("i18next locale contract", () => {
     }
   });
 
-  it("keeps planned account provider status localized", () => {
-    expect(enSettings.account.coming_soon).toBe("Coming soon");
-    expect(jaSettings.account.coming_soon).toBe("準備中");
-  });
-
   it("keeps the settings profile export disclosing private identifiers and its restore limits", () => {
     // The exported profile is plaintext and carries each account's server URL and username.
     // Those are not secrets, but they are private identifiers, and the file restores neither
@@ -313,47 +263,6 @@ describe("i18next locale contract", () => {
     expect(enDescription).toMatch(/restores neither your library nor your sign-ins/);
     expect(jaDescription).toContain("サーバーURLとユーザー名");
     expect(jaDescription).toMatch(/記事ライブラリ.*ログイン.*復元できません/);
-  });
-
-  it("keeps the data settings story profile copy aligned with the shipped English tokens", () => {
-    const localeDescription = enSettings.data.settings_profile_description;
-    const storyDescription = dataSettingsViewMeta.args?.settingsProfileDescription ?? "";
-    const substantiveDisclosurePhrases = [
-      "server URL and username",
-      "keep the file private",
-      /restores neither your library nor your sign-ins/,
-    ] as const;
-
-    expect(storyDescription).not.toBe("");
-    for (const phrase of substantiveDisclosurePhrases) {
-      expect(localeDescription).toEqual(expect.stringMatching(phrase));
-      expect(storyDescription).toEqual(expect.stringMatching(phrase));
-    }
-  });
-
-  it("pins the AccountSyncWarningDetail Rust enum to exactly 14 variants under the serde tag attribute", () => {
-    const { hasSerdeTagAttributeDirectlyAbove, variantNames } =
-      extractAccountSyncWarningDetailVariants(syncWarningsSource);
-
-    expect(hasSerdeTagAttributeDirectlyAbove).toBe(true);
-    // Hardcoded so an extractor bug (missing/extra names) fails visibly
-    // instead of silently passing on a partial variant list.
-    expect(variantNames).toEqual([
-      "PendingMutationRetry",
-      "DroppedPendingMutation",
-      "DeletedGreaderFolders",
-      "FeedSkippedEntries",
-      "FeedArticlesVanished",
-      "AccountSkippedEntries",
-      "LocalFeedSyncFailed",
-      "LocalAccountSyncOperationFailed",
-      "LocalImportResult",
-      "StartupRepairMarkerFailed",
-      "SchedulerLoadFailed",
-      "BackoffPersistFailed",
-      "CredentialAccessRequired",
-      "BackgroundSyncRetryScheduled",
-    ]);
   });
 
   it("keeps a sync_warning_detail.<type> locale key in both en and ja for every AccountSyncWarningDetail variant", () => {

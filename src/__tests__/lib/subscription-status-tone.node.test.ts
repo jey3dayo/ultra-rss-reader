@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { FeedDto } from "@/api/tauri-commands";
+import { resolveBadgeTone } from "@/components/subscriptions-index/subscription-detail-builders";
 import {
   isSubscriptionReviewCandidate,
   type SubscriptionReviewCandidate,
   type SubscriptionReviewReasonKey,
 } from "@/lib/subscriptions/subscription-review-candidates";
-import { resolveFeedDetailTone, resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
+import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import {
   buildSubscriptionDetailCandidate,
   resolveSubscriptionRowStatus,
@@ -76,6 +77,10 @@ describe("subscription review candidate predicate", () => {
     expect(isSubscriptionReviewCandidate(buildCandidate(["quiet_no_unread"]))).toBe(true);
   });
 
+  it("treats a feed with no articles as a review candidate", () => {
+    expect(isSubscriptionReviewCandidate(buildCandidate(["no_articles"]))).toBe(true);
+  });
+
   it("resolves a quiet-only candidate to the quiet row status", () => {
     expect(resolveSubscriptionRowStatus({ candidate: buildCandidate(["quiet_no_unread"]) })).toEqual({
       labelKey: "quiet_no_unread",
@@ -84,16 +89,6 @@ describe("subscription review candidate predicate", () => {
 });
 
 describe("subscription status tone", () => {
-  it.each([
-    ["normal", "neutral", "neutral"],
-    ["attention_30d", "neutral", "neutral"],
-    ["quiet_no_unread", "warning", "medium"],
-    ["stale_90d", "danger", "high"],
-  ] as const)("maps %s to the %s chip and the %s detail tone", (labelKey, chipTone, detailTone) => {
-    expect(resolveSubscriptionStatusTone(labelKey)).toBe(chipTone);
-    expect(resolveFeedDetailTone(resolveSubscriptionStatusTone(labelKey))).toBe(detailTone);
-  });
-
   it.each([
     [[], "normal"],
     [["attention_30d"], "attention_30d"],
@@ -105,5 +100,14 @@ describe("subscription status tone", () => {
 
     expect(status.labelKey).toBe(labelKey);
     expect(detail?.tone).toBe(resolveSubscriptionStatusTone(labelKey));
+  });
+
+  it("shows the warning chip and matching detail badge for a feed with no articles", () => {
+    const candidate = { ...buildCandidate(["no_articles"]), latestArticleAt: null, staleDays: null };
+    const { status, detail } = buildDetailToneFor(candidate);
+
+    expect(status.labelKey).toBe("no_articles");
+    expect(resolveSubscriptionStatusTone(status.labelKey)).toBe("warning");
+    expect(resolveBadgeTone(false, detail)).toBe("medium");
   });
 });

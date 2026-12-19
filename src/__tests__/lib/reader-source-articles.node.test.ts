@@ -30,6 +30,24 @@ describe("resolveReaderSelectionSourceKind", () => {
 });
 
 describe("resolveReaderSourceArticles", () => {
+  it.each([
+    ["folder", folderArticles],
+    ["tag", tagArticles],
+    ["account", fallbackArticles],
+    [null, fallbackArticles],
+  ] as const)("selects articles for source %s", (sourceKind, expected) => {
+    expect(
+      resolveReaderSourceArticles({
+        sourceKind,
+        feedArticles,
+        folderArticles,
+        tagArticles,
+        recentArticles,
+        fallbackArticles,
+      }),
+    ).toBe(expected);
+  });
+
   it("returns all-recent articles for the recent source instead of falling back", () => {
     const resolved = resolveReaderSourceArticles({
       sourceKind: "recent",

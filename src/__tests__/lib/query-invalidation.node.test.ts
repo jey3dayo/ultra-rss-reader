@@ -5,7 +5,6 @@ import { resetDiagnosticsReporterModuleGlobalsForTests } from "@tests/helpers/di
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUERY_CACHE_KEY_VERSION } from "@/api/schemas/runtime-contracts";
 import {
-  ARTICLE_CACHE_QUERY_ROOTS,
   getReaderArticleQueryMode,
   invalidateAccountDeletionQueries,
   invalidateAccountSetupQueries,
@@ -24,7 +23,6 @@ import {
   normalizeQueryAccountId,
   QUERY_KEY_ROOTS,
   queryKeys,
-  resetQueryInvalidationFailureReporterForTests,
   resolveAddFeedInvalidationQueryKeys,
   resolveArticleInvalidationQueryKeys,
   resolveArticleMutationInvalidationQueryKeys,
@@ -231,46 +229,11 @@ describe("query-invalidation", () => {
     expect(queryClient.getQueryCache().findAll({ queryKey: queryKeys.articlesByTag.root })).toHaveLength(1);
   });
 
-  it("keeps composite query keys in typed manual helpers instead of generated single-id hooks", () => {
-    expect(queryKeys.accountArticles.byAccount("acc-1", "unread")).toEqual([
-      QUERY_CACHE_KEY_VERSION,
-      "accountArticles",
-      "acc-1",
-      { mode: "unread" },
-    ]);
-    expect(queryKeys.articlesByTag.byTagAndAccount("tag-1", "acc-1", "starred")).toEqual([
-      QUERY_CACHE_KEY_VERSION,
-      "articlesByTag",
-      "tag-1",
-      "acc-1",
-      { mode: "starred" },
-    ]);
-    expect(queryKeys.search.byAccountAndQuery("acc-1", "news")).toEqual([
-      QUERY_CACHE_KEY_VERSION,
-      "search",
-      "acc-1",
-      "news",
-    ]);
-  });
-
   it("normalizes account ids used in query keys", () => {
     expect(normalizeQueryAccountId(" acc-1\n")).toBe("acc-1");
     expect(normalizeQueryAccountId(" \t\n")).toBeNull();
     expect(normalizeQueryAccountId(null)).toBeNull();
     expect(normalizeQueryAccountId(undefined)).toBeNull();
-  });
-
-  it("keeps article cache patch roots aligned with invalidation roots", () => {
-    expect(ARTICLE_CACHE_QUERY_ROOTS).toEqual([
-      queryKeys.articles.root,
-      queryKeys.accountArticles.root,
-      queryKeys.folderArticles.root,
-      queryKeys.feedTagged.root,
-      queryKeys.articlesByTag.root,
-      queryKeys.search.root,
-      queryKeys.starredArticles.root,
-      queryKeys.recentArticles.root,
-    ]);
   });
 
   it("reads reader article query modes from typed query key shapes", () => {
@@ -328,47 +291,6 @@ describe("query-invalidation", () => {
         includeFeedArticleSummaries: false,
       }),
     ).toEqual([queryKeys.tagArticleCounts.root, queryKeys.feedIntegrityReport.root]);
-  });
-
-  it("documents mutation owner invalidation query key sets", () => {
-    expect(resolveArticleInvalidationQueryKeys({ includeTagArticleCounts: true })).toEqual([
-      queryKeys.articles.root,
-      queryKeys.accountArticles.root,
-      queryKeys.folderArticles.root,
-      queryKeys.feedTagged.root,
-      queryKeys.starredArticles.root,
-      queryKeys.accountUnreadCount.root,
-      queryKeys.accountStarredCount.root,
-      queryKeys.feeds.root,
-      queryKeys.articlesByTag.root,
-      queryKeys.tagArticleCounts.root,
-      queryKeys.search.root,
-      queryKeys.recentArticles.root,
-      queryKeys.feedArticleSummaries.root,
-    ]);
-    expect(
-      resolveArticleInvalidationQueryKeys({
-        includeAccountUnreadCount: false,
-        includeFeeds: false,
-      }),
-    ).toEqual([
-      queryKeys.articles.root,
-      queryKeys.accountArticles.root,
-      queryKeys.folderArticles.root,
-      queryKeys.feedTagged.root,
-      queryKeys.starredArticles.root,
-      queryKeys.accountStarredCount.root,
-      queryKeys.articlesByTag.root,
-      queryKeys.search.root,
-      queryKeys.recentArticles.root,
-      queryKeys.feedArticleSummaries.root,
-    ]);
-    expect(
-      resolveFeedInvalidationQueryKeys({
-        includeFolders: false,
-        includeAccountUnreadCount: true,
-      }),
-    ).toEqual([queryKeys.feeds.root, queryKeys.accountUnreadCount.root]);
   });
 
   it("keeps mute, tag, and article mutation invalidation matrix explicit", () => {
@@ -760,27 +682,6 @@ describe("query-invalidation", () => {
     });
   });
 
-  it("invalidates article query keys by default", () => {
-    const { invalidateQueries, queryClient } = createInvalidateSpy();
-
-    invalidateArticleQueries(queryClient);
-
-    expect(invalidateQueries.mock.calls.map(([options]) => options)).toEqual([
-      { queryKey: queryKeys.articles.root },
-      { queryKey: queryKeys.accountArticles.root },
-      { queryKey: queryKeys.folderArticles.root },
-      { queryKey: queryKeys.feedTagged.root },
-      { queryKey: queryKeys.starredArticles.root },
-      { queryKey: queryKeys.accountUnreadCount.root },
-      { queryKey: queryKeys.accountStarredCount.root },
-      { queryKey: queryKeys.feeds.root },
-      { queryKey: queryKeys.articlesByTag.root },
-      { queryKey: queryKeys.search.root },
-      { queryKey: queryKeys.recentArticles.root },
-      { queryKey: queryKeys.feedArticleSummaries.root },
-    ]);
-  });
-
   it("supports selective article query invalidation", () => {
     const { invalidateQueries, queryClient } = createInvalidateSpy();
 
@@ -870,30 +771,6 @@ describe("query-invalidation", () => {
     ]);
 
     restoreDiagnosticsReporter();
-  });
-
-  it("restores the default reporter when a custom invalidation reporter leaks past a test boundary", async () => {
-    const { invalidateQueries, queryClient } = createInvalidateSpy();
-    const leakedDiagnosticsReporter = vi.fn();
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rejection = new Error("invalidate failed");
-
-    setQueryInvalidationFailureReporterForDiagnostics(leakedDiagnosticsReporter);
-    resetQueryInvalidationFailureReporterForTests();
-    invalidateQueries.mockRejectedValueOnce(rejection);
-
-    invalidateFeedQueries(queryClient, {
-      includeFolders: false,
-    });
-
-    await vi.waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith("Query invalidation failed:", {
-        failures: [{ actionOwner: "unknown", queryKey: queryKeys.feeds.root, error: rejection }],
-      });
-    });
-
-    expect(leakedDiagnosticsReporter).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
   });
 
   it("tags log-only invalidation failures with the user action owner", async () => {

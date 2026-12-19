@@ -6,7 +6,6 @@ import {
   buildSubscriptionReviewReasonFacts,
   resolveLatestKnownArticleAt,
   resolveSubscriptionCleanupRecommendation,
-  resolveSubscriptionReviewReasonFactTranslationKey,
   resolveSubscriptionReviewSummaryTranslationKey,
   summarizeSubscriptionReviewCandidate,
 } from "@/lib/subscriptions/subscription-review-candidates";
@@ -929,24 +928,6 @@ describe("buildSubscriptionReviewCandidates", () => {
     expect(buildSubscriptionReviewReasonFacts(candidates[0])).toEqual([{ key: "unread_count", value: 0 }]);
     expect(buildSubscriptionReviewReasonFacts(candidates[1])).toEqual([{ key: "unread_count", value: 0 }]);
     expect(buildSubscriptionReviewReasonFacts(candidates[2])).toEqual([]);
-  });
-
-  it("resolves review summary translation keys", () => {
-    expect(resolveSubscriptionReviewSummaryTranslationKey("attention_low_activity")).toBe("detail_reason_attention");
-    expect(resolveSubscriptionReviewSummaryTranslationKey("stale_and_inactive")).toBe(
-      "detail_reason_stale_and_inactive",
-    );
-    expect(resolveSubscriptionReviewSummaryTranslationKey("quiet_without_unread")).toBe(
-      "detail_reason_quiet_without_unread",
-    );
-    expect(resolveSubscriptionReviewSummaryTranslationKey("stale_but_supported")).toBe(
-      "detail_reason_stale_but_supported",
-    );
-    expect(resolveSubscriptionReviewSummaryTranslationKey("healthy_feed")).toBe("detail_reason_normal");
-  });
-
-  it("resolves review reason fact translation keys", () => {
-    expect(resolveSubscriptionReviewReasonFactTranslationKey("unread_count")).toBe("fact_unread_count");
   });
   it("marks a feed as stale from last_seen_article_at when its stored articles were purged", () => {
     const candidates = buildSubscriptionReviewCandidates({

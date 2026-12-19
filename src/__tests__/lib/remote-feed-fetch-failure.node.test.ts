@@ -56,6 +56,19 @@ describe("resolveRemoteFeedFetchFailures", () => {
     expect(failures.get("bridge-stopped")?.lastSuccessAt).toBe("2026-11-10T00:00:00Z");
   });
 
+  it("includes exactly 48 hours of lag but excludes a millisecond less and invalid timestamps", () => {
+    const failures = resolveRemoteFeedFetchFailures({
+      feeds: [...feeds, feed("invalid", BRIDGE_URL)],
+      statuses: [
+        status("invalid", "invalid-date"),
+        status("bridge-stopped", "2026-11-18T00:00:00Z"),
+        status("bridge-active", "2026-11-18T00:00:00.001Z"),
+        status("official", "2026-11-20T00:00:00Z"),
+      ],
+    });
+    expect([...failures.keys()]).toEqual(["bridge-stopped"]);
+  });
+
   it("does not flag non-bridge feeds even when their last success is old", () => {
     const failures = resolveRemoteFeedFetchFailures({
       feeds,

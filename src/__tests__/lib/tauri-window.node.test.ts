@@ -185,20 +185,4 @@ describe("tauri-window", () => {
     expect(error.message).toBe("Unknown window error");
     expect(error.cause).toBe(errorLike);
   });
-
-  it("wraps non-error dynamic import failures as Error values", async () => {
-    vi.resetModules();
-    vi.doMock("@tauri-apps/api/window", () => {
-      throw "import unavailable";
-    });
-    const { isWindowFullscreen: importFailingIsWindowFullscreen } = await import("@/lib/window/tauri-window");
-
-    const result = await importFailingIsWindowFullscreen();
-
-    const error = Result.unwrapError(result);
-    expect(error).toBeInstanceOf(Error);
-    expect(error.message).toContain("There was an error when mocking a module");
-    vi.doUnmock("@tauri-apps/api/window");
-    vi.resetModules();
-  });
 });

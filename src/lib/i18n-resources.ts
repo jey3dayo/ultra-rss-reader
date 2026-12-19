@@ -19,20 +19,6 @@ type I18nResourceLocale = (typeof i18nResourceLocales)[number];
 type I18nResourceNamespace = (typeof i18nResourceNamespaces)[number];
 type I18nDeferredResourceNamespace = (typeof i18nDeferredResourceNamespaces)[number];
 
-export type I18nResourceFile = {
-  locale: I18nResourceLocale;
-  namespace: I18nResourceNamespace;
-  resourcePath: `@/locales/${I18nResourceLocale}/${I18nResourceNamespace}.json`;
-};
-
-export const i18nResourceFiles: readonly I18nResourceFile[] = i18nResourceLocales.flatMap((locale) =>
-  i18nResourceNamespaces.map((namespace) => ({
-    locale,
-    namespace,
-    resourcePath: `@/locales/${locale}/${namespace}.json`,
-  })),
-);
-
 export const i18nResources = {
   en: {
     common: enCommon,

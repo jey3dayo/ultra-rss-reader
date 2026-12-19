@@ -28,6 +28,10 @@ describe("input focus DOM helpers", () => {
     expect(focusAndSelectInput(null)).toBe(false);
   });
 
+  it("returns false when all input refs are empty", () => {
+    expect(focusFirstInput([{ current: null }, { current: null }])).toBe(false);
+  });
+
   it("focuses the first available input ref", () => {
     const input = document.createElement("input");
     input.value = "Account";
@@ -56,12 +60,17 @@ describe("input focus DOM helpers", () => {
     expect(input).not.toHaveFocus();
   });
 
-  it("falls back to a timer when animation frames are unavailable", () => {
+  it("supports canceling and rescheduling timer-based focus when animation frames are unavailable", () => {
     vi.useFakeTimers();
     vi.stubGlobal("requestAnimationFrame", undefined);
     vi.stubGlobal("cancelAnimationFrame", undefined);
     const input = document.createElement("input");
     document.body.append(input);
+
+    const cancel = scheduleInputFocus({ current: input });
+    cancel();
+    vi.runOnlyPendingTimers();
+    expect(input).not.toHaveFocus();
 
     scheduleInputFocus({ current: input });
     vi.runOnlyPendingTimers();
