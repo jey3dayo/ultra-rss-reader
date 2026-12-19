@@ -15,6 +15,7 @@ export function McpSettings() {
   const { t } = useTranslation("settings");
   return (
     <SettingsContentLayout title={t("nav.mcp")} titleLayout="stacked-left">
+      {isMicrosoftStoreBuild() && <p className="text-sm text-foreground-soft">{t("local_mcp.unsupported")}</p>}
       <McpAccountSettings />
     </SettingsContentLayout>
   );
@@ -34,9 +35,7 @@ function McpAccountSettings() {
 
   return (
     <McpAccountPicker
-      items={accounts.data.filter(
-        ({ kind, server_url }) => kind === "FreshRss" && isValidRequiredHttpServerUrl(server_url ?? ""),
-      )}
+      items={accounts.data.filter(({ kind }) => kind === "FreshRss" || (kind === "Local" && !isMicrosoftStoreBuild()))}
       refreshFailed={accounts.isRefetchError}
     />
   );
@@ -81,7 +80,7 @@ function McpAccountPicker({ items, refreshFailed }: { items: readonly AccountDto
         />
       )}
       {current ? (
-        <McpForAccount key={current.id} accountId={current.id} />
+        <McpForAccount key={current.id} account={current} />
       ) : accountId ? (
         <p role="status" className="text-sm text-foreground-soft">
           {t("local_mcp.account_removed")}
@@ -91,17 +90,18 @@ function McpAccountPicker({ items, refreshFailed }: { items: readonly AccountDto
   );
 }
 
-function McpForAccount({ accountId }: { accountId: string }) {
+function McpForAccount({ account }: { account: AccountDto }) {
+  const accountId = account.id;
+  const canSync = account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? "");
   const { t } = useTranslation("settings");
   return (
     <>
       {isMicrosoftStoreBuild() ? (
-        <AgentInboxSection accountId={accountId}>
-          <p className="text-sm text-foreground-soft">{t("local_mcp.unsupported")}</p>
-        </AgentInboxSection>
+        canSync && <AgentInboxSection accountId={accountId} mcpSupport="unsupported" />
       ) : (
-        <LocalMcpAccessSetting accountId={accountId} />
+        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} />
       )}
+      {!canSync && <p className="text-sm text-foreground-soft">{t("local_mcp.freshrss")}</p>}
     </>
   );
 }

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
@@ -7,9 +6,9 @@ import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { useUiStore } from "@/stores/ui-store";
 
 type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "failed" | "inboxFailed" | "change"> & {
+  accountId?: string;
   mcpSupport?: "checking" | "supported" | "unsupported";
   unavailable?: boolean;
-  children?: ReactNode;
   retry: () => void;
   retryInbox?: ReturnType<typeof useFeedTagSync>["retryInbox"];
 };
@@ -17,12 +16,15 @@ type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "fai
 export function AgentInboxSection({
   accountId,
   ...extra
-}: { accountId: string } & Pick<Props, "mcpSupport" | "unavailable" | "children">) {
+}: { accountId: string } & Pick<Props, "mcpSupport" | "unavailable">) {
   const sync = useFeedTagSync(accountId);
-  return <AgentInboxView {...sync} {...extra} failed={sync.failed || sync.inboxConfigurationFailed} />;
+  return (
+    <AgentInboxView accountId={accountId} {...sync} {...extra} failed={sync.failed || sync.inboxConfigurationFailed} />
+  );
 }
 
 export function AgentInboxView({
+  accountId,
   status,
   pending,
   change,
@@ -32,7 +34,6 @@ export function AgentInboxView({
   retryInbox,
   mcpSupport,
   unavailable,
-  children,
 }: Props) {
   const { t } = useTranslation("settings");
   const canEnable = Boolean(status?.enabled) && mcpSupport !== "checking";
@@ -57,10 +58,28 @@ export function AgentInboxView({
       )}
       {status && (
         <>
+          <p className="text-sm font-medium">
+            {t("local_mcp.json_intake")} ·{" "}
+            {t(
+              (!status.enabled && status.inbox_folder) || status.inbox_held
+                ? "local_mcp.paused"
+                : status.inbox_folder
+                  ? "local_mcp.on"
+                  : "local_mcp.off",
+            )}
+          </p>
           {!status.enabled && (
             <div className="space-y-2">
-              <p className="text-sm text-foreground-soft">{t("local_mcp.sync_required")}</p>
-              <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels")}>
+              <p className="text-sm text-foreground-soft">
+                {t(
+                  status.reconnect_required
+                    ? "tag_sync.reconnect_required"
+                    : status.configured
+                      ? "local_mcp.sync_paused"
+                      : "local_mcp.sync_required",
+                )}
+              </p>
+              <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels", accountId)}>
                 {t("nav.labels")}
               </SettingsActionButton>
             </div>
@@ -73,16 +92,12 @@ export function AgentInboxView({
             mcpSupport={mcpSupport}
           />
           {unavailable && status.inbox_folder && (
-            <>
-              <SettingsErrorCard message={t("local_mcp.unavailable")} />
-              <SettingsActionButton disabled={pending} onClick={() => change({ action: "enable_inbox" })}>
-                {t("local_mcp.retry")}
-              </SettingsActionButton>
-            </>
+            <SettingsActionButton disabled={pending} onClick={() => change({ action: "enable_inbox" })}>
+              {t("local_mcp.retry")}
+            </SettingsActionButton>
           )}
         </>
       )}
-      {children}
     </div>
   );
 }
@@ -110,7 +125,7 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
       <ul className="list-disc space-y-1 ps-5 text-sm text-foreground-soft">
         {mcpSupport === "supported" && (
           <>
-            <li>{t("local_mcp.read_tools")}</li>
+            <li>{t("local_mcp.inherited")}</li>
             <li>{t("local_mcp.write_tools")}</li>
           </>
         )}

@@ -155,6 +155,7 @@ impl AppError {
             DomainError::Parse(_) => "parse",
             DomainError::InvalidFeedTagTransferTarget
             | DomainError::Migration(_)
+            | DomainError::UnsupportedPreviewDatabaseSchema { .. }
             | DomainError::DatabaseMigration { .. } => "user-visible",
         }
     }

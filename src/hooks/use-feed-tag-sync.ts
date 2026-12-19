@@ -9,6 +9,7 @@ import {
   getFeedTagSync,
   getLocalMcpAccess,
   runFeedTagSync,
+  setLocalMcpReadAccess,
 } from "@/api/tauri-commands/feed-tag-sync";
 import { APP_EVENTS } from "@/constants/events";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
@@ -264,6 +265,11 @@ export function useFeedTagSync(accountId: string) {
 }
 
 export function useLocalMcpAccess(accountId: string) {
+  const client = useQueryClient();
+  const grant = useMutation({
+    mutationFn: async (enabled: boolean) => Result.unwrap(await setLocalMcpReadAccess(accountId, enabled)),
+    onSettled: () => refreshLocalMcpAccess(client),
+  });
   const queryKey = queryKeys.localMcpAccess.byAccount(accountId);
   const configuration = useQuery({
     queryKey,
@@ -277,6 +283,9 @@ export function useLocalMcpAccess(accountId: string) {
   });
   return {
     status: configuration.data?.status,
+    writeStatus: configuration.data?.write_status,
+    readGranted: configuration.data?.read_granted ?? false,
+    grant,
     command: configuration.data?.command ?? null,
     retry: configuration.refetch,
     statusFetching: configuration.isFetching,

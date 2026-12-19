@@ -32,6 +32,17 @@ fn migration_error_message_includes_restore_steps() {
 }
 
 #[test]
+fn unsupported_preview_database_requires_an_older_backup_or_separate_profile() {
+    let message = database_init_startup_error_message(
+        &DomainError::UnsupportedPreviewDatabaseSchema { version: 40 },
+        Path::new("/tmp/ultra-rss-reader.db"),
+    );
+    assert!(message.contains("separate development profile"));
+    assert!(message.contains("backup from v39 or earlier"));
+    assert!(!message.contains("restore the newest backup"));
+}
+
+#[test]
 fn startup_database_migration_lock_guides_restart_without_restore() {
     let message = database_init_startup_error_message(
         &DomainError::DatabaseMigration {

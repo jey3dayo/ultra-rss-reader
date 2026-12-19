@@ -133,9 +133,12 @@ export function setupDevMocks(
           mockCloudflareAccessClientIds,
         );
 
+      case "set_local_mcp_read_access":
+        parseBrowserMockArgs("set_local_mcp_read_access", rawIpcPayload);
+        throw desktopOnlyTagFiles();
       case "get_local_mcp_access":
         parseBrowserMockArgs("get_local_mcp_access", rawIpcPayload);
-        return { status: "unsupported", command: null };
+        return { status: "unsupported", write_status: "unsupported", read_granted: false, command: null };
       case "get_feed_tag_sync":
         parseBrowserMockArgs("get_feed_tag_sync", rawIpcPayload);
         return {

@@ -1,6 +1,6 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
-import { configureFeedTagSyncArgs, getFeedTagSyncArgs } from "../feed-tag-sync";
+import { configureFeedTagSyncArgs, getFeedTagSyncArgs, setLocalMcpReadAccessArgs } from "../feed-tag-sync";
 import { downloadUpdateArgs, getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
@@ -190,6 +190,7 @@ export const commandArgsSchemas = {
   configure_feed_tag_sync: configureFeedTagSyncArgs,
   get_feed_tag_sync: getFeedTagSyncArgs,
   get_local_mcp_access: getFeedTagSyncArgs,
+  set_local_mcp_read_access: setLocalMcpReadAccessArgs,
   export_feed_tags: exportFeedTagsArgs,
   import_feed_tags: importFeedTagsArgs,
   preview_feed_tag_import: previewFeedTagImportArgs,

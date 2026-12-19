@@ -191,6 +191,66 @@ pub(crate) fn catalog_snapshot(
     })
 }
 
+#[cfg(any(
+    all(debug_assertions, feature = "local-mcp-preview"),
+    feature = "local-mcp-direct"
+))]
+pub(crate) fn local_catalog_snapshot(
+    conn: &Connection,
+    account: &str,
+) -> DomainResult<CatalogSnapshot> {
+    let mut assignments = BTreeMap::<String, Vec<String>>::new();
+    let tags = SqliteFeedTagRepository::new(conn, account)?
+        .list()?
+        .into_iter()
+        .map(|tag| {
+            for feed in tag.feed_ids {
+                assignments.entry(feed).or_default().push(tag.id.clone());
+            }
+            TagDefinition {
+                id: tag.id,
+                name: tag.name,
+            }
+        })
+        .collect();
+    let group = super::daily::account_group(conn, account)?;
+    let keys = match &group {
+        Some(_) => feed_keys(conn, account)?,
+        None => BTreeMap::new(),
+    };
+    let shared_ids = group
+        .as_ref()
+        .map(|group| subscription_index(&keys, group))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(id, entry)| entry.map(|(feed, _)| (feed, id)))
+        .collect::<BTreeMap<_, _>>();
+    let mut stmt = conn.prepare(
+        "SELECT feeds.id, feeds.title, folders.name
+         FROM feeds LEFT JOIN folders
+         ON folders.id=feeds.folder_id AND folders.account_id=feeds.account_id
+         WHERE feeds.account_id=?1",
+    )?;
+    let subscriptions = stmt
+        .query_map([account], |row| {
+            let feed = row.get::<_, String>(0)?;
+            Ok(Subscription {
+                id: shared_ids
+                    .get(&feed)
+                    .cloned()
+                    .unwrap_or_else(|| subscription_id(account, &feed)),
+                name: label(row.get(1)?),
+                folder: row.get::<_, Option<String>>(2)?.map(label),
+                tag_ids: assignments.remove(&feed).unwrap_or_default(),
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(CatalogSnapshot {
+        tags,
+        subscriptions,
+    })
+}
+
 pub(crate) struct Processed {
     pub receipt: String,
     pub changed: bool,

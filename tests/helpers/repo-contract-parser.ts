@@ -8,6 +8,10 @@ export function expectSortedKeysForTarget(
   expect([...actualKeys].toSorted(), `${target} sorted keys`).toEqual([...expectedKeys].toSorted());
 }
 
+export function extractReservedPreviewVersion(source: string) {
+  return Number(source.match(/const RESERVED_PREVIEW_SCHEMA_VERSION:\s*i32\s*=\s*(\d+);/)?.[1]);
+}
+
 export function extractMarkdownLinks(source: string): string[] {
   return [...source.matchAll(/(?<!!)\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1] ?? "");
 }

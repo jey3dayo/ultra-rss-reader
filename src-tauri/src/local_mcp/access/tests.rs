@@ -49,9 +49,9 @@ fn join_inbox(conn: &Connection, account: &str) {
     tx.commit().unwrap();
 }
 
-fn enable(conn: &Connection, account: &str) -> Scope {
+fn enable(conn: &Connection, account: &str) -> RouteScope {
     join_inbox(conn, account);
-    scope(conn, account).unwrap().0
+    route_scope(conn, account).unwrap().0
 }
 
 fn subscriptions(after: Option<String>, limit: u16) -> Request {
@@ -71,21 +71,21 @@ fn read_scope_is_off_by_default_and_invalidates_on_inbox_replacement() {
     let db = Mutex::new(manager());
     let access = Access::default();
     assert!(matches!(
-        access.snapshot(&db, "local").unwrap(),
-        Status::Blocked
+        access.snapshot(&db, "local").unwrap().read,
+        Status::Disabled
     ));
     assert!(matches!(
-        access.snapshot(&db, "a").unwrap(),
-        Status::Blocked
+        access.snapshot(&db, "a").unwrap().read,
+        Status::Disabled
     ));
     let grant = enable(db.lock().unwrap().writer(), "a");
     assert!(matches!(
-        access.snapshot(&db, "a").unwrap(),
+        access.snapshot(&db, "a").unwrap().read,
         Status::Unavailable
     ));
     assert!(matches!(
-        access.snapshot(&db, "b").unwrap(),
-        Status::Blocked
+        access.snapshot(&db, "b").unwrap().read,
+        Status::Disabled
     ));
 
     let guard = db.lock().unwrap();
@@ -105,6 +105,118 @@ fn read_scope_is_off_by_default_and_invalidates_on_inbox_replacement() {
         read(conn, &grant, subscriptions(None, 1)),
         Err(Failure::AccessDenied)
     );
+}
+
+#[tokio::test]
+async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes_write() {
+    let db = manager();
+    let conn = db.writer();
+    FeedFixture::new(&AccountId("local".into()), "local-feed").insert(conn);
+    let repo = SqliteFeedTagRepository::new(conn, "local").unwrap();
+    let label = repo.create("Local label").unwrap();
+    conn.execute(
+        "INSERT INTO feed_tag_links (account_id, feed_id, tag_id) VALUES ('local', 'local-feed', ?1)",
+        [&label.id],
+    ).unwrap();
+
+    set_read_grant(conn, "local", true).unwrap();
+    let (scope, _) = route_scope(conn, "local").unwrap();
+    assert!(scope.inbox.is_none());
+    let state = WorkerState {
+        db: Arc::new(Mutex::new(db)),
+        scope,
+        writes: Arc::default(),
+        replies_enabled: Arc::new(RwLock::new(true)),
+        on_label_change: Arc::new(|_| {}),
+    };
+    let server_key = Credential::new();
+    let client_key = serde_json::from_value(serde_json::to_value(&server_key).unwrap()).unwrap();
+    let endpoint = server_key.endpoint;
+    let listener = Listener::bind(endpoint).unwrap();
+    let (_routes, current) = watch::channel(BTreeMap::from([("local".to_string(), state.clone())]));
+    let worker = tokio::spawn(serve(
+        listener,
+        server_key,
+        current,
+        Arc::new(Semaphore::new(1)),
+    ));
+    let call = |request| async {
+        let mut stream = super::super::transport::connect(endpoint).await.unwrap();
+        tokio::time::timeout(TIMEOUT, protocol::call(&mut stream, &client_key, request))
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let local_request = |operation| Request {
+        account: Some("local".into()),
+        operation,
+        page: Page::default(),
+        client_id: Uuid::new_v4(),
+    };
+    let subscriptions = call(local_request(Operation::ListSubscriptions))
+        .await
+        .unwrap();
+    assert_eq!(subscriptions["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        subscriptions["subscriptions"][0]["label_ids"],
+        json!([label.id])
+    );
+    assert_ne!(subscriptions["subscriptions"][0]["id"], "local-feed");
+    let labels = call(local_request(Operation::ListLabels)).await.unwrap();
+    assert_eq!(
+        labels["labels"],
+        json!([{"id": label.id, "name": "Local label"}])
+    );
+
+    let create = create_label("Denied", Uuid::new_v4(), None, Uuid::new_v4());
+    assert_eq!(
+        call(local_request(create.operation)).await,
+        Err(Failure::AccessDenied),
+    );
+
+    {
+        let db = state.db.lock().unwrap();
+        set_read_grant(db.writer(), "local", false).unwrap();
+        set_read_grant(db.writer(), "local", true).unwrap();
+    }
+    assert_eq!(
+        call(local_request(Operation::ListLabels)).await,
+        Err(Failure::AccessDenied)
+    );
+    worker.abort();
+}
+
+#[test]
+fn standalone_grant_survives_sync_change_and_is_revoked_by_account_identity_change() {
+    let db = manager();
+    let conn = db.writer();
+    set_read_grant(conn, "a", true).unwrap();
+    join_inbox(conn, "a");
+    let (before, _) = route_scope(conn, "a").unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    daily::change_folder(&tx, "a", "/new-folder").unwrap();
+    tx.commit().unwrap();
+
+    let (after, _) = route_scope(conn, "a").unwrap();
+    assert_eq!(before.standalone, after.standalone);
+    assert!(after.inbox.is_none());
+    assert!(read(conn, &after, subscriptions(None, 1)).is_ok());
+
+    conn.execute("UPDATE accounts SET username='other' WHERE id='a'", [])
+        .unwrap();
+    conn.execute("UPDATE accounts SET username='a' WHERE id='a'", [])
+        .unwrap();
+    assert!(route_scope(conn, "a").unwrap().0.standalone.is_none());
+    assert_eq!(
+        read(conn, &after, subscriptions(None, 1)),
+        Err(Failure::AccessDenied)
+    );
+
+    set_read_grant(conn, "a", true).unwrap();
+    conn.execute("DELETE FROM accounts WHERE id='a'", [])
+        .unwrap();
+    assert!(!eligible_scopes(conn).unwrap().contains_key("a"));
+    assert_eq!(set_read_grant(conn, "a", true), Err(Failure::AccessDenied));
 }
 
 #[test]
@@ -405,6 +517,69 @@ fn clients_can_write_independently_and_cannot_apply_another_clients_preview() {
 }
 
 #[test]
+fn toggling_standalone_read_preserves_the_existing_inbox_write_preview() {
+    let original = write_worker();
+    let client = Uuid::new_v4();
+    let name = "Survives standalone toggle";
+    let preview = original
+        .dispatch(create_label(name, Uuid::new_v4(), None, client))
+        .unwrap();
+    let mut old_routes = BTreeMap::from([("a".into(), original.clone())]);
+
+    for enabled in [true, false] {
+        let scopes = {
+            let db = original.db.lock().unwrap();
+            set_read_grant(db.writer(), "a", enabled).unwrap();
+            eligible_scopes(db.reader()).unwrap()
+        };
+        old_routes = refresh_routes(
+            original.db.clone(),
+            original.on_label_change.clone(),
+            scopes,
+            old_routes,
+        )
+        .unwrap();
+    }
+    let current = old_routes.get("a").unwrap();
+    let applied = current
+        .dispatch(create_label(
+            name,
+            Uuid::new_v4(),
+            Some(preview_token(&preview)),
+            client,
+        ))
+        .unwrap();
+    assert_eq!(applied["labels_created"], 1);
+}
+
+#[test]
+fn fresh_rss_subscription_ids_survive_enabling_and_disabling_inbox() {
+    let db = manager();
+    let conn = db.writer();
+    set_read_grant(conn, "a", true).unwrap();
+    let list = || {
+        let (scope, _) = route_scope(conn, "a").unwrap();
+        let response = read(conn, &scope, subscriptions(None, 50)).unwrap();
+        response["subscriptions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|subscription| subscription["id"].clone())
+            .collect::<Vec<_>>()
+    };
+    let standalone_ids = list();
+    assert_eq!(standalone_ids.len(), 2);
+    join_inbox(conn, "a");
+    assert_eq!(list(), standalone_ids);
+
+    let channel = daily::channel(conn, "a").unwrap().unwrap();
+    let tx = conn.unchecked_transaction().unwrap();
+    inbox::configure(&tx, &channel, false).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(list(), standalone_ids);
+}
+
+#[test]
 fn creation_is_atomic_and_namespaced_and_replays_even_after_a_session_is_replaced() {
     let mut writer = write_worker();
     let client = Uuid::new_v4();
@@ -423,7 +598,7 @@ fn creation_is_atomic_and_namespaced_and_replays_even_after_a_session_is_replace
         let scope = daily::channel(&tx, "a").unwrap().unwrap();
         let request = json!({
             "version": 1,
-            "receiver_id": writer.scope.receiver,
+            "receiver_id": writer.scope.inbox.as_ref().unwrap().receiver,
             "request_id": apply_id,
             "mode": "preview",
             "tags": [{"id": Uuid::new_v4(), "name": "JSON preview"}],
@@ -432,7 +607,7 @@ fn creation_is_atomic_and_namespaced_and_replays_even_after_a_session_is_replace
         let recorded = inbox::process(
             &tx,
             &scope,
-            &writer.scope.receiver,
+            &writer.scope.inbox.as_ref().unwrap().receiver,
             &apply_id.to_string(),
             request.to_string().as_bytes(),
         )
@@ -553,7 +728,7 @@ fn assignment_preview_blocks_unknown_targets_and_is_rechecked_after_json_intake(
         let json_id = Uuid::new_v4();
         let request = json!({
             "version": 1,
-            "receiver_id": writer.scope.receiver,
+            "receiver_id": writer.scope.inbox.as_ref().unwrap().receiver,
             "request_id": json_id,
             "mode": "apply",
             "tags": [],
@@ -562,7 +737,7 @@ fn assignment_preview_blocks_unknown_targets_and_is_rechecked_after_json_intake(
         let result = inbox::process(
             &tx,
             &channel,
-            &writer.scope.receiver,
+            &writer.scope.inbox.as_ref().unwrap().receiver,
             &json_id.to_string(),
             request.to_string().as_bytes(),
         )
@@ -617,10 +792,10 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
         daily::change_folder(&tx, "a", "/different-fixture-folder").unwrap();
         tx.commit().unwrap();
         let changed = daily::channel(db.reader(), "a").unwrap().unwrap();
-        assert_eq!(changed.group, writer.scope.group);
+        assert_eq!(changed.group, writer.scope.inbox.as_ref().unwrap().group);
         assert_ne!(
             changed.folder.as_deref(),
-            Some(writer.scope.folder.as_str())
+            Some(writer.scope.inbox.as_ref().unwrap().folder.as_str())
         );
         assert_eq!(inbox::receiver(db.reader(), "a").unwrap(), None);
     }
@@ -648,8 +823,11 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
         let channel = daily::channel(&tx, "a").unwrap().unwrap();
         inbox::configure(&tx, &channel, true).unwrap();
         tx.commit().unwrap();
-        let replacement = scope(db.reader(), "a").unwrap().0;
-        assert_ne!(replacement.receiver, writer.scope.receiver);
+        let replacement = inbox_scope(db.reader(), "a").unwrap().0;
+        assert_ne!(
+            replacement.receiver,
+            writer.scope.inbox.as_ref().unwrap().receiver
+        );
     }
     assert_eq!(read(), Err(Failure::AccessDenied));
 }

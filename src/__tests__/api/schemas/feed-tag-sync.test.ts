@@ -8,7 +8,7 @@ it.each(["0", "01"])("rejects change ID %s when resuming sync", (id) => {
 });
 
 it("allows a missing local MCP command as null but rejects an empty string", () => {
-  const access = { status: "disabled", command: null };
+  const access = { status: "disabled", write_status: "blocked", read_granted: false, command: null };
   expect(parse(LocalMcpAccessInfoSchema, access)).toEqual(access);
   expect(() => parse(LocalMcpAccessInfoSchema, { ...access, command: "" })).toThrow();
 });

@@ -23,15 +23,19 @@ const setting = v.union([
 
 export const getFeedTagSyncArgs = s.strictObject({ accountId });
 export const configureFeedTagSyncArgs = s.strictObject({ accountId, setting });
+export const setLocalMcpReadAccessArgs = s.strictObject({ accountId, enabled: v.boolean() });
 const LocalMcpAccessSchema = v.picklist(["unsupported", "blocked", "disabled", "enabled", "unavailable"]);
 export const LocalMcpAccessInfoSchema = s.strictObject({
   status: LocalMcpAccessSchema,
+  write_status: LocalMcpAccessSchema,
+  read_granted: v.boolean(),
   command: v.nullable(v.pipe(v.string(), v.nonEmpty())),
 });
 export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
 
 export const FeedTagSyncStatusSchema = s.strictObject({
   configured: v.boolean(),
+  reconnect_required: v.optional(v.boolean()),
   enabled: v.boolean(),
   inbox_folder: v.optional(v.nullable(v.string())),
   inbox_held: v.optional(v.boolean()),

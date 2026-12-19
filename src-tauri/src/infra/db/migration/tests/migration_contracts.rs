@@ -67,6 +67,27 @@ fn v39_preserves_v38_tag_sync_and_does_not_enable_the_inbox() {
 }
 
 #[test]
+fn experimental_v40_requires_a_separate_profile_or_backup() {
+    let mut conn = open_in_memory();
+    run_migrations(&mut conn).unwrap();
+    conn.execute(
+        "UPDATE schema_version SET version=?1",
+        [RESERVED_PREVIEW_SCHEMA_VERSION],
+    )
+    .unwrap();
+    for rejected in [
+        schema_needs_migration(&conn).unwrap_err(),
+        run_migrations(&mut conn).unwrap_err(),
+    ] {
+        assert!(matches!(
+            rejected,
+            DomainError::UnsupportedPreviewDatabaseSchema { .. }
+        ));
+    }
+    assert_eq!(get_schema_version(&conn), RESERVED_PREVIEW_SCHEMA_VERSION);
+}
+
+#[test]
 fn disconnect_keeps_used_request_ids_but_clears_private_receipt_fields() {
     use crate::infra::db::sqlite_feed_tag::daily;
 
@@ -279,8 +300,10 @@ fn latest_version_matches_migration_file_sequence() {
     let inline_versions = [10];
     for version in 1..=LATEST_VERSION {
         assert!(
-            versions.binary_search(&version).is_ok() || inline_versions.contains(&version),
-            "migration version {version} is not represented by a file or inline repair"
+            versions.binary_search(&version).is_ok()
+                || inline_versions.contains(&version)
+                || version == RESERVED_PREVIEW_SCHEMA_VERSION,
+            "migration version {version} is not represented by a file, inline repair, or reservation"
         );
     }
 }

@@ -66,6 +66,36 @@ fn operations(root: &Path, ch: &daily::Channel) -> std::path::PathBuf {
 }
 
 #[test]
+fn stale_account_identity_suspends_inbox_until_label_sync_is_reconfigured() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("sync");
+    std::fs::create_dir(&folder).unwrap();
+    let db = member(&root.path().join("member.db"), &folder);
+    configure(&db, "a", Setting::EnableInbox, None).unwrap();
+    assert!(status(&db, "a").unwrap().inbox_folder.is_some());
+
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute("UPDATE accounts SET username='changed' WHERE id='a'", [])
+        .unwrap();
+    let stale = status(&db, "a").unwrap();
+    assert!(stale.reconnect_required);
+    assert!(!stale.enabled);
+    assert!(stale.inbox_folder.is_none());
+
+    configure(&db, "a", Setting::Disconnect, None).unwrap();
+    configure(
+        &db,
+        "a",
+        Setting::Choose,
+        Some(folder.to_str().unwrap().into()),
+    )
+    .unwrap();
+    assert!(status(&db, "a").unwrap().enabled);
+}
+
+#[test]
 fn a_third_device_ignores_the_replaced_operation_without_warning_and_keeps_syncing() {
     let root = tempfile::tempdir().unwrap();
     let clone_root = tempfile::tempdir().unwrap();
