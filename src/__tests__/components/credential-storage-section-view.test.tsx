@@ -12,6 +12,7 @@ const baseProps: ViewProps = {
   description: "Where credentials are stored. Switching migrates them.",
   osKeychainLabel: "OS keychain (recommended)",
   localFileLabel: "Local file",
+  devFileNotice: "API passwords use an unencrypted file. Cloudflare Access tokens use the OS keychain.",
   localFileWarning: "A local file is less secure than the OS keychain.",
   storage: "os_keychain",
   loaded: true,
@@ -21,13 +22,13 @@ const baseProps: ViewProps = {
 };
 
 describe("CredentialStorageSectionView", () => {
-  it("hides the local-file warning while the OS keychain is selected", () => {
+  it("shows the local-file risk before switching away from the OS keychain", () => {
     render(<CredentialStorageSectionView {...baseProps} />, { wrapper: createWrapper() });
 
     expect(screen.getByRole("heading", { name: "Credentials" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Credential storage" })).toHaveTextContent("OS keychain (recommended)");
     expect(screen.getByText("Where credentials are stored. Switching migrates them.")).toBeInTheDocument();
-    expect(screen.queryByText("A local file is less secure than the OS keychain.")).not.toBeInTheDocument();
+    expect(screen.getByText(baseProps.localFileWarning)).toBeVisible();
   });
 
   it("shows the local-file warning when a local file is the storage target", () => {
@@ -45,12 +46,12 @@ describe("CredentialStorageSectionView", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders nothing when credential storage is not configurable", () => {
-    const { container } = render(<CredentialStorageSectionView {...baseProps} configurable={false} />, {
-      wrapper: createWrapper(),
-    });
+  it("shows the fixed development file instead of the stored preference when switching is unavailable", () => {
+    render(<CredentialStorageSectionView {...baseProps} configurable={false} />, { wrapper: createWrapper() });
 
-    expect(container.firstChild).toBeNull();
+    expect(screen.getByText(baseProps.devFileNotice)).toBeVisible();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText(baseProps.description)).not.toBeInTheDocument();
   });
 
   it("shows a switch failure as an alert inside the section", () => {

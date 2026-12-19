@@ -181,13 +181,6 @@ export function AccountCredentialsSectionView({
         disabled={disabled}
       />
       {passwordFailureNotice && <CredentialFailureNoticeView notice={passwordFailureNotice} />}
-      {cloudflareAccess && (
-        <CloudflareAccessCredentialFields
-          section={cloudflareAccess}
-          disabled={disabled}
-          labelClassName={labelColumnClassName}
-        />
-      )}
       {onOpenCredentialStorage && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <SettingsActionButton size="compact" disabled={disabled} onClick={onOpenCredentialStorage}>
@@ -195,6 +188,13 @@ export function AccountCredentialsSectionView({
           </SettingsActionButton>
           <span className="text-sm text-foreground-soft">{storageSettingsDescription}</span>
         </div>
+      )}
+      {cloudflareAccess && (
+        <CloudflareAccessCredentialFields
+          section={cloudflareAccess}
+          disabled={disabled}
+          labelClassName={labelColumnClassName}
+        />
       )}
       {sectionErrorMessage ? (
         <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
