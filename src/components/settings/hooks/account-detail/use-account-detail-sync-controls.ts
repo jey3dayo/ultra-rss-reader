@@ -326,9 +326,6 @@ export function useAccountDetailSyncControls({
           invalidateAccountSyncNowQueries(queryClient);
           onSyncStatusChanged?.();
           const feedback = summarizeSyncResult(syncResult);
-          if (feedback.kind === "success") {
-            setSyncSectionErrorMessage(null);
-          }
           setSyncNowSuccess(
             feedback.kind === "success" ? { accountId: requestAccountId, generation: requestGeneration } : null,
           );
@@ -342,8 +339,8 @@ export function useAccountDetailSyncControls({
             success: t("account.sync_complete"),
             detailLine: resolveAccountDetailSyncWarningDetailLine(t),
           });
-          if (isActionableSyncFeedback(feedback)) {
-            setSyncSectionErrorMessage(message);
+          if (feedback.kind !== "already-in-progress") {
+            setSyncSectionErrorMessage(isActionableSyncFeedback(feedback) ? message : null);
           }
           const action = feedback.localFeedSyncFailureAccountId
             ? createFetchErrorsToastAction(

@@ -182,6 +182,50 @@ describe("useAccountDetailSyncControls", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
+  it("retains the last failure through a skipped retry until a new result arrives", async () => {
+    const account = sampleAccounts[1];
+    const queryClient = createTestQueryClient();
+    const retry = createDeferred<ReturnType<typeof Result.succeed<typeof successfulSyncResult>>>();
+    syncAccountMock
+      .mockResolvedValueOnce(
+        Result.succeed({
+          ...successfulSyncResult,
+          failed: [{ account_id: account.id, account_name: account.name }],
+        }),
+      )
+      .mockResolvedValueOnce(Result.succeed({ synced: false, total: 0, succeeded: 0, failed: [], warnings: [] }))
+      .mockReturnValueOnce(retry.promise);
+    const { result } = renderHook(() => useAccountDetailSyncControls({ account, queryClient, t }));
+
+    await act(async () => {
+      await result.current.handleSyncNow();
+    });
+    const failure = result.current.syncSectionErrorMessage;
+    expect(failure).toContain(account.name);
+    expect(result.current.syncActionInFlight).toBe(false);
+
+    await act(async () => {
+      await result.current.handleSyncNow();
+    });
+    expect(result.current.syncSectionErrorMessage).toBe(failure);
+    expect(result.current.syncActionInFlight).toBe(false);
+
+    let pending: Promise<void> = Promise.resolve();
+    await act(async () => {
+      pending = result.current.handleSyncNow();
+    });
+    expect(result.current.syncActionInFlight).toBe(true);
+    expect(result.current.syncSectionErrorMessage).toBe(failure);
+
+    await act(async () => {
+      retry.resolve(Result.succeed(successfulSyncResult));
+      await pending;
+    });
+    expect(result.current.syncActionInFlight).toBe(false);
+    expect(result.current.syncNowSucceeded).toBe(true);
+    expect(result.current.syncSectionErrorMessage).toBeNull();
+  });
+
   it("shows only the current manual sync success and clears it when the next run starts", async () => {
     const account = sampleAccounts[1];
     const otherAccount = { ...account, id: "another-account" };
