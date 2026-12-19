@@ -64,10 +64,10 @@ describe("ArticleReaderBody", () => {
     expect(openArticleInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/posts/1");
   });
 
-  it("opens the site from the feed name on click and middle-click", () => {
+  it("opens the site from the domain on click and middle-click", () => {
     render(<ArticleReaderBody article={baseArticle} feed={baseFeed} feedName="Tech Blog" hasNextArticle={true} />);
 
-    const link = screen.getByRole("link", { name: "Tech Blog" });
+    const link = screen.getByRole("link", { name: "example.com" });
 
     fireEvent.click(link);
     expect(openArticleInExternalBrowserMock).toHaveBeenCalledTimes(1);
@@ -83,7 +83,7 @@ describe("ArticleReaderBody", () => {
 
     const link = screen.getByRole("link", { name: /example\.com/ });
     expect(link).toHaveAttribute("title", "Open in external browser (example.com)");
-    expect(screen.queryByRole("button", { name: /Show feed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Articles from/ })).not.toBeInTheDocument();
   });
 
   it("lets the reader content expand across the right pane with viewport-responsive padding", () => {

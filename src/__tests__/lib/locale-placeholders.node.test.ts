@@ -216,9 +216,9 @@ function collectLeafSanityProblems(tree: LocaleTree, namespace: string, prefix =
   return problems;
 }
 
-const richTextAllowedTags = new Set(["strong"]);
 const richTextTagPattern = /<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi;
 const richTextAllowedSnippets = new Map([
+  ["reader.article_meta_show_feed", "<feed/>"],
   ["reader.confirm_delete_tag", "<strong>{{name}}</strong>"],
   ["reader.confirm_unsubscribe", "<strong>{{title}}</strong>"],
 ]);
@@ -242,15 +242,12 @@ function collectRichTextProblems(entries: Map<string, string>, namespace: string
     if (allowedSnippet !== undefined && !value.includes(allowedSnippet)) {
       problems.push(`${qualifiedKey}: missing allowlisted rich text snippet ${allowedSnippet}`);
     }
-    if (allowedSnippet !== undefined && tagSignature.join("|") !== "<strong>|</strong>") {
-      problems.push(`${qualifiedKey}: rich text markup must be exactly one strong pair`);
+    const allowedTags = collectRichTextTagSignature(allowedSnippet ?? "");
+    if (allowedSnippet !== undefined && tagSignature.join("|") !== allowedTags.join("|")) {
+      problems.push(`${qualifiedKey}: rich text markup must match ${allowedSnippet}`);
     }
-    for (const match of value.matchAll(richTextTagPattern)) {
-      const tag = match[1]?.toLowerCase();
-      if (tag === undefined || !richTextAllowedTags.has(tag)) {
-        problems.push(`${qualifiedKey}: disallowed rich text tag ${match[0]}`);
-      }
-      if (match[0]?.includes("=")) {
+    for (const tag of tagSignature) {
+      if (tag.includes("=")) {
         problems.push(`${qualifiedKey}: rich text tag attributes are not allowed`);
       }
     }

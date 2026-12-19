@@ -1,5 +1,5 @@
 import type { MouseEventHandler } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { normalizeArticleDisplayTitle } from "@/lib/articles/article-list-item-presentation";
 import { FeedSiteLink } from "./feed-site-link";
 import { ReaderInlineActionButton } from "./reader-inline-action-button";
@@ -53,8 +53,20 @@ export function ArticleMetaView({
       </h1>
       {(normalizedFeedName || siteLink || normalizedAuthor) && (
         <div className="flex flex-wrap items-baseline justify-start gap-x-2.5 gap-y-1 text-left text-[0.95rem] leading-[1.7] text-foreground-soft">
-          <ArticleMetaFeedName feedName={normalizedFeedName} siteLink={siteLink} />
-          <ArticleMetaDomainAction feedName={normalizedFeedName} siteLink={siteLink} onShowFeed={onShowFeed} />
+          <ArticleMetaFeedName feedName={normalizedFeedName} onShowFeed={onShowFeed} />
+          {siteLink ? (
+            <span className="inline-flex max-w-full min-w-0 items-baseline gap-x-2.5">
+              {normalizedFeedName ? <MetaSeparator /> : null}
+              <FeedSiteLink
+                href={siteLink.href}
+                title={siteLink.title}
+                onOpen={siteLink.onOpen}
+                className="inline-flex min-w-0 items-center gap-1"
+              >
+                {siteLink.label}
+              </FeedSiteLink>
+            </span>
+          ) : null}
           {normalizedAuthor ? (
             <span className="inline-flex max-w-full min-w-0 items-baseline gap-x-2.5 whitespace-nowrap">
               {normalizedFeedName || siteLink ? <MetaSeparator /> : null}
@@ -69,17 +81,13 @@ export function ArticleMetaView({
   );
 }
 
-type ArticleMetaFeedPartProps = {
-  feedName: string;
-  siteLink?: ArticleMetaSiteLink | null;
-};
-
-function ArticleMetaFeedName({ feedName, siteLink }: ArticleMetaFeedPartProps) {
+function ArticleMetaFeedName({ feedName, onShowFeed }: { feedName: string; onShowFeed?: () => void }) {
+  const { t } = useTranslation("reader");
   if (!feedName) {
     return null;
   }
 
-  if (!siteLink) {
+  if (!onShowFeed) {
     return (
       <span className="min-w-0 max-w-full truncate" dir="auto" title={feedName}>
         {feedName}
@@ -88,59 +96,14 @@ function ArticleMetaFeedName({ feedName, siteLink }: ArticleMetaFeedPartProps) {
   }
 
   return (
-    <FeedSiteLink
-      href={siteLink.href}
-      title={feedName}
-      onOpen={siteLink.onOpen}
-      dir="auto"
-      className="inline-block min-w-0 max-w-full truncate"
+    <ReaderInlineActionButton
+      variant="feed"
+      onClick={onShowFeed}
+      className="inline-block min-w-0 max-w-full text-left [overflow-wrap:anywhere]"
+      title={t("article_meta_show_feed_title", { feedName })}
     >
-      {feedName}
-    </FeedSiteLink>
-  );
-}
-
-function ArticleMetaDomainAction({
-  feedName,
-  siteLink,
-  onShowFeed,
-}: ArticleMetaFeedPartProps & { onShowFeed?: () => void }) {
-  const { t } = useTranslation("reader");
-
-  if (feedName && onShowFeed) {
-    return (
-      <>
-        <MetaSeparator />
-        <ReaderInlineActionButton
-          variant="feed"
-          onClick={onShowFeed}
-          className="inline-block min-w-0 max-w-full text-left [overflow-wrap:anywhere]"
-          title={t("article_meta_show_feed_title", { feedName })}
-        >
-          {siteLink ? `${siteLink.label} · ` : null}
-          <span className="whitespace-nowrap">{t("article_meta_show_feed")}</span>
-        </ReaderInlineActionButton>
-      </>
-    );
-  }
-
-  if (!siteLink) {
-    return null;
-  }
-
-  return (
-    <>
-      {feedName ? <MetaSeparator /> : null}
-      <FeedSiteLink
-        href={siteLink.href}
-        title={siteLink.title}
-        onOpen={siteLink.onOpen}
-        icon
-        className="inline-flex items-center gap-1"
-      >
-        {siteLink.label}
-      </FeedSiteLink>
-    </>
+      <Trans ns="reader" i18nKey="article_meta_show_feed" components={{ feed: <bdi>{feedName}</bdi> }} />
+    </ReaderInlineActionButton>
   );
 }
 
