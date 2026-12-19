@@ -161,6 +161,8 @@ it("rejects blank or duplicate label names and creates, renames, and deletes thr
   await waitFor(() => expect(screen.getByRole("button", { name: "Edit Art" })).toHaveFocus());
   expect(localStorage.getItem(STORAGE_KEYS.feedTagColors)).toBeNull();
   expect(calls).toContainEqual({ cmd: "delete_feed_tag", args: { accountId: "account-1", tagId: "work" } });
+  const deletion = calls.findIndex(({ cmd }) => cmd === "delete_feed_tag");
+  await waitFor(() => expect(calls.slice(deletion + 1).some(({ cmd }) => cmd === "run_feed_tag_sync")).toBe(true));
 });
 
 it("keeps the draft with its own account when switching labels", async () => {
@@ -191,7 +193,13 @@ it("keeps keyboard color edits on this device, scoped by account, without queuin
   await user.click(await screen.findByRole("button", { name: "Edit Work" }));
   const noColor = screen.getByRole("radio", { name: "No color" });
   expect(noColor).toBeChecked();
-  noColor.focus();
+  const name = within(screen.getByRole("dialog", { name: "Edit feed tag" })).getByRole("textbox");
+  await waitFor(() => {
+    expect(name).toHaveFocus();
+    expect(name).toHaveSelection("Work");
+  });
+  await user.tab();
+  expect(noColor).toHaveFocus();
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("radio", { name: "Color #cf7868" })).toBeChecked();
   await user.click(screen.getByRole("button", { name: "Save" }));
