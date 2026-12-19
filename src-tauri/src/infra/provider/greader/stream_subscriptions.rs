@@ -9,7 +9,7 @@ use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::provider::{RemoteFolder, RemoteSubscription};
 
 impl GReaderProvider {
-    pub(super) async fn get_subscriptions_impl(&self) -> DomainResult<Vec<RemoteSubscription>> {
+    async fn subscription_snapshot(&self) -> DomainResult<SubscriptionListResponse> {
         let url = self.api_url("/reader/api/0/subscription/list?output=json");
         let resp = self
             .request(reqwest::Method::GET, &url)?
@@ -18,7 +18,40 @@ impl GReaderProvider {
             .await
             .map_err(|error| self.map_request_error(error))
             .and_then(Self::ensure_success_response)?;
-        let resp: SubscriptionListResponse = Self::read_json_response(resp).await?;
+        Self::read_json_response(resp).await
+    }
+
+    // The ordinary sync projection keeps only the first category. An edit needs
+    // unambiguous membership and the same feed identity as the cached preview.
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    pub(crate) async fn subscription_folder_membership(
+        &self,
+        id: &str,
+        url: &str,
+    ) -> DomainResult<Option<Vec<String>>> {
+        let snapshot = self.subscription_snapshot().await?;
+        let mut matches = snapshot.subscriptions.iter().filter(|feed| feed.id == id);
+        let Some(feed) = matches.next() else {
+            return Ok(None);
+        };
+        if matches.next().is_some() || feed.url != url {
+            return Ok(None);
+        }
+        Ok(feed
+            .categories
+            .iter()
+            .map(|category| {
+                normalize_label_remote_id(&category.id, category.label.as_deref())
+                    .map(|(remote, _)| remote)
+            })
+            .collect())
+    }
+
+    pub(super) async fn get_subscriptions_impl(&self) -> DomainResult<Vec<RemoteSubscription>> {
+        let resp = self.subscription_snapshot().await?;
 
         let subscriptions = resp
             .subscriptions

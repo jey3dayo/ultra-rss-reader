@@ -1,0 +1,392 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
+
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::domain::feed_tag::{FeedTag, FeedTagChange};
+use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
+
+use super::write_session::{request_digest, MAX_PREVIEWS, PREVIEW_TTL};
+use super::{
+    folders,
+    metadata::safe_text,
+    protocol::Failure,
+    write::{Control, Mutation, MAX_ASSIGNMENTS},
+};
+
+#[derive(Default)]
+pub(super) struct OrganizationWrites {
+    previews: BTreeMap<(Uuid, Uuid), Preview>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) enum Plan {
+    Create { id: String, name: String },
+    Tags(Vec<LinkChange>),
+    Move(folders::MovePlan),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) struct LinkChange {
+    feed: String,
+    subscription: String,
+    tag: String,
+    name: String,
+    add: bool,
+}
+
+struct Preview {
+    id: Uuid,
+    mutation: Mutation,
+    plan: Plan,
+    created_at: Instant,
+}
+
+pub(super) enum Prepared {
+    Replay(Value),
+    Apply {
+        plan: Plan,
+        digest: String,
+        pending: bool,
+    },
+}
+
+pub(super) fn has_request(conn: &Connection, grant: &str, request: Uuid) -> Result<bool, Failure> {
+    conn.query_row(
+        "SELECT EXISTS(
+            SELECT 1 FROM local_mcp_organization_receipts WHERE grant_id=?1 AND request_id=?2
+            UNION ALL
+            SELECT 1 FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2
+        )",
+        params![grant, request.to_string()],
+        |row| row.get(0),
+    )
+    .map_err(|_| Failure::Unavailable)
+}
+
+pub(super) fn record_pending(
+    tx: &Transaction<'_>,
+    grant: &str,
+    control: &Control,
+    digest: &str,
+    plan: &folders::MovePlan,
+) -> Result<(), Failure> {
+    let recovery = serde_json::to_string(&plan.recovery()).map_err(|_| Failure::Unavailable)?;
+    tx.execute(
+        "INSERT INTO local_mcp_pending_folder_moves (grant_id, request_id, request_digest, recovery)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![grant, control.request_id.to_string(), digest, recovery],
+    ).map_err(|_| Failure::Unavailable)?;
+    Ok(())
+}
+
+pub(super) fn clear_pending(
+    tx: &Transaction<'_>,
+    grant: &str,
+    request: Uuid,
+) -> Result<(), Failure> {
+    tx.execute(
+        "DELETE FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2",
+        params![grant, request.to_string()],
+    )
+    .map_err(|_| Failure::Unavailable)?;
+    Ok(())
+}
+
+impl OrganizationWrites {
+    fn expire(&mut self) {
+        self.previews
+            .retain(|_, p| p.created_at.elapsed() <= PREVIEW_TTL);
+    }
+
+    pub(super) fn preview(
+        &mut self,
+        conn: &Connection,
+        account: &str,
+        client: Uuid,
+        control: &Control,
+        mutation: Mutation,
+    ) -> Result<Value, Failure> {
+        self.expire();
+        let key = (client, control.request_id);
+        if let Some(preview) = self.previews.get(&key) {
+            if preview.mutation != mutation {
+                return Err(Failure::RequestIdConflict);
+            }
+            return Ok(preview.result());
+        }
+        if self.previews.len() >= MAX_PREVIEWS {
+            return Err(Failure::Busy);
+        }
+        let id = Uuid::new_v4();
+        let plan = plan(conn, account, &mutation, id)?;
+        let preview = Preview {
+            id,
+            mutation,
+            plan,
+            created_at: Instant::now(),
+        };
+        let result = preview.result();
+        self.previews.insert(key, preview);
+        Ok(result)
+    }
+
+    pub(super) fn prepare(
+        &mut self,
+        conn: &Connection,
+        account: &str,
+        grant: &str,
+        client: Uuid,
+        control: &Control,
+        mutation: &Mutation,
+    ) -> Result<Prepared, Failure> {
+        self.expire();
+        let preview_id = control.preview_id.ok_or(Failure::PreviewRequired)?;
+        let digest = request_digest(preview_id, mutation)?;
+        if let Some((recorded, result)) = conn.query_row(
+            "SELECT request_digest, result FROM local_mcp_organization_receipts WHERE grant_id=?1 AND request_id=?2",
+            params![grant, control.request_id.to_string()],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        ).optional().map_err(|_| Failure::Unavailable)? {
+            if recorded != digest {
+                return Err(Failure::RequestIdConflict);
+            }
+            return serde_json::from_str(&result).map(Prepared::Replay).map_err(|_| Failure::Unavailable);
+        }
+        if let Some((recorded, recovery)) = conn.query_row(
+            "SELECT request_digest, recovery FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2",
+            params![grant, control.request_id.to_string()],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        ).optional().map_err(|_| Failure::Unavailable)? {
+            let Mutation::MoveToFolder { subscription_id, folder_id } = mutation else {
+                return Err(Failure::RequestIdConflict);
+            };
+            if recorded != digest {
+                return Err(Failure::RequestIdConflict);
+            }
+            let recovery = serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
+            let plan = folders::resume(conn, account, subscription_id, folder_id, &recovery)?;
+            return Ok(Prepared::Apply { plan: Plan::Move(plan), digest, pending: true });
+        }
+        let (key, preview) = self
+            .previews
+            .iter()
+            .find(|((owner, _), p)| *owner == client && p.id == preview_id)
+            .ok_or(Failure::PreviewRequired)?;
+        if key.1 == control.request_id {
+            return Err(Failure::InvalidInput);
+        }
+        if preview.mutation != *mutation {
+            return Err(Failure::PreviewChanged);
+        }
+        let current = plan(conn, account, mutation, preview_id).map_err(|error| {
+            if error == Failure::InvalidInput {
+                Failure::PreviewChanged
+            } else {
+                error
+            }
+        })?;
+        if current != preview.plan {
+            return Err(Failure::PreviewChanged);
+        }
+        Ok(Prepared::Apply {
+            plan: current,
+            digest,
+            pending: false,
+        })
+    }
+
+    pub(super) fn complete(&mut self, control: &Control) {
+        self.previews
+            .retain(|_, p| Some(p.id) != control.preview_id);
+    }
+}
+
+impl Preview {
+    fn result(&self) -> Value {
+        let mut result = self.plan.summary();
+        result["status"] = json!("preview");
+        result["preview_id"] = json!(self.id);
+        result
+    }
+}
+
+impl Plan {
+    fn summary(&self) -> Value {
+        match self {
+            Self::Create { id, name } => {
+                json!({"label_id": id, "label_name": name, "labels_to_create": 1, "assignments_to_add": 0})
+            }
+            Self::Tags(changes) => json!({
+                "labels_to_create": 0,
+                "label_id": null,
+                "assignments_to_add": changes.iter().filter(|change| change.add).count(),
+                "assignments_to_remove": changes.iter().filter(|change| !change.add).count(),
+                "changes": changes.iter().map(|change| json!({
+                    "subscription_id": change.subscription,
+                    "label_id": change.tag,
+                    "label_name": safe_text(change.name.clone()),
+                    "action": if change.add { "add" } else { "remove" },
+                })).collect::<Vec<_>>(),
+            }),
+            Self::Move(plan) => {
+                json!({"move": plan, "subscriptions_to_move": usize::from(plan.changed())})
+            }
+        }
+    }
+
+    pub(super) fn apply(
+        &self,
+        tx: &Transaction<'_>,
+        account: &str,
+        grant: &str,
+        control: &Control,
+        digest: &str,
+    ) -> Result<(Value, bool), Failure> {
+        let (mut result, changed) = match self {
+            Self::Create { id, name } => {
+                SqliteFeedTagRepository::create_in_transaction(tx, account, id, name)
+                    .map_err(|_| Failure::Unavailable)?;
+                (
+                    json!({"label_id": id, "labels_created": 1, "assignments_added": 0}),
+                    true,
+                )
+            }
+            Self::Tags(changes) => {
+                let mut added = 0;
+                let mut removed = 0;
+                for change in changes {
+                    let mode = if change.add {
+                        FeedTagChange::Add
+                    } else {
+                        FeedTagChange::Remove
+                    };
+                    let count = SqliteFeedTagRepository::change_links_in_transaction(
+                        tx,
+                        account,
+                        mode,
+                        std::slice::from_ref(&change.tag),
+                        std::slice::from_ref(&change.feed),
+                    )
+                    .map_err(|_| Failure::Unavailable)?;
+                    if count != 1 {
+                        return Err(Failure::PreviewChanged);
+                    }
+                    if change.add {
+                        added += count;
+                    } else {
+                        removed += count;
+                    }
+                }
+                (
+                    json!({"label_id": null, "labels_created": 0, "assignments_added": added, "assignments_removed": removed}),
+                    added + removed > 0,
+                )
+            }
+            Self::Move(plan) => {
+                folders::apply(tx, plan)?;
+                (
+                    json!({"move": plan, "subscriptions_moved": usize::from(plan.changed())}),
+                    plan.changed(),
+                )
+            }
+        };
+        result["status"] = json!("applied_to_this_device");
+        result["request_id"] = json!(control.request_id);
+        tx.execute(
+            "INSERT INTO local_mcp_organization_receipts (grant_id, request_id, request_digest, result) VALUES (?1,?2,?3,?4)",
+            params![grant, control.request_id.to_string(), digest, result.to_string()],
+        ).map_err(|_| Failure::Unavailable)?;
+        Ok((result, changed))
+    }
+}
+
+fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Result<Plan, Failure> {
+    if let Mutation::MoveToFolder {
+        subscription_id,
+        folder_id,
+    } = mutation
+    {
+        return folders::plan(conn, account, subscription_id, folder_id).map(Plan::Move);
+    }
+    let repo = SqliteFeedTagRepository::new(conn, account).map_err(|_| Failure::Unavailable)?;
+    let tags = repo.list().map_err(|_| Failure::Unavailable)?;
+    if let Mutation::Create { name } = mutation {
+        if tags.iter().any(|tag| tag.name.eq_ignore_ascii_case(name)) {
+            return Err(Failure::InvalidInput);
+        }
+        return Ok(Plan::Create {
+            id: id.to_string(),
+            name: name.clone(),
+        });
+    }
+    let feeds = inbox::local_subscription_ids(conn, account)
+        .map_err(|_| Failure::Unavailable)?
+        .into_iter()
+        .map(|(feed, id)| (id, feed))
+        .collect::<BTreeMap<_, _>>();
+    let feed = |id: &String| feeds.get(id).ok_or(Failure::InvalidInput);
+    let tag = |id: &String| {
+        tags.iter()
+            .find(|tag| &tag.id == id)
+            .ok_or(Failure::InvalidInput)
+    };
+    let mut changes = Vec::new();
+    let mut push = |tag: &FeedTag, subscription: &str, feed: &str, add| {
+        changes.push(LinkChange {
+            feed: feed.to_owned(),
+            subscription: subscription.to_owned(),
+            tag: tag.id.clone(),
+            name: tag.name.clone(),
+            add,
+        });
+    };
+    match mutation {
+        Mutation::Assign {
+            label_id,
+            subscription_ids,
+        }
+        | Mutation::Remove {
+            label_id,
+            subscription_ids,
+        } => {
+            let tag = tag(label_id)?;
+            let adding = matches!(mutation, Mutation::Assign { .. });
+            for id in subscription_ids {
+                let feed = feed(id)?;
+                if tag.feed_ids.contains(feed) != adding {
+                    push(tag, id, feed, adding);
+                }
+            }
+        }
+        Mutation::SetLabels {
+            subscription_id,
+            label_ids,
+        } => {
+            let feed = feed(subscription_id)?;
+            let current = tags
+                .iter()
+                .filter(|tag| tag.feed_ids.contains(feed))
+                .map(|tag| &tag.id)
+                .collect::<BTreeSet<_>>();
+            for id in label_ids {
+                let tag = tag(id)?;
+                if !current.contains(id) {
+                    push(tag, subscription_id, feed, true);
+                }
+            }
+            for id in current {
+                if !label_ids.contains(id) {
+                    push(tag(id)?, subscription_id, feed, false);
+                }
+            }
+        }
+        _ => return Err(Failure::InvalidInput),
+    }
+    if changes.len() > MAX_ASSIGNMENTS {
+        return Err(Failure::TooManyAssignmentChanges);
+    }
+    Ok(Plan::Tags(changes))
+}

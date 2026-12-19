@@ -4,7 +4,7 @@ use crate::domain::account::Account;
 use crate::domain::error::DomainError;
 use crate::infra::keyring_store::{self, cloudflare_access, CredentialKind, CredentialLookupMode};
 use crate::infra::provider::greader::{ClientLoginError, GReaderProvider};
-use crate::infra::provider::traits::Credentials;
+use crate::infra::provider::traits::{Credentials, FeedProvider};
 use crate::service::app_error::AppError;
 
 #[cfg(any(target_os = "macos", test))]
@@ -122,6 +122,17 @@ impl GReaderSession {
         GReaderProvider::try_for_freshrss_with_access_async(server_url, access)
             .await
             .map_err(SessionError::Auth)
+    }
+
+    pub(crate) async fn move_subscription(
+        &self,
+        remote_id: &str,
+        destination: Option<&str>,
+        current: Option<&str>,
+    ) -> Result<(), DomainError> {
+        self.provider()
+            .edit_subscription(remote_id, None, destination, current)
+            .await
     }
 
     pub(crate) fn provider(&self) -> &GReaderProvider {

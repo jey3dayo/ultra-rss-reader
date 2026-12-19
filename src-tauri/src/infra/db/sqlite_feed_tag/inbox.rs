@@ -213,18 +213,7 @@ pub(crate) fn local_catalog_snapshot(
             }
         })
         .collect();
-    let group = super::daily::account_group(conn, account)?;
-    let keys = match &group {
-        Some(_) => feed_keys(conn, account)?,
-        None => BTreeMap::new(),
-    };
-    let shared_ids = group
-        .as_ref()
-        .map(|group| subscription_index(&keys, group))
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|(id, entry)| entry.map(|(feed, _)| (feed, id)))
-        .collect::<BTreeMap<_, _>>();
+    let ids = local_subscription_ids(conn, account)?;
     let mut stmt = conn.prepare(
         "SELECT feeds.id, feeds.title, folders.name
          FROM feeds LEFT JOIN folders
@@ -235,10 +224,10 @@ pub(crate) fn local_catalog_snapshot(
         .query_map([account], |row| {
             let feed = row.get::<_, String>(0)?;
             Ok(Subscription {
-                id: shared_ids
+                id: ids
                     .get(&feed)
                     .cloned()
-                    .unwrap_or_else(|| subscription_id(account, &feed)),
+                    .ok_or(rusqlite::Error::QueryReturnedNoRows)?,
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
                 tag_ids: assignments.remove(&feed).unwrap_or_default(),
@@ -249,6 +238,40 @@ pub(crate) fn local_catalog_snapshot(
         tags,
         subscriptions,
     })
+}
+
+#[cfg(any(
+    all(debug_assertions, feature = "local-mcp-preview"),
+    feature = "local-mcp-direct"
+))]
+pub(crate) fn local_subscription_ids(
+    conn: &Connection,
+    account: &str,
+) -> DomainResult<BTreeMap<String, String>> {
+    let group = super::daily::account_group(conn, account)?;
+    let keys = match &group {
+        Some(_) => feed_keys(conn, account)?,
+        None => BTreeMap::new(),
+    };
+    let shared = group
+        .as_ref()
+        .map(|group| subscription_index(&keys, group))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(id, entry)| entry.map(|(feed, _)| (feed, id)))
+        .collect::<BTreeMap<_, _>>();
+    let mut stmt = conn.prepare("SELECT id FROM feeds WHERE account_id=?1")?;
+    let ids = stmt
+        .query_map([account], |row| {
+            let feed: String = row.get(0)?;
+            let id = shared
+                .get(&feed)
+                .cloned()
+                .unwrap_or_else(|| subscription_id(account, &feed));
+            Ok((feed, id))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ids)
 }
 
 pub(crate) struct Processed {

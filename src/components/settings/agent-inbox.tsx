@@ -135,7 +135,7 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
         {mcpSupport === "supported" && (
           <>
             {!(enabled && inbox_folder) && <li>{t("local_mcp.inherited")}</li>}
-            <li>{t("local_mcp.write_tools")}</li>
+            <li>{t("local_mcp.create_shared")}</li>
             <li>{t("local_mcp.assign_tag")}</li>
           </>
         )}

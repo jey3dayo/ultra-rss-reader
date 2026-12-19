@@ -17,8 +17,8 @@ use crate::domain::{
 use crate::infra::db::sqlite_feed_tag::{daily::Channel, inbox, transfer::apply_additions};
 use crate::local_mcp::protocol::Failure;
 
-const MAX_PREVIEWS: usize = 32;
-const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
+pub(super) const MAX_PREVIEWS: usize = 32;
+pub(super) const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Default)]
 pub(in crate::local_mcp) struct Writes {
@@ -34,6 +34,11 @@ struct Preview {
     created_at: Instant,
 }
 
+pub(super) fn request_digest(preview_id: Uuid, mutation: &Mutation) -> Result<String, Failure> {
+    let input = serde_json::to_vec(&(preview_id, mutation)).map_err(|_| Failure::InvalidInput)?;
+    Ok(hex::encode(Sha256::digest(input)))
+}
+
 fn unavailable(_: DomainError) -> Failure {
     Failure::Unavailable
 }
@@ -42,6 +47,13 @@ impl Writes {
     pub(in crate::local_mcp) fn revoke(&mut self) {
         self.revoked = true;
         self.previews.clear();
+    }
+
+    pub(super) fn has_preview(&self, client: Uuid, control: &Control) -> bool {
+        self.previews.iter().any(|((owner, id), preview)| {
+            *owner == client
+                && (*id == control.request_id || Some(preview.id) == control.preview_id)
+        })
     }
 
     pub(in crate::local_mcp) fn call(
@@ -119,9 +131,7 @@ impl Writes {
     ) -> Result<(Value, bool), Failure> {
         let preview_id = control.preview_id.ok_or(Failure::PreviewRequired)?;
         let request_id = format!("mcp:{}", control.request_id);
-        let input =
-            serde_json::to_vec(&(preview_id, &mutation)).map_err(|_| Failure::InvalidInput)?;
-        let digest = hex::encode(Sha256::digest(input));
+        let digest = request_digest(preview_id, &mutation)?;
         if let Some(record) =
             inbox::find_request(tx, &channel.account, &request_id).map_err(unavailable)?
         {
@@ -236,6 +246,7 @@ fn plan(
                 })
                 .collect(),
         ),
+        _ => return Err(Failure::AccessDenied),
     };
     let mut receipt = Receipt::new("", receiver, Decision::Preview);
     match inbox::plan_additions(tx, channel, &definitions, &assignments, &mut receipt)

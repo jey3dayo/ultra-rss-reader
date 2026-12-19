@@ -7,10 +7,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::time::{timeout_at, Instant};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::write::{Assign, Control, Create, Mutation};
+use super::write::{Assign, Control, Create, Mode, MoveToFolder, Mutation, SetLabels};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
 pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
@@ -28,8 +29,12 @@ pub(super) enum Operation {
     ResolveAccount,
     ListSubscriptions,
     ListLabels,
+    ListFolders,
     CreateLabel(Create),
     AddLabelAssignments(Assign),
+    RemoveLabelAssignments(Assign),
+    SetSubscriptionLabels(SetLabels),
+    MoveSubscriptionToFolder(MoveToFolder),
 }
 
 #[derive(Default, Deserialize, Serialize, schemars::JsonSchema)]
@@ -62,11 +67,9 @@ impl Request {
                 .after
                 .as_deref()
                 .is_some_and(|id| !match self.operation {
-                    Operation::ListSubscriptions => is_digest(id),
+                    Operation::ListSubscriptions | Operation::ListFolders => is_digest(id),
                     Operation::ListLabels => is_uuid(id),
-                    Operation::ResolveAccount
-                    | Operation::CreateLabel(_)
-                    | Operation::AddLabelAssignments(_) => false,
+                    _ => false,
                 })
         {
             return Err(Failure::InvalidInput);
@@ -81,13 +84,41 @@ impl Request {
 
 impl Operation {
     pub(super) fn is_write(&self) -> bool {
-        matches!(self, Self::CreateLabel(_) | Self::AddLabelAssignments(_))
+        !matches!(
+            self,
+            Self::ResolveAccount | Self::ListSubscriptions | Self::ListLabels | Self::ListFolders
+        )
+    }
+
+    pub(super) fn is_move_apply(&self) -> bool {
+        matches!(self, Self::MoveSubscriptionToFolder(move_to) if move_to.change.mode == Mode::Apply)
+    }
+
+    pub(super) fn response_deadline(&self, deadline: Instant) -> Instant {
+        if self.is_move_apply() {
+            Instant::now() + Duration::from_secs(90)
+        } else {
+            deadline
+        }
+    }
+
+    pub(super) fn requires_organization(&self) -> bool {
+        matches!(
+            self,
+            Self::ListFolders
+                | Self::RemoveLabelAssignments(_)
+                | Self::SetSubscriptionLabels(_)
+                | Self::MoveSubscriptionToFolder(_)
+        )
     }
 
     pub(super) fn validated_write(&self) -> Result<Option<(&Control, Mutation)>, Failure> {
         match self {
             Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
-            Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated(false)?))),
+            Self::RemoveLabelAssignments(data) => Ok(Some((&data.change, data.validated(true)?))),
+            Self::SetSubscriptionLabels(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::MoveSubscriptionToFolder(data) => Ok(Some((&data.change, data.validated()?))),
             _ => Ok(None),
         }
     }
@@ -99,6 +130,7 @@ pub(crate) enum Failure {
     AppNotRunning,
     AccessDenied,
     InvalidInput,
+    TooManyAssignmentChanges,
     PreviewRequired,
     PreviewChanged,
     RequestIdConflict,
@@ -112,6 +144,7 @@ impl Failure {
             Self::AppNotRunning => "app_not_running",
             Self::AccessDenied => "access_denied",
             Self::InvalidInput => "invalid_input",
+            Self::TooManyAssignmentChanges => "too_many_assignment_changes",
             Self::PreviewRequired => "preview_required",
             Self::PreviewChanged => "preview_changed",
             Self::RequestIdConflict => "request_id_conflict",
@@ -181,45 +214,65 @@ async fn write_frame<S: AsyncWrite + Unpin>(stream: &mut S, bytes: &[u8]) -> io:
     stream.write_all(bytes).await
 }
 
+#[cfg(test)]
 pub(super) async fn call<S: AsyncRead + AsyncWrite + Unpin>(
     stream: &mut S,
     key: &Credential,
     request: Request,
 ) -> io::Result<Reply> {
-    let client = Uuid::new_v4();
-    stream.write_all(client.as_bytes()).await?;
-    let mut server = [0; 16];
-    let mut proof = [0; PROOF_SIZE];
-    stream.read_exact(&mut server).await?;
-    stream.read_exact(&mut proof).await?;
-    if auth(key, b"server", &[client.as_bytes(), &server])?
-        .verify_slice(&proof)
-        .is_err()
-    {
-        let _ = stream.write_u8(HANDSHAKE_DECLINE).await;
-        return Err(refused());
-    }
-    let bytes = serde_json::to_vec(&request).map_err(io::Error::other)?;
-    if bytes.len() > MAX_REQUEST {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    stream.write_u8(HANDSHAKE_CONTINUE).await?;
-    stream
-        .write_all(
-            &auth(key, b"client", &[client.as_bytes(), &server, &bytes])?
-                .finalize()
-                .into_bytes(),
-        )
-        .await?;
-    write_frame(stream, &bytes).await?;
-    let bytes = read_frame(stream, MAX_RESPONSE).await?;
-    stream.read_exact(&mut proof).await?;
-    auth(key, b"reply", &[client.as_bytes(), &server, &bytes])?
-        .verify_slice(&proof)
-        .map_err(|_| refused())?;
-    let reply = parse(&bytes)?;
-    stream.write_u8(0).await?;
-    Ok(reply)
+    call_until(stream, key, request, Instant::now() + TIMEOUT).await
+}
+
+pub(super) async fn call_until<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut S,
+    key: &Credential,
+    request: Request,
+    deadline: Instant,
+) -> io::Result<Reply> {
+    let (client, server) = timeout_at(deadline, async {
+        let client = Uuid::new_v4();
+        stream.write_all(client.as_bytes()).await?;
+        let mut server = [0; 16];
+        let mut proof = [0; PROOF_SIZE];
+        stream.read_exact(&mut server).await?;
+        stream.read_exact(&mut proof).await?;
+        if auth(key, b"server", &[client.as_bytes(), &server])?
+            .verify_slice(&proof)
+            .is_err()
+        {
+            let _ = stream.write_u8(HANDSHAKE_DECLINE).await;
+            return Err(refused());
+        }
+        let bytes = serde_json::to_vec(&request).map_err(io::Error::other)?;
+        if bytes.len() > MAX_REQUEST {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        stream.write_u8(HANDSHAKE_CONTINUE).await?;
+        stream
+            .write_all(
+                &auth(key, b"client", &[client.as_bytes(), &server, &bytes])?
+                    .finalize()
+                    .into_bytes(),
+            )
+            .await?;
+        write_frame(stream, &bytes).await?;
+        Ok::<_, io::Error>((client, server))
+    })
+    .await
+    .map_err(io::Error::from)??;
+    timeout_at(request.operation.response_deadline(deadline), async {
+        let mut proof = [0; PROOF_SIZE];
+        let bytes = read_frame(stream, MAX_RESPONSE).await?;
+        stream.read_exact(&mut proof).await?;
+        auth(key, b"reply", &[client.as_bytes(), &server, &bytes])?
+            .verify_slice(&proof)
+            .map_err(|_| refused())?;
+        let reply = parse(&bytes)?;
+        stream.write_u8(0).await?;
+        Ok(reply)
+    })
+    .await
+    .map_err(io::Error::from)?
 }
 
 pub(super) async fn receive<S: AsyncRead + AsyncWrite + Unpin>(

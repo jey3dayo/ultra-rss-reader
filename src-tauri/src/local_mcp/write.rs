@@ -7,7 +7,7 @@ use uuid::Uuid;
 use super::{metadata::safe_text, protocol::Failure};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest, validate_name};
 
-const MAX_ASSIGNMENTS: usize = 32;
+pub(super) const MAX_ASSIGNMENTS: usize = 32;
 
 #[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
@@ -64,6 +64,25 @@ pub(super) struct Assign {
     pub(super) change: Control,
 }
 
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct SetLabels {
+    pub(super) subscription_id: String,
+    #[schemars(length(max = 32))]
+    pub(super) label_ids: Vec<String>,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct MoveToFolder {
+    pub(super) subscription_id: String,
+    pub(super) folder_id: String,
+    pub(super) change: Control,
+}
+
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Mutation {
@@ -73,6 +92,18 @@ pub(super) enum Mutation {
     Assign {
         label_id: String,
         subscription_ids: BTreeSet<String>,
+    },
+    Remove {
+        label_id: String,
+        subscription_ids: BTreeSet<String>,
+    },
+    SetLabels {
+        subscription_id: String,
+        label_ids: BTreeSet<String>,
+    },
+    MoveToFolder {
+        subscription_id: String,
+        folder_id: String,
     },
 }
 
@@ -90,7 +121,7 @@ impl Create {
 }
 
 impl Assign {
-    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+    pub(super) fn validated(&self, remove: bool) -> Result<Mutation, Failure> {
         self.change.validate()?;
         if !is_uuid(&self.label_id)
             || self.subscription_ids.is_empty()
@@ -103,9 +134,50 @@ impl Assign {
         if subscription_ids.len() != self.subscription_ids.len() {
             return Err(Failure::InvalidInput);
         }
-        Ok(Mutation::Assign {
-            label_id: self.label_id.clone(),
-            subscription_ids,
+        let label_id = self.label_id.clone();
+        Ok(if remove {
+            Mutation::Remove {
+                label_id,
+                subscription_ids,
+            }
+        } else {
+            Mutation::Assign {
+                label_id,
+                subscription_ids,
+            }
+        })
+    }
+}
+
+impl SetLabels {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.subscription_id)
+            || self.label_ids.len() > MAX_ASSIGNMENTS
+            || !self.label_ids.iter().all(|id| is_uuid(id))
+        {
+            return Err(Failure::InvalidInput);
+        }
+        let label_ids: BTreeSet<_> = self.label_ids.iter().cloned().collect();
+        if label_ids.len() != self.label_ids.len() {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::SetLabels {
+            subscription_id: self.subscription_id.clone(),
+            label_ids,
+        })
+    }
+}
+
+impl MoveToFolder {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.subscription_id) || !is_digest(&self.folder_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::MoveToFolder {
+            subscription_id: self.subscription_id.clone(),
+            folder_id: self.folder_id.clone(),
         })
     }
 }

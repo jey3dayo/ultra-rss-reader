@@ -14,7 +14,6 @@ use crate::domain::types::{FeedId, FolderId};
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::keyring_store::CredentialLookupMode;
-use crate::infra::provider::traits::FeedProvider;
 use crate::repository::feed::FeedRepository;
 
 use super::super::{
@@ -86,13 +85,7 @@ where
                     .await
                     .map_err(SessionError::into_user_visible)?;
                 session
-                    .provider()
-                    .edit_subscription(
-                        &remote_id,
-                        None,
-                        add_label.as_deref(),
-                        remove_label.as_deref(),
-                    )
+                    .move_subscription(&remote_id, add_label.as_deref(), remove_label.as_deref())
                     .await?;
             }
         }

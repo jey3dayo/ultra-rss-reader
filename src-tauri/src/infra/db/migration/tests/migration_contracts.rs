@@ -22,6 +22,46 @@ fn already_current_is_noop() {
 }
 
 #[test]
+fn v42_keeps_existing_read_grants_and_requires_opt_in_for_organization() {
+    let mut conn = open_in_memory();
+    migrate_to_v32(&conn);
+    for sql in [
+        MIGRATION_V33,
+        MIGRATION_V34,
+        MIGRATION_V35,
+        MIGRATION_V36,
+        MIGRATION_V37,
+        MIGRATION_V38,
+        MIGRATION_V39,
+        MIGRATION_V41,
+    ] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO accounts (id, kind, name) VALUES ('local', 'Local', 'Fixture');
+         INSERT INTO local_mcp_read_grants (account_id, grant_id) VALUES ('local', 'existing-read');",
+    ).unwrap();
+    let result = run_migrations(&mut conn).unwrap();
+    assert_eq!(result.from_version, 41);
+    let read: String = conn
+        .query_row(
+            "SELECT grant_id FROM local_mcp_read_grants WHERE account_id='local'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(read, "existing-read");
+    let elevated: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM local_mcp_organization_grants)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!elevated);
+}
+
+#[test]
 fn v39_preserves_v38_tag_sync_and_does_not_enable_the_inbox() {
     use crate::infra::db::sqlite_feed_tag::{daily, inbox, SqliteFeedTagRepository};
 

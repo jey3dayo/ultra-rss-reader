@@ -173,3 +173,42 @@ async fn mutual_proof_round_trips_the_request_and_result() {
     .unwrap();
     assert_eq!(reply.unwrap().unwrap(), json!({"labels": []}));
 }
+
+#[tokio::test]
+async fn move_apply_can_reply_after_the_authentication_deadline() {
+    use super::write::{Control, Mode, MoveToFolder};
+    use std::time::Duration;
+    use tokio::time::{sleep_until, Instant};
+
+    let key = Credential::new();
+    let (mut client, mut server) = duplex(1024);
+    let deadline = Instant::now() + Duration::from_millis(250);
+    let mut request = request();
+    request.operation = Operation::MoveSubscriptionToFolder(MoveToFolder {
+        subscription_id: "a".repeat(64),
+        folder_id: "b".repeat(64),
+        change: Control {
+            request_id: Uuid::new_v4(),
+            mode: Mode::Apply,
+            preview_id: Some(Uuid::new_v4()),
+        },
+    });
+    let serve = async {
+        let (request, nonce, proof) = protocol::receive(&mut server, &key).await.unwrap();
+        assert!(request.operation.is_move_apply());
+        sleep_until(deadline).await;
+        protocol::reply(
+            &mut server,
+            &key,
+            (nonce, proof),
+            Ok(json!({"subscriptions_moved":1})),
+        )
+        .await
+        .unwrap();
+    };
+    let (_, response) = tokio::join!(
+        serve,
+        protocol::call_until(&mut client, &key, request, deadline)
+    );
+    assert_eq!(response.unwrap().unwrap(), json!({"subscriptions_moved":1}));
+}
