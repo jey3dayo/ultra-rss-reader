@@ -144,7 +144,12 @@ function McpConnection({ accountId, access }: { accountId: string; access: Acces
         </>
       )}
       {status === "enabled" && command && (
-        <McpAccessView accountId={accountId} command={command} copy={copyMcpClientSettings} />
+        <McpAccessView
+          accountId={accountId}
+          command={command}
+          clientArgs={access.clientArgs}
+          copy={copyMcpClientSettings}
+        />
       )}
     </>
   );

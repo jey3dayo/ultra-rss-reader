@@ -19,6 +19,8 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
+const defaultClientArgs: readonly string[] = [];
+
 function setup({
   inbox = false,
   missing = false,
@@ -35,6 +37,7 @@ function setup({
   firstExchange = Promise.resolve(),
   reportExchange = false,
   copy = () => null,
+  clientArgs = defaultClientArgs,
 } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, localOnly ? 1 : 2)
@@ -113,6 +116,7 @@ function setup({
             !readGranted && !organizationGranted && !inbox ? "disabled" : disconnected ? "unavailable" : "enabled",
           write_status: !enabled ? "blocked" : !inbox ? "disabled" : disconnected ? "unavailable" : "enabled",
           command: missing ? null : command,
+          ...(clientArgs.length > 0 ? { client_args: clientArgs } : {}),
         };
         const delay = accessDelay;
         accessDelay = undefined;
@@ -240,6 +244,18 @@ it("waits to enable intake until its MCP capabilities are known and allows revoc
   }
   await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "run_feed_tag_sync")).toHaveLength(2));
   expect(intake).toHaveAttribute("aria-checked", "false");
+});
+
+it("copies the debug pairing directory with the account without including a secret", async () => {
+  const user = userEvent.setup();
+  const clientArgs = ["--dev-pairing-dir", "/Users/test/Library/Application Support/test/mcp-preview-pairing"];
+  const { calls } = setup({ inbox: true, clientArgs });
+
+  await user.click(await screen.findByRole("button", { name: "Copy connection settings" }));
+  expect(calls).toContainEqual({
+    cmd: "copy_to_clipboard",
+    args: { text: JSON.stringify({ mcpServers: { urr: { command, args: ["--account", "remote", ...clientArgs] } } }) },
+  });
 });
 
 it("reports a clipboard rejection and allows retrying the same client configuration", async () => {

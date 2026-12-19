@@ -1543,3 +1543,72 @@ fn replacing_more_than_32_existing_assignments_requests_a_smaller_change() {
         .unwrap();
     assert_eq!(count, 33);
 }
+
+#[test]
+fn app_only_exposes_preview_pairing_arguments_with_explicit_dev_credentials() {
+    let directory = std::env::temp_dir().join("app-profile");
+    assert!(Access::for_app_data(&directory, false)
+        .client_args()
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        Access::for_app_data(&directory, true)
+            .client_args()
+            .unwrap()
+            .is_some(),
+        cfg!(all(
+            target_os = "macos",
+            debug_assertions,
+            not(feature = "local-mcp-direct")
+        ))
+    );
+}
+
+#[cfg(all(
+    target_os = "macos",
+    debug_assertions,
+    not(feature = "local-mcp-direct")
+))]
+#[tokio::test]
+async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone_client() {
+    let profile = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let directory = profile.path().join("mcp-preview-pairing");
+    let client_pairing = credential::Store::for_dev_companion(&directory).unwrap();
+    let isolated_client =
+        credential::Store::for_dev_companion(&other.path().join("mcp-preview-pairing")).unwrap();
+    let access = Arc::new(Access::for_app_data(profile.path(), true));
+    let db = Arc::new(Mutex::new(manager()));
+    let refresh = || {
+        let access = Arc::clone(&access);
+        let db = Arc::clone(&db);
+        tokio::task::spawn_blocking(move || {
+            access.refresh(db, Arc::default(), Arc::new(|_| {}), Arc::new(|_| {}))
+        })
+    };
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(client_pairing.read(), Err(Failure::AppNotRunning)));
+
+    access.set_read_grant(&db, "a", true).unwrap();
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(
+        isolated_client.read(),
+        Err(Failure::AppNotRunning)
+    ));
+    let key = client_pairing.read().unwrap();
+    let mut transport = super::super::transport::connect(key.endpoint)
+        .await
+        .unwrap();
+    let catalog = protocol::call(&mut transport, &key, subscriptions(None, 50))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(catalog["subscriptions"].as_array().unwrap().len(), 2);
+
+    access.set_read_grant(&db, "a", false).unwrap();
+    refresh().await.unwrap().unwrap();
+    assert!(matches!(client_pairing.read(), Err(Failure::AppNotRunning)));
+    assert!(super::super::transport::connect(key.endpoint)
+        .await
+        .is_err());
+}

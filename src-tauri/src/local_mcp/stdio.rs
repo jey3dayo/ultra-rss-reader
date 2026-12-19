@@ -1,4 +1,6 @@
+use std::ffi::OsString;
 use std::io;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
@@ -20,6 +22,7 @@ use super::{
 struct Reader {
     client_id: Uuid,
     account: Arc<OnceCell<String>>,
+    pairing: credential::Store,
 }
 
 impl Default for Reader {
@@ -27,6 +30,7 @@ impl Default for Reader {
         Self {
             client_id: Uuid::new_v4(),
             account: Arc::default(),
+            pairing: credential::Store::default(),
         }
     }
 }
@@ -230,7 +234,8 @@ impl Reader {
 
     async fn call(&self, request: Request) -> Result<serde_json::Value, Failure> {
         request.limit()?;
-        let key = tokio::task::spawn_blocking(credential::read)
+        let pairing = self.pairing.clone();
+        let key = tokio::task::spawn_blocking(move || pairing.read())
             .await
             .map_err(|_| Failure::Unavailable)??;
         let deadline = Instant::now() + TIMEOUT;
@@ -253,16 +258,34 @@ impl Reader {
     }
 }
 
+fn parse_args(
+    mut args: impl Iterator<Item = OsString>,
+) -> Option<(Option<String>, credential::Store)> {
+    let mut account = None;
+    let mut pairing = None;
+    while let Some(flag) = args.next() {
+        let value = args.next()?;
+        match flag.to_str()? {
+            "--account" if account.is_none() && !value.is_empty() => {
+                account = Some(value.into_string().ok()?);
+            }
+            "--dev-pairing-dir" if pairing.is_none() => {
+                pairing = Some(credential::Store::for_dev_companion(Path::new(&value))?);
+            }
+            _ => return None,
+        }
+    }
+    Some((account, pairing.unwrap_or_default()))
+}
+
 #[tokio::main(flavor = "current_thread")]
 pub async fn stdio_main() -> ExitCode {
-    let mut args = std::env::args().skip(1);
-    let account = match (args.next(), args.next(), args.next()) {
-        (None, None, None) => None,
-        (Some(flag), Some(id), None) if flag == "--account" && !id.is_empty() => Some(id),
-        _ => return ExitCode::FAILURE,
+    let Some((account, pairing)) = parse_args(std::env::args_os().skip(1)) else {
+        return ExitCode::FAILURE;
     };
     let reader = Reader {
         account: Arc::new(OnceCell::new_with(account)),
+        pairing,
         ..Reader::default()
     };
     if let Ok(server) = reader.serve(stdio()).await {
@@ -276,6 +299,41 @@ pub async fn stdio_main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_macos_debug_preview_companion_accepts_a_dev_pairing_directory() {
+        let argument = "/app/support/mcp-preview-pairing";
+        let original =
+            parse_args(["--account", "fixture"].map(OsString::from).into_iter()).unwrap();
+        assert_eq!(original.0.as_deref(), Some("fixture"));
+        assert!(original.1.client_args().unwrap().is_none());
+
+        let requested = parse_args(
+            ["--account", "fixture", "--dev-pairing-dir", argument]
+                .map(OsString::from)
+                .into_iter(),
+        );
+        if cfg!(all(
+            target_os = "macos",
+            debug_assertions,
+            not(feature = "local-mcp-direct")
+        )) {
+            let (account, pairing) = requested.unwrap();
+            assert_eq!(account.as_deref(), Some("fixture"));
+            assert_eq!(
+                pairing.client_args().unwrap(),
+                Some(["--dev-pairing-dir".into(), argument.into()])
+            );
+        } else {
+            assert!(requested.is_none());
+        }
+        assert!(parse_args(
+            ["--dev-pairing-dir", "mcp-preview-pairing"]
+                .map(OsString::from)
+                .into_iter()
+        )
+        .is_none());
+    }
 
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {

@@ -2,12 +2,17 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 
-type Props = { accountId: string; command: string; copy: (text: string) => Promise<boolean> };
+type Props = {
+  accountId: string;
+  command: string;
+  clientArgs?: readonly string[] | undefined;
+  copy: (text: string) => Promise<boolean>;
+};
 
-export function McpAccessView({ accountId, command, copy }: Props) {
+export function McpAccessView({ accountId, command, clientArgs = [], copy }: Props) {
   const { t } = useTranslation("settings");
   const [state, setState] = useState<"idle" | "copying" | "copied" | "failed">("idle");
-  const config = { mcpServers: { urr: { command, args: ["--account", accountId] } } };
+  const config = { mcpServers: { urr: { command, args: ["--account", accountId, ...clientArgs] } } };
   const handleCopy = async () => {
     setState("copying");
     setState((await copy(JSON.stringify(config))) ? "copied" : "failed");

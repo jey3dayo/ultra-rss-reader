@@ -33,6 +33,7 @@ pub(crate) struct Access {
     active: Mutex<Option<Session>>,
     readers: Arc<Semaphore>,
     organization_gate: Arc<Mutex<()>>,
+    pairing: credential::Store,
 }
 
 impl Default for Access {
@@ -41,6 +42,7 @@ impl Default for Access {
             active: Mutex::default(),
             readers: Arc::new(Semaphore::new(1)),
             organization_gate: Arc::default(),
+            pairing: credential::Store::default(),
         }
     }
 }
@@ -194,6 +196,17 @@ fn set_read_grant(conn: &Connection, account: &str, enabled: bool) -> Result<(),
 }
 
 impl Access {
+    pub(crate) fn for_app_data(directory: &std::path::Path, dev_pairing: bool) -> Self {
+        Self {
+            pairing: credential::Store::for_app(directory, dev_pairing),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn client_args(&self) -> Result<Option<[String; 2]>, Failure> {
+        self.pairing.client_args()
+    }
+
     pub(crate) fn set_read_grant(
         &self,
         db: &Mutex<DbManager>,
@@ -325,12 +338,12 @@ impl Access {
         }
         if let Some(previous) = active.take() {
             previous.stop();
-            credential::revoke();
+            self.pairing.revoke();
         }
         if !routes.is_empty() {
             let key = Credential::new();
             let listener = Listener::bind(key.endpoint).map_err(|_| Failure::Unavailable)?;
-            credential::store(&key)?;
+            self.pairing.store(&key)?;
             let (routes, current) = watch::channel(routes);
             *active = Some(Session {
                 worker: tokio::spawn(serve(listener, key, current, self.readers.clone())),

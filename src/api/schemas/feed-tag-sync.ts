@@ -32,6 +32,7 @@ export const LocalMcpAccessInfoSchema = s.strictObject({
   organization_status: LocalMcpAccessSchema,
   organization_granted: v.boolean(),
   command: v.nullable(v.pipe(v.string(), v.nonEmpty())),
+  client_args: v.optional(v.tuple([v.literal("--dev-pairing-dir"), v.pipe(v.string(), v.nonEmpty())])),
 });
 export type FeedTagSyncSetting = v.InferOutput<typeof setting>;
 

@@ -305,6 +305,7 @@ export function useLocalMcpAccess(accountId: string) {
     organizationGranted: configuration.data?.organization_granted ?? false,
     grant,
     command: configuration.data?.command ?? null,
+    clientArgs: configuration.data?.client_args,
     retry: configuration.refetch,
     statusFetching: configuration.isFetching,
     statusFailed: configuration.isError,

@@ -288,7 +288,10 @@ pub fn run() {
                 feature = "local-mcp-direct"
             ))]
             {
-                app.manage(local_mcp::Access::default());
+                let dev_pairing = crate::platform::PlatformInfo::current()
+                    .capabilities
+                    .uses_dev_file_credentials;
+                app.manage(local_mcp::Access::for_app_data(&app_data_dir, dev_pairing));
                 let handle = app.handle().clone();
                 let task = tauri::async_runtime::spawn_blocking(move || {
                     commands::local_mcp::refresh(&handle);

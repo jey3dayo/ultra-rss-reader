@@ -37,6 +37,8 @@ pub struct AccessInfo {
     organization_granted: bool,
     organization_status: Status,
     command: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    client_args: Option<[String; 2]>,
 }
 
 #[cfg(any(
@@ -85,6 +87,7 @@ pub async fn get_local_mcp_access(
             organization_granted: readiness.organization_granted,
             organization_status: readiness.organization,
             command: companion_command(),
+            client_args: access.client_args().map_err(|_| unavailable())?,
         })
     })
     .await
@@ -103,6 +106,7 @@ pub async fn get_local_mcp_access(
             organization_granted: false,
             organization_status: Status::Unsupported,
             command: None,
+            client_args: None,
         })
     }
 }
