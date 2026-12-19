@@ -1257,7 +1257,7 @@ describe("ArticleView", () => {
       expect(useUiStore.getState().browserUrl).toBeNull();
     });
 
-    const feedButton = screen.getByRole("button", { name: /Show feed/ });
+    const feedButton = screen.getByRole("button", { name: /Articles from/ });
     feedButton.click();
 
     await waitFor(() => {

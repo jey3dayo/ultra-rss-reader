@@ -32,7 +32,7 @@ describe("ArticleMetaView", () => {
     expect(screen.getByText("Alice").parentElement?.parentElement).toHaveClass("text-[0.95rem]");
 
     const titleButton = screen.getByRole("button", { name: "First Article" });
-    const showFeedButton = screen.getByRole("button", { name: /^Show feed/ });
+    const showFeedButton = screen.getByRole("button", { name: "Articles from Tech Blog" });
     expect(titleButton).toHaveClass("motion-static-hover-surface");
     expect(showFeedButton).toHaveClass("motion-static-hover-surface");
 
@@ -53,7 +53,7 @@ describe("ArticleMetaView", () => {
       onOpen,
     });
 
-    it("opens the site from the feed name, and external with a modifier or middle click", () => {
+    it("opens the site from the domain, and external with a modifier or middle click", () => {
       const onOpen = vi.fn();
       render(
         <ArticleMetaView
@@ -65,9 +65,9 @@ describe("ArticleMetaView", () => {
         />,
       );
 
-      const link = screen.getByRole("link", { name: "Tech Blog" });
-      expect(link).toHaveAttribute("title", "Tech Blog");
-      expect(link.querySelector("svg")).toBeNull();
+      const link = screen.getByRole("link", { name: "example.com" });
+      expect(link).toHaveAttribute("title", "Open in external browser (example.com)");
+      expect(link.querySelector("svg")).toBeInTheDocument();
       expect(fireEvent.click(link)).toBe(false);
       expect(onOpen).toHaveBeenLastCalledWith("https://example.com/", { external: false });
       fireEvent.click(link, { metaKey: true });
@@ -76,7 +76,7 @@ describe("ArticleMetaView", () => {
       expect(onOpen).toHaveBeenLastCalledWith("https://example.com/", { external: true });
     });
 
-    it("shows the feed from a domain button that never opens the site", async () => {
+    it("shows the feed from the feed name button that never opens the site", async () => {
       const user = userEvent.setup();
       const onOpen = vi.fn();
       const onShowFeed = vi.fn();
@@ -90,7 +90,7 @@ describe("ArticleMetaView", () => {
         />,
       );
 
-      const button = screen.getByRole("button", { name: "example.com · Show feed" });
+      const button = screen.getByRole("button", { name: "Articles from Tech Blog" });
       expect(screen.getAllByRole("link")).toHaveLength(1);
       expect(button).toHaveAttribute("title", expect.stringContaining("Tech Blog"));
 
@@ -102,7 +102,7 @@ describe("ArticleMetaView", () => {
       expect(onOpen).not.toHaveBeenCalled();
     });
 
-    it("keeps show-feed available without a site link and renders the feed name as plain text", async () => {
+    it("keeps show-feed available without a site link", async () => {
       const user = userEvent.setup();
       const onShowFeed = vi.fn();
       render(
@@ -115,8 +115,7 @@ describe("ArticleMetaView", () => {
       );
 
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
-      expect(screen.getByText("Tech Blog")).toHaveAttribute("title", "Tech Blog");
-      await user.click(screen.getByRole("button", { name: "Show feed" }));
+      await user.click(screen.getByRole("button", { name: "Articles from Tech Blog" }));
       expect(onShowFeed).toHaveBeenCalledTimes(1);
     });
 
@@ -130,7 +129,7 @@ describe("ArticleMetaView", () => {
         />,
       );
       expect(screen.getByRole("link", { name: /example\.com/ })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Show feed/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Articles from/ })).not.toBeInTheDocument();
 
       rerender(
         <ArticleMetaView
@@ -141,8 +140,8 @@ describe("ArticleMetaView", () => {
         />,
       );
       expect(screen.getByRole("link", { name: /example\.com/ })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Tech Blog" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Show feed/ })).not.toBeInTheDocument();
+      expect(screen.getByText("Tech Blog")).toHaveAttribute("title", "Tech Blog");
+      expect(screen.queryByRole("button", { name: /Articles from/ })).not.toBeInTheDocument();
     });
   });
 
@@ -157,7 +156,7 @@ describe("ArticleMetaView", () => {
     expect(heading).toHaveClass("sm:text-[2.06rem]");
     expect(heading).toHaveClass("leading-[1.07]");
     expect(screen.queryByRole("button", { name: "Offline Article" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Show feed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Articles from/ })).not.toBeInTheDocument();
   });
 
   it("uses the shared untitled fallback for blank article titles", () => {
@@ -177,10 +176,6 @@ describe("ArticleMetaView", () => {
       />,
     );
 
-    expect(screen.getByRole("link", { name: "Global technology and science reporting" })).toHaveAttribute(
-      "title",
-      "Global technology and science reporting",
-    );
     expect(screen.getByTitle("Global technology and science reporting")).toBeInTheDocument();
     expect(screen.getByTitle("Aleksandra Wiśniewska-Kowalczyk")).toBeInTheDocument();
   });
