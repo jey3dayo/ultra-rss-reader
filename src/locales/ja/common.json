@@ -1,6 +1,6 @@
 {
   "terms": {
-    "labels": "ラベル",
+    "labels": "フィードタグ",
     "label": "$t(common:terms.labels)",
     "label_plural": "$t(common:terms.labels)",
     "label_title": "$t(common:terms.labels)",

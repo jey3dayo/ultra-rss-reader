@@ -63,7 +63,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
 vi.mock("@/components/reader/feed-label-menu", () => ({
   FeedLabelMenu: ({ onManage }: { onManage: () => void }) => (
     <button type="button" onClick={onManage}>
-      Edit labels…
+      Edit feed tags…
     </button>
   ),
 }));
@@ -219,7 +219,7 @@ describe("FeedContextMenuContent", () => {
     });
   });
 
-  it.each(["Unsubscribe…", "Edit labels…"])("waits for the preview to close before opening %s", async (label) => {
+  it.each(["Unsubscribe…", "Edit feed tags…"])("waits for the preview to close before opening %s", async (label) => {
     const close = createDeferred<null>();
     const onEditTags = vi.fn();
     setupTauriMocks((command) => (command === "close_browser_webview" ? close.promise : undefined));
@@ -240,7 +240,7 @@ describe("FeedContextMenuContent", () => {
 
     await act(async () => close.resolve(null));
     expect(useUiStore.getState().contentMode).not.toBe("browser");
-    if (label === "Edit labels…") {
+    if (label === "Edit feed tags…") {
       expect(onEditTags).toHaveBeenCalledOnce();
     } else {
       expect(unsubscribeDialogPropsRef.current?.open).toBe(true);

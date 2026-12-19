@@ -106,10 +106,10 @@ function createSidebarFixture(pauseFirstAssignment?: Promise<unknown>) {
 async function openTagEditor(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
   fireEvent.contextMenu(trigger, { clientX: 80, clientY: 30 });
   fireEvent.click(trigger, { ctrlKey: true });
-  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  const labels = await screen.findByRole("menuitem", { name: "Feed tags" });
   labels.focus();
   await user.keyboard("{ArrowRight}");
-  await user.click(await screen.findByRole("menuitem", { name: "Edit labels…" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit feed tags…" }));
 }
 
 it("edits the feed under the sidebar pointer, not the selected feed, without navigating away", async () => {
@@ -137,7 +137,7 @@ it("toggles membership from the feed context menu without moving the feed", asyn
   const { props, wrapper, selected, target, calls } = createSidebarFixture();
   render(<SidebarFixture {...props} />, { wrapper });
   fireEvent.contextMenu(screen.getByRole("button", { name: target.title }));
-  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  const labels = await screen.findByRole("menuitem", { name: "Feed tags" });
   labels.focus();
   await user.keyboard("{ArrowRight}");
   const priority = await screen.findByRole("menuitemcheckbox", { name: "Priority" });
@@ -162,7 +162,7 @@ it("applies another label while the first assignment is still saving", async () 
   const { props, wrapper } = createSidebarFixture(delay.promise);
   render(<SidebarFixture {...props} />, { wrapper });
   fireEvent.contextMenu(screen.getByRole("button", { name: props.row.title }));
-  const labels = await screen.findByRole("menuitem", { name: "Labels" });
+  const labels = await screen.findByRole("menuitem", { name: "Feed tags" });
   labels.focus();
   await user.keyboard("{ArrowRight}");
   const priority = await screen.findByRole("menuitemcheckbox", { name: "Priority" });
@@ -242,7 +242,7 @@ it("keeps keyboard focus in the tag editor when the deferred locale arrives", as
       { wrapper },
     );
     await openTagEditor(user, screen.getByRole("button", { name: target.title }));
-    const placeholder = await screen.findByRole("dialog", { name: "Labels" });
+    const placeholder = await screen.findByRole("dialog", { name: "Feed tags" });
     const close = within(placeholder).getByRole("button", { name: "Close" });
     close.focus();
     expect(close).toHaveFocus();

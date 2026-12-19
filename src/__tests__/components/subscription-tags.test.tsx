@@ -85,7 +85,7 @@ function setup(
 }
 
 async function selectTagFilters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・ラベル" }));
+  await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
   const filters = within(await screen.findByRole("dialog"));
   await user.click(filters.getByRole("combobox", { name: "フォルダ" }));
   await user.click(await screen.findByRole("option", { name: "Comic · Alpha" }));
@@ -100,7 +100,7 @@ async function openRowLabels(user: ReturnType<typeof userEvent.setup>, title = "
   const row = await screen.findByRole("button", { name: new RegExp(`^${title}`) });
   row.focus();
   await user.keyboard("{Shift>}{F10}{/Shift}");
-  await user.click(await screen.findByRole("menuitem", { name: "ラベルを編集…" }));
+  await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
   return row;
 }
 
@@ -113,7 +113,7 @@ async function openBulkLabels(user: ReturnType<typeof userEvent.setup>, ...title
   for (const title of titles) {
     await user.click(await screen.findByRole("checkbox", { name: `${title} を選択` }));
   }
-  const trigger = screen.getByRole("button", { name: "ラベルを付ける" });
+  const trigger = screen.getByRole("button", { name: "フィードタグを付ける" });
   await user.click(trigger);
   return trigger;
 }
@@ -136,13 +136,13 @@ describe("Labels", () => {
     const user = userEvent.setup();
     setup(kind);
     await openRowLabels(user);
-    const single = await screen.findByRole("dialog", { name: "「Alpha」のラベル" });
-    const description = sync ? /設定でラベルの同期を有効/ : "このアカウントの購読に付けるラベルです。";
+    const single = await screen.findByRole("dialog", { name: "「Alpha」のフィードタグ" });
+    const description = sync ? /設定でフィードタグの同期を有効/ : "このアカウントの購読に付けるフィードタグです。";
     expect(single).toHaveAccessibleDescription(description);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(single).not.toBeInTheDocument());
     await openBulkLabels(user, "Alpha");
-    expect(await screen.findByRole("dialog", { name: "ラベルをまとめて編集" })).toHaveAccessibleDescription(
+    expect(await screen.findByRole("dialog", { name: "フィードタグをまとめて編集" })).toHaveAccessibleDescription(
       description,
     );
   });
@@ -151,8 +151,8 @@ describe("Labels", () => {
     const user = userEvent.setup();
     setup();
     await openRowLabels(user);
-    const editor = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
-    await user.click(editor.getByRole("button", { name: "設定でラベルを管理" }));
+    const editor = within(await screen.findByRole("dialog", { name: "「Alpha」のフィードタグ" }));
+    await user.click(editor.getByRole("button", { name: "設定でフィードタグを管理" }));
     expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
@@ -166,7 +166,7 @@ describe("Labels", () => {
     await waitFor(() => expect(row).toHaveFocus());
     expect(useUiStore.getState().subscriptionsWorkspace).not.toBeNull();
     await openRowLabels(user);
-    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のフィードタグ" }));
     expect(dialog.getByRole("checkbox", { name: "Web" })).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "Art" })).not.toBeChecked();
     expect(dialog.queryByText(/件を選択中/)).not.toBeInTheDocument();
@@ -180,7 +180,7 @@ describe("Labels", () => {
     const filters = await selectTagFilters(user);
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
     const row = await openRowLabels(user);
-    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のラベル" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Alpha」のフィードタグ" }));
     const choice = dialog.getByRole("checkbox", { name: "Web" });
     await user.click(dialog.getByText("Web"));
     await waitFor(() => expect(choice).not.toBeChecked());
@@ -201,8 +201,8 @@ describe("Labels", () => {
     await user.click(alpha);
     fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 });
     fireEvent.click(beta, { ctrlKey: true });
-    await user.click(await screen.findByRole("menuitem", { name: "ラベルを編集…" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "「Beta」のラベル" }));
+    await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "「Beta」のフィードタグ" }));
     await user.click(dialog.getByRole("checkbox", { name: "Art" }));
     await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Art" })).not.toBeChecked());
     expect(calls).toContainEqual({
@@ -214,13 +214,13 @@ describe("Labels", () => {
     expect(alpha).toHaveAttribute("aria-pressed", "true");
 
     await user.keyboard("{Shift>}{F10}{/Shift}");
-    await user.click(await screen.findByRole("menuitem", { name: "ラベルを編集…" }));
-    expect(await screen.findByRole("dialog", { name: "「Beta」のラベル" })).toBeVisible();
+    await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
+    expect(await screen.findByRole("dialog", { name: "「Beta」のフィードタグ" })).toBeVisible();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "まとめて選択" }));
     expect(screen.getByRole("button", { name: /^Beta/ })).toBe(beta);
     expect(fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 })).toBe(true);
-    expect(screen.queryByRole("menuitem", { name: "ラベルを編集…" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "フィードタグを編集…" })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Beta を選択" })).toBeInTheDocument();
   });
 
@@ -234,12 +234,12 @@ describe("Labels", () => {
     await user.click(screen.getAllByRole("button", { name: "選択を終了" })[0]);
     await openRowLabels(user);
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/ラベルはまだありません/)).toBeVisible();
-    await user.type(dialog.getByRole("textbox", { name: "新しいラベル名" }), "Books");
+    expect(dialog.getByText(/フィードタグはまだありません/)).toBeVisible();
+    await user.type(dialog.getByRole("textbox", { name: "新しいフィードタグ名" }), "Books");
     await user.click(dialog.getByRole("button", { name: "作成して付ける" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("「Books」は作成しました");
     expect(dialog.getByRole("checkbox", { name: "Books" })).not.toBeChecked();
-    await user.click(dialog.getByRole("button", { name: "ラベルを付け直す" }));
+    await user.click(dialog.getByRole("button", { name: "フィードタグを付け直す" }));
     await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Books" })).toBeChecked());
     expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
     expect(calls.filter(({ cmd }) => cmd === "create_feed_tag")).toEqual([
@@ -259,14 +259,14 @@ describe("Labels", () => {
     });
     await openRowLabels(user);
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/ラベルはまだありません/)).toBeVisible();
+    expect(dialog.getByText(/フィードタグはまだありません/)).toBeVisible();
     loadFails = true;
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.byAccount("acc-1") });
     });
-    const retry = await dialog.findByRole("button", { name: "ラベルを再読み込み" });
+    const retry = await dialog.findByRole("button", { name: "フィードタグを再読み込み" });
     expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(dialog.queryByText(/ラベルはまだありません/)).not.toBeInTheDocument();
+    expect(dialog.queryByText(/フィードタグはまだありません/)).not.toBeInTheDocument();
     loadFails = false;
     await user.click(retry);
     expect(await dialog.findByRole("textbox")).toBeVisible();
@@ -278,7 +278,7 @@ describe("Labels", () => {
     const { calls, queryClient } = setup("local", undefined, { empty: true, createWait: create.promise });
     await openRowLabels(user);
     const dialog = within(await screen.findByRole("dialog"));
-    await user.type(dialog.getByRole("textbox", { name: "新しいラベル名" }), "Books");
+    await user.type(dialog.getByRole("textbox", { name: "新しいフィードタグ名" }), "Books");
     await user.click(dialog.getByRole("button", { name: "作成して付ける" }));
     expect(dialog.getByRole("status")).toHaveTextContent("更新中");
     expect(calls.some(({ cmd }) => cmd === "create_feed_tag")).toBe(true);
@@ -315,7 +315,7 @@ describe("Labels", () => {
     const user = userEvent.setup();
     setup("FreshRss");
     const filters = await selectTagFilters(user);
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/ラベルは、選択したうちいずれか/);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/フィードタグは、選択したうちいずれか/);
     await user.click(filters.getByRole("checkbox", { name: "Art" }));
     await user.click(filters.getByRole("button", { name: "絞り込む" }));
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta)/ })).toHaveLength(2);
@@ -327,7 +327,7 @@ describe("Labels", () => {
   it("adds to the checked subscriptions without clearing other assignments or the selection", async () => {
     const user = userEvent.setup();
     const { calls, queryClient } = setup("FreshRss");
-    expect(screen.queryByRole("button", { name: "ラベルを付ける" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "フィードタグを付ける" })).not.toBeInTheDocument();
     const trigger = await openBulkLabels(user, "Alpha", "Other");
     const editor = within(await screen.findByRole("dialog"));
     const web = editor.getByRole("checkbox", { name: "Web" });
@@ -389,28 +389,28 @@ describe("Labels", () => {
     const { queryClient } = setup("local", () => {
       throw { type: "UserVisible", message: "offline" };
     });
-    const retry = await screen.findByRole("button", { name: "ラベルを再読み込み" });
+    const retry = await screen.findByRole("button", { name: "フィードタグを再読み込み" });
     expect(await screen.findByRole("button", { name: /Beta/ })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "まとめて選択" }));
     await user.click(screen.getByRole("checkbox", { name: "Alpha を選択" }));
-    const bulk = screen.getByRole("button", { name: "ラベルを付ける" });
-    expect(screen.getByText(/ラベル以外の条件で表示しています/)).toBeVisible();
+    const bulk = screen.getByRole("button", { name: "フィードタグを付ける" });
+    expect(screen.getByText(/フィードタグ以外の条件で表示しています/)).toBeVisible();
     expect(screen.getByRole("button", { name: /絞り込みを解除：.*site.example/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^(Other|Hidden)/ })).toBeNull();
     expect(bulk).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "ラベルを編集" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "フィードタグを編集" })).toBeNull();
 
     const queryKey = queryKeys.feedTags.byAccount("acc-1");
     act(() => {
       queryClient.setQueryData(queryKey, [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
     });
     await waitFor(() => expect(retry).not.toBeInTheDocument());
-    expect(screen.queryByText(/ラベル以外の条件で表示しています/)).toBeNull();
+    expect(screen.queryByText(/フィードタグ以外の条件で表示しています/)).toBeNull();
     await act(async () => {
       await queryClient.refetchQueries({ queryKey });
     });
-    expect(await screen.findByRole("button", { name: "ラベルを再読み込み" })).toBeVisible();
-    expect(screen.getByText(/前回取得したラベルを使用中/)).toBeVisible();
+    expect(await screen.findByRole("button", { name: "フィードタグを再読み込み" })).toBeVisible();
+    expect(screen.getByText(/前回取得したフィードタグを使用中/)).toBeVisible();
     expect(screen.getByRole("button", { name: /絞り込みを解除：.*Web/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Alpha/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Beta/ })).toBeNull();

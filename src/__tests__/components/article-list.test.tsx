@@ -668,7 +668,7 @@ describe("ArticleList", () => {
     expect(await screen.findByRole("button", { name: "Search all articles in this account" })).toBeInTheDocument();
     expect(input).toHaveValue("term");
     expect(input).toHaveFocus();
-    expect(input).toHaveAccessibleDescription(/Search scope: Local › Tech › Labels: Work tag \| Starred/i);
+    expect(input).toHaveAccessibleDescription(/Search scope: Local › Tech › Feed tags: Work tag \| Starred/i);
     expect(taggedSearch).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         scope: { kind: "folder", accountId: "acc-1", folderId: "folder-tech", tagIds: ["work"] },

@@ -230,6 +230,11 @@ export const STORAGE_SCHEMA_CAPACITY_FIXTURES = {
   },
 } as const;
 
+const localId = v.pipe(v.string(), v.minLength(1), v.regex(/^[^\p{Cc}]+$/u));
+export const StoredFeedTagColorsSchema = v.array(
+  v.strictTuple([localId, localId, v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/iu))]),
+);
+
 const StorageKeySchema = v.picklist([
   STORAGE_KEYS.readingPosition,
   STORAGE_KEYS.theme,
@@ -239,6 +244,7 @@ const StorageKeySchema = v.picklist([
   STORAGE_KEYS.startupSyncLastTriggeredAt,
   STORAGE_KEYS.subscriptionReviewDecisions,
   STORAGE_KEYS.folderOrderConfirmations,
+  STORAGE_KEYS.feedTagColors,
 ]);
 
 export const StorageCleanupPolicyConnectionsSchema = s.strictObject({

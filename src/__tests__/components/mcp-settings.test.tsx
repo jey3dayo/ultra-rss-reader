@@ -193,7 +193,7 @@ it("waits to enable intake until its MCP capabilities are known and allows revoc
     await user.click(intake);
     expect(calls.some(({ cmd }) => cmd === "configure_feed_tag_sync")).toBe(false);
     await act(async () => lookup.resolve());
-    expect(await screen.findByText(/Create labels/)).toBeVisible();
+    expect(await screen.findByText(/Create feed tags/)).toBeVisible();
     await user.click(intake);
     await waitFor(() => expect(calls.some(({ cmd }) => cmd === "run_feed_tag_sync")).toBe(true));
     await user.click(intake);
@@ -354,7 +354,7 @@ it("reports successful manual label sync while retaining the inbox setup retry o
   const retry = await screen.findByRole("button", { name: "Retry enabling requests" });
 
   const labels = within(mountLabelsSync().container);
-  const sync = await labels.findByRole("button", { name: "Sync labels now" });
+  const sync = await labels.findByRole("button", { name: "Sync feed tags now" });
   expect(labels.queryByRole("alert")).not.toBeInTheDocument();
   await user.click(sync);
   expect(await labels.findByRole("button", { name: "Sync completed" })).toBeVisible();

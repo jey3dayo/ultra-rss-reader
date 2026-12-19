@@ -1105,12 +1105,12 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByText("No tags.")).toBeInTheDocument();
     expect(
-      screen.getByText(/tags are for articles.*shared across accounts.*labels to organize subscriptions/i),
+      screen.getByText(/tags are for articles.*shared across accounts.*feed tags to organize subscriptions/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "New tag" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Labels" }));
-    expect(await screen.findByRole("heading", { name: "Labels" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Feed tags" }));
+    expect(await screen.findByRole("heading", { name: "Feed tags" })).toBeVisible();
   });
 
   it("renames and deletes saved tags while preserving color state", async () => {

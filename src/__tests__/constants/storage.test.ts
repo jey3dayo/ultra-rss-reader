@@ -42,6 +42,7 @@ describe("storage constants", () => {
         STORAGE_KEYS.startupSyncLastTriggeredAt,
         STORAGE_KEYS.subscriptionReviewDecisions,
         STORAGE_KEYS.folderOrderConfirmations,
+        STORAGE_KEYS.feedTagColors,
       ],
       privateDataExportKeys: [
         STORAGE_KEYS.theme,

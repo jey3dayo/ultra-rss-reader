@@ -1,9 +1,9 @@
 {
   "terms": {
-    "labels": "Labels",
-    "label": "label",
-    "label_plural": "labels",
-    "label_title": "Label",
+    "labels": "Feed tags",
+    "label": "feed tag",
+    "label_plural": "feed tags",
+    "label_title": "Feed tag",
     "tags": "Tags",
     "tag": "tag",
     "tag_plural": "tags",

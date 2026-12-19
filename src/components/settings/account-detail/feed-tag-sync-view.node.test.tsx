@@ -305,7 +305,7 @@ it("does not carry manual sync feedback over to another account", async () => {
   );
   const [other] = await view.findAllByRole("button");
   await act(async () => done.resolve());
-  expect(other.textContent).toMatch(/今すぐ同期|Sync labels now|sync_now$/);
+  expect(other.textContent).toMatch(/今すぐ同期|Sync feed tags now|sync_now$/);
   expect(other.hasAttribute("disabled")).toBe(false);
 });
 

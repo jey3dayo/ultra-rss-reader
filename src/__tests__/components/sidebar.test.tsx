@@ -2956,7 +2956,7 @@ describe("Sidebar", () => {
 
     expect(feedsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
     expect(tagsButton.closest('[data-slot="scroll-area"]')).toBe(scrollArea);
-    const labels = await screen.findByRole("region", { name: "Labels" });
+    const labels = await screen.findByRole("region", { name: "Feed tags" });
     expect(labels.nextElementSibling).toHaveRole("separator");
     expect(labels.nextElementSibling?.nextElementSibling).toContainElement(feedsButton);
     const feedsPanel = document.getElementById(feedsButton.getAttribute("aria-controls") ?? "");

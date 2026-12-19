@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   startupSyncLastTriggeredAt: "ultra-rss:startup-sync-last-triggered-at",
   subscriptionReviewDecisions: "ultra-rss:subscription-review-decisions",
   folderOrderConfirmations: "ultra-rss:folder-order-confirmations",
+  feedTagColors: "ultra-rss:feed-tag-colors",
 } as const;
 type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
@@ -19,7 +20,8 @@ type StorageKeySchemaPolicy =
   | "sidebar-expanded-folders-json"
   | "startup-sync-timestamp"
   | "subscription-review-decisions-json"
-  | "folder-order-confirmations-json";
+  | "folder-order-confirmations-json"
+  | "feed-tag-colors-json";
 export type StorageKeyCleanupPolicy = "device-only" | "mirror-retained" | "user-clearable" | "startup-window-expiring";
 type StorageKeyOwner =
   | "reading-position"
@@ -29,7 +31,8 @@ type StorageKeyOwner =
   | "sidebar-startup-folder-expansion"
   | "startup-sync-storage"
   | "subscription-review-store"
-  | "folder-order-confirmation";
+  | "folder-order-confirmation"
+  | "feed-tag-colors";
 
 const STORAGE_KEY_POLICIES = {
   readingPosition: {
@@ -71,6 +74,11 @@ const STORAGE_KEY_POLICIES = {
     owner: "folder-order-confirmation",
     schema: "folder-order-confirmations-json",
     cleanup: "user-clearable",
+  },
+  feedTagColors: {
+    owner: "feed-tag-colors",
+    schema: "feed-tag-colors-json",
+    cleanup: "device-only",
   },
 } as const satisfies Record<
   StorageKeyName,
@@ -128,5 +136,6 @@ export const MAX_STORED_SUBSCRIPTION_REVIEW_ACCOUNTS = 100;
 export const MAX_STORED_SUBSCRIPTION_REVIEW_FEEDS_PER_ACCOUNT = 500;
 export const MAX_STORED_SUBSCRIPTION_REVIEW_STORAGE_LENGTH = 2_000_000;
 export const SUBSCRIPTION_REVIEW_DECISIONS_STORAGE_VERSION = 1;
+export const MAX_STORED_FEED_TAG_COLORS_LENGTH = 2_000_000;
 export const MAX_STORED_FOLDER_ORDER_CONFIRMATION_ACCOUNTS = 128;
 export const MAX_STORED_FOLDER_ORDER_CONFIRMATIONS_LENGTH = 65_536;

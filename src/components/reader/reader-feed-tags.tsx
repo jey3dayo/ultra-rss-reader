@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button, sidebarSectionLabelClassName } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
+import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { formatSidebarUnreadCount } from "@/lib/sidebar/format-sidebar-unread-count";
@@ -16,6 +17,7 @@ import { SidebarNavButton } from "./sidebar-nav-button";
 export function SidebarFeedTags({ accountId, density }: { accountId: string; density: SidebarDensity }) {
   const { t } = useTranslation("reader");
   const { data: tags, isError, refetch } = useFeedTags(accountId);
+  const colors = useFeedTagColors(accountId);
   const openSettings = useUiStore((s) => s.openSettings);
   const openSubscriptions = useUiStore((s) => s.openSubscriptionsIndex);
   const selection = useUiStore((s) => s.selection);
@@ -78,6 +80,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
         <SidebarFeedTagRow
           key={`${accountId}:${tag.id}`}
           tag={tag}
+          color={colors.get(tag.id)}
           tags={tags}
           density={density}
           selected={activeTagId === tag.id}
@@ -100,12 +103,14 @@ function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
 
 function SidebarFeedTagRow({
   tag,
+  color,
   tags,
   density,
   selected,
   writable,
 }: {
   tag: FeedTagDto;
+  color?: string;
   tags: readonly FeedTagDto[];
   density: SidebarDensity;
   selected: boolean;
@@ -132,7 +137,7 @@ function SidebarFeedTagRow({
         if (!menuOpen.current && !event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
       }}
     >
-      <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+      <Bookmark aria-hidden="true" className="size-4 shrink-0" color={color} />
       <span className="truncate" dir="auto" title={tag.name}>
         {tag.name}
       </span>
