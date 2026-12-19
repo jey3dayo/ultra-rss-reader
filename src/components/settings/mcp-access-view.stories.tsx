@@ -8,12 +8,8 @@ const meta = {
   component: McpAccessView,
   loaders: [loadSettingsNamespace],
   args: {
-    status: "disabled",
-    paired: false,
+    accountId: "sample",
     command: "/Applications/Ultra RSS Reader.app/Contents/MacOS/urr-mcp",
-    pending: false,
-    failed: false,
-    change: fn(),
     copy: fn(async () => true),
   },
   decorators: [
@@ -27,9 +23,4 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const NotApproved: Story = {};
-export const WaitingForPairing: Story = { args: { status: "enabled" } };
-export const PairedWithWrite: Story = {
-  args: { status: "write_enabled", paired: true, command: String.raw`C:\Program Files\Ultra RSS Reader\urr-mcp.exe` },
-};
-export const MissingCompanion: Story = { args: { status: "blocked", command: null } };
+export const ClientSetup: Story = {};

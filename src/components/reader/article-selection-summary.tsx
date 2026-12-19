@@ -50,7 +50,7 @@ type SummaryScopeProps = {
   websiteLink?: SummaryWebsiteLink | null;
   subtitle: ReactNode;
   visual: ReactNode;
-  metrics: SummaryIdentityProps[];
+  metrics: SummaryIdentityProps[] | { unread: string; today: string; week: string };
   latestUpdateLabel: string;
   latestUpdateValue: string;
   recentFeeds: ArticleViewSummaryFeed[];
@@ -149,7 +149,7 @@ function SummaryEmptyState({
     });
   }
 
-  const websiteLinkTitle = websiteLink ? readerLinkTitle(websiteLink.href) : "";
+  const feedCounts = Array.isArray(metrics) ? null : metrics;
 
   return (
     <ArticleEmptyStateShell
@@ -190,8 +190,10 @@ function SummaryEmptyState({
             }}
           >
             <div className="w-full @container">
-              <div className="mb-7 flex min-w-0 items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={cn("flex min-w-0 items-start justify-between gap-3", feedCounts ? "mb-5 flex-wrap" : "mb-7")}
+              >
+                <div className={cn("flex min-w-0 items-center gap-3", feedCounts && "flex-[1_1_12rem]")}>
                   <span
                     aria-hidden="true"
                     className="flex size-9 shrink-0 items-center justify-center rounded-md text-foreground-soft"
@@ -199,29 +201,22 @@ function SummaryEmptyState({
                     {visual}
                   </span>
                   <div className="min-w-0">
-                    {websiteLink ? (
-                      <FeedSiteLink
-                        href={websiteLink.href}
-                        title={websiteLinkTitle}
-                        onOpen={openReaderLink}
-                        className="block truncate font-sans text-xl font-semibold leading-tight text-foreground"
-                        dir="auto"
-                      >
-                        {title}
-                      </FeedSiteLink>
-                    ) : (
-                      <p className="truncate font-sans text-xl font-semibold leading-tight text-foreground" dir="auto">
-                        {title}
-                      </p>
-                    )}
+                    <p
+                      className={cn(
+                        "font-sans text-xl font-semibold leading-tight text-foreground",
+                        feedCounts ? "wrap-anywhere" : "truncate",
+                      )}
+                      dir="auto"
+                    >
+                      {title}
+                    </p>
                     <p className="mt-1 text-xs leading-tight text-foreground-soft">
                       {websiteLink ? (
                         <FeedSiteLink
                           href={websiteLink.href}
-                          title={websiteLinkTitle}
+                          title={readerLinkTitle(websiteLink.href)}
                           onOpen={openReaderLink}
-                          icon
-                          className="inline-flex items-center gap-1"
+                          className="inline-flex max-w-full items-center gap-1"
                         >
                           {websiteLink.label}
                         </FeedSiteLink>
@@ -231,21 +226,44 @@ function SummaryEmptyState({
                     </p>
                   </div>
                 </div>
-                <div className="shrink-0 pl-3 text-right">
-                  <p className="text-[0.7rem] leading-tight text-foreground-soft">{latestUpdateLabel}</p>
-                  <p className="mt-0.5 font-sans text-[0.95rem] font-medium leading-tight tracking-tight text-foreground tabular-nums">
-                    {latestUpdateValue}
-                  </p>
+                {feedCounts ? (
+                  <MotionNumber
+                    key={feedCounts.unread}
+                    value={feedCounts.unread}
+                    className="mt-1 wrap-anywhere text-sm font-medium text-foreground"
+                  />
+                ) : (
+                  <div className="shrink-0 pl-3 text-right">
+                    <p className="text-[0.7rem] leading-tight text-foreground-soft">{latestUpdateLabel}</p>
+                    <p className="mt-0.5 font-sans text-[0.95rem] font-medium leading-tight tracking-tight text-foreground tabular-nums">
+                      {latestUpdateValue}
+                    </p>
+                  </div>
+                )}
+              </div>
+              {Array.isArray(metrics) ? (
+                <div
+                  className="grid grid-cols-1 gap-x-6 gap-y-5 @[16rem]:grid-cols-3"
+                  data-testid="article-selection-summary-metrics"
+                >
+                  {metrics.map((metric) => (
+                    <SummaryMetric key={metric.label} {...metric} />
+                  ))}
                 </div>
-              </div>
-              <div
-                className="grid grid-cols-1 gap-x-6 gap-y-5 @[16rem]:grid-cols-3"
-                data-testid="article-selection-summary-metrics"
-              >
-                {metrics.map((metric) => (
-                  <SummaryMetric key={metric.label} {...metric} />
-                ))}
-              </div>
+              ) : (
+                <dl className="grid grid-cols-1 gap-x-5 gap-y-1 wrap-anywhere text-sm text-foreground @[18rem]:grid-cols-[auto_minmax(0,1fr)] @[18rem]:gap-y-2">
+                  <dt className="text-foreground-soft">{latestUpdateLabel}</dt>
+                  <dd className="tabular-nums">{latestUpdateValue}</dd>
+                  <dt className="mt-1 text-foreground-soft @[18rem]:mt-0">{t("feed_summary_published")}</dt>
+                  <dd className="flex flex-wrap gap-x-2">
+                    <MotionNumber key={metrics.today} value={metrics.today} />
+                    <span className="inline-flex gap-2">
+                      <span aria-hidden="true">·</span>
+                      <MotionNumber key={metrics.week} value={metrics.week} />
+                    </span>
+                  </dd>
+                </dl>
+              )}
               {recentFeeds.length > 0 ? (
                 <div className="mt-8">
                   <h3 className="text-sm font-medium text-foreground">{t("recent_feeds")}</h3>
@@ -352,12 +370,12 @@ function buildSummaryIdentityProps(
           size="md"
         />
       ),
-      metrics: buildMetrics({
-        unreadCount: summary.feed.unread_count,
-        todayArticleCount: summary.todayArticleCount,
-        weekArticleCount: summary.weekArticleCount,
-      }),
-      latestUpdateLabel,
+      metrics: {
+        unread: readerT("feed_summary_unread", { count: summary.feed.unread_count }),
+        today: readerT("feed_summary_today", { count: summary.todayArticleCount }),
+        week: readerT("feed_summary_week", { count: summary.weekArticleCount }),
+      },
+      latestUpdateLabel: readerT("feed_summary_latest"),
       latestUpdateValue: latestUpdate,
       recentFeeds: [],
       accentTone: "unread",

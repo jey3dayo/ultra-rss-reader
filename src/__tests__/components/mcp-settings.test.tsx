@@ -19,22 +19,30 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
-function setup({ inbox = false, read = false, paired = true, reportExchange = false, copy = () => null } = {}) {
+function setup({
+  inbox = false,
+  disconnected = false,
+  multiple = false,
+  initialLookup = Promise.resolve(),
+  firstExchange = Promise.resolve(),
+  reportExchange = false,
+  copy = () => null,
+} = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, i) => ({
       ...account,
       id: i ? "remote" : "local",
       name: i ? "News" : "Local fixture",
-      kind: i ? "FreshRss" : "Local",
-      server_url: i ? "https://reader.example.test" : null,
+      kind: i || multiple ? "FreshRss" : "Local",
+      server_url: i || multiple ? "https://reader.example.test" : null,
     }));
   let accountsFailed = false;
   let remoteRemoved = false;
   let syncStatusFailed = false;
   let accessFailed = false;
   let failNextInboxChange = false;
-  let accessDelay: Promise<void> | undefined;
+  let accessDelay: Promise<void> | undefined = initialLookup;
   const recorder = createTauriMockCallRecorder((cmd, args) => {
     switch (cmd) {
       case "list_accounts":
@@ -68,24 +76,22 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
           args.setting !== null &&
           "action" in args.setting &&
           args.setting.action === "enable_inbox";
-        read = false;
+        disconnected = false;
         return true;
       case "run_feed_tag_sync":
-        return reportExchange ? [{ account_id: "remote", failed: false, rejected: 0, changed: false }] : [];
+        return firstExchange.then(() =>
+          reportExchange ? [{ account_id: "remote", failed: false, rejected: 0, changed: false }] : [],
+        );
       case "get_local_mcp_access": {
         if (accessFailed) throw new Error("Access is temporarily unavailable");
         const snapshot = {
-          status: !inbox ? "blocked" : read ? "enabled" : "disabled",
-          paired: read && paired,
+          status: !inbox ? "disabled" : disconnected ? "unavailable" : "enabled",
           command,
         };
         const delay = accessDelay;
         accessDelay = undefined;
         return delay ? delay.then(() => snapshot) : snapshot;
       }
-      case "set_local_mcp_access":
-        read = args.enabled === true;
-        return read ? "enabled" : "disabled";
       case "copy_to_clipboard":
         return copy();
       default:
@@ -102,7 +108,7 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
     mountLabelsSync: () => render(<FeedTagSyncSection accountId="remote" />, { wrapper }),
     removeRemote: () => {
       remoteRemoved = true;
-      read = false;
+      disconnected = false;
       inbox = false;
     },
     failAccounts: () => {
@@ -123,35 +129,87 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
   };
 }
 
-it("scopes both permissions to the chosen FreshRSS account and copies only the client configuration", async () => {
+it("preselects the eligible account and enables MCP with agent intake", async () => {
   const user = userEvent.setup();
   const { calls } = setup();
-  expect(await screen.findByText(/Local accounts are not supported/)).toBeVisible();
-  expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(false);
-  await user.click(screen.getByRole("combobox", { name: "Account" }));
-  await user.click(await screen.findByRole("option", { name: "News" }));
-  const read = await screen.findByRole("switch", { name: "Allow read access" });
-  expect(read).toHaveAttribute("aria-disabled", "true");
-  const intake = await screen.findByRole("switch", { name: /requests from agents/ });
+  const intake = await screen.findByRole("switch", { name: "Agent requests" });
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("switch")).toHaveLength(1);
+  expect(await screen.findByText(/Read subscriptions/)).toBeVisible();
+  expect(calls.some(({ cmd }) => cmd === "configure_feed_tag_sync")).toBe(false);
   await user.click(intake);
-  await waitFor(() => expect(read).not.toHaveAttribute("aria-disabled"));
   expect(calls).toContainEqual({
     cmd: "configure_feed_tag_sync",
     args: { accountId: "remote", setting: { action: "enable_inbox" } },
   });
-  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
-  await user.click(read);
-  expect(await screen.findByText(/Read access approved.*Paired/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Copy settings JSON" }));
+  await user.click(await screen.findByRole("button", { name: "Copy MCP client settings" }));
   expect(await screen.findByText("Copied")).toBeVisible();
   expect(calls).toContainEqual({
     cmd: "copy_to_clipboard",
-    args: { text: JSON.stringify({ mcpServers: { urr: { command, args: [] } } }) },
+    args: { text: JSON.stringify({ mcpServers: { urr: { command, args: ["--account", "remote"] } } }) },
   });
   await user.click(intake);
-  await waitFor(() => expect(read).toHaveAttribute("aria-checked", "false"));
-  expect(screen.queryByText(/Paired/)).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Copy MCP client settings" })).not.toBeInTheDocument(),
+  );
   expect(useUiStore.getState().selectedAccountId).toBe("local");
+});
+
+it("copies the selected account route when more than one account is accepting requests", async () => {
+  const user = userEvent.setup();
+  const { calls } = setup({ inbox: true, multiple: true });
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "News" }));
+  await user.click(await screen.findByRole("button", { name: "Copy MCP client settings" }));
+  expect(calls).toContainEqual({
+    cmd: "copy_to_clipboard",
+    args: { text: JSON.stringify({ mcpServers: { urr: { command, args: ["--account", "remote"] } } }) },
+  });
+  expect(useUiStore.getState().selectedAccountId).toBe("local");
+});
+
+it.each(["retry", "revoke"])("can %s agent intake when MCP fails to start", async (action) => {
+  const user = userEvent.setup();
+  const { calls } = setup({ inbox: true, disconnected: true });
+  await screen.findByText(/MCP service could not start/);
+  const intake = screen.getByRole("switch", { name: "Agent requests" });
+  expect(intake).toHaveAttribute("aria-checked", "true");
+  await user.click(action === "retry" ? screen.getByRole("button", { name: "Retry" }) : intake);
+  expect(calls).toContainEqual({
+    cmd: "configure_feed_tag_sync",
+    args: { accountId: "remote", setting: { action: action === "retry" ? "enable_inbox" : "disable_inbox" } },
+  });
+  await waitFor(() => expect(screen.queryByText(/MCP service could not start/)).not.toBeInTheDocument());
+});
+
+it("waits to enable intake until its MCP capabilities are known and allows revocation during file exchange", async () => {
+  const user = userEvent.setup();
+  const lookup = createDeferred<void>();
+  const exchange = createDeferred<void>();
+  const { calls } = setup({ initialLookup: lookup.promise, firstExchange: exchange.promise });
+  const intake = await screen.findByRole("switch", { name: "Agent requests" });
+  try {
+    expect(intake).toHaveAttribute("aria-disabled", "true");
+    await user.click(intake);
+    expect(calls.some(({ cmd }) => cmd === "configure_feed_tag_sync")).toBe(false);
+    await act(async () => lookup.resolve());
+    expect(await screen.findByText(/Create feed tags/)).toBeVisible();
+    await user.click(intake);
+    await waitFor(() => expect(calls.some(({ cmd }) => cmd === "run_feed_tag_sync")).toBe(true));
+    await user.click(intake);
+    await waitFor(() => expect(intake).toHaveAttribute("aria-checked", "false"));
+    expect(calls).toContainEqual({
+      cmd: "configure_feed_tag_sync",
+      args: { accountId: "remote", setting: { action: "disable_inbox" } },
+    });
+  } finally {
+    await act(async () => {
+      lookup.resolve();
+      exchange.resolve();
+    });
+  }
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "run_feed_tag_sync")).toHaveLength(2));
+  expect(intake).toHaveAttribute("aria-checked", "false");
 });
 
 it("reports a clipboard rejection and allows retrying the same client configuration", async () => {
@@ -161,11 +219,11 @@ it("reports a clipboard rejection and allows retrying the same client configurat
     .mockImplementationOnce(() => {
       throw new Error("Clipboard is unavailable");
     });
-  const { calls } = setup({ copy });
-  await selectNews(user);
-  const button = await screen.findByRole("button", { name: "Copy settings JSON" });
+  const { calls } = setup({ copy, inbox: true });
+
+  const button = await screen.findByRole("button", { name: "Copy MCP client settings" });
   await user.click(button);
-  expect(await screen.findByText("Copy failed. Select the JSON above and copy it manually.")).toBeVisible();
+  expect(await screen.findByText("Copy failed. Copy the settings below manually.")).toBeVisible();
   expect(screen.queryByText("Copied")).not.toBeInTheDocument();
   expect(screen.getByText(/"mcpServers"/)).toBeVisible();
 
@@ -178,65 +236,44 @@ it("reports a clipboard rejection and allows retrying the same client configurat
 
 it("keeps the JSON inbox available without exposing MCP on Store installations", async () => {
   vi.stubGlobal("__URR_MICROSOFT_STORE_BUILD__", true);
-  const user = userEvent.setup();
   const { calls } = setup();
-  await user.click(await screen.findByRole("combobox", { name: "Account" }));
-  await user.click(await screen.findByRole("option", { name: "News" }));
-  expect(await screen.findByRole("switch", { name: /requests from agents/ })).toBeVisible();
+  expect(await screen.findByRole("switch", { name: "Agent requests" })).toBeVisible();
   expect(await screen.findByText(/unavailable in this build/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Copy settings JSON" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Copy MCP client settings" })).not.toBeInTheDocument();
   expect(calls.some(({ cmd }) => cmd === "get_local_mcp_access")).toBe(false);
 });
 
-async function selectNews(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("combobox", { name: "Account" }));
-  await user.click(await screen.findByRole("option", { name: "News" }));
-}
-
-it("allows revoking read access while the pairing status is being refreshed", async () => {
+it("lets the user disable agent intake while MCP status is being refreshed", async () => {
   const user = userEvent.setup();
-  const { calls, delayAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
-  await selectNews(user);
-  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
-  const read = screen.getByRole("switch", { name: "Allow read access" });
+  const { calls, delayAccess, queryClient } = setup({ inbox: true });
+  await screen.findByRole("button", { name: "Copy MCP client settings" });
   const refresh = createDeferred<void>();
-  const queryKey = queryKeys.localMcpAccess.byAccount("remote");
   delayAccess(refresh.promise);
   await act(async () => {
-    void queryClient.refetchQueries({ queryKey });
+    void queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") });
   });
   try {
-    expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe("fetching");
-    await user.click(read);
-    expect(calls).toContainEqual({ cmd: "set_local_mcp_access", args: { accountId: "remote", enabled: false } });
-    await waitFor(() => expect(read).toHaveAttribute("aria-checked", "false"));
+    await user.click(screen.getByRole("switch", { name: "Agent requests" }));
+    expect(calls).toContainEqual({
+      cmd: "configure_feed_tag_sync",
+      args: { accountId: "remote", setting: { action: "disable_inbox" } },
+    });
   } finally {
     await act(async () => refresh.resolve());
   }
 });
 
-it("keeps the switches and JSON visible after an access refresh fails, without allowing new approvals", async () => {
+it("retries an MCP status error while allowing the intake to be disabled", async () => {
   const user = userEvent.setup();
-  const { calls, failAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
-  await selectNews(user);
-  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
-  const read = screen.getByRole("switch", { name: "Allow read access" });
+  const { failAccess, queryClient } = setup({ inbox: true });
+  await screen.findByRole("button", { name: "Copy MCP client settings" });
   failAccess(true);
   await act(() => queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") }));
-  expect(await screen.findByText(/Could not refresh MCP access/)).toBeVisible();
-  expect(screen.queryByText(/Read access approved/)).not.toBeInTheDocument();
-  expect(read).toBeVisible();
-  expect(read).toHaveAttribute("aria-checked", "true");
-  const write = screen.getByRole("switch", { name: "Allow write access" });
-  expect(write).toHaveAttribute("aria-disabled", "true");
-  await user.click(write);
-  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
-  expect(screen.getByRole("button", { name: "Copy settings JSON" })).toBeVisible();
-  expect(read).not.toHaveAttribute("aria-disabled");
+  expect(await screen.findByText(/Could not check access/)).toBeVisible();
+  expect(screen.getByRole("switch", { name: "Agent requests" })).not.toHaveAttribute("aria-disabled");
   failAccess(false);
   await user.click(screen.getByRole("button", { name: "Retry" }));
-  await waitFor(() => expect(write).not.toHaveAttribute("aria-disabled"));
-  expect(screen.queryByText(/Could not refresh MCP access/)).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText(/Could not check access/)).not.toBeInTheDocument());
 });
 
 it.each([
@@ -245,8 +282,8 @@ it.each([
 ])("retries $action explicitly without granting MCP access", async ({ initiallyOn, action, name }) => {
   const user = userEvent.setup();
   const { calls, failInbox } = setup({ inbox: initiallyOn });
-  await selectNews(user);
-  const intake = await screen.findByRole("switch", { name: /requests from agents/ });
+
+  const intake = await screen.findByRole("switch", { name: "Agent requests" });
   failInbox();
   await user.click(intake);
   const retry = await screen.findByRole("button", { name });
@@ -260,28 +297,26 @@ it.each([
     })),
   );
   expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
 });
 
 it("keeps cached settings and the selected account after account refresh fails", async () => {
-  const user = userEvent.setup();
   const { failAccounts, queryClient } = setup();
-  await selectNews(user);
-  const account = screen.getByRole("combobox", { name: "Account" });
-  const read = await screen.findByRole("switch", { name: "Allow read access" });
+
+  const account = await screen.findByText("News");
+  const read = await screen.findByRole("switch", { name: "Agent requests" });
   failAccounts();
   await act(() => queryClient.refetchQueries({ queryKey: queryKeys.accounts.root }));
   expect(await screen.findByText(/Showing the last loaded accounts/)).toBeVisible();
   expect(account).toHaveTextContent("News");
   expect(read).toBeVisible();
-  expect(screen.getByRole("switch", { name: /requests from agents/ })).toBeVisible();
+  expect(screen.getByRole("switch", { name: "Agent requests" })).toBeVisible();
 });
 
 it("retains the explicit inbox enable retry through a status error and an unrelated successful exchange", async () => {
   const user = userEvent.setup();
   const { calls, failInbox, failSyncStatus, queryClient } = setup({ reportExchange: true });
-  await selectNews(user);
-  const intake = await screen.findByRole("switch", { name: /requests from agents/ });
+
+  const intake = await screen.findByRole("switch", { name: "Agent requests" });
   failInbox();
   await user.click(intake);
   await screen.findByRole("button", { name: "Retry enabling requests" });
@@ -307,14 +342,13 @@ it("retains the explicit inbox enable retry through a status error and an unrela
       args: { accountId: "remote", setting: { action: "enable_inbox" } },
     })),
   );
-  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
 });
 
 it("reports successful manual label sync while retaining the inbox setup retry only in MCP settings", async () => {
   const user = userEvent.setup();
   const { failInbox, mountLabelsSync } = setup({ reportExchange: true });
-  await selectNews(user);
-  const inbox = await screen.findByRole("switch", { name: /requests from agents/ });
+
+  const inbox = await screen.findByRole("switch", { name: "Agent requests" });
   failInbox();
   await user.click(inbox);
   const retry = await screen.findByRole("button", { name: "Retry enabling requests" });
@@ -331,20 +365,19 @@ it("reports successful manual label sync while retaining the inbox setup retry o
 
 it("requires selecting an account again when the selected account is removed", async () => {
   const user = userEvent.setup();
-  const { calls, queryClient, removeRemote } = setup({ inbox: true, read: true });
-  await selectNews(user);
-  expect(await screen.findByRole("switch", { name: "Allow read access" })).toHaveAttribute("aria-checked", "true");
+  const { calls, queryClient, removeRemote } = setup({ inbox: true });
+
+  expect(await screen.findByRole("switch", { name: "Agent requests" })).toHaveAttribute("aria-checked", "true");
 
   removeRemote();
   await act(() => queryClient.refetchQueries({ queryKey: queryKeys.accounts.root }));
   expect(await screen.findByText(/The selected account is no longer available/)).toBeVisible();
-  expect(screen.queryByRole("switch", { name: "Allow read access" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("switch", { name: /requests from agents/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch", { name: "Agent requests" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("switch", { name: "Agent requests" })).not.toBeInTheDocument();
   expect(calls).not.toContainEqual({ cmd: "get_local_mcp_access", args: { accountId: "local" } });
 
   await user.click(screen.getByRole("combobox", { name: "Account" }));
   await user.click(await screen.findByRole("option", { name: "Spare" }));
-  expect(await screen.findByRole("switch", { name: "Allow read access" })).toHaveAttribute("aria-checked", "false");
+  expect(await screen.findByRole("switch", { name: "Agent requests" })).toHaveAttribute("aria-checked", "false");
   expect(calls).toContainEqual({ cmd: "get_local_mcp_access", args: { accountId: "local" } });
-  expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
 });

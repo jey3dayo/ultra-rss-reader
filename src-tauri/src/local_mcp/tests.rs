@@ -9,6 +9,7 @@ use super::transport::{connect, Listener};
 
 fn request() -> Request {
     Request {
+        account: None,
         operation: Operation::ListLabels,
         page: Page::default(),
         client_id: Uuid::new_v4(),

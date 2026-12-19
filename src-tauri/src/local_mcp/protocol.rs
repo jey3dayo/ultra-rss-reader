@@ -25,6 +25,7 @@ const HANDSHAKE_DECLINE: u8 = 1;
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Operation {
+    ResolveAccount,
     ListSubscriptions,
     ListLabels,
     CreateLabel(Create),
@@ -44,6 +45,8 @@ pub(super) struct Page {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Request {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     pub operation: Operation,
     pub page: Page,
     pub client_id: Uuid,
@@ -61,7 +64,9 @@ impl Request {
                 .is_some_and(|id| !match self.operation {
                     Operation::ListSubscriptions => is_digest(id),
                     Operation::ListLabels => is_uuid(id),
-                    Operation::CreateLabel(_) | Operation::AddLabelAssignments(_) => false,
+                    Operation::ResolveAccount
+                    | Operation::CreateLabel(_)
+                    | Operation::AddLabelAssignments(_) => false,
                 })
         {
             return Err(Failure::InvalidInput);
@@ -94,7 +99,6 @@ pub(crate) enum Failure {
     AppNotRunning,
     AccessDenied,
     InvalidInput,
-    WriteNotAllowed,
     PreviewRequired,
     PreviewChanged,
     RequestIdConflict,
@@ -108,7 +112,6 @@ impl Failure {
             Self::AppNotRunning => "app_not_running",
             Self::AccessDenied => "access_denied",
             Self::InvalidInput => "invalid_input",
-            Self::WriteNotAllowed => "write_not_allowed",
             Self::PreviewRequired => "preview_required",
             Self::PreviewChanged => "preview_changed",
             Self::RequestIdConflict => "request_id_conflict",

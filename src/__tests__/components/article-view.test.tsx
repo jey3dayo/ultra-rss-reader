@@ -108,12 +108,6 @@ function expectSummaryMetricMotionValue(summary: HTMLElement, label: string, val
   expect(within(metricCell).getByText(value)).toHaveClass("motion-content-swap", "tabular-nums");
 }
 
-function expectLatestUpdateHeader(summary: HTMLElement, label: string) {
-  const metrics = within(summary).getByTestId("article-selection-summary-metrics");
-  expect(within(metrics).queryByText(new RegExp(`^${label}$`, "i"))).not.toBeInTheDocument();
-  expect(within(summary).getByText(new RegExp(`^${label}$`, "i"))).toBeInTheDocument();
-}
-
 function expectSummaryScopeLabel(summary: HTMLElement, label: string | RegExp) {
   expect(summary).toHaveAccessibleName(label);
   expect(within(summary).queryByRole("heading", { name: label })).not.toBeInTheDocument();
@@ -1257,7 +1251,7 @@ describe("ArticleView", () => {
       expect(useUiStore.getState().browserUrl).toBeNull();
     });
 
-    const feedButton = screen.getByRole("button", { name: /Show feed/ });
+    const feedButton = screen.getByRole("button", { name: /Articles from/ });
     feedButton.click();
 
     await waitFor(() => {
@@ -2107,20 +2101,18 @@ describe("ArticleView", () => {
     const summary = await screen.findByTestId("article-selection-summary");
     expect(summary).toHaveClass("rounded-md", "border", "border-border/80", "bg-card/38", "shadow-none");
     expect(summary).toHaveClass(...readerPassiveCardPaddingClassName.split(" "));
-    expect(within(summary).getByTestId("article-selection-summary-metrics")).toHaveClass(
-      "grid-cols-1",
-      "@[16rem]:grid-cols-3",
-    );
     expectSummaryScopeLabel(summary, "Tech Blog");
-    expectSummaryMetricMotionValue(summary, "Unread", "5");
-    expectSummaryMetricMotionValue(summary, "Published today", "0");
-    expectSummaryMetricMotionValue(summary, "New this week", "0");
+    expect(within(summary).getByText("Unread 5")).toHaveClass("motion-content-swap", "tabular-nums");
+    expect(within(summary).getByText("Today 0")).toBeInTheDocument();
+    expect(within(summary).getByText("Last 7 days 0")).toBeInTheDocument();
+    expect(within(summary).getAllByRole("link")).toHaveLength(1);
     expect(within(summary).queryByText("Feeds")).not.toBeInTheDocument();
     expect(within(summary).getByText("Tech Blog")).toHaveClass("text-xl", "font-semibold");
     expect(within(summary).getByRole("link", { name: "example.com" })).toHaveAttribute("href", "https://example.com");
     expect(within(summary).queryByRole("button", { name: /Manage subscription.*Tech Blog/i })).not.toBeInTheDocument();
     expect(within(summary).queryByText("Latest article")).not.toBeInTheDocument();
-    expectLatestUpdateHeader(summary, "Latest update");
+    expect(within(summary).getByText("Latest article published")).toBeInTheDocument();
+    expect(within(summary).getByText("—")).toBeInTheDocument();
     expect(screen.queryByText("Select an article")).not.toBeInTheDocument();
   });
 
