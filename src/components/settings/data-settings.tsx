@@ -51,6 +51,7 @@ export function DataSettings({
         description={t("data.credential_storage_description")}
         osKeychainLabel={t("data.credential_storage_os_keychain")}
         localFileLabel={t("data.credential_storage_local_file")}
+        devFileNotice={t("data.credential_storage_dev_file")}
         localFileWarning={t("data.credential_storage_local_file_warning")}
         storage={credentialStorage.storage}
         loaded={credentialStorage.loaded}

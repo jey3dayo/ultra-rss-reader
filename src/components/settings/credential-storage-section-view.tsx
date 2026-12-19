@@ -12,6 +12,7 @@ type CredentialStorageSectionViewProps = {
   description: string;
   osKeychainLabel: string;
   localFileLabel: string;
+  devFileNotice: string;
   localFileWarning: string;
   storage: string | null;
   loaded: boolean;
@@ -29,6 +30,7 @@ export function CredentialStorageSectionView({
   description,
   osKeychainLabel,
   localFileLabel,
+  devFileNotice,
   localFileWarning,
   storage,
   loaded,
@@ -49,8 +51,18 @@ export function CredentialStorageSectionView({
     );
   }
 
-  if (!loaded || !configurable || storage === null) {
+  if (!loaded || storage === null) {
     return null;
+  }
+
+  if (!configurable) {
+    return (
+      <SettingsSection heading={heading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+        <SurfaceCard variant="info" tone="warning" padding="compact">
+          <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>{devFileNotice}</p>
+        </SurfaceCard>
+      </SettingsSection>
+    );
   }
 
   const options: OptionWithLabel[] = [
@@ -60,6 +72,10 @@ export function CredentialStorageSectionView({
 
   return (
     <SettingsSection heading={heading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+      <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">{description}</p>
+      <SurfaceCard variant="info" tone={storage === "local_file" ? "warning" : "subtle"} padding="compact">
+        <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>{localFileWarning}</p>
+      </SurfaceCard>
       <LabeledSelectRow
         label={label}
         name="credential_storage"
@@ -74,17 +90,6 @@ export function CredentialStorageSectionView({
         <SurfaceCard variant="info" tone="warning" padding="compact" role="status">
           <p className="text-sm leading-[1.5]">{cleanupNotice}</p>
         </SurfaceCard>
-      )}
-      <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">{description}</p>
-      {storage === "local_file" && (
-        <p
-          className={cn(
-            "font-sans text-(length:--font-size-sm) leading-[1.5] text-foreground-soft",
-            PHRASE_AWARE_TEXT_CLASS_NAME,
-          )}
-        >
-          {localFileWarning}
-        </p>
       )}
     </SettingsSection>
   );

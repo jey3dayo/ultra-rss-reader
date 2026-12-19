@@ -156,6 +156,7 @@ export function DataSettingsView({
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="data-settings-root">
       <div className="grid max-w-[760px] gap-3.5">
+        {credentialStorageSection}
         <SettingsSection heading={databaseHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
           <LabeledControlRow label={databaseSizeLabel} className="py-2.5">
             <span
@@ -191,7 +192,6 @@ export function DataSettingsView({
           <DataSettingsErrorAlert message={actionFailures?.vacuum} />
         </SettingsSection>
 
-        {credentialStorageSection}
         <SettingsSection
           heading={safetyHeading}
           headingAccessory={
