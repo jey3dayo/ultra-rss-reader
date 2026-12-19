@@ -182,7 +182,7 @@ describe("useAccountDetailSyncControls", () => {
     expect(useUiStore.getState().toastMessage).toBeNull();
   });
 
-  it("hides the failure during a retry, retains it if busy and clears it on success", async () => {
+  it("retains the last failure through a skipped retry until a new result arrives", async () => {
     const account = sampleAccounts[1];
     const queryClient = createTestQueryClient();
     const retry = createDeferred<ReturnType<typeof Result.succeed<typeof successfulSyncResult>>>();
@@ -215,7 +215,7 @@ describe("useAccountDetailSyncControls", () => {
       pending = result.current.handleSyncNow();
     });
     expect(result.current.syncActionInFlight).toBe(true);
-    expect(result.current.syncSectionErrorMessage).toBeNull();
+    expect(result.current.syncSectionErrorMessage).toBe(failure);
 
     await act(async () => {
       retry.resolve(Result.succeed(successfulSyncResult));

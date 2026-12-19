@@ -458,7 +458,7 @@ export function useAccountDetailSyncControls({
       { value: "365", label: t("account.one_year") },
       { value: "0", label: t("account.forever") },
     ],
-    syncSectionErrorMessage: syncActionInFlight ? null : syncSectionErrorMessage,
+    syncSectionErrorMessage,
     syncSavePending: syncSaveStatus?.state === "saving" || accountSyncWritePending,
     syncSaveStatus,
   };

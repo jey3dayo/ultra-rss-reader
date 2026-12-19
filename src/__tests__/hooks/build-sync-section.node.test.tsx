@@ -21,6 +21,34 @@ describe("buildSyncSection", () => {
   const language = "ja";
   const t = i18n.getFixedT(language, "settings");
 
+  it.each([
+    { isSyncing: true, syncActionInFlight: false, busy: true },
+    { isSyncing: false, syncActionInFlight: true, busy: true },
+    { isSyncing: false, syncActionInFlight: false, busy: false },
+  ])(
+    "shows the previous failure only when idle ($isSyncing, $syncActionInFlight)",
+    ({ isSyncing, syncActionInFlight, busy }) => {
+      const syncSectionErrorMessage = "Sync failed";
+      const props = buildSyncSection({
+        account,
+        controller: { ...createAccountDetailControllerStub(), syncActionInFlight, syncSectionErrorMessage },
+        t,
+        syncStatusRows: [],
+        accountSetupErrorMessage: null,
+        isSyncing,
+        syncStatus: createSyncStatus({}),
+        canRecoverDevCredentialsStore: false,
+        isSetupSyncing: false,
+        isSetupFailed: false,
+        isSetupActive: false,
+        isQuarantined: false,
+      });
+
+      expect(props.isSyncing).toBe(busy);
+      expect(props.errorMessage).toBe(busy ? null : syncSectionErrorMessage);
+    },
+  );
+
   it("exposes the test connection secondary action while waiting for credential access", () => {
     const controller = createAccountDetailControllerStub();
     const props = buildSyncSection({

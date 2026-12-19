@@ -193,6 +193,7 @@ export function buildSyncSection({
   isSetupActive,
   isQuarantined,
 }: BuildSyncSectionParams): SyncSectionProps {
+  const syncBusy = isSyncing || controller.syncActionInFlight;
   const canShowDevCredentialsRecovery =
     canRecoverDevCredentialsStore && !isQuarantined && hasOversizedDevCredentialsStoreError(syncStatus);
   const phase = resolveSyncPhase({ isQuarantined, isSetupSyncing, isSetupFailed });
@@ -220,7 +221,7 @@ export function buildSyncSection({
     syncNowSucceeded: !isSetupActive && controller.syncNowSucceeded,
     syncingLabel: isSetupSyncing ? t("account.setup_syncing_action") : t("account.syncing_now"),
     onSyncNow: resolveSyncNowHandler(controller, isQuarantined, isSetupActive),
-    isSyncing: isSyncing || controller.syncActionInFlight,
+    isSyncing: syncBusy,
     actionsDisabled:
       controller.savingName ||
       controller.testingConnection ||
@@ -233,6 +234,6 @@ export function buildSyncSection({
       isWaitingForCredentialAccess && !isQuarantined && !isSetupActive,
     ),
     ...buildDevCredentialsRecovery(controller, t, canShowDevCredentialsRecovery),
-    errorMessage: controller.syncSectionErrorMessage,
+    errorMessage: syncBusy ? null : controller.syncSectionErrorMessage,
   };
 }
