@@ -13,6 +13,7 @@ import {
 } from "@/api/tauri-commands";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery } from "@/hooks/create-query";
+import { saveFeedTagColor } from "@/hooks/use-feed-tag-colors";
 import { feedTagEdited } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
@@ -54,7 +55,9 @@ export const useChangeFeedTags = createMutation<FeedTagChange, FeedTagDto | null
         return removeFeedTagLinks(accountId, change.tagIds, change.feedIds);
     }
   },
-  async (client, { accountId, kind }) => {
+  async (client, change) => {
+    const { accountId, kind } = change;
+    if (change.kind === "delete") saveFeedTagColor(accountId, change.tagId, null);
     const updates = [refresh(client, queryKeys.feedTags.byAccount(accountId))];
     if (kind !== "create" && kind !== "rename") {
       updates.push(refresh(client, queryKeys.feedTagged.root));

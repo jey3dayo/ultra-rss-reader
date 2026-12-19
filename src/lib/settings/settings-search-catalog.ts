@@ -46,7 +46,16 @@ const settingsSearchCatalog = {
   "manage-labels": {
     category: "labels",
     labelKey: "labels.heading",
-    synonyms: ["labels", "label sync", "ラベル", "ラベル同期"],
+    synonyms: [
+      "feed tags",
+      "feed tag sync",
+      "フィードタグ",
+      "フィードタグの同期",
+      "labels",
+      "label sync",
+      "ラベル",
+      "ラベル同期",
+    ],
   },
   "startup-folder-expansion": {
     category: "general",

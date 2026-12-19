@@ -20,6 +20,7 @@ type RenameTagDialogViewProps = {
   onColorChange?: (value: string | null) => void;
   colorOptions?: string[];
   noColorLabel?: string;
+  showNoColorOption?: boolean;
   errorMessage?: string | null;
   onSubmit: () => void;
 };
@@ -39,6 +40,7 @@ export function RenameTagDialogView({
   onColorChange = NO_OP_COLOR_CHANGE,
   colorOptions = EMPTY_COLOR_OPTIONS,
   noColorLabel,
+  showNoColorOption = false,
   errorMessage,
   onSubmit,
 }: RenameTagDialogViewProps) {
@@ -73,7 +75,7 @@ export function RenameTagDialogView({
           noColorLabel={noColorLabel ?? t("no_color")}
           optionAriaLabel={(option) => `${t("color")} ${option}`}
           density="compact"
-          showNoColorOption={false}
+          showNoColorOption={showNoColorOption}
           disabled={loading}
           onChange={onColorChange}
         />

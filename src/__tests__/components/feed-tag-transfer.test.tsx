@@ -56,9 +56,9 @@ describe("subscription tag files", () => {
     const key = queryKeys.feedTags.byAccount("a");
     queryClient.setQueryData(key, []);
     await select();
-    expect(await screen.findByText("Labels: 1 to add · 1 existing · 1 conflicting")).toBeVisible();
+    expect(await screen.findByText("Feed tags: 1 to add · 1 existing · 1 conflicting")).toBeVisible();
     expect(screen.getByText("Assignments: 2 to add · 1 existing · 3 unmatched · 4 conflicting")).toBeVisible();
-    await user.click(screen.getByText("Details by label"));
+    await user.click(screen.getByText("Details by feed tag"));
     expect(screen.getByText("Unused")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(writes()).toEqual([]);
@@ -116,7 +116,7 @@ describe("subscription tag files", () => {
     const { user } = fixture(true, () => ({ tags: 1, links: 1, omitted: 2 }));
     await user.click(screen.getByRole("button", { name: "Export JSON…" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Exported 1 label and 1 assignment. Skipped 2 assignments",
+      "Exported 1 feed tag and 1 assignment. Skipped 2 assignments",
     );
   });
 
@@ -138,7 +138,7 @@ describe("subscription tag files", () => {
     expect(writes()).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Export JSON…" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Exported 3 labels and 2 assignments. Skipped 1 assignment without",
+      "Exported 3 feed tags and 2 assignments. Skipped 1 assignment without",
     );
   });
 });

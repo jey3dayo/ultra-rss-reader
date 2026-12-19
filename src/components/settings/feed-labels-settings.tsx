@@ -8,6 +8,7 @@ import { SettingsContentLayout } from "@/components/settings/shared/settings-con
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
+import { saveFeedTagColor, useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { useUiStore } from "@/stores/ui-store";
@@ -91,6 +92,7 @@ function AccountLabels({
 }) {
   const { t } = useTranslation("settings");
   const tags = useFeedTags(account.id);
+  const colors = useFeedTagColors(account.id);
   const mutation = useChangeFeedTags();
   const pending = mutation.isPending ? mutation.variables?.kind : undefined;
   return (
@@ -104,7 +106,7 @@ function AccountLabels({
       tags={(tags.data ?? []).map(({ id, name, feed_ids }) => ({
         id,
         name,
-        color: null,
+        color: colors.get(id) ?? null,
         countLabel: t("labels.subscription_count", { count: feed_ids.length }),
         subscriptionCount: feed_ids.length,
       }))}
@@ -117,6 +119,7 @@ function AccountLabels({
       deleting={pending === "delete"}
       create={(name) => mutation.mutateAsync({ kind: "create", accountId: account.id, name })}
       rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
+      saveLocalColor={(tagId, color) => saveFeedTagColor(account.id, tagId, color)}
       remove={(tagId) => mutation.mutateAsync({ kind: "delete", accountId: account.id, tagId })}
       before={(disabled) => (
         <div className="space-y-3">

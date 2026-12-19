@@ -76,7 +76,7 @@ export function TagColorPicker({
   const noColorIconClassName = density === "compact" ? "size-3" : "size-3.5";
 
   return (
-    <div className={cn(density === "compact" ? "space-y-2" : "space-y-3")}>
+    <div className={cn(density === "compact" ? "@container space-y-2" : "space-y-3")}>
       {label ? (
         <span id={labelId} className="block text-sm font-medium text-foreground-soft">
           {label}
@@ -87,7 +87,11 @@ export function TagColorPicker({
         aria-orientation="horizontal"
         aria-labelledby={label ? labelId : undefined}
         tabIndex={-1}
-        className={cn("flex flex-wrap items-center", density === "compact" ? "gap-1.5" : "gap-2")}
+        className={cn(
+          "flex flex-wrap items-center",
+          density === "compact" ? "gap-1.5" : "gap-2",
+          density === "compact" && showNoColorOption && "@max-sm:max-w-48",
+        )}
         onKeyDown={handleKeyDown}
       >
         {showNoColorOption ? (

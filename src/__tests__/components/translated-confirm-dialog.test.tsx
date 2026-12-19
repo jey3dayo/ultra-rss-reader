@@ -37,7 +37,7 @@ describe("translated destructive confirmation descriptions", () => {
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAccessibleDescription(/A & B の購読を解除しますか/);
-    expect(dialog).toHaveAccessibleDescription(/この端末に保存した記事とスター、ラベルの割り当てが削除されます/);
+    expect(dialog).toHaveAccessibleDescription(/この端末に保存した記事とスター、フィードタグの割り当てが削除されます/);
     expect(dialog).toHaveAccessibleDescription(/接続先の FreshRSS にこの購読がある場合は、そちらでも解除されます/);
   });
 });

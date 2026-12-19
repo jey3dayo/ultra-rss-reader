@@ -12,6 +12,7 @@ import {
   importOpml,
   setLocalAccountSyncSettings,
 } from "@/api/tauri-commands";
+import { forgetFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { showSaveDialog } from "@/lib/platform/save-dialog";
 import {
   getQueryKeyRootName,
@@ -512,6 +513,7 @@ export function useAccountDetailDangerZone({
 
         useUiStore.getState().handleAccountDeleted(account.id, remainingAccountIds);
         useSubscriptionReviewStore.getState().forgetAccount(account.id);
+        forgetFeedTagColors(account.id);
         removeDeletedAccountArticleCaches(queryClient, account.id);
         if (savedAccountId.trim() === account.id) {
           setPref("selected_account_id", fallbackAccountId);

@@ -181,9 +181,9 @@ describe("reader labels", () => {
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByRole("button", { name: "Reload labels" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Reload feed tags" })).toBeVisible();
     expect(screen.getByText("Selected post")).toBeVisible();
-    expect(screen.getByText("Using previously loaded labels.")).toBeVisible();
+    expect(screen.getByText("Using previously loaded feed tags.")).toBeVisible();
     act(() => window.dispatchEvent(new CustomEvent(keyboardEvents.markAllRead)));
     fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search articles" }), { target: { value: "tagged" } });
@@ -196,7 +196,7 @@ describe("reader labels", () => {
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.feedTags.root });
     });
-    expect(await screen.findByText("This label could not be found.")).toBeVisible();
+    expect(await screen.findByText("This feed tag could not be found.")).toBeVisible();
     expect(screen.queryByText("Tagged match")).toBeNull();
     expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Back to all subscriptions" }));
@@ -259,7 +259,7 @@ describe("reader labels", () => {
     const updated = await screen.findByRole("button", { name: "News", current: true });
     fireEvent.contextMenu(updated);
     await user.click(await screen.findByRole("menuitem", { name: "Delete…" }));
-    const remove = within(await screen.findByRole("dialog", { name: "Delete label" }));
+    const remove = within(await screen.findByRole("dialog", { name: "Delete feed tag" }));
     expect(remove.getByText(/Subscriptions and articles/)).toBeVisible();
     expect(recorder.calls.some(({ cmd }) => cmd === "delete_feed_tag")).toBe(false);
     await user.click(remove.getByRole("button", { name: /Delete.*News/ }));
@@ -291,9 +291,9 @@ describe("reader labels", () => {
     setupTauriMocks((cmd) => (cmd === "list_feed_tags" ? [] : undefined));
     const { wrapper } = createQueryWrapper();
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
-    const labels = within(await screen.findByRole("region", { name: "Labels" }));
-    expect(await labels.findByText("No labels yet")).toBeVisible();
-    fireEvent.click(labels.getByRole("button", { name: "Manage labels in Settings" }));
+    const labels = within(await screen.findByRole("region", { name: "Feed tags" }));
+    expect(await labels.findByText("No feed tags yet")).toBeVisible();
+    fireEvent.click(labels.getByRole("button", { name: "Manage feed tags in Settings" }));
     expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
     fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
     expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
@@ -316,13 +316,13 @@ describe("reader labels", () => {
       </>,
       { wrapper },
     );
-    const sidebar = within(await screen.findByRole("region", { name: "Labels" }));
+    const sidebar = within(await screen.findByRole("region", { name: "Feed tags" }));
     fireEvent.click(await sidebar.findByRole("button", { name: "Work" }));
     expect(useUiStore.getState()).toMatchObject({
       selection: { type: "all", feedTagIds: ["work"] },
       viewMode: "unread",
     });
-    expect(screen.queryByRole("region", { name: /any label/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /any feed tag/i })).not.toBeInTheDocument();
     act(() => useUiStore.getState().setViewMode("starred"));
     fireEvent.click(sidebar.getByRole("button", { name: "Work" }));
     expect(useUiStore.getState().viewMode).toBe("starred");

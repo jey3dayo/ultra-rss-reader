@@ -59,7 +59,7 @@ function tagsSettingsReducer(state: TagsSettingsState, action: TagsSettingsActio
         editingTag: action.tag,
         editRevision: state.editRevision + 1,
         renameName: action.tag?.name ?? "",
-        renameColor: getEditableTagColor(action.tag?.color),
+        renameColor: action.tag?.color ?? null,
         renameError: null,
       };
     case "close-edit":
@@ -112,6 +112,7 @@ type NamedTagSettingsProps = {
   deleting: boolean;
   create: (name: string) => Promise<unknown>;
   rename: (tagId: string, name: string, color: string | null) => Promise<unknown>;
+  saveLocalColor?: (tagId: string, color: string | null) => boolean;
   remove: (tagId: string) => Promise<unknown>;
   before?: (disabled: boolean) => ReactNode;
 };
@@ -130,6 +131,7 @@ export function NamedTagSettings({
   deleting,
   create,
   rename,
+  saveLocalColor,
   remove,
   before,
 }: NamedTagSettingsProps) {
@@ -152,14 +154,12 @@ export function NamedTagSettings({
     tagsRef.current = tags;
   });
   const { editingTag, editRevision, deletingTag, renameName, renameColor } = state;
-  const editDirty =
-    editingTag !== null &&
-    (renameName.trim() !== editingTag.name || (article && renameColor !== getEditableTagColor(editingTag.color)));
+  const editDirty = editingTag !== null && (renameName.trim() !== editingTag.name || renameColor !== editingTag.color);
   const tagPending = creating || renaming || deleting;
 
   useLayoutEffect(() => {
     if (deletingTag || tagPending || returnAfterDelete.current === null) return;
-    const frame = requestAnimationFrame(() => {
+    const focusNeighbor = () => {
       const target = returnAfterDelete.current;
       returnAfterDelete.current = null;
       const root = nestedDialogPortalRef.current;
@@ -167,13 +167,25 @@ export function NamedTagSettings({
       const opener = Array.from(root.querySelectorAll<HTMLElement>("[data-managed-tag-delete]")).find(
         (item) => item.dataset.managedTagDelete === target.deletedId,
       );
-      if (document.activeElement !== document.body && document.activeElement !== opener) return;
+      const active = document.activeElement;
+      const owner = root.closest('[data-slot="dialog-content"]');
+      const closingDialog = active?.closest('[data-slot="dialog-content"][data-closed]');
+      if (active !== document.body && active !== owner && active !== opener && !root.contains(closingDialog ?? null)) {
+        return;
+      }
       const next = Array.from(root.querySelectorAll<HTMLElement>("[data-managed-tag-focus]")).find(
         (item) => item.dataset.managedTagFocus === target.neighborId,
       );
       (next ?? root.querySelector<HTMLElement>("[data-tag-create-input]"))?.focus();
+    };
+    let focusFrame = 0;
+    const restoreFrame = requestAnimationFrame(() => {
+      focusFrame = requestAnimationFrame(focusNeighbor);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(restoreFrame);
+      cancelAnimationFrame(focusFrame);
+    };
   }, [deletingTag, tagPending]);
   useRegisterSettingsDirtyState({
     owner: "tag",
@@ -187,7 +199,8 @@ export function NamedTagSettings({
       return;
     }
 
-    if (!tagsRef.current.some((tag) => tag.id === editingTag.id)) {
+    const current = tagsRef.current.find((tag) => tag.id === editingTag.id);
+    if (!current) {
       dispatch({ type: "close-edit" });
       showToast({
         message: t(`${section}.rename_failed`, { message: t(`${section}.deleted_resource_noop`) }),
@@ -199,8 +212,7 @@ export function NamedTagSettings({
     const trimmed = renameName.trim();
     const nameChanged = trimmed !== editingTag.name;
     const nextColor = normalizeTagColorForCommand(renameColor);
-    const currentColor = getEditableTagColor(editingTag.color);
-    const colorChanged = article && nextColor !== currentColor;
+    const colorChanged = nextColor !== editingTag.color;
     if (!trimmed || hasDuplicateTagName(tagsRef.current, trimmed, editingTag.id)) {
       dispatch({ type: "set-rename-error", message: trimmed ? duplicate : nameRequired });
       return;
@@ -214,7 +226,13 @@ export function NamedTagSettings({
     const requestRevision = editRevision;
     dispatch({ type: "set-rename-error", message: null });
     try {
-      await rename(requestTagId, trimmed, nextColor);
+      if (article || (nameChanged && current.name !== trimmed)) {
+        await rename(requestTagId, trimmed, nextColor);
+      }
+      if (colorChanged && saveLocalColor && !saveLocalColor(requestTagId, nextColor)) {
+        dispatch({ type: "set-rename-error", message: t("labels.color_failed") });
+        return;
+      }
       if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
         return;
       }
@@ -288,12 +306,12 @@ export function NamedTagSettings({
         tags={tags}
         editAriaLabel={(tagName) => t(`${section}.edit_aria_label`, { name: tagName })}
         deleteAriaLabel={(tagName) => t(`${section}.delete_aria_label`, { name: tagName })}
-        onEdit={(tagId) =>
-          dispatch({
-            type: "start-edit",
-            tag: tags.find((tag) => tag.id === tagId) ?? null,
-          })
-        }
+        onEdit={(tagId) => {
+          const tag = tags.find((item) => item.id === tagId);
+          if (tag) {
+            dispatch({ type: "start-edit", tag: article ? { ...tag, color: getEditableTagColor(tag.color) } : tag });
+          }
+        }}
         onDelete={(tagId) =>
           dispatch({
             type: "start-delete",
@@ -377,7 +395,8 @@ function ManagedTagDialogs({
         onOpenChange={(open) => !open && dispatch({ type: "close-edit" })}
         onNameChange={(value) => dispatch({ type: "set-rename-name", value })}
         onColorChange={(value) => dispatch({ type: "set-rename-color", value })}
-        colorOptions={article ? [...TAG_COLOR_PRESETS] : undefined}
+        colorOptions={[...TAG_COLOR_PRESETS]}
+        showNoColorOption={!article}
         noColorLabel={tr("no_color")}
         errorMessage={renameError}
         onSubmit={() => void onRename()}

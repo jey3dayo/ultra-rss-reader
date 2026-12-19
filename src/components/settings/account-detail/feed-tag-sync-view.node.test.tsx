@@ -149,8 +149,8 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
 });
 
 it.each([
-  ["ja", "エージェントのラベル依頼を受け付ける", "エージェントの依頼は適用されません"],
-  ["en", "Accept label requests from agents", "Agent requests will not be applied"],
+  ["ja", "エージェントのフィードタグ依頼を受け付ける", "エージェントの依頼は適用されません"],
+  ["en", "Accept feed tag requests from agents", "Agent requests will not be applied"],
 ])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
   const { default: i18n } = await import("@/lib/i18n");
   const { default: meta, AgentInboxEnabled } = await import("../agent-inbox.stories");
@@ -275,7 +275,7 @@ it("does not carry manual sync feedback over to another account", async () => {
   );
   const [other] = await view.findAllByRole("button");
   await act(async () => done.resolve());
-  expect(other.textContent).toMatch(/今すぐ同期|Sync labels now|sync_now$/);
+  expect(other.textContent).toMatch(/今すぐ同期|Sync feed tags now|sync_now$/);
   expect(other.hasAttribute("disabled")).toBe(false);
 });
 

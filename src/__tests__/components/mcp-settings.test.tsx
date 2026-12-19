@@ -320,7 +320,7 @@ it("reports successful manual label sync while retaining the inbox setup retry o
   const retry = await screen.findByRole("button", { name: "Retry enabling requests" });
 
   const labels = within(mountLabelsSync().container);
-  const sync = await labels.findByRole("button", { name: "Sync labels now" });
+  const sync = await labels.findByRole("button", { name: "Sync feed tags now" });
   expect(labels.queryByRole("alert")).not.toBeInTheDocument();
   await user.click(sync);
   expect(await labels.findByRole("button", { name: "Sync completed" })).toBeVisible();
