@@ -28,7 +28,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const NotApproved: Story = {};
-export const WaitingForPairing: Story = { args: { status: "enabled" } };
+export const ReadEnabled: Story = { args: { status: "enabled" } };
 export const PairedWithWrite: Story = {
   args: { status: "write_enabled", paired: true, command: String.raw`C:\Program Files\Ultra RSS Reader\urr-mcp.exe` },
 };

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+### Changed
+
+- ローカル MCP の読み取り許可をアカウントごとに保存し、URR やクライアントを再起動した後も購読一覧とラベルを取得できるようにしました。
+
 ## [0.67.65] - 2026-12-18
 
 ### Added

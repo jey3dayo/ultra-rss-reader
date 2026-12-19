@@ -58,7 +58,13 @@ impl Listener {
 
     pub async fn accept(&mut self) -> io::Result<UnixStream> {
         let (stream, _) = self.socket.accept().await?;
-        check_peer(&stream)?;
+        check_peer(&stream).map_err(|error| {
+            if error.kind() == io::ErrorKind::NotConnected {
+                io::Error::from(io::ErrorKind::ConnectionAborted)
+            } else {
+                error
+            }
+        })?;
         Ok(stream)
     }
 }

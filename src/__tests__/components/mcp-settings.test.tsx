@@ -19,7 +19,14 @@ afterEach(() => {
 
 const command = String.raw`D:\Applications\RSS リーダー\urr-mcp.exe`;
 
-function setup({ inbox = false, read = false, paired = true, reportExchange = false, copy = () => null } = {}) {
+function setup({
+  inbox = false,
+  read = false,
+  disconnected = false,
+  paired = true,
+  reportExchange = false,
+  copy = () => null,
+} = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, i) => ({
@@ -75,7 +82,7 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
       case "get_local_mcp_access": {
         if (accessFailed) throw new Error("Access is temporarily unavailable");
         const snapshot = {
-          status: !inbox ? "blocked" : read ? "enabled" : "disabled",
+          status: !inbox ? "blocked" : !read ? "disabled" : disconnected ? "read_unavailable" : "enabled",
           paired: read && paired,
           command,
         };
@@ -84,6 +91,7 @@ function setup({ inbox = false, read = false, paired = true, reportExchange = fa
         return delay ? delay.then(() => snapshot) : snapshot;
       }
       case "set_local_mcp_access":
+        disconnected = false;
         read = args.enabled === true;
         return read ? "enabled" : "disabled";
       case "copy_to_clipboard":
@@ -141,7 +149,7 @@ it("scopes both permissions to the chosen FreshRSS account and copies only the c
   });
   expect(calls.some(({ cmd }) => cmd === "set_local_mcp_access")).toBe(false);
   await user.click(read);
-  expect(await screen.findByText(/Read access approved.*Paired/)).toBeVisible();
+  expect(await screen.findByText("Read access approved")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Copy settings JSON" }));
   expect(await screen.findByText("Copied")).toBeVisible();
   expect(calls).toContainEqual({
@@ -150,8 +158,24 @@ it("scopes both permissions to the chosen FreshRSS account and copies only the c
   });
   await user.click(intake);
   await waitFor(() => expect(read).toHaveAttribute("aria-checked", "false"));
-  expect(screen.queryByText(/Paired/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Read access approved")).not.toBeInTheDocument();
   expect(useUiStore.getState().selectedAccountId).toBe("local");
+});
+
+it.each(["retry", "revoke"])("can %s a saved read grant when MCP fails to start", async (action) => {
+  const user = userEvent.setup();
+  const { calls } = setup({ inbox: true, read: true, disconnected: true });
+  await selectNews(user);
+  expect(await screen.findByText(/MCP service could not start/)).toBeVisible();
+  const read = screen.getByRole("switch", { name: "Allow read access" });
+  expect(read).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("switch", { name: "Allow write access" })).toHaveAttribute("aria-disabled", "true");
+  await user.click(action === "retry" ? screen.getByRole("button", { name: "Retry" }) : read);
+  expect(calls).toContainEqual({
+    cmd: "set_local_mcp_access",
+    args: { accountId: "remote", enabled: action === "retry" },
+  });
+  await waitFor(() => expect(screen.queryByText(/MCP service could not start/)).not.toBeInTheDocument());
 });
 
 it("reports a clipboard rejection and allows retrying the same client configuration", async () => {
@@ -193,11 +217,11 @@ async function selectNews(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("option", { name: "News" }));
 }
 
-it("allows revoking read access while the pairing status is being refreshed", async () => {
+it("allows revoking read access while the access status is being refreshed", async () => {
   const user = userEvent.setup();
   const { calls, delayAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
   await selectNews(user);
-  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
+  expect(await screen.findByText("Read access approved")).toBeVisible();
   const read = screen.getByRole("switch", { name: "Allow read access" });
   const refresh = createDeferred<void>();
   const queryKey = queryKeys.localMcpAccess.byAccount("remote");
@@ -219,7 +243,7 @@ it("keeps the switches and JSON visible after an access refresh fails, without a
   const user = userEvent.setup();
   const { calls, failAccess, queryClient } = setup({ inbox: true, read: true, paired: false });
   await selectNews(user);
-  expect(await screen.findByText(/Waiting for pairing/)).toBeVisible();
+  expect(await screen.findByText("Read access approved")).toBeVisible();
   const read = screen.getByRole("switch", { name: "Allow read access" });
   failAccess(true);
   await act(() => queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") }));

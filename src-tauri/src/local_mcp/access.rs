@@ -1,14 +1,12 @@
 use std::io::ErrorKind;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusqlite::{Connection, Transaction, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::json;
 use tokio::runtime::Handle;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
-use uuid::Uuid;
 
 use super::metadata::safe_text;
 use super::protocol::{self, Credential, Failure, Operation, Request, MAX_RESPONSE, TIMEOUT};
@@ -37,7 +35,6 @@ impl Default for Access {
 }
 
 struct Session {
-    paired: Arc<AtomicBool>,
     scope: Scope,
     permission: Permission,
     writes: Arc<Mutex<Writes>>,
@@ -96,35 +93,83 @@ fn scope(conn: &Connection, account: &str) -> Result<(Scope, Channel), Failure> 
     ))
 }
 
+fn granted_scope(conn: &Connection, account: &str) -> Result<(Scope, Channel), Failure> {
+    let enabled = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM feed_tag_inbox WHERE account_id=?1 AND mcp_read_enabled=1)", [account], |row| row.get::<_, bool>(0)
+    ).map_err(|_| Failure::Unavailable)?;
+    if !enabled {
+        return Err(Failure::AccessDenied);
+    }
+    scope(conn, account)
+}
+
+fn forget_read_access(db: &Mutex<DbManager>, account: &str) -> Result<(), Failure> {
+    db.lock()
+        .map_err(|_| Failure::Unavailable)?
+        .writer()
+        .execute(
+            "UPDATE feed_tag_inbox SET mcp_read_enabled=0 WHERE account_id=?1",
+            [account],
+        )
+        .map_err(|_| Failure::Unavailable)?;
+    Ok(())
+}
+
+fn saved_account(db: &Mutex<DbManager>) -> Result<Option<String>, Failure> {
+    db.lock()
+        .map_err(|_| Failure::Unavailable)?
+        .reader()
+        .query_row(
+            "SELECT account_id FROM feed_tag_inbox WHERE mcp_read_enabled=1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|_| Failure::Unavailable)
+}
+
 fn account_scope(db: &Mutex<DbManager>, account: &str) -> Result<Scope, Failure> {
     let manager = db.lock().map_err(|_| Failure::Unavailable)?;
     Ok(scope(manager.reader(), account)?.0)
 }
 
 impl Access {
-    pub(crate) fn snapshot(&self, db: &Mutex<DbManager>, account: &str) -> (Status, bool) {
-        let Ok(mut active) = self.active.lock() else {
-            return (Status::Blocked, false);
-        };
+    pub(crate) fn snapshot(
+        &self,
+        db: &Mutex<DbManager>,
+        account: &str,
+    ) -> Result<(Status, bool), Failure> {
+        let mut active = self.active.lock().map_err(|_| Failure::Unavailable)?;
         Self::retire_stale(&mut active, db);
-        match (active.as_ref(), account_scope(db, account)) {
-            (Some(session), Ok(current))
-                if session.scope == current && !session.worker.is_finished() =>
+        Ok(match saved_account(db)?.as_deref() {
+            Some(owner) if owner != account => (Status::OtherAccount, false),
+            Some(_) => match active
+                .as_ref()
+                .filter(|session| session.scope.account == account)
             {
-                let status = match session.permission {
-                    Permission::Read => Status::Enabled,
-                    Permission::Write => Status::WriteEnabled,
-                };
-                (status, session.paired.load(Ordering::Relaxed))
-            }
-            (Some(session), Ok(_))
-                if session.scope.account != account && !session.worker.is_finished() =>
-            {
-                (Status::OtherAccount, false)
-            }
-            (_, Ok(_)) => (Status::Disabled, false),
-            _ => (Status::Blocked, false),
-        }
+                Some(session) => {
+                    let status = match session.permission {
+                        Permission::Read => Status::Enabled,
+                        Permission::Write => Status::WriteEnabled,
+                    };
+                    (
+                        status,
+                        session
+                            .writes
+                            .lock()
+                            .map_err(|_| Failure::Unavailable)?
+                            .client_id
+                            .is_some(),
+                    )
+                }
+                None => (Status::ReadUnavailable, false),
+            },
+            None => match account_scope(db, account) {
+                Ok(_) => (Status::Disabled, false),
+                Err(Failure::AccessDenied) => (Status::Blocked, false),
+                Err(error) => return Err(error),
+            },
+        })
     }
 
     pub(crate) fn set(
@@ -136,6 +181,7 @@ impl Access {
     ) -> Result<(), Failure> {
         let mut active = self.active.lock().map_err(|_| Failure::Unavailable)?;
         let Some(permission) = permission else {
+            forget_read_access(&db, account)?;
             Self::end(&mut active, account);
             return Ok(());
         };
@@ -154,7 +200,27 @@ impl Access {
         }
         let key = Credential::new();
         let listener = Listener::bind(key.endpoint).map_err(|_| Failure::Unavailable)?;
+        let manager = db.lock().map_err(|_| Failure::Unavailable)?;
+        let tx = manager
+            .writer()
+            .unchecked_transaction()
+            .map_err(|_| Failure::Unavailable)?;
+        if self::scope(&tx, account)?.0 != scope {
+            return Err(Failure::AccessDenied);
+        }
+        tx.execute(
+            "UPDATE feed_tag_inbox SET mcp_read_enabled=1 WHERE account_id=?1",
+            [account],
+        )
+        .map_err(|_| Failure::Unavailable)?;
         credential::store(&key)?;
+        let commit = tx.commit();
+        drop(manager);
+        if commit.is_err() {
+            Self::stop(&mut active);
+            credential::revoke();
+            return Err(Failure::Unavailable);
+        }
         if let Some(previous) = active.take() {
             previous.stop();
         }
@@ -166,29 +232,43 @@ impl Access {
             permit: Arc::clone(&self.readers),
             on_label_change,
         };
-        let paired = Arc::new(AtomicBool::new(false));
         *active = Some(Session {
-            paired: Arc::clone(&paired),
             scope,
             permission,
             writes: Arc::clone(&worker_state.writes),
-            worker: tokio::spawn(serve(listener, key, worker_state, paired)),
+            worker: tokio::spawn(serve(listener, key, worker_state)),
             runtime: Handle::current(),
         });
         Ok(())
     }
 
-    pub(crate) fn revoke_account(&self, account: &str) {
+    pub(crate) fn restore(&self, db: Arc<Mutex<DbManager>>) -> Result<(), Failure> {
+        if let Some(account) = saved_account(&db)? {
+            self.set(db, &account, Some(Permission::Read), Arc::new(|_| {}))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn retire_stale_account(&self, db: &Mutex<DbManager>, account: &str) {
         if let Ok(mut active) = self.active.lock() {
-            Self::end(&mut active, account);
+            if active
+                .as_ref()
+                .is_some_and(|session| session.scope.account == account)
+            {
+                Self::retire_stale(&mut active, db);
+            }
         }
     }
 
     fn retire_stale(active: &mut Option<Session>, db: &Mutex<DbManager>) {
         let revoke = active.as_ref().is_some_and(|session| {
             session.worker.is_finished()
-                || match account_scope(db, &session.scope.account) {
-                    Ok(current) => current != session.scope,
+                || match db
+                    .lock()
+                    .map_err(|_| Failure::Unavailable)
+                    .and_then(|manager| granted_scope(manager.reader(), &session.scope.account))
+                {
+                    Ok((current, _)) => current != session.scope,
                     Err(Failure::AccessDenied) => true,
                     Err(_) => false,
                 }
@@ -252,14 +332,7 @@ struct WorkerState {
 }
 
 impl WorkerState {
-    fn dispatch(
-        &self,
-        request: Request,
-        client_id: Option<Uuid>,
-    ) -> Result<serde_json::Value, Failure> {
-        if client_id.is_some_and(|id| id != request.client_id) {
-            return Err(Failure::AccessDenied);
-        }
+    fn dispatch(&self, request: Request) -> Result<serde_json::Value, Failure> {
         let write = request.operation.validated_write()?;
         if write.is_some() && self.permission != Permission::Write {
             return Err(Failure::WriteNotAllowed);
@@ -272,14 +345,20 @@ impl WorkerState {
             };
             let tx = Transaction::new_unchecked(manager.writer(), behavior)
                 .map_err(|_| Failure::Unavailable)?;
-            let (current, channel) = scope(&tx, &self.scope.account)?;
+            let (current, channel) = granted_scope(&tx, &self.scope.account)?;
             if current != self.scope {
                 return Err(Failure::AccessDenied);
             }
             let mut writes = self.writes.lock().map_err(|_| Failure::Unavailable)?;
+            if writes.client_id.is_some_and(|id| id != request.client_id) {
+                return Err(Failure::AccessDenied);
+            }
             let (result, changed) =
                 writes.call(&tx, &channel, &current.receiver, control, mutation)?;
             tx.commit().map_err(|_| Failure::Unavailable)?;
+            if result["status"] != "blocked" {
+                writes.client_id = Some(request.client_id);
+            }
             drop(writes);
             drop(manager);
             if changed {
@@ -291,18 +370,12 @@ impl WorkerState {
                 .reader()
                 .unchecked_transaction()
                 .map_err(|_| Failure::Unavailable)?;
-            read(&snapshot, &self.scope, request, client_id)
+            read(&snapshot, &self.scope, request)
         }
     }
 }
 
-async fn serve(
-    mut listener: Listener,
-    key: Credential,
-    state: WorkerState,
-    paired: Arc<AtomicBool>,
-) {
-    let mut client_id = None;
+async fn serve(mut listener: Listener, key: Credential, state: WorkerState) {
     let mut failures = 0;
     loop {
         let mut connection = match listener.accept().await {
@@ -322,18 +395,11 @@ async fn serve(
         };
         let session = async {
             let (request, client, server) = protocol::receive(&mut connection, &key).await?;
-            let requested_id = request.client_id;
-            let paired_id = client_id;
             let work = state.clone();
-            let result = match start_read(&state.permit, move || work.dispatch(request, paired_id))
-            {
+            let result = match start_read(&state.permit, move || work.dispatch(request)) {
                 Ok(task) => task.await.unwrap_or(Err(Failure::Unavailable)),
                 Err(error) => Err(error),
             };
-            if result.is_ok() {
-                client_id.get_or_insert(requested_id);
-                paired.store(true, Ordering::Relaxed);
-            }
             tracing::info!(
                 code = result.as_ref().err().map_or("ok", Failure::code),
                 "Local MCP request"
@@ -344,17 +410,9 @@ async fn serve(
     }
 }
 
-fn read(
-    conn: &Connection,
-    grant: &Scope,
-    request: Request,
-    client_id: Option<Uuid>,
-) -> Result<serde_json::Value, Failure> {
-    if client_id.is_some_and(|id| id != request.client_id) {
-        return Err(Failure::AccessDenied);
-    }
+fn read(conn: &Connection, grant: &Scope, request: Request) -> Result<serde_json::Value, Failure> {
     let limit = request.limit()?;
-    let (scope, channel) = scope(conn, &grant.account)?;
+    let (scope, channel) = granted_scope(conn, &grant.account)?;
     if scope != *grant {
         return Err(Failure::AccessDenied);
     }

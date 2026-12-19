@@ -112,6 +112,7 @@ const MIGRATION_OWNER_BY_DESCRIPTION_PATTERN = [
   [/^reader_/, "reader"],
   [/^account_/, "accounts"],
   [/^local_account_sync_/, "local-account-sync"],
+  [/^local_mcp_/, "local-mcp"],
   [/^folder_/, "folders"],
   [/^sync_/, "sync"],
   [/^reset_empty_freshrss_feed_sync_state$/, "sync"],

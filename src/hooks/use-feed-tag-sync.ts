@@ -268,8 +268,8 @@ export function useLocalMcpAccess(accountId: string) {
     refetchOnMount: "always",
     gcTime: 0,
     refetchInterval: ({ state }) => {
-      const info = state.data;
-      return info && !info.paired && (info.status === "enabled" || info.status === "write_enabled") ? 3000 : false;
+      const status = state.data?.status;
+      return status === "enabled" || status === "write_enabled" ? 3000 : false;
     },
     queryFn: async () => Result.unwrap(await getLocalMcpAccess(accountId)),
   });

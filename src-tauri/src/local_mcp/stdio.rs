@@ -127,6 +127,10 @@ impl ServerHandler for Reader {}
 
 impl Reader {
     async fn result(&self, operation: Operation, page: Page) -> CallToolResult {
+        let writing = matches!(
+            &operation,
+            Operation::CreateLabel(_) | Operation::AddLabelAssignments(_)
+        );
         match self
             .call(Request {
                 operation,
@@ -137,9 +141,17 @@ impl Reader {
         {
             Ok(value) if value["status"] == "blocked" => CallToolResult::structured_error(value),
             Ok(value) => CallToolResult::structured(value),
+            Err(error @ (Failure::AppNotRunning | Failure::AccessDenied))
+                if writing && matches!(*self.pairing.lock().await, Pairing::Retired) =>
+            {
+                CallToolResult::structured_error(serde_json::json!({
+                    "code": error.code(),
+                    "hint": "This client cannot write in its current session. To start a new write session, turn write access off and on in URR, restart this client, then send its write request before another client claims the session."
+                }))
+            }
             Err(Failure::AppNotRunning) => CallToolResult::structured_error(serde_json::json!({
                 "code": Failure::AppNotRunning.code(),
-                "hint": "Start URR and allow read access. After turning access off and on, restart this MCP client."
+                "hint": "Start URR and enable MCP read access for the intended account."
             })),
             Err(error) => {
                 CallToolResult::structured_error(serde_json::json!({"code": error.code()}))
@@ -149,7 +161,17 @@ impl Reader {
 
     async fn call(&self, request: Request) -> Result<serde_json::Value, Failure> {
         request.limit()?;
-        let mut pairing = self.pairing.lock().await;
+        let read_only = matches!(
+            &request.operation,
+            Operation::ListSubscriptions | Operation::ListLabels
+        );
+        let mut write_pairing = self.pairing.lock().await;
+        let mut read_pairing = Pairing::New;
+        let pairing = if read_only {
+            &mut read_pairing
+        } else {
+            &mut *write_pairing
+        };
         let key = pairing
             .credential(async {
                 tokio::task::spawn_blocking(credential::read)
@@ -197,7 +219,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn retired_stdio_client_does_not_adopt_the_next_pairing() {
+    async fn retired_write_client_does_not_adopt_the_next_pairing() {
         let mut old_client = Pairing::default();
         let old = Credential::new();
         let old_endpoint = old.endpoint;

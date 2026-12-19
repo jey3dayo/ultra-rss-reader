@@ -27,6 +27,7 @@ pub enum Status {
     Disabled,
     Enabled,
     WriteEnabled,
+    ReadUnavailable,
     OtherAccount,
 }
 
@@ -73,7 +74,9 @@ pub async fn get_local_mcp_access(
     return tauri::async_runtime::spawn_blocking(move || {
         let state = app.try_state::<AppState>().ok_or_else(unavailable)?;
         let access = app.try_state::<Access>().ok_or_else(unavailable)?;
-        let (status, paired) = access.snapshot(&state.db, &account_id);
+        let (status, paired) = access
+            .snapshot(&state.db, &account_id)
+            .map_err(|_| unavailable())?;
         Ok(AccessInfo {
             status,
             paired,
@@ -135,7 +138,10 @@ pub async fn set_local_mcp_access(
                 }),
             )
             .map_err(|_| unavailable())?;
-        Ok(access.snapshot(&state.db, &account_id).0)
+        access
+            .snapshot(&state.db, &account_id)
+            .map(|(status, _)| status)
+            .map_err(|_| unavailable())
     })
     .await
     .map_err(|_| unavailable())?;
@@ -155,7 +161,7 @@ pub async fn set_local_mcp_access(
     feature = "local-mcp-direct"
 ))]
 pub(super) fn revoke_account(app: &AppHandle, account_id: &str) {
-    if let Some(access) = app.try_state::<Access>() {
-        access.revoke_account(account_id);
+    if let (Some(access), Some(state)) = (app.try_state::<Access>(), app.try_state::<AppState>()) {
+        access.retire_stale_account(&state.db, account_id);
     }
 }

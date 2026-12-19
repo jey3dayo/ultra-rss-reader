@@ -287,7 +287,19 @@ pub fn run() {
                 all(debug_assertions, feature = "local-mcp-preview"),
                 feature = "local-mcp-direct"
             ))]
-            app.manage(local_mcp::Access::default());
+            {
+                let access = local_mcp::Access::default();
+                let db = Arc::clone(&sync_db);
+                let access = tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(
+                    move || {
+                        if access.restore(db).is_err() {
+                            tracing::warn!("Could not restore local MCP read access");
+                        }
+                        access
+                    },
+                ))?;
+                app.manage(access);
+            }
             app.manage(PendingUpdate::default());
 
             // Start background periodic sync

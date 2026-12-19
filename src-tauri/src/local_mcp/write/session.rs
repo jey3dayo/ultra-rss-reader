@@ -22,6 +22,7 @@ const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Default)]
 pub(in crate::local_mcp) struct Writes {
+    pub(in crate::local_mcp) client_id: Option<Uuid>,
     revoked: bool,
     previews: BTreeMap<Uuid, Preview>,
 }

@@ -15,12 +15,18 @@ type Props = Pick<Access, "paired" | "command" | "pending" | "failed" | "change"
 
 export function McpAccessView({ status, paired, command, pending, failed, change, copy, recheck }: Props) {
   const { t } = useTranslation("settings");
-  const readEnabled = status === "enabled" || status === "write_enabled";
+  const connected = status === "enabled" || status === "write_enabled";
+  const readEnabled = connected || status === "read_unavailable";
   return (
     <>
       <SettingsSection heading={t("local_mcp.heading")} note={t("local_mcp.note")} surface="flat">
         {failed && <SettingsErrorCard message={t("local_mcp.error")} />}
         <McpStatus status={status} paired={paired} recheck={recheck} />
+        {status === "read_unavailable" && !recheck && (
+          <SettingsActionButton disabled={pending} onClick={() => change({ enabled: true })}>
+            {t("local_mcp.retry")}
+          </SettingsActionButton>
+        )}
         <LabeledSwitchRow
           label={t("local_mcp.access")}
           descriptionPlacement="below"
@@ -34,7 +40,7 @@ export function McpAccessView({ status, paired, command, pending, failed, change
           descriptionPlacement="below"
           description={t("local_mcp.write_tools")}
           checked={status === "write_enabled"}
-          disabled={pending || !readEnabled || Boolean(recheck)}
+          disabled={pending || !connected || Boolean(recheck)}
           onChange={(writeAccess) => change({ enabled: true, writeAccess })}
         />
         <p className="text-sm text-foreground-soft">{t("local_mcp.excluded")}</p>
@@ -66,9 +72,7 @@ function McpStatus({ status, paired, recheck }: Pick<Props, "status" | "paired" 
   return (
     <p role="status" className="pb-2 text-sm text-foreground-soft">
       {t(`local_mcp.${status}`)}
-      {(status === "enabled" || status === "write_enabled") && (
-        <> · {t(paired ? "local_mcp.paired" : "local_mcp.waiting")}</>
-      )}
+      {status === "write_enabled" && <> · {t(paired ? "local_mcp.paired" : "local_mcp.waiting")}</>}
     </p>
   );
 }

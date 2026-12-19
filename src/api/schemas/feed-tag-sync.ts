@@ -34,6 +34,7 @@ export const LocalMcpAccessSchema = v.picklist([
   "disabled",
   "enabled",
   "write_enabled",
+  "read_unavailable",
   "other_account",
 ]);
 export const LocalMcpAccessInfoSchema = s.strictObject({
