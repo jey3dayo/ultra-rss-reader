@@ -8,7 +8,6 @@ import {
   getTagArticleCountsArgs,
   listArticlesByTagArgs,
   MuteKeywordDtoSchema,
-  MuteKeywordScopeSchema,
   renameTagArgs,
   setMuteAutoMarkReadArgs,
   TagArticleCountsSchema,
@@ -89,6 +88,14 @@ describe("tag settings and reader tag contracts", () => {
     expect(() => parse(TagDtoSchema, { id: "tag-1", name: "   ", color: null })).toThrow();
   });
 
+  it("normalizes six-digit hex tag colors and rejects malformed colors", () => {
+    const tag = { id: "tag-1", name: "Review" };
+    expect(parse(TagDtoSchema, { ...tag, color: "#ABCDEF" }).color).toBe("#abcdef");
+    for (const color of ["ABCDEF", "#abc", "#ABCDEG"]) {
+      expect(() => parse(TagDtoSchema, { ...tag, color })).toThrow();
+    }
+  });
+
   it("separates tag metadata and article assignment cache updates", () => {
     expect(resolveTagMutationInvalidationQueryKeys("create")).toEqual([["tags"]]);
     expect(resolveTagMutationInvalidationQueryKeys("articleAssignment")).toEqual([
@@ -147,24 +154,16 @@ describe("mute settings contracts", () => {
     expect(() => parse(MuteKeywordKeywordSchema, "   ")).toThrow();
   });
 
-  it("keeps mute keyword response schemas independent from tag visual contracts", () => {
-    expect(parse(MuteKeywordScopeSchema, "body")).toBe("body");
-    expect(MuteKeywordScopeSchema.options).toEqual(["title", "body", "title_and_body"]);
-    expect(
-      parse(MuteKeywordDtoSchema, {
-        id: "mute-1",
-        keyword: "spoiler",
-        scope: "title_and_body",
-        created_at: "2026-05-09T00:00:00Z",
-        updated_at: "2026-05-09T00:05:00Z",
-      }),
-    ).toEqual({
+  it("rejects an unexpected color on a valid mute keyword", () => {
+    const keyword = {
       id: "mute-1",
       keyword: "spoiler",
-      scope: "title_and_body",
+      scope: "body",
       created_at: "2026-05-09T00:00:00Z",
       updated_at: "2026-05-09T00:05:00Z",
-    });
+    };
+    expect(parse(MuteKeywordDtoSchema, keyword)).toEqual(keyword);
+    expect(() => parse(MuteKeywordDtoSchema, { ...keyword, color: "#abcdef" })).toThrow();
   });
 
   it("keeps mute keyword response text non-blank and trims backend payloads", () => {

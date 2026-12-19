@@ -78,7 +78,7 @@ describe("useAddFeedDialogActions", () => {
     expect(resolveAddFeedDiscoveryAction(feeds, 7)).toEqual(expected);
   });
 
-  function renderFeedActions(url: string, language: "ja" | "en") {
+  function renderFeedActions(url: string, language: "ja" | "en", isManualUrlValid = true) {
     const dispatch = vi.fn();
     const { result } = renderHook(() =>
       useAddFeedDialogActions({
@@ -95,8 +95,8 @@ describe("useAddFeedDialogActions", () => {
         },
         dispatch,
         derived: {
-          hasManualUrl: true,
-          isManualUrlValid: true,
+          hasManualUrl: Boolean(url.trim()),
+          isManualUrlValid,
           urlHint: null,
           urlHintTone: "muted",
           isSubmitDisabled: false,
@@ -118,6 +118,24 @@ describe("useAddFeedDialogActions", () => {
 
     return { result, dispatch };
   }
+
+  it("ignores a blank URL on submit", async () => {
+    const { result, dispatch } = renderFeedActions("  ", "en");
+
+    await result.current.handleSubmit();
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(addLocalFeed).not.toHaveBeenCalled();
+  });
+
+  it("reports an invalid manual URL before adding a feed when none is selected", async () => {
+    const { result, dispatch } = renderFeedActions("invalid", "en", false);
+
+    await result.current.handleSubmit();
+
+    expect(dispatch).toHaveBeenCalledWith({ type: "set-submit-error", error: t("invalid_feed_url") });
+    expect(addLocalFeed).not.toHaveBeenCalled();
+  });
 
   it.each(["handleDiscover", "handleSubmit"] as const)("localizes reworded URL failures in %s", async (action) => {
     await i18n.changeLanguage("ja");

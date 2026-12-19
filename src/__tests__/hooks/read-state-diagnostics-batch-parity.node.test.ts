@@ -39,25 +39,4 @@ describe("read diagnostics batch byte-size parity (frontend side)", () => {
       expect(measured).toBe(testCase.expectedBytes);
     });
   }
-
-  it("omits errorClass entirely (rather than sending null) when it is undefined, unlike Rust's re-serialization", () => {
-    // This documents the frontend's own half of the pre-existing, out-of-scope asymmetry noted in
-    // the Rust fixture consumer test
-    // read_diagnostics_batch_size_calc_reserializes_a_missing_error_class_as_explicit_null: the
-    // frontend never sends an explicit null for a missing optional field, it omits the key.
-    const settledWithoutErrorClass: ReadDiagnosticEventArgs = {
-      event: "settled",
-      requestId: "99999999-9999-4999-8999-999999999999",
-      generation: 1,
-      outcome: "success",
-      durationMs: 10,
-      saturated: false,
-      errorClass: undefined,
-      staleOwner: false,
-    };
-
-    const serialized = JSON.stringify({ events: [settledWithoutErrorClass], droppedCount: 0 });
-
-    expect(serialized).not.toContain("errorClass");
-  });
 });

@@ -23,9 +23,14 @@ describe("useAccountSyncStatus", () => {
     vi.restoreAllMocks();
   });
 
-  it("uses the shared account sync status query key prefix", () => {
-    expect(accountSyncStatusQueryKey()).toEqual(["account-sync-status"]);
-    expect(accountSyncStatusQueryKey("acc-1")).toEqual(["account-sync-status", "acc-1"]);
+  it.each([null, "  "])("rejects forced refetch without a usable account id (%j) before IPC", async (accountId) => {
+    const getStatus = vi.spyOn(tauriCommands, "getAccountSyncStatus");
+    const { result } = renderHook(() => useAccountSyncStatus(accountId), { wrapper });
+
+    await expect(result.current.refetch({ throwOnError: true })).rejects.toThrow(
+      "useAccountSyncStatus queryFn called without accountId",
+    );
+    expect(getStatus).not.toHaveBeenCalled();
   });
 
   it("reads cached statuses through the shared account sync status query key", () => {

@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
-import { createTestQueryClient } from "@tests/helpers/create-wrapper";
+import { createQueryWrapper, createTestQueryClient } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAccountDetailSyncControls } from "@/components/settings/hooks/account-detail/use-account-detail-sync-controls";
 import { useAccountSyncToggle } from "@/components/settings/hooks/use-account-sync-toggle";
+import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -27,6 +28,48 @@ describe("useAccountSyncToggle", () => {
   beforeEach(() => {
     updateAccountSyncMock.mockReset();
     useUiStore.setState(useUiStore.getInitialState(), true);
+  });
+
+  it("ignores a toggle for a missing account", async () => {
+    const { wrapper } = createQueryWrapper();
+    const { result } = renderHook(() => useAccountSyncToggle([account], i18n.getFixedT(null, "settings")), { wrapper });
+
+    await result.current("missing", false);
+
+    expect(updateAccountSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("releases the write lock without invalidating sync status when the update rejects", async () => {
+    const { wrapper, queryClient } = createQueryWrapper();
+    const statusKey = accountSyncStatusQueryKey(account.id);
+    queryClient.setQueryData(statusKey, { error_count: 0 });
+    updateAccountSyncMock.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useAccountSyncToggle([account], i18n.getFixedT(null, "settings")), { wrapper });
+
+    await expect(result.current(account.id, false)).rejects.toThrow("offline");
+
+    expect(useAccountSyncWriteStore.getState().pendingAccountIds.has(account.id)).toBe(false);
+    expect(queryClient.getQueryState(statusKey)?.isInvalidated).toBe(false);
+  });
+
+  it.each([
+    { succeeds: true, outcome: "success" },
+    { succeeds: false, outcome: "failure" },
+  ])("invalidates only the updated account's sync status on success (result: $outcome)", async ({ succeeds }) => {
+    const { wrapper, queryClient } = createQueryWrapper();
+    const statusKey = accountSyncStatusQueryKey(account.id);
+    const otherStatusKey = accountSyncStatusQueryKey("other-account");
+    queryClient.setQueryData(statusKey, { error_count: 0 });
+    queryClient.setQueryData(otherStatusKey, { error_count: 1 });
+    updateAccountSyncMock.mockResolvedValueOnce(
+      succeeds ? Result.succeed({ ...account, sync_enabled: false }) : Result.fail({ message: "offline" }),
+    );
+    const { result } = renderHook(() => useAccountSyncToggle([account], i18n.getFixedT(null, "settings")), { wrapper });
+
+    await result.current(account.id, false);
+
+    expect(queryClient.getQueryState(statusKey)?.isInvalidated).toBe(succeeds);
+    expect(queryClient.getQueryState(otherStatusKey)?.isInvalidated).toBe(false);
   });
 
   it("persists sync_enabled with the account's other sync settings and updates the cache", async () => {

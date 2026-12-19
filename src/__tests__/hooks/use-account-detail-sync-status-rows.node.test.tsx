@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AccountSyncStatusDto } from "@/api/tauri-commands";
 import { useAccountDetailSyncStatusRows } from "@/components/settings/hooks/account-detail/use-account-detail-sync-status-rows";
 
@@ -50,6 +50,29 @@ describe("useAccountDetailSyncStatusRows", () => {
         t,
       }),
     );
+
+    expect(result.current).toEqual([]);
+  });
+
+  it.each([
+    { day: 13, key: "account.synced_today_at" },
+    { day: 12, key: "account.synced_date_at" },
+  ])("labels the last successful sync on April $day with $key", ({ day, key }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 3, 13, 12));
+      const syncStatus = createSyncStatus({ last_success_at: new Date(2026, 3, day, 9).toISOString() });
+      const { result } = renderHook(() => useAccountDetailSyncStatusRows({ syncStatus, language: "en", t }));
+
+      expect(result.current).toEqual([{ label: "label:account.last_sync_success", value: `label:${key}` }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("omits a retry time that has already passed", () => {
+    const syncStatus = createSyncStatus({ next_retry_at: "2000-04-13T10:00:00Z" });
+    const { result } = renderHook(() => useAccountDetailSyncStatusRows({ syncStatus, language: "en", t }));
 
     expect(result.current).toEqual([]);
   });

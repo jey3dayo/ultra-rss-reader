@@ -1,7 +1,7 @@
 import { Result } from "@praha/byethrow";
 import { cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
-import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "@/api/schemas";
 import type { AccountDto } from "@/api/tauri-commands";
 import { useAccountCredentialAccessCheck } from "@/components/reader/hooks/sidebar/use-account-credential-access-check";
+import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
 setupBrowserTestDom();
@@ -37,6 +39,30 @@ describe("useAccountCredentialAccessCheck", () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each([
+    { outcome: "success", response: Result.succeed(verifiedAccount), invalidateStatus: true },
+    {
+      outcome: "failure",
+      response: Result.fail({ type: "UserVisible", message: "Denied" } satisfies AppError),
+      invalidateStatus: false,
+    },
+  ])("invalidates accounts on $outcome and sync status only on success", async ({ response, invalidateStatus }) => {
+    testAccountConnection.mockResolvedValue(response);
+    const { wrapper, queryClient } = createQueryWrapper();
+    const statusKey = accountSyncStatusQueryKey(account.id);
+    const otherStatusKey = accountSyncStatusQueryKey("other");
+    queryClient.setQueryData(queryKeys.accounts.root, [verifiedAccount]);
+    queryClient.setQueryData(statusKey, {});
+    queryClient.setQueryData(otherStatusKey, {});
+    const { result } = renderHook(() => useAccountCredentialAccessCheck(), { wrapper });
+
+    await act(() => result.current.checkConnection(account));
+
+    expect(queryClient.getQueryState(queryKeys.accounts.root)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(statusKey)?.isInvalidated).toBe(invalidateStatus);
+    expect(queryClient.getQueryState(otherStatusKey)?.isInvalidated).toBe(false);
   });
 
   it("keeps account settings closed and confirms with a toast when the check succeeds", async () => {
