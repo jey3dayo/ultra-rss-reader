@@ -51,16 +51,12 @@ fn join_inbox(conn: &Connection, account: &str) {
 
 fn enable(conn: &Connection, account: &str) -> Scope {
     join_inbox(conn, account);
-    conn.execute(
-        "UPDATE feed_tag_inbox SET mcp_read_enabled=1 WHERE account_id=?1",
-        [account],
-    )
-    .unwrap();
-    granted_scope(conn, account).unwrap().0
+    scope(conn, account).unwrap().0
 }
 
 fn subscriptions(after: Option<String>, limit: u16) -> Request {
     Request {
+        account: Some("a".to_string()),
         operation: Operation::ListSubscriptions,
         page: Page {
             after,
@@ -76,20 +72,20 @@ fn read_scope_is_off_by_default_and_invalidates_on_inbox_replacement() {
     let access = Access::default();
     assert!(matches!(
         access.snapshot(&db, "local").unwrap(),
-        (Status::Blocked, false)
+        Status::Blocked
     ));
     assert!(matches!(
         access.snapshot(&db, "a").unwrap(),
-        (Status::Blocked, false)
+        Status::Blocked
     ));
     let grant = enable(db.lock().unwrap().writer(), "a");
     assert!(matches!(
         access.snapshot(&db, "a").unwrap(),
-        (Status::ReadUnavailable, false)
+        Status::Unavailable
     ));
     assert!(matches!(
         access.snapshot(&db, "b").unwrap(),
-        (Status::OtherAccount, false)
+        Status::Blocked
     ));
 
     let guard = db.lock().unwrap();
@@ -114,6 +110,7 @@ fn read_scope_is_off_by_default_and_invalidates_on_inbox_replacement() {
 #[test]
 fn a_failed_grant_lookup_returns_an_error() {
     let db = Mutex::new(manager());
+    join_inbox(db.lock().unwrap().writer(), "a");
     db.lock()
         .unwrap()
         .writer()
@@ -126,46 +123,21 @@ fn a_failed_grant_lookup_returns_an_error() {
 }
 
 #[test]
-fn an_unavailable_saved_grant_stays_visible_and_revocable() {
-    let db = Arc::new(Mutex::new(manager()));
-    {
-        let manager = db.lock().unwrap();
-        enable(manager.writer(), "a");
-        manager
-            .writer()
-            .execute(
-                "UPDATE feed_tag_sync SET group_digest='stale' WHERE account_id='a'",
-                [],
-            )
-            .unwrap();
-    }
-    let access = Access::default();
-    assert_eq!(access.restore(db.clone()), Err(Failure::AccessDenied));
-    assert!(matches!(
-        access.snapshot(&db, "a").unwrap(),
-        (Status::ReadUnavailable, false)
-    ));
-    assert!(matches!(
-        access.snapshot(&db, "b").unwrap(),
-        (Status::OtherAccount, false)
-    ));
-    access.set(db.clone(), "a", None, Arc::new(|_| {})).unwrap();
-    assert_eq!(saved_account(&db).unwrap(), None);
-}
-
-#[test]
-fn reselecting_the_same_folder_revokes_reads_with_the_inbox_still_configured() {
+fn default_route_requires_one_enabled_intake_and_explicit_routes_never_fall_back() {
     let db = manager();
     let conn = db.writer();
     let grant = enable(conn, "a");
-    let tx = conn.unchecked_transaction().unwrap();
-    daily::change_folder(&tx, "a", "/mock").unwrap();
-    tx.commit().unwrap();
-    assert_eq!(scope(conn, "a").unwrap().0.receiver, grant.receiver);
-    assert_eq!(
-        read(conn, &grant, subscriptions(None, 1)),
+    assert!(request_scope(conn, &grant, None).is_ok());
+    enable(conn, "b");
+    assert!(matches!(
+        request_scope(conn, &grant, None),
         Err(Failure::AccessDenied)
-    );
+    ));
+    assert!(request_scope(conn, &grant, Some("a")).is_ok());
+    assert!(matches!(
+        request_scope(conn, &grant, Some("b")),
+        Err(Failure::AccessDenied)
+    ));
 }
 
 #[test]
@@ -205,6 +177,7 @@ fn authenticated_readers_get_bounded_metadata_without_urls_or_other_accounts() {
         conn,
         &grant,
         Request {
+            account: Some("a".to_string()),
             operation: Operation::ListLabels,
             page: Page::default(),
             client_id: Uuid::new_v4(),
@@ -232,8 +205,6 @@ fn authenticated_readers_get_bounded_metadata_without_urls_or_other_accounts() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn revocation_waits_until_the_reply_task_has_stopped() {
-    let db = manager();
-    let scope = enable(db.writer(), "a");
     let (started, running) = tokio::sync::oneshot::channel();
     let worker = tokio::spawn(async move {
         started.send(()).unwrap();
@@ -244,9 +215,7 @@ async fn revocation_waits_until_the_reply_task_has_stopped() {
     let runtime = Handle::current();
     std::thread::spawn(move || {
         Session {
-            scope,
-            permission: Permission::Read,
-            writes: Arc::new(Mutex::new(Writes::default())),
+            routes: watch::channel(BTreeMap::new()).0,
             worker,
             runtime,
         }
@@ -300,15 +269,6 @@ fn changed_account_identity_or_deletion_revokes_scope_but_display_name_does_not(
         read(conn, &grant, subscriptions(None, 1)),
         Err(Failure::AccessDenied)
     );
-    conn.execute(
-        "UPDATE accounts SET server_url='https://example.test' WHERE id='a'",
-        [],
-    )
-    .unwrap();
-    assert_eq!(
-        read(conn, &grant, subscriptions(None, 1)),
-        Err(Failure::AccessDenied)
-    );
     conn.execute("DELETE FROM accounts WHERE id='a'", [])
         .unwrap();
     assert_eq!(
@@ -331,15 +291,14 @@ fn accept_retries_only_transient_errors_and_stops_after_five_backoffs() {
     assert_eq!(accept_retry_delay(ErrorKind::InvalidInput, 0), None);
 }
 
-fn write_worker(permission: Permission) -> WorkerState {
+fn write_worker() -> WorkerState {
     let manager = manager();
     let scope = enable(manager.writer(), "a");
     WorkerState {
         db: Arc::new(Mutex::new(manager)),
         scope,
-        permission,
         writes: Arc::new(Mutex::new(Writes::default())),
-        permit: Arc::new(Semaphore::new(1)),
+        replies_enabled: Arc::new(RwLock::new(true)),
         on_label_change: Arc::new(|_| {}),
     }
 }
@@ -371,6 +330,7 @@ fn create_label(
     use crate::local_mcp::write::Create;
 
     Request {
+        account: Some("a".to_string()),
         operation: Operation::CreateLabel(Create {
             name: name.to_owned(),
             change: mcp_control(request_id, preview_id),
@@ -390,6 +350,7 @@ fn assign_label(
     use crate::local_mcp::write::Assign;
 
     Request {
+        account: Some("a".to_string()),
         operation: Operation::AddLabelAssignments(Assign {
             label_id: label_id.to_owned(),
             subscription_ids: subscriptions,
@@ -401,23 +362,27 @@ fn assign_label(
 }
 
 #[test]
-fn write_requires_explicit_permission_and_the_already_paired_client() {
-    let reader = write_worker(Permission::Read);
+fn clients_can_write_independently_and_cannot_apply_another_clients_preview() {
     let client = Uuid::new_v4();
-    assert_eq!(
-        reader.dispatch(create_label("New", Uuid::new_v4(), None, client)),
-        Err(Failure::WriteNotAllowed)
-    );
-    let writer = write_worker(Permission::Write);
+    let writer = write_worker();
     assert!(writer.dispatch(subscriptions(None, 1)).is_ok());
     let request_id = Uuid::new_v4();
     let preview = writer
         .dispatch(create_label("New", request_id, None, client))
         .expect("the paired client is eligible to preview a label");
     assert_eq!(preview["status"], "preview");
+    let other = Uuid::new_v4();
+    assert!(writer
+        .dispatch(create_label("Different", request_id, None, other))
+        .is_ok());
     assert_eq!(
-        writer.dispatch(create_label("New", Uuid::new_v4(), None, Uuid::new_v4())),
-        Err(Failure::AccessDenied)
+        writer.dispatch(create_label(
+            "New",
+            Uuid::new_v4(),
+            Some(preview_token(&preview)),
+            other
+        )),
+        Err(Failure::PreviewRequired)
     );
     writer.writes.lock().unwrap().revoke();
     assert_eq!(
@@ -441,7 +406,7 @@ fn write_requires_explicit_permission_and_the_already_paired_client() {
 
 #[test]
 fn creation_is_atomic_and_namespaced_and_replays_even_after_a_session_is_replaced() {
-    let mut writer = write_worker(Permission::Write);
+    let mut writer = write_worker();
     let client = Uuid::new_v4();
     let preview_id = Uuid::new_v4();
     let apply_id = Uuid::new_v4();
@@ -541,7 +506,7 @@ fn creation_is_atomic_and_namespaced_and_replays_even_after_a_session_is_replace
 
 #[test]
 fn assignment_preview_blocks_unknown_targets_and_is_rechecked_after_json_intake() {
-    let writer = write_worker(Permission::Write);
+    let writer = write_worker();
     let client = Uuid::new_v4();
     let listing = writer.dispatch(subscriptions(None, 50)).unwrap();
     let ids = listing["subscriptions"].as_array().unwrap();
@@ -640,7 +605,7 @@ fn assignment_preview_blocks_unknown_targets_and_is_rechecked_after_json_intake(
 
 #[test]
 fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
-    let writer = write_worker(Permission::Write);
+    let writer = write_worker();
     let client = Uuid::new_v4();
     let preview = writer
         .dispatch(create_label("Wrong folder", Uuid::new_v4(), None, client))
@@ -691,7 +656,7 @@ fn changed_sync_folder_rejects_reads_and_apply_before_the_grant_is_revoked() {
 
 #[test]
 fn receipt_failure_rolls_back_the_mcp_mutation_and_sync_event() {
-    let writer = write_worker(Permission::Write);
+    let writer = write_worker();
     let client = Uuid::new_v4();
     let preview = writer
         .dispatch(create_label("Not saved", Uuid::new_v4(), None, client))

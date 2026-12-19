@@ -151,7 +151,12 @@ pub(crate) fn configure(
     setting: Setting,
     path: Option<String>,
 ) -> Result<(), AppError> {
-    let _io = IO.lock().map_err(|_| failed())?;
+    let disabling = matches!(setting, Setting::DisableInbox);
+    let _io = if disabling {
+        None
+    } else {
+        Some(IO.lock().map_err(|_| failed())?)
+    };
     if matches!(setting, Setting::ChangeFolder) {
         carry_unseen_files(db, account, path.as_deref().ok_or_else(failed)?)?;
     }
@@ -181,6 +186,10 @@ pub(crate) fn configure(
         }
     }
     tx.commit().map_err(DomainError::from)?;
+    drop(guard);
+    if disabling {
+        inbox::finish_delivery(account)?;
+    }
     Ok(())
 }
 

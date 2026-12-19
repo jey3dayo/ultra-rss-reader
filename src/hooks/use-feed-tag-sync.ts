@@ -9,7 +9,6 @@ import {
   getFeedTagSync,
   getLocalMcpAccess,
   runFeedTagSync,
-  setLocalMcpAccess,
 } from "@/api/tauri-commands/feed-tag-sync";
 import { APP_EVENTS } from "@/constants/events";
 import { getQueryKeyRootName, queryKeys } from "@/lib/query/query-invalidation";
@@ -223,6 +222,10 @@ export function useFeedTagSync(accountId: string) {
       client.setQueryData<Notice>(noticeKey(accountId), null);
       if (isInboxConfigurationAction(setting.action)) {
         client.setQueryData(inboxNoticeKey(accountId), false);
+        await client.invalidateQueries({ queryKey: statusKey(accountId) });
+        void refreshLocalMcpAccess(client);
+        void syncFeedTags(client);
+        return;
       }
       await Promise.all([client.invalidateQueries({ queryKey: statusKey(accountId) }), refreshLocalMcpAccess(client)]);
       if (setting.action === "merge") await refreshTags(client, accountId);
@@ -261,7 +264,6 @@ export function useFeedTagSync(accountId: string) {
 }
 
 export function useLocalMcpAccess(accountId: string) {
-  const client = useQueryClient();
   const queryKey = queryKeys.localMcpAccess.byAccount(accountId);
   const configuration = useQuery({
     queryKey,
@@ -269,28 +271,15 @@ export function useLocalMcpAccess(accountId: string) {
     gcTime: 0,
     refetchInterval: ({ state }) => {
       const status = state.data?.status;
-      return status === "enabled" || status === "write_enabled" ? 3000 : false;
+      return status === "enabled" ? 3000 : false;
     },
     queryFn: async () => Result.unwrap(await getLocalMcpAccess(accountId)),
   });
-  const mutation = useMutation({
-    mutationFn: async ({ enabled, writeAccess }: { enabled: boolean; writeAccess?: boolean }) =>
-      Result.unwrap(
-        await (writeAccess === undefined
-          ? setLocalMcpAccess(accountId, enabled)
-          : setLocalMcpAccess(accountId, enabled, writeAccess)),
-      ),
-    onSettled: () => refreshLocalMcpAccess(client),
-  });
   return {
     status: configuration.data?.status,
-    statusFailed: configuration.isError,
-    statusFetching: configuration.isFetching,
-    paired: configuration.data?.paired ?? false,
     command: configuration.data?.command ?? null,
     retry: configuration.refetch,
-    change: mutation.mutate,
-    pending: configuration.isPending || mutation.isPending,
-    failed: mutation.isError,
+    statusFetching: configuration.isFetching,
+    statusFailed: configuration.isError,
   };
 }

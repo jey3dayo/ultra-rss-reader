@@ -11,7 +11,7 @@ mod write;
 mod write_session;
 
 #[cfg(any(debug_assertions, feature = "local-mcp-direct"))]
-pub(crate) use access::{Access, Permission};
+pub(crate) use access::Access;
 pub use stdio::stdio_main;
 
 #[cfg(test)]

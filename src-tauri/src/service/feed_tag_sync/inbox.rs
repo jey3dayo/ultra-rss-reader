@@ -1,11 +1,31 @@
+use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 
 use rusqlite::{Transaction, TransactionBehavior};
 
 use super::{failed, lock_db, AppError, DbManager, DomainError};
 use crate::infra::db::sqlite_feed_tag::{daily::Channel, inbox};
 use crate::infra::feed_tag_inbox_files::Inbox;
+
+static DELIVERIES: Mutex<BTreeMap<String, Weak<Mutex<()>>>> = Mutex::new(BTreeMap::new());
+
+fn delivery_for(account: &str) -> Result<Arc<Mutex<()>>, AppError> {
+    let mut active = DELIVERIES.lock().map_err(|_| failed())?;
+    active.retain(|_, delivery| delivery.strong_count() > 0);
+    if let Some(delivery) = active.get(account).and_then(Weak::upgrade) {
+        return Ok(delivery);
+    }
+    let delivery = Arc::new(Mutex::new(()));
+    active.insert(account.to_owned(), Arc::downgrade(&delivery));
+    Ok(delivery)
+}
+
+pub(super) fn finish_delivery(account: &str) -> Result<(), AppError> {
+    // The receiver was already revoked in SQLite; drain only its previously authorized output.
+    drop(delivery_for(account)?.lock().map_err(|_| failed())?);
+    Ok(())
+}
 
 pub(super) fn run(db: &Mutex<DbManager>, channel: &Channel) -> (bool, bool) {
     let mut changed = false;
@@ -17,19 +37,31 @@ fn receive(db: &Mutex<DbManager>, channel: &Channel, changed: &mut bool) -> Resu
     let Some(folder) = channel.folder.as_ref() else {
         return Ok(false);
     };
-    let receiver = {
-        let guard = lock_db(db)?;
-        channel.check(guard.reader())?;
-        inbox::receiver(guard.reader(), &channel.account)?
+    let delivery = delivery_for(&channel.account)?;
+    let (receiver, folders) = {
+        let _delivery = delivery.lock().map_err(|_| failed())?;
+        let receiver = {
+            let guard = lock_db(db)?;
+            channel.check(guard.reader())?;
+            inbox::receiver(guard.reader(), &channel.account)?
+        };
+        let Some(receiver) = receiver else {
+            return Ok(false);
+        };
+        let folders = Inbox::open(Path::new(folder), &channel.group, &receiver)?;
+        (receiver, folders)
     };
-    let Some(receiver) = receiver else {
-        return Ok(false);
-    };
-    let folders = Inbox::open(Path::new(folder), &channel.group, &receiver)?;
     let mut failed_items = false;
     for item in folders.pending()? {
+        let bytes = match item.read() {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                failed_items = true;
+                continue;
+            }
+        };
+        let _delivery = delivery.lock().map_err(|_| failed())?;
         let processed = (|| {
-            let bytes = item.read()?;
             let guard = lock_db(db)?;
             let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
                 .map_err(DomainError::from)?;
@@ -46,8 +78,12 @@ fn receive(db: &Mutex<DbManager>, channel: &Channel, changed: &mut bool) -> Resu
             Err(_) => failed_items = true,
         }
     }
+    let _delivery = delivery.lock().map_err(|_| failed())?;
     let catalog = {
         let guard = lock_db(db)?;
+        if inbox::receiver(guard.reader(), &channel.account)?.as_deref() != Some(&receiver) {
+            return Ok(failed_items);
+        }
         inbox::catalog(guard.reader(), channel, &receiver)?
     };
     folders.catalog(&serde_json::to_vec(&catalog).map_err(|_| failed())?)?;
@@ -94,6 +130,30 @@ mod tests {
         let outcome = run_account(db);
         assert!(!outcome.failed && !outcome.inbox_failed);
         root.join(status(db, "a").unwrap().inbox_folder.unwrap())
+    }
+
+    #[test]
+    fn disabling_intake_does_not_wait_for_another_accounts_delivery_or_folder_exchange() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = fixture(temp.path());
+        configure(&db, "a", Setting::EnableInbox, None).unwrap();
+        std::thread::scope(|threads| {
+            let exchange = super::super::IO.lock().unwrap();
+            let other_delivery = delivery_for("b").unwrap();
+            let writing_other_account = other_delivery.lock().unwrap();
+            let (done, result) = std::sync::mpsc::channel();
+            let db = &db;
+            threads.spawn(move || {
+                let _ = done.send(configure(db, "a", Setting::DisableInbox, None));
+            });
+            let disabled = result.recv_timeout(std::time::Duration::from_secs(3));
+            drop(writing_other_account);
+            drop(exchange);
+            disabled.unwrap().unwrap();
+        });
+        assert!(inbox::receiver(db.lock().unwrap().reader(), "a")
+            .unwrap()
+            .is_none());
     }
 
     fn submit(folder: &Path, id: &str, name: &str) {

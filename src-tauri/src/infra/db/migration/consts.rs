@@ -474,6 +474,3 @@ BEGIN
     WHERE kind = 'mute_keyword' AND key = lower(trim(NEW.keyword)) AND key2 = NEW.scope;
 END;
 ";
-
-pub(super) const MIGRATION_V40: &str =
-    include_str!("../../../../migrations/V40__local_mcp_read_access.sql");

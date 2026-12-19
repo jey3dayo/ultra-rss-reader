@@ -22,9 +22,8 @@ const PREVIEW_TTL: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Default)]
 pub(in crate::local_mcp) struct Writes {
-    pub(in crate::local_mcp) client_id: Option<Uuid>,
     revoked: bool,
-    previews: BTreeMap<Uuid, Preview>,
+    previews: BTreeMap<(Uuid, Uuid), Preview>,
 }
 
 struct Preview {
@@ -50,6 +49,7 @@ impl Writes {
         tx: &Transaction<'_>,
         channel: &Channel,
         receiver: &str,
+        client: Uuid,
         control: &Control,
         mutation: Mutation,
     ) -> Result<(Value, bool), Failure> {
@@ -61,9 +61,15 @@ impl Writes {
             .retain(|_, preview| preview.created_at.elapsed() <= PREVIEW_TTL);
         match control.mode {
             Mode::Preview => self
-                .preview(tx, channel, receiver, control.request_id, mutation)
+                .preview(
+                    tx,
+                    channel,
+                    receiver,
+                    (client, control.request_id),
+                    mutation,
+                )
                 .map(|result| (result, false)),
-            Mode::Apply => self.apply(tx, channel, receiver, control, mutation),
+            Mode::Apply => self.apply(tx, channel, receiver, client, control, mutation),
         }
     }
 
@@ -72,10 +78,10 @@ impl Writes {
         tx: &Transaction<'_>,
         channel: &Channel,
         receiver: &str,
-        preview_id: Uuid,
+        preview_request: (Uuid, Uuid),
         mutation: Mutation,
     ) -> Result<Value, Failure> {
-        if let Some(preview) = self.previews.get(&preview_id) {
+        if let Some(preview) = self.previews.get(&preview_request) {
             if preview.mutation != mutation {
                 return Err(Failure::RequestIdConflict);
             }
@@ -98,7 +104,7 @@ impl Writes {
             created_at: Instant::now(),
         };
         let value = preview.result();
-        self.previews.insert(preview_id, preview);
+        self.previews.insert(preview_request, preview);
         Ok(value)
     }
 
@@ -107,6 +113,7 @@ impl Writes {
         tx: &Transaction<'_>,
         channel: &Channel,
         receiver: &str,
+        client: Uuid,
         control: &Control,
         mutation: Mutation,
     ) -> Result<(Value, bool), Failure> {
@@ -131,10 +138,10 @@ impl Writes {
         let (preview_request, preview) = self
             .previews
             .iter()
-            .find(|(_, preview)| preview.id == preview_id)
+            .find(|((owner, _), preview)| *owner == client && preview.id == preview_id)
             .ok_or(Failure::PreviewRequired)?;
         let preview_request = *preview_request;
-        if preview_request == control.request_id {
+        if preview_request.1 == control.request_id {
             return Err(Failure::InvalidInput);
         }
         if preview.mutation != mutation {

@@ -222,7 +222,7 @@ pub async fn update_account_credentials(
             feature = "local-mcp-direct"
         ))]
         if scope_changed {
-            super::local_mcp::revoke_account(&app, id.as_ref());
+            super::local_mcp::refresh(&app);
         }
         #[cfg(not(any(
             all(debug_assertions, feature = "local-mcp-preview"),
@@ -367,7 +367,7 @@ pub async fn delete_account(
             all(debug_assertions, feature = "local-mcp-preview"),
             feature = "local-mcp-direct"
         ))]
-        super::local_mcp::revoke_account(&app, id.as_ref());
+        super::local_mcp::refresh(&app);
         #[cfg(not(any(
             all(debug_assertions, feature = "local-mcp-preview"),
             feature = "local-mcp-direct"

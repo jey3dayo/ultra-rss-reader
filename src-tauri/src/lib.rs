@@ -288,17 +288,11 @@ pub fn run() {
                 feature = "local-mcp-direct"
             ))]
             {
-                let access = local_mcp::Access::default();
-                let db = Arc::clone(&sync_db);
-                let access = tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(
-                    move || {
-                        if access.restore(db).is_err() {
-                            tracing::warn!("Could not restore local MCP read access");
-                        }
-                        access
-                    },
-                ))?;
-                app.manage(access);
+                app.manage(local_mcp::Access::default());
+                let handle = app.handle().clone();
+                tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || {
+                    commands::local_mcp::refresh(&handle)
+                }))?;
             }
             app.manage(PendingUpdate::default());
 
@@ -409,7 +403,6 @@ pub fn run() {
             commands::feed_tag_sync::get_feed_tag_sync,
             commands::feed_tag_sync::configure_feed_tag_sync,
             commands::local_mcp::get_local_mcp_access,
-            commands::local_mcp::set_local_mcp_access,
             commands::feed_tag_sync::run_feed_tag_sync,
             commands::feed_tag_transfer_commands::export_feed_tags,
             commands::feed_tag_transfer_commands::preview_feed_tag_import,

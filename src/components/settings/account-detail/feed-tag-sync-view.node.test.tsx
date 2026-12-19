@@ -10,7 +10,6 @@ import {
   getFeedTagSync,
   getLocalMcpAccess,
   runFeedTagSync,
-  setLocalMcpAccess,
 } from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -20,15 +19,16 @@ import { FeedTagSyncView } from "./feed-tag-sync-view";
 import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
-  getLocalMcpAccess: vi.fn(async () => Result.succeed({ status: "unsupported", paired: false, command: null })),
-  setLocalMcpAccess: vi.fn(),
+  getLocalMcpAccess: vi.fn(async () => Result.succeed({ status: "unsupported", command: null })),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
   runFeedTagSync: vi.fn(),
 }));
 
 setupBrowserTestDom();
-afterEach(cleanup);
+afterEach(async () => {
+  await act(async () => cleanup());
+});
 
 it("does not send paused edits by default and drops dependent links when a new tag is deselected", () => {
   const change = vi.fn();
@@ -148,9 +148,39 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
   expect(change).not.toHaveBeenCalled();
 });
 
+it("waits for capability disclosure only when retrying an enable action", () => {
+  const run = vi.fn();
+  const retry = vi.fn();
+  const props = {
+    status: {
+      configured: true,
+      enabled: true,
+      changes: [],
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    },
+    pending: false,
+    change: vi.fn(),
+    failed: true,
+    inboxFailed: false,
+    retry,
+  };
+  const view = render(<AgentInboxView {...props} retryInbox={{ action: "enable_inbox", run }} mcpSupport="checking" />);
+  fireEvent.click(view.getByRole("button"));
+  expect(run).not.toHaveBeenCalled();
+  view.rerender(<AgentInboxView {...props} retryInbox={{ action: "enable_inbox", run }} mcpSupport="supported" />);
+  fireEvent.click(view.getByRole("button"));
+  expect(run).toHaveBeenCalledOnce();
+  view.rerender(<AgentInboxView {...props} retryInbox={{ action: "disable_inbox", run }} mcpSupport="checking" />);
+  fireEvent.click(view.getByRole("button"));
+  expect(run).toHaveBeenCalledTimes(2);
+  view.rerender(<AgentInboxView {...props} mcpSupport="checking" />);
+  fireEvent.click(view.getByRole("button"));
+  expect(retry).toHaveBeenCalledOnce();
+});
+
 it.each([
-  ["ja", "エージェントのラベル依頼を受け付ける", "エージェントの依頼は適用されません"],
-  ["en", "Accept label requests from agents", "Agent requests will not be applied"],
+  ["ja", "エージェント受付", "エージェントの依頼は適用されません"],
+  ["en", "Agent requests", "Agent requests will not be applied"],
 ])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
   const { default: i18n } = await import("@/lib/i18n");
   const { default: meta, AgentInboxEnabled } = await import("../agent-inbox.stories");
@@ -470,36 +500,9 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
   }
 });
 
-function accessInfo(status: "enabled" | "disabled" | "write_enabled" | "blocked") {
-  return Result.succeed({ status, paired: false, command: null });
+function accessInfo(status: "enabled" | "disabled" | "blocked") {
+  return Result.succeed({ status, command: null });
 }
-
-it("enables read access only on explicit opt in for the selected account", async () => {
-  let status: "disabled" | "enabled" = "disabled";
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(status));
-  vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled) => {
-    status = enabled ? "enabled" : "disabled";
-    return Result.succeed(status);
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <LocalMcpAccessSetting accountId="account-a" />
-    </QueryClientProvider>,
-  );
-  const toggle = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
-  expect(toggle.getAttribute("aria-checked")).toBe("false");
-  expect(setLocalMcpAccess).not.toHaveBeenCalled();
-  fireEvent.click(toggle);
-  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
-  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true);
-  await waitFor(() => expect(toggle.hasAttribute("aria-disabled")).toBe(false));
-  fireEvent.click(toggle);
-  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
-  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", false);
-  client.clear();
-});
-
 it("reloads MCP access after a successful folder change without switching accounts", async () => {
   vi.clearAllMocks();
   let access: "disabled" | "enabled" = "enabled";
@@ -525,17 +528,15 @@ it("reloads MCP access after a successful folder change without switching accoun
       <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
-  const toggle = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
-  expect(toggle.getAttribute("aria-checked")).toBe("true");
-  fireEvent.click(view.getAllByRole("button")[2]);
-  await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+  await view.findByText(/local_mcp\.missing|Could not find urr-mcp/u);
+  fireEvent.click(view.getByRole("button", { name: changeFolderName }));
+  await waitFor(() => expect(view.queryByText(/local_mcp\.missing|Could not find urr-mcp/u)).toBeNull());
   expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
   expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  view.unmount();
   client.clear();
 });
 
-const mcpReadName = /local_mcp\.access|Allow read access|読み取りを許可/u;
-const mcpWriteName = /local_mcp\.write_access|Allow write access|書き込みを許可/u;
 const changeFolderName = /tag_sync\.change_folder|Change folder|フォルダを変更/u;
 const mcpSyncStatus = {
   configured: true,
@@ -567,7 +568,7 @@ function renderMcpDuringFolderChange() {
 
 it("discards an initial MCP read that started before a successful folder change", async () => {
   vi.clearAllMocks();
-  const oldAccess = createDeferred<"write_enabled">();
+  const oldAccess = createDeferred<"enabled">();
   vi.mocked(getLocalMcpAccess)
     .mockImplementationOnce(async () => accessInfo(await oldAccess.promise))
     .mockResolvedValue(accessInfo("blocked"));
@@ -578,57 +579,18 @@ it("discards an initial MCP read that started before a successful folder change"
     fireEvent.click(changeFolder);
     await waitFor(() => expect(getFeedTagSync).toHaveBeenCalledTimes(2));
     await act(async () => {
-      oldAccess.resolve("write_enabled");
+      oldAccess.resolve("enabled");
       await oldAccess.promise;
     });
     await waitFor(() => {
-      expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false");
-      expect(view.getByRole("switch", { name: mcpWriteName }).getAttribute("aria-checked")).toBe("false");
+      expect(view.queryByText(/local_mcp\.missing|Could not find urr-mcp/u)).toBeNull();
     });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => {
-      oldAccess.resolve("write_enabled");
+      oldAccess.resolve("enabled");
       nextSyncStatus.resolve();
       await Promise.all([oldAccess.promise, nextSyncStatus.promise]);
-    });
-    view.unmount();
-    client.clear();
-  }
-});
-
-it("does not re-show revoked access when an earlier MCP permission change returns late", async () => {
-  vi.clearAllMocks();
-  const oldPermission = createDeferred<"write_enabled">();
-  const refreshedPermission = createDeferred<"blocked">();
-  vi.mocked(getLocalMcpAccess)
-    .mockResolvedValueOnce(accessInfo("enabled"))
-    .mockResolvedValueOnce(accessInfo("blocked"))
-    .mockImplementation(async () => accessInfo(await refreshedPermission.promise));
-  vi.mocked(setLocalMcpAccess).mockImplementationOnce(async () => Result.succeed(await oldPermission.promise));
-  const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
-  try {
-    const write = await view.findByRole("switch", { name: mcpWriteName });
-    await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
-    fireEvent.click(write);
-    await waitFor(() => expect(setLocalMcpAccess).toHaveBeenCalledWith("a", true, true));
-    fireEvent.click(view.getByRole("button", { name: changeFolderName }));
-    await waitFor(() =>
-      expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false"),
-    );
-    await act(async () => {
-      oldPermission.resolve("write_enabled");
-      await oldPermission.promise;
-    });
-    await waitFor(() => expect(getLocalMcpAccess).toHaveBeenCalledTimes(3));
-    expect(view.getByRole("switch", { name: mcpReadName }).getAttribute("aria-checked")).toBe("false");
-    expect(write.getAttribute("aria-checked")).toBe("false");
-  } finally {
-    await act(async () => {
-      oldPermission.resolve("write_enabled");
-      refreshedPermission.resolve("blocked");
-      nextSyncStatus.resolve();
-      await Promise.all([oldPermission.promise, refreshedPermission.promise, nextSyncStatus.promise]);
     });
     view.unmount();
     client.clear();
@@ -638,7 +600,7 @@ it("does not re-show revoked access when an earlier MCP permission change return
 it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folder change is %s", async (outcome) => {
   vi.clearAllMocks();
   vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
-  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("write_enabled"));
+  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("enabled"));
   vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
     if (outcome === "failed") throw new Error("fixture folder change failure");
     return Result.succeed(false);
@@ -651,55 +613,16 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
     </QueryClientProvider>,
   );
   try {
-    const read = await view.findByRole("switch", { name: mcpReadName });
-    const write = await view.findByRole("switch", { name: mcpWriteName });
+    const missing = await view.findByText(/local_mcp\.missing|Could not find urr-mcp/u);
+
     const changeFolder = view.getByRole("button", { name: changeFolderName });
     await act(async () => fireEvent.click(changeFolder));
     await waitFor(() => expect(changeFolder.hasAttribute("disabled")).toBe(false));
     expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
-    expect(read.getAttribute("aria-checked")).toBe("true");
-    expect(write.getAttribute("aria-checked")).toBe("true");
+    expect(missing.isConnected).toBe(true);
   } finally {
     view.unmount();
     client.clear();
   }
-});
-
-it("requires a second explicit change before enabling local MCP label writes", async () => {
-  vi.clearAllMocks();
-  let status: "disabled" | "enabled" | "write_enabled" = "disabled";
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(status));
-  vi.mocked(setLocalMcpAccess).mockImplementation(async (_account, enabled, writeAccess) => {
-    status = enabled ? (writeAccess === true ? "write_enabled" : "enabled") : "disabled";
-    return Result.succeed(status);
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <LocalMcpAccessSetting accountId="account-a" />
-    </QueryClientProvider>,
-  );
-  const read = await view.findByRole("switch", { name: /local_mcp\.access|Allow read access|読み取りを許可/u });
-  const write = await view.findByRole("switch", {
-    name: /local_mcp\.write_access|Allow write access|書き込みを許可/u,
-  });
-  expect(write.hasAttribute("aria-disabled")).toBe(true);
-  expect(write.getAttribute("aria-checked")).toBe("false");
-
-  fireEvent.click(read);
-  await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
-  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true);
-  expect(write.getAttribute("aria-checked")).toBe("false");
-
-  fireEvent.click(write);
-  await waitFor(() => expect(write.getAttribute("aria-checked")).toBe("true"));
-  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true, true);
-
-  await waitFor(() => expect(write.hasAttribute("aria-disabled")).toBe(false));
-  fireEvent.click(write);
-  await waitFor(() => expect(write.getAttribute("aria-checked")).toBe("false"));
-  expect(setLocalMcpAccess).toHaveBeenLastCalledWith("account-a", true, false);
-  expect(read.getAttribute("aria-checked")).toBe("true");
-  client.clear();
 });

@@ -4,22 +4,22 @@ Local MCP is optional. The normal macOS and Windows installers can include the `
 
 ## Connect an installed client
 
-In **Settings → Labels**, select a FreshRSS account and enable label sync. In **Settings → MCP**, choose the same account, enable agent label requests, then grant MCP read access. Agent requests also enable the JSON inbox; MCP permission is separate. Keep URR running and copy the displayed JSON into a trusted local MCP client, such as Claude Desktop. It contains the installed companion path, for example:
+In **Settings → Labels**, set up label sync for the FreshRSS account. Turn on **Agent requests** in **Settings → MCP** for that account. This enables both local MCP tools and JSON requests through the sync folder. Keep URR running. Use **Copy MCP client settings** to configure your local client. The copied settings name the installed companion and select the account, for example:
 
 ```json
 {
   "mcpServers": {
     "urr": {
       "command": "/Applications/Ultra RSS Reader.app/Contents/MacOS/urr-mcp",
-      "args": []
+      "args": ["--account", "example-account-id"]
     }
   }
 }
 ```
 
-On Windows, use the absolute path to `urr-mcp.exe` alongside the installed URR executable, escaping backslashes in JSON. Use the fixed companion filename rather than a versioned build path. No token, password, or account ID belongs in the client settings. Authorize the OS credential store if it prompts.
+On Windows, use the absolute path to `urr-mcp.exe` alongside the installed URR executable, escaping backslashes in JSON. Use the fixed companion filename rather than a versioned build path. No token or password belongs in the client settings. Authorize the OS credential store if it prompts.
 
-Read approval applies to local tools running under the same OS user. It survives both URR and client restarts. Turn off read access to revoke it. Changing the sync folder, stopping label requests, pausing sync, changing the FreshRSS server or user name, and removing the account also retire the grant. Changing the selected account does not retarget it. With URR closed, the companion returns `app_not_running` without launching the app or queuing work.
+Agent requests stay enabled across app and client restarts. Any local tool running under the same OS user can use the enabled account. Turning agent requests off stops both MCP and JSON intake. Each account has its own client settings. Existing clients with no arguments work when exactly one account is accepting requests.
 
 ## Tools and confirmation
 
@@ -27,7 +27,7 @@ Read approval applies to local tools running under the same OS user. It survives
 - `urr_create_label` creates a label. It will not merge an existing name. On a conflict, list labels and select the existing label instead.
 - `urr_add_label_assignments` adds one existing label to up to 32 subscriptions. Existing assignments are unchanged. Unknown IDs or conflicts block the whole request. Removing, renaming, deleting, and folder changes are not exposed.
 
-Enable **creating and assigning labels** separately if needed. The first client whose write request is accepted becomes the writer for that session. Other local clients retain read access. Write approval expires when URR closes. To resume writing after the session ends, enable write access and restart the client you use for writes. To switch writers, turn write access off and on and send the first write request from the new client. Restart that client first if it already tried to write in the previous session. Existing read grants do not allow writes. The write tools preview by default. For example, pass the label name with a fresh UUID in `change.request_id`. The MCP client is responsible for asking the user to confirm; URR authorizes the session, not each action. After the user confirms, repeat the same name with `change.mode: "apply"` and a different `change.request_id`. Set `change.preview_id` to the `preview_id` returned by the preview. The assignment tool uses `label_id` and `subscription_ids` with the same `change` object.
+The write tools preview by default. For example, pass the label name with a fresh UUID in `change.request_id`. The MCP client is responsible for asking the user to confirm; URR authorizes the session, not each action. After the user confirms, repeat the same name with `change.mode: "apply"` and a different `change.request_id`. Set `change.preview_id` to the `preview_id` returned by the preview. The assignment tool uses `label_id` and `subscription_ids` with the same `change` object.
 
 A preview lives in memory for at most five minutes and belongs to the current grant. Apply rechecks authorization and the entire planned change. If the plan changed, start a fresh preview; no partial update is applied. If a connection is lost after an apply may have committed, retry the same apply ID, preview ID and arguments against the same approved account. A committed request returns the previous result without applying again; reusing its ID for different arguments is rejected. If there is no committed receipt and the preview is no longer available, preview the change again before applying. After disabling or replacing the inbox, its old request IDs remain unusable. Successful apply means committed on this device, with changes recorded for ordinary label sync, not yet confirmed on other devices.
 

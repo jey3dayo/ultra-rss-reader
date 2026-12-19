@@ -184,8 +184,6 @@ export {
   FeedTagSyncStatusSchema,
   getFeedTagSyncArgs,
   LocalMcpAccessInfoSchema,
-  LocalMcpAccessSchema,
-  setLocalMcpAccessArgs,
 } from "./feed-tag-sync";
 export { type FolderDto, FolderDtoListSchema, FolderDtoSchema } from "./folder";
 export {
