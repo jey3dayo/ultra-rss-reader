@@ -436,6 +436,7 @@ async fn a_second_client_authenticates_and_gets_busy_during_an_in_flight_request
         .await
         .unwrap()
         .is_err());
+    drop(unfinished);
     super::super::tests::assert_listener_closed(&client_key).await;
 }
 
