@@ -38,6 +38,8 @@ Use `mise run app:dev:native-keyring` when you need to verify Keychain or Creden
 
 - Live desktop development: `mise run app:dev`
   Recommended default. Launches the Tauri shell with the repository dev config and hot reload, using file-based dev credentials.
+- [Local MCP development](docs/local-mcp-preview.md): `mise run app:dev:local-mcp`
+  Shares the default dev profile and builds the companion with the WebView debug bridge disabled.
 - Native keyring desktop development: `mise run app:dev:native-keyring`
   Launches the same Tauri dev flow without setting `DEV_CREDENTIALS`; when the dev override is disabled, credentials use the selected storage mode.
 - macOS signed dev run: `mise run app:dev:signed`

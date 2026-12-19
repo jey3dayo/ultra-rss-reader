@@ -26,6 +26,7 @@ import {
   markdownlintRepoContract,
 } from "./helpers/quality-baseline-repo-contract";
 import {
+  extractReservedPreviewVersion,
   extractYamlInlineListValues,
   extractYamlLabelsFields,
   extractYamlTopLevelKeys,
@@ -112,6 +113,7 @@ const MIGRATION_OWNER_BY_DESCRIPTION_PATTERN = [
   [/^reader_/, "reader"],
   [/^account_/, "accounts"],
   [/^local_account_sync_/, "local-account-sync"],
+  [/^local_mcp_/, "local-mcp"],
   [/^folder_/, "folders"],
   [/^sync_/, "sync"],
   [/^reset_empty_freshrss_feed_sync_state$/, "sync"],
@@ -1737,13 +1739,16 @@ describe("release repository contract", { timeout: 30_000 }, () => {
   it("generates a migration changelog with numbering, ownership, and destructive markers", () => {
     const migrationChangelog = generateMigrationChangelog();
     const migrationVersions = migrationChangelog.map((entry) => entry.version);
+    const reservedPreviewVersion = extractReservedPreviewVersion(migrationSource);
     const latestMigrationVersion = Math.max(...migrationVersions, ...INLINE_MIGRATION_VERSIONS);
 
     expect(new Set(migrationVersions).size).toBe(migrationVersions.length);
     for (let version = 1; version <= latestMigrationVersion; version += 1) {
       expect(
-        migrationVersions.includes(version) || INLINE_MIGRATION_VERSIONS.includes(version),
-        `migration v${version} must have a file or an inline repair owner`,
+        migrationVersions.includes(version) ||
+          INLINE_MIGRATION_VERSIONS.includes(version) ||
+          version === reservedPreviewVersion,
+        `migration v${version} must have a file, inline repair, or reservation`,
       ).toBe(true);
     }
     for (const entry of migrationChangelog) {
@@ -1793,7 +1798,6 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(updaterCommandsSource).toContain("Prerelease update is not allowed");
 
     expect(migrationSource).toContain("pub const LATEST_VERSION");
-    expect(migrationSource).toContain("if from_version > LATEST_VERSION");
     expect(migrationSource).toContain("if version > LATEST_VERSION");
     expect(migrationSource).toContain("Downgrade startup is blocked to avoid data loss");
     expect(migrationSource).toContain("fn future_schema_version_blocks_downgrade_migration()");

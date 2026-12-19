@@ -53,6 +53,10 @@ pub(crate) fn database_init_error_message(
              If the error persists, contact support with this startup error text.",
             redacted_path_label(db_path)
         ),
+        DomainError::UnsupportedPreviewDatabaseSchema { .. } => format!(
+            "Failed to initialize database: {redacted_error}\nDatabase file: {}",
+            redacted_path_label(db_path)
+        ),
         DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => format!(
             "Failed to initialize database: {redacted_error}\n\
              Database file: {}\n\

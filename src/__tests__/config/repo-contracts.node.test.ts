@@ -1,6 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
-import { extractMarkdownLinks, extractMiseRunTasks } from "@tests/helpers/repo-contract-parser";
+import {
+  extractMarkdownLinks,
+  extractMiseRunTasks,
+  extractReservedPreviewVersion,
+} from "@tests/helpers/repo-contract-parser";
 import { describe, expect, it } from "vitest";
 import storybookConfig from "../../../.storybook/main";
 import {
@@ -867,7 +871,7 @@ describe("repository static contracts", () => {
     });
 
     expect(latestVersion).toBe(Math.max(...fileVersions));
-    expect(missingFileVersions).toEqual([10]);
+    expect(missingFileVersions).toEqual([10, extractReservedPreviewVersion(migrationSource)]);
     expect(migrationSource).toContain("set_schema_version(&tx, 10)");
     expect(unhandledFileVersions).toEqual([]);
   });

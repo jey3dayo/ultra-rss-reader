@@ -69,7 +69,7 @@ type Props = {
   retry: ReturnType<typeof useFeedTagSync>["retry"];
 };
 
-function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
+function FolderActions({ pending, change, status }: Pick<Props, "pending" | "change" | "status">) {
   const { t } = useTranslation("settings");
   const [confirming, setConfirming] = useState(false);
   if (confirming)
@@ -90,9 +90,11 @@ function FolderActions({ pending, change }: Pick<Props, "pending" | "change">) {
     );
   return (
     <div className="flex flex-wrap gap-2">
-      <SettingsActionButton disabled={pending} onClick={() => change({ action: "change_folder" })}>
-        {t("tag_sync.change_folder")}
-      </SettingsActionButton>
+      {!status?.reconnect_required && (
+        <SettingsActionButton disabled={pending} onClick={() => change({ action: "change_folder" })}>
+          {t("tag_sync.change_folder")}
+        </SettingsActionButton>
+      )}
       <SettingsActionButton tone="danger" disabled={pending} onClick={() => setConfirming(true)}>
         {t("tag_sync.disconnect")}
       </SettingsActionButton>
@@ -121,6 +123,7 @@ function feedTagSyncSummary({
 }: Pick<Props, "status" | "failed" | "inboxFailed" | "pending"> & { retrying: boolean }) {
   if (
     failed ||
+    status?.reconnect_required ||
     inboxFailed ||
     (status?.enabled &&
       (status.report.unmatched || status.report.local_conflicts || status.report.conflicts.length || status.inbox_held))
@@ -196,7 +199,13 @@ export function FeedTagSyncView({
           {t("tag_sync.choose")}
         </SettingsActionButton>
       )}
-      {status?.configured && !status.enabled && <Resume changes={status.changes} disabled={pending} change={change} />}
+      {status?.reconnect_required ? (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("tag_sync.reconnect_required")}
+        </p>
+      ) : (
+        status?.configured && !status.enabled && <Resume changes={status.changes} disabled={pending} change={change} />
+      )}
       {status?.enabled && (
         <>
           <div className="flex flex-wrap gap-2">
@@ -234,7 +243,7 @@ export function FeedTagSyncView({
           ))}
         </>
       )}
-      {status?.configured && <FolderActions pending={pending} change={change} />}
+      {status?.configured && <FolderActions status={status} pending={pending} change={change} />}
     </>
   );
 

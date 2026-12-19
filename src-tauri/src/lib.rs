@@ -290,9 +290,14 @@ pub fn run() {
             {
                 app.manage(local_mcp::Access::default());
                 let handle = app.handle().clone();
-                tauri::async_runtime::block_on(tauri::async_runtime::spawn_blocking(move || {
-                    commands::local_mcp::refresh(&handle)
-                }))?;
+                let task = tauri::async_runtime::spawn_blocking(move || {
+                    commands::local_mcp::refresh(&handle);
+                });
+                tauri::async_runtime::spawn(async move {
+                    if task.await.is_err() {
+                        tracing::warn!("Local MCP startup task did not complete");
+                    }
+                });
             }
             app.manage(PendingUpdate::default());
 
@@ -403,6 +408,7 @@ pub fn run() {
             commands::feed_tag_sync::get_feed_tag_sync,
             commands::feed_tag_sync::configure_feed_tag_sync,
             commands::local_mcp::get_local_mcp_access,
+            commands::local_mcp::set_local_mcp_read_access,
             commands::feed_tag_sync::run_feed_tag_sync,
             commands::feed_tag_transfer_commands::export_feed_tags,
             commands::feed_tag_transfer_commands::preview_feed_tag_import,

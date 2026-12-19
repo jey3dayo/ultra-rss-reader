@@ -18,7 +18,9 @@ export function FeedLabelsSettings() {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
-  const defaultAccount = useUiStore((state) => state.subscriptionsWorkspace?.accountId ?? state.selectedAccountId);
+  const defaultAccount = useUiStore(
+    (state) => state.settingsLabelsAccountId ?? state.subscriptionsWorkspace?.accountId ?? state.selectedAccountId,
+  );
   const [accountId, setAccountId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const items = accounts.data ?? [];

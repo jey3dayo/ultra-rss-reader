@@ -25,6 +25,7 @@ pub(crate) fn failed() -> AppError {
 #[derive(Serialize)]
 pub struct Status {
     configured: bool,
+    reconnect_required: bool,
     enabled: bool,
     changes: Vec<daily::PausedChange>,
     inbox_folder: Option<String>,
@@ -68,20 +69,25 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     let conn = guard.reader();
     let channel = daily::channel(conn, account)?;
     let configured = channel.is_some();
-    let enabled = channel.as_ref().is_some_and(|ch| ch.folder.is_some());
+    let reconnect_required = match &channel {
+        Some(ch) => !ch.matches_account(conn)?,
+        None => false,
+    };
+    let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
     let inbox_folder = match channel {
-        Some(ch) => inbox_db::receiver(conn, account)?
+        Some(ch) if !reconnect_required => inbox_db::receiver(conn, account)?
             .map(|receiver| relative_directory(&ch.group, &receiver)),
-        None => None,
+        _ => None,
     };
     let inbox_held =
         enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
     Ok(Status {
         configured,
+        reconnect_required,
         enabled,
         inbox_folder,
         inbox_held,
-        changes: if configured && !enabled {
+        changes: if configured && !enabled && !reconnect_required {
             daily::paused_changes(conn, account)?
         } else {
             Vec::new()

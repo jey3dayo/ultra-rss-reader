@@ -90,6 +90,8 @@ pub enum DomainError {
         failure: CredentialFailure,
         message: String,
     },
+    #[error("Database schema v{version} was used by a local MCP preview. Use a separate development profile or restore a backup from v39 or earlier.")]
+    UnsupportedPreviewDatabaseSchema { version: i32 },
     #[error("Migration error: {0}")]
     Migration(String),
     #[error("Migration error: {message}")]

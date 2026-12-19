@@ -15,7 +15,7 @@ use consts::{
     MIGRATION_V17, MIGRATION_V18, MIGRATION_V19, MIGRATION_V2, MIGRATION_V21, MIGRATION_V23,
     MIGRATION_V25, MIGRATION_V26, MIGRATION_V3, MIGRATION_V30, MIGRATION_V32, MIGRATION_V33,
     MIGRATION_V34, MIGRATION_V35, MIGRATION_V36, MIGRATION_V37, MIGRATION_V38, MIGRATION_V39,
-    MIGRATION_V4, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V9,
+    MIGRATION_V4, MIGRATION_V41, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7, MIGRATION_V9,
 };
 use repairs::{
     apply_v16_account_connection_verification, apply_v20_article_account_ordered_indexes,
@@ -44,7 +44,8 @@ impl MigrationResult {
     }
 }
 
-pub const LATEST_VERSION: i32 = 39;
+pub const LATEST_VERSION: i32 = 41;
+const RESERVED_PREVIEW_SCHEMA_VERSION: i32 = 40;
 
 /// Applies every pending migration in one SQLite transaction.
 ///
@@ -60,11 +61,9 @@ pub fn run_migrations(conn: &mut Connection) -> DomainResult<MigrationResult> {
     let mut repaired_schema = false;
 
     if from_version > LATEST_VERSION {
-        return Err(DomainError::Migration(format!(
-            "Database schema version {from_version} is newer than this application supports (v{LATEST_VERSION}). \
-             Downgrade startup is blocked to avoid data loss. Install a newer application version or restore a compatible backup."
-        )));
+        return Err(database_too_new(from_version));
     }
+    reject_preview_schema(from_version)?;
 
     if from_version < 1 {
         tx.execute_batch(MIGRATION_V1)?;
@@ -187,6 +186,10 @@ pub fn run_migrations(conn: &mut Connection) -> DomainResult<MigrationResult> {
         tx.execute_batch(MIGRATION_V39)?;
     }
 
+    if from_version < 41 {
+        tx.execute_batch(MIGRATION_V41)?;
+    }
+
     let to_version = read_schema_version(&tx)?;
     tx.commit()?;
 
@@ -272,15 +275,26 @@ fn user_table_count(conn: &Connection) -> DomainResult<i64> {
     )?)
 }
 
+fn database_too_new(version: i32) -> DomainError {
+    DomainError::Migration(format!(
+        "Database schema version {version} is newer than this application supports (v{LATEST_VERSION}). \
+         Downgrade startup is blocked to avoid data loss. Install a newer application version or restore a compatible backup."
+    ))
+}
+
+fn reject_preview_schema(version: i32) -> DomainResult<()> {
+    if version == RESERVED_PREVIEW_SCHEMA_VERSION {
+        return Err(DomainError::UnsupportedPreviewDatabaseSchema { version });
+    }
+    Ok(())
+}
+
 pub fn schema_needs_migration(conn: &Connection) -> DomainResult<bool> {
     let version = read_schema_version(conn)?;
     if version > LATEST_VERSION {
-        return Err(DomainError::Migration(format!(
-            "Database schema version {version} is newer than this application supports (v{LATEST_VERSION}). \
-             Downgrade startup is blocked to avoid data loss. Install a newer application version or restore a compatible backup."
-        )));
+        return Err(database_too_new(version));
     }
-
+    reject_preview_schema(version)?;
     Ok(version < LATEST_VERSION || feed_mode_columns_need_repair(conn)?)
 }
 

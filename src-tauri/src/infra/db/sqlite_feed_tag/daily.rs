@@ -31,7 +31,7 @@ fn invalid() -> DomainError {
     DomainError::Validation("Feed tag sync settings or history changed".into())
 }
 
-fn account_group(conn: &Connection, account: &str) -> DomainResult<Option<String>> {
+pub(crate) fn account_group(conn: &Connection, account: &str) -> DomainResult<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT server_url, username FROM accounts
@@ -67,10 +67,12 @@ pub(crate) fn channel(conn: &Connection, account: &str) -> DomainResult<Option<C
 }
 
 impl Channel {
+    pub(crate) fn matches_account(&self, conn: &Connection) -> DomainResult<bool> {
+        Ok(account_group(conn, &self.account)?.as_ref() == Some(&self.group))
+    }
+
     pub(crate) fn check(&self, conn: &Connection) -> DomainResult<()> {
-        if channel(conn, &self.account)?.as_ref() != Some(self)
-            || account_group(conn, &self.account)?.as_ref() != Some(&self.group)
-        {
+        if channel(conn, &self.account)?.as_ref() != Some(self) || !self.matches_account(conn)? {
             return Err(invalid());
         }
         Ok(())

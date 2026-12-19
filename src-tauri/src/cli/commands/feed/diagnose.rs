@@ -105,7 +105,9 @@ fn error_class(error: &DomainError) -> &'static str {
         | DomainError::FreshRssApiProbeHtmlResponse => "auth",
         DomainError::Validation(_) | DomainError::InvalidFeedTagTransferTarget => "validation",
         DomainError::Keychain(_) | DomainError::CredentialStore { .. } => "keychain",
-        DomainError::Migration(_) | DomainError::DatabaseMigration { .. } => "migration",
+        DomainError::Migration(_)
+        | DomainError::DatabaseMigration { .. }
+        | DomainError::UnsupportedPreviewDatabaseSchema { .. } => "migration",
     }
 }
 

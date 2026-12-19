@@ -19,7 +19,9 @@ import { FeedTagSyncView } from "./feed-tag-sync-view";
 import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
-  getLocalMcpAccess: vi.fn(async () => Result.succeed({ status: "unsupported", command: null })),
+  getLocalMcpAccess: vi.fn(async () =>
+    Result.succeed({ status: "unsupported", write_status: "unsupported", read_granted: false, command: null }),
+  ),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
   runFeedTagSync: vi.fn(),
@@ -501,7 +503,7 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
 });
 
 function accessInfo(status: "enabled" | "disabled" | "blocked") {
-  return Result.succeed({ status, command: null });
+  return Result.succeed({ status, write_status: status, read_granted: false, command: "/fixture/urr-mcp" });
 }
 it("reloads MCP access after a successful folder change without switching accounts", async () => {
   vi.clearAllMocks();
@@ -528,9 +530,9 @@ it("reloads MCP access after a successful folder change without switching accoun
       <LocalMcpAccessSetting accountId="a" />
     </QueryClientProvider>,
   );
-  await view.findByText(/local_mcp\.missing|Could not find urr-mcp/u);
+  await view.findByText(/local_mcp\.copy|Copy connection settings/u);
   fireEvent.click(view.getByRole("button", { name: changeFolderName }));
-  await waitFor(() => expect(view.queryByText(/local_mcp\.missing|Could not find urr-mcp/u)).toBeNull());
+  await waitFor(() => expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull());
   expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
   expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
   view.unmount();
@@ -583,7 +585,7 @@ it("discards an initial MCP read that started before a successful folder change"
       await oldAccess.promise;
     });
     await waitFor(() => {
-      expect(view.queryByText(/local_mcp\.missing|Could not find urr-mcp/u)).toBeNull();
+      expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull();
     });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
   } finally {
@@ -613,14 +615,14 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
     </QueryClientProvider>,
   );
   try {
-    const missing = await view.findByText(/local_mcp\.missing|Could not find urr-mcp/u);
+    const copy = await view.findByText(/local_mcp\.copy|Copy connection settings/u);
 
     const changeFolder = view.getByRole("button", { name: changeFolderName });
     await act(async () => fireEvent.click(changeFolder));
     await waitFor(() => expect(changeFolder.hasAttribute("disabled")).toBe(false));
     expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
-    expect(missing.isConnected).toBe(true);
+    expect(copy.isConnected).toBe(true);
   } finally {
     view.unmount();
     client.clear();

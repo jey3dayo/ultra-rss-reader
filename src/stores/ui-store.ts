@@ -94,6 +94,7 @@ const initialState: UiState = {
   settingsSearchRequest: null,
   settingsCategory: "general",
   settingsAccountId: null,
+  settingsLabelsAccountId: null,
   settingsAddAccount: false,
   settingsAddAccountInitialKind: null,
   settingsFirstRunIntent: null,

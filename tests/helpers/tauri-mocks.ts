@@ -348,8 +348,10 @@ function createDefaultHandler(): MockHandler {
         return { revision: "0".repeat(64), rows: [] };
       case "import_feed_tags":
         return false;
+      case "set_local_mcp_read_access":
+        throw new Error("Local MCP is unsupported in the default mock");
       case "get_local_mcp_access":
-        return { status: "unsupported", command: null };
+        return { status: "unsupported", write_status: "unsupported", read_granted: false, command: null };
       case "get_feed_tag_sync":
         return {
           configured: false,
