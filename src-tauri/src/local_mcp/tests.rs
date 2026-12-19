@@ -5,7 +5,7 @@ use tokio::io::{duplex, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
 
 use super::protocol::{self, Credential, Operation, Page, Request, TIMEOUT};
-use super::transport::{connect, Listener};
+use super::transport::{connect, Listener, MAX_CONNECTIONS};
 
 fn request() -> Request {
     Request {
@@ -32,6 +32,7 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
                 .await
                 .expect("the peer that disconnected should not leave a pending read");
             assert!(result.is_err());
+            listener.recycle(disconnected);
         }
         Err(error) => assert_eq!(error.kind(), ErrorKind::ConnectionAborted),
     }
@@ -45,10 +46,10 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     .expect("the wrong-key peer should reach the listening server after the previous disconnect")
     .expect("wrong-key peer should connect without sharing credentials");
     assert_pairing_declined(&mut wrong, &mut peer, &invalid, &key).await;
-    drop(peer);
+    listener.recycle(peer);
     drop(wrong);
 
-    for _ in 0..2 {
+    for _ in 0..=MAX_CONNECTIONS {
         assert_authenticated_round_trip(&mut listener, &key).await;
     }
 
@@ -119,6 +120,7 @@ async fn assert_authenticated_round_trip(listener: &mut Listener, key: &Credenti
         result.unwrap().unwrap(),
         json!({"labels": [], "next_cursor": null})
     );
+    listener.recycle(connection);
 }
 
 #[tokio::test]

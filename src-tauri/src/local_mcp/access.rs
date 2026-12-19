@@ -3,12 +3,13 @@ use std::io::ErrorKind;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 use std::time::Duration;
 
+use futures::stream::{FuturesUnordered, StreamExt};
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde_json::json;
 use tokio::runtime::Handle;
 use tokio::sync::{watch, RwLock, Semaphore};
 use tokio::task::JoinHandle;
-use tokio::time::{timeout_at, Instant};
+use tokio::time::{sleep_until, timeout_at, Instant};
 use uuid::Uuid;
 
 use super::metadata::safe_text;
@@ -16,7 +17,7 @@ use super::protocol::{self, Credential, Failure, Operation, Request, MAX_RESPONS
 use super::{
     credential, folders,
     organization::{self, OrganizationWrites, Plan, Prepared},
-    transport::Listener,
+    transport::{Connection as PeerConnection, Listener, MAX_CONNECTIONS},
     write::{Control, Mode, Mutation},
     write_session::Writes,
 };
@@ -690,68 +691,87 @@ async fn serve(
     permit: Arc<Semaphore>,
 ) {
     let mut failures = 0;
+    let mut accept_at = Instant::now();
+    // Stopping this worker must close all peer connections before revocation returns.
+    let mut sessions = FuturesUnordered::new();
     loop {
-        let mut connection = match listener.accept().await {
-            Ok(connection) => {
-                failures = 0;
-                connection
-            }
-            Err(error) => {
-                let Some(delay) = accept_retry_delay(error.kind(), failures) else {
-                    tracing::warn!(code = "listener_stopped", "Local MCP");
-                    break;
-                };
-                failures += 1;
-                tokio::time::sleep(delay).await;
-                continue;
-            }
-        };
-        let deadline = Instant::now() + TIMEOUT;
-        let Ok(Ok((request, client, server))) =
-            timeout_at(deadline, protocol::receive(&mut connection, &key)).await
-        else {
-            continue;
-        };
-        let deadline = request.operation.response_deadline(deadline);
-        let session = async {
-            let route = {
-                let routes = routes.borrow();
-                match request.account.as_ref() {
-                    Some(account) => routes.get(account),
-                    None if matches!(request.operation, Operation::ResolveAccount)
-                        && routes.len() == 1 =>
-                    {
-                        routes.values().next()
-                    }
-                    None => None,
+        tokio::select! {
+            Some(connection) = sessions.next() => listener.recycle(connection),
+            incoming = async {
+                if accept_at > Instant::now() {
+                    sleep_until(accept_at).await;
                 }
-                .cloned()
-            };
-            let replies = route.as_ref().map(|state| state.replies_enabled.clone());
-            let result = match route {
-                Some(work) => match start_read(&permit, move || work.dispatch(request)) {
-                    Ok(task) => task.await.unwrap_or(Err(Failure::Unavailable)),
-                    Err(error) => Err(error),
-                },
-                None => Err(Failure::AccessDenied),
-            };
-            let allow_reply = match &replies {
-                Some(enabled) => Some(enabled.read().await),
-                None => None,
-            };
-            let result = if allow_reply.as_deref() == Some(&false) {
-                Err(Failure::AccessDenied)
-            } else {
-                result
-            };
-            tracing::info!(
-                code = result.as_ref().err().map_or("ok", Failure::code),
-                "Local MCP request"
-            );
-            protocol::reply(&mut connection, &key, (client, server), result).await
-        };
-        let _ = timeout_at(deadline, session).await;
+                listener.accept().await
+            }, if sessions.len() < MAX_CONNECTIONS => match incoming {
+                Ok(connection) => {
+                    failures = 0;
+                    sessions.push(serve_connection(connection, &key, &routes, &permit));
+                }
+                Err(error) => {
+                    let Some(delay) = accept_retry_delay(error.kind(), failures) else {
+                        tracing::warn!(code = "listener_stopped", "Local MCP");
+                        break;
+                    };
+                    failures += 1;
+                    accept_at = Instant::now() + delay;
+                }
+            }
+        }
     }
+}
+
+async fn serve_connection(
+    mut connection: PeerConnection,
+    key: &Credential,
+    routes: &watch::Receiver<BTreeMap<String, WorkerState>>,
+    permit: &Arc<Semaphore>,
+) -> PeerConnection {
+    let deadline = Instant::now() + TIMEOUT;
+    let Ok(Ok((request, client, server))) =
+        timeout_at(deadline, protocol::receive(&mut connection, key)).await
+    else {
+        return connection;
+    };
+    let deadline = request.operation.response_deadline(deadline);
+    let session = async {
+        let route = {
+            let routes = routes.borrow();
+            match request.account.as_ref() {
+                Some(account) => routes.get(account),
+                None if matches!(request.operation, Operation::ResolveAccount)
+                    && routes.len() == 1 =>
+                {
+                    routes.values().next()
+                }
+                None => None,
+            }
+            .cloned()
+        };
+        let replies = route.as_ref().map(|state| state.replies_enabled.clone());
+        let result = match route {
+            Some(work) => match start_read(permit, move || work.dispatch(request)) {
+                Ok(task) => task.await.unwrap_or(Err(Failure::Unavailable)),
+                Err(error) => Err(error),
+            },
+            None => Err(Failure::AccessDenied),
+        };
+        let allow_reply = match &replies {
+            Some(enabled) => Some(enabled.read().await),
+            None => None,
+        };
+        let result = if allow_reply.as_deref() == Some(&false) {
+            Err(Failure::AccessDenied)
+        } else {
+            result
+        };
+        tracing::info!(
+            code = result.as_ref().err().map_or("ok", Failure::code),
+            "Local MCP request"
+        );
+        protocol::reply(&mut connection, key, (client, server), result).await
+    };
+    let _ = timeout_at(deadline, session).await;
+    connection
 }
 
 fn read(

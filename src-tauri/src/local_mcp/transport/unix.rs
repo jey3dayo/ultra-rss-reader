@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use tokio::net::{UnixListener, UnixStream};
 use uuid::Uuid;
 
+pub(in crate::local_mcp) type Connection = UnixStream;
+
 pub(in crate::local_mcp) struct Listener {
     socket: UnixListener,
     _dir: Directory,
@@ -56,7 +58,7 @@ impl Listener {
         })
     }
 
-    pub async fn accept(&mut self) -> io::Result<UnixStream> {
+    pub async fn accept(&mut self) -> io::Result<Connection> {
         let (stream, _) = self.socket.accept().await?;
         check_peer(&stream).map_err(|error| {
             if error.kind() == io::ErrorKind::NotConnected {
@@ -67,6 +69,8 @@ impl Listener {
         })?;
         Ok(stream)
     }
+
+    pub fn recycle(&mut self, _connection: Connection) {}
 }
 
 pub(in crate::local_mcp) async fn connect(endpoint: Uuid) -> io::Result<UnixStream> {

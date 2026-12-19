@@ -372,6 +372,73 @@ async fn unavailable_reader_is_not_replaced_until_its_blocking_query_exits() {
     assert_eq!(start_read(&access.readers, || 7).unwrap().await.unwrap(), 7);
 }
 
+#[tokio::test]
+async fn a_second_client_authenticates_and_gets_busy_during_an_in_flight_request() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let state = write_worker();
+    let db = state.db.clone();
+    let server_key = Credential::new();
+    let client_key: Credential =
+        serde_json::from_value(serde_json::to_value(&server_key).unwrap()).unwrap();
+    let endpoint = server_key.endpoint;
+    let listener = Listener::bind(endpoint).unwrap();
+    let (routes, current) = watch::channel(BTreeMap::from([("a".to_owned(), state)]));
+    let permit = Arc::new(Semaphore::new(1));
+    let session = Session {
+        routes,
+        worker: tokio::spawn(serve(listener, server_key, current, permit.clone())),
+        runtime: Handle::current(),
+    };
+    let (release, held) = std::sync::mpsc::channel();
+    let (holding, lock_held) = tokio::sync::oneshot::channel();
+    let database_lock = tokio::task::spawn_blocking(move || {
+        let _manager = db.lock().unwrap();
+        holding.send(()).unwrap();
+        let _ = held.recv();
+    });
+    lock_held.await.unwrap();
+
+    let first_key: Credential =
+        serde_json::from_value(serde_json::to_value(&client_key).unwrap()).unwrap();
+    let first = tokio::spawn(async move {
+        let mut connection = super::super::transport::connect(endpoint).await.unwrap();
+        protocol::call(&mut connection, &first_key, subscriptions(None, 1)).await
+    });
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while permit.available_permits() != 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the first request must hold the operation permit");
+
+    let second = tokio::time::timeout(Duration::from_secs(1), async {
+        let mut connection = super::super::transport::connect(endpoint).await.unwrap();
+        protocol::call(&mut connection, &client_key, subscriptions(None, 1)).await
+    })
+    .await;
+    release.send(()).unwrap();
+    database_lock.await.unwrap();
+    assert_eq!(second.unwrap().unwrap(), Err(Failure::Busy));
+    assert!(first.await.unwrap().unwrap().is_ok());
+
+    let mut unfinished = super::super::transport::connect(endpoint).await.unwrap();
+    unfinished
+        .write_all(Uuid::new_v4().as_bytes())
+        .await
+        .unwrap();
+    unfinished.read_exact(&mut [0; 48]).await.unwrap();
+    tokio::task::spawn_blocking(move || session.stop())
+        .await
+        .unwrap();
+    assert!(tokio::time::timeout(TIMEOUT, unfinished.read_u8())
+        .await
+        .unwrap()
+        .is_err());
+    assert!(super::super::transport::connect(endpoint).await.is_err());
+}
+
 #[test]
 fn changed_account_identity_or_deletion_revokes_scope_but_display_name_does_not() {
     let db = manager();
