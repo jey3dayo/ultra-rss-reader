@@ -13,7 +13,7 @@ afterEach(() => {
   useUiStore.setState(useUiStore.getInitialState());
 });
 
-function setup(freshRssServerUrl: string | null = "https://reader.example.test") {
+function setup(freshRssServerUrl: string | null = "https://reader.example.test", { failRefresh = false } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, index) => ({
@@ -28,11 +28,13 @@ function setup(freshRssServerUrl: string | null = "https://reader.example.test")
     { id: "art", account_id: "account-1", name: "Art", feed_ids: [] },
     { id: "work", account_id: "account-2", name: "News", feed_ids: ["feed-3"] },
   ];
+  let renamed = false;
   const recorder = createTauriMockCallRecorder((command, args) => {
     switch (command) {
       case "list_accounts":
         return accounts;
       case "list_feed_tags":
+        if (renamed && failRefresh) throw { type: "UserVisible", message: "Refresh failed" };
         return labels.filter(({ account_id }) => account_id === args.accountId);
       case "create_feed_tag": {
         const entry = { id: "new", account_id: args.accountId, name: args.name, feed_ids: [] };
@@ -42,6 +44,7 @@ function setup(freshRssServerUrl: string | null = "https://reader.example.test")
       case "rename_feed_tag": {
         const entry = labels.find(({ account_id, id }) => account_id === args.accountId && id === args.tagId);
         if (!entry) throw new Error("Test fixture missing");
+        renamed = true;
         entry.name = args.name;
         return entry;
       }
@@ -206,9 +209,9 @@ it("keeps keyboard color edits on this device, scoped by account, without queuin
   expect(calls.some(({ cmd }) => cmd === "rename_feed_tag" || cmd === "run_feed_tag_sync")).toBe(false);
 });
 
-it("keeps a color edit available for retry if storage fails after a successful rename", async () => {
+async function failColorSaveAfterRename({ failRefresh = false } = {}) {
   const user = userEvent.setup();
-  const calls = setup();
+  const calls = setup(undefined, { failRefresh });
   await user.click(await screen.findByRole("button", { name: "Edit Work" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Edit feed tag" }));
   await user.clear(dialog.getByRole("textbox"));
@@ -221,6 +224,11 @@ it("keeps a color edit available for retry if storage fails after a successful r
   expect(await dialog.findByRole("alert")).toHaveTextContent("Could not save the color on this device");
   expect(screen.queryByTestId("tags-settings-color-dot-work")).toBeNull();
   write.mockRestore();
+  return { user, calls, dialog };
+}
+
+it("keeps a color edit available for retry if storage fails after a successful rename", async () => {
+  const { user, calls, dialog } = await failColorSaveAfterRename();
   await user.click(dialog.getByRole("button", { name: "Save" }));
   expect(await screen.findByTestId("tags-settings-color-dot-work")).toHaveStyle({ backgroundColor: "#6f8eb8" });
   expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag")).toHaveLength(1);
@@ -242,4 +250,29 @@ it("does not overwrite other accounts' colors when the device store is unreadabl
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not save the color on this device");
   blocked.mockRestore();
   expect(localStorage.getItem(STORAGE_KEYS.feedTagColors)).toBe(stored);
+});
+
+it("saves a reverted name even when the color retry returns to the original draft", async () => {
+  const { user, calls, dialog } = await failColorSaveAfterRename();
+  await user.clear(dialog.getByRole("textbox"));
+  await user.type(dialog.getByRole("textbox"), "Work");
+  await user.click(dialog.getByRole("radio", { name: "No color" }));
+  await user.click(dialog.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("button", { name: "Edit Work" })).toBeVisible();
+  expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag").map(({ args }) => args.name)).toEqual(["Focus", "Work"]);
+});
+
+it("allows a local color retry but not a second name change when the post-rename refresh fails", async () => {
+  const { user, calls, dialog } = await failColorSaveAfterRename({ failRefresh: true });
+  expect(await screen.findByText("Could not load feed tags.")).toBeInTheDocument();
+  const save = dialog.getByRole("button", { name: "Save" });
+  const name = dialog.getByRole("textbox");
+  await user.type(name, "x");
+  expect(save).toBeDisabled();
+  await user.keyboard("{Backspace}");
+  expect(save).toBeEnabled();
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit feed tag" })).toBeNull());
+  expect(localStorage.getItem(STORAGE_KEYS.feedTagColors)).toContain("#6f8eb8");
+  expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag")).toHaveLength(1);
 });

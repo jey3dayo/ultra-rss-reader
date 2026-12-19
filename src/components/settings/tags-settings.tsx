@@ -39,6 +39,7 @@ type TagsSettingsAction =
   | { type: "start-delete"; tag: TagDto | null }
   | { type: "close-delete" }
   | { type: "set-rename-error"; message: string | null }
+  | { type: "color-save-failed"; savedName: string; message: string }
   | { type: "set-delete-error"; message: string | null };
 
 const initialTagsSettingsState: TagsSettingsState = {
@@ -91,11 +92,29 @@ function tagsSettingsReducer(state: TagsSettingsState, action: TagsSettingsActio
       return { ...state, deletingTag: null, deleteError: null };
     case "set-rename-error":
       return { ...state, renameError: action.message };
+    case "color-save-failed":
+      return {
+        ...state,
+        editingTag: state.editingTag && { ...state.editingTag, name: action.savedName },
+        renameError: action.message,
+      };
     case "set-delete-error":
       return { ...state, deleteError: action.message };
     default:
       return state;
   }
+}
+
+function getTagEditState(
+  { editingTag, renameName, renameColor }: TagsSettingsState,
+  article: boolean,
+  writable: boolean,
+) {
+  const trimmed = renameName.trim();
+  const nameChanged = editingTag !== null && trimmed !== editingTag.name;
+  const editDirty = editingTag !== null && (nameChanged || renameColor !== editingTag.color);
+  const editDisabled = !writable && (article || nameChanged);
+  return { trimmed, nameChanged, editDirty, editDisabled };
 }
 
 type NamedTagSettingsProps = {
@@ -153,8 +172,8 @@ export function NamedTagSettings({
     stateRef.current = state;
     tagsRef.current = tags;
   });
-  const { editingTag, editRevision, deletingTag, renameName, renameColor } = state;
-  const editDirty = editingTag !== null && (renameName.trim() !== editingTag.name || renameColor !== editingTag.color);
+  const { editingTag, editRevision, deletingTag, renameColor } = state;
+  const { trimmed, nameChanged, editDirty, editDisabled } = getTagEditState(state, article, writable);
   const tagPending = creating || renaming || deleting;
 
   useLayoutEffect(() => {
@@ -195,7 +214,7 @@ export function NamedTagSettings({
   });
 
   const handleRename = async () => {
-    if (!editingTag || !writable) {
+    if (!editingTag || editDisabled) {
       return;
     }
 
@@ -209,8 +228,6 @@ export function NamedTagSettings({
       return;
     }
 
-    const trimmed = renameName.trim();
-    const nameChanged = trimmed !== editingTag.name;
     const nextColor = normalizeTagColorForCommand(renameColor);
     const colorChanged = nextColor !== editingTag.color;
     if (!trimmed || hasDuplicateTagName(tagsRef.current, trimmed, editingTag.id)) {
@@ -229,11 +246,12 @@ export function NamedTagSettings({
       if (article || (nameChanged && current.name !== trimmed)) {
         await rename(requestTagId, trimmed, nextColor);
       }
-      if (colorChanged && saveLocalColor && !saveLocalColor(requestTagId, nextColor)) {
-        dispatch({ type: "set-rename-error", message: t("labels.color_failed") });
+      const colorFailed = colorChanged && saveLocalColor && !saveLocalColor(requestTagId, nextColor);
+      if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
         return;
       }
-      if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
+      if (colorFailed) {
+        dispatch({ type: "color-save-failed", savedName: trimmed, message: t("labels.color_failed") });
         return;
       }
       dispatch({ type: "close-edit" });
@@ -326,6 +344,7 @@ export function NamedTagSettings({
         portalContainer={nestedDialogPortalRef}
         tags={tags}
         writable={writable}
+        editDisabled={editDisabled}
         renaming={renaming}
         deleting={deleting}
         onRename={handleRename}
@@ -343,6 +362,7 @@ function ManagedTagDialogs({
   portalContainer,
   tags,
   writable,
+  editDisabled,
   renaming,
   deleting,
   onRename,
@@ -355,6 +375,7 @@ function ManagedTagDialogs({
   portalContainer: RefObject<HTMLDivElement | null>;
   tags: readonly ManagedTag[];
   writable: boolean;
+  editDisabled: boolean;
   renaming: boolean;
   deleting: boolean;
   onRename: () => Promise<void>;
@@ -398,7 +419,8 @@ function ManagedTagDialogs({
         colorOptions={[...TAG_COLOR_PRESETS]}
         showNoColorOption={!article}
         noColorLabel={tr("no_color")}
-        errorMessage={renameError}
+        submitDisabled={editDisabled}
+        errorMessage={editDisabled ? t(`${section}.load_failed`) : renameError}
         onSubmit={() => void onRename()}
       />
       <DeleteTagDialogView
