@@ -54,7 +54,14 @@ async fn local_peer_requires_the_pairing_and_receives_only_authenticated_results
     }
 
     drop(listener);
-    assert!(connect(endpoint).await.is_err());
+    assert_listener_closed(&key).await;
+}
+
+pub(super) async fn assert_listener_closed(key: &Credential) {
+    #[cfg(unix)]
+    assert!(connect(key.endpoint).await.is_err());
+    #[cfg(windows)]
+    super::transport::assert_endpoint_closed(key, request()).await;
 }
 
 #[tokio::test]

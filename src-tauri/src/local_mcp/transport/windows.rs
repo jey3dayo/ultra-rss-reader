@@ -167,23 +167,66 @@ impl Listener {
     }
 }
 
+const PIPE_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
+
+fn open_pipe(address: &str) -> io::Result<NamedPipeClient> {
+    ClientOptions::new()
+        .security_qos_flags(SECURITY_IDENTIFICATION)
+        .open(address)
+}
+
 pub(in crate::local_mcp) async fn connect(endpoint: Uuid) -> io::Result<NamedPipeClient> {
     let address = pipe_name(endpoint);
     let deadline = tokio::time::Instant::now() + crate::local_mcp::protocol::TIMEOUT;
     loop {
-        match ClientOptions::new()
-            .security_qos_flags(SECURITY_IDENTIFICATION)
-            .open(&address)
-        {
+        match open_pipe(&address) {
             Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => {
                 if tokio::time::Instant::now() >= deadline {
                     return Err(io::ErrorKind::TimedOut.into());
                 }
-                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                tokio::time::sleep(PIPE_RETRY_DELAY).await;
             }
             result => return result,
         }
     }
+}
+
+#[cfg(test)]
+pub(in crate::local_mcp) async fn assert_endpoint_closed(
+    key: &crate::local_mcp::protocol::Credential,
+    request: crate::local_mcp::protocol::Request,
+) {
+    use crate::local_mcp::protocol::{self, TIMEOUT};
+    use tokio::time::{interval, timeout_at, Instant};
+    use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
+
+    let address = pipe_name(key.endpoint);
+    let deadline = Instant::now() + TIMEOUT;
+    let mut probe = interval(PIPE_RETRY_DELAY);
+    let mut request = Some(request);
+    timeout_at(deadline, async {
+        loop {
+            probe.tick().await;
+            // Cancelled overlapped connects can retain the handle until IOCP delivers completion.
+            match open_pipe(&address) {
+                Err(error) if error.raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32) => break,
+                Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => {}
+                Ok(mut peer) => {
+                    if let Some(request) = request.take() {
+                        assert!(
+                            protocol::call_until(&mut peer, key, request, deadline)
+                                .await
+                                .is_err(),
+                            "a stopped listener must not return an authenticated reply",
+                        );
+                    }
+                }
+                Err(error) => panic!("unexpected error probing the closed pipe: {error}"),
+            }
+        }
+    })
+    .await
+    .expect("the closed listener's Windows pipe must disappear");
 }
 
 #[cfg(test)]
