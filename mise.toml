@@ -114,6 +114,14 @@ description = "Run native app in dev mode"
 env = { DEV_CREDENTIALS = "1" }
 run = "node ./scripts/tauri-cli-dispatch.ts dev -c src-tauri/tauri.dev.conf.json -f mcp-bridge"
 
+[tasks."app:dev:local-mcp"]
+description = "Build the local MCP companion and run the dev app without the WebView debug bridge"
+env = { DEV_CREDENTIALS = "1" }
+run = [
+  "node ./scripts/windows-command-dispatch.ts cargo build --manifest-path src-tauri/Cargo.toml --locked --features local-mcp-preview --bin urr-mcp",
+  "node ./scripts/tauri-cli-dispatch.ts dev -c src-tauri/tauri.dev.conf.json -f local-mcp-preview",
+]
+
 [tasks."app:dev:native-keyring"]
 description = "Run native app in dev mode with the OS keyring backend"
 run = "node ./scripts/tauri-cli-dispatch.ts dev -c src-tauri/tauri.dev.conf.json -f mcp-bridge"
