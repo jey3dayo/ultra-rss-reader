@@ -313,7 +313,6 @@ export function useAccountDetailSyncControls({
     const requestAccountId = account.id;
     const requestGeneration = selectedAccountGenerationRef.current;
     setSyncNowSuccess(null);
-    setSyncSectionErrorMessage(null);
     syncActionInFlightRef.current = true;
     setSyncActionInFlight(true);
     try {
@@ -340,8 +339,8 @@ export function useAccountDetailSyncControls({
             success: t("account.sync_complete"),
             detailLine: resolveAccountDetailSyncWarningDetailLine(t),
           });
-          if (isActionableSyncFeedback(feedback)) {
-            setSyncSectionErrorMessage(message);
+          if (feedback.kind !== "already-in-progress") {
+            setSyncSectionErrorMessage(isActionableSyncFeedback(feedback) ? message : null);
           }
           const action = feedback.localFeedSyncFailureAccountId
             ? createFetchErrorsToastAction(
@@ -459,7 +458,7 @@ export function useAccountDetailSyncControls({
       { value: "365", label: t("account.one_year") },
       { value: "0", label: t("account.forever") },
     ],
-    syncSectionErrorMessage,
+    syncSectionErrorMessage: syncActionInFlight ? null : syncSectionErrorMessage,
     syncSavePending: syncSaveStatus?.state === "saving" || accountSyncWritePending,
     syncSaveStatus,
   };
