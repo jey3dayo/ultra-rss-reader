@@ -1,29 +1,51 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSwitchRow } from "@/design-system";
 import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
+import { useUiStore } from "@/stores/ui-store";
 
 type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "failed" | "inboxFailed" | "change"> & {
+  mcpSupport?: "checking" | "supported" | "unsupported";
+  unavailable?: boolean;
+  children?: ReactNode;
   retry: () => void;
   retryInbox?: ReturnType<typeof useFeedTagSync>["retryInbox"];
 };
 
-export function AgentInboxSection({ accountId }: { accountId: string }) {
+export function AgentInboxSection({
+  accountId,
+  ...extra
+}: { accountId: string } & Pick<Props, "mcpSupport" | "unavailable" | "children">) {
   const sync = useFeedTagSync(accountId);
-  return <AgentInboxView {...sync} failed={sync.failed || sync.inboxConfigurationFailed} />;
+  return <AgentInboxView {...sync} {...extra} failed={sync.failed || sync.inboxConfigurationFailed} />;
 }
 
-export function AgentInboxView({ status, pending, change, failed, inboxFailed, retry, retryInbox }: Props) {
+export function AgentInboxView({
+  status,
+  pending,
+  change,
+  failed,
+  inboxFailed,
+  retry,
+  retryInbox,
+  mcpSupport,
+  unavailable,
+  children,
+}: Props) {
   const { t } = useTranslation("settings");
+  const canEnable = Boolean(status?.enabled) && mcpSupport !== "checking";
   return (
-    <SettingsSection heading={t("tag_sync.inbox_heading")} surface="flat" contentClassName="space-y-2">
+    <div className="min-w-0 space-y-3">
       {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
       {failed && (
         <>
           <SettingsErrorCard message={t("tag_sync.failed")} />
-          <SettingsActionButton disabled={pending} onClick={() => void (retryInbox ? retryInbox.run() : retry())}>
+          <SettingsActionButton
+            disabled={pending || (retryInbox?.action === "enable_inbox" && !canEnable)}
+            onClick={() => void (retryInbox ? retryInbox.run() : retry())}
+          >
             {t(retryInbox ? `local_mcp.retry_${retryInbox.action}` : "tag_sync.retry_status")}
           </SettingsActionButton>
         </>
@@ -35,46 +57,76 @@ export function AgentInboxView({ status, pending, change, failed, inboxFailed, r
       )}
       {status && (
         <>
-          <p className="text-sm text-foreground-soft">
-            {t(status.enabled ? "local_mcp.intake_scope" : "local_mcp.sync_required")}
-          </p>
-          <AgentInboxControls status={status} pending={pending} change={change} />
+          {!status.enabled && (
+            <div className="space-y-2">
+              <p className="text-sm text-foreground-soft">{t("local_mcp.sync_required")}</p>
+              <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels")}>
+                {t("nav.labels")}
+              </SettingsActionButton>
+            </div>
+          )}
+          <AgentInboxControls
+            canEnable={canEnable}
+            status={status}
+            pending={pending}
+            change={change}
+            mcpSupport={mcpSupport}
+          />
+          {unavailable && status.inbox_folder && (
+            <>
+              <SettingsErrorCard message={t("local_mcp.unavailable")} />
+              <SettingsActionButton disabled={pending} onClick={() => change({ action: "enable_inbox" })}>
+                {t("local_mcp.retry")}
+              </SettingsActionButton>
+            </>
+          )}
         </>
       )}
-    </SettingsSection>
+      {children}
+    </div>
   );
 }
 
-type AgentInboxProps = Pick<Props, "pending" | "change"> & {
+type AgentInboxProps = Pick<Props, "pending" | "change" | "mcpSupport"> & {
   status: NonNullable<Props["status"]>;
+  canEnable: boolean;
 };
 
-function AgentInboxControls({ status, pending, change }: AgentInboxProps) {
+function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: AgentInboxProps) {
   const { t } = useTranslation("settings");
   const { enabled, inbox_folder, inbox_held } = status;
 
   return (
     <>
       <LabeledSwitchRow
-        label={t("tag_sync.inbox_enable")}
-        description={t("tag_sync.inbox_note")}
-        descriptionPlacement="below"
+        label={t("tag_sync.inbox_heading")}
         rowClassName="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-cols-[minmax(0,1fr)_auto]"
         checked={Boolean(inbox_folder)}
-        disabled={pending || (!enabled && !inbox_folder)}
+        disabled={pending || (!canEnable && !inbox_folder)}
         onChange={(on) => {
-          if (!on || enabled) change({ action: on ? "enable_inbox" : "disable_inbox" });
+          if (!on || canEnable) change({ action: on ? "enable_inbox" : "disable_inbox" });
         }}
       />
+      <ul className="list-disc space-y-1 ps-5 text-sm text-foreground-soft">
+        {mcpSupport === "supported" && (
+          <>
+            <li>{t("local_mcp.read_tools")}</li>
+            <li>{t("local_mcp.write_tools")}</li>
+          </>
+        )}
+        <li>{t("local_mcp.intake_scope")}</li>
+      </ul>
       {enabled && inbox_held && (
         <p role="status" className="text-sm text-foreground-soft">
           {t("tag_sync.inbox_held")}
         </p>
       )}
       {enabled && inbox_folder && (
-        <p className="break-all text-sm">
-          {t("tag_sync.inbox_path")} <code>{inbox_folder}</code>
-        </p>
+        <details className="text-sm text-foreground-soft">
+          <summary className="cursor-pointer">{t("tag_sync.inbox_path")}</summary>
+          <p className="mt-2">{t("tag_sync.inbox_note")}</p>
+          <code className="break-all">{inbox_folder}</code>
+        </details>
       )}
     </>
   );

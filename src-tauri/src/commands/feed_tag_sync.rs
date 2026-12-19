@@ -38,17 +38,23 @@ pub async fn configure_feed_tag_sync(
             all(debug_assertions, feature = "local-mcp-preview"),
             feature = "local-mcp-direct"
         ))]
-        let revoke = matches!(
+        let refresh = matches!(
             setting,
-            Setting::Pause | Setting::Disconnect | Setting::ChangeFolder | Setting::DisableInbox
+            Setting::Choose
+                | Setting::Resume { .. }
+                | Setting::Pause
+                | Setting::Disconnect
+                | Setting::ChangeFolder
+                | Setting::DisableInbox
+                | Setting::EnableInbox
         );
         configure(&db, &account_id, setting, path)?;
         #[cfg(any(
             all(debug_assertions, feature = "local-mcp-preview"),
             feature = "local-mcp-direct"
         ))]
-        if revoke {
-            super::local_mcp::revoke_account(&app, &account_id);
+        if refresh {
+            super::local_mcp::refresh(&app);
         }
         Ok(true)
     })

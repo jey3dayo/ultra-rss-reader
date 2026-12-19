@@ -17,7 +17,7 @@ use super::AppState;
     all(debug_assertions, feature = "local-mcp-preview"),
     feature = "local-mcp-direct"
 ))]
-use crate::local_mcp::{Access, Permission};
+use crate::local_mcp::Access;
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,14 +26,12 @@ pub enum Status {
     Blocked,
     Disabled,
     Enabled,
-    WriteEnabled,
-    OtherAccount,
+    Unavailable,
 }
 
 #[derive(Serialize)]
 pub struct AccessInfo {
     status: Status,
-    paired: bool,
     command: Option<String>,
 }
 
@@ -73,10 +71,11 @@ pub async fn get_local_mcp_access(
     return tauri::async_runtime::spawn_blocking(move || {
         let state = app.try_state::<AppState>().ok_or_else(unavailable)?;
         let access = app.try_state::<Access>().ok_or_else(unavailable)?;
-        let (status, paired) = access.snapshot(&state.db, &account_id);
+        let status = access
+            .snapshot(&state.db, &account_id)
+            .map_err(|_| unavailable())?;
         Ok(AccessInfo {
             status,
-            paired,
             command: companion_command(),
         })
     })
@@ -91,41 +90,21 @@ pub async fn get_local_mcp_access(
         let _ = (app, account_id);
         Ok(AccessInfo {
             status: Status::Unsupported,
-            paired: false,
             command: None,
         })
     }
 }
 
-#[tauri::command]
-pub async fn set_local_mcp_access(
-    app: AppHandle,
-    window: Webview,
-    account_id: String,
-    enabled: bool,
-    write_access: Option<bool>,
-) -> Result<Status, AppError> {
-    if window.label() != "main" {
-        return Err(unavailable());
-    }
-    #[cfg(any(
-        all(debug_assertions, feature = "local-mcp-preview"),
-        feature = "local-mcp-direct"
-    ))]
-    return tauri::async_runtime::spawn_blocking(move || {
-        let state = app.try_state::<AppState>().ok_or_else(unavailable)?;
-        let access = app.try_state::<Access>().ok_or_else(unavailable)?;
-        let permission = enabled.then_some(if write_access == Some(true) {
-            Permission::Write
-        } else {
-            Permission::Read
-        });
+#[cfg(any(
+    all(debug_assertions, feature = "local-mcp-preview"),
+    feature = "local-mcp-direct"
+))]
+pub(crate) fn refresh(app: &AppHandle) {
+    if let (Some(access), Some(state)) = (app.try_state::<Access>(), app.try_state::<AppState>()) {
         let notifier = app.clone();
-        access
-            .set(
+        if access
+            .refresh(
                 state.db.clone(),
-                &account_id,
-                permission,
                 std::sync::Arc::new(move |account| {
                     let _ = notifier.emit_to(
                         EventTarget::webview("main"),
@@ -134,28 +113,9 @@ pub async fn set_local_mcp_access(
                     );
                 }),
             )
-            .map_err(|_| unavailable())?;
-        Ok(access.snapshot(&state.db, &account_id).0)
-    })
-    .await
-    .map_err(|_| unavailable())?;
-
-    #[cfg(not(any(
-        all(debug_assertions, feature = "local-mcp-preview"),
-        feature = "local-mcp-direct"
-    )))]
-    {
-        let _ = (app, account_id, enabled, write_access);
-        Err(unavailable())
-    }
-}
-
-#[cfg(any(
-    all(debug_assertions, feature = "local-mcp-preview"),
-    feature = "local-mcp-direct"
-))]
-pub(super) fn revoke_account(app: &AppHandle, account_id: &str) {
-    if let Some(access) = app.try_state::<Access>() {
-        access.revoke_account(account_id);
+            .is_err()
+        {
+            tracing::warn!("Could not start local MCP for agent intake");
+        }
     }
 }

@@ -349,9 +349,7 @@ function createDefaultHandler(): MockHandler {
       case "import_feed_tags":
         return false;
       case "get_local_mcp_access":
-        return { status: "unsupported", paired: false, command: null };
-      case "set_local_mcp_access":
-        throw new Error("Local MCP access is unavailable");
+        return { status: "unsupported", command: null };
       case "get_feed_tag_sync":
         return {
           configured: false,

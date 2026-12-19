@@ -31,7 +31,6 @@ export const TAURI_COMMAND_NAMES = [
   "configure_feed_tag_sync",
   "get_feed_tag_sync",
   "get_local_mcp_access",
-  "set_local_mcp_access",
   "run_feed_tag_sync",
   "export_feed_tags",
   "export_local_account_sync_operations",
