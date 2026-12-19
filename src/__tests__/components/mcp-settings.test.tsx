@@ -188,6 +188,7 @@ it.each(["retry", "revoke"])("can %s agent intake when MCP fails to start", asyn
   const user = userEvent.setup();
   const { calls } = setup({ inbox: true, disconnected: true });
   await screen.findByText(/MCP service could not start/);
+  expect(screen.getByText(/^Read shared feed tags/)).toBeVisible();
   const intake = screen.getByRole("switch", { name: "Agent requests" });
   expect(intake).toHaveAttribute("aria-checked", "true");
   await user.click(action === "retry" ? screen.getByRole("button", { name: "Retry" }) : intake);

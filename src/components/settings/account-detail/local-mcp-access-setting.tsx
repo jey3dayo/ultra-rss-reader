@@ -47,7 +47,7 @@ export function LocalMcpAccessSetting({ accountId, canSync = true }: { accountId
 function ReadPermission({ accountId, access }: { accountId: string; access: Access }) {
   const { t } = useTranslation("settings");
   const { status, writeStatus, command, readGranted, grant, statusFailed } = access;
-  const sharedScope = writeStatus === "enabled";
+  const sharedScope = writeStatus === "enabled" || writeStatus === "unavailable";
   return (
     <>
       <LabeledSwitchRow
