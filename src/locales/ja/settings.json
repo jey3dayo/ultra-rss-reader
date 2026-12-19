@@ -273,6 +273,8 @@
     "sync_paused": "同期は一時停止中です。「$t(common:terms.labels)」で再開してください。",
     "change_failed": "読み取りの許可を変更できませんでした。",
     "read_labels": "$t(common:terms.labels)と、そのタグが付いた購読先を読み取る",
+    "read_shared_tools": "共有対象の購読先と所属フォルダを読み取る",
+    "read_shared_labels": "共有対象の$t(common:terms.labels)と、そのタグが付いた購読先を読み取る",
     "assign_tag": "購読先に$t(common:terms.labels)を付ける"
   },
   "tag_sync": {

@@ -273,6 +273,8 @@
     "sync_paused": "Sync is paused. Resume it in $t(common:terms.labels).",
     "change_failed": "Could not change read access.",
     "read_labels": "Read $t(common:terms.label_plural) and the subscriptions they’re assigned to",
+    "read_shared_tools": "Read shared subscriptions and their folders",
+    "read_shared_labels": "Read shared $t(common:terms.label_plural) and the subscriptions they’re assigned to",
     "assign_tag": "Assign $t(common:terms.label_plural) to subscriptions"
   },
   "tag_sync": {

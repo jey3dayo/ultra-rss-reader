@@ -449,6 +449,8 @@ it("keeps inbox access visible when the independent permission is revoked", asyn
   const toggle = await screen.findByRole("switch", { name: "Allow MCP clients on this device to read" });
   await user.click(toggle);
   await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+  expect(screen.getByText(/^Read shared feed tags/)).toBeVisible();
+  expect(screen.queryByText("Read subscriptions and their folders")).not.toBeInTheDocument();
   await user.click(toggle);
   await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
   expect(screen.getByText(/Agent requests allow MCP reads/)).toBeVisible();

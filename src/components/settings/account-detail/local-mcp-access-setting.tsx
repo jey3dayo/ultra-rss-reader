@@ -46,7 +46,8 @@ export function LocalMcpAccessSetting({ accountId, canSync = true }: { accountId
 
 function ReadPermission({ accountId, access }: { accountId: string; access: Access }) {
   const { t } = useTranslation("settings");
-  const { status, command, readGranted, grant, statusFailed } = access;
+  const { status, writeStatus, command, readGranted, grant, statusFailed } = access;
+  const sharedScope = writeStatus === "enabled";
   return (
     <>
       <LabeledSwitchRow
@@ -57,8 +58,8 @@ function ReadPermission({ accountId, access }: { accountId: string; access: Acce
         onChange={(enabled) => grant.mutate(enabled)}
       />
       <ul className="list-disc space-y-1 ps-5">
-        <li>{t("local_mcp.read_tools")}</li>
-        <li>{t("local_mcp.read_labels")}</li>
+        <li>{t(sharedScope ? "local_mcp.read_shared_tools" : "local_mcp.read_tools")}</li>
+        <li>{t(sharedScope ? "local_mcp.read_shared_labels" : "local_mcp.read_labels")}</li>
       </ul>
       {grant.isError && <SettingsErrorCard message={t("local_mcp.change_failed")} />}
       {!statusFailed && <McpConnection accountId={accountId} access={access} />}
