@@ -4,7 +4,7 @@ use serde_json::json;
 use tokio::io::{duplex, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use uuid::Uuid;
 
-use super::protocol::{self, Credential, Operation, Page, Request, TIMEOUT};
+use super::protocol::{self, Credential, Failure, Operation, Page, Request, TIMEOUT};
 use super::transport::{connect, Listener, MAX_CONNECTIONS};
 
 fn request() -> Request {
@@ -181,6 +181,31 @@ async fn mutual_proof_round_trips_the_request_and_result() {
     .await
     .unwrap();
     assert_eq!(reply.unwrap().unwrap(), json!({"labels": []}));
+}
+
+#[tokio::test]
+async fn authenticated_account_denial_remains_a_server_reply() {
+    let key = Credential::new();
+    let (mut client, mut server) = duplex(512);
+    let serve = async {
+        let (_, nonce, proof) = protocol::receive(&mut server, &key)
+            .await
+            .expect("the test client should authenticate");
+        protocol::reply(
+            &mut server,
+            &key,
+            (nonce, proof),
+            Err(Failure::AccessDenied),
+        )
+        .await
+    };
+    let (sent, received) = tokio::time::timeout(TIMEOUT, async {
+        tokio::join!(serve, protocol::call(&mut client, &key, request()))
+    })
+    .await
+    .expect("the server reply should complete");
+    assert!(sent.is_ok());
+    assert!(matches!(received, Ok(Err(Failure::AccessDenied))));
 }
 
 #[tokio::test]

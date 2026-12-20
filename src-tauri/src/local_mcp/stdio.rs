@@ -163,9 +163,8 @@ impl ServerHandler for Reader {}
 
 impl Reader {
     async fn result(&self, operation: Operation, page: Page) -> CallToolResult {
-        let write = operation.is_write();
-        let organization = operation.requires_organization();
         let move_apply = operation.is_move_apply();
+        let access_hint = access_denied_hint(&operation);
         let result = async {
             let account = self
                 .account
@@ -194,41 +193,7 @@ impl Reader {
         match result {
             Ok(value) if value["status"] == "blocked" => CallToolResult::structured_error(value),
             Ok(value) => CallToolResult::structured(value),
-            Err(Failure::AppNotRunning) => CallToolResult::structured_error(serde_json::json!({
-                "code": Failure::AppNotRunning.code(),
-                "hint": "Start URR and grant local MCP access for the intended account."
-            })),
-            Err(Failure::AccessDenied) => CallToolResult::structured_error(serde_json::json!({
-                "code": Failure::AccessDenied.code(),
-                "hint": if organization {
-                    "Grant organization access for the selected account."
-                } else if write {
-                    "Grant organization access for this account. Creating labels and adding assignments also work with FreshRSS agent intake."
-                } else {
-                    "Grant local MCP read access for this account. If several accounts have access, select one with --account."
-                }
-            })),
-            Err(Failure::Unavailable) if move_apply => {
-                CallToolResult::structured_error(serde_json::json!({
-                    "code": Failure::Unavailable.code(),
-                    "hint": "The move could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and destination."
-                }))
-            }
-            Err(Failure::PreviewChanged) if move_apply => {
-                CallToolResult::structured_error(serde_json::json!({
-                    "code": Failure::PreviewChanged.code(),
-                    "hint": "The subscription or folder changed. Refresh the account and review a new preview before applying another move."
-                }))
-            }
-            Err(Failure::TooManyAssignmentChanges) => {
-                CallToolResult::structured_error(serde_json::json!({
-                    "code": Failure::TooManyAssignmentChanges.code(),
-                    "hint": "A replacement can change at most 32 assignments. Use urr_remove_label_assignments for individual labels, then preview the replacement again."
-                }))
-            }
-            Err(error) => {
-                CallToolResult::structured_error(serde_json::json!({"code": error.code()}))
-            }
+            Err(error) => tool_error(error, access_hint, move_apply),
         }
     }
 
@@ -246,16 +211,53 @@ impl Reader {
                 io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
                     Failure::AppNotRunning
                 }
-                io::ErrorKind::PermissionDenied => Failure::AccessDenied,
-                _ => Failure::Unavailable,
+                _ => connection_failure(error),
             })?;
         protocol::call_until(&mut stream, &key, request, deadline)
             .await
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::PermissionDenied => Failure::AccessDenied,
-                _ => Failure::Unavailable,
-            })?
+            .map_err(connection_failure)?
     }
+}
+
+fn connection_failure(error: io::Error) -> Failure {
+    match error.kind() {
+        io::ErrorKind::PermissionDenied => Failure::ConnectionDenied,
+        _ => Failure::Unavailable,
+    }
+}
+
+fn access_denied_hint(operation: &Operation) -> &'static str {
+    if operation.requires_organization() {
+        "Grant organization access for the selected account."
+    } else if operation.is_write() {
+        "Grant organization access for this account. Creating labels and adding assignments also work with FreshRSS agent intake."
+    } else {
+        "Grant local MCP read access for this account. If several accounts have access, select one with --account."
+    }
+}
+
+fn tool_error(error: Failure, access_hint: &str, move_apply: bool) -> CallToolResult {
+    let hint = match error {
+        Failure::AppNotRunning => "Start URR and grant local MCP access for the intended account.",
+        Failure::PairingUnavailable => {
+            "Could not read the local MCP pairing. Keep URR running, allow the companion to access the OS credential store (Keychain on macOS), and retry."
+        }
+        Failure::ConnectionDenied => {
+            "The local MCP connection was refused. Keep URR running and reconnect with the settings copied from URR."
+        }
+        Failure::AccessDenied => access_hint,
+        Failure::Unavailable if move_apply => {
+            "The move could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and destination."
+        }
+        Failure::PreviewChanged if move_apply => {
+            "The subscription or folder changed. Refresh the account and review a new preview before applying another move."
+        }
+        Failure::TooManyAssignmentChanges => {
+            "A replacement can change at most 32 assignments. Use urr_remove_label_assignments for individual labels, then preview the replacement again."
+        }
+        _ => return CallToolResult::structured_error(serde_json::json!({"code": error.code()})),
+    };
+    CallToolResult::structured_error(serde_json::json!({"code": error.code(), "hint": hint}))
 }
 
 fn parse_args(
@@ -299,6 +301,39 @@ pub async fn stdio_main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_errors_point_to_the_layer_that_failed() {
+        let access_hint = access_denied_hint(&Operation::ListSubscriptions);
+        for (failure, code, hint) in [
+            (
+                Failure::PairingUnavailable,
+                "pairing_unavailable",
+                "Keychain",
+            ),
+            (
+                connection_failure(io::ErrorKind::PermissionDenied.into()),
+                "connection_denied",
+                "reconnect",
+            ),
+            (Failure::AppNotRunning, "app_not_running", "Start URR"),
+            (
+                Failure::AccessDenied,
+                "access_denied",
+                "Grant local MCP read access",
+            ),
+        ] {
+            let result = tool_error(failure, access_hint, false);
+            assert_eq!(result.is_error, Some(true));
+            let payload = result
+                .structured_content
+                .expect("tool errors should report a structured code and hint");
+            assert_eq!(payload["code"], code);
+            assert!(payload["hint"]
+                .as_str()
+                .is_some_and(|text| text.contains(hint)));
+        }
+    }
 
     #[test]
     fn only_the_macos_debug_preview_companion_accepts_a_dev_pairing_directory() {

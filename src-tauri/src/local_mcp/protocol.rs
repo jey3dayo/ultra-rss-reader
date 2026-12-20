@@ -128,6 +128,8 @@ impl Operation {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Failure {
     AppNotRunning,
+    PairingUnavailable,
+    ConnectionDenied,
     AccessDenied,
     InvalidInput,
     TooManyAssignmentChanges,
@@ -142,6 +144,8 @@ impl Failure {
     pub fn code(&self) -> &'static str {
         match self {
             Self::AppNotRunning => "app_not_running",
+            Self::PairingUnavailable => "pairing_unavailable",
+            Self::ConnectionDenied => "connection_denied",
             Self::AccessDenied => "access_denied",
             Self::InvalidInput => "invalid_input",
             Self::TooManyAssignmentChanges => "too_many_assignment_changes",
