@@ -90,13 +90,24 @@ impl<'a> SqliteFeedTagRepository<'a> {
     }
 
     pub fn rename(&self, tag_id: &str, name: &str) -> DomainResult<FeedTag> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let tag = Self::rename_in_transaction(&tx, self.account_id, tag_id, name)?;
+        tx.commit()?;
+        Ok(tag)
+    }
+
+    pub(crate) fn rename_in_transaction(
+        tx: &Transaction<'_>,
+        account: &str,
+        tag_id: &str,
+        name: &str,
+    ) -> DomainResult<FeedTag> {
         validate_id(tag_id)?;
         let name = validate_name(name)?;
-        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
         let updated = tx
             .execute(
                 "UPDATE feed_tags SET name = ?3 WHERE account_id = ?1 AND id = ?2",
-                params![self.account_id, tag_id, name],
+                params![account, tag_id, name],
             )
             .map_err(map_name_error)?;
         if updated == 0 {
@@ -107,13 +118,12 @@ impl<'a> SqliteFeedTagRepository<'a> {
                 "SELECT feed_id FROM feed_tag_links
                  WHERE account_id = ?1 AND tag_id = ?2 ORDER BY feed_id",
             )?
-            .query_map([self.account_id, tag_id], |row| row.get(0))?
+            .query_map([account, tag_id], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?;
-        daily::record_name(&tx, self.account_id, tag_id, name)?;
-        tx.commit()?;
+        daily::record_name(tx, account, tag_id, name)?;
         Ok(FeedTag {
             id: tag_id.to_owned(),
-            account_id: self.account_id.to_owned(),
+            account_id: account.to_owned(),
             name: name.to_owned(),
             feed_ids,
         })

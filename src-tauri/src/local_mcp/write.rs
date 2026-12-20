@@ -66,6 +66,15 @@ pub(super) struct DeleteLabel {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub(super) struct RenameLabel {
+    pub(super) label_id: String,
+    pub(super) name: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub(super) struct Assign {
     pub(super) label_id: String,
     #[schemars(length(min = 1, max = 32))]
@@ -114,6 +123,10 @@ pub(super) enum Mutation {
     DeleteLabel {
         label_id: String,
     },
+    RenameLabel {
+        label_id: String,
+        name: String,
+    },
     Assign {
         label_id: String,
         subscription_ids: BTreeSet<String>,
@@ -148,15 +161,32 @@ impl DeleteLabel {
     }
 }
 
+fn label_name(raw: &str) -> Result<String, Failure> {
+    let name = validate_name(raw).map_err(|_| Failure::InvalidInput)?;
+    if safe_text(name.to_owned()) != name {
+        return Err(Failure::InvalidInput);
+    }
+    Ok(name.to_owned())
+}
+
+impl RenameLabel {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_uuid(&self.label_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::RenameLabel {
+            label_id: self.label_id.clone(),
+            name: label_name(&self.name)?,
+        })
+    }
+}
+
 impl Create {
     pub(super) fn validated(&self) -> Result<Mutation, Failure> {
         self.change.validate()?;
-        let name = validate_name(&self.name).map_err(|_| Failure::InvalidInput)?;
-        if safe_text(name.to_owned()) != name {
-            return Err(Failure::InvalidInput);
-        }
         Ok(Mutation::Create {
-            name: name.to_owned(),
+            name: label_name(&self.name)?,
         })
     }
 
