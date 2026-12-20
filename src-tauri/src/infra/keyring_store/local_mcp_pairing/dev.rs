@@ -74,14 +74,14 @@ impl PairingDirectory {
     pub(super) fn read(&self) -> Result<Zeroizing<Vec<u8>>, Failure> {
         let file = self.checked_file().map_err(|error| match error.kind() {
             io::ErrorKind::NotFound => Failure::AppNotRunning,
-            _ => Failure::AccessDenied,
+            _ => Failure::PairingUnavailable,
         })?;
         let mut bytes = Zeroizing::new(Vec::new());
         file.take(MAX_BYTES + 1)
             .read_to_end(&mut bytes)
-            .map_err(|_| Failure::AccessDenied)?;
+            .map_err(|_| Failure::PairingUnavailable)?;
         if bytes.len() as u64 > MAX_BYTES {
-            return Err(Failure::AccessDenied);
+            return Err(Failure::PairingUnavailable);
         }
         Ok(bytes)
     }
@@ -113,14 +113,14 @@ mod tests {
         assert_eq!(fs::metadata(&file).unwrap().mode() & 0o777, 0o600);
 
         fs::set_permissions(pairing.as_path(), fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(matches!(pairing.read(), Err(Failure::AccessDenied)));
+        assert!(matches!(pairing.read(), Err(Failure::PairingUnavailable)));
         assert_eq!(pairing.write(b"new fixture"), Err(Failure::Unavailable));
         fs::set_permissions(pairing.as_path(), fs::Permissions::from_mode(0o700)).unwrap();
 
         let decoy = profile.path().join("unrelated");
         fs::rename(&file, &decoy).unwrap();
         symlink(&decoy, &file).unwrap();
-        assert!(matches!(pairing.read(), Err(Failure::AccessDenied)));
+        assert!(matches!(pairing.read(), Err(Failure::PairingUnavailable)));
         assert_eq!(pairing.write(b"new fixture"), Err(Failure::Unavailable));
         pairing.revoke();
         assert_eq!(fs::read(&decoy).unwrap(), b"test fixture");

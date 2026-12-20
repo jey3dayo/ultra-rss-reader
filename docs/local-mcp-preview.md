@@ -25,6 +25,11 @@ Keep URR running. Use **Copy connection settings** to configure your local clien
 
 On Windows, use the absolute path to `urr-mcp.exe` alongside the installed URR executable, escaping backslashes in JSON. Use the fixed companion filename rather than a versioned build path. No token or password belongs in the client settings. Authorize the OS credential store if it prompts.
 
+- `pairing_unavailable` means the companion could not read or validate the pairing. Keep URR running, allow the companion to access the OS credential store (Keychain on macOS), and retry.
+- `connection_denied` means the local connection or pairing handshake was refused. Reconnect with the current settings copied from URR.
+- `app_not_running` means the pairing entry or the app endpoint could not be found. Start URR and check that the intended account has local MCP access.
+- `access_denied` means the app refused the requested account access. Check the account selection and its grants in **Settings → MCP**.
+
 These settings persist across restarts and apply to any tool running under your OS user. Turning off **Allow MCP clients on this device to read** leaves active agent requests available. Pausing sync or turning off **Agent requests** stops agent-request writes and JSON intake. If the separate read permission remains on, MCP reads switch to local data and can now include unshared changes. To revoke all access, turn off the read permission, agent requests, and the organize permission.
 
 Copy settings for each account separately. Clients with no arguments work only when exactly one account is readable through any of these three: **Allow MCP clients on this device to read**, **Agent requests**, or **Allow MCP clients to organize subscriptions**.
