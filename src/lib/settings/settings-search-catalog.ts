@@ -43,6 +43,11 @@ const settingsSearchCatalog = {
     labelKey: "nav.mcp",
     synonyms: ["urr-mcp", "model context protocol", "pairing", "ペアリング", "クライアント設定"],
   },
+  sync: {
+    category: "sync",
+    labelKey: "sync.heading",
+    synonyms: ["sync folder", "同期フォルダ"],
+  },
   "manage-labels": {
     category: "labels",
     labelKey: "labels.heading",

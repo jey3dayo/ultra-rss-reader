@@ -7,18 +7,32 @@ import { SETTINGS_CARD_CONTENT_INSET_CLASS, SETTINGS_DIVIDER_CLASS } from "./set
 
 const HIDDEN_SCROLLBAR_CLASS = "[&>[data-slot='scroll-area-scrollbar']]:hidden";
 
+type SettingsTitleLayout = "sticky-centered" | "stacked-left";
+
 type SettingsContentLayoutProps = {
   title: string;
   subtitle?: string;
   headerSummary?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
-  titleLayout?: "sticky-centered" | "stacked-left";
+  titleLayout?: SettingsTitleLayout;
   maxWidthClassName?: string;
   alignTitleToCardContent?: boolean;
+  titleControlId?: string;
   outerTestId?: string;
   contentTestId?: string;
   scrollBehavior?: "auto" | "always" | "never";
+};
+
+type SettingsContentHeaderProps = {
+  titleId: string;
+  title: string;
+  subtitle?: string;
+  headerSummary?: ReactNode;
+  titleLayout: SettingsTitleLayout;
+  alignTitleToCardContent: boolean;
+  titleControlId?: string;
+  maxWidthClassName?: string;
 };
 
 type SettingsToneVariables = CSSProperties & Record<"--section-heading-color" | "--form-row-label", string>;
@@ -65,6 +79,76 @@ export function SettingsContentScrollBehaviorProvider({
   );
 }
 
+function SettingsContentHeader({
+  titleId,
+  title,
+  subtitle,
+  headerSummary,
+  titleLayout,
+  alignTitleToCardContent,
+  titleControlId,
+  maxWidthClassName,
+}: SettingsContentHeaderProps) {
+  const titleControlProps = titleControlId
+    ? { "data-settings-control": titleControlId, tabIndex: -1 }
+    : { "data-settings-control": undefined, tabIndex: undefined };
+  if (titleLayout === "sticky-centered") {
+    return (
+      <header
+        data-testid="settings-content-header"
+        className={cn(
+          "flex min-h-[4rem] shrink-0 items-center justify-center px-5 text-center backdrop-blur-sm sm:px-8",
+          SETTINGS_DIVIDER_CLASS,
+        )}
+        style={{ backgroundColor: "var(--settings-shell-content-header)" }}
+      >
+        <h2
+          id={titleId}
+          data-testid="settings-content-title"
+          {...titleControlProps}
+          className="font-sans text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[color:var(--settings-shell-content-title)]"
+        >
+          {title}
+        </h2>
+      </header>
+    );
+  }
+
+  const headerContentClassName = cn("w-full", titleLayout === "stacked-left" && "mx-auto", maxWidthClassName);
+
+  return (
+    <header
+      data-testid="settings-content-header"
+      className={cn(stackedHeaderVariants({ alignToCardContent: alignTitleToCardContent }), SETTINGS_DIVIDER_CLASS)}
+      style={{ backgroundColor: "var(--settings-shell-content-header)" }}
+    >
+      <div
+        className={cn(
+          headerContentClassName,
+          stackedHeaderContentVariants({ alignToCardContent: alignTitleToCardContent }),
+        )}
+      >
+        <div className="min-w-0">
+          <h2
+            id={titleId}
+            data-testid="settings-content-title"
+            {...titleControlProps}
+            className="font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]"
+          >
+            {title}
+          </h2>
+          {subtitle ? (
+            <p className="max-w-[42rem] font-sans text-(length:--font-size-sm) leading-5 text-[color:var(--settings-shell-section-label)]">
+              {subtitle}
+            </p>
+          ) : null}
+        </div>
+        {headerSummary ? <div className="w-full sm:w-auto sm:pl-4">{headerSummary}</div> : null}
+      </div>
+    </header>
+  );
+}
+
 export function SettingsContentLayout({
   title,
   subtitle,
@@ -74,6 +158,7 @@ export function SettingsContentLayout({
   titleLayout = "sticky-centered",
   maxWidthClassName,
   alignTitleToCardContent = false,
+  titleControlId,
   outerTestId,
   contentTestId,
   scrollBehavior,
@@ -88,7 +173,6 @@ export function SettingsContentLayout({
       : resolvedScrollBehavior === "never"
         ? false
         : contentOverflow.hasOverflow;
-  const headerContentClassName = cn("w-full", titleLayout === "stacked-left" && "mx-auto", maxWidthClassName);
   const bodyContentClassName = cn(
     "w-full",
     titleLayout === "sticky-centered" ? "px-5 py-6 sm:px-8 sm:py-8" : "p-5 sm:p-6",
@@ -104,53 +188,16 @@ export function SettingsContentLayout({
       style={toneVariables}
       className="flex h-full min-h-0 flex-col"
     >
-      {titleLayout === "sticky-centered" ? (
-        <header
-          data-testid="settings-content-header"
-          className={cn(
-            "flex min-h-[4rem] shrink-0 items-center justify-center px-5 text-center backdrop-blur-sm sm:px-8",
-            SETTINGS_DIVIDER_CLASS,
-          )}
-          style={{ backgroundColor: "var(--settings-shell-content-header)" }}
-        >
-          <h2
-            id={titleId}
-            data-testid="settings-content-title"
-            className="font-sans text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[color:var(--settings-shell-content-title)]"
-          >
-            {title}
-          </h2>
-        </header>
-      ) : (
-        <header
-          data-testid="settings-content-header"
-          className={cn(stackedHeaderVariants({ alignToCardContent: alignTitleToCardContent }), SETTINGS_DIVIDER_CLASS)}
-          style={{ backgroundColor: "var(--settings-shell-content-header)" }}
-        >
-          <div
-            className={cn(
-              headerContentClassName,
-              stackedHeaderContentVariants({ alignToCardContent: alignTitleToCardContent }),
-            )}
-          >
-            <div className="min-w-0">
-              <h2
-                id={titleId}
-                data-testid="settings-content-title"
-                className="font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]"
-              >
-                {title}
-              </h2>
-              {subtitle ? (
-                <p className="max-w-[42rem] font-sans text-(length:--font-size-sm) leading-5 text-[color:var(--settings-shell-section-label)]">
-                  {subtitle}
-                </p>
-              ) : null}
-            </div>
-            {headerSummary ? <div className="w-full sm:w-auto sm:pl-4">{headerSummary}</div> : null}
-          </div>
-        </header>
-      )}
+      <SettingsContentHeader
+        titleId={titleId}
+        title={title}
+        subtitle={subtitle}
+        headerSummary={headerSummary}
+        titleLayout={titleLayout}
+        alignTitleToCardContent={alignTitleToCardContent}
+        titleControlId={titleControlId}
+        maxWidthClassName={maxWidthClassName}
+      />
       <div className="relative min-h-0 flex-1">
         <ScrollArea
           data-testid="settings-content-scroll-area"

@@ -28,6 +28,7 @@
     "reading": "Reading",
     "shortcuts": "Shortcuts",
     "actions": "Actions and sharing",
+    "sync": "Sync",
     "data": "Data",
     "debug": "Development",
     "info": "Information"
@@ -618,6 +619,10 @@
     "credential_saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed.",
     "credential_save_failed": "Couldn’t save credentials: {{message}}",
     "saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed: {{message}}"
+  },
+  "sync": {
+    "heading": "Sync",
+    "subtitle": "Manage cross-device transfer through sync folders and files."
   },
   "data": {
     "heading": "Data management",

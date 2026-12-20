@@ -100,6 +100,7 @@ export type UiState = {
   settingsCategory: SettingsCategory;
   settingsAccountId: string | null;
   settingsLabelsAccountId: string | null;
+  settingsSyncAccountId: string | null;
   settingsAddAccount: boolean;
   settingsAddAccountInitialKind: AddAccountProviderKind | null;
   settingsFirstRunIntent: SettingsFirstRunIntent | null;
@@ -177,7 +178,7 @@ export type UiActions = {
   setExpandedFolders: (folderIds: Iterable<string>) => void;
   setIsFeedsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
-  openSettings: (tab?: SettingsCategory, labelsAccountId?: string) => void;
+  openSettings: (tab?: SettingsCategory, accountId?: string) => void;
   openSettingsSearchTarget: (target: SettingsSearchTarget) => void;
   closeSettings: () => void;
   openAddFeedDialog: () => void;
@@ -276,6 +277,7 @@ export type UiStoreSettingsState = Pick<
   | "settingsCategory"
   | "settingsAccountId"
   | "settingsLabelsAccountId"
+  | "settingsSyncAccountId"
   | "settingsAddAccount"
   | "settingsAddAccountInitialKind"
   | "settingsLoading"
