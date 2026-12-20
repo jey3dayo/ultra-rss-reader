@@ -27,27 +27,29 @@ impl GReaderProvider {
         feature = "local-mcp-preview",
         any(debug_assertions, feature = "local-mcp-direct", test)
     ))]
-    pub(crate) async fn subscription_folder_membership(
+    pub(crate) async fn subscription_folder_memberships(
         &self,
-        id: &str,
-        url: &str,
-    ) -> DomainResult<Option<Vec<String>>> {
+        targets: &[(&str, &str)],
+    ) -> DomainResult<Option<Vec<Vec<String>>>> {
         let snapshot = self.subscription_snapshot().await?;
-        let mut matches = snapshot.subscriptions.iter().filter(|feed| feed.id == id);
-        let Some(feed) = matches.next() else {
-            return Ok(None);
-        };
-        if matches.next().is_some() || feed.url != url {
-            return Ok(None);
-        }
-        Ok(feed
-            .categories
+        let memberships = targets
             .iter()
-            .map(|category| {
-                normalize_label_remote_id(&category.id, category.label.as_deref())
-                    .map(|(remote, _)| remote)
+            .map(|(id, url)| {
+                let mut matches = snapshot.subscriptions.iter().filter(|feed| feed.id == *id);
+                let feed = matches.next()?;
+                if matches.next().is_some() || feed.url != *url {
+                    return None;
+                }
+                feed.categories
+                    .iter()
+                    .map(|category| {
+                        normalize_label_remote_id(&category.id, category.label.as_deref())
+                            .map(|(remote, _)| remote)
+                    })
+                    .collect::<Option<Vec<_>>>()
             })
-            .collect())
+            .collect::<Option<Vec<_>>>();
+        Ok(memberships)
     }
 
     pub(super) async fn get_subscriptions_impl(&self) -> DomainResult<Vec<RemoteSubscription>> {

@@ -7,6 +7,7 @@ use crate::infra::provider::{
     greader::GReaderProvider,
     traits::{Credentials, FeedProvider},
 };
+use crate::service::sync::freshrss::GReaderSession;
 
 fn fixture(server: Option<&str>) -> DbManager {
     let db = DbManager::new_in_memory().unwrap();
@@ -162,7 +163,7 @@ async fn preflight_rejects_unpublished_folders_and_changed_membership() {
             .all(|f| f.name != "Unsynced"));
         let session = setup(&mut server, &categories, target_exists).await;
         assert!(matches!(
-            prepare_with_session(&preview(conn), pending, session).await,
+            prepare_with_session(std::slice::from_ref(&preview(conn)), pending, session).await,
             Err(Failure::PreviewChanged)
         ));
         assert_eq!(current(conn), "old-key");
@@ -188,7 +189,7 @@ async fn cached_destination_requires_confirmed_remote_membership_without_editing
             .expect(0)
             .create_async()
             .await;
-        let action = prepare_with_session(&change, false, session).await;
+        let action = prepare_with_session(std::slice::from_ref(&change), false, session).await;
         if category == "New" && exists {
             action
                 .expect("confirmed destination")
@@ -225,7 +226,7 @@ async fn accepted_move_resumes_after_sync_without_another_edit() {
         .expect(1)
         .create_async()
         .await;
-    let action = prepare_with_session(&change, false, session)
+    let action = prepare_with_session(std::slice::from_ref(&change), false, session)
         .await
         .expect("server must confirm source and destination");
     let recovery = change.recovery();
@@ -252,7 +253,7 @@ async fn accepted_move_resumes_after_sync_without_another_edit() {
         &recovery,
     )
     .expect("normal sync may refresh the cache first");
-    prepare_with_session(&recovered, true, session)
+    prepare_with_session(std::slice::from_ref(&recovered), true, session)
         .await
         .expect("same request can reconcile")
         .send()

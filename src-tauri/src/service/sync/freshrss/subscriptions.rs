@@ -176,11 +176,15 @@ pub(crate) fn delete_missing_greader_folders(
     let db_guard = lock_db(db)?;
     let folder_repo = SqliteFolderRepository::new(db_guard.writer());
     let local_folders = folder_repo.find_by_account(&account.id)?;
+    let unplaced_created = unplaced_mcp_created_folder_ids(db_guard.writer(), &account.id)?;
     let stale_folder_ids = local_folders
         .into_iter()
         .filter_map(|folder| {
             let remote_id = folder.remote_id.as_deref()?;
-            if remote_id.trim().is_empty() || remote_folder_ids.contains(remote_id) {
+            if remote_id.trim().is_empty()
+                || remote_folder_ids.contains(remote_id)
+                || unplaced_created.contains(folder.id.as_ref())
+            {
                 return None;
             }
             Some(folder.id)
@@ -190,6 +194,38 @@ pub(crate) fn delete_missing_greader_folders(
     folder_repo.detach_feeds_and_delete_many(&stale_folder_ids)?;
 
     Ok(deleted_count)
+}
+
+fn unplaced_mcp_created_folder_ids(
+    conn: &rusqlite::Connection,
+    account_id: &AccountId,
+) -> Result<HashSet<String>, AppError> {
+    let to_app_error =
+        |error: rusqlite::Error| AppError::from(crate::domain::error::DomainError::from(error));
+    let mut stmt = conn
+        .prepare(
+            "SELECT f.id
+             FROM folders f
+             WHERE f.account_id = ?1
+               AND NOT EXISTS (SELECT 1 FROM feeds WHERE folder_id = f.id)
+               AND EXISTS (
+                   SELECT 1
+                   FROM local_mcp_organization_receipts r
+                   JOIN local_mcp_organization_grants g ON g.grant_id = r.grant_id
+                   WHERE g.account_id = f.account_id
+                     AND json_valid(r.result)
+                     AND json_extract(r.result, '$.folders_created') = 1
+                     AND json_extract(r.result, '$.folder_key') = f.id
+               )",
+        )
+        .map_err(to_app_error)?;
+    let rows = stmt
+        .query_map(rusqlite::params![account_id.as_ref()], |row| {
+            row.get::<_, String>(0)
+        })
+        .map_err(to_app_error)?;
+    rows.collect::<Result<HashSet<_>, _>>()
+        .map_err(to_app_error)
 }
 
 pub(super) fn provider_managed_remote_feed_ids(

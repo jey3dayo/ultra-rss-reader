@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::{metadata::safe_text, protocol::Failure};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest, validate_name};
+use crate::domain::folder::normalize_folder_name;
 
 pub(super) const MAX_ASSIGNMENTS: usize = 32;
 
@@ -83,10 +84,23 @@ pub(super) struct MoveToFolder {
     pub(super) change: Control,
 }
 
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct MoveSubscriptionsToFolder {
+    #[schemars(length(min = 1, max = 32))]
+    pub(super) subscription_ids: Vec<String>,
+    pub(super) folder_id: String,
+    pub(super) change: Control,
+}
+
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Mutation {
     Create {
+        name: String,
+    },
+    CreateFolder {
         name: String,
     },
     Assign {
@@ -105,6 +119,10 @@ pub(super) enum Mutation {
         subscription_id: String,
         folder_id: String,
     },
+    MoveSubscriptionsToFolder {
+        subscription_ids: BTreeSet<String>,
+        folder_id: String,
+    },
 }
 
 impl Create {
@@ -117,6 +135,15 @@ impl Create {
         Ok(Mutation::Create {
             name: name.to_owned(),
         })
+    }
+
+    pub(super) fn validated_folder(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        let name = normalize_folder_name(&self.name).map_err(|_| Failure::InvalidInput)?;
+        if name.contains('/') || safe_text(name.clone()) != name {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::CreateFolder { name })
     }
 }
 
@@ -182,6 +209,27 @@ impl MoveToFolder {
     }
 }
 
+impl MoveSubscriptionsToFolder {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.folder_id)
+            || self.subscription_ids.is_empty()
+            || self.subscription_ids.len() > MAX_ASSIGNMENTS
+            || !self.subscription_ids.iter().all(|id| is_digest(id))
+        {
+            return Err(Failure::InvalidInput);
+        }
+        let subscription_ids: BTreeSet<_> = self.subscription_ids.iter().cloned().collect();
+        if subscription_ids.len() != self.subscription_ids.len() {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::MoveSubscriptionsToFolder {
+            subscription_ids,
+            folder_id: self.folder_id.clone(),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +266,79 @@ mod tests {
         assert!(
             matches!(create("  コミック  ", Mode::Preview, None).validated(), Ok(Mutation::Create { name }) if name == "コミック")
         );
+    }
+
+    #[test]
+    fn validates_folder_names_preview_ids_and_32_subscription_bulk_move_bounds() {
+        let request_id = Uuid::new_v4();
+        let create_folder = |name: &str, mode, preview_id| Create {
+            name: name.to_owned(),
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        for unsafe_or_invalid in [
+            "",
+            "   ",
+            "Tech/Gadget",
+            "https://name:fixture@example.test/",
+            "ｈｔｔｐｓ：／／example.test",
+            "hidden\u{200B} format",
+            &"a".repeat(101),
+        ] {
+            assert!(matches!(
+                create_folder(unsafe_or_invalid, Mode::Preview, None).validated_folder(),
+                Err(Failure::InvalidInput)
+            ));
+        }
+        assert!(matches!(
+            create_folder("Gadget", Mode::Apply, None).validated_folder(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            create_folder("Gadget", Mode::Apply, Some(request_id)).validated_folder(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(matches!(
+            create_folder("  ガジェット  ", Mode::Preview, None).validated_folder(),
+            Ok(Mutation::CreateFolder { name }) if name == "ガジェット"
+        ));
+
+        let digest = |index: usize| format!("{index:064x}");
+        let bulk_move = |ids: Vec<String>, mode, preview_id| MoveSubscriptionsToFolder {
+            subscription_ids: ids,
+            folder_id: "f".repeat(64),
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        assert!(matches!(
+            bulk_move(vec![digest(1)], Mode::Apply, None).validated(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            bulk_move(Vec::new(), Mode::Preview, None).validated(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(matches!(
+            bulk_move(vec![digest(1), digest(1)], Mode::Preview, None).validated(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(bulk_move((0..1).map(digest).collect(), Mode::Preview, None)
+            .validated()
+            .is_ok());
+        assert!(
+            bulk_move((0..32).map(digest).collect(), Mode::Preview, None)
+                .validated()
+                .is_ok()
+        );
+        assert!(matches!(
+            bulk_move((0..33).map(digest).collect(), Mode::Preview, None).validated(),
+            Err(Failure::InvalidInput)
+        ));
     }
 }
