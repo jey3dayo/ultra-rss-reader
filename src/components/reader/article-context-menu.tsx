@@ -2,11 +2,13 @@ import { cn } from "cn";
 import type { ReactNode, RefObject } from "react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { normalizeHttpCommandUrl } from "@/api/schemas/commands";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
 import { useArticleCommands } from "@/components/reader/hooks/article/use-article-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
+import { openArticleInExternalBrowser } from "./article-browser-actions";
 import { ArticleContextMenuView } from "./article-context-menu-view";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
@@ -33,6 +35,7 @@ export function ArticleContextMenu({
     useContextMenuTargetSnapshot(contextMenuSource);
   const targetArticle = contextMenuTarget.article;
   const targetSourceFeed = contextMenuTarget.sourceFeed;
+  const feedSiteUrl = targetSourceFeed ? normalizeHttpCommandUrl(targetSourceFeed.site_url) : null;
   const [feedEditTarget, setFeedEditTarget] = useState<FeedDto | null>(null);
   const showToast = useUiStore((s) => s.showToast);
   const commands = useArticleCommands(targetArticle);
@@ -60,12 +63,24 @@ export function ArticleContextMenu({
         toggleStarLabel={targetArticle.is_starred ? t("unstar") : t("star")}
         openInBrowserLabel={targetArticle.url ? t("open_article_in_browser") : undefined}
         copyArticleLinkLabel={targetArticle.url ? t("copy_article_link") : undefined}
+        openFeedSiteLabel={feedSiteUrl ? t("open_feed_site") : undefined}
         onToggleRead={commands.toggleRead}
         onToggleStar={commands.toggleStar}
         onOpenInBrowser={targetArticle.url ? commands.openInExternalBrowser : undefined}
         onCopyArticleLink={
           targetArticle.url
             ? createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCopyLink, commands.copyLink, { showToast })
+            : undefined
+        }
+        onOpenFeedSite={
+          feedSiteUrl
+            ? createMenuActionHandler(
+                CONTEXT_MENU_ACTION_IDS.articleOpenFeedSite,
+                () => {
+                  void openArticleInExternalBrowser(feedSiteUrl, showToast);
+                },
+                { showToast },
+              )
             : undefined
         }
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}

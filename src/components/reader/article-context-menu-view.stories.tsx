@@ -13,10 +13,12 @@ const meta = {
     toggleStarLabel: "Star",
     openInBrowserLabel: "Open in Browser",
     copyArticleLinkLabel: "Copy link",
+    openFeedSiteLabel: "Open feed site",
     onToggleRead: fn(),
     onToggleStar: fn(),
     onOpenInBrowser: fn(),
     onCopyArticleLink: fn(),
+    onOpenFeedSite: fn(),
   },
   render: (args) => (
     <div className="min-h-48 bg-background p-16">

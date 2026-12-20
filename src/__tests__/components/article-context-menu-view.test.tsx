@@ -11,6 +11,7 @@ describe("ArticleContextMenuView", () => {
     const onToggleStar = vi.fn();
     const onOpenInBrowser = vi.fn();
     const onCopyArticleLink = vi.fn();
+    const onOpenFeedSite = vi.fn();
     const onEditSourceFeed = vi.fn();
 
     render(
@@ -20,11 +21,13 @@ describe("ArticleContextMenuView", () => {
           toggleStarLabel="Star"
           openInBrowserLabel="Open in Browser"
           copyArticleLinkLabel="Copy link"
+          openFeedSiteLabel="Open feed site"
           editSourceFeedLabel="Edit source feed…"
           onToggleRead={onToggleRead}
           onToggleStar={onToggleStar}
           onOpenInBrowser={onOpenInBrowser}
           onCopyArticleLink={onCopyArticleLink}
+          onOpenFeedSite={onOpenFeedSite}
           onEditSourceFeed={onEditSourceFeed}
         />
       </ContextMenu.Root>,
@@ -34,6 +37,7 @@ describe("ArticleContextMenuView", () => {
     await user.click(screen.getByRole("menuitem", { name: "Star" }));
     await user.click(screen.getByRole("menuitem", { name: "Open in Browser" }));
     await user.click(screen.getByRole("menuitem", { name: "Copy link" }));
+    await user.click(screen.getByRole("menuitem", { name: "Open feed site" }));
     await user.click(screen.getByRole("menuitem", { name: "Edit source feed…" }));
 
     expect(screen.getByRole("menuitem", { name: "Mark as Read" })).toHaveAttribute(
@@ -46,6 +50,10 @@ describe("ArticleContextMenuView", () => {
       "article-open-browser",
     );
     expect(screen.getByRole("menuitem", { name: "Copy link" })).toHaveAttribute("data-action-id", "article-copy-link");
+    expect(screen.getByRole("menuitem", { name: "Open feed site" })).toHaveAttribute(
+      "data-action-id",
+      "article-open-feed-site",
+    );
     expect(screen.getByRole("menuitem", { name: "Edit source feed…" })).toHaveAttribute(
       "data-action-id",
       "article-source-feed-edit",
@@ -55,6 +63,7 @@ describe("ArticleContextMenuView", () => {
     expect(onToggleStar).toHaveBeenCalledTimes(1);
     expect(onOpenInBrowser).toHaveBeenCalledTimes(1);
     expect(onCopyArticleLink).toHaveBeenCalledTimes(1);
+    expect(onOpenFeedSite).toHaveBeenCalledTimes(1);
     expect(onEditSourceFeed).toHaveBeenCalledTimes(1);
   });
 
@@ -90,6 +99,22 @@ describe("ArticleContextMenuView", () => {
     );
 
     expect(screen.queryByRole("menuitem", { name: "Copy link" })).toBeNull();
+  });
+
+  it("omits open feed site when no feed site action is available", () => {
+    render(
+      <ContextMenu.Root open>
+        <ArticleContextMenuView
+          toggleReadLabel="Mark as Read"
+          toggleStarLabel="Star"
+          openFeedSiteLabel="Open feed site"
+          onToggleRead={vi.fn()}
+          onToggleStar={vi.fn()}
+        />
+      </ContextMenu.Root>,
+    );
+
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
   });
 
   it("omits source-feed editing when the source feed cannot be resolved", () => {
