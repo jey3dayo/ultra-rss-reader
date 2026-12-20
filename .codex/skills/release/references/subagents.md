@@ -66,10 +66,10 @@ The parent may delegate the Local CLI route (Phases 1–4 of the release skill) 
 
 Procedure additions for the Worker (all other steps follow the phase references):
 
-- Work in a dedicated worktree: `git wt release/v{new_version} origin/main`. Read `current_version` from `package.json` and the latest `v*` tag; `main` may be ahead of the last release commit.
+- Work in a dedicated worktree: `git wt release/v{new_version} origin/main`. This branch replaces the Phase 1 `main` branch-name gate for the Worker; the clean-tree check and `HEAD == origin/main` (SHA) check still apply, and `mise run check` runs on it as usual. Read `current_version` from `package.json` and the latest `v*` tag; `main` may be ahead of the last release commit.
 - Push from the worktree branch with `git push --atomic origin HEAD:main v{new_version}`. Set `fetch.pruneTags=false` before creating the tag and restore it after remote tag verification as in `phase-3-publish.md`; run no `git fetch` between tag creation and push completion.
 - A draft with an empty body fails `verify-draft-release`: set the notes first with `gh release edit v{new_version} --notes-file <file>`.
-- If a build run is cancelled or hangs, wait until the run is completed, then run `gh run rerun <run-id> --failed` once. Any further recovery follows [Failure and recovery](../../../../docs/release-actions-start.md#failure-and-recovery).
+- A cancelled, hung, or failed release build follows [Failure and recovery](../../../../docs/release-actions-start.md#failure-and-recovery) only; wait for the run to complete first. Do not use `gh run rerun --failed` on a release build.
 - After publication, wait for the **Store MSIX** run to reach `success` and record the submission ID ([Microsoft Store distribution](../../../../docs/microsoft-store-distribution.md)).
 
 Required in the Worker brief: `release_state`, bump type, publication intent, the worktree rule, a pointer to this file and the phase references, and the completion report fields below. The parent re-verifies the report (`verify-draft-release`, published state, Store submission) before accepting it.

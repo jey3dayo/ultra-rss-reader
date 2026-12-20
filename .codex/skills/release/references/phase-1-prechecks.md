@@ -14,7 +14,7 @@ git status --porcelain
 
 Abort if:
 
-- the current branch is not `main`;
+- the current branch is not `main` (a delegated release Worker uses `release/v{new_version}` instead, see `subagents.md`);
 - `HEAD` does not exactly match `origin/main`;
 - `git status --porcelain` is not empty;
 - `mise run check` fails;

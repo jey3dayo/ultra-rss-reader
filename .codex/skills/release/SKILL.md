@@ -87,7 +87,7 @@ Read `references/phase-1-prechecks.md`, then complete every check before editing
 
 Required gates:
 
-- current branch is `main`;
+- current branch is `main` (a delegated release Worker uses `release/v{new_version}`; see `references/subagents.md`);
 - working tree is clean;
 - local `HEAD` exactly matches `origin/main`;
 - `mise run check` succeeds;
