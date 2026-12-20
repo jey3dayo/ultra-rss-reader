@@ -28,6 +28,7 @@
     "reading": "閲覧",
     "shortcuts": "ショートカット",
     "actions": "アクションと共有",
+    "sync": "同期",
     "data": "データ",
     "debug": "開発",
     "info": "情報"
@@ -618,6 +619,10 @@
     "credential_saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした。",
     "credential_save_failed": "認証情報を保存できませんでした: {{message}}",
     "saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした: {{message}}"
+  },
+  "sync": {
+    "heading": "同期",
+    "subtitle": "同期フォルダとファイルを使った端末間の引き継ぎを管理します。"
   },
   "data": {
     "heading": "データ管理",
