@@ -297,6 +297,7 @@
     "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake. Changing or disconnecting the sync folder turns intake off.",
     "inbox_path": "Inbox location in the sync folder:",
     "heading": "$t(common:terms.label_title) sync",
+    "open_settings": "Open sync settings",
     "server_url_required": "To sync $t(common:terms.label_plural) and accept agent requests, enter the FreshRSS server URL in account settings.",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. $t(common:terms.label_title) names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",
@@ -622,7 +623,9 @@
   },
   "sync": {
     "heading": "Sync",
-    "subtitle": "Manage cross-device transfer through sync folders and files."
+    "subtitle": "Manage cross-device transfer through sync folders and files.",
+    "folder_heading": "Sync folder",
+    "freshrss_required": "Add a FreshRSS account to set up a sync folder."
   },
   "data": {
     "heading": "Data management",
