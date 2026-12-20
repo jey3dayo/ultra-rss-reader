@@ -93,6 +93,12 @@ pub(super) struct TagListResponse {
 pub(super) struct GReaderTag {
     pub(super) id: String,
     pub(super) label: Option<String>,
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    #[serde(rename = "type", default)]
+    pub(super) kind: Option<String>,
 }
 
 #[derive(Deserialize)]

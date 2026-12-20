@@ -198,6 +198,10 @@ fn delete_folder_apply_stops_when_a_subscription_was_filed_after_preview() {
     assert_eq!(folder_id(&worker, client, "Late"), late);
 }
 
+fn folder_tags() -> Value {
+    json!([{"id": "user/-/label/Old", "label": "Old", "type": "folder"}])
+}
+
 async fn plan_and_session(
     server: &mockito::ServerGuard,
 ) -> (folders::DeleteFolderPlan, GReaderSession) {
@@ -278,7 +282,7 @@ async fn disable_tag(
 
 #[tokio::test]
 async fn remote_delete_sends_disable_tag_only_for_an_empty_server_label() {
-    let tags = json!([{"id": "user/-/label/Old"}]);
+    let tags = folder_tags();
     let (mut server, _mocks) = mock_server(tags, Some(json!([subscription(None)]))).await;
     let post = disable_tag(&mut server, 200, "OK", 1).await;
     let (plan, session) = plan_and_session(&server).await;
@@ -288,7 +292,7 @@ async fn remote_delete_sends_disable_tag_only_for_an_empty_server_label() {
 
 #[tokio::test]
 async fn remote_delete_refuses_when_the_server_still_files_a_subscription() {
-    let tags = json!([{"id": "user/-/label/Old"}]);
+    let tags = folder_tags();
     let (mut server, _mocks) = mock_server(tags, Some(json!([subscription(Some("Old"))]))).await;
     let post = disable_tag(&mut server, 200, "OK", 0).await;
     let (plan, session) = plan_and_session(&server).await;
@@ -310,7 +314,7 @@ async fn remote_delete_skips_the_post_when_the_label_is_already_gone() {
 
 #[tokio::test]
 async fn remote_delete_does_not_delete_on_unreadable_server_state_or_rejection() {
-    let tags = json!([{"id": "user/-/label/Old"}]);
+    let tags = folder_tags();
     let (mut server, _mocks) = mock_server(tags.clone(), None).await;
     let post = disable_tag(&mut server, 200, "OK", 0).await;
     let (plan, session) = plan_and_session(&server).await;
@@ -328,6 +332,36 @@ async fn remote_delete_does_not_delete_on_unreadable_server_state_or_rejection()
         assert_eq!(
             folders::delete_with_session(&plan, session).await,
             Err(Failure::Unavailable)
+        );
+        post.assert_async().await;
+    }
+}
+
+#[tokio::test]
+async fn remote_delete_never_posts_for_article_labels_or_untyped_entries() {
+    let cases = [
+        json!([{"id": "user/-/label/Old", "label": "Old", "type": "tag"}]),
+        json!([
+            {"id": "user/-/label/Old", "label": "Old", "type": "folder"},
+            {"id": "user/-/label/Old", "label": "Old", "type": "tag"}
+        ]),
+        json!([
+            {"id": "user/-/label/Old", "label": "Old", "type": "folder"},
+            {"id": "user/-/label/old", "label": "old", "type": "tag"}
+        ]),
+        json!([
+            {"id": "user/-/label/Old", "label": "Old", "type": "folder"},
+            {"id": "user/-/label/Òld", "label": "Òld", "type": "tag"}
+        ]),
+        json!([{"id": "user/-/label/Old", "label": "Old"}]),
+    ];
+    for tags in cases {
+        let (mut server, _mocks) = mock_server(tags, Some(json!([subscription(None)]))).await;
+        let post = disable_tag(&mut server, 200, "OK", 0).await;
+        let (plan, session) = plan_and_session(&server).await;
+        assert_eq!(
+            folders::delete_with_session(&plan, session).await,
+            Err(Failure::PreviewChanged)
         );
         post.assert_async().await;
     }

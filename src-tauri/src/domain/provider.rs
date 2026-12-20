@@ -105,6 +105,17 @@ pub struct RemoteFolder {
     pub sort_order: Option<i32>,
 }
 
+#[cfg(all(
+    feature = "local-mcp-preview",
+    any(debug_assertions, feature = "local-mcp-direct", test)
+))]
+#[derive(Debug, Clone)]
+pub struct RemoteLabelEntry {
+    pub remote_id: String,
+    pub name: String,
+    pub kind: Option<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct RemoteState {
     pub read_ids: Vec<String>,
