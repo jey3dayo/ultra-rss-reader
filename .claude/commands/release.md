@@ -41,7 +41,7 @@ $ARGUMENTS（patch / minor / major。未指定の場合は、前回タグ以降�
 
 - Local CLI 経路は以下の Phase 1–3 を使う
 - Git / `gh` のローカル認証がない stable release は Actions 経路を使う。Actions 経路ではローカルフックの実行を仮定せず、ローカル tag / push を重複実行しないまま Phase 4 へ合流する
-- connector や clone の成功を CLI 認証の証拠にせず、PAT の追加や認証情報の取り出し、必須チェックの回避をしない。親が dispatch・復旧・publish を管理し、子エージェントは read-only に限定する
+- connector や clone の成功を CLI 認証の証拠にせず、PAT の追加や認証情報の取り出し、必須チェックの回避をしない。親が dispatch・復旧・publish を管理し、補助の子エージェントは read-only に限定する。Local CLI 経路の実行は専用 worktree の release Worker（既定 Haiku 5.5）へ委譲でき、手順・brief・報告項目の正本は [subagents.md](../../.codex/skills/release/references/subagents.md#release-worker)
 
 ## Phase 1: 事前条件＋バージョン決定
 

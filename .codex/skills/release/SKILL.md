@@ -7,7 +7,7 @@ description: Cut an Ultra RSS Reader release through local CLI or guarded GitHub
 
 ## Operating Model
 
-Cut releases as a parent-controlled workflow. The parent owns state, approval, file edits, PR/merge decisions, tag/build initiation, recovery, and publication. Actions may perform protected tag, draft, and dispatch operations on the parent's behalf. Use subagents only for read-only inventory, drafting, review, or observation.
+Cut releases as a parent-controlled workflow. The parent owns state, approval, file edits, PR/merge decisions, tag/build initiation, recovery, and publication. Actions may perform protected tag, draft, and dispatch operations on the parent's behalf. Use auxiliary subagents only for read-only inventory, drafting, review, or observation. The Local CLI route may be delegated to a single release Worker as defined in `references/subagents.md`; the parent then verifies the result.
 
 Keep a compact release state after each phase so the workflow can recover from context compaction:
 
@@ -57,7 +57,7 @@ Subagents may:
 - observe post-push workflow and draft Release state;
 - investigate failures and return options.
 
-Subagents must not:
+Unless the parent explicitly delegated the release to a Worker (`references/subagents.md`, which may act inside its dedicated release worktree), subagents must not:
 
 - edit files;
 - run version bump commands;
@@ -170,6 +170,6 @@ When the required checks are satisfied and publication is authorized, pass the v
 - Do not skip a failed pre-check.
 - Do not generate release notes after the release commit has been created.
 - Do not use lightweight tags.
-- Do not let subagents mutate release state.
+- Do not let auxiliary subagents mutate release state; only an explicitly delegated release Worker may, within its release worktree.
 - Do not push branch and tag separately unless the atomic push path is unavailable and the fallback is required.
 - If the repo workflow changes, reconcile this skill with `.claude/commands/release.md` and `.claude/rules/release-workflow.md`.
