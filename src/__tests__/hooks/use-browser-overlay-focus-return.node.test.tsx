@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBrowserOverlayFocusReturn } from "@/components/reader/hooks/browser/use-browser-overlay-focus-return";
+import { READING_POSITION_VERSION } from "@/constants/storage";
 import { useUiStore } from "@/stores/ui-store";
 
 setupBrowserTestDom();
@@ -98,38 +99,58 @@ describe("useBrowserOverlayFocusReturn", () => {
     expect(document.activeElement).toBe(replacementButton);
   });
 
-  it("falls back to the previous return key when the selected article row is aria-disabled", () => {
-    const previousButton = document.createElement("button");
-    previousButton.dataset.browserOverlayReturnFocus = "toolbar-action";
-    document.body.append(previousButton);
-    previousButton.focus();
+  it.each(["aria-disabled", "disabled"])(
+    "focuses open-in-browser when the selected row is %s and no target was remembered",
+    (attribute) => {
+      const row = document.createElement("button");
+      row.dataset.articleId = "article-1";
+      row.setAttribute(attribute, "true");
+      const openInBrowser = document.createElement("button");
+      openInBrowser.dataset.browserOverlayReturnFocus = "open-in-browser";
+      document.body.append(row, openInBrowser);
 
-    const selectedArticleButton = document.createElement("button");
-    selectedArticleButton.dataset.articleId = "article-1";
-    selectedArticleButton.setAttribute("aria-disabled", "true");
-    document.body.append(selectedArticleButton);
+      const { rerender } = renderHook(
+        ({ isBrowserOpen }) => useBrowserOverlayFocusReturn({ articleId: "article-1", isBrowserOpen }),
+        { initialProps: { isBrowserOpen: true } },
+      );
 
-    const { result, rerender } = renderHook(
-      ({ isBrowserOpen }) =>
-        useBrowserOverlayFocusReturn({
-          articleId: "article-1",
-          isBrowserOpen,
-        }),
-      { initialProps: { isBrowserOpen: true } },
-    );
+      rerender({ isBrowserOpen: false });
+
+      expect(document.activeElement).toBe(openInBrowser);
+      expect(useUiStore.getState().focusedPane).not.toBe("list");
+    },
+  );
+
+  it("keeps focus in the reader when resuming reading closes the overlay", () => {
+    const row = document.createElement("button");
+    row.dataset.articleId = "article-1";
+    const reader = document.createElement("button");
+    document.body.append(row, reader);
+    reader.focus();
+    useUiStore.setState({ selectedAccountId: "acc-1" });
+    useUiStore.getState().openBrowser("https://example.com/article");
+    renderHook(() => {
+      const isBrowserOpen = useUiStore((state) => state.contentMode === "browser");
+      return useBrowserOverlayFocusReturn({ articleId: "article-1", isBrowserOpen });
+    });
 
     act(() => {
-      result.current.rememberOverlayFocusReturnTarget();
+      useUiStore.getState().resumeReading(
+        {
+          version: READING_POSITION_VERSION,
+          accountId: "acc-1",
+          articleId: "article-1",
+          selection: { type: "all" },
+          viewMode: "all",
+          retained: false,
+          anchor: { block: 0, fingerprint: 1, fraction: 0, gap: 0 },
+        },
+        null,
+      );
     });
-    previousButton.remove();
 
-    const replacementButton = document.createElement("button");
-    replacementButton.dataset.browserOverlayReturnFocus = "toolbar-action";
-    document.body.append(replacementButton);
-
-    rerender({ isBrowserOpen: false });
-
-    expect(document.activeElement).toBe(replacementButton);
+    expect(useUiStore.getState()).toMatchObject({ contentMode: "reader", focusedPane: "content" });
+    expect(document.activeElement).toBe(reader);
   });
 
   it("falls back to the open-in-browser control when the remembered target disappeared", () => {

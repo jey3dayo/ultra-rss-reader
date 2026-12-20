@@ -1,4 +1,4 @@
-import { render, renderHook } from "@testing-library/react";
+import { fireEvent, render, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { sampleArticles } from "@tests/helpers/fixtures";
 import { requireSampleArticle } from "@tests/helpers/reader-fixtures";
@@ -171,6 +171,31 @@ describe("useArticleListInteractions", () => {
 
     expect(fetchNextPage).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { isSearchVisible: true, requests: 0 },
+    { isSearchVisible: false, requests: 1 },
+  ])(
+    "limits consecutive bottom scrolls to $requests page requests when search is $isSearchVisible",
+    ({ isSearchVisible, requests }) => {
+      const fetchNextPage = vi.fn().mockResolvedValue(undefined);
+      const args = buildInteractionArgs({
+        fetchNextPage,
+        hasNextPage: true,
+        isFetchingNextPage: false,
+        isSearchVisible,
+      });
+      const { getByTestId } = render(
+        <ArticleListInteractionsHarness args={args} initialMetrics={{ clientHeight: 200, scrollHeight: 1_000 }} />,
+      );
+      const viewport = getByTestId("viewport");
+
+      fireEvent.scroll(viewport, { target: { scrollTop: 750 } });
+      fireEvent.scroll(viewport, { target: { scrollTop: 800 } });
+
+      expect(fetchNextPage).toHaveBeenCalledTimes(requests);
+    },
+  );
 
   // `loadNextPageIfNearBottom` is recreated whenever `isFetchingNextPage` flips, including the
   // false -> false transition after a failed fetch settles with no new data. The mount/content
