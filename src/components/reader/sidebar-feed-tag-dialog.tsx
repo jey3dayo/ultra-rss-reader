@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto } from "@/api/tauri-commands";
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
+import { useI18nResourceNamespace } from "@/lib/i18n/use-i18n-resource-namespace";
 import { hasDuplicateTagName } from "@/lib/tag/tag-name";
 import { useUiStore } from "@/stores/ui-store";
 import { DeleteTagDialogView } from "./delete-tag-dialog-view";
@@ -20,6 +21,7 @@ export function SidebarFeedTagDialog({
   writable: boolean;
   close: () => void;
 }) {
+  const settingsReady = useI18nResourceNamespace("settings");
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const mutation = useChangeFeedTags();
@@ -58,6 +60,8 @@ export function SidebarFeedTagDialog({
       submitting.current = false;
     }
   };
+
+  if (!settingsReady) return null;
 
   return action === "rename" ? (
     <RenameTagDialogView
