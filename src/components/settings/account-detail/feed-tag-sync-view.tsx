@@ -11,6 +11,7 @@ import { LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
 import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
+import { feedTagSyncSummary } from "./feed-tag-sync-summary";
 
 type ResumeProps = {
   changes: FeedTagSyncStatus["changes"];
@@ -113,28 +114,6 @@ function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inb
       )}
     </>
   );
-}
-
-function feedTagSyncSummary({
-  status,
-  failed,
-  inboxFailed,
-  pending,
-  retrying,
-}: Pick<Props, "status" | "failed" | "inboxFailed" | "pending"> & { retrying: boolean }) {
-  if (
-    failed ||
-    status?.reconnect_required ||
-    inboxFailed ||
-    (status?.enabled &&
-      (status.report.unmatched || status.report.local_conflicts || status.report.conflicts.length || status.inbox_held))
-  ) {
-    return "attention";
-  }
-  if (retrying && status?.enabled) return "syncing";
-  if (pending) return status ? "working" : "checking";
-  if (!status?.configured) return "off";
-  return status.enabled ? "on" : "paused";
 }
 
 function useSyncFeedback({

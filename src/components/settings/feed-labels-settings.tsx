@@ -2,13 +2,16 @@ import { Bookmark } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
-import { FeedTagSyncDisclosureContext } from "@/components/settings/account-detail/feed-tag-sync-disclosure-context";
-import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
+import {
+  type FeedTagSyncSummaryState,
+  feedTagSyncSummary,
+} from "@/components/settings/account-detail/feed-tag-sync-summary";
+import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
-import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { saveFeedTagColor, useFeedTagColors } from "@/hooks/use-feed-tag-colors";
+import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { useUiStore } from "@/stores/ui-store";
@@ -65,19 +68,34 @@ function AccountLabelSync({ account }: { account: AccountDto }) {
     );
   }
 
-  const serverUrl = account.server_url?.trim() ?? "";
-  if (serverUrl) {
-    return isValidRequiredHttpServerUrl(serverUrl) ? (
-      <FeedTagSyncDisclosureContext.Provider value>
-        <FeedTagSyncSection accountId={account.id} />
-      </FeedTagSyncDisclosureContext.Provider>
-    ) : null;
+  if (isValidRequiredHttpServerUrl(account.server_url ?? "")) {
+    return <FreshRssLabelSync accountId={account.id} />;
   }
+  return <LabelSyncStatus accountId={account.id} state="off" />;
+}
 
+function FreshRssLabelSync({ accountId }: { accountId: string }) {
+  const sync = useFeedTagSync(accountId);
+  const state = feedTagSyncSummary({
+    status: sync.status,
+    failed: sync.failed,
+    inboxFailed: sync.inboxFailed,
+    pending: sync.pending,
+  });
+  return <LabelSyncStatus accountId={accountId} state={state} />;
+}
+
+function LabelSyncStatus({ accountId, state }: { accountId: string; state: FeedTagSyncSummaryState }) {
+  const { t } = useTranslation("settings");
   return (
-    <SettingsSection heading={t("tag_sync.heading")} surface="flat">
-      <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>
-    </SettingsSection>
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("tag_sync.heading")}: {t(`tag_sync.summary_${state}`)}
+      </p>
+      <SettingsActionButton size="compact" onClick={() => useUiStore.getState().openSettings("sync", accountId)}>
+        {t("tag_sync.open_settings")}
+      </SettingsActionButton>
+    </div>
   );
 }
 
