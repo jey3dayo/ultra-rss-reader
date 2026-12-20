@@ -141,6 +141,7 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
         )}
         <li>{t("local_mcp.intake_scope")}</li>
       </ul>
+      <p className="text-sm text-foreground-soft">{t("tag_sync.inbox_note")}</p>
       {enabled && inbox_held && (
         <p role="status" className="text-sm text-foreground-soft">
           {t("tag_sync.inbox_held")}
@@ -149,8 +150,9 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
       {enabled && inbox_folder && (
         <details className="text-sm text-foreground-soft">
           <summary className="cursor-pointer">{t("tag_sync.inbox_path")}</summary>
-          <p className="mt-2">{t("tag_sync.inbox_note")}</p>
-          <code className="break-all">{inbox_folder}</code>
+          <p className="mt-2">
+            <code className="break-all">{inbox_folder}</code>
+          </p>
         </details>
       )}
     </>

@@ -161,6 +161,21 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
   expect(change).not.toHaveBeenCalled();
 });
 
+it("shows the single-device notice even when the inbox is off without duplicating it when on", () => {
+  const props = { change: vi.fn(), failed: false, inboxFailed: false, pending: false, retry: vi.fn() };
+  const status = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+  };
+  const noticePattern = /tag_sync\.inbox_note|取り込みを担当する端末|one receiving device/i;
+  const view = render(<AgentInboxView {...props} status={status} />);
+  expect(view.getByText(noticePattern)).toBeDefined();
+  view.rerender(<AgentInboxView {...props} status={{ ...status, inbox_folder: "fixture/inbox" }} />);
+  expect(view.getAllByText(noticePattern)).toHaveLength(1);
+});
+
 it("waits for capability disclosure only when retrying an enable action", () => {
   const run = vi.fn();
   const retry = vi.fn();
