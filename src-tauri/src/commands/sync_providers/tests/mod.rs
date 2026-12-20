@@ -273,6 +273,8 @@ mod local_feed_http;
 #[cfg(test)]
 mod local_feed_scope;
 #[cfg(test)]
+mod mcp_created_folder;
+#[cfg(test)]
 mod pending_state;
 #[cfg(test)]
 mod remote_state;

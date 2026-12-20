@@ -17,6 +17,12 @@ pub(in crate::local_mcp) struct CreateFolderPlan {
     raw_name: String,
 }
 
+impl CreateFolderPlan {
+    pub(in crate::local_mcp) fn key(&self) -> &str {
+        &self.key.0
+    }
+}
+
 pub(in crate::local_mcp) fn plan_create(
     conn: &Connection,
     account: &str,

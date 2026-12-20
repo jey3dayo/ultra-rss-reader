@@ -328,7 +328,7 @@ impl Plan {
                 let key = control.preview_id.ok_or(Failure::PreviewRequired)?;
                 folders::apply_create(tx, folder, key)?;
                 (
-                    json!({"folder_id": folder.id, "folder_name": folder.name, "folders_created": 1}),
+                    json!({"folder_id": folder.id, "folder_key": folder.key(), "folder_name": folder.name, "folders_created": 1}),
                     true,
                 )
             }
