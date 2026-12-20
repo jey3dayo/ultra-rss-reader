@@ -10,7 +10,7 @@ use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
 
 use super::write_session::{request_digest, MAX_PREVIEWS, PREVIEW_TTL};
 use super::{
-    folders, label_rename,
+    folders, label_delete, label_rename,
     metadata::safe_text,
     protocol::Failure,
     write::{Control, Mutation, MAX_ASSIGNMENTS},
@@ -25,6 +25,7 @@ pub(super) struct OrganizationWrites {
 pub(super) enum Plan {
     Create { id: String, name: String },
     CreateFolder(folders::CreateFolderPlan),
+    DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
@@ -69,39 +70,7 @@ pub(super) fn has_request(conn: &Connection, grant: &str, request: Uuid) -> Resu
     .map_err(|_| Failure::Unavailable)
 }
 
-pub(super) fn record_pending(
-    tx: &Transaction<'_>,
-    grant: &str,
-    control: &Control,
-    digest: &str,
-    plan: &Plan,
-) -> Result<(), Failure> {
-    let recovery = match plan {
-        Plan::Move(folder) => serde_json::to_string(&folder.recovery()),
-        Plan::MoveBatch(batch) => serde_json::to_string(&batch.recovery()),
-        _ => return Err(Failure::InvalidInput),
-    }
-    .map_err(|_| Failure::Unavailable)?;
-    tx.execute(
-        "INSERT INTO local_mcp_pending_folder_moves (grant_id, request_id, request_digest, recovery)
-         VALUES (?1, ?2, ?3, ?4)",
-        params![grant, control.request_id.to_string(), digest, recovery],
-    ).map_err(|_| Failure::Unavailable)?;
-    Ok(())
-}
-
-pub(super) fn clear_pending(
-    tx: &Transaction<'_>,
-    grant: &str,
-    request: Uuid,
-) -> Result<(), Failure> {
-    tx.execute(
-        "DELETE FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2",
-        params![grant, request.to_string()],
-    )
-    .map_err(|_| Failure::Unavailable)?;
-    Ok(())
-}
+pub(super) use super::organization_pending::{clear_pending, record_pending};
 
 impl OrganizationWrites {
     fn expire(&mut self) {
@@ -257,7 +226,9 @@ impl Plan {
             Self::CreateFolder(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
-            Self::Create { .. } | Self::RenameLabel(_) | Self::Tags(_) => false,
+            Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
+                false
+            }
         }
     }
 
@@ -285,6 +256,7 @@ impl Plan {
             Self::CreateFolder(folder) => {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
+            Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
@@ -334,6 +306,7 @@ impl Plan {
                     true,
                 )
             }
+            Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
             Self::Tags(changes) => {
                 let mut added = 0;
@@ -412,6 +385,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         } => {
             return folders::plan_batch(conn, account, subscription_ids, folder_id)
                 .map(Plan::MoveBatch);
+        }
+        Mutation::DeleteLabel { label_id } => {
+            return label_delete::plan(conn, account, label_id).map(Plan::DeleteLabel);
         }
         Mutation::RenameLabel { label_id, name } => {
             return label_rename::plan(conn, account, label_id, name).map(Plan::RenameLabel);

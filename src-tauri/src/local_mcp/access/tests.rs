@@ -1683,4 +1683,5 @@ async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone
 
 mod folder_bulk_remote;
 mod folder_organization;
+mod label_delete;
 mod label_rename;

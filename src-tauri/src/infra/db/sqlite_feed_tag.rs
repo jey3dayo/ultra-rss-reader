@@ -130,23 +130,32 @@ impl<'a> SqliteFeedTagRepository<'a> {
     }
 
     pub fn delete(&self, tag_id: &str) -> DomainResult<()> {
-        validate_id(tag_id)?;
         let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        Self::delete_in_transaction(&tx, self.account_id, tag_id)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(crate) fn delete_in_transaction(
+        tx: &Transaction<'_>,
+        account: &str,
+        tag_id: &str,
+    ) -> DomainResult<()> {
+        validate_id(tag_id)?;
         if tx.execute(
             "DELETE FROM feed_tags WHERE account_id = ?1 AND id = ?2",
-            [self.account_id, tag_id],
+            [account, tag_id],
         )? == 0
         {
             return Err(DomainError::Validation("Feed tag not found".into()));
         }
         daily::record(
-            &tx,
-            self.account_id,
+            tx,
+            account,
             vec![Change::Delete {
                 tag: tag_id.to_owned(),
             }],
         )?;
-        tx.commit()?;
         Ok(())
     }
 
