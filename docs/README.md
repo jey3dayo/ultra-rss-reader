@@ -29,6 +29,7 @@ See the [source of truth table](../AGENTS.md#source-of-truth) for document owner
 ## Architecture & Behavior Contracts
 
 - [reader-article-scope-matrix.md](./reader-article-scope-matrix.md): source of truth for reader article source, scope, filter, hook, and paging order
+- [feed-tag-folder-sync.md](./feed-tag-folder-sync.md): feed tag folder sync contract covering folder choice, pause and resume, folder changes, disconnect, operation files, and limits
 - [reader-keyboard-navigation.md](./reader-keyboard-navigation.md): source of truth for reader pane keyboard navigation, focus return behavior, and focus styling contracts
 - [state-machines.md](./state-machines.md): catalog of implicit state machines across the frontend and the Rust backend; update the relevant section when changing state encoding or transitions
 
