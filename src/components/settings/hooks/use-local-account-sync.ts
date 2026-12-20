@@ -1,0 +1,254 @@
+import { Result } from "@praha/byethrow";
+import type { QueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  exportLocalAccountSyncOperations,
+  getLocalAccountSyncSettings,
+  importLocalAccountSyncOperations,
+  setLocalAccountSyncSettings,
+} from "@/api/tauri-commands";
+import {
+  invalidateLocalAccountSyncImportArticleQueries,
+  invalidateOpmlImportQueries,
+  invalidateQueryKeysLogOnly,
+} from "@/lib/query/query-invalidation";
+import { useUiStore } from "@/stores/ui-store";
+import { createAccountDetailErrorToast } from "../account-detail/toast";
+import type { AccountDetailAccount } from "../account-detail/types";
+
+type LocalAccountSyncParams = {
+  account: AccountDetailAccount;
+  queryClient: QueryClient;
+  t: TFunction<"settings">;
+};
+
+const TAGS_QUERY_KEY = ["tags"] as const;
+const ARTICLE_TAGS_QUERY_KEY = ["articleTags"] as const;
+const MUTE_KEYWORD_QUERY_KEY = ["muteKeywords"] as const;
+
+type LocalSyncDraft = { folderPath: string; enabled: boolean };
+const EMPTY_LOCAL_SYNC_DRAFT: LocalSyncDraft = { folderPath: "", enabled: true };
+
+type LocalAccountSyncLoadState = "loading" | "ready" | "error";
+
+export type LocalAccountSyncResult = {
+  localSyncFolderPath: string;
+  setLocalSyncFolderPath: (value: string) => void;
+  localSyncEnabled: boolean;
+  handleToggleLocalSyncEnabled: (next: boolean) => void;
+  handleSaveLocalSyncFolder: () => Promise<void>;
+  handleExportLocalSyncOperations: () => Promise<void>;
+  handleImportLocalSyncOperations: () => Promise<void>;
+  loadingLocalSyncSettings: boolean;
+  savingLocalSyncSettings: boolean;
+  exportingLocalSyncOperations: boolean;
+  importingLocalSyncOperations: boolean;
+  localSyncLoadState: LocalAccountSyncLoadState;
+  localSyncErrorMessage: string | null;
+};
+
+function invalidateLocalAccountSyncImportQueries(queryClient: QueryClient): void {
+  invalidateOpmlImportQueries(queryClient);
+  invalidateLocalAccountSyncImportArticleQueries(queryClient);
+  invalidateQueryKeysLogOnly(queryClient, [TAGS_QUERY_KEY, ARTICLE_TAGS_QUERY_KEY, MUTE_KEYWORD_QUERY_KEY]);
+}
+
+export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyncParams): LocalAccountSyncResult {
+  const [localSyncDraft, setLocalSyncDraft] = useState(EMPTY_LOCAL_SYNC_DRAFT);
+  const localSyncDraftRef = useRef(EMPTY_LOCAL_SYNC_DRAFT);
+  const pendingLocalSyncOperations = useRef(new Set<"settings" | "export" | "import">());
+  const applyLocalSyncDraft = useCallback((draft: LocalSyncDraft) => {
+    localSyncDraftRef.current = draft;
+    setLocalSyncDraft(draft);
+  }, []);
+  const setLocalSyncFolderPath = (folderPath: string) =>
+    applyLocalSyncDraft({ ...localSyncDraftRef.current, folderPath });
+  const [localSyncLoadState, setLocalSyncLoadState] = useState<LocalAccountSyncLoadState>("loading");
+  const [savingLocalSyncSettings, setSavingLocalSyncSettings] = useState(false);
+  const [exportingLocalSyncOperations, setExportingLocalSyncOperations] = useState(false);
+  const [importingLocalSyncOperations, setImportingLocalSyncOperations] = useState(false);
+  const [localSyncErrorMessage, setLocalSyncErrorMessage] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const showLocalSyncSettingsError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
+    persistMessage: setLocalSyncErrorMessage,
+  });
+  const showLocalSyncExportError = createAccountDetailErrorToast(t, "account.local_sync_export_failed", {
+    persistMessage: setLocalSyncErrorMessage,
+  });
+  const showLocalSyncImportError = createAccountDetailErrorToast(t, "account.local_sync_import_failed", {
+    persistMessage: setLocalSyncErrorMessage,
+  });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setLocalSyncErrorMessage(null);
+    setLocalSyncLoadState("loading");
+    if (account.kind !== "Local") {
+      applyLocalSyncDraft(EMPTY_LOCAL_SYNC_DRAFT);
+      setLocalSyncLoadState("ready");
+      return;
+    }
+
+    let cancelled = false;
+    void getLocalAccountSyncSettings(account.id).then((result) => {
+      if (cancelled || !mountedRef.current) return;
+      const showLoadError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
+        persistMessage: setLocalSyncErrorMessage,
+      });
+      Result.pipe(
+        result,
+        Result.inspectError((error) => {
+          setLocalSyncLoadState("error");
+          showLoadError(error);
+        }),
+        Result.inspect((settings) => {
+          setLocalSyncLoadState("ready");
+          setLocalSyncErrorMessage(null);
+          applyLocalSyncDraft({ folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true });
+        }),
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [account.id, account.kind, applyLocalSyncDraft, t]);
+
+  const loadingLocalSyncSettings = localSyncLoadState === "loading";
+
+  const handleSaveLocalSyncFolder = async () => {
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("settings")) return;
+    const { folderPath, enabled } = localSyncDraftRef.current;
+    pendingLocalSyncOperations.current.add("settings");
+    setSavingLocalSyncSettings(true);
+    try {
+      Result.pipe(
+        await setLocalAccountSyncSettings(account.id, folderPath, enabled),
+        Result.inspectError(showLocalSyncSettingsError),
+        Result.inspect((settings) => {
+          setLocalSyncErrorMessage(null);
+          applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
+          useUiStore.getState().showToast(t("account.local_sync_settings_saved"));
+        }),
+      );
+    } finally {
+      pendingLocalSyncOperations.current.delete("settings");
+      if (mountedRef.current) {
+        setSavingLocalSyncSettings(false);
+      }
+    }
+  };
+
+  const handleToggleLocalSyncEnabled = (next: boolean) => {
+    if (account.kind !== "Local") return;
+    const { folderPath } = localSyncDraftRef.current;
+    applyLocalSyncDraft({ folderPath, enabled: next });
+    if (folderPath.trim().length === 0 || pendingLocalSyncOperations.current.has("settings")) {
+      return;
+    }
+
+    pendingLocalSyncOperations.current.add("settings");
+    setSavingLocalSyncSettings(true);
+    void setLocalAccountSyncSettings(account.id, folderPath, next)
+      .then((result) => {
+        if (!mountedRef.current) return;
+        Result.pipe(
+          result,
+          Result.inspectError(showLocalSyncSettingsError),
+          Result.inspect((settings) => {
+            setLocalSyncErrorMessage(null);
+            applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
+            useUiStore
+              .getState()
+              .showToast(
+                t(settings.enabled ? "account.local_sync_enabled_saved_on" : "account.local_sync_enabled_saved_off"),
+              );
+          }),
+        );
+      })
+      .finally(() => {
+        pendingLocalSyncOperations.current.delete("settings");
+        if (mountedRef.current) {
+          setSavingLocalSyncSettings(false);
+        }
+      });
+  };
+
+  const handleExportLocalSyncOperations = async () => {
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("export")) return;
+    pendingLocalSyncOperations.current.add("export");
+    setExportingLocalSyncOperations(true);
+    try {
+      Result.pipe(
+        await exportLocalAccountSyncOperations(account.id),
+        Result.inspectError(showLocalSyncExportError),
+        Result.inspect((report) => {
+          setLocalSyncErrorMessage(null);
+          useUiStore.getState().showToast(t("account.local_sync_export_success", { count: report.operations_written }));
+        }),
+      );
+    } finally {
+      pendingLocalSyncOperations.current.delete("export");
+      if (mountedRef.current) {
+        setExportingLocalSyncOperations(false);
+      }
+    }
+  };
+
+  const handleImportLocalSyncOperations = async () => {
+    if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("import")) return;
+    pendingLocalSyncOperations.current.add("import");
+    setImportingLocalSyncOperations(true);
+    try {
+      Result.pipe(
+        await importLocalAccountSyncOperations(account.id),
+        Result.inspectError(showLocalSyncImportError),
+        Result.inspect((report) => {
+          setLocalSyncErrorMessage(null);
+          if (report.applied) {
+            invalidateLocalAccountSyncImportQueries(queryClient);
+          }
+          useUiStore.getState().showToast(
+            report.applied
+              ? t("account.local_sync_import_success", { count: report.applied_operations })
+              : {
+                  message: t("account.local_sync_import_blocked", {
+                    rejected: report.rejected_files,
+                    conflicted: report.conflicted_candidates,
+                  }),
+                  severity: "warning",
+                },
+          );
+        }),
+      );
+    } finally {
+      pendingLocalSyncOperations.current.delete("import");
+      if (mountedRef.current) {
+        setImportingLocalSyncOperations(false);
+      }
+    }
+  };
+
+  return {
+    localSyncFolderPath: localSyncDraft.folderPath,
+    setLocalSyncFolderPath,
+    localSyncEnabled: localSyncDraft.enabled,
+    handleToggleLocalSyncEnabled,
+    handleSaveLocalSyncFolder,
+    handleExportLocalSyncOperations,
+    handleImportLocalSyncOperations,
+    loadingLocalSyncSettings,
+    savingLocalSyncSettings,
+    exportingLocalSyncOperations,
+    importingLocalSyncOperations,
+    localSyncLoadState,
+    localSyncErrorMessage,
+  };
+}

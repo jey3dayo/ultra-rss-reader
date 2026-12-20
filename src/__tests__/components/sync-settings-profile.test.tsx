@@ -17,6 +17,10 @@ const commands = vi.hoisted(() => ({
   exportFeedTags: vi.fn(),
   importFeedTags: vi.fn(),
   previewFeedTagImport: vi.fn(),
+  getLocalAccountSyncSettings: vi.fn(),
+  setLocalAccountSyncSettings: vi.fn(),
+  exportLocalAccountSyncOperations: vi.fn(),
+  importLocalAccountSyncOperations: vi.fn(),
   showSaveDialog: vi.fn(),
 }));
 
@@ -28,6 +32,10 @@ vi.mock("@/api/tauri-commands", () => ({
   exportFeedTags: commands.exportFeedTags,
   importFeedTags: commands.importFeedTags,
   previewFeedTagImport: commands.previewFeedTagImport,
+  getLocalAccountSyncSettings: commands.getLocalAccountSyncSettings,
+  setLocalAccountSyncSettings: commands.setLocalAccountSyncSettings,
+  exportLocalAccountSyncOperations: commands.exportLocalAccountSyncOperations,
+  importLocalAccountSyncOperations: commands.importLocalAccountSyncOperations,
 }));
 
 vi.mock("@/lib/platform/save-dialog", () => ({
@@ -75,7 +83,7 @@ async function renderSyncSettings() {
     </>,
     { wrapper },
   );
-  await screen.findByText("Local fixture");
+  await screen.findAllByText("Local fixture");
 }
 
 describe("SyncSettings settings profile transfer", () => {
@@ -90,6 +98,10 @@ describe("SyncSettings settings profile transfer", () => {
     commands.exportSettingsProfileToFile.mockResolvedValue(Result.succeed(null));
     commands.importSettingsProfile.mockResolvedValue(profileImportResult);
     commands.previewSettingsProfileImport.mockResolvedValue(profileImportResult);
+    commands.getLocalAccountSyncSettings.mockResolvedValue(Result.succeed(null));
+    commands.setLocalAccountSyncSettings.mockResolvedValue(Result.succeed(null));
+    commands.exportLocalAccountSyncOperations.mockResolvedValue(Result.succeed({ operations_written: 0 }));
+    commands.importLocalAccountSyncOperations.mockResolvedValue(Result.succeed(null));
     commands.showSaveDialog.mockResolvedValue("/tmp/profile.json");
   });
 

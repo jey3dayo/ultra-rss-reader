@@ -15,31 +15,19 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const TAGS_QUERY_KEY = ["tags"] as const;
-const ARTICLE_TAGS_QUERY_KEY = ["articleTags"] as const;
-const MUTE_KEYWORD_QUERY_KEY = ["muteKeywords"] as const;
-
 const {
   deleteAccountMock,
-  exportLocalAccountSyncOperationsMock,
   exportOpmlToFileMock,
-  getLocalAccountSyncSettingsMock,
   getPreferencesMock,
-  importLocalAccountSyncOperationsMock,
   importOpmlMock,
   revealExportedOpmlMock,
-  setLocalAccountSyncSettingsMock,
   setPreferenceMock,
 } = vi.hoisted(() => ({
   deleteAccountMock: vi.fn(),
-  exportLocalAccountSyncOperationsMock: vi.fn(),
   exportOpmlToFileMock: vi.fn(),
-  getLocalAccountSyncSettingsMock: vi.fn(),
   getPreferencesMock: vi.fn(),
-  importLocalAccountSyncOperationsMock: vi.fn(),
   importOpmlMock: vi.fn(),
   revealExportedOpmlMock: vi.fn(),
-  setLocalAccountSyncSettingsMock: vi.fn(),
   setPreferenceMock: vi.fn(),
 }));
 
@@ -47,14 +35,10 @@ const { showSaveDialogMock } = vi.hoisted(() => ({ showSaveDialogMock: vi.fn() }
 
 vi.mock("@/api/tauri-commands", () => ({
   deleteAccount: deleteAccountMock,
-  exportLocalAccountSyncOperations: exportLocalAccountSyncOperationsMock,
   exportOpmlToFile: exportOpmlToFileMock,
-  getLocalAccountSyncSettings: getLocalAccountSyncSettingsMock,
   getPreferences: getPreferencesMock,
-  importLocalAccountSyncOperations: importLocalAccountSyncOperationsMock,
   importOpml: importOpmlMock,
   revealExportedOpml: revealExportedOpmlMock,
-  setLocalAccountSyncSettings: setLocalAccountSyncSettingsMock,
   setPreference: setPreferenceMock,
 }));
 
@@ -73,48 +57,10 @@ describe("useAccountDetailDangerZone", () => {
     revealExportedOpmlMock.mockReset();
     showSaveDialogMock.mockReset();
     showSaveDialogMock.mockResolvedValue("/tmp/Local-feeds.opml");
-    exportLocalAccountSyncOperationsMock.mockReset();
     deleteAccountMock.mockReset();
-    getLocalAccountSyncSettingsMock.mockReset();
     getPreferencesMock.mockReset();
-    importLocalAccountSyncOperationsMock.mockReset();
     importOpmlMock.mockReset();
-    setLocalAccountSyncSettingsMock.mockReset();
     setPreferenceMock.mockReset();
-    getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(null));
-    exportLocalAccountSyncOperationsMock.mockResolvedValue(Result.succeed({ operations_written: 0 }));
-    importLocalAccountSyncOperationsMock.mockResolvedValue(
-      Result.succeed({
-        loaded_operations: 0,
-        foreign_operations_skipped: 0,
-        applied_operations: 0,
-        rejected_operations: 0,
-        rejected_files: 0,
-        conflicted_candidates: 0,
-        applied: true,
-        folders_upserted: 0,
-        feeds_upserted: 0,
-        article_states_applied: 0,
-        tags_upserted: 0,
-        tags_removed: 0,
-        article_tags_added: 0,
-        article_tags_removed: 0,
-        mute_keywords_upserted: 0,
-        mute_keywords_removed: 0,
-        unmatched_article_keys: 0,
-        skipped_removed_tags: 0,
-        conflict_count: 0,
-      }),
-    );
-    setLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: true,
-      }),
-    );
     setPreferenceMock.mockResolvedValue(Result.succeed(null));
     useUiStore.setState(useUiStore.getInitialState());
     usePreferencesStore.setState({ prefs: {}, loaded: false });
@@ -212,33 +158,21 @@ describe("useAccountDetailDangerZone", () => {
     });
   });
 
-  it.each(["unsaved folder", "saving folder", "account confirmation", "sync recovery"])(
+  it.each(["account confirmation", "sync recovery"])(
     "keeps OPML results on the account screen during %s",
     async (blocker) => {
-      const folder = {
-        account_id: "acc-1",
-        sync_folder_path: "/fixture/saved",
-        sync_account_id: "fixture-sync",
-        device_id: "fixture-device",
-        enabled: true,
-      };
       const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
       const pendingImport = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
-      const pendingSave = createDeferred<ReturnType<typeof Result.succeed<typeof folder>>>();
       const account = { ...sampleAccounts[0], kind: "Local" };
       const queryClient = createTestQueryClient();
-      getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(folder));
-      setLocalAccountSyncSettingsMock.mockReturnValue(pendingSave.promise);
       importOpmlMock.mockReturnValue(pendingImport.promise);
       useUiStore.getState().openSettingsAccount(account.id);
 
       const { result } = renderHook(() =>
         useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }),
       );
-      await waitFor(() => expect(result.current.localSyncFolderPath).toBe(folder.sync_folder_path));
 
       let importPromise: Promise<void> | undefined;
-      let savePromise: Promise<void> | undefined;
       act(() => {
         importPromise = result.current.handleImportOpml(new File(["<opml />"], "feeds.opml"));
       });
@@ -246,12 +180,6 @@ describe("useAccountDetailDangerZone", () => {
 
       act(() => {
         switch (blocker) {
-          case "unsaved folder":
-            result.current.setLocalSyncFolderPath("/fixture/draft");
-            break;
-          case "saving folder":
-            savePromise = result.current.handleSaveLocalSyncFolder();
-            break;
           case "account confirmation":
             result.current.handleRequestDelete();
             break;
@@ -272,14 +200,6 @@ describe("useAccountDetailDangerZone", () => {
         subscriptionsWorkspace: null,
       });
 
-      if (blocker === "unsaved folder") expect(result.current.localSyncFolderPath).toBe("/fixture/draft");
-      if (blocker === "saving folder") {
-        expect(result.current.savingLocalSyncSettings).toBe(true);
-        await act(async () => {
-          pendingSave.resolve(Result.succeed(folder));
-          await savePromise;
-        });
-      }
       if (blocker === "account confirmation") expect(useUiStore.getState().confirmDialog.open).toBe(true);
       if (blocker === "sync recovery") expect(useUiStore.getState().toastMessage?.message).toBe("Recover sync");
     },
@@ -785,340 +705,5 @@ describe("useAccountDetailDangerZone", () => {
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage?.message).toBe("Failed to save setting: disk full");
     });
-  });
-
-  it("invalidates local sync import caches for feeds, articles, tags, and mute keywords", async () => {
-    const queryClient = createTestQueryClient();
-    const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
-    getLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: true,
-      }),
-    );
-    importLocalAccountSyncOperationsMock.mockResolvedValue(
-      Result.succeed({
-        loaded_operations: 4,
-        foreign_operations_skipped: 0,
-        applied_operations: 4,
-        rejected_operations: 0,
-        rejected_files: 0,
-        conflicted_candidates: 0,
-        applied: true,
-        folders_upserted: 1,
-        feeds_upserted: 1,
-        article_states_applied: 1,
-        tags_upserted: 1,
-        tags_removed: 0,
-        article_tags_added: 1,
-        article_tags_removed: 0,
-        mute_keywords_upserted: 1,
-        mute_keywords_removed: 0,
-        unmatched_article_keys: 0,
-        skipped_removed_tags: 0,
-        conflict_count: 0,
-      }),
-    );
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient,
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
-    });
-    await act(async () => {
-      await result.current.handleImportLocalSyncOperations();
-    });
-
-    expect(importLocalAccountSyncOperationsMock).toHaveBeenCalledWith("acc-1");
-    for (const queryKey of [
-      queryKeys.feeds.root,
-      queryKeys.folders.root,
-      queryKeys.articles.root,
-      queryKeys.accountArticles.root,
-      queryKeys.folderArticles.root,
-      queryKeys.starredArticles.root,
-      queryKeys.recentArticles.root,
-      queryKeys.feedArticleSummaries.root,
-      TAGS_QUERY_KEY,
-      ARTICLE_TAGS_QUERY_KEY,
-      queryKeys.articlesByTag.root,
-      queryKeys.tagArticleCounts.root,
-      MUTE_KEYWORD_QUERY_KEY,
-    ]) {
-      expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey });
-    }
-  });
-
-  it("shows the paused local sync import as a warning toast", async () => {
-    const queryClient = createTestQueryClient();
-    importLocalAccountSyncOperationsMock.mockResolvedValue(
-      Result.succeed({
-        loaded_operations: 4,
-        foreign_operations_skipped: 0,
-        applied_operations: 0,
-        rejected_operations: 2,
-        rejected_files: 1,
-        conflicted_candidates: 1,
-        applied: false,
-        folders_upserted: 0,
-        feeds_upserted: 0,
-        article_states_applied: 0,
-        tags_upserted: 0,
-        tags_removed: 0,
-        article_tags_added: 0,
-        article_tags_removed: 0,
-        mute_keywords_upserted: 0,
-        mute_keywords_removed: 0,
-        unmatched_article_keys: 0,
-        skipped_removed_tags: 0,
-        conflict_count: 1,
-      }),
-    );
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient,
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await act(async () => {
-      await result.current.handleImportLocalSyncOperations();
-    });
-
-    expect(useUiStore.getState().toastMessage).toEqual({
-      message: t("account.local_sync_import_blocked", { rejected: 1, conflicted: 1 }),
-      severity: "warning",
-    });
-  });
-
-  it("populates the local sync enabled toggle from loaded settings, defaulting to true when unset", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: false,
-      }),
-    );
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
-    });
-    expect(result.current.localSyncEnabled).toBe(false);
-  });
-
-  it("defaults the local sync enabled toggle to true when settings are unset", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(null));
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(getLocalAccountSyncSettingsMock).toHaveBeenCalled();
-    });
-    expect(result.current.localSyncEnabled).toBe(true);
-  });
-
-  it("saves the toggled enabled value instead of a hardcoded true", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: true,
-      }),
-    );
-    setLocalAccountSyncSettingsMock.mockImplementation((accountId: string, syncFolderPath: string, enabled: boolean) =>
-      Promise.resolve(
-        Result.succeed({
-          account_id: accountId,
-          sync_folder_path: syncFolderPath,
-          sync_account_id: "sync-account-1",
-          device_id: "device-1",
-          enabled,
-        }),
-      ),
-    );
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
-    });
-
-    act(() => {
-      result.current.handleToggleLocalSyncEnabled(false);
-    });
-
-    await waitFor(() => {
-      expect(setLocalAccountSyncSettingsMock).toHaveBeenCalledWith("acc-1", "/tmp/UltraRSSReader", false);
-    });
-    await waitFor(() => {
-      expect(result.current.localSyncEnabled).toBe(false);
-    });
-    // localSyncEnabled is set optimistically before the persist starts, so waiting on it
-    // alone can pass while the toggle's own savingLocalSyncSettings is still true.
-    // handleSaveLocalSyncFolder returns early on that flag, so wait for it to clear.
-    await waitFor(() => {
-      expect(result.current.savingLocalSyncSettings).toBe(false);
-    });
-
-    setLocalAccountSyncSettingsMock.mockClear();
-    await act(async () => {
-      await result.current.handleSaveLocalSyncFolder();
-    });
-
-    expect(setLocalAccountSyncSettingsMock).toHaveBeenCalledWith("acc-1", "/tmp/UltraRSSReader", false);
-  });
-
-  it("toggling with a saved folder path persists immediately and shows the saved toast", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: true,
-      }),
-    );
-    setLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: false,
-      }),
-    );
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
-    });
-
-    act(() => {
-      result.current.handleToggleLocalSyncEnabled(false);
-    });
-
-    expect(result.current.localSyncEnabled).toBe(false);
-    await waitFor(() => {
-      expect(setLocalAccountSyncSettingsMock).toHaveBeenCalledWith("acc-1", "/tmp/UltraRSSReader", false);
-    });
-    await waitFor(() => {
-      expect(useUiStore.getState().toastMessage?.message).toBe("Automatic sync disabled");
-    });
-  });
-
-  it("keeps the toggled value and shows an error toast when saving the toggle fails", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(
-      Result.succeed({
-        account_id: "acc-1",
-        sync_folder_path: "/tmp/UltraRSSReader",
-        sync_account_id: "sync-account-1",
-        device_id: "device-1",
-        enabled: true,
-      }),
-    );
-    setLocalAccountSyncSettingsMock.mockResolvedValue(Result.fail({ type: "UserVisible", message: "disk full" }));
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
-    });
-
-    act(() => {
-      result.current.handleToggleLocalSyncEnabled(false);
-    });
-
-    // Optimistic value is retained (not rolled back) on persist failure,
-    // matching handleSaveLocalSyncFolder's existing failure behavior.
-    expect(result.current.localSyncEnabled).toBe(false);
-    await waitFor(() => {
-      expect(setLocalAccountSyncSettingsMock).toHaveBeenCalledWith("acc-1", "/tmp/UltraRSSReader", false);
-    });
-    await waitFor(() => {
-      expect(useUiStore.getState().toastMessage?.message).toBe("Failed to save local sync folder: disk full");
-    });
-    expect(result.current.localSyncEnabled).toBe(false);
-    await waitFor(() => {
-      expect(result.current.savingLocalSyncSettings).toBe(false);
-    });
-  });
-
-  it("toggling without a saved folder path only updates local state without persisting", async () => {
-    getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(null));
-
-    const { result } = renderHook(() =>
-      useAccountDetailDangerZone({
-        account: { ...sampleAccounts[0], kind: "Local" },
-        queryClient: createTestQueryClient(),
-        t,
-        onAccountDeleted: vi.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(getLocalAccountSyncSettingsMock).toHaveBeenCalled();
-    });
-
-    act(() => {
-      result.current.handleToggleLocalSyncEnabled(false);
-    });
-
-    expect(result.current.localSyncEnabled).toBe(false);
-    expect(setLocalAccountSyncSettingsMock).not.toHaveBeenCalled();
   });
 });

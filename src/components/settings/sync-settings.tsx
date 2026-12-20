@@ -4,6 +4,7 @@ import type { AccountDto } from "@/api/tauri-commands";
 import { FeedTagSyncDisclosureContext } from "@/components/settings/account-detail/feed-tag-sync-disclosure-context";
 import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-tag-sync-section";
 import { AgentInboxSection } from "@/components/settings/agent-inbox";
+import { LocalAccountSyncSection } from "@/components/settings/local-account-sync-section";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SyncManualFileTransfer } from "@/components/settings/sync-manual-file-transfer";
@@ -24,6 +25,7 @@ export function SyncSettings() {
     >
       <div className="grid gap-4">
         <SyncAccountSettings />
+        <LocalAccountSyncSection />
         <SyncManualFileTransfer />
       </div>
     </SettingsContentLayout>

@@ -68,6 +68,8 @@ type AccountDetailViewMockProps = {
     onExport: () => void;
     disabled?: boolean;
     dataSectionErrorMessage?: string | null;
+    localSyncNotice?: string;
+    localSyncOpenLabel?: string;
     feedTagTransferNotice?: string;
     openSyncLabel?: string;
     onOpenSync?: () => void;
@@ -210,6 +212,12 @@ vi.mock("@/components/settings/account-detail/view", () => ({
         <button type="button" onClick={props.dangerZone.onExport} disabled={props.dangerZone.disabled}>
           {props.dangerZone.exportLabel}
         </button>
+        {props.dangerZone.localSyncNotice ? <p>{props.dangerZone.localSyncNotice}</p> : null}
+        {props.dangerZone.onOpenSync && props.dangerZone.localSyncOpenLabel ? (
+          <button type="button" onClick={props.dangerZone.onOpenSync}>
+            {props.dangerZone.localSyncOpenLabel}
+          </button>
+        ) : null}
         {props.dangerZone.feedTagTransferNotice ? <p>{props.dangerZone.feedTagTransferNotice}</p> : null}
         {props.dangerZone.onOpenSync && props.dangerZone.openSyncLabel ? (
           <button type="button" onClick={props.dangerZone.onOpenSync}>
@@ -261,6 +269,27 @@ describe("AccountDetail", () => {
 
     expect(await screen.findByText("Feed tag JSON transfer is available from Sync.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: "acc-1",
+    });
+  });
+
+  it("links the data section to local sync folder settings on the sync screen", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return [{ ...sampleAccounts[0], id: "acc-1", name: "Local fixture", kind: "Local", server_url: null }];
+      }
+      return undefined;
+    });
+
+    render(<AccountDetail />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText("The local sync folder can be set up from Sync.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Sync" }));
 
     expect(useUiStore.getState()).toMatchObject({
       settingsOpen: true,
