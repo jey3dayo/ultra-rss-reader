@@ -114,6 +114,38 @@ describe("useArticleViewSelection", () => {
     });
   });
 
+  it("prioritizes the subscriptions index over browser and first-run content", () => {
+    useAccountsMock.mockReturnValue({ isSuccess: true, fetchStatus: "idle", data: [] });
+    useUiStore.setState({
+      subscriptionsWorkspace: { kind: "index", accountId: null },
+      contentMode: "browser",
+      browserUrl: "https://example.com",
+      selectedArticleId: null,
+    });
+
+    const { result } = renderHook(() => useArticleViewSelection());
+
+    expect(result.current).toEqual({ kind: "subscriptions-index" });
+  });
+
+  it("keeps a standalone browser URL open on first run without a selected article", () => {
+    useAccountsMock.mockReturnValue({ isSuccess: true, fetchStatus: "idle", data: [] });
+    useUiStore.setState({ contentMode: "browser", browserUrl: "https://example.com", selectedArticleId: null });
+
+    const { result } = renderHook(() => useArticleViewSelection());
+
+    expect(result.current).toEqual({ kind: "browser-only", browserUrl: "https://example.com" });
+  });
+
+  it("shows account setup before resolving a stale article selection on first run", () => {
+    useAccountsMock.mockReturnValue({ isSuccess: true, fetchStatus: "idle", data: [] });
+    useUiStore.setState({ contentMode: "reader", selectedArticleId: "stale" });
+
+    const { result } = renderHook(() => useArticleViewSelection());
+
+    expect(result.current).toEqual({ kind: "empty", emptyReason: "no-accounts" });
+  });
+
   it("prefers browser-only fallback when browser mode has a URL and the selected article is missing", () => {
     setArticleViewState("browser", "https://example.com/article");
 

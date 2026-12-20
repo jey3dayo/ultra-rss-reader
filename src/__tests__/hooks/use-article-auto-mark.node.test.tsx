@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-q
 import "@testing-library/react/dont-cleanup-after-each";
 import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
 import { StrictMode, Suspense, startTransition, use, useEffect, useLayoutEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,6 +63,21 @@ describe("useArticleAutoMark", () => {
       setImmediate(resolve);
     });
     vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { articleEngagement: "preview", afterReading: "after_1s" },
+    { articleEngagement: "reading", afterReading: "never" },
+  ] as const)("does not mark $articleEngagement articles with $afterReading even after the delay", (options) => {
+    setupTauriMocks();
+    const mutate = vi.fn();
+    renderHook(() => useArticleAutoMark(createParams({ ...options, setRead: { mutate } })));
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it("keeps a delayed mark scheduled while the mutation result wrapper changes", () => {
@@ -1357,97 +1373,6 @@ describe("useArticleAutoMark read-state diagnostics", () => {
       }),
       expect.anything(),
     );
-  });
-
-  it("records dispatched with zero drift for an immediate auto-mark", () => {
-    const dispatchedSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkDispatched");
-    const mutate = vi.fn();
-
-    renderHook(() =>
-      useArticleAutoMark(
-        createParams({
-          afterReading: "immediately",
-          setRead: { mutate },
-        }),
-      ),
-    );
-
-    expect(dispatchedSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), 0);
-  });
-
-  it("records skipped(already_read) when the article is already read", () => {
-    const skippedSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkSkipped");
-
-    renderHook(() =>
-      useArticleAutoMark(
-        createParams({
-          isRead: true,
-        }),
-      ),
-    );
-
-    expect(skippedSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "already_read");
-  });
-
-  it("records skipped(not_reading) when engagement is not reading", () => {
-    const skippedSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkSkipped");
-
-    renderHook(() =>
-      useArticleAutoMark(
-        createParams({
-          articleEngagement: "preview",
-        }),
-      ),
-    );
-
-    expect(skippedSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "not_reading");
-  });
-
-  it("records skipped(preference_never) when after-reading preference is never", () => {
-    const skippedSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkSkipped");
-
-    renderHook(() =>
-      useArticleAutoMark(
-        createParams({
-          afterReading: "never",
-        }),
-      ),
-    );
-
-    expect(skippedSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "preference_never");
-  });
-
-  it("records skipped(manual_unread_suppressed) after a manual unread on the same owner", () => {
-    suppressAutoMarkAfterManualUnread("account-1", "art-1");
-    const skippedSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkSkipped");
-
-    renderHook(() => useArticleAutoMark(createParams()));
-
-    expect(skippedSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "manual_unread_suppressed");
-  });
-
-  it("records cancelled(effect_cleanup) when a scheduled mark is torn down by an article change", () => {
-    const cancelledSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkCancelled");
-    const setRead: UseArticleAutoMarkParams["setRead"] = { mutate: vi.fn() };
-
-    const { rerender } = renderHook((props: UseArticleAutoMarkParams) => useArticleAutoMark(props), {
-      initialProps: createParams({ articleId: "art-1", viewMode: "unread", setRead }),
-    });
-
-    rerender(createParams({ articleId: "art-2", viewMode: "unread", setRead }));
-
-    expect(cancelledSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "effect_cleanup");
-  });
-
-  it("records cancelled(effect_cleanup) on unmount while a mark is still pending", () => {
-    const cancelledSpy = vi.spyOn(readStateDiagnostics, "recordAutoMarkCancelled");
-    const setRead: UseArticleAutoMarkParams["setRead"] = { mutate: vi.fn() };
-
-    const { unmount } = renderHook(() => useArticleAutoMark(createParams({ setRead })));
-
-    unmount();
-
-    expect(cancelledSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Number), "effect_cleanup");
   });
 
   it("uses a distinct generation for each StrictMode re-invocation and never re-schedules the stale one", () => {

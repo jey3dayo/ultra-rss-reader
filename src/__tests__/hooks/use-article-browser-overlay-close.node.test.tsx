@@ -288,6 +288,61 @@ describe("useArticleBrowserOverlayClose", () => {
     }
   });
 
+  it("does not return focus to the list when another preview opens before the close frame", async () => {
+    const store = useUiStore.getState();
+    store.selectArticle("art-1");
+    store.openBrowser("https://example.com/article");
+    const focusSelectedArticleRow = vi.fn();
+    const { result } = renderHook(() =>
+      useArticleBrowserOverlayClose({
+        closeBrowser: store.closeBrowser,
+        focusSelectedArticleRow,
+        setBrowserCloseInFlight: store.setBrowserCloseInFlight,
+        setBrowserOverlayClosedPreference: vi.fn(),
+      }),
+    );
+
+    act(() => result.current.finalizeClosedBrowserOverlay());
+    expect(useUiStore.getState().focusedPane).toBe("list");
+    act(() => store.openBrowser("https://example.com/next"));
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+    });
+
+    expect(useUiStore.getState().focusedPane).toBe("content");
+    expect(focusSelectedArticleRow).toHaveBeenCalledOnce();
+  });
+
+  it.each<{
+    action: "closeBrowserOverlay" | "finalizeClosedBrowserOverlay";
+    contentMode: "reader" | "browser";
+    browserUrl: string | null;
+  }>([
+    { action: "closeBrowserOverlay", contentMode: "reader", browserUrl: "https://example.com/article" },
+    { action: "finalizeClosedBrowserOverlay", contentMode: "browser", browserUrl: null },
+  ])("ignores $action in $contentMode mode with URL $browserUrl", ({ action, contentMode, browserUrl }) => {
+    useUiStore.setState({ contentMode, browserUrl });
+    const closeBrowser = vi.fn();
+    const focusSelectedArticleRow = vi.fn();
+    const setBrowserOverlayClosedPreference = vi.fn();
+    const { result } = renderHook(() =>
+      useArticleBrowserOverlayClose({
+        closeBrowser,
+        focusSelectedArticleRow,
+        setBrowserCloseInFlight: useUiStore.getState().setBrowserCloseInFlight,
+        setBrowserOverlayClosedPreference,
+      }),
+    );
+
+    act(() => result.current[action]());
+
+    expect(closeBrowserWebviewMock).not.toHaveBeenCalled();
+    expect(closeBrowser).not.toHaveBeenCalled();
+    expect(setBrowserOverlayClosedPreference).not.toHaveBeenCalled();
+    expect(focusSelectedArticleRow).not.toHaveBeenCalled();
+    expect(useUiStore.getState().browserCloseInFlight).toBe(false);
+  });
+
   it("does not return focus to the reader after an editor opens before the native close focus frame", async () => {
     const row = document.createElement("button");
     const dialog = document.createElement("div");

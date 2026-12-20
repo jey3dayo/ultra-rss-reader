@@ -55,6 +55,39 @@ describe("useArticleListViewState", () => {
     expect(result.current.setupEmptyState).toBe("no-accounts");
   });
 
+  it("shows the feed setup when an account has no feeds outside search", () => {
+    const { result } = renderHook(() =>
+      useArticleListViewState(createParams({ selectedAccountId: "acc-1", feedCount: 0 })),
+    );
+
+    expect(result.current.setupEmptyState).toBe("no-feeds");
+  });
+
+  it.each([
+    { query: "", isArticlesError: true, isSearchError: true, expected: "network" },
+    { query: "rss", isArticlesError: true, isSearchError: true, expected: "unknown" },
+    { query: "", isArticlesError: false, isSearchError: true, expected: "none" },
+    { query: "rss", isArticlesError: true, isSearchError: false, expected: "none" },
+  ])(
+    "uses only the active error for query '$query' (articles=$isArticlesError, search=$isSearchError)",
+    ({ query, isArticlesError, isSearchError, expected }) => {
+      const { result } = renderHook(() =>
+        useArticleListViewState(
+          createParams({
+            showSearch: true,
+            trimmedDebouncedQuery: query,
+            isArticlesError,
+            articlesError: isArticlesError ? { type: "Retryable", message: "Offline" } : null,
+            isSearchError,
+            searchError: isSearchError ? { type: "UserVisible", kind: "database_corrupt", message: "Corrupt" } : null,
+          }),
+        ),
+      );
+
+      expect(result.current.setupEmptyState).toBe(expected);
+    },
+  );
+
   it("shows an empty search when an account exists without feeds", () => {
     const { result } = renderHook(() =>
       useArticleListViewState(

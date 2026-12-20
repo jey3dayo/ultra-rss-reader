@@ -4,6 +4,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
+import { requireSampleFeed } from "@tests/helpers/reader-fixtures";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -288,6 +289,28 @@ describe("useBadge", () => {
     });
   });
 
+  it("retains the all_unread badge until the next account's feeds arrive", async () => {
+    const nextFeeds = createDeferred<typeof sampleFeeds>();
+    const loadNextFeeds = vi.fn(() => nextFeeds.promise);
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "list_feeds" && args.accountId === "acc-2") return loadNextFeeds();
+      return undefined;
+    });
+    usePreferencesStore.setState({ prefs: { unread_badge: "all_unread" } });
+    render(<HookHarness />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(setBadgeCountMock).toHaveBeenLastCalledWith(5));
+    setBadgeCountMock.mockClear();
+    await act(async () => {
+      useUiStore.setState({ selectedAccountId: "acc-2" });
+    });
+    await waitFor(() => expect(loadNextFeeds).toHaveBeenCalled());
+    expect(setBadgeCountMock.mock.calls.filter(([count]) => count !== 5)).toEqual([]);
+
+    nextFeeds.resolve([{ ...requireSampleFeed("feed-1"), account_id: "acc-2", unread_count: 9 }]);
+    await waitFor(() => expect(setBadgeCountMock).toHaveBeenLastCalledWith(9));
+  });
+
   it("retains the previous only_inbox badge while the next account unread count is loading", async () => {
     const secondAccountUnreadCount = createDeferred<number>();
     setupTauriMocks((cmd, args) => {
@@ -414,6 +437,31 @@ describe("useBadge", () => {
 
     expect(calls.some((call) => call.cmd === "list_feeds")).toBe(false);
     expect(calls.some((call) => call.cmd === "count_account_unread_articles")).toBe(false);
+  });
+
+  it.each(["rejects", "throws"])("recovers on the next update when getCurrentWindow %s", async (failure) => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      getCurrentWindowMock.mockImplementationOnce(() => {
+        const error = new Error("Window unavailable");
+        if (failure === "throws") throw error;
+        return Promise.reject(error);
+      });
+      usePreferencesStore.setState({ prefs: { unread_badge: "dont_display" } });
+      render(<HookHarness />, { wrapper: createWrapper() });
+
+      await waitFor(() =>
+        expect(warning).toHaveBeenCalledWith("Unread badge window target is unavailable:", expect.anything()),
+      );
+      expect(setBadgeCountMock).not.toHaveBeenCalled();
+
+      act(() => {
+        usePreferencesStore.setState({ prefs: { unread_badge: "all_unread" } });
+      });
+      await waitFor(() => expect(setBadgeCountMock).toHaveBeenLastCalledWith(5));
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it("treats badge runtime failures as no-op and reflects the next badge state", async () => {

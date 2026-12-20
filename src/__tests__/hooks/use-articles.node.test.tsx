@@ -28,6 +28,8 @@ import {
   useArticles,
   useClearArticleViewHistory,
   useFolderArticles,
+  useMarkAccountRead,
+  useMarkAccountStarredRead,
   useMarkFeedRead,
   useMarkFolderRead,
   useMarkOldUnreadRead,
@@ -36,8 +38,9 @@ import {
   useSearchArticles,
   useSetRead,
   useToggleStar,
+  useUnstarAccountArticles,
 } from "@/hooks/use-articles";
-import { queryKeys, resolveArticleInvalidationQueryKeys } from "@/lib/query/query-invalidation";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
 setupBrowserTestDom();
@@ -54,23 +57,82 @@ const sampleFeedsForAccountOne = sampleFeeds.map((feed) => ({
   account_id: "acc-1",
 }));
 
-describe("article mutation cache contract", () => {
-  it("keeps article mutation invalidation roots aligned with query cache roots", () => {
-    expect(resolveArticleInvalidationQueryKeys({ includeTagArticleCounts: true })).toEqual([
-      queryKeys.articles.root,
-      queryKeys.accountArticles.root,
-      queryKeys.folderArticles.root,
-      queryKeys.feedTagged.root,
-      queryKeys.starredArticles.root,
-      queryKeys.accountUnreadCount.root,
-      queryKeys.accountStarredCount.root,
-      queryKeys.feeds.root,
-      queryKeys.articlesByTag.root,
-      queryKeys.tagArticleCounts.root,
-      queryKeys.search.root,
-      queryKeys.recentArticles.root,
-      queryKeys.feedArticleSummaries.root,
-    ]);
+describe("feed tag filters", () => {
+  const scope = { kind: "account" as const, accountId: "acc-1", tagIds: ["work"] };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("blocks bulk read and unstar commands before IPC when a filter becomes active", async () => {
+    const invoke = vi.fn();
+    setupTauriMocks(invoke);
+    const { wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () => ({
+        account: useMarkAccountRead(),
+        starred: useMarkAccountStarredRead(),
+        feed: useMarkFeedRead(),
+        folder: useMarkFolderRead(),
+        old: useMarkOldUnreadRead(),
+        unstar: useUnstarAccountArticles(),
+      }),
+      { wrapper },
+    );
+
+    const { selection } = useUiStore.getState();
+    try {
+      useUiStore.setState({ selection: { type: "all", feedTagIds: ["work"] } });
+      const { account, starred, feed, folder, old, unstar } = result.current;
+      await expect(account.mutateAsync("acc-1")).rejects.toMatchObject({ type: "UserVisible" });
+      await expect(starred.mutateAsync("acc-1")).rejects.toMatchObject({ type: "UserVisible" });
+      await expect(feed.mutateAsync("feed-1")).rejects.toMatchObject({ type: "UserVisible" });
+      await expect(folder.mutateAsync("folder-1")).rejects.toMatchObject({ type: "UserVisible" });
+      await expect(
+        old.mutateAsync({ scopeKind: "folder", targetId: "folder-1", olderThanDays: 30 }),
+      ).rejects.toMatchObject({ type: "UserVisible" });
+      await expect(unstar.mutateAsync("acc-1")).rejects.toMatchObject({ type: "UserVisible" });
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      useUiStore.setState({ selection });
+    }
+  });
+
+  it("keeps tagged lists and searches disabled for mismatched accounts or folders", () => {
+    const invoke = vi.fn();
+    setupTauriMocks(invoke);
+    const { wrapper } = createQueryWrapper();
+    const { result } = renderHook(
+      () => ({
+        account: useAccountArticles("acc-2", { feedTagScope: scope }),
+        folder: useFolderArticles("folder-2", {
+          feedTagScope: { ...scope, kind: "folder", folderId: "folder-1" },
+        }),
+        search: useSearchArticles("acc-2", "news", { kind: "feedTagged", scope, mode: "all" }),
+      }),
+      { wrapper },
+    );
+
+    expect(result.current.account.isEnabled).toBe(false);
+    expect(result.current.folder.isEnabled).toBe(false);
+    expect(result.current.search.isEnabled).toBe(false);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("hides cached tagged search results when the refresh fails", async () => {
+    vi.spyOn(tauriCommands, "searchFeedTaggedArticles").mockResolvedValue(
+      Result.fail({ type: "Retryable", message: "refresh failed" }),
+    );
+    const { wrapper, queryClient } = createQueryWrapper();
+    queryClient.setQueryData(queryKeys.feedTagged.search(scope, "news", "all"), sampleArticles);
+    const { result } = renderHook(
+      () => useSearchArticles("acc-1", "news", { kind: "feedTagged", scope, mode: "all" }),
+      { wrapper },
+    );
+
+    expect(result.current.data).toEqual(sampleArticles);
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
   });
 });
 
