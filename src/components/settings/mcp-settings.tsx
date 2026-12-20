@@ -9,7 +9,7 @@ import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { isMicrosoftStoreBuild } from "@/lib/release-notes";
 import { useUiStore } from "@/stores/ui-store";
 import { LocalMcpAccessSetting } from "./account-detail/local-mcp-access-setting";
-import { AgentInboxSection } from "./agent-inbox";
+import { AgentInboxSummary } from "./agent-inbox";
 
 export function McpSettings() {
   const { t } = useTranslation("settings");
@@ -92,18 +92,16 @@ function McpAccountPicker({ items, refreshFailed }: { items: readonly AccountDto
 
 function McpForAccount({ account }: { account: AccountDto }) {
   const accountId = account.id;
-  const canSync = account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? "");
+  const freshRss = account.kind === "FreshRss";
+  const canSync = freshRss && isValidRequiredHttpServerUrl(account.server_url ?? "");
   const { t } = useTranslation("settings");
   return (
     <>
-      {isMicrosoftStoreBuild() ? (
-        canSync && <AgentInboxSection accountId={accountId} mcpSupport="unsupported" />
-      ) : (
-        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={account.kind === "FreshRss"} />
+      {!isMicrosoftStoreBuild() && (
+        <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={freshRss} />
       )}
-      {account.kind === "FreshRss" && !canSync && (
-        <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>
-      )}
+      {freshRss && <AgentInboxSummary accountId={accountId} />}
+      {freshRss && !canSync && <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>}
     </>
   );
 }

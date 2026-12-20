@@ -1,30 +1,63 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { LocalMcpAccessFailure } from "@/components/settings/shared/local-mcp-access-failure";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { LabeledSwitchRow } from "@/design-system";
-import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
+import { useFeedTagSync, useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 import { useUiStore } from "@/stores/ui-store";
+import { agentInboxStatusKey } from "./agent-inbox-status";
+
+type McpSupport = "checking" | "supported" | "unsupported";
 
 type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "failed" | "inboxFailed" | "change"> & {
-  accountId?: string;
-  mcpSupport?: "checking" | "supported" | "unsupported";
+  mcpSupport?: McpSupport;
   unavailable?: boolean;
+  accessFailure?: ReactNode;
   retry: () => void;
   retryInbox?: ReturnType<typeof useFeedTagSync>["retryInbox"];
 };
 
-export function AgentInboxSection({
-  accountId,
-  ...extra
-}: { accountId: string } & Pick<Props, "mcpSupport" | "unavailable">) {
+function mcpSupportFor(writeStatus: ReturnType<typeof useLocalMcpAccess>["writeStatus"], failed: boolean): McpSupport {
+  if (failed || !writeStatus) return "checking";
+  return writeStatus === "unsupported" ? "unsupported" : "supported";
+}
+
+export function AgentInboxSection({ accountId }: { accountId: string }) {
   const sync = useFeedTagSync(accountId);
+  const access = useLocalMcpAccess(accountId);
   return (
-    <AgentInboxView accountId={accountId} {...sync} {...extra} failed={sync.failed || sync.inboxConfigurationFailed} />
+    <AgentInboxView
+      {...sync}
+      failed={sync.failed || sync.inboxConfigurationFailed}
+      mcpSupport={mcpSupportFor(access.writeStatus, access.statusFailed)}
+      unavailable={!access.statusFailed && access.writeStatus === "unavailable"}
+      accessFailure={
+        access.statusFailed ? <LocalMcpAccessFailure retrying={access.statusFetching} retry={access.retry} /> : null
+      }
+    />
+  );
+}
+
+export function AgentInboxSummary({ accountId }: { accountId: string }) {
+  const { t } = useTranslation("settings");
+  const { status, pending, failed } = useFeedTagSync(accountId);
+  const state = status
+    ? t(agentInboxStatusKey(status))
+    : t(failed && !pending ? "tag_sync.summary_attention" : "tag_sync.summary_checking");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("local_mcp.json_intake_status", { state })}
+      </p>
+      <SettingsActionButton size="compact" onClick={() => useUiStore.getState().openSettings("sync", accountId)}>
+        {t("tag_sync.open_settings")}
+      </SettingsActionButton>
+    </div>
   );
 }
 
 export function AgentInboxView({
-  accountId,
   status,
   pending,
   change,
@@ -34,11 +67,13 @@ export function AgentInboxView({
   retryInbox,
   mcpSupport,
   unavailable,
+  accessFailure,
 }: Props) {
   const { t } = useTranslation("settings");
   const canEnable = Boolean(status?.enabled) && mcpSupport !== "checking";
   return (
     <div className="min-w-0 space-y-3">
+      {accessFailure}
       {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
       {failed && (
         <>
@@ -58,7 +93,7 @@ export function AgentInboxView({
       )}
       {status && (
         <>
-          <AgentInboxStatus status={status} accountId={accountId} />
+          <AgentInboxStatus status={status} />
           <AgentInboxControls
             canEnable={canEnable}
             status={status}
@@ -77,37 +112,17 @@ export function AgentInboxView({
   );
 }
 
-function AgentInboxStatus({ status, accountId }: Pick<Props, "accountId"> & { status: NonNullable<Props["status"]> }) {
+function inboxNoticeKey(status: NonNullable<Props["status"]>) {
+  if (status.reconnect_required) return "tag_sync.reconnect_required";
+  return status.configured ? "local_mcp.sync_paused" : "local_mcp.sync_required";
+}
+
+function AgentInboxStatus({ status }: { status: NonNullable<Props["status"]> }) {
   const { t } = useTranslation("settings");
   return (
-    <>
-      <p className="text-sm font-medium">
-        {t("local_mcp.json_intake")} ·{" "}
-        {t(
-          (!status.enabled && status.inbox_folder) || status.inbox_held
-            ? "local_mcp.paused"
-            : status.inbox_folder
-              ? "local_mcp.on"
-              : "local_mcp.off",
-        )}
-      </p>
-      {!status.enabled && (
-        <div className="space-y-2">
-          <p className="text-sm text-foreground-soft">
-            {t(
-              status.reconnect_required
-                ? "tag_sync.reconnect_required"
-                : status.configured
-                  ? "local_mcp.sync_paused"
-                  : "local_mcp.sync_required",
-            )}
-          </p>
-          <SettingsActionButton onClick={() => useUiStore.getState().openSettings("labels", accountId)}>
-            {t("nav.labels")}
-          </SettingsActionButton>
-        </div>
-      )}
-    </>
+    <p className="text-sm font-medium">
+      {t("local_mcp.json_intake")} · {t(agentInboxStatusKey(status))}
+    </p>
   );
 }
 
@@ -131,6 +146,7 @@ function AgentInboxControls({ status, pending, change, mcpSupport, canEnable }: 
           if (!on || canEnable) change({ action: on ? "enable_inbox" : "disable_inbox" });
         }}
       />
+      {!enabled && <p className="text-sm text-foreground-soft">{t(inboxNoticeKey(status))}</p>}
       <ul className="list-disc space-y-1 ps-5 text-sm text-foreground-soft">
         {mcpSupport === "supported" && (
           <>

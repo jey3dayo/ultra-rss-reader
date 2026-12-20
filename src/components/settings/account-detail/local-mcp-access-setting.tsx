@@ -3,9 +3,9 @@ import { SettingsActionButton } from "@/components/settings/shared/settings-acti
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { LabeledSwitchRow } from "@/design-system";
 import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
-import { AgentInboxSection } from "../agent-inbox";
 import { copyMcpClientSettings } from "../lib/mcp-client-settings";
 import { McpAccessView } from "../mcp-access-view";
+import { LocalMcpAccessFailure } from "../shared/local-mcp-access-failure";
 
 type Access = ReturnType<typeof useLocalMcpAccess>;
 type Props = { accountId: string; canSync?: boolean; freshRss?: boolean };
@@ -14,41 +14,23 @@ const switchRow = "grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 lg:grid-c
 export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = false }: Props) {
   const { t } = useTranslation("settings");
   const access = useLocalMcpAccess(accountId);
-  const { status, writeStatus, statusFailed, statusFetching, retry } = access;
+  const { status, statusFailed, statusFetching, retry } = access;
   return (
-    <>
-      <div className="min-w-0 space-y-2 text-sm text-foreground-soft">
-        {!status && !statusFailed && <p role="status">{t("local_mcp.checking")}</p>}
-        {statusFailed && (
+    <div className="min-w-0 space-y-2 text-sm text-foreground-soft">
+      {!status && !statusFailed && <p role="status">{t("local_mcp.checking")}</p>}
+      {statusFailed && <LocalMcpAccessFailure retrying={statusFetching} retry={retry} />}
+      {status === "unsupported" ? (
+        <p>{t("local_mcp.unsupported")}</p>
+      ) : (
+        status && (
           <>
-            <SettingsErrorCard message={t("local_mcp.check_failed")} />
-            <SettingsActionButton disabled={statusFetching} onClick={() => void retry()}>
-              {t("local_mcp.retry")}
-            </SettingsActionButton>
+            <ReadPermission access={access} />
+            <OrganizationPermission access={access} freshRss={freshRss} canSync={canSync} />
+            {!statusFailed && <McpConnection accountId={accountId} access={access} />}
           </>
-        )}
-        {status === "unsupported" ? (
-          <p>{t("local_mcp.unsupported")}</p>
-        ) : (
-          status && (
-            <>
-              <ReadPermission access={access} />
-              <OrganizationPermission access={access} freshRss={freshRss} canSync={canSync} />
-              {!statusFailed && <McpConnection accountId={accountId} access={access} />}
-            </>
-          )
-        )}
-      </div>
-      {canSync && (
-        <AgentInboxSection
-          accountId={accountId}
-          mcpSupport={
-            statusFailed || !writeStatus ? "checking" : writeStatus === "unsupported" ? "unsupported" : "supported"
-          }
-          unavailable={!statusFailed && writeStatus === "unavailable"}
-        />
+        )
       )}
-    </>
+    </div>
   );
 }
 

@@ -58,6 +58,15 @@ function setupSync({
         return true;
       case "run_feed_tag_sync":
         return [];
+      case "get_local_mcp_access":
+        return {
+          status: "disabled",
+          write_status: "disabled",
+          read_granted: false,
+          organization_granted: false,
+          organization_status: "disabled",
+          command: null,
+        };
       default:
         return undefined;
     }
@@ -312,8 +321,10 @@ describe("SyncSettings", () => {
       }),
     });
     expect(await screen.findByText("Needs attention")).toBeVisible();
+    const disclosure = screen.getByText("Feed tag sync").closest("details");
+    if (!disclosure) throw new Error("The feed tag sync disclosure must be rendered");
     expect(
-      screen.getByText(
+      within(disclosure).getByText(
         "This device has unshared feed tag changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
       ),
     ).toBeVisible();
