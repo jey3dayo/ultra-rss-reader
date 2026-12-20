@@ -4,6 +4,7 @@ import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
+import type { FeedTagSyncStatus } from "@/api/schemas";
 import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { useUiStore } from "@/stores/ui-store";
@@ -13,7 +14,21 @@ afterEach(() => {
   useUiStore.setState(useUiStore.getInitialState());
 });
 
-function setup(freshRssServerUrl: string | null = "https://reader.example.test", { failRefresh = false } = {}) {
+function setup(
+  freshRssServerUrl: string | null = "https://reader.example.test",
+  {
+    failRefresh = false,
+    syncStatus = {
+      configured: false,
+      enabled: false,
+      changes: [],
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    },
+  }: {
+    failRefresh?: boolean;
+    syncStatus?: FeedTagSyncStatus | (() => FeedTagSyncStatus);
+  } = {},
+) {
   const accounts = createSampleAccounts()
     .slice(0, 2)
     .map((account, index) => ({
@@ -52,12 +67,7 @@ function setup(freshRssServerUrl: string | null = "https://reader.example.test",
         labels = labels.filter(({ account_id, id }) => account_id !== args.accountId || id !== args.tagId);
         return null;
       case "get_feed_tag_sync":
-        return {
-          configured: false,
-          enabled: false,
-          changes: [],
-          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
-        };
+        return typeof syncStatus === "function" ? syncStatus() : syncStatus;
       default:
         return undefined;
     }
@@ -85,6 +95,79 @@ it("manages labels only in the chosen account and offers sync only for FreshRSS"
   await user.click(screen.getByText("Feed tag sync"));
   expect(await screen.findByRole("button", { name: "Choose a folder and start syncing" })).toBeVisible();
   expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } });
+});
+
+it("opens the sync disclosure automatically when sync needs attention and keeps it closed after collapsing", async () => {
+  const user = userEvent.setup();
+  const calls = setup(undefined, {
+    syncStatus: {
+      configured: true,
+      enabled: true,
+      changes: [],
+      report: { conflicts: [], local_conflicts: 0, unmatched: 1 },
+    },
+  });
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+  expect(await screen.findByText("Needs attention")).toBeVisible();
+  const reason = screen.getByText(/Unmatched assignments: 1\./);
+  expect(reason).toBeVisible();
+  expect(screen.getByRole("button", { name: "Sync feed tags now" })).toBeVisible();
+
+  await user.click(screen.getByText("Feed tag sync"));
+  expect(reason).not.toBeVisible();
+
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "Extra");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  expect(await screen.findByText("Extra")).toBeVisible();
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "get_feed_tag_sync").length).toBeGreaterThanOrEqual(2));
+  expect(screen.getByText("Needs attention")).toBeVisible();
+  expect(reason).not.toBeVisible();
+});
+
+it("opens the sync disclosure when a refetch changes sync from healthy to needing attention", async () => {
+  const user = userEvent.setup();
+  let syncStatus: FeedTagSyncStatus = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  const calls = setup(undefined, { syncStatus: () => syncStatus });
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+  expect(await screen.findByText("On")).toBeVisible();
+  expect(screen.queryByText(/Unmatched assignments: 1\./)).not.toBeInTheDocument();
+
+  syncStatus = { ...syncStatus, report: { ...syncStatus.report, unmatched: 1 } };
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "Extra");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  expect(await screen.findByText("Extra")).toBeVisible();
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "get_feed_tag_sync").length).toBeGreaterThanOrEqual(2));
+  expect(screen.getByText("Needs attention")).toBeVisible();
+  expect(screen.getByText(/Unmatched assignments: 1\./)).toBeVisible();
+});
+
+it("shows the held-inbox reason in the sync disclosure body when local-only edits pause agent intake", async () => {
+  const user = userEvent.setup();
+  setup(undefined, {
+    syncStatus: {
+      configured: true,
+      enabled: true,
+      inbox_folder: "urr-feed-tags-v1/fixture/agents/example-receiver",
+      inbox_held: true,
+      changes: [],
+      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    },
+  });
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+  expect(await screen.findByText("Needs attention")).toBeVisible();
+  expect(
+    screen.getByText(
+      "This device has unshared feed tag changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
+    ),
+  ).toBeVisible();
 });
 
 it.each([null, "", "   "])(

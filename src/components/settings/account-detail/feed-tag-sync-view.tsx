@@ -1,5 +1,6 @@
+import { cva } from "class-variance-authority";
 import { ChevronDown } from "lucide-react";
-import { useContext, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
@@ -164,6 +165,48 @@ function useSyncFeedback({
   };
 }
 
+const summaryStatusVariants = cva("text-xs", {
+  variants: {
+    attention: {
+      true: "text-state-danger-foreground",
+      false: "text-foreground-soft",
+    },
+  },
+});
+
+function FeedTagSyncDisclosure({
+  state,
+  children,
+}: {
+  state: ReturnType<typeof feedTagSyncSummary>;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("settings");
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const open = manualOpen ?? state === "attention";
+  return (
+    <details
+      open={open}
+      onToggle={(event) => {
+        if (event.currentTarget.open !== open) setManualOpen(event.currentTarget.open);
+      }}
+      className="group rounded-md border border-border bg-surface-1/60"
+    >
+      <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 font-medium">{t("tag_sync.heading")}</span>
+        <span role="status" className={summaryStatusVariants({ attention: state === "attention" })}>
+          {t(`tag_sync.summary_${state}`)}
+        </span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 border-t border-border p-3">
+        <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
+        {children}
+      </div>
+    </details>
+  );
+}
+
 export function FeedTagSyncView({
   status,
   failed,
@@ -223,6 +266,11 @@ export function FeedTagSyncView({
               {t("tag_sync.pause")}
             </SettingsActionButton>
           </div>
+          {status.inbox_held && (
+            <p role="status" className="text-sm text-foreground-soft">
+              {t("tag_sync.inbox_held")}
+            </p>
+          )}
           {status.report.unmatched > 0 && (
             <p role="status" className="text-sm text-foreground-soft">
               {t("tag_sync.unmatched", { total: status.report.unmatched })}
@@ -248,24 +296,7 @@ export function FeedTagSyncView({
   );
 
   if (disclosure) {
-    return (
-      <details className="group rounded-md border border-border bg-surface-1/60">
-        <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1 font-medium">{t("tag_sync.heading")}</span>
-          <span
-            role="status"
-            className={state === "attention" ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"}
-          >
-            {t(`tag_sync.summary_${state}`)}
-          </span>
-          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
-        </summary>
-        <div className="space-y-3 border-t border-border p-3">
-          <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
-          {controls}
-        </div>
-      </details>
-    );
+    return <FeedTagSyncDisclosure state={state}>{controls}</FeedTagSyncDisclosure>;
   }
 
   return (
