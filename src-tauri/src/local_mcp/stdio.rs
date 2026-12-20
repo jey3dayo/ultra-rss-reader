@@ -16,8 +16,8 @@ use super::protocol::{self, Failure, Operation, Page, Request, TIMEOUT};
 use super::{
     credential, transport,
     write::{
-        Assign, Create, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder, RenameLabel,
-        SetLabels,
+        Assign, Create, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder,
+        RenameLabel, SetLabels,
     },
 };
 
@@ -117,6 +117,23 @@ impl Reader {
     )]
     async fn urr_create_folder(&self, Parameters(input): Parameters<Create>) -> CallToolResult {
         self.result(Operation::CreateFolder(input), Page::default())
+            .await
+    }
+
+    #[tool(
+        description = "Preview deleting an empty folder in the authorized FreshRSS account. The preview shows how many subscriptions the folder holds; a folder that still holds subscriptions cannot be deleted. Apply removes the folder on the FreshRSS server and on this device. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn urr_delete_folder(
+        &self,
+        Parameters(input): Parameters<DeleteFolder>,
+    ) -> CallToolResult {
+        self.result(Operation::DeleteFolder(input), Page::default())
             .await
     }
 
@@ -435,7 +452,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 12);
+        assert_eq!(tools.len(), 13);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -445,6 +462,7 @@ mod tests {
                 }
                 "urr_create_label"
                 | "urr_create_folder"
+                | "urr_delete_folder"
                 | "urr_delete_label"
                 | "urr_rename_label"
                 | "urr_add_label_assignments"

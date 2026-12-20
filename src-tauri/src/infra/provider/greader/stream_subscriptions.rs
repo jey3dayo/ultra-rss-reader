@@ -6,6 +6,11 @@ use super::stream_types::{
 };
 use super::{urlencoded, GReaderProvider, LABEL_PREFIX};
 use crate::domain::error::{DomainError, DomainResult};
+#[cfg(all(
+    feature = "local-mcp-preview",
+    any(debug_assertions, feature = "local-mcp-direct", test)
+))]
+use crate::domain::provider::RemoteLabelEntry;
 use crate::domain::provider::{RemoteFolder, RemoteSubscription};
 
 impl GReaderProvider {
@@ -50,6 +55,64 @@ impl GReaderProvider {
             })
             .collect::<Option<Vec<_>>>();
         Ok(memberships)
+    }
+
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    pub(crate) async fn folder_subscription_count(&self, remote_id: &str) -> DomainResult<usize> {
+        let snapshot = self.subscription_snapshot().await?;
+        let mut count = 0;
+        for feed in &snapshot.subscriptions {
+            let mut member = false;
+            for category in &feed.categories {
+                let (remote, _) = normalize_label_remote_id(
+                    &category.id,
+                    category.label.as_deref(),
+                )
+                .ok_or_else(|| {
+                    DomainError::Parse(
+                        "FreshRSS subscription snapshot contained an invalid label".to_string(),
+                    )
+                })?;
+                member |= remote == remote_id;
+            }
+            count += usize::from(member);
+        }
+        Ok(count)
+    }
+
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    pub(crate) async fn label_entries(&self) -> DomainResult<Vec<RemoteLabelEntry>> {
+        let url = self.api_url("/reader/api/0/tag/list?output=json");
+        let resp = self
+            .request(reqwest::Method::GET, &url)?
+            .header("Authorization", self.auth_header()?)
+            .send()
+            .await
+            .map_err(|error| self.map_request_error(error))
+            .and_then(Self::ensure_success_response)?;
+        let resp: TagListResponse = Self::read_json_response(resp).await?;
+        let mut entries = Vec::new();
+        for tag in resp.tags {
+            if !tag.id.starts_with(LABEL_PREFIX) {
+                continue;
+            }
+            let (remote_id, name) = normalize_label_remote_id(&tag.id, tag.label.as_deref())
+                .ok_or_else(|| {
+                    DomainError::Parse("FreshRSS label list contained an invalid label".to_string())
+                })?;
+            entries.push(RemoteLabelEntry {
+                remote_id,
+                name,
+                kind: tag.kind,
+            });
+        }
+        Ok(entries)
     }
 
     pub(super) async fn get_subscriptions_impl(&self) -> DomainResult<Vec<RemoteSubscription>> {

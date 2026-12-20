@@ -54,6 +54,37 @@ impl GReaderProvider {
         Ok(())
     }
 
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    pub(crate) async fn delete_folder(&self, remote_id: &str) -> DomainResult<()> {
+        if remote_id
+            .strip_prefix(LABEL_PREFIX)
+            .is_none_or(|label| label.is_empty() || label.contains('/'))
+        {
+            return Err(DomainError::Validation(
+                "Invalid remote folder identifier".into(),
+            ));
+        }
+        let url = self.api_url("/reader/api/0/disable-tag");
+        let response = self
+            .request(reqwest::Method::POST, &url)?
+            .header("Authorization", self.auth_header()?)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(format!("s={}", urlencoded(remote_id)))
+            .send()
+            .await
+            .map_err(|error| self.map_request_error(error))
+            .and_then(Self::ensure_success_response)?;
+        if Self::read_text_response(response).await?.trim() != "OK" {
+            return Err(DomainError::Parse(
+                "Unexpected folder delete response".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) async fn authenticate_with_client_login(
         &mut self,
         credentials: &ProviderCredentials,

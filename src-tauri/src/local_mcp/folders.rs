@@ -14,9 +14,15 @@ use crate::infra::db::sqlite_feed_tag::inbox::local_subscription_ids;
 use crate::repository::{account::AccountRepository, feed::FeedRepository};
 
 mod create;
+mod delete;
+mod delete_remote;
 mod remote;
 use create::was_created_by_mcp;
 pub(super) use create::{apply_create, plan_create, CreateFolderPlan};
+pub(super) use delete::{apply_delete, plan_delete, DeleteFolderPlan};
+pub(super) use delete_remote::delete_remote;
+#[cfg(test)]
+pub(super) use delete_remote::delete_with_session;
 pub(super) use remote::prepare_remote;
 #[cfg(test)]
 pub(super) use remote::prepare_with_session;
