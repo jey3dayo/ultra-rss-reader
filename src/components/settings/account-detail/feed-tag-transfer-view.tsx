@@ -71,6 +71,20 @@ function Review({ preview, pending, disabled, onApply, onCancel }: Props) {
 
 export function FeedTagTransferView(props: Props) {
   const { t } = useTranslation("settings");
+  return (
+    <SettingsSection
+      heading={t("feed_tag_file.heading")}
+      note={t("feed_tag_file.note")}
+      surface="flat"
+      contentClassName="flex flex-col gap-3 pt-1"
+    >
+      <FeedTagTransferContent {...props} />
+    </SettingsSection>
+  );
+}
+
+export function FeedTagTransferContent(props: Props) {
+  const { t } = useTranslation("settings");
   const fileInput = useRef<HTMLInputElement>(null);
   const { disabled, pending, preview, message, error, onSelect, onExport, accountPicker } = props;
   const locked = disabled || !!pending;
@@ -84,12 +98,7 @@ export function FeedTagTransferView(props: Props) {
     hadReview.current = !!preview;
   }, [preview]);
   return (
-    <SettingsSection
-      heading={t("feed_tag_file.heading")}
-      note={t("feed_tag_file.note")}
-      surface="flat"
-      contentClassName="flex flex-col gap-3 pt-1"
-    >
+    <>
       {accountPicker}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <input
@@ -138,6 +147,6 @@ export function FeedTagTransferView(props: Props) {
           {error}
         </SurfaceCard>
       ) : null}
-    </SettingsSection>
+    </>
   );
 }

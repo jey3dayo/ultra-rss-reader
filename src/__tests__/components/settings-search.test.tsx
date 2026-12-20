@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createSampleAccounts } from "@tests/helpers/api-fixtures";
+import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { type ComponentType, lazy, Suspense } from "react";
@@ -9,6 +10,7 @@ import { CommandPalette } from "@/components/reader/command-palette";
 import { SettingsModal } from "@/components/settings/settings-modal";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import i18n from "@/lib/i18n";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -90,16 +92,34 @@ describe("Settings search from the command palette", () => {
     expect(useUiStore.getState().commandPaletteOpen).toBe(false);
   });
 
-  it("focuses the sync heading from the search catalog without an unavailable warning", async () => {
+  it.each([
+    { query: "icloud", label: "同期フォルダ", heading: "同期フォルダ" },
+    { query: "JSON受付", label: "エージェント受付", heading: "エージェント受付" },
+    { query: "設定の書き出し", label: "設定プロファイル", heading: "設定プロファイル" },
+    { query: "JSON移行", label: "フィードタグを移す", heading: "フィードタグを移す" },
+  ])("focuses the $heading section from the sync search catalog without an unavailable warning", async (fixture) => {
     await i18n.changeLanguage("ja");
     const user = userEvent.setup();
-    render(<SearchHarness />, { wrapper: createWrapper() });
+    const account = {
+      ...createSampleAccounts()[1],
+      id: "remote",
+      name: "FreshRSS fixture",
+      kind: "FreshRss",
+      server_url: "https://reader.example.test",
+    };
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") return [account];
+      return undefined;
+    });
+    const { queryClient, wrapper } = createQueryWrapper();
+    queryClient.setQueryData(queryKeys.accounts.root, [account]);
+    render(<SearchHarness />, { wrapper });
 
-    await user.type(screen.getByRole("combobox"), ">同期フォルダ");
-    await user.click(await screen.findByRole("option", { name: "同期" }));
+    await user.type(screen.getByRole("combobox"), `>${fixture.query}`);
+    await user.click(await screen.findByRole("option", { name: fixture.label }));
 
     const settings = await screen.findByRole("dialog", { name: "環境設定" });
-    await waitFor(() => expect(within(settings).getByRole("heading", { name: "同期" })).toHaveFocus());
+    await waitFor(() => expect(within(settings).getByRole("heading", { name: fixture.heading })).toHaveFocus());
     expect(useUiStore.getState().settingsCategory).toBe("sync");
     expect(useUiStore.getState().toastMessage).toBeNull();
   });

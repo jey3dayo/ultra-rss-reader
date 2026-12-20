@@ -177,20 +177,35 @@ describe("SyncSettings", () => {
     expect(useUiStore.getState().settingsSyncAccountId).toBeNull();
   });
 
-  it("registers the sync category entry in the settings search catalog with sync folder synonyms", () => {
-    expect(getSettingsSearchActionTarget("setting:sync")).toEqual({
-      id: "sync",
+  it("registers the sync category entries in the settings search catalog", () => {
+    expect(getSettingsSearchActionTarget("setting:sync-folder")).toEqual({
+      id: "sync-folder",
       category: "sync",
     });
 
     const items = buildSettingsSearchItems(i18n.getFixedT("ja", "settings"));
-    const syncItem = items.find((item) => item.id === "setting:sync");
-
-    expect(syncItem).toEqual({
-      id: "setting:sync",
-      label: "同期",
-      keywords: expect.arrayContaining(["sync folder", "同期フォルダ"]),
+    expect(items.find((item) => item.id === "setting:sync-folder")).toEqual({
+      id: "setting:sync-folder",
+      label: "同期フォルダ",
+      keywords: expect.arrayContaining([
+        "sync folder",
+        "同期フォルダ",
+        "feed tag sync",
+        "フィードタグの同期",
+        "label sync",
+        "ラベル同期",
+        "icloud",
+      ]),
     });
+    expect(items.find((item) => item.id === "setting:agent-inbox")).toEqual(
+      expect.objectContaining({ label: "エージェント受付" }),
+    );
+    expect(items.find((item) => item.id === "setting:settings-profile")).toEqual(
+      expect.objectContaining({ label: "設定プロファイル" }),
+    );
+    expect(items.find((item) => item.id === "setting:feed-tag-transfer")).toEqual(
+      expect.objectContaining({ label: "フィードタグを移す" }),
+    );
   });
 
   it("explains how to add a FreshRSS account when none exists", async () => {
