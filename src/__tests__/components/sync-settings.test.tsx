@@ -116,7 +116,7 @@ describe("SyncSettings", () => {
     expect(
       within(dialog).getByText("同期フォルダとファイルを使った端末間の引き継ぎを管理します。"),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "手動ファイル移行(JSON)" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "手動ファイル移行（JSON）" })).toBeInTheDocument();
     expect(
       within(dialog).getByText(
         "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
