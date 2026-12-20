@@ -13,6 +13,7 @@ import {
 } from "@/api/tauri-commands/feed-tag-sync";
 import { syncFeedTags } from "@/hooks/use-feed-tag-sync";
 import { AgentInboxSection, AgentInboxView } from "./agent-inbox";
+import { agentInboxStatusKey } from "./agent-inbox-status";
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
   getLocalMcpAccess: vi.fn(async () =>
@@ -33,6 +34,19 @@ vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
 setupBrowserTestDom();
 afterEach(async () => {
   await act(async () => cleanup());
+});
+
+it("maps inbox status consistently across on, paused and off states", () => {
+  const base = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  expect(agentInboxStatusKey({ ...base, inbox_folder: "fixture/inbox" })).toBe("local_mcp.on");
+  expect(agentInboxStatusKey({ ...base, inbox_folder: "fixture/inbox", inbox_held: true })).toBe("local_mcp.paused");
+  expect(agentInboxStatusKey({ ...base, enabled: false, inbox_folder: "fixture/inbox" })).toBe("local_mcp.paused");
+  expect(agentInboxStatusKey(base)).toBe("local_mcp.off");
 });
 
 it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {

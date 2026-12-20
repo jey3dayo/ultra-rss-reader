@@ -6,6 +6,7 @@ import { SettingsErrorCard } from "@/components/settings/shared/settings-error-c
 import { LabeledSwitchRow } from "@/design-system";
 import { useFeedTagSync, useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 import { useUiStore } from "@/stores/ui-store";
+import { agentInboxStatusKey } from "./agent-inbox-status";
 
 type McpSupport = "checking" | "supported" | "unsupported";
 
@@ -40,8 +41,10 @@ export function AgentInboxSection({ accountId }: { accountId: string }) {
 
 export function AgentInboxSummary({ accountId }: { accountId: string }) {
   const { t } = useTranslation("settings");
-  const { status } = useFeedTagSync(accountId);
-  const state = t(status?.enabled && status.inbox_folder ? "local_mcp.on" : "local_mcp.off");
+  const { status, pending, failed } = useFeedTagSync(accountId);
+  const state = status
+    ? t(agentInboxStatusKey(status))
+    : t(failed && !pending ? "tag_sync.summary_attention" : "tag_sync.summary_checking");
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p role="status" className="text-sm text-foreground-soft">
@@ -109,11 +112,6 @@ export function AgentInboxView({
   );
 }
 
-function inboxStatusKey(status: NonNullable<Props["status"]>) {
-  if ((!status.enabled && status.inbox_folder) || status.inbox_held) return "local_mcp.paused";
-  return status.inbox_folder ? "local_mcp.on" : "local_mcp.off";
-}
-
 function inboxNoticeKey(status: NonNullable<Props["status"]>) {
   if (status.reconnect_required) return "tag_sync.reconnect_required";
   return status.configured ? "local_mcp.sync_paused" : "local_mcp.sync_required";
@@ -123,7 +121,7 @@ function AgentInboxStatus({ status }: { status: NonNullable<Props["status"]> }) 
   const { t } = useTranslation("settings");
   return (
     <p className="text-sm font-medium">
-      {t("local_mcp.json_intake")} · {t(inboxStatusKey(status))}
+      {t("local_mcp.json_intake")} · {t(agentInboxStatusKey(status))}
     </p>
   );
 }

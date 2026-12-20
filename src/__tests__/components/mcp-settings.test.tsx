@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { McpSettings } from "@/components/settings/mcp-settings";
@@ -29,8 +30,28 @@ function setup({
   enabled = true,
   disconnected = false,
   multiple = false,
+  inboxHeld = false,
+  syncFailed = false,
+  syncLookup,
   copy = () => null,
   clientArgs = defaultClientArgs,
+}: {
+  inbox?: boolean;
+  missing?: boolean;
+  localOnly?: boolean;
+  serverUrl?: string;
+  reconnect?: boolean;
+  saveFailed?: boolean;
+  selected?: string;
+  configured?: boolean;
+  enabled?: boolean;
+  disconnected?: boolean;
+  multiple?: boolean;
+  inboxHeld?: boolean;
+  syncFailed?: boolean;
+  syncLookup?: Promise<void>;
+  copy?: () => unknown;
+  clientArgs?: readonly string[];
 } = {}) {
   const accounts = createSampleAccounts()
     .slice(0, localOnly ? 1 : 2)
@@ -60,15 +81,19 @@ function setup({
                 name: "Spare",
               }))
           : accounts;
-      case "get_feed_tag_sync":
-        return {
+      case "get_feed_tag_sync": {
+        if (syncFailed) throw new Error("Sync status is temporarily unavailable");
+        const status = {
           configured,
           reconnect_required: reconnect,
           enabled,
           changes: [],
           inbox_folder: inbox ? "fixture/inbox" : null,
+          inbox_held: inboxHeld,
           report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
         };
+        return syncLookup ? syncLookup.then(() => status) : status;
+      }
       case "set_local_mcp_organization_access":
         if (saveFailed) throw new Error("Grant could not be saved");
         if (organizationGranted) disconnected = false;
@@ -131,6 +156,30 @@ it("preselects the eligible account and links to agent inbox settings", async ()
     settingsCategory: "sync",
     settingsSyncAccountId: "remote",
   });
+});
+
+it("shows checking instead of off while sync status is loading", async () => {
+  const lookup = createDeferred<void>();
+  try {
+    setup({ syncLookup: lookup.promise });
+    expect(await screen.findByRole("combobox")).toBeVisible();
+    expect(await screen.findByText("JSON file intake: Checking (set in Sync)")).toBeVisible();
+    expect(screen.queryByText("JSON file intake: Off (set in Sync)")).not.toBeInTheDocument();
+  } finally {
+    await act(async () => lookup.resolve());
+  }
+});
+
+it("shows needs attention instead of off when sync status fails", async () => {
+  setup({ syncFailed: true });
+  expect(await screen.findByText("JSON file intake: Needs attention (set in Sync)")).toBeVisible();
+  expect(screen.queryByText("JSON file intake: Off (set in Sync)")).not.toBeInTheDocument();
+});
+
+it("does not report a held inbox as on", async () => {
+  setup({ inbox: true, inboxHeld: true });
+  expect(await screen.findByText("JSON file intake: Paused (set in Sync)")).toBeVisible();
+  expect(screen.queryByText("JSON file intake: On (set in Sync)")).not.toBeInTheDocument();
 });
 
 it("copies the selected account route when more than one account is accepting requests", async () => {
