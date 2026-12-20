@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/)
 
 ## [Unreleased]
 
+## [0.68.2] - 2026-12-20
+
+### Features
+
+- MCP クライアントからフォルダを作成し、購読を既存フォルダへまとめて移動できるようにしました。 (#1262)
+
+### Maintenance
+
+- テストの重複検査を整理し、境界条件を検証しました。 (#1260)
+
 ## [0.68.1] - 2026-12-20
 
 ### Bug Fixes
