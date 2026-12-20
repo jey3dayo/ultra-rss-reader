@@ -12,6 +12,8 @@ type BuildDangerZoneSectionParams = {
   controller: AccountDetailControllerResult;
   t: TFunction<"settings">;
   isSetupActive: boolean;
+  isQuarantined: boolean;
+  onOpenSync: () => void;
 };
 
 export function buildDangerZoneSection({
@@ -19,6 +21,8 @@ export function buildDangerZoneSection({
   controller,
   t,
   isSetupActive,
+  isQuarantined,
+  onOpenSync,
 }: BuildDangerZoneSectionParams): DangerZoneProps {
   return {
     dataHeading: t("account.data_section"),
@@ -65,5 +69,8 @@ export function buildDangerZoneSection({
     disabled: isSetupActive,
     dataSectionErrorMessage: controller.dataSectionErrorMessage,
     opmlImportSummary: controller.opmlImportSummary,
+    feedTagTransferNotice: isQuarantined ? undefined : t("account.feed_tag_transfer_moved"),
+    openSyncLabel: isQuarantined ? undefined : t("tag_sync.open_settings"),
+    onOpenSync: isQuarantined ? undefined : onOpenSync,
   };
 }

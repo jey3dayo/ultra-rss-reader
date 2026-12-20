@@ -102,16 +102,10 @@ export function createBackupDatabaseHandler({
   clearActionFailure,
   reportActionFailure,
 }: DataSettingsActionContext) {
-  const { backingUp, exportingSettingsProfile, importingSettingsProfile } = state;
+  const { backingUp } = state;
 
   return async () => {
-    if (
-      !mountedRef.current ||
-      backingUp ||
-      exportingSettingsProfile ||
-      importingSettingsProfile ||
-      isDataSettingsActionInFlight()
-    ) {
+    if (!mountedRef.current || backingUp || isDataSettingsActionInFlight()) {
       return;
     }
 

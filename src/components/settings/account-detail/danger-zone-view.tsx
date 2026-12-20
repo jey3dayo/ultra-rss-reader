@@ -1,5 +1,6 @@
 import { type ChangeEvent, useEffect, useId, useRef } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
+import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { DeleteButton, Input, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 
@@ -49,6 +50,9 @@ type AccountDangerZoneViewProps = {
   disabledReason?: string;
   dataSectionErrorMessage?: string | null;
   opmlImportSummary?: string | null;
+  feedTagTransferNotice?: string;
+  openSyncLabel?: string;
+  onOpenSync?: () => void;
 };
 
 export function AccountDangerZoneView({
@@ -97,6 +101,9 @@ export function AccountDangerZoneView({
   disabledReason,
   dataSectionErrorMessage,
   opmlImportSummary,
+  feedTagTransferNotice,
+  openSyncLabel,
+  onOpenSync,
 }: AccountDangerZoneViewProps) {
   const disabledReasonId = useId();
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -256,6 +263,14 @@ export function AccountDangerZoneView({
             {exportLabel}
           </SettingsLoadingActionButton>
         </div>
+        {feedTagTransferNotice && openSyncLabel && onOpenSync ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="text-sm leading-[1.5] text-foreground-soft">{feedTagTransferNotice}</p>
+            <SettingsActionButton size="compact" onClick={onOpenSync}>
+              {openSyncLabel}
+            </SettingsActionButton>
+          </div>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection

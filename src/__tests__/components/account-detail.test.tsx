@@ -68,6 +68,9 @@ type AccountDetailViewMockProps = {
     onExport: () => void;
     disabled?: boolean;
     dataSectionErrorMessage?: string | null;
+    feedTagTransferNotice?: string;
+    openSyncLabel?: string;
+    onOpenSync?: () => void;
   };
 };
 
@@ -207,6 +210,12 @@ vi.mock("@/components/settings/account-detail/view", () => ({
         <button type="button" onClick={props.dangerZone.onExport} disabled={props.dangerZone.disabled}>
           {props.dangerZone.exportLabel}
         </button>
+        {props.dangerZone.feedTagTransferNotice ? <p>{props.dangerZone.feedTagTransferNotice}</p> : null}
+        {props.dangerZone.onOpenSync && props.dangerZone.openSyncLabel ? (
+          <button type="button" onClick={props.dangerZone.onOpenSync}>
+            {props.dangerZone.openSyncLabel}
+          </button>
+        ) : null}
       </div>
     );
   },
@@ -237,6 +246,27 @@ describe("AccountDetail", () => {
 
   it("keeps the account detail account contract schema-derived", () => {
     expectTypeOf<AccountDetailAccount>().toEqualTypeOf<AccountDto>();
+  });
+
+  it("links the data section to feed tag JSON transfer on the sync screen", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") {
+        return [{ ...sampleAccounts[0], id: "acc-1", name: "Local fixture", kind: "Local", server_url: null }];
+      }
+      return undefined;
+    });
+
+    render(<AccountDetail />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText("Feed tag JSON transfer is available from Sync.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: "acc-1",
+    });
   });
 
   it("resets Secret edit and reveal state when switching FreshRSS accounts", async () => {

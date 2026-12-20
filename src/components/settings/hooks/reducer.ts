@@ -13,7 +13,7 @@ import type { DatabaseRuntimeRecoverySurface, DatabaseSizeStatus } from "./recov
  * reducer. A ready database size also clears an older recovery surface, while
  * an error preserves the classified surface for the view to render.
  */
-export type DataSettingsActionFailureOperation = "vacuum" | "backup" | "openLogDir" | "exportProfile" | "importProfile";
+export type DataSettingsActionFailureOperation = "vacuum" | "backup" | "openLogDir";
 
 export type DataSettingsActionFailures = Record<DataSettingsActionFailureOperation, string | null>;
 
@@ -24,8 +24,6 @@ export type DataSettingsControllerState = {
   vacuuming: boolean;
   backingUp: boolean;
   openingLogDir: boolean;
-  exportingSettingsProfile: boolean;
-  importingSettingsProfile: boolean;
   actionFailures: DataSettingsActionFailures;
 };
 
@@ -42,8 +40,6 @@ export type DataSettingsControllerAction =
   | { type: "set-vacuuming"; value: boolean }
   | { type: "set-backing-up"; value: boolean }
   | { type: "set-opening-log-dir"; value: boolean }
-  | { type: "set-exporting-settings-profile"; value: boolean }
-  | { type: "set-importing-settings-profile"; value: boolean }
   | { type: "set-action-failure"; operation: DataSettingsActionFailureOperation; message: string | null };
 
 /**
@@ -59,14 +55,10 @@ export const initialDataSettingsControllerState: DataSettingsControllerState = {
   vacuuming: false,
   backingUp: false,
   openingLogDir: false,
-  exportingSettingsProfile: false,
-  importingSettingsProfile: false,
   actionFailures: {
     vacuum: null,
     backup: null,
     openLogDir: null,
-    exportProfile: null,
-    importProfile: null,
   },
 };
 
@@ -104,10 +96,6 @@ export function dataSettingsControllerReducer(
       return { ...state, backingUp: action.value };
     case "set-opening-log-dir":
       return { ...state, openingLogDir: action.value };
-    case "set-exporting-settings-profile":
-      return { ...state, exportingSettingsProfile: action.value };
-    case "set-importing-settings-profile":
-      return { ...state, importingSettingsProfile: action.value };
     case "set-action-failure":
       return { ...state, actionFailures: { ...state.actionFailures, [action.operation]: action.message } };
     default:

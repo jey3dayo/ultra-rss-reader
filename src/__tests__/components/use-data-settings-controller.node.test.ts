@@ -4,20 +4,10 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { parse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SETTINGS_PROFILE_IMPORT_MAX_BYTES } from "@/api/schemas/commands/settings-profile";
 import { DatabaseInfoDtoSchema } from "@/api/schemas/database-info";
-import {
-  backupDatabase,
-  exportSettingsProfileToFile,
-  getDatabaseInfo,
-  importSettingsProfile,
-  openLogDir,
-  previewSettingsProfileImport,
-  vacuumDatabase,
-} from "@/api/tauri-commands";
+import { backupDatabase, getDatabaseInfo, openLogDir, vacuumDatabase } from "@/api/tauri-commands";
 import { classifyDatabaseRuntimeRecoverySurface, formatBytes } from "@/components/settings/hooks/recovery";
 import { useDataSettingsController } from "@/components/settings/hooks/use-data-settings-controller";
-import { showSaveDialog } from "@/lib/platform/save-dialog";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -28,7 +18,6 @@ afterEach(() => {
 });
 
 vi.mock("@/api/tauri-commands", () => ({
-  exportSettingsProfileToFile: vi.fn(async () => Result.succeed(null)),
   getDatabaseInfo: vi.fn(async () =>
     Result.succeed({
       db_size_bytes: 1024,
@@ -39,8 +28,6 @@ vi.mock("@/api/tauri-commands", () => ({
   ),
   openLogDir: vi.fn(async () => Result.succeed(null)),
   backupDatabase: vi.fn(async () => Result.succeed(null)),
-  importSettingsProfile: vi.fn(),
-  previewSettingsProfileImport: vi.fn(),
   vacuumDatabase: vi.fn(async () =>
     Result.succeed({
       db_size_bytes: 512,
@@ -49,10 +36,6 @@ vi.mock("@/api/tauri-commands", () => ({
       total_size_bytes: 512,
     }),
   ),
-}));
-
-vi.mock("@/lib/platform/save-dialog", () => ({
-  showSaveDialog: vi.fn(async () => "/tmp/ultra-rss-reader-settings-profile.json"),
 }));
 
 beforeEach(() => {
@@ -66,20 +49,6 @@ beforeEach(() => {
       total_size_bytes: 1024,
     }),
   );
-  vi.mocked(exportSettingsProfileToFile).mockResolvedValue(Result.succeed(null));
-  vi.mocked(showSaveDialog).mockResolvedValue("/tmp/ultra-rss-reader-settings-profile.json");
-  const emptyImport = Result.succeed({
-    accounts_created: 0,
-    accounts_updated: 0,
-    preferences_imported: 0,
-    preferences_skipped: 0,
-    tags_created: 0,
-    tags_updated: 0,
-    mute_keywords_created: 0,
-    mute_keywords_skipped: 0,
-  });
-  vi.mocked(importSettingsProfile).mockResolvedValue(emptyImport);
-  vi.mocked(previewSettingsProfileImport).mockResolvedValue(emptyImport);
 });
 
 describe("formatBytes", () => {
@@ -328,137 +297,6 @@ describe("useDataSettingsController", () => {
     expect(result.current.backingUp).toBe(false);
     consoleWarn.mockRestore();
     consoleError.mockRestore();
-  });
-
-  it("exports settings profile to a selected JSON file and blocks duplicate profile actions", async () => {
-    let resolveExport: (value: ReturnType<typeof Result.succeed<null>>) => void = () => undefined;
-    vi.mocked(exportSettingsProfileToFile).mockReturnValue(
-      new Promise((resolve) => {
-        resolveExport = resolve;
-      }),
-    );
-    const showToast = vi.fn();
-    const { result } = renderHook(() =>
-      useDataSettingsController({
-        t: ((key: string) => key) as never,
-        showToast,
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.databaseSizeStatus).toBe("ready");
-    });
-
-    void act(() => {
-      void result.current.handleExportSettingsProfile();
-    });
-    await waitFor(() => {
-      expect(result.current.exportingSettingsProfile).toBe(true);
-    });
-    await act(async () => {
-      await result.current.handleImportSettingsProfileFile(new File(["{}"], "profile.json"));
-    });
-    expect(importSettingsProfile).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolveExport(Result.succeed(null));
-    });
-    await waitFor(() => {
-      expect(result.current.exportingSettingsProfile).toBe(false);
-    });
-
-    expect(exportSettingsProfileToFile).toHaveBeenCalledTimes(1);
-    expect(showSaveDialog).toHaveBeenCalledWith({
-      defaultPath: "ultra-rss-reader-settings-profile.json",
-      filters: [{ name: "JSON", extensions: ["json"] }],
-    });
-    expect(exportSettingsProfileToFile).toHaveBeenCalledWith("/tmp/ultra-rss-reader-settings-profile.json");
-    expect(showToast).toHaveBeenCalledWith("data.settings_profile_export_success");
-  });
-
-  it("does not export settings profile when the save dialog is canceled", async () => {
-    vi.mocked(showSaveDialog).mockResolvedValue(null);
-    const showToast = vi.fn();
-    const { result } = renderHook(() =>
-      useDataSettingsController({
-        t: ((key: string) => key) as never,
-        showToast,
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.databaseSizeStatus).toBe("ready");
-    });
-
-    await act(async () => {
-      await result.current.handleExportSettingsProfile();
-    });
-
-    expect(showSaveDialog).toHaveBeenCalledTimes(1);
-    expect(exportSettingsProfileToFile).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith({ message: "data.settings_profile_export_canceled", severity: "info" });
-    expect(result.current.actionFailures.exportProfile).toBeNull();
-  });
-
-  it("reports merged counts after importing a confirmed settings profile", async () => {
-    const mergeCounts = Result.succeed({
-      accounts_created: 1,
-      accounts_updated: 2,
-      preferences_imported: 3,
-      preferences_skipped: 4,
-      tags_created: 5,
-      tags_updated: 6,
-      mute_keywords_created: 7,
-      mute_keywords_skipped: 8,
-    });
-    vi.mocked(importSettingsProfile).mockResolvedValue(mergeCounts);
-    const showToast = vi.fn();
-    const { result } = renderHook(() =>
-      useDataSettingsController({
-        t: ((key: string, options?: Record<string, number>) =>
-          key === "data.settings_profile_import_success"
-            ? `Imported ${options?.accountsCreated}/${options?.preferencesImported}/${options?.muteKeywordsSkipped}`
-            : key) as never,
-        showToast,
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.databaseSizeStatus).toBe("ready");
-    });
-
-    await act(async () => {
-      await result.current.handleImportSettingsProfileFile(new File(['{"version":1}'], "profile.json"));
-    });
-
-    await act(async () => {
-      await useUiStore.getState().confirmDialog.onConfirm?.();
-    });
-
-    expect(importSettingsProfile).toHaveBeenCalledWith('{"version":1}');
-    expect(showToast).toHaveBeenCalledWith("Imported 1/3/8");
-  });
-
-  it("rejects oversized settings profile files before reading them", async () => {
-    const file = new File(["a".repeat(SETTINGS_PROFILE_IMPORT_MAX_BYTES + 1)], "profile.json");
-    const readFile = vi.spyOn(file, "text");
-    const showToast = vi.fn();
-    const { result } = renderDataSettingsController({ showToast });
-
-    await waitFor(() => {
-      expect(result.current.databaseSizeStatus).toBe("ready");
-    });
-
-    await act(async () => {
-      await result.current.handleImportSettingsProfileFile(file);
-    });
-
-    expect(readFile).not.toHaveBeenCalled();
-    expect(importSettingsProfile).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "data.settings_profile_import_failed", severity: "error" }),
-    );
-    expect(result.current.importingSettingsProfile).toBe(false);
   });
 
   it("exposes write corruption from vacuum as runtime recovery surface", async () => {
@@ -990,9 +828,7 @@ describe("useDataSettingsController", () => {
 });
 
 describe("useDataSettingsController action failures", () => {
-  type FailureOperation = "vacuum" | "backup" | "openLogDir" | "exportProfile" | "importProfile";
-
-  const profileFile = () => new File(['{"version":1}'], "profile.json");
+  type FailureOperation = "vacuum" | "backup" | "openLogDir";
   const infoSuccess = (size: number) =>
     Result.succeed({
       db_size_bytes: size,
@@ -1000,17 +836,6 @@ describe("useDataSettingsController action failures", () => {
       shm_size_bytes: 0,
       total_size_bytes: size,
     });
-  const importSuccess = Result.succeed({
-    accounts_created: 0,
-    accounts_updated: 0,
-    preferences_imported: 0,
-    preferences_skipped: 0,
-    tags_created: 0,
-    tags_updated: 0,
-    mute_keywords_created: 0,
-    mute_keywords_skipped: 0,
-  });
-
   const operations = [
     {
       operation: "vacuum",
@@ -1035,25 +860,6 @@ describe("useDataSettingsController action failures", () => {
       failOnce: (error) => vi.mocked(openLogDir).mockResolvedValueOnce(Result.fail(error)),
       rejectOnce: (error) => vi.mocked(openLogDir).mockRejectedValueOnce(error),
       succeedOnce: () => vi.mocked(openLogDir).mockResolvedValueOnce(Result.succeed(null)),
-    },
-    {
-      operation: "exportProfile",
-      failureKey: "data.settings_profile_export_failed",
-      run: (controller) => controller.handleExportSettingsProfile(),
-      failOnce: (error) => vi.mocked(exportSettingsProfileToFile).mockResolvedValueOnce(Result.fail(error)),
-      rejectOnce: (error) => vi.mocked(exportSettingsProfileToFile).mockRejectedValueOnce(error),
-      succeedOnce: () => vi.mocked(exportSettingsProfileToFile).mockResolvedValueOnce(Result.succeed(null)),
-    },
-    {
-      operation: "importProfile",
-      failureKey: "data.settings_profile_import_failed",
-      run: async (controller) => {
-        await controller.handleImportSettingsProfileFile(profileFile());
-        await useUiStore.getState().confirmDialog.onConfirm?.();
-      },
-      failOnce: (error) => vi.mocked(importSettingsProfile).mockResolvedValueOnce(Result.fail(error)),
-      rejectOnce: (error) => vi.mocked(importSettingsProfile).mockRejectedValueOnce(error),
-      succeedOnce: () => vi.mocked(importSettingsProfile).mockResolvedValueOnce(importSuccess),
     },
   ] satisfies {
     operation: FailureOperation;
@@ -1083,8 +889,6 @@ describe("useDataSettingsController action failures", () => {
     vacuum: null,
     backup: null,
     openLogDir: null,
-    exportProfile: null,
-    importProfile: null,
   };
 
   beforeEach(() => {
@@ -1160,61 +964,12 @@ describe("useDataSettingsController action failures", () => {
       vacuum: "data.vacuum_failed: locked",
     });
   });
-
-  it("shows no export failure when the save location picker is canceled after an earlier failure", async () => {
-    vi.mocked(exportSettingsProfileToFile).mockResolvedValueOnce(
-      Result.fail({ type: "UserVisible", message: "permission denied" }),
-    );
-    const { result, showToast } = await renderController();
-    await act(async () => {
-      await result.current.handleExportSettingsProfile();
-    });
-    expect(result.current.actionFailures.exportProfile).not.toBeNull();
-    showToast.mockClear();
-
-    vi.mocked(showSaveDialog).mockResolvedValueOnce(null);
-    await act(async () => {
-      await result.current.handleExportSettingsProfile();
-    });
-
-    expect(result.current.actionFailures).toEqual(noFailures);
-    expect(showToast).toHaveBeenCalledWith({ message: "data.settings_profile_export_canceled", severity: "info" });
-  });
-
-  it("tells the user in their language that an oversized settings file is too large to import", async () => {
-    const file = new File(["a".repeat(SETTINGS_PROFILE_IMPORT_MAX_BYTES + 1)], "profile.json");
-    const showToast = vi.fn();
-    const { result } = renderHook(() =>
-      useDataSettingsController({
-        t: ((key: string, options?: Record<string, string>) => {
-          if (key === "data.settings_profile_import_too_large") {
-            return `too large (max ${options?.max})`;
-          }
-          return options?.message === undefined ? key : `${key}: ${options.message}`;
-        }) as never,
-        showToast,
-      }),
-    );
-    await waitFor(() => {
-      expect(result.current.databaseSizeStatus).toBe("ready");
-    });
-
-    await act(async () => {
-      await result.current.handleImportSettingsProfileFile(file);
-    });
-
-    const expected = "data.settings_profile_import_failed: too large (max 1.0 MiB)";
-    expect(result.current.actionFailures.importProfile).toBe(expected);
-    expect(showToast).toHaveBeenCalledWith(expect.objectContaining({ message: expected, severity: "error" }));
-    expect(importSettingsProfile).not.toHaveBeenCalled();
-  });
 });
 
 describe("useDataSettingsController stale results and overlapping actions", () => {
   type DatabaseInfoResult = Awaited<ReturnType<typeof getDatabaseInfo>>;
   type VacuumResult = Awaited<ReturnType<typeof vacuumDatabase>>;
   type BackupResult = Awaited<ReturnType<typeof backupDatabase>>;
-  type ProfileImportResult = Awaited<ReturnType<typeof importSettingsProfile>>;
 
   const infoResult = (size: number) =>
     Result.succeed({
@@ -1223,17 +978,6 @@ describe("useDataSettingsController stale results and overlapping actions", () =
       shm_size_bytes: 0,
       total_size_bytes: size,
     });
-  const emptyProfileImport = Result.succeed({
-    accounts_created: 0,
-    accounts_updated: 0,
-    preferences_imported: 0,
-    preferences_skipped: 0,
-    tags_created: 0,
-    tags_updated: 0,
-    mute_keywords_created: 0,
-    mute_keywords_skipped: 0,
-  });
-  const profileFile = () => new File(['{"version":1}'], "profile.json");
 
   const renderController = (options: { reactStrictMode?: boolean } = {}) => {
     const showToast = vi.fn();
@@ -1255,38 +999,6 @@ describe("useDataSettingsController stale results and overlapping actions", () =
     });
     return rendered;
   };
-
-  const openProfileImportConfirm = async (controller: ReturnType<typeof useDataSettingsController>) => {
-    await act(async () => {
-      await controller.handleImportSettingsProfileFile(profileFile());
-    });
-  };
-
-  const confirmProfileImport = async () => {
-    await act(async () => {
-      void useUiStore.getState().confirmDialog.onConfirm?.();
-    });
-  };
-
-  it("ignores a database size response that a newer refresh has already superseded", async () => {
-    const staleInfo = createDeferred<DatabaseInfoResult>();
-    const refreshedInfo = createDeferred<DatabaseInfoResult>();
-    vi.mocked(getDatabaseInfo).mockReturnValueOnce(staleInfo.promise).mockReturnValueOnce(refreshedInfo.promise);
-    const { result } = renderController();
-
-    await openProfileImportConfirm(result.current);
-    await confirmProfileImport();
-
-    await act(async () => {
-      refreshedInfo.resolve(infoResult(2048));
-    });
-    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
-
-    await act(async () => {
-      staleInfo.resolve(infoResult(1024));
-    });
-    expect(result.current.databaseSizeValue).toBe("2.0 KiB");
-  });
 
   it("keeps the newest database size when a strict-mode remount requests it again", async () => {
     const firstMountInfo = createDeferred<DatabaseInfoResult>();
@@ -1322,67 +1034,6 @@ describe("useDataSettingsController stale results and overlapping actions", () =
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it("refreshes the database size after importing a confirmed settings profile", async () => {
-    vi.mocked(getDatabaseInfo).mockResolvedValueOnce(infoResult(1024)).mockResolvedValueOnce(infoResult(2048));
-    const { result } = await renderReadyController();
-    expect(result.current.databaseSizeValue).toBe("1.0 KiB");
-
-    await openProfileImportConfirm(result.current);
-    await confirmProfileImport();
-
-    await waitFor(() => {
-      expect(result.current.databaseSizeValue).toBe("2.0 KiB");
-    });
-  });
-
-  it("stops the settings profile import when the panel unmounts while the file is being read", async () => {
-    const fileRead = createDeferred<string>();
-    const file = profileFile();
-    vi.spyOn(file, "text").mockReturnValue(fileRead.promise);
-    const { result, showToast, unmount } = await renderReadyController();
-
-    let importing = Promise.resolve();
-    await act(async () => {
-      importing = result.current.handleImportSettingsProfileFile(file);
-    });
-    unmount();
-
-    await act(async () => {
-      fileRead.resolve('{"version":1}');
-      await importing;
-    });
-
-    expect(previewSettingsProfileImport).not.toHaveBeenCalled();
-    expect(importSettingsProfile).not.toHaveBeenCalled();
-    expect(showToast).not.toHaveBeenCalled();
-  });
-
-  it("ignores a vacuum result that a newer database size refresh has superseded", async () => {
-    const profileImport = createDeferred<ProfileImportResult>();
-    const vacuumResult = createDeferred<VacuumResult>();
-    vi.mocked(getDatabaseInfo).mockResolvedValueOnce(infoResult(1024)).mockResolvedValueOnce(infoResult(4096));
-    vi.mocked(importSettingsProfile).mockReturnValueOnce(profileImport.promise);
-    vi.mocked(vacuumDatabase).mockReturnValueOnce(vacuumResult.promise);
-    const { result, showToast } = await renderReadyController();
-
-    await openProfileImportConfirm(result.current);
-    await confirmProfileImport();
-    await act(async () => {
-      void result.current.handleVacuum();
-    });
-    await act(async () => {
-      profileImport.resolve(emptyProfileImport);
-    });
-    expect(result.current.databaseSizeValue).toBe("4.0 KiB");
-
-    await act(async () => {
-      vacuumResult.resolve(infoResult(512));
-    });
-
-    expect(result.current.databaseSizeValue).toBe("4.0 KiB");
-    expect(showToast).not.toHaveBeenCalledWith("data.vacuum_success");
-  });
-
   it("does not start vacuum while a database backup is running", async () => {
     const backup = createDeferred<BackupResult>();
     vi.mocked(backupDatabase).mockReturnValueOnce(backup.promise);
@@ -1400,26 +1051,6 @@ describe("useDataSettingsController stale results and overlapping actions", () =
 
     await act(async () => {
       backup.resolve(Result.succeed(null));
-    });
-  });
-
-  it("does not start a database backup while a settings profile import is running", async () => {
-    const preview = createDeferred<ProfileImportResult>();
-    vi.mocked(previewSettingsProfileImport).mockReturnValueOnce(preview.promise);
-    const { result } = await renderReadyController();
-
-    await act(async () => {
-      void result.current.handleImportSettingsProfileFile(profileFile());
-    });
-    expect(result.current.importingSettingsProfile).toBe(true);
-
-    await act(async () => {
-      await result.current.handleBackupDatabase();
-    });
-    expect(backupDatabase).not.toHaveBeenCalled();
-
-    await act(async () => {
-      preview.resolve(emptyProfileImport);
     });
   });
 

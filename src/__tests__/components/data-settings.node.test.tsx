@@ -4,20 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DataSettings } from "@/components/settings/data-settings";
 
 const mocks = vi.hoisted(() => ({
-  dataSettingsView: vi.fn<(props: unknown) => null>(() => null),
+  dataSettingsView: vi.fn<(props: Record<string, unknown>) => null>(() => null),
   useDataSettingsController: vi.fn((_params: unknown) => ({
     databaseSizeStatus: "ready",
     databaseSizeValue: "1.0 KB",
     vacuuming: false,
     backingUp: false,
     openingLogDir: false,
-    exportingSettingsProfile: false,
-    importingSettingsProfile: false,
     handleVacuum: vi.fn(),
     handleBackupDatabase: vi.fn(),
     handleOpenLogDir: vi.fn(),
-    handleExportSettingsProfile: vi.fn(),
-    handleImportSettingsProfileFile: vi.fn(),
   })),
   showToast: vi.fn(),
   setSettingsLoading: vi.fn(),
@@ -39,7 +35,7 @@ vi.mock("@/api/tauri-commands", () => ({
 }));
 
 vi.mock("@/components/settings/data-settings-view", () => ({
-  DataSettingsView: (props: unknown) => mocks.dataSettingsView(props),
+  DataSettingsView: (props: Record<string, unknown>) => mocks.dataSettingsView(props),
 }));
 
 vi.mock("@/components/settings/hooks/use-data-settings-controller", () => ({
@@ -85,7 +81,7 @@ describe("DataSettings", () => {
   });
 
   it("passes the localized data safety checklist without extra policy copy", () => {
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -105,8 +101,6 @@ describe("DataSettings", () => {
       vacuum: "vacuum failed",
       backup: null,
       openLogDir: null,
-      exportProfile: "export failed",
-      importProfile: null,
     };
     const controller = {
       databaseSizeStatus: "ready",
@@ -114,18 +108,14 @@ describe("DataSettings", () => {
       vacuuming: false,
       backingUp: false,
       openingLogDir: false,
-      exportingSettingsProfile: false,
-      importingSettingsProfile: false,
       actionFailures,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
       handleOpenLogDir: vi.fn(),
-      handleExportSettingsProfile: vi.fn(),
-      handleImportSettingsProfileFile: vi.fn(),
     };
     mocks.useDataSettingsController.mockReturnValueOnce(controller);
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(expect.objectContaining({ actionFailures }));
   });
@@ -137,16 +127,12 @@ describe("DataSettings", () => {
       vacuuming: true,
       backingUp: false,
       openingLogDir: false,
-      exportingSettingsProfile: false,
-      importingSettingsProfile: false,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
       handleOpenLogDir: vi.fn(),
-      handleExportSettingsProfile: vi.fn(),
-      handleImportSettingsProfileFile: vi.fn(),
     });
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.useRegisterSettingsDirtyState).toHaveBeenCalledWith({
       owner: "data",
@@ -157,7 +143,7 @@ describe("DataSettings", () => {
   });
 
   it("wires settings-wide loading into the data settings controller", () => {
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.useDataSettingsController).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,16 +159,12 @@ describe("DataSettings", () => {
       vacuuming: true,
       backingUp: false,
       openingLogDir: true,
-      exportingSettingsProfile: true,
-      importingSettingsProfile: false,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
       handleOpenLogDir: vi.fn(),
-      handleExportSettingsProfile: vi.fn(),
-      handleImportSettingsProfileFile: vi.fn(),
     });
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -190,11 +172,28 @@ describe("DataSettings", () => {
         vacuumActionLabel: "data.vacuuming",
         openLogDirLabel: "data.open_log_dir",
         openLogDirActionLabel: "data.opening_log_dir",
-        settingsProfileExportLabel: "data.settings_profile_export",
-        settingsProfileExportActionLabel: "data.settings_profile_exporting",
-        settingsProfileImportLabel: "data.settings_profile_import",
-        settingsProfileImportActionLabel: "data.settings_profile_import",
+        settingsProfileHeading: "data.settings_profile",
+        settingsProfileMovedNotice: "data.settings_profile_moved",
+        openSyncLabel: "data.open_sync",
       }),
     );
+  });
+
+  it("passes the guarded sync navigation callback to the moved settings profile notice", () => {
+    const onOpenSync = vi.fn();
+    render(<DataSettings onOpenSync={onOpenSync} />);
+
+    const props = mocks.dataSettingsView.mock.calls.at(-1)?.[0];
+    if (!props) {
+      throw new Error("expected DataSettingsView props");
+    }
+    expect(props.onOpenSync).toEqual(expect.any(Function));
+    const viewOnOpenSync = props.onOpenSync;
+    if (typeof viewOnOpenSync !== "function") {
+      throw new Error("expected onOpenSync handler");
+    }
+    viewOnOpenSync();
+
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,47 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { DataSettingsView } from "@/components/settings/data-settings-view";
+
+type ViewProps = ComponentProps<typeof DataSettingsView>;
+
+const baseProps: ViewProps = {
+  title: "Data",
+  databaseHeading: "Database",
+  databaseSizeLabel: "Database size",
+  databaseSizeStatus: "ready",
+  databaseSizeValue: "1.50 MB",
+  databaseSizeLoadingLabel: "Loading...",
+  databaseSizeErrorLabel: "Unavailable",
+  safetyHeading: "Backup and Restore",
+  safetySummary: "Restore outside the app: quit it first and confirm the account and item count.",
+  safetyDescription: "Confirm rollback before changing user data.",
+  safetyChecklist: ["Use OPML export.", "Quit before restoring backups.", "Confirm the target account and item count."],
+  safetyInfoAriaLabel: "Show backup and restore steps",
+  backupLabel: "Back up",
+  backupSummary: "Save a current database copy while the app is running.",
+  backupDescription: "Back up the database now to guard against corruption outside a migration.",
+  backupInfoAriaLabel: "Show backup details",
+  backingUp: false,
+  settingsProfileHeading: "Settings Profile",
+  settingsProfileMovedNotice: "Settings profile export and import moved to Sync.",
+  openSyncLabel: "Open Sync",
+  optimizationHeading: "Optimization",
+  vacuumSummary: "Reclaims unused space.",
+  vacuumDescription: "Reclaim unused space by optimizing the database.",
+  vacuumInfoAriaLabel: "Show optimization details",
+  vacuumLabel: "Optimize now",
+  vacuuming: false,
+  logsHeading: "Logs",
+  openLogDirDescription: "Open the log directory.",
+  openLogDirLabel: "Open log directory",
+  openingLogDir: false,
+  onVacuum: vi.fn(),
+  onBackupDatabase: vi.fn(),
+  onOpenLogDir: vi.fn(),
+  onOpenSync: vi.fn(),
+};
 
 function expectStandardSettingsActionButton(button: HTMLElement) {
   expect(button).toHaveClass("h-8", "touch:h-11", "px-3");
@@ -15,55 +55,7 @@ describe("DataSettingsView", () => {
     const onVacuum = vi.fn();
     const onOpenLogDir = vi.fn();
 
-    render(
-      <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={onVacuum}
-        onOpenLogDir={onOpenLogDir}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
-      />,
-    );
+    render(<DataSettingsView {...baseProps} onVacuum={onVacuum} onOpenLogDir={onOpenLogDir} />);
 
     expect(screen.getByRole("heading", { name: "Data" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Optimization" })).not.toBeInTheDocument();
@@ -108,47 +100,12 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
+        {...baseProps}
         safetyDescription={safetyDescription}
         safetyChecklist={checklist}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
         backupDescription={backupDescription}
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
         onBackupDatabase={onBackupDatabase}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
         onVacuum={onVacuum}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 
@@ -185,51 +142,11 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
+        {...baseProps}
         databaseSizeStatus="error"
         databaseSizeValue=""
-        databaseSizeLoadingLabel="Loading..."
         databaseSizeErrorLabel="Database size unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
         onVacuum={onVacuum}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 
@@ -248,55 +165,7 @@ describe("DataSettingsView", () => {
     const user = userEvent.setup();
     const onOpenLogDir = vi.fn();
 
-    render(
-      <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={onOpenLogDir}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
-      />,
-    );
+    render(<DataSettingsView {...baseProps} onOpenLogDir={onOpenLogDir} />);
 
     screen.getByRole("button", { name: "Open log directory" }).focus();
     await user.keyboard("{Enter}");
@@ -304,231 +173,31 @@ describe("DataSettingsView", () => {
     expect(onOpenLogDir).toHaveBeenCalledTimes(1);
   });
 
-  it("exports and imports settings profiles through accessible controls", async () => {
+  it("shows the moved settings profile notice and opens sync without running data actions", async () => {
     const user = userEvent.setup();
-    const onExportSettingsProfile = vi.fn();
-    const onImportSettingsProfile = vi.fn();
-    const profileFile = new File(["{}"], "profile.json", {
-      type: "application/json",
-    });
+    const onOpenSync = vi.fn();
+    const onVacuum = vi.fn();
+    const onBackupDatabase = vi.fn();
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences, account skeletons, tags, and mute keywords. Server URLs and usernames are included; passwords and article data are excluded, so this file restores neither your library nor your sign-ins."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={onImportSettingsProfile}
-        onExportSettingsProfile={onExportSettingsProfile}
+        {...baseProps}
+        onOpenSync={onOpenSync}
+        onVacuum={onVacuum}
+        onBackupDatabase={onBackupDatabase}
       />,
     );
 
     expect(screen.getByRole("heading", { name: "Settings Profile" })).toBeInTheDocument();
-    expect(screen.getByText("Contains server URLs and usernames. Keep the file private.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Restore outside the app: quit it first and confirm the account and item count."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(
-        "Export preferences, account skeletons, tags, and mute keywords. Server URLs and usernames are included; passwords and article data are excluded, so this file restores neither your library nor your sign-ins.",
-      ),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show settings profile details" }));
-    expect(
-      screen.getByText(
-        "Export preferences, account skeletons, tags, and mute keywords. Server URLs and usernames are included; passwords and article data are excluded, so this file restores neither your library nor your sign-ins.",
-      ),
-    ).toBeInTheDocument();
-    expect(onExportSettingsProfile).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Export profile" }));
-    await user.upload(screen.getByLabelText("Choose settings profile JSON"), profileFile);
+    expect(screen.getByText("Settings profile export and import moved to Sync.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export profile" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose settings profile JSON")).not.toBeInTheDocument();
 
-    expect(onExportSettingsProfile).toHaveBeenCalledTimes(1);
-    expect(onImportSettingsProfile).toHaveBeenCalledWith(profileFile);
-  });
+    await user.click(screen.getByRole("button", { name: "Open Sync" }));
 
-  it("disables settings profile actions while a profile import is pending", async () => {
-    const user = userEvent.setup();
-    const onExportSettingsProfile = vi.fn();
-    const onImportSettingsProfile = vi.fn();
-
-    render(
-      <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileImportActionLabel="Importing..."
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={true}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={onImportSettingsProfile}
-        onExportSettingsProfile={onExportSettingsProfile}
-      />,
-    );
-
-    const importingButton = screen.getByRole("button", { name: "Importing..." });
-    const exportButton = screen.getByRole("button", { name: "Export profile" });
-    const fileInput = screen.getByLabelText("Choose settings profile JSON");
-
-    expect(importingButton).toBeDisabled();
-    expect(importingButton).toHaveAttribute("aria-busy", "true");
-    expect(exportButton).toBeDisabled();
-    expect(fileInput).toBeDisabled();
-
-    await user.click(exportButton);
-    await user.upload(fileInput, new File(["{}"], "profile.json", { type: "application/json" }));
-
-    expect(onExportSettingsProfile).not.toHaveBeenCalled();
-    expect(onImportSettingsProfile).not.toHaveBeenCalled();
-  });
-
-  it("shows busy feedback and blocks settings profile actions while export is pending", async () => {
-    const user = userEvent.setup();
-    const onExportSettingsProfile = vi.fn();
-    const onImportSettingsProfile = vi.fn();
-
-    render(
-      <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileExportActionLabel="Exporting..."
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={true}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={onImportSettingsProfile}
-        onExportSettingsProfile={onExportSettingsProfile}
-      />,
-    );
-
-    const exportingButton = screen.getByRole("button", { name: "Exporting..." });
-    const importButton = screen.getByRole("button", { name: "Import profile" });
-    const fileInput = screen.getByLabelText("Choose settings profile JSON");
-
-    expect(exportingButton).toBeDisabled();
-    expect(exportingButton).toHaveAttribute("aria-busy", "true");
-    expect(importButton).toBeDisabled();
-    expect(fileInput).toBeDisabled();
-
-    await user.click(exportingButton);
-    await user.click(importButton);
-    await user.upload(fileInput, new File(["{}"], "profile.json", { type: "application/json" }));
-
-    expect(onExportSettingsProfile).not.toHaveBeenCalled();
-    expect(onImportSettingsProfile).not.toHaveBeenCalled();
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
+    expect(onVacuum).not.toHaveBeenCalled();
+    expect(onBackupDatabase).not.toHaveBeenCalled();
   });
 
   it("shows the loading label while vacuuming and keeps the action disabled", async () => {
@@ -537,51 +206,12 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
+        {...baseProps}
         databaseSizeStatus="loading"
         databaseSizeValue="..."
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
         vacuumLabel="Optimizing..."
         vacuuming={true}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
         onVacuum={onVacuum}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 
@@ -601,51 +231,11 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
+        {...baseProps}
         openLogDirLabel="Opening..."
         openingLogDir={true}
         onVacuum={onVacuum}
         onOpenLogDir={onOpenLogDir}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 
@@ -671,51 +261,12 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
+        {...baseProps}
         databaseSizeStatus="loading"
         databaseSizeValue=""
         databaseSizeLoadingLabel="Loading database size"
         databaseSizeErrorLabel="Database size unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={vi.fn()}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
         onVacuum={onVacuum}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 
@@ -731,125 +282,30 @@ describe("DataSettingsView", () => {
   });
 
   it("renders distinct database size labels for loading, ready, and error states", () => {
-    const props = {
-      title: "Data",
-      databaseHeading: "Database",
-      databaseSizeLabel: "Database size",
-      databaseSizeValue: "1.50 MB",
-      databaseSizeLoadingLabel: "Loading database size",
-      databaseSizeErrorLabel: "Database size unavailable",
-      safetyHeading: "Backup and Restore",
-      safetySummary: "Restore outside the app: quit it first and confirm the account and item count.",
-      safetyDescription: "Confirm rollback before changing user data.",
-      safetyChecklist: [
-        "Use OPML export.",
-        "Quit before restoring backups.",
-        "Confirm the target account and item count.",
-      ],
-      safetyInfoAriaLabel: "Show backup and restore steps",
-      backupLabel: "Back up",
-      backupSummary: "Save a current database copy while the app is running.",
-      backupDescription: "Back up the database now to guard against corruption outside a migration.",
-      backupInfoAriaLabel: "Show backup details",
-      backingUp: false,
-      onBackupDatabase: vi.fn(),
-      settingsProfileHeading: "Settings Profile",
-      settingsProfileDescription: "Export preferences and tags.",
-      settingsProfilePrivacyWarning: "Contains server URLs and usernames. Keep the file private.",
-      settingsProfileInfoAriaLabel: "Show settings profile details",
-      settingsProfileImportLabel: "Import profile",
-      settingsProfileExportLabel: "Export profile",
-      settingsProfileFileInputLabel: "Choose settings profile JSON",
-      importingSettingsProfile: false,
-      exportingSettingsProfile: false,
-      optimizationHeading: "Optimization",
-      vacuumSummary: "Reclaims unused space.",
-      vacuumDescription: "Reclaim unused space by optimizing the database.",
-      vacuumInfoAriaLabel: "Show optimization details",
-      vacuumLabel: "Optimize now",
-      vacuuming: false,
-      logsHeading: "Logs",
-      openLogDirDescription: "Open the log directory.",
-      openLogDirLabel: "Open log directory",
-      openingLogDir: false,
-      onVacuum: vi.fn(),
-      onOpenLogDir: vi.fn(),
-      onImportSettingsProfile: vi.fn(),
-      onExportSettingsProfile: vi.fn(),
-    };
+    const { rerender } = render(<DataSettingsView {...baseProps} databaseSizeStatus="loading" />);
 
-    const { rerender } = render(<DataSettingsView {...props} databaseSizeStatus="loading" />);
-
-    expect(screen.getByRole("status")).toHaveTextContent("Loading database size");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading...");
     expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
     expect(screen.getByRole("status")).toHaveAttribute("data-database-size-status", "loading");
     expect(screen.queryByText("1.50 MB")).not.toBeInTheDocument();
 
-    rerender(<DataSettingsView {...props} databaseSizeStatus="ready" />);
+    rerender(<DataSettingsView {...baseProps} databaseSizeStatus="ready" />);
 
     expect(screen.getByRole("status")).toHaveTextContent("1.50 MB");
     expect(screen.getByRole("status")).toHaveAttribute("data-database-size-status", "ready");
 
-    rerender(<DataSettingsView {...props} databaseSizeStatus="error" />);
+    rerender(<DataSettingsView {...baseProps} databaseSizeStatus="error" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Database size unavailable");
+    expect(screen.getByRole("status")).toHaveTextContent("Unavailable");
     expect(screen.getByRole("status")).toHaveAttribute("data-database-size-status", "error");
-    expect(screen.queryByText("Loading database size")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });
 
   it("delegates the manual backup action from the backup and restore section", async () => {
     const user = userEvent.setup();
     const onBackupDatabase = vi.fn();
 
-    render(
-      <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
-        backingUp={false}
-        onBackupDatabase={onBackupDatabase}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
-      />,
-    );
+    render(<DataSettingsView {...baseProps} onBackupDatabase={onBackupDatabase} />);
 
     const backupButton = screen.getByRole("button", { name: "Back up" });
     expect(backupButton.closest("section")).toBe(
@@ -867,52 +323,10 @@ describe("DataSettingsView", () => {
 
     render(
       <DataSettingsView
-        title="Data"
-        databaseHeading="Database"
-        databaseSizeLabel="Database size"
-        databaseSizeStatus="ready"
-        databaseSizeValue="1.50 MB"
-        databaseSizeLoadingLabel="Loading..."
-        databaseSizeErrorLabel="Unavailable"
-        safetyHeading="Backup and Restore"
-        safetySummary="Restore outside the app: quit it first and confirm the account and item count."
-        safetyDescription="Confirm rollback before changing user data."
-        safetyChecklist={[
-          "Use OPML export.",
-          "Quit before restoring backups.",
-          "Confirm the target account and item count.",
-        ]}
-        safetyInfoAriaLabel="Show backup and restore steps"
-        backupLabel="Back up"
-        backupSummary="Save a current database copy while the app is running."
-        backupDescription="Back up the database now to guard against corruption outside a migration."
-        backupInfoAriaLabel="Show backup details"
+        {...baseProps}
         backupActionLabel="Backing up..."
         backingUp={true}
         onBackupDatabase={onBackupDatabase}
-        settingsProfileHeading="Settings Profile"
-        settingsProfileDescription="Export preferences and tags."
-        settingsProfilePrivacyWarning="Contains server URLs and usernames. Keep the file private."
-        settingsProfileInfoAriaLabel="Show settings profile details"
-        settingsProfileImportLabel="Import profile"
-        settingsProfileExportLabel="Export profile"
-        settingsProfileFileInputLabel="Choose settings profile JSON"
-        importingSettingsProfile={false}
-        exportingSettingsProfile={false}
-        optimizationHeading="Optimization"
-        vacuumSummary="Reclaims unused space."
-        vacuumDescription="Reclaim unused space by optimizing the database."
-        vacuumInfoAriaLabel="Show optimization details"
-        vacuumLabel="Optimize now"
-        vacuuming={false}
-        logsHeading="Logs"
-        openLogDirDescription="Open the log directory."
-        openLogDirLabel="Open log directory"
-        openingLogDir={false}
-        onVacuum={vi.fn()}
-        onOpenLogDir={vi.fn()}
-        onImportSettingsProfile={vi.fn()}
-        onExportSettingsProfile={vi.fn()}
       />,
     );
 

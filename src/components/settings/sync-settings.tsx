@@ -6,6 +6,7 @@ import { FeedTagSyncSection } from "@/components/settings/account-detail/feed-ta
 import { AgentInboxSection } from "@/components/settings/agent-inbox";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SyncManualFileTransfer } from "@/components/settings/sync-manual-file-transfer";
 import { LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
@@ -22,7 +23,10 @@ export function SyncSettings() {
       titleControlId="sync"
       outerTestId="sync-settings-root"
     >
-      <SyncAccountSettings />
+      <div className="grid gap-4">
+        <SyncAccountSettings />
+        <SyncManualFileTransfer />
+      </div>
     </SettingsContentLayout>
   );
 }

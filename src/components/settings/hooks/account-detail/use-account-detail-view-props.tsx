@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import type { AccountSyncStatusDto } from "@/api/tauri-commands";
-import { FeedTagTransferView } from "@/components/settings/account-detail/feed-tag-transfer-view";
 import type { AccountSyncStatusRow } from "@/components/settings/account-detail/sync-section-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
 import type { AccountDetailViewProps } from "@/components/settings/account-detail/view";
@@ -14,7 +13,6 @@ import { buildDangerZoneSection } from "./build-danger-zone-section";
 import { buildGeneralSection } from "./build-general-section";
 import { buildSyncSection } from "./build-sync-section";
 import type { AccountDetailControllerResult } from "./use-account-detail-controller";
-import { useFeedTagTransfer } from "./use-feed-tag-transfer";
 
 type AccountDetailViewPropsParams = {
   account: AccountDetailAccount;
@@ -27,18 +25,12 @@ type AccountDetailViewPropsParams = {
   accountSetupState?: AccountSetupSessionState | null;
   accountSetupErrorMessage?: string | null;
   onOpenCredentialStorage?: () => void;
+  onOpenSync: () => void;
 };
 
 type AccountDetailViewPropsResult = Pick<
   AccountDetailViewProps,
-  | "title"
-  | "subtitle"
-  | "generalSection"
-  | "credentialsSection"
-  | "syncSection"
-  | "feedTagTransferSection"
-  | "dangerZone"
-  | "footer"
+  "title" | "subtitle" | "generalSection" | "credentialsSection" | "syncSection" | "dangerZone" | "footer"
 >;
 
 function resolveAccountQuarantineReason(account: AccountDetailAccount, t: TFunction<"settings">): string | null {
@@ -66,6 +58,7 @@ export function useAccountDetailViewProps({
   accountSetupState,
   accountSetupErrorMessage,
   onOpenCredentialStorage,
+  onOpenSync,
 }: AccountDetailViewPropsParams): AccountDetailViewPropsResult {
   const { kind: credentialStoreKind, configurable: storageConfigurable } = useCredentialStoreInfo();
   const isSetupSyncing = accountSetupState === "syncing";
@@ -73,7 +66,6 @@ export function useAccountDetailViewProps({
   const isSetupActive = isSetupSyncing || isSetupFailed;
   const quarantineReason = resolveAccountQuarantineReason(account, t);
   const isQuarantined = quarantineReason !== null;
-  const transfer = useFeedTagTransfer(account.id, isQuarantined || isSyncing || isSetupActive);
 
   return {
     title: account.name,
@@ -112,12 +104,13 @@ export function useAccountDetailViewProps({
       isSetupActive,
       isQuarantined,
     }),
-    feedTagTransferSection: isQuarantined ? undefined : <FeedTagTransferView {...transfer} />,
     dangerZone: buildDangerZoneSection({
       account,
       controller,
       t,
       isSetupActive,
+      isQuarantined,
+      onOpenSync,
     }),
     footer: buildAccountActionBar({ account, controller, t, isSetupSyncing, isQuarantined }),
   };

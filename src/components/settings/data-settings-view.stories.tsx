@@ -30,15 +30,8 @@ const meta = {
     backingUp: false,
     onBackupDatabase: fn(),
     settingsProfileHeading: "Settings profile",
-    settingsProfileDescription:
-      "Export preferences, account skeletons, tags, and mute keywords. Accounts include any server URL and username you set, so keep the file private. Passwords and article data are not included, and this file restores neither your library nor your sign-ins.",
-    settingsProfilePrivacyWarning: "Contains server URLs and usernames. Keep the file private.",
-    settingsProfileInfoAriaLabel: "Show settings profile details",
-    settingsProfileImportLabel: "Import profile",
-    settingsProfileExportLabel: "Export profile",
-    settingsProfileFileInputLabel: "Choose settings profile JSON",
-    importingSettingsProfile: false,
-    exportingSettingsProfile: false,
+    settingsProfileMovedNotice: "Settings profile export and import moved to Sync.",
+    openSyncLabel: "Open Sync",
     optimizationHeading: "Optimization",
     vacuumSummary: "Reclaims unused space.",
     vacuumDescription: "Reclaim unused database space after large cleanup operations.",
@@ -51,8 +44,7 @@ const meta = {
     openingLogDir: false,
     onVacuum: fn(),
     onOpenLogDir: fn(),
-    onImportSettingsProfile: fn(),
-    onExportSettingsProfile: fn(),
+    onOpenSync: fn(),
   },
   decorators: [
     (Story) => (
@@ -80,16 +72,7 @@ export const WithActionFailures: Story = {
       vacuum: "Failed to optimize: database is locked",
       backup: "Backup failed: no space left on device",
       openLogDir: "Failed to open log directory: Check OS permissions and try again.",
-      exportProfile: "Failed to export settings profile: permission denied",
-      importProfile:
-        "Failed to import settings profile: The file is too large. Choose a settings file of 1.0 MiB or less.",
     },
-  },
-};
-
-export const ProfileHelpOpen: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Show settings profile details" }));
   },
 };
 

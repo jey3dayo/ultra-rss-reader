@@ -1,5 +1,6 @@
-import { type ChangeEvent, type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
+import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
@@ -27,16 +28,8 @@ type DataSettingsViewProps = {
   backupActionLabel?: string;
   backingUp: boolean;
   settingsProfileHeading: string;
-  settingsProfileDescription: string;
-  settingsProfilePrivacyWarning: string;
-  settingsProfileInfoAriaLabel: string;
-  settingsProfileImportLabel: string;
-  settingsProfileImportActionLabel?: string;
-  settingsProfileExportLabel: string;
-  settingsProfileExportActionLabel?: string;
-  settingsProfileFileInputLabel: string;
-  importingSettingsProfile: boolean;
-  exportingSettingsProfile: boolean;
+  settingsProfileMovedNotice: string;
+  openSyncLabel: string;
   optimizationHeading: string;
   vacuumSummary: string;
   vacuumDescription: string;
@@ -53,8 +46,7 @@ type DataSettingsViewProps = {
   onVacuum: () => void;
   onBackupDatabase: () => void;
   onOpenLogDir: () => void;
-  onImportSettingsProfile: (file: File) => void;
-  onExportSettingsProfile: () => void;
+  onOpenSync: () => void;
 };
 
 const DATA_ACTION_ROW_CLASS_NAME = "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end";
@@ -92,16 +84,8 @@ export function DataSettingsView({
   backupActionLabel,
   backingUp,
   settingsProfileHeading,
-  settingsProfileDescription,
-  settingsProfilePrivacyWarning,
-  settingsProfileInfoAriaLabel,
-  settingsProfileImportLabel,
-  settingsProfileImportActionLabel,
-  settingsProfileExportLabel,
-  settingsProfileExportActionLabel,
-  settingsProfileFileInputLabel,
-  importingSettingsProfile,
-  exportingSettingsProfile,
+  settingsProfileMovedNotice,
+  openSyncLabel,
   optimizationHeading: _optimizationHeading,
   vacuumSummary,
   vacuumDescription,
@@ -118,10 +102,8 @@ export function DataSettingsView({
   onVacuum,
   onBackupDatabase,
   onOpenLogDir,
-  onImportSettingsProfile,
-  onExportSettingsProfile,
+  onOpenSync,
 }: DataSettingsViewProps) {
-  const settingsProfileFileInputRef = useRef<HTMLInputElement | null>(null);
   const databaseSizeDisplayValue =
     databaseSizeStatus === "ready"
       ? databaseSizeValue
@@ -131,27 +113,9 @@ export function DataSettingsView({
   const vacuumUnavailable = databaseSizeStatus !== "ready";
   const vacuumDescriptionText =
     databaseSizeStatus === "ready" ? vacuumSummary : `${vacuumSummary} ${databaseSizeDisplayValue}`;
-  const settingsProfileActionUnavailable =
-    backingUp || vacuuming || openingLogDir || importingSettingsProfile || exportingSettingsProfile;
   const vacuumActionUnavailable = backingUp || vacuuming || openingLogDir || vacuumUnavailable;
-  const backupActionUnavailable =
-    backingUp || vacuuming || openingLogDir || importingSettingsProfile || exportingSettingsProfile;
+  const backupActionUnavailable = backingUp || vacuuming || openingLogDir;
   const openLogDirActionUnavailable = backingUp || openingLogDir || vacuuming;
-
-  const handleImportClick = () => {
-    if (settingsProfileActionUnavailable) {
-      return;
-    }
-    settingsProfileFileInputRef.current?.click();
-  };
-
-  const handleImportFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0] ?? null;
-    event.currentTarget.value = "";
-    if (file && !settingsProfileActionUnavailable) {
-      onImportSettingsProfile(file);
-    }
-  };
 
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="data-settings-root">
@@ -242,54 +206,12 @@ export function DataSettingsView({
         </SettingsSection>
 
         <SettingsSection heading={settingsProfileHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-          <LabeledControlRow
-            label={settingsProfileExportLabel}
-            description={settingsProfilePrivacyWarning}
-            labelAccessory={
-              <SettingsInfoPopover
-                title={settingsProfileExportLabel}
-                content={settingsProfileDescription}
-                ariaLabel={settingsProfileInfoAriaLabel}
-              />
-            }
-            className={DATA_ACTION_ROW_CLASS_NAME}
-          >
-            <SettingsLoadingActionButton
-              size="standalone"
-              disabled={settingsProfileActionUnavailable}
-              loading={exportingSettingsProfile}
-              loadingLabel={settingsProfileExportActionLabel}
-              onClick={onExportSettingsProfile}
-            >
-              {settingsProfileExportActionLabel ?? settingsProfileExportLabel}
-            </SettingsLoadingActionButton>
-          </LabeledControlRow>
-          <DataSettingsErrorAlert message={actionFailures?.exportProfile} />
-          <LabeledControlRow
-            label={settingsProfileImportLabel}
-            description={settingsProfileFileInputLabel}
-            className={DATA_ACTION_ROW_CLASS_NAME}
-          >
-            <input
-              ref={settingsProfileFileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="sr-only"
-              aria-label={settingsProfileFileInputLabel}
-              disabled={settingsProfileActionUnavailable}
-              onChange={handleImportFileChange}
-            />
-            <SettingsLoadingActionButton
-              size="standalone"
-              disabled={settingsProfileActionUnavailable}
-              loading={importingSettingsProfile}
-              loadingLabel={settingsProfileImportActionLabel}
-              onClick={handleImportClick}
-            >
-              {settingsProfileImportActionLabel ?? settingsProfileImportLabel}
-            </SettingsLoadingActionButton>
-          </LabeledControlRow>
-          <DataSettingsErrorAlert message={actionFailures?.importProfile} />
+          <p className="text-sm leading-[1.5] text-foreground-soft">{settingsProfileMovedNotice}</p>
+          <div className="mt-3 flex justify-end">
+            <SettingsActionButton size="standalone" onClick={onOpenSync}>
+              {openSyncLabel}
+            </SettingsActionButton>
+          </div>
         </SettingsSection>
 
         <SettingsSection heading={logsHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>

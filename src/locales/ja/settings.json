@@ -468,6 +468,7 @@
     "export_opml_open_location": "保存先を開く",
     "export_opml_opening_location": "保存先を開いています…",
     "export_opml_open_location_failed": "保存先を開けませんでした。保存時に選んだフォルダを確認してください。",
+    "feed_tag_transfer_moved": "フィードタグの JSON 移行は『同期』から行えます",
     "exporting_opml": "OPMLをエクスポート中…",
     "local_sync_heading": "ローカル同期フォルダ",
     "local_sync_summary": "購読・記事URLと記事の状態を同期用ファイルに保存します。",
@@ -626,7 +627,10 @@
     "heading": "同期",
     "subtitle": "同期フォルダとファイルを使った端末間の引き継ぎを管理します。",
     "folder_heading": "同期フォルダ",
-    "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。"
+    "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。",
+    "manual_heading": "手動ファイル移行(JSON)",
+    "manual_lead": "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
+    "manual_account": "対象アカウント"
   },
   "data": {
     "heading": "データ管理",
@@ -667,6 +671,8 @@
     "settings_profile_import_success": "設定プロファイルを読み込みました。アカウントを{{accountsCreated}}件追加・{{accountsUpdated}}件更新、設定を{{preferencesImported}}件適用、$t(common:terms.tags)を{{tagsCreated}}件追加・{{tagsUpdated}}件更新、ミュートキーワードを{{muteKeywordsCreated}}件追加しました。",
     "settings_profile_import_failed": "設定プロファイルの読み込みに失敗しました: {{message}}",
     "settings_profile_import_too_large": "ファイルが大きすぎます。{{max}} 以下の設定ファイルを選んでください。",
+    "settings_profile_moved": "設定プロファイルの書き出し・読み込みは『同期』に移動しました。",
+    "open_sync": "同期を開く",
     "optimization": "最適化",
     "vacuum": "最適化",
     "vacuum_summary": "使われていない領域を回収します。",
