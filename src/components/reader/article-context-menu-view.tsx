@@ -10,11 +10,13 @@ type ArticleContextMenuViewProps = {
   toggleStarLabel: string;
   openInBrowserLabel?: string;
   copyArticleLinkLabel?: string;
+  openFeedSiteLabel?: string;
   editSourceFeedLabel?: string;
   onToggleRead: () => void;
   onToggleStar: () => void;
   onOpenInBrowser?: () => void;
   onCopyArticleLink?: () => void;
+  onOpenFeedSite?: () => void;
   onEditSourceFeed?: () => void;
 };
 
@@ -24,14 +26,19 @@ export function ArticleContextMenuView({
   toggleStarLabel,
   openInBrowserLabel,
   copyArticleLinkLabel,
+  openFeedSiteLabel,
   editSourceFeedLabel,
   onToggleRead,
   onToggleStar,
   onOpenInBrowser,
   onCopyArticleLink,
+  onOpenFeedSite,
   onEditSourceFeed,
 }: ArticleContextMenuViewProps) {
-  const hasSecondaryActions = (onOpenInBrowser && openInBrowserLabel) || (onCopyArticleLink && copyArticleLinkLabel);
+  const hasSecondaryActions =
+    (onOpenInBrowser && openInBrowserLabel) ||
+    (onCopyArticleLink && copyArticleLinkLabel) ||
+    (onOpenFeedSite && openFeedSiteLabel);
 
   return (
     <ContextMenu.Portal>
@@ -70,6 +77,15 @@ export function ArticleContextMenuView({
                   onClick={onCopyArticleLink}
                 >
                   {copyArticleLinkLabel}
+                </ContextMenu.Item>
+              )}
+              {onOpenFeedSite && openFeedSiteLabel && (
+                <ContextMenu.Item
+                  data-action-id={CONTEXT_MENU_ACTION_IDS.articleOpenFeedSite}
+                  className={contextMenuStyles.item}
+                  onClick={onOpenFeedSite}
+                >
+                  {openFeedSiteLabel}
                 </ContextMenu.Item>
               )}
             </>

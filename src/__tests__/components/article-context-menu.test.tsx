@@ -159,6 +159,89 @@ describe("ArticleContextMenu", () => {
     });
   });
 
+  it("opens the source feed site in the external browser from the context menu", async () => {
+    const calls: MockTauriCommandCall[] = [];
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
+
+      switch (cmd) {
+        case "open_in_browser":
+          return null;
+        default:
+          return undefined;
+      }
+    });
+
+    render(
+      <ArticleContextMenu
+        article={sampleArticles[0]}
+        sourceFeed={{ ...sampleFeeds[0], site_url: "https://feed-site.example.com" }}
+      >
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Open feed site" }));
+
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "open_in_browser",
+        args: { url: "https://feed-site.example.com", background: false },
+      });
+    });
+  });
+
+  it("does not offer to open the feed site when the source feed has no site URL", async () => {
+    render(
+      <ArticleContextMenu article={sampleArticles[0]} sourceFeed={{ ...sampleFeeds[0], site_url: "" }}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+  });
+
+  it("does not offer to open the feed site when the source feed site URL contains credentials", async () => {
+    render(
+      <ArticleContextMenu
+        article={sampleArticles[0]}
+        sourceFeed={{ ...sampleFeeds[0], site_url: "https://user:pass@feed-site.example.com" }}
+      >
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+  });
+
+  it("does not offer to open the feed site when the source feed site URL is not http(s)", async () => {
+    render(
+      <ArticleContextMenu
+        article={sampleArticles[0]}
+        sourceFeed={{ ...sampleFeeds[0], site_url: "ftp://feed-site.example.com" }}
+      >
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+  });
+
   it("does not register row context menus as global external-browser shortcut targets", () => {
     const calls: MockTauriCommandCall[] = [];
     setupTauriMocks((cmd, args) => {

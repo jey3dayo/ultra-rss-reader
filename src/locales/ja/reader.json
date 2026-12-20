@@ -193,6 +193,7 @@
   "star": "スターを付ける",
   "open_in_browser": "Webプレビューを開く",
   "open_article_in_browser": "外部ブラウザで開く",
+  "open_feed_site": "フィードのサイトを開く",
   "add_feed": "フィードを追加",
   "add_feed_description": "フィードURLまたはサイトURLからフィードを自動検出します。",
   "add_feed_account": "追加先: {{accountName}}",
