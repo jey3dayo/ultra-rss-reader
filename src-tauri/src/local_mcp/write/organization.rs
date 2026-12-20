@@ -10,7 +10,7 @@ use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
 
 use super::write_session::{request_digest, MAX_PREVIEWS, PREVIEW_TTL};
 use super::{
-    folders,
+    folders, label_rename,
     metadata::safe_text,
     protocol::Failure,
     write::{Control, Mutation, MAX_ASSIGNMENTS},
@@ -25,6 +25,7 @@ pub(super) struct OrganizationWrites {
 pub(super) enum Plan {
     Create { id: String, name: String },
     CreateFolder(folders::CreateFolderPlan),
+    RenameLabel(label_rename::RenamePlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
     MoveBatch(folders::BatchMovePlan),
@@ -256,7 +257,7 @@ impl Plan {
             Self::CreateFolder(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
-            Self::Create { .. } | Self::Tags(_) => false,
+            Self::Create { .. } | Self::RenameLabel(_) | Self::Tags(_) => false,
         }
     }
 
@@ -284,6 +285,7 @@ impl Plan {
             Self::CreateFolder(folder) => {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
+            Self::RenameLabel(rename) => rename.summary(),
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
                 "label_id": null,
@@ -332,6 +334,7 @@ impl Plan {
                     true,
                 )
             }
+            Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
             Self::Tags(changes) => {
                 let mut added = 0;
                 let mut removed = 0;
@@ -409,6 +412,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         } => {
             return folders::plan_batch(conn, account, subscription_ids, folder_id)
                 .map(Plan::MoveBatch);
+        }
+        Mutation::RenameLabel { label_id, name } => {
+            return label_rename::plan(conn, account, label_id, name).map(Plan::RenameLabel);
         }
         _ => {}
     }

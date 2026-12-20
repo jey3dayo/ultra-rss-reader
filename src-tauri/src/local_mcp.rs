@@ -13,6 +13,8 @@ mod write_session;
 #[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
 mod folders;
 #[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
+mod label_rename;
+#[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
 #[path = "local_mcp/write/organization.rs"]
 mod organization;
 #[cfg(any(debug_assertions, feature = "local-mcp-direct"))]

@@ -12,7 +12,8 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::write::{
-    Assign, Control, Create, Mode, MoveSubscriptionsToFolder, MoveToFolder, Mutation, SetLabels,
+    Assign, Control, Create, Mode, MoveSubscriptionsToFolder, MoveToFolder, Mutation, RenameLabel,
+    SetLabels,
 };
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
@@ -34,6 +35,7 @@ pub(super) enum Operation {
     ListFolders,
     CreateLabel(Create),
     CreateFolder(Create),
+    RenameLabel(RenameLabel),
     AddLabelAssignments(Assign),
     RemoveLabelAssignments(Assign),
     SetSubscriptionLabels(SetLabels),
@@ -117,6 +119,7 @@ impl Operation {
             self,
             Self::ListFolders
                 | Self::CreateFolder(_)
+                | Self::RenameLabel(_)
                 | Self::RemoveLabelAssignments(_)
                 | Self::SetSubscriptionLabels(_)
                 | Self::MoveSubscriptionToFolder(_)
@@ -128,6 +131,7 @@ impl Operation {
         match self {
             Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
             Self::CreateFolder(data) => Ok(Some((&data.change, data.validated_folder()?))),
+            Self::RenameLabel(data) => Ok(Some((&data.change, data.validated()?))),
             Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated(false)?))),
             Self::RemoveLabelAssignments(data) => Ok(Some((&data.change, data.validated(true)?))),
             Self::SetSubscriptionLabels(data) => Ok(Some((&data.change, data.validated()?))),
