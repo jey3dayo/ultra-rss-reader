@@ -1,4 +1,5 @@
-use crate::infra::provider::traits::FeedProvider;
+use std::collections::{BTreeMap, BTreeSet};
+
 use rusqlite::{Connection, Transaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -11,7 +12,14 @@ use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_feed::SqliteFeedRepository;
 use crate::infra::db::sqlite_feed_tag::inbox::local_subscription_ids;
 use crate::repository::{account::AccountRepository, feed::FeedRepository};
-use crate::service::sync::freshrss::GReaderSession;
+
+mod create;
+mod remote;
+use create::was_created_by_mcp;
+pub(super) use create::{apply_create, plan_create, CreateFolderPlan};
+pub(super) use remote::prepare_remote;
+#[cfg(test)]
+pub(super) use remote::prepare_with_session;
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub(super) struct Folder {
@@ -23,6 +31,12 @@ pub(super) struct Folder {
     raw_name: String,
     #[serde(skip)]
     remote_id: Option<String>,
+}
+
+fn opaque_id(account: &str, key: &str) -> String {
+    hex::encode(Sha256::digest(format!(
+        "urr:mcp:folder:v1:{account}\0{key}"
+    )))
 }
 
 pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<Folder>, Failure> {
@@ -38,9 +52,7 @@ pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<Folder>, Fail
             let key: String = row.get(0)?;
             let raw_name: String = row.get(1)?;
             Ok(Folder {
-                id: hex::encode(Sha256::digest(format!(
-                    "urr:mcp:folder:v1:{account}\0{key}"
-                ))),
+                id: opaque_id(account, &key),
                 name: safe_text(raw_name.clone()),
                 key: FolderId(key),
                 raw_name,
@@ -52,6 +64,38 @@ pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<Folder>, Fail
         .map_err(|_| Failure::Unavailable)?;
     folders.sort_unstable_by(|a, b| a.id.cmp(&b.id));
     Ok(folders)
+}
+
+pub(super) fn subscription_folder_ids(
+    conn: &Connection,
+    account: &str,
+) -> Result<BTreeMap<String, String>, Failure> {
+    let folders = list(conn, account)?
+        .into_iter()
+        .map(|folder| (folder.key.0, folder.id))
+        .collect::<BTreeMap<_, _>>();
+    if folders.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let subscriptions = local_subscription_ids(conn, account).map_err(|_| Failure::Unavailable)?;
+    let mut stmt = conn
+        .prepare("SELECT id, folder_id FROM feeds WHERE account_id=?1 AND folder_id IS NOT NULL")
+        .map_err(|_| Failure::Unavailable)?;
+    let rows = stmt
+        .query_map([account], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|_| Failure::Unavailable)?;
+    let mut mapped = BTreeMap::new();
+    for row in rows {
+        let (feed_key, folder_key) = row.map_err(|_| Failure::Unavailable)?;
+        if let (Some(sub_id), Some(folder_id)) =
+            (subscriptions.get(&feed_key), folders.get(&folder_key))
+        {
+            mapped.insert(sub_id.clone(), folder_id.clone());
+        }
+    }
+    Ok(mapped)
 }
 
 #[derive(Clone)]
@@ -85,6 +129,14 @@ pub(super) struct MovePlan {
     target: Box<Target>,
     #[serde(skip)]
     cache_reconciled: bool,
+    #[serde(skip)]
+    destination_created_locally: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub(super) struct BatchMovePlan {
+    pub(super) destination_folder: Folder,
+    pub(super) moves: Vec<MovePlan>,
 }
 
 impl MovePlan {
@@ -97,73 +149,130 @@ impl MovePlan {
     }
 }
 
+impl BatchMovePlan {
+    pub(super) fn changed_count(&self) -> usize {
+        self.moves.iter().filter(|item| item.changed()).count()
+    }
+
+    pub(super) fn changed(&self) -> bool {
+        self.moves.iter().any(MovePlan::changed)
+    }
+
+    pub(super) fn requires_remote(&self) -> bool {
+        self.moves.first().is_some_and(MovePlan::requires_remote)
+    }
+
+    pub(super) fn recovery(&self) -> Vec<MoveRecovery> {
+        self.moves.iter().map(MovePlan::recovery).collect()
+    }
+}
+
+fn plan_many(
+    conn: &Connection,
+    account: &str,
+    subscription_ids: &[String],
+    folder_id: &str,
+) -> Result<(Folder, Vec<MovePlan>), Failure> {
+    if subscription_ids.is_empty() {
+        return Err(Failure::InvalidInput);
+    }
+    let feeds_by_opaque = local_subscription_ids(conn, account)
+        .map_err(|_| Failure::Unavailable)?
+        .into_iter()
+        .map(|(key, opaque)| (opaque, FeedId(key)))
+        .collect::<BTreeMap<_, _>>();
+    let account = SqliteAccountRepository::new(conn)
+        .find_by_id(&AccountId(account.to_owned()))
+        .map_err(|_| Failure::Unavailable)?
+        .ok_or(Failure::AccessDenied)?;
+    let folders = list(conn, &account.id.0)?;
+    let destination_folder = folders
+        .iter()
+        .find(|f| f.id == folder_id)
+        .ok_or(Failure::InvalidInput)?;
+    let destination_created_locally = account.kind == ProviderKind::FreshRss
+        && was_created_by_mcp(conn, &account.id.0, &destination_folder.id)?;
+    let feed_repo = SqliteFeedRepository::new(conn);
+    let mut moves = Vec::with_capacity(subscription_ids.len());
+    for subscription_id in subscription_ids {
+        let feed_id = feeds_by_opaque
+            .get(subscription_id)
+            .cloned()
+            .ok_or(Failure::InvalidInput)?;
+        let feed = feed_repo
+            .find_by_id(&feed_id)
+            .map_err(|_| Failure::Unavailable)?
+            .filter(|feed| feed.account_id == account.id)
+            .ok_or(Failure::InvalidInput)?;
+        let current_folder = feed
+            .folder_id
+            .map(|id| {
+                folders
+                    .iter()
+                    .find(|f| f.key == id)
+                    .cloned()
+                    .ok_or(Failure::InvalidInput)
+            })
+            .transpose()?;
+        match account.kind {
+            ProviderKind::FreshRss => {
+                if !is_greader_managed_feed_remote_id(feed.remote_id.as_deref()) {
+                    return Err(Failure::InvalidInput);
+                }
+                for picked in current_folder
+                    .iter()
+                    .chain(std::iter::once(destination_folder))
+                {
+                    if folders
+                        .iter()
+                        .any(|other| other.key != picked.key && other.raw_name == picked.raw_name)
+                    {
+                        return Err(Failure::InvalidInput);
+                    }
+                }
+            }
+            ProviderKind::Local => (),
+            ProviderKind::Quarantined => return Err(Failure::AccessDenied),
+        }
+        moves.push(MovePlan {
+            subscription_id: subscription_id.clone(),
+            title: safe_text(feed.title),
+            current_folder: current_folder.map(Box::new),
+            destination_folder: Box::new(destination_folder.clone()),
+            cache_reconciled: false,
+            destination_created_locally,
+            target: Box::new(Target {
+                account: account.clone(),
+                feed: feed_id,
+                url: feed.url,
+                remote_id: feed.remote_id,
+            }),
+        });
+    }
+    Ok((destination_folder.clone(), moves))
+}
+
 pub(super) fn plan(
     conn: &Connection,
     account: &str,
     subscription_id: &str,
     folder_id: &str,
 ) -> Result<MovePlan, Failure> {
-    let feed_id = local_subscription_ids(conn, account)
-        .map_err(|_| Failure::Unavailable)?
-        .into_iter()
-        .find_map(|(key, opaque)| (opaque == subscription_id).then_some(FeedId(key)))
-        .ok_or(Failure::InvalidInput)?;
-    let feed = SqliteFeedRepository::new(conn)
-        .find_by_id(&feed_id)
-        .map_err(|_| Failure::Unavailable)?
-        .filter(|feed| feed.account_id.0 == account)
-        .ok_or(Failure::InvalidInput)?;
-    let account = SqliteAccountRepository::new(conn)
-        .find_by_id(&AccountId(account.to_owned()))
-        .map_err(|_| Failure::Unavailable)?
-        .ok_or(Failure::AccessDenied)?;
-    let folders = list(conn, &account.id.0)?;
-    let current_folder = feed
-        .folder_id
-        .map(|id| {
-            folders
-                .iter()
-                .find(|f| f.key == id)
-                .cloned()
-                .ok_or(Failure::InvalidInput)
-        })
-        .transpose()?;
-    let destination_folder = folders
-        .iter()
-        .find(|f| f.id == folder_id)
-        .ok_or(Failure::InvalidInput)?;
-    match account.kind {
-        ProviderKind::FreshRss => {
-            if !is_greader_managed_feed_remote_id(feed.remote_id.as_deref()) {
-                return Err(Failure::InvalidInput);
-            }
-            for picked in current_folder
-                .iter()
-                .chain(std::iter::once(destination_folder))
-            {
-                if folders
-                    .iter()
-                    .any(|other| other.key != picked.key && other.raw_name == picked.raw_name)
-                {
-                    return Err(Failure::InvalidInput);
-                }
-            }
-        }
-        ProviderKind::Local => (),
-        ProviderKind::Quarantined => return Err(Failure::AccessDenied),
-    }
-    Ok(MovePlan {
-        subscription_id: subscription_id.to_owned(),
-        title: safe_text(feed.title),
-        current_folder: current_folder.map(Box::new),
-        destination_folder: Box::new(destination_folder.clone()),
-        cache_reconciled: false,
-        target: Box::new(Target {
-            account,
-            feed: feed_id,
-            url: feed.url,
-            remote_id: feed.remote_id,
-        }),
+    let (_, mut moves) = plan_many(conn, account, &[subscription_id.to_owned()], folder_id)?;
+    moves.pop().ok_or(Failure::InvalidInput)
+}
+
+pub(super) fn plan_batch(
+    conn: &Connection,
+    account: &str,
+    subscription_ids: &BTreeSet<String>,
+    folder_id: &str,
+) -> Result<BatchMovePlan, Failure> {
+    let ids = subscription_ids.iter().cloned().collect::<Vec<_>>();
+    let (destination_folder, moves) = plan_many(conn, account, &ids, folder_id)?;
+    Ok(BatchMovePlan {
+        destination_folder,
+        moves,
     })
 }
 
@@ -196,14 +305,22 @@ impl MovePlan {
     }
 }
 
-pub(super) fn resume(
-    conn: &Connection,
-    account: &str,
-    subscription_id: &str,
+fn resume_item(
+    mut pending: MovePlan,
     folder_id: &str,
     recovery: &MoveRecovery,
+    folders: &[Folder],
+    allow_already_settled: bool,
 ) -> Result<MovePlan, Failure> {
-    let mut pending = plan(conn, account, subscription_id, folder_id)?;
+    if !pending.requires_remote() {
+        return Err(Failure::PreviewChanged);
+    }
+    if allow_already_settled && recovery.source_id.as_deref() == Some(folder_id) {
+        if pending.changed() || pending.recovery() != *recovery {
+            return Err(Failure::PreviewChanged);
+        }
+        return Ok(pending);
+    }
     // Normal sync may already have refreshed the cache after an uncertain POST.
     if !pending.changed() {
         pending.cache_reconciled = true;
@@ -211,122 +328,80 @@ pub(super) fn resume(
             .source_id
             .as_ref()
             .map(|id| {
-                list(conn, account)?
-                    .into_iter()
+                folders
+                    .iter()
                     .find(|f| f.id == *id)
+                    .cloned()
                     .map(Box::new)
                     .ok_or(Failure::PreviewChanged)
             })
             .transpose()?;
     }
-    if !pending.requires_remote() || !pending.changed() || pending.recovery() != *recovery {
+    if !pending.changed() || pending.recovery() != *recovery {
         return Err(Failure::PreviewChanged);
     }
     Ok(pending)
 }
 
-pub(super) struct RemoteMove {
-    edit: Option<(GReaderSession, MovePlan)>,
+pub(super) fn resume(
+    conn: &Connection,
+    account: &str,
+    subscription_id: &str,
+    folder_id: &str,
+    recovery: &MoveRecovery,
+) -> Result<MovePlan, Failure> {
+    let pending = plan(conn, account, subscription_id, folder_id)?;
+    let folders = list(conn, account)?;
+    resume_item(pending, folder_id, recovery, &folders, false)
 }
 
-impl RemoteMove {
-    pub(super) async fn send(self) -> Result<(), Failure> {
-        let Some((session, plan)) = self.edit else {
-            return Ok(());
-        };
-        session
-            .move_subscription(
-                plan.target
-                    .remote_id
-                    .as_deref()
-                    .ok_or(Failure::InvalidInput)?,
-                Some(&plan.destination_folder.raw_name),
-                plan.current_folder.as_ref().map(|f| f.raw_name.as_str()),
-            )
-            .await
-            .map_err(|_| Failure::Unavailable)
-    }
-}
-
-pub(super) async fn prepare_remote(
-    plan: &MovePlan,
-    retry_pending: bool,
-) -> Result<RemoteMove, Failure> {
-    let session = GReaderSession::establish(&plan.target.account)
-        .await
-        .map_err(|_| Failure::Unavailable)?;
-    prepare_with_session(plan, retry_pending, session).await
-}
-
-pub(super) async fn prepare_with_session(
-    plan: &MovePlan,
-    retry_pending: bool,
-    session: GReaderSession,
-) -> Result<RemoteMove, Failure> {
-    let provider = session.provider();
-    let memberships = provider
-        .subscription_folder_membership(
-            plan.target
-                .remote_id
-                .as_deref()
-                .ok_or(Failure::InvalidInput)?,
-            &plan.target.url,
-        )
-        .await
-        .map_err(|_| Failure::Unavailable)?
-        .ok_or(Failure::PreviewChanged)?;
-    let current = match memberships.as_slice() {
-        [] => None,
-        [only] => Some(only.as_str()),
-        _ => return Err(Failure::PreviewChanged),
-    };
-    let folders = provider
-        .get_folders()
-        .await
-        .map_err(|_| Failure::Unavailable)?;
-    let exists = |folder: &Folder| {
-        folders
-            .iter()
-            .filter(|remote| {
-                Some(&remote.remote_id) == folder.remote_id.as_ref()
-                    && remote.name == folder.raw_name
-            })
-            .count()
-            == 1
-    };
-    if !exists(&plan.destination_folder) {
+pub(super) fn resume_batch(
+    conn: &Connection,
+    account: &str,
+    subscription_ids: &BTreeSet<String>,
+    folder_id: &str,
+    recoveries: &[MoveRecovery],
+) -> Result<BatchMovePlan, Failure> {
+    let batch = plan_batch(conn, account, subscription_ids, folder_id)?;
+    if batch.moves.len() != recoveries.len() {
         return Err(Failure::PreviewChanged);
     }
-    if (retry_pending || !plan.changed()) && current == plan.destination_folder.remote_id.as_deref()
-    {
-        return Ok(RemoteMove { edit: None });
-    }
-    if plan.cache_reconciled
-        || current
-            != plan
-                .current_folder
-                .as_ref()
-                .and_then(|f| f.remote_id.as_deref())
-        || plan
-            .current_folder
-            .as_deref()
-            .is_some_and(|folder| !exists(folder))
-    {
+    let folders = list(conn, account)?;
+    let moves = batch
+        .moves
+        .into_iter()
+        .zip(recoveries)
+        .map(|(item, recovery)| resume_item(item, folder_id, recovery, &folders, true))
+        .collect::<Result<Vec<_>, _>>()?;
+    let resumed = BatchMovePlan {
+        destination_folder: batch.destination_folder,
+        moves,
+    };
+    if !resumed.changed() {
         return Err(Failure::PreviewChanged);
     }
-    Ok(RemoteMove {
-        edit: Some((session, plan.clone())),
-    })
+    Ok(resumed)
 }
 
-pub(super) fn apply(tx: &Transaction<'_>, expected: &MovePlan) -> Result<(), Failure> {
+fn apply_item(
+    tx: &Transaction<'_>,
+    expected: &MovePlan,
+    allow_settled: bool,
+) -> Result<(), Failure> {
     if expected.cache_reconciled {
-        let current = resume(
+        let folders = list(tx, &expected.target.account.id.0)?;
+        let raw = plan(
             tx,
             &expected.target.account.id.0,
             &expected.subscription_id,
             &expected.destination_folder.id,
+        )?;
+        let current = resume_item(
+            raw,
+            &expected.destination_folder.id,
             &expected.recovery(),
+            &folders,
+            allow_settled,
         )?;
         return if current == *expected {
             Ok(())
@@ -350,6 +425,17 @@ pub(super) fn apply(tx: &Transaction<'_>, expected: &MovePlan) -> Result<(), Fai
                 Some(&expected.destination_folder.key),
             )
             .map_err(|_| Failure::Unavailable)?;
+    }
+    Ok(())
+}
+
+pub(super) fn apply(tx: &Transaction<'_>, expected: &MovePlan) -> Result<(), Failure> {
+    apply_item(tx, expected, false)
+}
+
+pub(super) fn apply_batch(tx: &Transaction<'_>, expected: &BatchMovePlan) -> Result<(), Failure> {
+    for item in &expected.moves {
+        apply_item(tx, item, true)?;
     }
     Ok(())
 }

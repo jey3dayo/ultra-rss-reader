@@ -435,7 +435,11 @@ fn accept_retry_delay(kind: ErrorKind, failures: u32) -> Option<Duration> {
 
 #[cfg(test)]
 type TestRemoteMove = Arc<
-    dyn Fn(&folders::MovePlan, bool, &mut dyn FnMut() -> Result<(), Failure>) -> Result<(), Failure>
+    dyn Fn(
+            &[folders::MovePlan],
+            bool,
+            &mut dyn FnMut() -> Result<(), Failure>,
+        ) -> Result<(), Failure>
         + Send
         + Sync,
 >;
@@ -576,18 +580,19 @@ impl WorkerState {
                     pending,
                 } => (plan, digest, pending),
             };
-        let _maintenance = match &plan {
-            Plan::Move(folder) if folder.changed() || folder.requires_remote() => Some(
+        let _maintenance = if plan.requires_maintenance() {
+            Some(
                 crate::commands::start_database_maintenance(&self.syncing)
                     .map_err(|_| Failure::Busy)?,
-            ),
-            _ => None,
+            )
+        } else {
+            None
         };
-        let (result, changed) = match &plan {
-            Plan::Move(folder) if folder.requires_remote() => {
+        let (result, changed) = match plan.remote_moves() {
+            Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
-                self.execute_remote_move(folder, pending, &mut || {
+                self.execute_remote_move(remote_moves, pending, &mut || {
                     let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
                     let tx = Transaction::new_unchecked(
                         manager.writer(),
@@ -608,8 +613,8 @@ impl WorkerState {
                     if current != plan || pending != still_pending {
                         return Err(Failure::PreviewChanged);
                     }
-                    if !pending && folder.changed() {
-                        organization::record_pending(&tx, grant, control, &digest, folder)?;
+                    if !pending && plan.has_folder_changes() {
+                        organization::record_pending(&tx, grant, control, &digest, &plan)?;
                     }
                     tx.commit().map_err(|_| Failure::Unavailable)?;
                     Ok(())
@@ -626,7 +631,7 @@ impl WorkerState {
                 tx.commit().map_err(|_| Failure::Unavailable)?;
                 result
             }
-            _ => {
+            None => {
                 let result = plan.apply(&tx, account, grant, control, &digest)?;
                 tx.commit().map_err(|_| Failure::Unavailable)?;
                 drop(manager);
@@ -636,7 +641,9 @@ impl WorkerState {
         writes.complete(control);
         if changed {
             match plan {
-                Plan::Move(_) => (self.on_folder_change)(account),
+                Plan::CreateFolder(_) | Plan::Move(_) | Plan::MoveBatch(_) => {
+                    (self.on_folder_change)(account)
+                }
                 _ => (self.on_label_change)(account),
             }
         }
@@ -644,16 +651,16 @@ impl WorkerState {
     }
     fn execute_remote_move(
         &self,
-        plan: &folders::MovePlan,
+        plans: &[folders::MovePlan],
         pending: bool,
         persist: &mut dyn FnMut() -> Result<(), Failure>,
     ) -> Result<(), Failure> {
         #[cfg(test)]
         if let Some(remote) = &self.remote_move {
-            return remote(plan, pending, persist);
+            return remote(plans, pending, persist);
         }
         let runtime = Handle::current();
-        let action = runtime.block_on(folders::prepare_remote(plan, pending))?;
+        let action = runtime.block_on(folders::prepare_remote(plans, pending))?;
         persist()?;
         runtime.block_on(action.send())
     }
@@ -805,14 +812,17 @@ fn read(
     let after = request.page.after.as_deref();
     let result = match request.operation {
         Operation::ListSubscriptions => {
+            let folder_ids = folders::subscription_folder_ids(conn, &scope.account)?;
             let (items, cursor) = page(catalog.subscriptions, |sub| &sub.id, after, limit);
             let subscriptions = items
                 .into_iter()
                 .map(|sub| {
+                    let folder_id = folder_ids.get(&sub.id).cloned();
                     json!({
                         "id": sub.id,
                         "name": safe_text(sub.name),
                         "folder": sub.folder.map(safe_text),
+                        "folder_id": folder_id,
                         "label_ids": sub.tag_ids,
                     })
                 })

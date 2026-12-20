@@ -24,8 +24,10 @@ pub(super) struct OrganizationWrites {
 #[derive(Clone, PartialEq, Eq)]
 pub(super) enum Plan {
     Create { id: String, name: String },
+    CreateFolder(folders::CreateFolderPlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
+    MoveBatch(folders::BatchMovePlan),
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -71,9 +73,14 @@ pub(super) fn record_pending(
     grant: &str,
     control: &Control,
     digest: &str,
-    plan: &folders::MovePlan,
+    plan: &Plan,
 ) -> Result<(), Failure> {
-    let recovery = serde_json::to_string(&plan.recovery()).map_err(|_| Failure::Unavailable)?;
+    let recovery = match plan {
+        Plan::Move(folder) => serde_json::to_string(&folder.recovery()),
+        Plan::MoveBatch(batch) => serde_json::to_string(&batch.recovery()),
+        _ => return Err(Failure::InvalidInput),
+    }
+    .map_err(|_| Failure::Unavailable)?;
     tx.execute(
         "INSERT INTO local_mcp_pending_folder_moves (grant_id, request_id, request_digest, recovery)
          VALUES (?1, ?2, ?3, ?4)",
@@ -160,15 +167,45 @@ impl OrganizationWrites {
             params![grant, control.request_id.to_string()],
             |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
         ).optional().map_err(|_| Failure::Unavailable)? {
-            let Mutation::MoveToFolder { subscription_id, folder_id } = mutation else {
-                return Err(Failure::RequestIdConflict);
-            };
             if recorded != digest {
                 return Err(Failure::RequestIdConflict);
             }
-            let recovery = serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
-            let plan = folders::resume(conn, account, subscription_id, folder_id, &recovery)?;
-            return Ok(Prepared::Apply { plan: Plan::Move(plan), digest, pending: true });
+            let plan = match mutation {
+                Mutation::MoveToFolder {
+                    subscription_id,
+                    folder_id,
+                } => {
+                    let recovery =
+                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
+                    Plan::Move(folders::resume(
+                        conn,
+                        account,
+                        subscription_id,
+                        folder_id,
+                        &recovery,
+                    )?)
+                }
+                Mutation::MoveSubscriptionsToFolder {
+                    subscription_ids,
+                    folder_id,
+                } => {
+                    let recoveries: Vec<folders::MoveRecovery> =
+                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
+                    Plan::MoveBatch(folders::resume_batch(
+                        conn,
+                        account,
+                        subscription_ids,
+                        folder_id,
+                        &recoveries,
+                    )?)
+                }
+                _ => return Err(Failure::RequestIdConflict),
+            };
+            return Ok(Prepared::Apply {
+                plan,
+                digest,
+                pending: true,
+            });
         }
         let (key, preview) = self
             .previews
@@ -214,10 +251,38 @@ impl Preview {
 }
 
 impl Plan {
+    pub(super) fn requires_maintenance(&self) -> bool {
+        match self {
+            Self::CreateFolder(_) => true,
+            Self::Move(folder) => folder.changed() || folder.requires_remote(),
+            Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
+            Self::Create { .. } | Self::Tags(_) => false,
+        }
+    }
+
+    pub(super) fn remote_moves(&self) -> Option<&[folders::MovePlan]> {
+        match self {
+            Self::Move(folder) if folder.requires_remote() => Some(std::slice::from_ref(folder)),
+            Self::MoveBatch(batch) if batch.requires_remote() => Some(&batch.moves),
+            _ => None,
+        }
+    }
+
+    pub(super) fn has_folder_changes(&self) -> bool {
+        match self {
+            Self::Move(folder) => folder.changed(),
+            Self::MoveBatch(batch) => batch.changed(),
+            _ => false,
+        }
+    }
+
     fn summary(&self) -> Value {
         match self {
             Self::Create { id, name } => {
                 json!({"label_id": id, "label_name": name, "labels_to_create": 1, "assignments_to_add": 0})
+            }
+            Self::CreateFolder(folder) => {
+                json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
@@ -234,6 +299,11 @@ impl Plan {
             Self::Move(plan) => {
                 json!({"move": plan, "subscriptions_to_move": usize::from(plan.changed())})
             }
+            Self::MoveBatch(batch) => json!({
+                "destination_folder": batch.destination_folder,
+                "moves": batch.moves,
+                "subscriptions_to_move": batch.changed_count(),
+            }),
         }
     }
 
@@ -251,6 +321,14 @@ impl Plan {
                     .map_err(|_| Failure::Unavailable)?;
                 (
                     json!({"label_id": id, "labels_created": 1, "assignments_added": 0}),
+                    true,
+                )
+            }
+            Self::CreateFolder(folder) => {
+                let key = control.preview_id.ok_or(Failure::PreviewRequired)?;
+                folders::apply_create(tx, folder, key)?;
+                (
+                    json!({"folder_id": folder.id, "folder_name": folder.name, "folders_created": 1}),
                     true,
                 )
             }
@@ -292,6 +370,17 @@ impl Plan {
                     plan.changed(),
                 )
             }
+            Self::MoveBatch(batch) => {
+                folders::apply_batch(tx, batch)?;
+                (
+                    json!({
+                        "destination_folder": batch.destination_folder,
+                        "moves": batch.moves,
+                        "subscriptions_moved": batch.changed_count(),
+                    }),
+                    batch.changed(),
+                )
+            }
         };
         result["status"] = json!("applied_to_this_device");
         result["request_id"] = json!(control.request_id);
@@ -304,12 +393,24 @@ impl Plan {
 }
 
 fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Result<Plan, Failure> {
-    if let Mutation::MoveToFolder {
-        subscription_id,
-        folder_id,
-    } = mutation
-    {
-        return folders::plan(conn, account, subscription_id, folder_id).map(Plan::Move);
+    match mutation {
+        Mutation::CreateFolder { name } => {
+            return folders::plan_create(conn, account, name, id).map(Plan::CreateFolder);
+        }
+        Mutation::MoveToFolder {
+            subscription_id,
+            folder_id,
+        } => {
+            return folders::plan(conn, account, subscription_id, folder_id).map(Plan::Move);
+        }
+        Mutation::MoveSubscriptionsToFolder {
+            subscription_ids,
+            folder_id,
+        } => {
+            return folders::plan_batch(conn, account, subscription_ids, folder_id)
+                .map(Plan::MoveBatch);
+        }
+        _ => {}
     }
     let repo = SqliteFeedTagRepository::new(conn, account).map_err(|_| Failure::Unavailable)?;
     let tags = repo.list().map_err(|_| Failure::Unavailable)?;

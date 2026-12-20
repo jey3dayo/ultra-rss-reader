@@ -246,3 +246,46 @@ async fn move_apply_can_reply_after_the_authentication_deadline() {
     );
     assert_eq!(response.unwrap().unwrap(), json!({"subscriptions_moved":1}));
 }
+
+#[tokio::test]
+async fn bulk_move_apply_of_32_subscriptions_fits_frame_and_extends_deadline() {
+    use super::write::{Control, Mode, MoveSubscriptionsToFolder};
+    use std::time::Duration;
+    use tokio::time::{sleep_until, Instant};
+
+    let key = Credential::new();
+    let (mut client, mut server) = duplex(4096);
+    let deadline = Instant::now() + Duration::from_millis(250);
+    let mut request = request();
+    request.operation = Operation::MoveSubscriptionsToFolder(MoveSubscriptionsToFolder {
+        subscription_ids: (0..32).map(|index| format!("{index:064x}")).collect(),
+        folder_id: "b".repeat(64),
+        change: Control {
+            request_id: Uuid::new_v4(),
+            mode: Mode::Apply,
+            preview_id: Some(Uuid::new_v4()),
+        },
+    });
+    assert_eq!(request.limit(), Ok(50));
+    let serve = async {
+        let (received, nonce, proof) = protocol::receive(&mut server, &key).await.unwrap();
+        assert!(received.operation.is_move_apply());
+        sleep_until(deadline).await;
+        protocol::reply(
+            &mut server,
+            &key,
+            (nonce, proof),
+            Ok(json!({"subscriptions_moved": 32})),
+        )
+        .await
+        .unwrap();
+    };
+    let (_, response) = tokio::join!(
+        serve,
+        protocol::call_until(&mut client, &key, request, deadline)
+    );
+    assert_eq!(
+        response.unwrap().unwrap(),
+        json!({"subscriptions_moved": 32})
+    );
+}

@@ -11,7 +11,9 @@ use tokio::time::{timeout_at, Instant};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use super::write::{Assign, Control, Create, Mode, MoveToFolder, Mutation, SetLabels};
+use super::write::{
+    Assign, Control, Create, Mode, MoveSubscriptionsToFolder, MoveToFolder, Mutation, SetLabels,
+};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
 pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
@@ -31,10 +33,12 @@ pub(super) enum Operation {
     ListLabels,
     ListFolders,
     CreateLabel(Create),
+    CreateFolder(Create),
     AddLabelAssignments(Assign),
     RemoveLabelAssignments(Assign),
     SetSubscriptionLabels(SetLabels),
     MoveSubscriptionToFolder(MoveToFolder),
+    MoveSubscriptionsToFolder(MoveSubscriptionsToFolder),
 }
 
 #[derive(Default, Deserialize, Serialize, schemars::JsonSchema)]
@@ -91,7 +95,13 @@ impl Operation {
     }
 
     pub(super) fn is_move_apply(&self) -> bool {
-        matches!(self, Self::MoveSubscriptionToFolder(move_to) if move_to.change.mode == Mode::Apply)
+        matches!(
+            self,
+            Self::MoveSubscriptionToFolder(move_to) if move_to.change.mode == Mode::Apply
+        ) || matches!(
+            self,
+            Self::MoveSubscriptionsToFolder(move_to) if move_to.change.mode == Mode::Apply
+        )
     }
 
     pub(super) fn response_deadline(&self, deadline: Instant) -> Instant {
@@ -106,19 +116,23 @@ impl Operation {
         matches!(
             self,
             Self::ListFolders
+                | Self::CreateFolder(_)
                 | Self::RemoveLabelAssignments(_)
                 | Self::SetSubscriptionLabels(_)
                 | Self::MoveSubscriptionToFolder(_)
+                | Self::MoveSubscriptionsToFolder(_)
         )
     }
 
     pub(super) fn validated_write(&self) -> Result<Option<(&Control, Mutation)>, Failure> {
         match self {
             Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::CreateFolder(data) => Ok(Some((&data.change, data.validated_folder()?))),
             Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated(false)?))),
             Self::RemoveLabelAssignments(data) => Ok(Some((&data.change, data.validated(true)?))),
             Self::SetSubscriptionLabels(data) => Ok(Some((&data.change, data.validated()?))),
             Self::MoveSubscriptionToFolder(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::MoveSubscriptionsToFolder(data) => Ok(Some((&data.change, data.validated()?))),
             _ => Ok(None),
         }
     }
