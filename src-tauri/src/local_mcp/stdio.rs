@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::protocol::{self, Failure, Operation, Page, Request, TIMEOUT};
 use super::{
     credential, transport,
-    write::{Assign, Create, MoveSubscriptionsToFolder, MoveToFolder, SetLabels},
+    write::{Assign, Create, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder, SetLabels},
 };
 
 #[derive(Clone)]
@@ -114,6 +114,20 @@ impl Reader {
     )]
     async fn urr_create_folder(&self, Parameters(input): Parameters<Create>) -> CallToolResult {
         self.result(Operation::CreateFolder(input), Page::default())
+            .await
+    }
+
+    #[tool(
+        description = "Preview deleting a label. The preview shows how many subscriptions carry it; deleting removes the label and its assignments but never the subscriptions. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn urr_delete_label(&self, Parameters(input): Parameters<DeleteLabel>) -> CallToolResult {
+        self.result(Operation::DeleteLabel(input), Page::default())
             .await
     }
 
@@ -404,7 +418,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 10);
+        assert_eq!(tools.len(), 11);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -414,6 +428,7 @@ mod tests {
                 }
                 "urr_create_label"
                 | "urr_create_folder"
+                | "urr_delete_label"
                 | "urr_add_label_assignments"
                 | "urr_remove_label_assignments"
                 | "urr_set_subscription_labels"
