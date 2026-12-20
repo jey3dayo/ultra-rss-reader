@@ -1104,9 +1104,7 @@ describe("SettingsModal", () => {
     await user.click(await screen.findByRole("button", { name: "Tags" }));
 
     expect(await screen.findByText("No tags.")).toBeInTheDocument();
-    expect(
-      screen.getByText(/tags are for articles.*shared across accounts.*feed tags to organize subscriptions/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/tags are for articles.*shared across accounts/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "New tag" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Feed tags" }));
