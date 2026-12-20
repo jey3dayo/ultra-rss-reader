@@ -469,6 +469,7 @@
     "export_opml_opening_location": "保存先を開いています…",
     "export_opml_open_location_failed": "保存先を開けませんでした。保存時に選んだフォルダを確認してください。",
     "feed_tag_transfer_moved": "フィードタグの JSON 移行は『同期』から行えます",
+    "local_sync_moved": "ローカル同期フォルダは『同期』から設定できます",
     "exporting_opml": "OPMLをエクスポート中…",
     "local_sync_heading": "ローカル同期フォルダ",
     "local_sync_summary": "購読・記事URLと記事の状態を同期用ファイルに保存します。",
@@ -628,6 +629,8 @@
     "subtitle": "同期フォルダとファイルを使った端末間の引き継ぎを管理します。",
     "folder_heading": "同期フォルダ",
     "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。",
+    "local_heading": "ローカルアカウントのフォルダ同期",
+    "local_note": "ローカルアカウント専用です。上の『同期フォルダ』とは別のフォルダを指定してください。",
     "manual_heading": "手動ファイル移行(JSON)",
     "manual_lead": "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
     "manual_account": "対象アカウント"

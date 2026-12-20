@@ -2,7 +2,7 @@ import { type ChangeEvent, useEffect, useId, useRef } from "react";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { DeleteButton, Input, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
+import { DeleteButton, SurfaceCard } from "@/design-system";
 
 type AccountDangerZoneViewProps = {
   dataHeading: string;
@@ -13,33 +13,6 @@ type AccountDangerZoneViewProps = {
   importingLabel?: string;
   exportLabel: string;
   exportingLabel?: string;
-  localSyncHeading?: string;
-  localSyncSummary?: string;
-  localSyncDescription?: string;
-  localSyncInfoAriaLabel?: string;
-  localSyncEnabledLabel?: string;
-  localSyncEnabledDescription?: string;
-  localSyncEnabledSummary?: string;
-  localSyncEnabledInfoAriaLabel?: string;
-  localSyncEnabledChecked?: boolean;
-  onLocalSyncEnabledChange?: (checked: boolean) => void;
-  localSyncFolderLabel?: string;
-  localSyncFolderPlaceholder?: string;
-  localSyncFolderValue?: string;
-  onLocalSyncFolderChange?: (value: string) => void;
-  saveLocalSyncFolderLabel?: string;
-  savingLocalSyncFolderLabel?: string;
-  exportLocalSyncLabel?: string;
-  exportingLocalSyncLabel?: string;
-  importLocalSyncLabel?: string;
-  importingLocalSyncLabel?: string;
-  onSaveLocalSyncFolder?: () => void;
-  onExportLocalSync?: () => void;
-  onImportLocalSync?: () => void;
-  loadingLocalSyncFolder?: boolean;
-  savingLocalSyncFolder?: boolean;
-  exportingLocalSync?: boolean;
-  importingLocalSync?: boolean;
   deleteLabel: string;
   onImport: (file: File) => void;
   onExport: () => void;
@@ -50,6 +23,8 @@ type AccountDangerZoneViewProps = {
   disabledReason?: string;
   dataSectionErrorMessage?: string | null;
   opmlImportSummary?: string | null;
+  localSyncNotice?: string;
+  localSyncOpenLabel?: string;
   feedTagTransferNotice?: string;
   openSyncLabel?: string;
   onOpenSync?: () => void;
@@ -64,33 +39,6 @@ export function AccountDangerZoneView({
   importingLabel,
   exportLabel,
   exportingLabel,
-  localSyncHeading,
-  localSyncSummary,
-  localSyncDescription,
-  localSyncInfoAriaLabel,
-  localSyncEnabledLabel,
-  localSyncEnabledDescription,
-  localSyncEnabledSummary,
-  localSyncEnabledInfoAriaLabel,
-  localSyncEnabledChecked = true,
-  onLocalSyncEnabledChange,
-  localSyncFolderLabel,
-  localSyncFolderPlaceholder,
-  localSyncFolderValue = "",
-  onLocalSyncFolderChange,
-  saveLocalSyncFolderLabel,
-  savingLocalSyncFolderLabel,
-  exportLocalSyncLabel,
-  exportingLocalSyncLabel,
-  importLocalSyncLabel,
-  importingLocalSyncLabel,
-  onSaveLocalSyncFolder,
-  onExportLocalSync,
-  onImportLocalSync,
-  loadingLocalSyncFolder = false,
-  savingLocalSyncFolder = false,
-  exportingLocalSync = false,
-  importingLocalSync = false,
   deleteLabel,
   onImport,
   onExport,
@@ -101,6 +49,8 @@ export function AccountDangerZoneView({
   disabledReason,
   dataSectionErrorMessage,
   opmlImportSummary,
+  localSyncNotice,
+  localSyncOpenLabel,
   feedTagTransferNotice,
   openSyncLabel,
   onOpenSync,
@@ -118,19 +68,6 @@ export function AccountDangerZoneView({
     action.focus();
     onOpmlImportFocused?.();
   }, [focusOpmlImport, importDisabled, onOpmlImportFocused]);
-  const hasLocalSyncControls =
-    localSyncHeading &&
-    localSyncFolderLabel &&
-    onLocalSyncFolderChange &&
-    saveLocalSyncFolderLabel &&
-    exportLocalSyncLabel &&
-    importLocalSyncLabel &&
-    onSaveLocalSyncFolder &&
-    onExportLocalSync &&
-    onImportLocalSync;
-  const hasLocalSyncEnabledControl = localSyncEnabledLabel && onLocalSyncEnabledChange;
-  const localSyncBusy = loadingLocalSyncFolder || savingLocalSyncFolder || exportingLocalSync || importingLocalSync;
-  const localSyncDisabled = disabled || localSyncBusy;
   const handleImportClick = () => {
     if (importDisabled) return;
     importInputRef.current?.click();
@@ -150,81 +87,6 @@ export function AccountDangerZoneView({
           <SurfaceCard variant="info" tone="danger" padding="compact" role="alert" className="mb-4">
             <p className="text-sm leading-[1.5]">{dataSectionErrorMessage}</p>
           </SurfaceCard>
-        ) : null}
-        {hasLocalSyncControls ? (
-          <div className="mb-4 flex flex-col gap-3 rounded-md border border-border p-3">
-            <div>
-              <div className="flex items-center gap-1">
-                <h3 className="text-sm font-semibold text-foreground">{localSyncHeading}</h3>
-                {localSyncDescription && localSyncInfoAriaLabel ? (
-                  <SettingsInfoPopover
-                    title={localSyncHeading}
-                    content={localSyncDescription}
-                    ariaLabel={localSyncInfoAriaLabel}
-                  />
-                ) : null}
-              </div>
-              {localSyncSummary ? <p className="mt-1 text-sm text-foreground-soft">{localSyncSummary}</p> : null}
-            </div>
-            {hasLocalSyncEnabledControl ? (
-              <div data-testid="local-sync-enabled-toggle">
-                <LabeledSwitchRow
-                  label={localSyncEnabledLabel}
-                  description={localSyncEnabledSummary}
-                  labelAccessory={
-                    localSyncEnabledDescription && localSyncEnabledInfoAriaLabel ? (
-                      <SettingsInfoPopover
-                        title={localSyncEnabledLabel}
-                        content={localSyncEnabledDescription}
-                        ariaLabel={localSyncEnabledInfoAriaLabel}
-                      />
-                    ) : undefined
-                  }
-                  checked={localSyncEnabledChecked}
-                  onChange={onLocalSyncEnabledChange}
-                  disabled={localSyncDisabled}
-                />
-              </div>
-            ) : null}
-            <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
-              {localSyncFolderLabel}
-              <Input
-                value={localSyncFolderValue}
-                placeholder={localSyncFolderPlaceholder}
-                disabled={localSyncDisabled}
-                onChange={(event) => onLocalSyncFolderChange(event.currentTarget.value)}
-              />
-            </label>
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <SettingsLoadingActionButton
-                size="standalone"
-                onClick={onSaveLocalSyncFolder}
-                loading={savingLocalSyncFolder}
-                loadingLabel={savingLocalSyncFolderLabel}
-                disabled={localSyncDisabled || localSyncFolderValue.trim().length === 0}
-              >
-                {saveLocalSyncFolderLabel}
-              </SettingsLoadingActionButton>
-              <SettingsLoadingActionButton
-                size="standalone"
-                onClick={onExportLocalSync}
-                loading={exportingLocalSync}
-                loadingLabel={exportingLocalSyncLabel}
-                disabled={localSyncDisabled || localSyncFolderValue.trim().length === 0}
-              >
-                {exportLocalSyncLabel}
-              </SettingsLoadingActionButton>
-              <SettingsLoadingActionButton
-                size="standalone"
-                onClick={onImportLocalSync}
-                loading={importingLocalSync}
-                loadingLabel={importingLocalSyncLabel}
-                disabled={localSyncDisabled || localSyncFolderValue.trim().length === 0}
-              >
-                {importLocalSyncLabel}
-              </SettingsLoadingActionButton>
-            </div>
-          </div>
         ) : null}
         {opmlImportSummary ? (
           <p role="status" className="mb-3 text-sm text-foreground-soft">
@@ -263,6 +125,14 @@ export function AccountDangerZoneView({
             {exportLabel}
           </SettingsLoadingActionButton>
         </div>
+        {localSyncNotice && localSyncOpenLabel && onOpenSync ? (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="text-sm leading-[1.5] text-foreground-soft">{localSyncNotice}</p>
+            <SettingsActionButton size="compact" onClick={onOpenSync}>
+              {localSyncOpenLabel}
+            </SettingsActionButton>
+          </div>
+        ) : null}
         {feedTagTransferNotice && openSyncLabel && onOpenSync ? (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <p className="text-sm leading-[1.5] text-foreground-soft">{feedTagTransferNotice}</p>

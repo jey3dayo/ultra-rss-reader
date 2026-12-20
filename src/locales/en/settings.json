@@ -469,6 +469,7 @@
     "export_opml_opening_location": "Opening save location…",
     "export_opml_open_location_failed": "Couldn't open the save location. Check the folder you chose when saving.",
     "feed_tag_transfer_moved": "Feed tag JSON transfer is available from Sync.",
+    "local_sync_moved": "The local sync folder can be set up from Sync.",
     "exporting_opml": "Exporting OPML…",
     "local_sync_heading": "Local sync folder",
     "local_sync_summary": "Sync files contain subscription and article URLs plus article state.",
@@ -628,6 +629,8 @@
     "subtitle": "Manage cross-device transfer through sync folders and files.",
     "folder_heading": "Sync folder",
     "freshrss_required": "Add a FreshRSS account to set up a sync folder.",
+    "local_heading": "Folder sync for local accounts",
+    "local_note": "For local accounts only. Choose a different folder from the sync folder above.",
     "manual_heading": "Manual file transfer (JSON)",
     "manual_lead": "Use the sync folder above for everyday sync between devices. Use the JSON files below to move to another account or for one-off backups.",
     "manual_account": "Target account"

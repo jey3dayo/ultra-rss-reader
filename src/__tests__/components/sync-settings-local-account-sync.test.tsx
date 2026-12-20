@@ -1,0 +1,381 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createSampleAccounts } from "@tests/helpers/api-fixtures";
+import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
+import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
+import "@tests/helpers/i18n-setup";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FeedTagSyncStatus } from "@/api/schemas";
+import { SyncSettings } from "@/components/settings/sync-settings";
+import { useUiStore } from "@/stores/ui-store";
+
+const idleSyncStatus: FeedTagSyncStatus = {
+  configured: false,
+  enabled: false,
+  changes: [],
+  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+};
+
+const disabledMcpAccess = {
+  status: "disabled",
+  write_status: "disabled",
+  read_granted: false,
+  organization_granted: false,
+  organization_status: "disabled",
+  command: null,
+};
+
+const importReport = {
+  loaded_operations: 0,
+  foreign_operations_skipped: 0,
+  applied_operations: 0,
+  rejected_operations: 0,
+  rejected_files: 0,
+  conflicted_candidates: 0,
+  applied: true,
+  folders_upserted: 0,
+  feeds_upserted: 0,
+  article_states_applied: 0,
+  tags_upserted: 0,
+  tags_removed: 0,
+  article_tags_added: 0,
+  article_tags_removed: 0,
+  mute_keywords_upserted: 0,
+  mute_keywords_removed: 0,
+  unmatched_article_keys: 0,
+  skipped_removed_tags: 0,
+  conflict_count: 0,
+};
+
+type AccountFixture = {
+  id: string;
+  name: string;
+  kind: string;
+  serverUrl: string | null;
+};
+
+type LocalSyncSettings = {
+  account_id: string;
+  sync_folder_path: string;
+  sync_account_id: string;
+  device_id: string;
+  enabled: boolean;
+};
+
+const defaultAccounts: AccountFixture[] = [
+  { id: "local", name: "Local fixture", kind: "Local", serverUrl: null },
+  { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
+];
+
+function createAccountsData(accounts: AccountFixture[]) {
+  const sampleAccounts = createSampleAccounts();
+  return accounts.map((fixture) => ({
+    ...sampleAccounts[0],
+    id: fixture.id,
+    name: fixture.name,
+    kind: fixture.kind,
+    server_url: fixture.serverUrl,
+  }));
+}
+
+function createLocalSyncSettings(accountId: string, overrides: Partial<LocalSyncSettings> = {}): LocalSyncSettings {
+  return {
+    account_id: accountId,
+    sync_folder_path: "/tmp/UltraRSSReader",
+    sync_account_id: `sync-${accountId}`,
+    device_id: "device-1",
+    enabled: true,
+    ...overrides,
+  };
+}
+
+function setupSync({
+  accounts = defaultAccounts,
+  listAccounts = () => createAccountsData(accounts),
+  getLocalSyncSettings = (accountId: string) => createLocalSyncSettings(accountId),
+  setLocalSyncSettings = (accountId: string, syncFolderPath: string, enabled: boolean) =>
+    createLocalSyncSettings(accountId, { sync_folder_path: syncFolderPath, enabled }),
+  exportLocalSyncOperations = () => ({ operations_written: 0 }),
+  importLocalSyncOperations = () => importReport,
+  settingsSyncAccountId = null,
+}: {
+  accounts?: AccountFixture[];
+  listAccounts?: () => unknown;
+  getLocalSyncSettings?: (accountId: string) => unknown;
+  setLocalSyncSettings?: (accountId: string, syncFolderPath: string, enabled: boolean) => unknown;
+  exportLocalSyncOperations?: (accountId: string) => unknown;
+  importLocalSyncOperations?: (accountId: string) => unknown;
+  settingsSyncAccountId?: string | null;
+} = {}) {
+  const recorder = createTauriMockCallRecorder((cmd, args) => {
+    switch (cmd) {
+      case "list_accounts":
+        return listAccounts();
+      case "get_feed_tag_sync":
+        return idleSyncStatus;
+      case "configure_feed_tag_sync":
+        return true;
+      case "run_feed_tag_sync":
+        return [];
+      case "get_local_mcp_access":
+        return disabledMcpAccess;
+      case "get_local_account_sync_settings":
+        return getLocalSyncSettings(String(args.accountId));
+      case "set_local_account_sync_settings":
+        return setLocalSyncSettings(String(args.accountId), String(args.syncFolderPath), args.enabled !== false);
+      case "export_local_account_sync_operations":
+        return exportLocalSyncOperations(String(args.accountId));
+      case "import_local_account_sync_operations":
+        return importLocalSyncOperations(String(args.accountId));
+      default:
+        return undefined;
+    }
+  });
+  setupTauriMocks(recorder.handler);
+  if (settingsSyncAccountId) useUiStore.setState({ settingsSyncAccountId });
+  const { wrapper } = createQueryWrapper();
+  render(<SyncSettings />, { wrapper });
+  return { calls: recorder.calls };
+}
+
+function getSection(heading: string): HTMLElement {
+  const section = screen.getByRole("heading", { name: heading }).closest("section");
+  if (!section) {
+    throw new Error(`expected heading "${heading}" to be inside a section`);
+  }
+
+  return section;
+}
+
+afterEach(() => {
+  teardownTauriMocks();
+  useUiStore.setState(useUiStore.getInitialState());
+  vi.restoreAllMocks();
+});
+
+describe("SyncSettings local account folder sync", () => {
+  it("shows the local account section between agent requests and manual transfer with the separate folder warning", async () => {
+    const { calls } = setupSync();
+
+    const agentHeading = await screen.findByRole("heading", { name: "Agent requests" });
+    const heading = await screen.findByRole("heading", { name: "Folder sync for local accounts" });
+    const manualHeading = screen.getByRole("heading", { name: "Manual file transfer (JSON)" });
+    expect(
+      screen.getByText("For local accounts only. Choose a different folder from the sync folder above."),
+    ).toBeVisible();
+
+    expect(agentHeading.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(manualHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const localSection = getSection("Folder sync for local accounts");
+    expect(await within(localSection).findByText("Local fixture")).toBeVisible();
+    expect(within(localSection).queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
+    expect(heading).toBeVisible();
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "get_local_account_sync_settings", args: { accountId: "local" } });
+    });
+  });
+
+  it("hides the local account section when no local account exists", async () => {
+    const { calls } = setupSync({
+      accounts: [
+        { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
+      ],
+    });
+
+    expect(await screen.findByRole("heading", { name: "Sync folder" })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Folder sync for local accounts" })).not.toBeInTheDocument();
+    });
+    expect(calls.some(({ cmd }) => cmd === "get_local_account_sync_settings")).toBe(false);
+  });
+
+  it("shows an account picker for multiple local accounts and loads the linked account first", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync({
+      accounts: [
+        { id: "local-a", name: "Local A", kind: "Local", serverUrl: null },
+        { id: "local-b", name: "Local B", kind: "Local", serverUrl: null },
+      ],
+      settingsSyncAccountId: "local-b",
+      getLocalSyncSettings: (accountId) =>
+        accountId === "local-b"
+          ? createLocalSyncSettings(accountId, { sync_folder_path: "/tmp/b", enabled: true })
+          : createLocalSyncSettings(accountId, { sync_folder_path: "/tmp/a", enabled: false }),
+    });
+
+    await screen.findByRole("combobox", { name: "Account" });
+    const section = getSection("Folder sync for local accounts");
+    const picker = within(section).getByRole("combobox", { name: "Account" });
+    expect(picker).toHaveTextContent("Local B");
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "get_local_account_sync_settings", args: { accountId: "local-b" } });
+    });
+    expect(
+      calls.some(({ cmd, args }) => cmd === "get_local_account_sync_settings" && args.accountId === "local-a"),
+    ).toBe(false);
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Local A" }));
+
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "get_local_account_sync_settings", args: { accountId: "local-a" } });
+    });
+    expect(await within(getSection("Folder sync for local accounts")).findByDisplayValue("/tmp/a")).toBeVisible();
+  });
+
+  it("reuses the local sync toggle, help popovers, and folder actions in the sync screen", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+    });
+    const toggle = await screen.findByRole("switch", { name: "Sync automatically" });
+    const section = getSection("Folder sync for local accounts");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(
+      within(section).getByText("Sync files contain subscription and article URLs plus article state."),
+    ).toBeVisible();
+    expect(within(section).queryByText(/Stores private subscription URLs/)).not.toBeInTheDocument();
+
+    await user.click(within(section).getByRole("button", { name: "Show local sync folder details" }));
+    expect(screen.getByText(/Stores private subscription URLs/)).toBeVisible();
+    expect(screen.queryByText(/Import and export run automatically/)).not.toBeInTheDocument();
+
+    await user.click(within(section).getByRole("button", { name: "Show automatic sync details" }));
+    expect(screen.getByText(/Import and export run automatically/)).toBeVisible();
+
+    await user.click(toggle);
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "set_local_account_sync_settings",
+        args: { accountId: "local", syncFolderPath: "/tmp/UltraRSSReader", enabled: false },
+      });
+    });
+
+    const folderInput = within(section).getByLabelText("Folder path");
+    await user.clear(folderInput);
+    await user.type(folderInput, "/tmp/NewFolder");
+    await user.click(within(section).getByRole("button", { name: "Save folder" }));
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "set_local_account_sync_settings",
+        args: { accountId: "local", syncFolderPath: "/tmp/NewFolder", enabled: false },
+      });
+    });
+
+    await user.click(within(section).getByRole("button", { name: "Write operations" }));
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "export_local_account_sync_operations", args: { accountId: "local" } });
+    });
+
+    await user.click(within(section).getByRole("button", { name: "Read operations" }));
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "import_local_account_sync_operations", args: { accountId: "local" } });
+    });
+  });
+
+  it("shows local sync loading as status instead of an empty folder or off switch", async () => {
+    const pending = createDeferred<LocalSyncSettings | null>();
+    setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+      getLocalSyncSettings: () => pending.promise,
+    });
+    await screen.findAllByText("Local fixture");
+    const section = getSection("Folder sync for local accounts");
+
+    expect(within(section).getByRole("status")).toHaveTextContent("Loading…");
+    expect(within(section).queryByRole("switch")).not.toBeInTheDocument();
+    expect(within(section).queryByLabelText("Folder path")).not.toBeInTheDocument();
+
+    await act(async () => {
+      pending.resolve(null);
+    });
+
+    expect(await within(section).findByRole("switch", { name: "Sync automatically" })).toBeVisible();
+  });
+
+  it("shows a local sync load failure as an error status instead of unset or off", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+      getLocalSyncSettings: () => Promise.reject(new Error("settings unavailable")),
+    });
+    await screen.findAllByText("Local fixture");
+    const section = getSection("Folder sync for local accounts");
+
+    expect(await within(section).findByRole("alert")).toHaveTextContent(
+      "Failed to save local sync folder: settings unavailable",
+    );
+    expect(within(section).queryByRole("switch")).not.toBeInTheDocument();
+    expect(within(section).queryByLabelText("Folder path")).not.toBeInTheDocument();
+  });
+
+  it("disables the local account selector while a local sync operation is running", async () => {
+    const user = userEvent.setup();
+    const pendingSave = createDeferred<LocalSyncSettings>();
+    setupSync({
+      accounts: [
+        { id: "local-a", name: "Local A", kind: "Local", serverUrl: null },
+        { id: "local-b", name: "Local B", kind: "Local", serverUrl: null },
+      ],
+      setLocalSyncSettings: () => pendingSave.promise,
+    });
+    await screen.findByRole("combobox", { name: "Account" });
+    const section = getSection("Folder sync for local accounts");
+    const picker = within(section).getByRole("combobox", { name: "Account" });
+    await waitFor(() => expect(picker).toBeEnabled());
+
+    await user.click(await within(section).findByRole("button", { name: "Save folder" }));
+
+    await waitFor(() => expect(within(section).getByRole("combobox", { name: "Account" })).toBeDisabled());
+    await act(async () => {
+      pendingSave.resolve(createLocalSyncSettings("local-a"));
+    });
+    await waitFor(() => expect(within(section).getByRole("combobox", { name: "Account" })).toBeEnabled());
+  });
+
+  it("disables local sync actions while the selected account is syncing and re-enables on another account", async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({
+      syncProgress: {
+        active: true,
+        sessionId: 2,
+        kind: "manual_account",
+        stage: "account_started",
+        total: 1,
+        completed: 0,
+        currentAccountName: "Local A",
+        activeAccountIds: new Set(["local-a"]),
+        lastSettledSessionId: 0,
+      },
+    });
+    setupSync({
+      accounts: [
+        { id: "local-a", name: "Local A", kind: "Local", serverUrl: null },
+        { id: "local-b", name: "Local B", kind: "Local", serverUrl: null },
+      ],
+      settingsSyncAccountId: "local-a",
+    });
+    await screen.findByRole("button", { name: "Save folder" });
+    const section = getSection("Folder sync for local accounts");
+
+    expect(within(section).getByRole("button", { name: "Save folder" })).toBeDisabled();
+    expect(within(section).getByRole("button", { name: "Write operations" })).toBeDisabled();
+    expect(within(section).getByRole("button", { name: "Read operations" })).toBeDisabled();
+    expect(within(section).getByRole("switch", { name: "Sync automatically" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(within(section).getByLabelText("Folder path")).toBeDisabled();
+
+    await user.click(within(section).getByRole("combobox", { name: "Account" }));
+    await user.click(await screen.findByRole("option", { name: "Local B" }));
+
+    await waitFor(() => {
+      expect(
+        within(getSection("Folder sync for local accounts")).getByRole("button", { name: "Save folder" }),
+      ).toBeEnabled();
+    });
+  });
+});

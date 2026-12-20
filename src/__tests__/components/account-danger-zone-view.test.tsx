@@ -199,24 +199,11 @@ describe("AccountDangerZoneView", () => {
     expect(onExport).not.toHaveBeenCalled();
   });
 
-  const localSyncBlockProps = {
-    localSyncHeading: "Local sync folder",
-    localSyncFolderLabel: "Folder path",
-    localSyncFolderValue: "/tmp/UltraRSSReader",
-    onLocalSyncFolderChange: vi.fn(),
-    saveLocalSyncFolderLabel: "Save Folder",
-    exportLocalSyncLabel: "Write Operations",
-    importLocalSyncLabel: "Read Operations",
-    onSaveLocalSyncFolder: vi.fn(),
-    onExportLocalSync: vi.fn(),
-    onImportLocalSync: vi.fn(),
-  };
-
-  it("renders the local sync enabled toggle only when a label is provided and reports changes", async () => {
+  it("shows the moved local sync guidance below OPML and opens sync settings", async () => {
     const user = userEvent.setup();
-    const onLocalSyncEnabledChange = vi.fn();
+    const onOpenSync = vi.fn();
 
-    const { rerender } = render(
+    render(
       <AccountDangerZoneView
         dataHeading="Data"
         dangerHeading="Danger Zone"
@@ -226,62 +213,22 @@ describe("AccountDangerZoneView", () => {
         onImport={vi.fn()}
         onExport={vi.fn()}
         onRequestDelete={vi.fn()}
-        {...localSyncBlockProps}
+        localSyncNotice="The local sync folder can be set up from Sync."
+        localSyncOpenLabel="Open Sync"
+        onOpenSync={onOpenSync}
       />,
     );
 
-    expect(screen.queryByTestId("local-sync-enabled-toggle")).not.toBeInTheDocument();
+    const dataSection = screen.getByRole("heading", { level: 3, name: "Data" }).closest("section");
+    if (!dataSection) throw new Error("expected the data section to be rendered");
+    expect(within(dataSection).getByText("The local sync folder can be set up from Sync.")).toBeVisible();
+    const exportOpml = within(dataSection).getByRole("button", { name: "Export OPML" });
+    const guidance = within(dataSection).getByText("The local sync folder can be set up from Sync.");
+    expect(exportOpml.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    rerender(
-      <AccountDangerZoneView
-        dataHeading="Data"
-        dangerHeading="Danger Zone"
-        importLabel="Import OPML"
-        exportLabel="Export OPML"
-        deleteLabel="Delete account"
-        localSyncEnabledLabel="Sync automatically"
-        localSyncEnabledDescription="Import and export run automatically every time this account syncs."
-        localSyncEnabledSummary="Runs automatically when this account syncs."
-        localSyncEnabledInfoAriaLabel="Show automatic sync details"
-        localSyncSummary="Sync files contain subscription and article URLs plus article state."
-        localSyncDescription="Stores private subscription URLs and never writes credentials or SQLite files."
-        localSyncInfoAriaLabel="Show local sync folder details"
-        localSyncEnabledChecked={true}
-        onLocalSyncEnabledChange={onLocalSyncEnabledChange}
-        onImport={vi.fn()}
-        onExport={vi.fn()}
-        onRequestDelete={vi.fn()}
-        {...localSyncBlockProps}
-      />,
-    );
+    await user.click(within(dataSection).getByRole("button", { name: "Open Sync" }));
 
-    const toggle = screen.getByRole("switch", { name: "Sync automatically" });
-    expect(screen.getByTestId("local-sync-enabled-toggle")).toBeInTheDocument();
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Runs automatically when this account syncs.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Sync files contain subscription and article URLs plus article state."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("Stores private subscription URLs and never writes credentials or SQLite files."),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Import and export run automatically every time this account syncs."),
-    ).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Show local sync folder details" }));
-    expect(
-      screen.getByText("Stores private subscription URLs and never writes credentials or SQLite files."),
-    ).toBeInTheDocument();
-    expect(onLocalSyncEnabledChange).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole("button", { name: "Show automatic sync details" }));
-    expect(screen.getByText("Import and export run automatically every time this account syncs.")).toBeInTheDocument();
-    expect(onLocalSyncEnabledChange).not.toHaveBeenCalled();
-
-    await user.click(toggle);
-
-    expect(onLocalSyncEnabledChange).toHaveBeenCalledWith(false);
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 
   it("shows the moved feed tag transfer guidance below OPML and opens sync settings", async () => {
