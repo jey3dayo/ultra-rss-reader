@@ -6,33 +6,16 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  configureFeedTagSync,
-  getFeedTagSync,
-  getLocalMcpAccess,
-  runFeedTagSync,
-} from "@/api/tauri-commands/feed-tag-sync";
+import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
 import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
-import { AgentInboxSection, AgentInboxView } from "../agent-inbox";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
-import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 
 vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
-  getLocalMcpAccess: vi.fn(async () =>
-    Result.succeed({
-      status: "unsupported",
-      write_status: "unsupported",
-      read_granted: false,
-      organization_status: "unsupported",
-      organization_granted: false,
-      command: null,
-    }),
-  ),
   configureFeedTagSync: vi.fn(),
   getFeedTagSync: vi.fn(),
   runFeedTagSync: vi.fn(),
@@ -127,114 +110,6 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   view.rerender(page(["2", "3"]));
   fireEvent.click(view.getAllByRole("button")[0]);
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
-});
-
-it("offers inbox opt-in only when tag sync is enabled and shows the designated inbox", () => {
-  const change = vi.fn();
-  const props = { change, failed: false, inboxFailed: false, pending: false, retry: vi.fn() };
-  const active = {
-    configured: true,
-    enabled: true,
-    changes: [],
-    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
-  };
-  const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
-  const view = render(<AgentInboxView {...props} status={active} />);
-  const toggle = view.getByRole("switch");
-  expect(toggle.getAttribute("aria-checked")).toBe("false");
-  fireEvent.click(toggle);
-  expect(change).toHaveBeenCalledWith({ action: "enable_inbox" });
-  view.rerender(<AgentInboxView {...props} status={{ ...active, inbox_folder }} />);
-  expect(view.getByText(inbox_folder)).toBeDefined();
-  fireEvent.click(view.getByRole("switch"));
-  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
-  view.rerender(<AgentInboxView {...props} status={{ ...active, inbox_folder, inbox_held: true }} />);
-  expect(view.getByRole("status").textContent).toBeTruthy();
-  view.rerender(<AgentInboxView {...props} status={{ ...active, enabled: false, inbox_folder }} />);
-  expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("true");
-  fireEvent.click(view.getByRole("switch"));
-  expect(change).toHaveBeenLastCalledWith({ action: "disable_inbox" });
-  expect(view.queryByText(inbox_folder)).toBeNull();
-  change.mockClear();
-  view.rerender(<AgentInboxView {...props} status={{ ...active, enabled: false }} />);
-  fireEvent.click(view.getByRole("switch"));
-  expect(change).not.toHaveBeenCalled();
-});
-
-it("shows the single-device notice even when the inbox is off without duplicating it when on", () => {
-  const props = { change: vi.fn(), failed: false, inboxFailed: false, pending: false, retry: vi.fn() };
-  const status = {
-    configured: true,
-    enabled: true,
-    changes: [],
-    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
-  };
-  const noticePattern = /tag_sync\.inbox_note|取り込みを担当する端末|one receiving device/i;
-  const view = render(<AgentInboxView {...props} status={status} />);
-  expect(view.getByText(noticePattern)).toBeDefined();
-  view.rerender(<AgentInboxView {...props} status={{ ...status, inbox_folder: "fixture/inbox" }} />);
-  expect(view.getAllByText(noticePattern)).toHaveLength(1);
-});
-
-it("waits for capability disclosure only when retrying an enable action", () => {
-  const run = vi.fn();
-  const retry = vi.fn();
-  const props = {
-    status: {
-      configured: true,
-      enabled: true,
-      changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
-    },
-    pending: false,
-    change: vi.fn(),
-    failed: true,
-    inboxFailed: false,
-    retry,
-  };
-  const view = render(<AgentInboxView {...props} retryInbox={{ action: "enable_inbox", run }} mcpSupport="checking" />);
-  fireEvent.click(view.getByRole("button"));
-  expect(run).not.toHaveBeenCalled();
-  view.rerender(<AgentInboxView {...props} retryInbox={{ action: "enable_inbox", run }} mcpSupport="supported" />);
-  fireEvent.click(view.getByRole("button"));
-  expect(run).toHaveBeenCalledOnce();
-  view.rerender(<AgentInboxView {...props} retryInbox={{ action: "disable_inbox", run }} mcpSupport="checking" />);
-  fireEvent.click(view.getByRole("button"));
-  expect(run).toHaveBeenCalledTimes(2);
-  view.rerender(<AgentInboxView {...props} mcpSupport="checking" />);
-  fireEvent.click(view.getByRole("button"));
-  expect(retry).toHaveBeenCalledOnce();
-});
-
-it.each([
-  ["ja", "エージェント受付", "エージェントの依頼は適用されません"],
-  ["en", "Agent requests", "Agent requests will not be applied"],
-])("loads the translated inbox control and privacy notice in the %s story", async (language, name, notice) => {
-  const { default: i18n } = await import("@/lib/i18n");
-  const { default: meta, AgentInboxEnabled } = await import("../agent-inbox.stories");
-  const previous = i18n.language;
-  await act(async () => {
-    await i18n.changeLanguage(language);
-    for (const load of meta.loaders) await load();
-  });
-  const view = render(<AgentInboxView {...meta.args} {...AgentInboxEnabled.args} />);
-  try {
-    expect(view.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true");
-    const status = AgentInboxEnabled.args?.status;
-    if (!status) throw new Error("The enabled inbox story must supply its status");
-    view.rerender(
-      <AgentInboxView {...meta.args} {...AgentInboxEnabled.args} status={{ ...status, inbox_held: true }} />,
-    );
-    expect(view.getByRole("status").textContent).toContain(notice);
-    view.rerender(<AgentInboxView {...meta.args} {...AgentInboxEnabled.args} inboxFailed />);
-    expect(view.getByText(i18n.t("settings:tag_sync.inbox_failed"))).toBeDefined();
-    expect(view.queryByText(i18n.t("settings:tag_sync.failed"))).toBeNull();
-  } finally {
-    view.unmount();
-    await act(async () => {
-      await i18n.changeLanguage(previous);
-    });
-  }
 });
 
 function renderSettings(enabled: boolean, Section = FeedTagSyncSection) {
@@ -386,47 +261,6 @@ it("clears a failed folder configuration after a successful automatic exchange",
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
 });
 
-it("clears the old inbox failure when intake is disabled and enabled again, before the next sync finishes", async () => {
-  vi.resetAllMocks();
-  const { client, view } = renderSettings(true, AgentInboxSection);
-  let inboxFolder: string | undefined = "fixture/inbox";
-  const synced = createDeferred<void>();
-  const status = {
-    configured: true,
-    enabled: true,
-    changes: [],
-    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
-  };
-  vi.mocked(getFeedTagSync).mockImplementation(async () => Result.succeed({ ...status, inbox_folder: inboxFolder }));
-  vi.mocked(runFeedTagSync)
-    .mockResolvedValueOnce(
-      Result.succeed([{ account_id: "a", failed: false, changed: false, rejected: 0, inbox_failed: true }]),
-    )
-    .mockResolvedValueOnce(Result.succeed([]))
-    .mockImplementationOnce(async () => {
-      await synced.promise;
-      return Result.succeed([]);
-    });
-  vi.mocked(configureFeedTagSync).mockImplementation(async (_, setting) => {
-    inboxFolder = setting.action === "enable_inbox" ? "fixture/new-inbox" : undefined;
-    return Result.succeed(true);
-  });
-
-  try {
-    await view.findByRole("switch");
-    await act(async () => syncFeedTags(client));
-    await view.findByRole("alert");
-    fireEvent.click(view.getByRole("switch"));
-    await waitFor(() => expect(view.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
-    await waitFor(() => expect(view.getByRole("switch").hasAttribute("disabled")).toBe(false));
-    fireEvent.click(view.getByRole("switch"));
-    expect(await view.findByText("fixture/new-inbox")).toBeDefined();
-    expect(view.queryByRole("alert")).toBeNull();
-  } finally {
-    await act(async () => synced.resolve());
-  }
-});
-
 it("still exchanges files when the current settings survived a failed background refresh", async () => {
   vi.clearAllMocks();
   const { client, view } = renderSettings(true);
@@ -548,140 +382,6 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
       });
       for (const key of tags) expect(client.getQueryState(key)?.isInvalidated).toBe(changed);
     }
-  } finally {
-    view.unmount();
-    client.clear();
-  }
-});
-
-function accessInfo(status: "enabled" | "disabled" | "blocked") {
-  return Result.succeed({
-    status,
-    write_status: status,
-    read_granted: false,
-    organization_status: "disabled",
-    organization_granted: false,
-    command: "/fixture/urr-mcp",
-  });
-}
-it("reloads MCP access after a successful folder change without switching accounts", async () => {
-  vi.clearAllMocks();
-  let access: "disabled" | "enabled" = "enabled";
-  vi.mocked(getFeedTagSync).mockResolvedValue(
-    Result.succeed({
-      configured: true,
-      enabled: true,
-      changes: [],
-      inbox_folder: "fixture/inbox",
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
-    }),
-  );
-  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(access));
-  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
-    access = "disabled";
-    return Result.succeed(true);
-  });
-  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <FeedTagSyncSection accountId="a" />
-      <LocalMcpAccessSetting accountId="a" />
-    </QueryClientProvider>,
-  );
-  await view.findByText(/local_mcp\.copy|Copy connection settings/u);
-  fireEvent.click(view.getByRole("button", { name: changeFolderName }));
-  await waitFor(() => expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull());
-  expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
-  expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
-  view.unmount();
-  client.clear();
-});
-
-const changeFolderName = /tag_sync\.change_folder|Change folder|フォルダを変更/u;
-const mcpSyncStatus = {
-  configured: true,
-  enabled: true,
-  changes: [],
-  inbox_folder: "fixture/inbox",
-  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
-};
-
-function renderMcpDuringFolderChange() {
-  const nextSyncStatus = createDeferred<void>();
-  vi.mocked(getFeedTagSync)
-    .mockResolvedValueOnce(Result.succeed(mcpSyncStatus))
-    .mockImplementation(async () => {
-      await nextSyncStatus.promise;
-      return Result.succeed({ ...mcpSyncStatus, inbox_folder: undefined });
-    });
-  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(Result.succeed(true));
-  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <FeedTagSyncSection accountId="a" />
-      <LocalMcpAccessSetting accountId="a" />
-    </QueryClientProvider>,
-  );
-  return { client, view, nextSyncStatus };
-}
-
-it("discards an initial MCP read that started before a successful folder change", async () => {
-  vi.clearAllMocks();
-  const oldAccess = createDeferred<"enabled">();
-  vi.mocked(getLocalMcpAccess)
-    .mockImplementationOnce(async () => accessInfo(await oldAccess.promise))
-    .mockResolvedValue(accessInfo("blocked"));
-  const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
-  try {
-    const changeFolder = await view.findByRole("button", { name: changeFolderName });
-    await waitFor(() => expect(getLocalMcpAccess).toHaveBeenCalledTimes(1));
-    fireEvent.click(changeFolder);
-    await waitFor(() => expect(getFeedTagSync).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      oldAccess.resolve("enabled");
-      await oldAccess.promise;
-    });
-    await waitFor(() => {
-      expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull();
-    });
-    expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
-  } finally {
-    await act(async () => {
-      oldAccess.resolve("enabled");
-      nextSyncStatus.resolve();
-      await Promise.all([oldAccess.promise, nextSyncStatus.promise]);
-    });
-    view.unmount();
-    client.clear();
-  }
-});
-
-it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folder change is %s", async (outcome) => {
-  vi.clearAllMocks();
-  vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
-  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("enabled"));
-  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
-    if (outcome === "failed") throw new Error("fixture folder change failure");
-    return Result.succeed(false);
-  });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <FeedTagSyncSection accountId="a" />
-      <LocalMcpAccessSetting accountId="a" />
-    </QueryClientProvider>,
-  );
-  try {
-    const copy = await view.findByText(/local_mcp\.copy|Copy connection settings/u);
-
-    const changeFolder = view.getByRole("button", { name: changeFolderName });
-    await act(async () => fireEvent.click(changeFolder));
-    await waitFor(() => expect(changeFolder.hasAttribute("disabled")).toBe(false));
-    expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
-    expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
-    expect(copy.isConnected).toBe(true);
   } finally {
     view.unmount();
     client.clear();
