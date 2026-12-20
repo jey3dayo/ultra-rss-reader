@@ -208,6 +208,23 @@ describe("ArticleContextMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
   });
 
+  it("does not offer to open the feed site when the source feed site URL contains credentials", async () => {
+    render(
+      <ArticleContextMenu
+        article={sampleArticles[0]}
+        sourceFeed={{ ...sampleFeeds[0], site_url: "https://user:pass@feed-site.example.com" }}
+      >
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Open in external browser" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
+  });
+
   it("does not offer to open the feed site when the source feed site URL is not http(s)", async () => {
     render(
       <ArticleContextMenu

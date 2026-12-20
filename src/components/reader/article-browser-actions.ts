@@ -77,6 +77,11 @@ function runExternalBrowserOperation(
     .catch((error: unknown) => resolveArticleBrowserFailure(errorLabel, showToast, error));
 }
 
+export function resolveExternalBrowserUrl(url: string): string | null {
+  const normalizedUrlResult = normalizeArticleExternalBrowserUrl(url);
+  return Result.isSuccess(normalizedUrlResult) ? Result.unwrap(normalizedUrlResult) : null;
+}
+
 export function openArticleInExternalBrowser(
   url: string,
   showToast: ArticleStatusToast = useUiStore.getState().showToast,
