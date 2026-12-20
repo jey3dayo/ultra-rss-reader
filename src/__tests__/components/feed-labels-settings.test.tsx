@@ -26,7 +26,7 @@ function setup(
     },
   }: {
     failRefresh?: boolean;
-    syncStatus?: FeedTagSyncStatus;
+    syncStatus?: FeedTagSyncStatus | (() => FeedTagSyncStatus);
   } = {},
 ) {
   const accounts = createSampleAccounts()
@@ -67,7 +67,7 @@ function setup(
         labels = labels.filter(({ account_id, id }) => account_id !== args.accountId || id !== args.tagId);
         return null;
       case "get_feed_tag_sync":
-        return syncStatus;
+        return typeof syncStatus === "function" ? syncStatus() : syncStatus;
       default:
         return undefined;
     }
@@ -123,6 +123,29 @@ it("opens the sync disclosure automatically when sync needs attention and keeps 
   await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "get_feed_tag_sync").length).toBeGreaterThanOrEqual(2));
   expect(screen.getByText("Needs attention")).toBeVisible();
   expect(reason).not.toBeVisible();
+});
+
+it("opens the sync disclosure when a refetch changes sync from healthy to needing attention", async () => {
+  const user = userEvent.setup();
+  let syncStatus: FeedTagSyncStatus = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  const calls = setup(undefined, { syncStatus: () => syncStatus });
+  await user.click(await screen.findByRole("combobox", { name: "Account" }));
+  await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
+  expect(await screen.findByText("On")).toBeVisible();
+  expect(screen.queryByText(/Unmatched assignments: 1\./)).not.toBeInTheDocument();
+
+  syncStatus = { ...syncStatus, report: { ...syncStatus.report, unmatched: 1 } };
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "Extra");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  expect(await screen.findByText("Extra")).toBeVisible();
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "get_feed_tag_sync").length).toBeGreaterThanOrEqual(2));
+  expect(screen.getByText("Needs attention")).toBeVisible();
+  expect(screen.getByText(/Unmatched assignments: 1\./)).toBeVisible();
 });
 
 it("shows the held-inbox reason in the sync disclosure body when local-only edits pause agent intake", async () => {

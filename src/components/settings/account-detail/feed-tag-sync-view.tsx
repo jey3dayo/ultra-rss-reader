@@ -182,18 +182,13 @@ function FeedTagSyncDisclosure({
   children: ReactNode;
 }) {
   const { t } = useTranslation("settings");
-  const [disclosure, setDisclosure] = useState(() => ({
-    settled: state !== "checking",
-    open: state === "attention",
-  }));
-  if (!disclosure.settled && state !== "checking") {
-    setDisclosure({ settled: true, open: state === "attention" });
-  }
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const open = manualOpen ?? state === "attention";
   return (
     <details
-      open={disclosure.open}
+      open={open}
       onToggle={(event) => {
-        setDisclosure({ settled: true, open: event.currentTarget.open });
+        if (event.currentTarget.open !== open) setManualOpen(event.currentTarget.open);
       }}
       className="group rounded-md border border-border bg-surface-1/60"
     >
