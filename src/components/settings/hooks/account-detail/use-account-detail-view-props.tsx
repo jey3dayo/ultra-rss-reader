@@ -25,6 +25,7 @@ type AccountDetailViewPropsParams = {
   accountSetupState?: AccountSetupSessionState | null;
   accountSetupErrorMessage?: string | null;
   onOpenCredentialStorage?: () => void;
+  onOpenSync: () => void;
 };
 
 type AccountDetailViewPropsResult = Pick<
@@ -57,6 +58,7 @@ export function useAccountDetailViewProps({
   accountSetupState,
   accountSetupErrorMessage,
   onOpenCredentialStorage,
+  onOpenSync,
 }: AccountDetailViewPropsParams): AccountDetailViewPropsResult {
   const { kind: credentialStoreKind, configurable: storageConfigurable } = useCredentialStoreInfo();
   const isSetupSyncing = accountSetupState === "syncing";
@@ -108,6 +110,7 @@ export function useAccountDetailViewProps({
       t,
       isSetupActive,
       isQuarantined,
+      onOpenSync,
     }),
     footer: buildAccountActionBar({ account, controller, t, isSetupSyncing, isQuarantined }),
   };

@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   })),
   showToast: vi.fn(),
   setSettingsLoading: vi.fn(),
-  openSettings: vi.fn(),
   useRegisterSettingsDirtyState: vi.fn(),
   translationCalls: [] as { key: string; options: unknown }[],
   queryClient: {
@@ -52,14 +51,8 @@ vi.mock("@/stores/ui-store", () => ({
     selector: (state: {
       showToast: typeof mocks.showToast;
       setSettingsLoading: typeof mocks.setSettingsLoading;
-      openSettings: typeof mocks.openSettings;
     }) => unknown,
-  ) =>
-    selector({
-      showToast: mocks.showToast,
-      setSettingsLoading: mocks.setSettingsLoading,
-      openSettings: mocks.openSettings,
-    }),
+  ) => selector({ showToast: mocks.showToast, setSettingsLoading: mocks.setSettingsLoading }),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -83,13 +76,12 @@ describe("DataSettings", () => {
     mocks.useDataSettingsController.mockClear();
     mocks.showToast.mockClear();
     mocks.setSettingsLoading.mockClear();
-    mocks.openSettings.mockClear();
     mocks.useRegisterSettingsDirtyState.mockClear();
     mocks.translationCalls.length = 0;
   });
 
   it("passes the localized data safety checklist without extra policy copy", () => {
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -123,7 +115,7 @@ describe("DataSettings", () => {
     };
     mocks.useDataSettingsController.mockReturnValueOnce(controller);
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(expect.objectContaining({ actionFailures }));
   });
@@ -140,7 +132,7 @@ describe("DataSettings", () => {
       handleOpenLogDir: vi.fn(),
     });
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.useRegisterSettingsDirtyState).toHaveBeenCalledWith({
       owner: "data",
@@ -151,7 +143,7 @@ describe("DataSettings", () => {
   });
 
   it("wires settings-wide loading into the data settings controller", () => {
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.useDataSettingsController).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -172,7 +164,7 @@ describe("DataSettings", () => {
       handleOpenLogDir: vi.fn(),
     });
 
-    render(<DataSettings />);
+    render(<DataSettings onOpenSync={vi.fn()} />);
 
     expect(mocks.dataSettingsView).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -187,20 +179,21 @@ describe("DataSettings", () => {
     );
   });
 
-  it("opens the sync settings category from the moved settings profile notice", () => {
-    render(<DataSettings />);
+  it("passes the guarded sync navigation callback to the moved settings profile notice", () => {
+    const onOpenSync = vi.fn();
+    render(<DataSettings onOpenSync={onOpenSync} />);
 
     const props = mocks.dataSettingsView.mock.calls.at(-1)?.[0];
     if (!props) {
       throw new Error("expected DataSettingsView props");
     }
     expect(props.onOpenSync).toEqual(expect.any(Function));
-    const onOpenSync = props.onOpenSync;
-    if (typeof onOpenSync !== "function") {
+    const viewOnOpenSync = props.onOpenSync;
+    if (typeof viewOnOpenSync !== "function") {
       throw new Error("expected onOpenSync handler");
     }
-    onOpenSync();
+    viewOnOpenSync();
 
-    expect(mocks.openSettings).toHaveBeenCalledWith("sync");
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 });

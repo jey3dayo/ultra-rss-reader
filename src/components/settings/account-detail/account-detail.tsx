@@ -63,6 +63,7 @@ function AccountDetailContent({
     canRecoverDevCredentialsStore: platformLoaded && !platformLoadError && usesDevFileCredentials,
     accountSetupState,
     accountSetupErrorMessage,
+    onOpenSync: () => useUiStore.getState().openSettings("sync", account.id),
   });
 
   return <AccountDetailView {...viewProps} />;

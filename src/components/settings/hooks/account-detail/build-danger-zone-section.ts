@@ -2,7 +2,6 @@ import type { TFunction } from "i18next";
 import type { ComponentProps } from "react";
 import type { AccountDangerZoneView } from "@/components/settings/account-detail/danger-zone-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
-import { useUiStore } from "@/stores/ui-store";
 import { isLocalAccount } from "./account-kind";
 import type { AccountDetailControllerResult } from "./use-account-detail-controller";
 
@@ -14,6 +13,7 @@ type BuildDangerZoneSectionParams = {
   t: TFunction<"settings">;
   isSetupActive: boolean;
   isQuarantined: boolean;
+  onOpenSync: () => void;
 };
 
 export function buildDangerZoneSection({
@@ -22,6 +22,7 @@ export function buildDangerZoneSection({
   t,
   isSetupActive,
   isQuarantined,
+  onOpenSync,
 }: BuildDangerZoneSectionParams): DangerZoneProps {
   return {
     dataHeading: t("account.data_section"),
@@ -70,6 +71,6 @@ export function buildDangerZoneSection({
     opmlImportSummary: controller.opmlImportSummary,
     feedTagTransferNotice: isQuarantined ? undefined : t("account.feed_tag_transfer_moved"),
     openSyncLabel: isQuarantined ? undefined : t("tag_sync.open_settings"),
-    onOpenSync: isQuarantined ? undefined : () => useUiStore.getState().openSettings("sync", account.id),
+    onOpenSync: isQuarantined ? undefined : onOpenSync,
   };
 }

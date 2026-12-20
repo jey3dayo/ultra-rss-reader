@@ -155,6 +155,22 @@ describe("SettingsModal", () => {
     expect(screen.getByRole("heading", { level: 2, name: "FreshRSS" })).toBeInTheDocument();
   });
 
+  it("blocks the data settings sync link while settings actions are pending", async () => {
+    const user = userEvent.setup();
+    usePreferencesStore.setState({ pendingPreferenceSaves: 1 });
+    useUiStore.setState(useUiStore.getInitialState());
+    useUiStore.getState().openSettings("data");
+
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: "Open Sync" }));
+
+    expect(useUiStore.getState().settingsCategory).toBe("data");
+    expect(useUiStore.getState().toastMessage?.message).toBe(
+      "Wait for the current operation to finish before opening another setting.",
+    );
+  });
+
   describe("with unsaved account edits", () => {
     const editedServerUrl = "https://freshrss.example.com/reader";
 
@@ -249,6 +265,24 @@ describe("SettingsModal", () => {
       expect(within(actionBar).getByText("You have unsaved changes")).toBeInTheDocument();
       expect(screen.getAllByText("You have unsaved changes")).toHaveLength(1);
       expect(screen.queryByTestId("settings-unsaved-changes-bar")).not.toBeInTheDocument();
+    });
+
+    it("guards the account detail sync link and keeps the target account", async () => {
+      const user = userEvent.setup();
+
+      render(<SettingsModal />, { wrapper: createWrapper() });
+      await openFreshRssAccountDetail(user);
+      await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+
+      const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+      expect(useUiStore.getState().settingsCategory).toBe("accounts");
+
+      await user.click(within(confirmDialog).getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().settingsCategory).toBe("sync");
+      });
+      expect(useUiStore.getState().settingsSyncAccountId).toBe("acc-2");
     });
 
     it("discards the edits and closes settings when discard is chosen", async () => {

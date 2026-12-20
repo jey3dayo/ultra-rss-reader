@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import "@tests/helpers/i18n-setup";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -52,11 +53,13 @@ function setupSync({
   listAccounts = () => createAccountsData(accounts),
   previewImport = () => preview,
   importTags = () => true,
+  settingsSyncAccountId = null,
 }: {
   accounts?: AccountFixture[];
   listAccounts?: () => unknown;
   previewImport?: (accountId: string) => unknown;
   importTags?: (accountId: string) => unknown;
+  settingsSyncAccountId?: string | null;
 } = {}) {
   const recorder = createTauriMockCallRecorder((cmd, args) => {
     switch (cmd) {
@@ -86,6 +89,7 @@ function setupSync({
     }
   });
   setupTauriMocks(recorder.handler);
+  if (settingsSyncAccountId) useUiStore.setState({ settingsSyncAccountId });
   const { wrapper, queryClient } = createQueryWrapper();
   render(<SyncSettings />, { wrapper });
   return { calls: recorder.calls, queryClient };
@@ -178,6 +182,76 @@ describe("SyncSettings manual JSON transfer", () => {
 
     await waitFor(() => expect(screen.queryByText("Review additions")).not.toBeInTheDocument());
     expect(screen.getByRole("combobox", { name: "Target account" })).toHaveTextContent("First FreshRSS");
+  });
+
+  it("initializes the transfer target from the linked account when eligible", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync({ settingsSyncAccountId: "remote-b" });
+    const file = new File([JSON.stringify({ version: 1, tags: [], assignments: [] })], "tags.json", {
+      type: "application/json",
+    });
+
+    expect(await screen.findByRole("combobox", { name: "Target account" })).toHaveTextContent("Second FreshRSS");
+
+    await user.upload(screen.getByLabelText("Import JSON…"), file);
+
+    expect(await screen.findByText("Review additions")).toBeVisible();
+    expect(calls).toContainEqual({
+      cmd: "preview_feed_tag_import",
+      args: { accountId: "remote-b", tagJson: '{"version":1,"tags":[],"assignments":[]}' },
+    });
+  });
+
+  it("disables the target account selector while a transfer is pending", async () => {
+    const user = userEvent.setup();
+    const pending = createDeferred<typeof preview>();
+    setupSync({ previewImport: () => pending.promise });
+    const file = new File([JSON.stringify({ version: 1, tags: [], assignments: [] })], "tags.json", {
+      type: "application/json",
+    });
+    const picker = await screen.findByRole("combobox", { name: "Target account" });
+    expect(picker).toBeEnabled();
+
+    await user.upload(screen.getByLabelText("Import JSON…"), file);
+
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Target account" })).toBeDisabled());
+    await act(async () => {
+      pending.resolve(preview);
+    });
+    expect(await screen.findByText("Review additions")).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Target account" })).toBeEnabled();
+  });
+
+  it("disables feed tag transfer actions while the target account is syncing", async () => {
+    const user = userEvent.setup();
+    useUiStore.setState({
+      syncProgress: {
+        active: true,
+        sessionId: 2,
+        kind: "manual_account",
+        stage: "account_started",
+        total: 1,
+        completed: 0,
+        currentAccountName: "First FreshRSS",
+        activeAccountIds: new Set(["remote-a"]),
+        lastSettledSessionId: 0,
+      },
+    });
+    setupSync({ settingsSyncAccountId: "remote-a" });
+    await screen.findByRole("combobox", { name: "Target account" });
+    const section = getSection("Transfer feed tags");
+
+    expect(within(section).getByRole("button", { name: "Import JSON…" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(section).getByRole("button", { name: "Export JSON…" })).toHaveAttribute("aria-disabled", "true");
+    const picker = screen.getByRole("combobox", { name: "Target account" });
+    expect(picker).toBeEnabled();
+
+    await user.click(picker);
+    await user.click(await screen.findByRole("option", { name: "Local fixture" }));
+
+    expect(
+      await within(getSection("Transfer feed tags")).findByRole("button", { name: "Import JSON…" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows loading and account-fetch failure as status instead of an empty or off state", async () => {

@@ -10,14 +10,15 @@ import { useRegisterSettingsDirtyState } from "./hooks/use-settings-dirty-state-
 export function DataSettings({
   focusCredentialStorage = false,
   onCredentialStorageFocused,
+  onOpenSync,
 }: {
   focusCredentialStorage?: boolean;
   onCredentialStorageFocused?: () => void;
-} = {}) {
+  onOpenSync: () => void;
+}) {
   const { t } = useTranslation("settings");
   const showToast = useUiStore((s) => s.showToast);
   const setSettingsLoading = useUiStore((s) => s.setSettingsLoading);
-  const openSettings = useUiStore((s) => s.openSettings);
   const controller = useDataSettingsController({
     t,
     showToast,
@@ -118,7 +119,7 @@ export function DataSettings({
       onVacuum={() => void controller.handleVacuum()}
       onBackupDatabase={() => void controller.handleBackupDatabase()}
       onOpenLogDir={() => void controller.handleOpenLogDir()}
-      onOpenSync={() => openSettings("sync")}
+      onOpenSync={onOpenSync}
     />
   );
 }

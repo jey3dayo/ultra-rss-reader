@@ -43,9 +43,9 @@ function getSection(heading: string): HTMLElement {
   return section;
 }
 
-async function renderDataSettings() {
+async function renderDataSettings(onOpenSync = vi.fn()) {
   const { wrapper } = createQueryWrapper();
-  render(<DataSettings />, { wrapper });
+  render(<DataSettings onOpenSync={onOpenSync} />, { wrapper });
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Optimize" })).toBeEnabled();
   });
@@ -66,18 +66,16 @@ describe("DataSettings failures", () => {
     commands.openLogDir.mockResolvedValue(Result.succeed(null));
   });
 
-  it("opens Sync from the moved settings profile notice", async () => {
+  it("calls the guarded sync navigation callback from the moved settings profile notice", async () => {
     const user = userEvent.setup();
-    await renderDataSettings();
+    const onOpenSync = vi.fn();
+    await renderDataSettings(onOpenSync);
 
     expect(getSection("Settings profile")).toHaveTextContent("Settings profile export and import moved to Sync.");
 
     await user.click(screen.getByRole("button", { name: "Open Sync" }));
 
-    expect(useUiStore.getState()).toMatchObject({
-      settingsOpen: true,
-      settingsCategory: "sync",
-    });
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 
   it("keeps an optimize failure in the database section, not only in the toast", async () => {

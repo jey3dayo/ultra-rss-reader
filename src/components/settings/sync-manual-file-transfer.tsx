@@ -64,7 +64,8 @@ function ManualFeedTagTransferSection() {
 }
 
 function ManualFeedTagTransferPicker({ items }: { items: readonly AccountDto[] }) {
-  const [accountId, setAccountId] = useState(() => items[0]?.id);
+  const initialAccountId = useUiStore((state) => state.settingsSyncAccountId);
+  const [accountId, setAccountId] = useState(() => items.find(({ id }) => id === initialAccountId)?.id ?? items[0]?.id);
   const current = items.find(({ id }) => id === accountId) ?? items[0];
   if (!current) return null;
 
@@ -83,7 +84,14 @@ function ManualFeedTagTransferAccount({
   onAccountChange: (accountId: string) => void;
 }) {
   const { t } = useTranslation("settings");
-  const transfer = useFeedTagTransfer(account.id, false);
+  const syncProgress = useUiStore((state) => state.syncProgress);
+  const accountSetupSession = useUiStore((state) => state.accountSetupSession);
+  const isSyncing =
+    syncProgress.active && (syncProgress.kind !== "manual_account" || syncProgress.activeAccountIds.has(account.id));
+  const setupState = accountSetupSession?.state;
+  const isSetupActive =
+    (setupState === "syncing" || setupState === "failed") && accountSetupSession?.accountId === account.id;
+  const transfer = useFeedTagTransfer(account.id, isSyncing || isSetupActive);
   const accountPicker =
     accounts.length === 1 ? (
       <p className="text-sm text-foreground-soft">
@@ -97,6 +105,7 @@ function ManualFeedTagTransferAccount({
         value={account.id}
         options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
         onChange={onAccountChange}
+        disabled={!!transfer.pending}
       />
     );
 

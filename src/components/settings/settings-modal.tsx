@@ -64,10 +64,12 @@ function SnapshotBackedAccountDetail({
   account,
   onAccountDeleted,
   onOpenCredentialStorage,
+  onOpenSyncSettings,
 }: {
   account: AccountDto;
   onAccountDeleted: (accountId: string) => void;
   onOpenCredentialStorage: () => void;
+  onOpenSyncSettings: (accountId: string) => void;
 }) {
   const { t, i18n } = useTranslation("settings");
   const syncProgress = useUiStore((s) => s.syncProgress);
@@ -120,6 +122,7 @@ function SnapshotBackedAccountDetail({
     t,
     canRecoverDevCredentialsStore: platformLoaded && !platformLoadError && usesDevFileCredentials,
     onOpenCredentialStorage,
+    onOpenSync: () => onOpenSyncSettings(account.id),
   });
 
   return (
@@ -147,6 +150,7 @@ type SettingsContentProps = {
   onOpenCredentialStorage: () => void;
   focusCredentialStorage: boolean;
   onCredentialStorageFocused: () => void;
+  onOpenSyncSettings: (accountId?: string) => void;
 };
 
 function SettingsContent({
@@ -158,6 +162,7 @@ function SettingsContent({
   onOpenCredentialStorage,
   focusCredentialStorage,
   onCredentialStorageFocused,
+  onOpenSyncSettings,
 }: SettingsContentProps) {
   if (selectedAccount) {
     return (
@@ -166,6 +171,7 @@ function SettingsContent({
         account={selectedAccount}
         onAccountDeleted={onAccountDeleted}
         onOpenCredentialStorage={onOpenCredentialStorage}
+        onOpenSyncSettings={onOpenSyncSettings}
       />
     );
   }
@@ -180,6 +186,7 @@ function SettingsContent({
       settingsCategory={settingsCategory}
       focusCredentialStorage={focusCredentialStorage}
       onCredentialStorageFocused={onCredentialStorageFocused}
+      onOpenSyncSettings={onOpenSyncSettings}
     />
   );
 }
@@ -188,7 +195,11 @@ function SettingsCategoryContent({
   settingsCategory,
   focusCredentialStorage,
   onCredentialStorageFocused,
-}: Pick<SettingsContentProps, "settingsCategory" | "focusCredentialStorage" | "onCredentialStorageFocused">) {
+  onOpenSyncSettings,
+}: Pick<
+  SettingsContentProps,
+  "settingsCategory" | "focusCredentialStorage" | "onCredentialStorageFocused" | "onOpenSyncSettings"
+>) {
   switch (settingsCategory) {
     case "appearance":
       return <AppearanceSettings />;
@@ -213,6 +224,7 @@ function SettingsCategoryContent({
         <DataSettings
           focusCredentialStorage={focusCredentialStorage}
           onCredentialStorageFocused={onCredentialStorageFocused}
+          onOpenSync={() => onOpenSyncSettings()}
         />
       );
     case "debug":
@@ -320,6 +332,13 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
       return;
     }
     setPendingLeave(() => leave);
+  };
+  const openGuardedSettings = (category: SettingsCategory, accountId?: string) => {
+    if (pendingPreferenceSaves > 0 || dirtyStateLockReason || isSetupLocked || settingsLoading) {
+      useUiStore.getState().showToast({ message: t("search_locked"), severity: "warning" });
+      return;
+    }
+    guardLeave(() => openSettings(category, accountId));
   };
 
   const { focusRequest, onFocusResult } = useSettingsSearchNavigation({
@@ -443,6 +462,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
             setSettingsCategory("data");
           });
         }}
+        onOpenSyncSettings={(accountId) => openGuardedSettings("sync", accountId)}
       />
     ),
     footer,
