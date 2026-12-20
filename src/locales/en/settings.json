@@ -28,6 +28,7 @@
     "reading": "Reading",
     "shortcuts": "Shortcuts",
     "actions": "Actions and sharing",
+    "sync": "Sync",
     "data": "Data",
     "debug": "Development",
     "info": "Information"
@@ -253,7 +254,8 @@
     "retry": "Retry",
     "unsupported": "Local MCP is unavailable in this build.",
     "freshrss": "JSON requests require a FreshRSS account with a server URL.",
-    "sync_required": "No sync folder is set. Choose a folder in $t(common:terms.labels).",
+    "sync_required": "No sync folder is set. Choose a folder in the sync settings above.",
+    "json_intake_status": "JSON file intake: {{state}} (set in Sync)",
     "intake_scope": "Receive JSON requests and share a subscription catalog in the sync folder.",
     "read_tools": "Read subscriptions and their folders",
     "write_tools": "Create $t(common:terms.label_plural)",
@@ -270,7 +272,7 @@
     "on": "On",
     "off": "Off",
     "paused": "Paused",
-    "sync_paused": "Sync is paused. Resume it in $t(common:terms.labels).",
+    "sync_paused": "Sync is paused. Resume it in the sync settings above.",
     "change_failed": "Could not change read access.",
     "read_labels": "Read $t(common:terms.label_plural) and the subscriptions they’re assigned to",
     "read_shared_tools": "Read shared subscriptions and their folders",
@@ -290,12 +292,13 @@
     "create_shared": "Create shared $t(common:terms.label_plural)"
   },
   "tag_sync": {
-    "reconnect_required": "This account has changed. Disconnect sync in $t(common:terms.labels), then choose a folder for the current account.",
+    "reconnect_required": "This account has changed. Disconnect sync, then choose a folder for the current account.",
     "inbox_failed": "Could not process agent $t(common:terms.label) requests. Check read and write access to the intake folder and sync again.",
     "inbox_held": "This device has unshared $t(common:terms.label) changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
     "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake. Changing or disconnecting the sync folder turns intake off.",
     "inbox_path": "Inbox location in the sync folder:",
     "heading": "$t(common:terms.label_title) sync",
+    "open_settings": "Open sync settings",
     "server_url_required": "To sync $t(common:terms.label_plural) and accept agent requests, enter the FreshRSS server URL in account settings.",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. $t(common:terms.label_title) names and assignments are not encrypted. Use a private folder.",
     "choose": "Choose a folder and start syncing",
@@ -618,6 +621,12 @@
     "credential_saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed.",
     "credential_save_failed": "Couldn’t save credentials: {{message}}",
     "saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed: {{message}}"
+  },
+  "sync": {
+    "heading": "Sync",
+    "subtitle": "Manage cross-device transfer through sync folders and files.",
+    "folder_heading": "Sync folder",
+    "freshrss_required": "Add a FreshRSS account to set up a sync folder."
   },
   "data": {
     "heading": "Data management",

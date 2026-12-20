@@ -5,6 +5,7 @@ export type SettingsCategory =
   | "reading"
   | "shortcuts"
   | "actions"
+  | "sync"
   | "data"
   | "debug"
   | "info"

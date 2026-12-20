@@ -95,6 +95,7 @@ const initialState: UiState = {
   settingsCategory: "general",
   settingsAccountId: null,
   settingsLabelsAccountId: null,
+  settingsSyncAccountId: null,
   settingsAddAccount: false,
   settingsAddAccountInitialKind: null,
   settingsFirstRunIntent: null,

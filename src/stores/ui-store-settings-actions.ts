@@ -81,14 +81,15 @@ function canApplySettingsAccountTransition(
 
 export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsActions {
   return {
-    openSettings: (tab?: SettingsCategory, labelsAccountId?: string) =>
+    openSettings: (tab?: SettingsCategory, accountId?: string) =>
       set((state) =>
         tab === undefined || isSettingsSetupLocked(state)
           ? { settingsOpen: true }
           : {
               settingsOpen: true,
               settingsCategory: tab,
-              settingsLabelsAccountId: tab === "labels" ? (labelsAccountId ?? null) : null,
+              settingsLabelsAccountId: tab === "labels" ? (accountId ?? null) : null,
+              settingsSyncAccountId: tab === "sync" ? (accountId ?? null) : null,
               ...getSettingsAccountsViewState(null, false),
             },
       ),
@@ -111,6 +112,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
               settingsOpen: false,
               settingsSearchRequest: null,
               settingsLabelsAccountId: null,
+              settingsSyncAccountId: null,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,
               settingsFirstRunIntent: null,
@@ -124,6 +126,7 @@ export function createUiStoreSettingsActions(set: UiStoreSet): UiStoreSettingsAc
           : {
               settingsCategory: category,
               settingsLabelsAccountId: null,
+              settingsSyncAccountId: null,
               settingsAccountId: null,
               settingsAddAccount: false,
               settingsAddAccountInitialKind: null,

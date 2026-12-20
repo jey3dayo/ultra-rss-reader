@@ -35,6 +35,7 @@ import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import { SettingsUnsavedChangesFooter } from "@/components/settings/settings-unsaved-changes-bar";
 import { SettingsUnsavedChangesDialog } from "@/components/settings/settings-unsaved-changes-dialog";
 import { ShortcutsSettings } from "@/components/settings/shortcuts-settings";
+import { SyncSettings } from "@/components/settings/sync-settings";
 import { TagsSettings } from "@/components/settings/tags-settings";
 import { useAccountSyncStatus } from "@/hooks/use-account-sync-status";
 import { useAccounts } from "@/hooks/use-accounts";
@@ -205,6 +206,8 @@ function SettingsCategoryContent({
       return <ShortcutsSettings />;
     case "actions":
       return <ActionsSettings />;
+    case "sync":
+      return <SyncSettings />;
     case "data":
       return (
         <DataSettings

@@ -1,0 +1,154 @@
+import "@testing-library/react/dont-cleanup-after-each";
+import { Result } from "@praha/byethrow";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
+import { createDeferred } from "@tests/helpers/deferred";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  configureFeedTagSync,
+  getFeedTagSync,
+  getLocalMcpAccess,
+  runFeedTagSync,
+} from "@/api/tauri-commands/feed-tag-sync";
+import { FeedTagSyncSection } from "./feed-tag-sync-section";
+import { LocalMcpAccessSetting } from "./local-mcp-access-setting";
+
+vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
+  configureFeedTagSync: vi.fn(),
+  getFeedTagSync: vi.fn(),
+  getLocalMcpAccess: vi.fn(),
+  runFeedTagSync: vi.fn(),
+}));
+
+setupBrowserTestDom();
+afterEach(async () => {
+  await act(async () => cleanup());
+});
+
+function accessInfo(status: "enabled" | "disabled" | "blocked") {
+  return Result.succeed({
+    status,
+    write_status: status,
+    read_granted: false,
+    organization_status: "disabled",
+    organization_granted: false,
+    command: "/fixture/urr-mcp",
+  });
+}
+
+const changeFolderName = /tag_sync\.change_folder|Change folder|フォルダを変更/u;
+const mcpSyncStatus = {
+  configured: true,
+  enabled: true,
+  changes: [],
+  inbox_folder: "fixture/inbox",
+  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+};
+
+it("reloads MCP access after a successful folder change without switching accounts", async () => {
+  vi.clearAllMocks();
+  let access: "disabled" | "enabled" = "enabled";
+  vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
+  vi.mocked(getLocalMcpAccess).mockImplementation(async () => accessInfo(access));
+  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
+    access = "disabled";
+    return Result.succeed(true);
+  });
+  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
+    </QueryClientProvider>,
+  );
+  await view.findByText(/local_mcp\.copy|Copy connection settings/u);
+  fireEvent.click(view.getByRole("button", { name: changeFolderName }));
+  await waitFor(() => expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull());
+  expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
+  expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  view.unmount();
+  client.clear();
+});
+
+function renderMcpDuringFolderChange() {
+  const nextSyncStatus = createDeferred<void>();
+  vi.mocked(getFeedTagSync)
+    .mockResolvedValueOnce(Result.succeed(mcpSyncStatus))
+    .mockImplementation(async () => {
+      await nextSyncStatus.promise;
+      return Result.succeed({ ...mcpSyncStatus, inbox_folder: undefined });
+    });
+  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(Result.succeed(true));
+  vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
+    </QueryClientProvider>,
+  );
+  return { client, view, nextSyncStatus };
+}
+
+it("discards an initial MCP read that started before a successful folder change", async () => {
+  vi.clearAllMocks();
+  const oldAccess = createDeferred<"enabled">();
+  vi.mocked(getLocalMcpAccess)
+    .mockImplementationOnce(async () => accessInfo(await oldAccess.promise))
+    .mockResolvedValue(accessInfo("blocked"));
+  const { client, view, nextSyncStatus } = renderMcpDuringFolderChange();
+  try {
+    const changeFolder = await view.findByRole("button", { name: changeFolderName });
+    await waitFor(() => expect(getLocalMcpAccess).toHaveBeenCalledTimes(1));
+    fireEvent.click(changeFolder);
+    await waitFor(() => expect(getFeedTagSync).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      oldAccess.resolve("enabled");
+      await oldAccess.promise;
+    });
+    await waitFor(() => {
+      expect(view.queryByText(/local_mcp\.copy|Copy connection settings/u)).toBeNull();
+    });
+    expect(getLocalMcpAccess).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => {
+      oldAccess.resolve("enabled");
+      nextSyncStatus.resolve();
+      await Promise.all([oldAccess.promise, nextSyncStatus.promise]);
+    });
+    view.unmount();
+    client.clear();
+  }
+});
+
+it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folder change is %s", async (outcome) => {
+  vi.clearAllMocks();
+  vi.mocked(getFeedTagSync).mockResolvedValue(Result.succeed(mcpSyncStatus));
+  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("enabled"));
+  vi.mocked(configureFeedTagSync).mockImplementationOnce(async () => {
+    if (outcome === "failed") throw new Error("fixture folder change failure");
+    return Result.succeed(false);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <FeedTagSyncSection accountId="a" />
+      <LocalMcpAccessSetting accountId="a" />
+    </QueryClientProvider>,
+  );
+  try {
+    const copy = await view.findByText(/local_mcp\.copy|Copy connection settings/u);
+
+    const changeFolder = view.getByRole("button", { name: changeFolderName });
+    await act(async () => fireEvent.click(changeFolder));
+    await waitFor(() => expect(changeFolder.hasAttribute("disabled")).toBe(false));
+    expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
+    expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
+    expect(copy.isConnected).toBe(true);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});

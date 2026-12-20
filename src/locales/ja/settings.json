@@ -28,6 +28,7 @@
     "reading": "閲覧",
     "shortcuts": "ショートカット",
     "actions": "アクションと共有",
+    "sync": "同期",
     "data": "データ",
     "debug": "開発",
     "info": "情報"
@@ -253,7 +254,8 @@
     "retry": "再試行",
     "unsupported": "このバージョンでは端末内 MCP は利用できません。",
     "freshrss": "JSON 受付にはサーバー URL を設定した FreshRSS アカウントが必要です。",
-    "sync_required": "同期フォルダが未設定です。「$t(common:terms.labels)」でフォルダを選んでください。",
+    "sync_required": "同期フォルダが未設定です。上の同期設定でフォルダを選んでください。",
+    "json_intake_status": "JSON ファイル受付: {{state}}（「同期」で設定）",
     "intake_scope": "同期フォルダに購読一覧を出力し、JSON ファイルで依頼を受付",
     "read_tools": "購読先と所属フォルダを読み取る",
     "write_tools": "$t(common:terms.labels)を作成する",
@@ -270,7 +272,7 @@
     "on": "オン",
     "off": "オフ",
     "paused": "一時停止中",
-    "sync_paused": "同期は一時停止中です。「$t(common:terms.labels)」で再開してください。",
+    "sync_paused": "同期は一時停止中です。上の同期設定で再開してください。",
     "change_failed": "読み取りの許可を変更できませんでした。",
     "read_labels": "$t(common:terms.labels)と、そのタグが付いた購読先を読み取る",
     "read_shared_tools": "共有対象の購読先と所属フォルダを読み取る",
@@ -290,12 +292,13 @@
     "create_shared": "共有の$t(common:terms.labels)を作成する"
   },
   "tag_sync": {
-    "reconnect_required": "アカウント情報が変わりました。「$t(common:terms.labels)」で同期を解除し、現在のアカウント用のフォルダを選んでください。",
+    "reconnect_required": "アカウント情報が変わりました。同期を解除してから、現在のアカウント用のフォルダを選んでください。",
     "inbox_failed": "エージェントの$t(common:terms.labels)依頼を処理できませんでした。受付フォルダの読み書き権限を確認し、もう一度同期してください。",
     "inbox_held": "端末内だけに残した$t(common:terms.labels)の変更があります。エージェントの依頼は適用されません。手動編集と通常の同期は引き続き利用できます。",
     "inbox_note": "取り込みを担当する端末1台だけで有効にしてください。エージェントに共有するのは、一覧と結果の読み取りと、受付フォルダへの書き込みだけです。同期を一時停止すると受付も止まります。同期フォルダの変更や同期の解除で受付はオフになります。",
     "inbox_path": "同期フォルダ内の受付場所：",
     "heading": "$t(common:terms.labels)の同期",
+    "open_settings": "同期設定を開く",
     "server_url_required": "同期とエージェント受付を使うには、アカウント設定でFreshRSSのサーバーURLを入力してください。",
     "privacy": "同じFreshRSSアカウントの端末で、同じ同期フォルダを選んでください。$t(common:terms.labels)名と割り当ては暗号化されません。自分だけが使えるフォルダを選んでください。",
     "choose": "フォルダを選んで同期を開始",
@@ -618,6 +621,12 @@
     "credential_saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした。",
     "credential_save_failed": "認証情報を保存できませんでした: {{message}}",
     "saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした: {{message}}"
+  },
+  "sync": {
+    "heading": "同期",
+    "subtitle": "同期フォルダとファイルを使った端末間の引き継ぎを管理します。",
+    "folder_heading": "同期フォルダ",
+    "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。"
   },
   "data": {
     "heading": "データ管理",
