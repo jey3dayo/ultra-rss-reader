@@ -1,4 +1,5 @@
 import { Result } from "@praha/byethrow";
+import type { TFunction } from "i18next";
 import type { RefObject } from "react";
 import type { SettingsProfileImportResult } from "@/api/schemas";
 import { SETTINGS_PROFILE_IMPORT_MAX_BYTES } from "@/api/schemas/commands/settings-profile";
@@ -6,8 +7,8 @@ import type { AppError } from "@/api/tauri-commands";
 import { exportSettingsProfileToFile, importSettingsProfile, previewSettingsProfileImport } from "@/api/tauri-commands";
 import { showSaveDialog } from "@/lib/platform/save-dialog";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
+import type { ToastData } from "@/lib/ui/toast.types";
 import type { UiStoreState } from "@/stores/ui-store";
-import type { DataSettingsActionContext } from "./data-settings-action-context";
 import {
   buildSettingsProfileImportSuccessMessage,
   getErrorMessage,
@@ -17,31 +18,41 @@ import {
 import { isDataSettingsActionInFlight } from "./lifecycle";
 import { formatBytes } from "./recovery";
 
+export type SettingsProfileFailureOperation = "exportProfile" | "importProfile";
+
+export type SettingsProfileActionFailures = Record<SettingsProfileFailureOperation, string | null>;
+
+export type SettingsProfileActionContext = {
+  t: TFunction<"settings">;
+  showToast: (message: string | ToastData) => void;
+  setSettingsLoading?: (loading: boolean) => void;
+  mountedRef: RefObject<boolean>;
+  exporting: boolean;
+  importing: boolean;
+  setExporting: (value: boolean) => void;
+  setImporting: (value: boolean) => void;
+  clearFailure: (operation: SettingsProfileFailureOperation) => void;
+  reportFailure: (operation: SettingsProfileFailureOperation, message: string) => void;
+};
+
 export function createExportSettingsProfileHandler({
   t,
   showToast,
   setSettingsLoading,
-  dispatch,
   mountedRef,
-  state,
-  clearActionFailure,
-  reportActionFailure,
-}: DataSettingsActionContext) {
-  const { backingUp, exportingSettingsProfile, importingSettingsProfile } = state;
-
+  exporting,
+  importing,
+  setExporting,
+  clearFailure,
+  reportFailure,
+}: SettingsProfileActionContext) {
   return async () => {
-    if (
-      !mountedRef.current ||
-      backingUp ||
-      exportingSettingsProfile ||
-      importingSettingsProfile ||
-      isDataSettingsActionInFlight()
-    ) {
+    if (!mountedRef.current || exporting || importing || isDataSettingsActionInFlight()) {
       return;
     }
 
-    clearActionFailure("exportProfile");
-    dispatch({ type: "set-exporting-settings-profile", value: true });
+    clearFailure("exportProfile");
+    setExporting(true);
     setSettingsLoading?.(true);
     try {
       const path = await showSaveDialog({
@@ -68,7 +79,7 @@ export function createExportSettingsProfileHandler({
             return;
           }
           console.error("Failed to export settings profile:", error);
-          reportActionFailure(
+          reportFailure(
             "exportProfile",
             t("data.settings_profile_export_failed", { message: getUserFacingAppErrorMessage(error) }),
           );
@@ -77,7 +88,7 @@ export function createExportSettingsProfileHandler({
     } catch (error) {
       if (mountedRef.current) {
         console.error("Failed to export settings profile:", error);
-        reportActionFailure(
+        reportFailure(
           "exportProfile",
           t("data.settings_profile_export_failed", {
             message: localizeUserVisibleAppErrorMessage(getErrorMessage(error)),
@@ -86,7 +97,7 @@ export function createExportSettingsProfileHandler({
       }
     } finally {
       if (mountedRef.current) {
-        dispatch({ type: "set-exporting-settings-profile", value: false });
+        setExporting(false);
       }
       setSettingsLoading?.(false);
     }
@@ -96,7 +107,6 @@ export function createExportSettingsProfileHandler({
 type ImportSettingsProfileFileHandlerParams = {
   profileImportInFlightRef: RefObject<boolean>;
   showConfirm: UiStoreState["showConfirm"];
-  fetchDbInfo: () => Promise<void>;
 };
 
 export function createImportSettingsProfileFileHandler(
@@ -104,33 +114,25 @@ export function createImportSettingsProfileFileHandler(
     t,
     showToast,
     setSettingsLoading,
-    dispatch,
     mountedRef,
-    state,
-    clearActionFailure,
-    reportActionFailure,
-  }: DataSettingsActionContext,
-  { profileImportInFlightRef, showConfirm, fetchDbInfo }: ImportSettingsProfileFileHandlerParams,
+    exporting,
+    setImporting,
+    clearFailure,
+    reportFailure,
+  }: SettingsProfileActionContext,
+  { profileImportInFlightRef, showConfirm }: ImportSettingsProfileFileHandlerParams,
 ) {
-  const { backingUp, exportingSettingsProfile } = state;
-
   const runSettingsProfileImportAction = async (
     action: () => Promise<Awaited<ReturnType<typeof importSettingsProfile>> | undefined>,
     onSuccess: (result: SettingsProfileImportResult) => void,
   ) => {
-    if (
-      !mountedRef.current ||
-      backingUp ||
-      exportingSettingsProfile ||
-      profileImportInFlightRef.current ||
-      isDataSettingsActionInFlight()
-    ) {
+    if (!mountedRef.current || exporting || profileImportInFlightRef.current || isDataSettingsActionInFlight()) {
       return;
     }
 
-    clearActionFailure("importProfile");
+    clearFailure("importProfile");
     profileImportInFlightRef.current = true;
-    dispatch({ type: "set-importing-settings-profile", value: true });
+    setImporting(true);
     setSettingsLoading?.(true);
     try {
       const actionResult = await action();
@@ -140,7 +142,7 @@ export function createImportSettingsProfileFileHandler(
       if (Result.isFailure(actionResult)) {
         const error = Result.unwrapError(actionResult);
         console.error("Failed to import settings profile:", error);
-        reportActionFailure(
+        reportFailure(
           "importProfile",
           t("data.settings_profile_import_failed", { message: getUserFacingAppErrorMessage(error) }),
         );
@@ -150,7 +152,7 @@ export function createImportSettingsProfileFileHandler(
     } catch (error) {
       if (mountedRef.current) {
         console.error("Failed to import settings profile:", error);
-        reportActionFailure(
+        reportFailure(
           "importProfile",
           t("data.settings_profile_import_failed", {
             message: localizeUserVisibleAppErrorMessage(getErrorMessage(error)),
@@ -160,7 +162,7 @@ export function createImportSettingsProfileFileHandler(
     } finally {
       profileImportInFlightRef.current = false;
       if (mountedRef.current) {
-        dispatch({ type: "set-importing-settings-profile", value: false });
+        setImporting(false);
       }
       setSettingsLoading?.(false);
     }
@@ -199,7 +201,6 @@ export function createImportSettingsProfileFileHandler(
               () => importSettingsProfile(profileJson),
               (importResult) => {
                 showToast(buildSettingsProfileImportSuccessMessage(t, importResult));
-                void fetchDbInfo();
               },
             ),
           { actionLabel: t("data.settings_profile_import"), variant: "warning" },

@@ -1,17 +1,12 @@
 import type { TFunction } from "i18next";
 import { useReducer, useRef, useState } from "react";
 import type { ToastData } from "@/lib/ui/toast.types";
-import { useUiStore } from "@/stores/ui-store";
 import { createActionFailureHandlers, type DataSettingsActionContext } from "./data-settings-action-context";
 import {
   createBackupDatabaseHandler,
   createOpenLogDirHandler,
   createVacuumHandler,
 } from "./data-settings-maintenance-actions";
-import {
-  createExportSettingsProfileHandler,
-  createImportSettingsProfileFileHandler,
-} from "./data-settings-profile-actions";
 import { type DataSettingsActionOwnerId, getDataSettingsActionLifecycle } from "./lifecycle";
 import { type DatabaseRuntimeRecoverySurface, type DatabaseSizeStatus, formatBytes } from "./recovery";
 import {
@@ -37,14 +32,10 @@ type UseDataSettingsControllerResult = {
   vacuuming: boolean;
   backingUp: boolean;
   openingLogDir: boolean;
-  exportingSettingsProfile: boolean;
-  importingSettingsProfile: boolean;
   actionFailures: DataSettingsActionFailures;
   handleVacuum: () => Promise<void>;
   handleBackupDatabase: () => Promise<void>;
   handleOpenLogDir: () => Promise<void>;
-  handleExportSettingsProfile: () => Promise<void>;
-  handleImportSettingsProfileFile: (file: File) => Promise<void>;
 };
 
 export function useDataSettingsController({
@@ -57,14 +48,12 @@ export function useDataSettingsController({
     ...getDataSettingsActionLifecycle(),
   });
   const { databaseSizeStatus, totalSize, databaseRuntimeRecoverySurface, vacuuming, openingLogDir } = state;
-  const { exportingSettingsProfile, importingSettingsProfile, backingUp, actionFailures } = state;
+  const { backingUp, actionFailures } = state;
   const [controllerId] = useState<DataSettingsActionOwnerId>(() => Symbol("data-settings-controller"));
   const databaseSizeRequestRevisionRef = useRef(0);
   const mountedRef = useRef(false);
-  const profileImportInFlightRef = useRef(false);
-  const showConfirm = useUiStore((s) => s.showConfirm);
 
-  const { isActiveDatabaseSizeRequest, fetchDbInfo } = useDatabaseInfoSync({
+  const { isActiveDatabaseSizeRequest } = useDatabaseInfoSync({
     dispatch,
     controllerId,
     databaseSizeRequestRevisionRef,
@@ -88,12 +77,6 @@ export function useDataSettingsController({
   });
   const handleBackupDatabase = createBackupDatabaseHandler(actionContext);
   const handleOpenLogDir = createOpenLogDirHandler(actionContext);
-  const handleExportSettingsProfile = createExportSettingsProfileHandler(actionContext);
-  const handleImportSettingsProfileFile = createImportSettingsProfileFileHandler(actionContext, {
-    profileImportInFlightRef,
-    showConfirm,
-    fetchDbInfo,
-  });
 
   return {
     databaseSizeStatus,
@@ -102,13 +85,9 @@ export function useDataSettingsController({
     vacuuming,
     backingUp,
     openingLogDir,
-    exportingSettingsProfile,
-    importingSettingsProfile,
     actionFailures,
     handleVacuum,
     handleBackupDatabase,
     handleOpenLogDir,
-    handleExportSettingsProfile,
-    handleImportSettingsProfileFile,
   };
 }

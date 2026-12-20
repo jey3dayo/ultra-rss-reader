@@ -17,6 +17,7 @@ export function DataSettings({
   const { t } = useTranslation("settings");
   const showToast = useUiStore((s) => s.showToast);
   const setSettingsLoading = useUiStore((s) => s.setSettingsLoading);
+  const openSettings = useUiStore((s) => s.openSettings);
   const controller = useDataSettingsController({
     t,
     showToast,
@@ -65,12 +66,7 @@ export function DataSettings({
     </div>
   );
   const dataActionPending =
-    controller.vacuuming ||
-    controller.backingUp ||
-    controller.openingLogDir ||
-    controller.exportingSettingsProfile ||
-    controller.importingSettingsProfile ||
-    credentialStorage.saving;
+    controller.vacuuming || controller.backingUp || controller.openingLogDir || credentialStorage.saving;
   const safetyChecklist = t("data.safety_checklist", {
     returnObjects: true,
   }) as string[];
@@ -104,20 +100,8 @@ export function DataSettings({
       backupActionLabel={controller.backingUp ? t("data.backing_up") : t("data.backup_action")}
       backingUp={controller.backingUp}
       settingsProfileHeading={t("data.settings_profile")}
-      settingsProfileDescription={t("data.settings_profile_description")}
-      settingsProfilePrivacyWarning={t("data.settings_profile_privacy_warning")}
-      settingsProfileInfoAriaLabel={t("data.settings_profile_info_aria_label")}
-      settingsProfileImportLabel={t("data.settings_profile_import")}
-      settingsProfileImportActionLabel={
-        controller.importingSettingsProfile ? t("data.settings_profile_importing") : t("data.settings_profile_import")
-      }
-      settingsProfileExportLabel={t("data.settings_profile_export")}
-      settingsProfileExportActionLabel={
-        controller.exportingSettingsProfile ? t("data.settings_profile_exporting") : t("data.settings_profile_export")
-      }
-      settingsProfileFileInputLabel={t("data.settings_profile_file_input")}
-      importingSettingsProfile={controller.importingSettingsProfile}
-      exportingSettingsProfile={controller.exportingSettingsProfile}
+      settingsProfileMovedNotice={t("data.settings_profile_moved")}
+      openSyncLabel={t("data.open_sync")}
       optimizationHeading={t("data.optimization")}
       vacuumSummary={t("data.vacuum_summary")}
       vacuumDescription={t("data.vacuum_description")}
@@ -134,8 +118,7 @@ export function DataSettings({
       onVacuum={() => void controller.handleVacuum()}
       onBackupDatabase={() => void controller.handleBackupDatabase()}
       onOpenLogDir={() => void controller.handleOpenLogDir()}
-      onImportSettingsProfile={(file) => void controller.handleImportSettingsProfileFile(file)}
-      onExportSettingsProfile={() => void controller.handleExportSettingsProfile()}
+      onOpenSync={() => openSettings("sync")}
     />
   );
 }

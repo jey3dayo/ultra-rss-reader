@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagImportPreview } from "@/api/schemas";
 import type { useFeedTagTransfer } from "@/components/settings/hooks/account-detail/use-feed-tag-transfer";
@@ -7,7 +7,7 @@ import { SettingsActionButton } from "@/components/settings/shared/settings-acti
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SurfaceCard } from "@/design-system";
 
-type Props = ReturnType<typeof useFeedTagTransfer>;
+type Props = ReturnType<typeof useFeedTagTransfer> & { accountPicker?: ReactNode };
 
 function summarize(rows: FeedTagImportPreview["rows"]) {
   const tags = { add: 0, existing: 0, conflict: 0 };
@@ -72,7 +72,7 @@ function Review({ preview, pending, disabled, onApply, onCancel }: Props) {
 export function FeedTagTransferView(props: Props) {
   const { t } = useTranslation("settings");
   const fileInput = useRef<HTMLInputElement>(null);
-  const { disabled, pending, preview, message, error, onSelect, onExport } = props;
+  const { disabled, pending, preview, message, error, onSelect, onExport, accountPicker } = props;
   const locked = disabled || !!pending;
   const selectButton = useRef<HTMLButtonElement>(null);
   const hadReview = useRef(false);
@@ -88,9 +88,9 @@ export function FeedTagTransferView(props: Props) {
       heading={t("feed_tag_file.heading")}
       note={t("feed_tag_file.note")}
       surface="flat"
-      className="mt-6"
       contentClassName="flex flex-col gap-3 pt-1"
     >
+      {accountPicker}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <input
           ref={fileInput}

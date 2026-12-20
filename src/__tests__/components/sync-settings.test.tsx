@@ -116,6 +116,12 @@ describe("SyncSettings", () => {
     expect(
       within(dialog).getByText("同期フォルダとファイルを使った端末間の引き継ぎを管理します。"),
     ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "手動ファイル移行(JSON)" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("renders English Sync heading and subtitle when selected", async () => {
@@ -141,6 +147,12 @@ describe("SyncSettings", () => {
     expect(within(dialog).getByRole("heading", { name: "Sync folder" })).toBeInTheDocument();
     expect(
       within(dialog).getByText("Manage cross-device transfer through sync folders and files."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Manual file transfer (JSON)" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "Use the sync folder above for everyday sync between devices. Use the JSON files below to move to another account or for one-off backups.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -201,8 +213,11 @@ describe("SyncSettings", () => {
       ],
     });
     expect(await screen.findByText("Not set up")).toBeVisible();
-    expect(screen.queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Local fixture")).not.toBeInTheDocument();
+    const folderSection = screen.getByRole("heading", { name: "Sync folder" }).closest("section");
+    if (!folderSection) throw new Error("expected Sync folder section");
+    expect(within(folderSection).queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
+    expect(within(folderSection).queryByText("Local fixture")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Target account" })).toBeInTheDocument();
     expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "remote" } });
     await user.click(screen.getByText("Feed tag sync"));
     expect(await screen.findByRole("button", { name: "Choose a folder and start syncing" })).toBeVisible();

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AccountDangerZoneView } from "@/components/settings/account-detail/danger-zone-view";
@@ -282,5 +282,37 @@ describe("AccountDangerZoneView", () => {
     await user.click(toggle);
 
     expect(onLocalSyncEnabledChange).toHaveBeenCalledWith(false);
+  });
+
+  it("shows the moved feed tag transfer guidance below OPML and opens sync settings", async () => {
+    const user = userEvent.setup();
+    const onOpenSync = vi.fn();
+
+    render(
+      <AccountDangerZoneView
+        dataHeading="Data"
+        dangerHeading="Danger Zone"
+        importLabel="Import OPML"
+        exportLabel="Export OPML"
+        deleteLabel="Delete account"
+        onImport={vi.fn()}
+        onExport={vi.fn()}
+        onRequestDelete={vi.fn()}
+        feedTagTransferNotice="Feed tag JSON transfer is available from Sync."
+        openSyncLabel="Open sync settings"
+        onOpenSync={onOpenSync}
+      />,
+    );
+
+    const dataSection = screen.getByRole("heading", { level: 3, name: "Data" }).closest("section");
+    if (!dataSection) throw new Error("expected the data section to be rendered");
+    expect(within(dataSection).getByText("Feed tag JSON transfer is available from Sync.")).toBeVisible();
+    const exportOpml = within(dataSection).getByRole("button", { name: "Export OPML" });
+    const guidance = within(dataSection).getByText("Feed tag JSON transfer is available from Sync.");
+    expect(exportOpml.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(within(dataSection).getByRole("button", { name: "Open sync settings" }));
+
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 });
