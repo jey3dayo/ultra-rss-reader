@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { LocalMcpAccessFailure } from "@/components/settings/shared/local-mcp-access-failure";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { LabeledSwitchRow } from "@/design-system";
@@ -10,6 +12,7 @@ type McpSupport = "checking" | "supported" | "unsupported";
 type Props = Pick<ReturnType<typeof useFeedTagSync>, "status" | "pending" | "failed" | "inboxFailed" | "change"> & {
   mcpSupport?: McpSupport;
   unavailable?: boolean;
+  accessFailure?: ReactNode;
   retry: () => void;
   retryInbox?: ReturnType<typeof useFeedTagSync>["retryInbox"];
 };
@@ -28,6 +31,9 @@ export function AgentInboxSection({ accountId }: { accountId: string }) {
       failed={sync.failed || sync.inboxConfigurationFailed}
       mcpSupport={mcpSupportFor(access.writeStatus, access.statusFailed)}
       unavailable={!access.statusFailed && access.writeStatus === "unavailable"}
+      accessFailure={
+        access.statusFailed ? <LocalMcpAccessFailure retrying={access.statusFetching} retry={access.retry} /> : null
+      }
     />
   );
 }
@@ -58,11 +64,13 @@ export function AgentInboxView({
   retryInbox,
   mcpSupport,
   unavailable,
+  accessFailure,
 }: Props) {
   const { t } = useTranslation("settings");
   const canEnable = Boolean(status?.enabled) && mcpSupport !== "checking";
   return (
     <div className="min-w-0 space-y-3">
+      {accessFailure}
       {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
       {failed && (
         <>

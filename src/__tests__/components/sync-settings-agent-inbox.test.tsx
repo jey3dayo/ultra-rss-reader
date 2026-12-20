@@ -258,11 +258,29 @@ it("allows disabling agent intake when MCP access fails", async () => {
   failAccess(true);
   await act(() => queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") }));
   await waitFor(() => expect(screen.queryByText(/Create shared feed tags/)).not.toBeInTheDocument());
+  expect(screen.getByText("Could not check access.")).toBeVisible();
   await user.click(screen.getByRole("switch", { name: "Agent requests" }));
   expect(calls).toContainEqual({
     cmd: "configure_feed_tag_sync",
     args: { accountId: "remote", setting: { action: "disable_inbox" } },
   });
+});
+
+it("shows the MCP access failure and retries it from the sync screen", async () => {
+  const user = userEvent.setup();
+  const { calls, failAccess, queryClient } = setup();
+  await screen.findByText(/Create shared feed tags/);
+  failAccess(true);
+  await act(() => queryClient.refetchQueries({ queryKey: queryKeys.localMcpAccess.byAccount("remote") }));
+  expect(await screen.findByText("Could not check access.")).toBeVisible();
+  expect(screen.getByRole("switch", { name: "Agent requests" })).toHaveAttribute("aria-disabled", "true");
+  const before = calls.filter(({ cmd }) => cmd === "get_local_mcp_access").length;
+  failAccess(false);
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "get_local_mcp_access").length).toBeGreaterThan(before));
+  expect(await screen.findByText(/Create shared feed tags/)).toBeVisible();
+  expect(screen.queryByText("Could not check access.")).not.toBeInTheDocument();
+  expect(screen.getByRole("switch", { name: "Agent requests" })).not.toHaveAttribute("aria-disabled");
 });
 
 it.each([

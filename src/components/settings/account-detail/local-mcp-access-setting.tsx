@@ -5,6 +5,7 @@ import { LabeledSwitchRow } from "@/design-system";
 import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 import { copyMcpClientSettings } from "../lib/mcp-client-settings";
 import { McpAccessView } from "../mcp-access-view";
+import { LocalMcpAccessFailure } from "../shared/local-mcp-access-failure";
 
 type Access = ReturnType<typeof useLocalMcpAccess>;
 type Props = { accountId: string; canSync?: boolean; freshRss?: boolean };
@@ -17,14 +18,7 @@ export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = fa
   return (
     <div className="min-w-0 space-y-2 text-sm text-foreground-soft">
       {!status && !statusFailed && <p role="status">{t("local_mcp.checking")}</p>}
-      {statusFailed && (
-        <>
-          <SettingsErrorCard message={t("local_mcp.check_failed")} />
-          <SettingsActionButton disabled={statusFetching} onClick={() => void retry()}>
-            {t("local_mcp.retry")}
-          </SettingsActionButton>
-        </>
-      )}
+      {statusFailed && <LocalMcpAccessFailure retrying={statusFetching} retry={retry} />}
       {status === "unsupported" ? (
         <p>{t("local_mcp.unsupported")}</p>
       ) : (
