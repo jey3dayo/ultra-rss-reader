@@ -1,6 +1,6 @@
-# Subscription tag folder sync
+# Feed tag folder sync
 
-- In Settings → Accounts, choose a private sync folder under Subscription tag sync. Select the same folder for the same FreshRSS account on each device. This does not change your FreshRSS subscriptions, categories, or server data.
+- In Settings → Feed tags, choose a private sync folder under Feed tag sync. Select the same folder for the same FreshRSS account on each device. This does not change your FreshRSS subscriptions, categories, or server data.
 - Tags already present on different devices are combined. If two tag IDs have the same name, the app retains both sets of assignments and asks you to confirm a merge.
 - Pause stops this app's access to the folder. When resuming, choose which edits made during the pause to share. Initially none are selected. A new tag must be selected before its assignments can be shared. A sync provider may continue copying files it already holds.
 - Change folder after moving the shared folder, or choose a new empty one on each device. Sync all devices first. Changing folders keeps the device ID, queue and pause status. The app republishes every shared operation stored on this device, including other devices’ edits, deletions and merges, under its original device ID and sequence. While enabled, it also carries over valid operations not yet seen in the old folder. A paused device does not read the old folder. Private and paused edits are never copied. If the server or username changed, disconnect first.
@@ -11,4 +11,4 @@
 - Only eight-digit operation names ending in .json are read. Sync conflict copies are ignored. If iCloud has offloaded an operation, download the folder to the device and retry. The app waits instead of publishing into an incomplete folder.
 - A scan stops above 65,536 operations and device directories or 64 MiB of JSON across all devices. Changing folders does not compact history. Keep the old folder intact and export a backup on every device before starting a separate sync group by disconnecting and reconnecting to a new empty folder. Compare tags first: disconnecting discards deletion history and reconnecting shares private edits.
 - Pick a writable folder on a filesystem that supports hard links for atomic no-overwrite writes, like the existing Local sync folder. The app displays a local warning if sync files cannot be read or written; FreshRSS sync can continue.
-- Subscription tags are not article labels. Article text, URLs, usernames and credentials are not read from or written into the operation files. Names you choose are stored as typed, so avoid putting secrets in tag names.
+- Feed tags are not article tags. Article text, URLs, usernames and credentials are not read from or written into the operation files. Names you choose are stored as typed, so avoid putting secrets in tag names.
