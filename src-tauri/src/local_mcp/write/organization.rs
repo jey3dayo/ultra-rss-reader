@@ -25,6 +25,7 @@ pub(super) struct OrganizationWrites {
 pub(super) enum Plan {
     Create { id: String, name: String },
     CreateFolder(folders::CreateFolderPlan),
+    DeleteFolder(folders::DeleteFolderPlan),
     DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
     Tags(Vec<LinkChange>),
@@ -223,12 +224,19 @@ impl Preview {
 impl Plan {
     pub(super) fn requires_maintenance(&self) -> bool {
         match self {
-            Self::CreateFolder(_) => true,
+            Self::CreateFolder(_) | Self::DeleteFolder(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
             Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
                 false
             }
+        }
+    }
+
+    pub(super) fn deleted_folder(&self) -> Option<&folders::DeleteFolderPlan> {
+        match self {
+            Self::DeleteFolder(folder) => Some(folder),
+            _ => None,
         }
     }
 
@@ -256,6 +264,7 @@ impl Plan {
             Self::CreateFolder(folder) => {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
+            Self::DeleteFolder(folder) => folder.summary(),
             Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
             Self::Tags(changes) => json!({
@@ -305,6 +314,10 @@ impl Plan {
                     json!({"folder_id": folder.id, "folder_key": folder.key(), "folder_name": folder.name, "folders_created": 1}),
                     true,
                 )
+            }
+            Self::DeleteFolder(folder) => {
+                folders::apply_delete(tx, folder)?;
+                (folder.result(), true)
             }
             Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
@@ -385,6 +398,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         } => {
             return folders::plan_batch(conn, account, subscription_ids, folder_id)
                 .map(Plan::MoveBatch);
+        }
+        Mutation::DeleteFolder { folder_id } => {
+            return folders::plan_delete(conn, account, folder_id).map(Plan::DeleteFolder);
         }
         Mutation::DeleteLabel { label_id } => {
             return label_delete::plan(conn, account, label_id).map(Plan::DeleteLabel);

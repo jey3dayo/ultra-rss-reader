@@ -29,7 +29,8 @@ pub(super) fn html_mime_mutation_success(path: &str, text: &str) -> bool {
         return quickadd
             || path.ends_with("/reader/api/0/edit-tag")
             || path.ends_with("/reader/api/0/subscription/edit")
-            || path.ends_with("/reader/api/0/rename-tag");
+            || path.ends_with("/reader/api/0/rename-tag")
+            || path.ends_with("/reader/api/0/disable-tag");
     }
     if !quickadd {
         return false;

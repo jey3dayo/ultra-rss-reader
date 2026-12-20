@@ -52,6 +52,32 @@ impl GReaderProvider {
         Ok(memberships)
     }
 
+    #[cfg(all(
+        feature = "local-mcp-preview",
+        any(debug_assertions, feature = "local-mcp-direct", test)
+    ))]
+    pub(crate) async fn folder_subscription_count(&self, remote_id: &str) -> DomainResult<usize> {
+        let snapshot = self.subscription_snapshot().await?;
+        let mut count = 0;
+        for feed in &snapshot.subscriptions {
+            let mut member = false;
+            for category in &feed.categories {
+                let (remote, _) = normalize_label_remote_id(
+                    &category.id,
+                    category.label.as_deref(),
+                )
+                .ok_or_else(|| {
+                    DomainError::Parse(
+                        "FreshRSS subscription snapshot contained an invalid label".to_string(),
+                    )
+                })?;
+                member |= remote == remote_id;
+            }
+            count += usize::from(member);
+        }
+        Ok(count)
+    }
+
     pub(super) async fn get_subscriptions_impl(&self) -> DomainResult<Vec<RemoteSubscription>> {
         let resp = self.subscription_snapshot().await?;
 

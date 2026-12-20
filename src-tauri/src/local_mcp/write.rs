@@ -58,6 +58,14 @@ pub(super) struct Create {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub(super) struct DeleteFolder {
+    pub(super) folder_id: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub(super) struct DeleteLabel {
     pub(super) label_id: String,
     pub(super) change: Control,
@@ -120,6 +128,9 @@ pub(super) enum Mutation {
     CreateFolder {
         name: String,
     },
+    DeleteFolder {
+        folder_id: String,
+    },
     DeleteLabel {
         label_id: String,
     },
@@ -147,6 +158,18 @@ pub(super) enum Mutation {
         subscription_ids: BTreeSet<String>,
         folder_id: String,
     },
+}
+
+impl DeleteFolder {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.folder_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::DeleteFolder {
+            folder_id: self.folder_id.clone(),
+        })
+    }
 }
 
 impl DeleteLabel {

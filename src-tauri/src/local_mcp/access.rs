@@ -393,6 +393,8 @@ fn refresh_routes(
                 organization_writes,
                 #[cfg(test)]
                 remote_move: None,
+                #[cfg(test)]
+                remote_delete: None,
                 syncing: syncing.clone(),
                 organization_gate: organization_gate.clone(),
                 on_folder_change: on_folder_change.clone(),
@@ -457,6 +459,8 @@ struct WorkerState {
     organization_writes: Arc<Mutex<OrganizationWrites>>,
     #[cfg(test)]
     remote_move: Option<TestRemoteMove>,
+    #[cfg(test)]
+    remote_delete: Option<folder_delete::TestRemoteDelete>,
 }
 
 impl WorkerState {
@@ -589,6 +593,15 @@ impl WorkerState {
             None
         };
         let (result, changed) = match plan.remote_moves() {
+            None if plan.deleted_folder().is_some() => {
+                drop(tx);
+                drop(manager);
+                let delete = plan.deleted_folder().ok_or(Failure::InvalidInput)?;
+                (
+                    self.apply_folder_delete(&plan, delete, grant, control, &digest)?,
+                    true,
+                )
+            }
             Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
@@ -641,9 +654,10 @@ impl WorkerState {
         writes.complete(control);
         if changed {
             match plan {
-                Plan::CreateFolder(_) | Plan::Move(_) | Plan::MoveBatch(_) => {
-                    (self.on_folder_change)(account)
-                }
+                Plan::CreateFolder(_)
+                | Plan::DeleteFolder(_)
+                | Plan::Move(_)
+                | Plan::MoveBatch(_) => (self.on_folder_change)(account),
                 _ => (self.on_label_change)(account),
             }
         }
@@ -873,5 +887,6 @@ fn page<T>(
     (items, cursor)
 }
 
+mod folder_delete;
 #[cfg(test)]
 mod tests;
