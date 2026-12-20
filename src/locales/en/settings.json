@@ -173,7 +173,7 @@
   },
   "tags": {
     "heading": "$t(common:terms.tags)",
-    "feed_tags_hint": "$t(common:terms.tags) are for articles. Names and colors are shared across accounts. Use $t(common:terms.labels) to organize subscriptions.",
+    "feed_tags_hint": "$t(common:terms.tags) are for articles. Names and colors are shared across accounts.",
     "new_name": "New $t(common:terms.tag)",
     "saved": "All $t(common:terms.tags)",
     "empty_state": "No $t(common:terms.tag_plural).",

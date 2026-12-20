@@ -173,7 +173,7 @@
   },
   "tags": {
     "heading": "$t(common:terms.tags)",
-    "feed_tags_hint": "$t(common:terms.tags)は記事に付けます。名前と色は全アカウントで共通です。購読の分類は「$t(common:terms.labels)」へ。",
+    "feed_tags_hint": "$t(common:terms.tags)は記事に付けます。名前と色は全アカウントで共通です。",
     "new_name": "新しい$t(common:terms.tags)",
     "saved": "$t(common:terms.tags)一覧",
     "empty_state": "$t(common:terms.tags)はありません。",
