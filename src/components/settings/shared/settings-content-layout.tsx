@@ -16,6 +16,7 @@ type SettingsContentLayoutProps = {
   titleLayout?: "sticky-centered" | "stacked-left";
   maxWidthClassName?: string;
   alignTitleToCardContent?: boolean;
+  titleControlId?: string;
   outerTestId?: string;
   contentTestId?: string;
   scrollBehavior?: "auto" | "always" | "never";
@@ -74,6 +75,7 @@ export function SettingsContentLayout({
   titleLayout = "sticky-centered",
   maxWidthClassName,
   alignTitleToCardContent = false,
+  titleControlId,
   outerTestId,
   contentTestId,
   scrollBehavior,
@@ -116,6 +118,8 @@ export function SettingsContentLayout({
           <h2
             id={titleId}
             data-testid="settings-content-title"
+            data-settings-control={titleControlId}
+            tabIndex={titleControlId ? -1 : undefined}
             className="font-sans text-[21px] leading-tight font-semibold tracking-[-0.02em] text-[color:var(--settings-shell-content-title)]"
           >
             {title}
@@ -137,6 +141,8 @@ export function SettingsContentLayout({
               <h2
                 id={titleId}
                 data-testid="settings-content-title"
+                data-settings-control={titleControlId}
+                tabIndex={titleControlId ? -1 : undefined}
                 className="font-sans text-[22px] font-medium tracking-[-0.03em] text-[color:var(--settings-shell-content-title)] sm:text-[24px]"
               >
                 {title}

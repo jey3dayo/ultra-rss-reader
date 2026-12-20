@@ -90,6 +90,20 @@ describe("Settings search from the command palette", () => {
     expect(useUiStore.getState().commandPaletteOpen).toBe(false);
   });
 
+  it("focuses the sync heading from the search catalog without an unavailable warning", async () => {
+    await i18n.changeLanguage("ja");
+    const user = userEvent.setup();
+    render(<SearchHarness />, { wrapper: createWrapper() });
+
+    await user.type(screen.getByRole("combobox"), ">同期フォルダ");
+    await user.click(await screen.findByRole("option", { name: "同期" }));
+
+    const settings = await screen.findByRole("dialog", { name: "環境設定" });
+    await waitFor(() => expect(within(settings).getByRole("heading", { name: "同期" })).toHaveFocus());
+    expect(useUiStore.getState().settingsCategory).toBe("sync");
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
   it("navigates within an already open settings dialog and respects a pending-save lock", async () => {
     const user = userEvent.setup();
     useUiStore.setState({ commandPaletteOpen: false });

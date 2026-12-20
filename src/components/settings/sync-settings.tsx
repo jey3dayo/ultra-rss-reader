@@ -9,6 +9,7 @@ export function SyncSettings() {
       title={t("sync.heading")}
       subtitle={t("sync.subtitle")}
       titleLayout="stacked-left"
+      titleControlId="sync"
       outerTestId="sync-settings-root"
     >
       {null}
