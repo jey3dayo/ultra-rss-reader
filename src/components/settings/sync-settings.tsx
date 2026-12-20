@@ -20,7 +20,6 @@ export function SyncSettings() {
       title={t("sync.heading")}
       subtitle={t("sync.subtitle")}
       titleLayout="stacked-left"
-      titleControlId="sync"
       outerTestId="sync-settings-root"
     >
       <div className="grid gap-4">
@@ -34,7 +33,7 @@ export function SyncSettings() {
 function SyncSection({ children }: { children: ReactNode }) {
   const { t } = useTranslation("settings");
   return (
-    <SettingsSection heading={t("sync.folder_heading")} surface="flat">
+    <SettingsSection heading={t("sync.folder_heading")} headingControlId="sync-folder" surface="flat">
       {children}
     </SettingsSection>
   );
@@ -44,57 +43,44 @@ function SyncAccountSettings() {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
-  if (!accounts.data) {
-    return (
-      <SyncSection>
-        <p role="status" className="text-sm text-foreground-soft">
-          {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
-        </p>
-      </SyncSection>
-    );
-  }
-  const items = accounts.data.filter(({ kind }) => kind === "FreshRss");
-  if (items.length === 0) {
-    return (
-      <SyncSection>
-        <p role="status" className="text-sm text-foreground-soft">
-          {t("sync.freshrss_required")}
-        </p>
-      </SyncSection>
-    );
-  }
-  return <SyncAccountPicker items={items} />;
-}
-
-function SyncAccountPicker({ items }: { items: readonly AccountDto[] }) {
-  const { t } = useTranslation("settings");
   const initialAccountId = useUiStore((state) => state.settingsSyncAccountId);
+  const items = accounts.data?.filter(({ kind }) => kind === "FreshRss") ?? [];
   const [accountId, setAccountId] = useState(() => items.find(({ id }) => id === initialAccountId)?.id ?? items[0]?.id);
-  const current = items.find(({ id }) => id === accountId) ?? items[0];
-  if (!current) return null;
+  const selectedId = accountId ?? items.find(({ id }) => id === initialAccountId)?.id ?? items[0]?.id;
+  const current = items.find(({ id }) => id === selectedId) ?? items[0];
 
   return (
     <div className="grid gap-4">
       <SyncSection>
-        <div className="min-w-0 space-y-4">
-          {items.length === 1 ? (
-            <p className="text-sm text-foreground-soft">
-              {t("labels.account")} <strong className="font-medium text-foreground">{current.name}</strong>
-            </p>
-          ) : (
-            <LabeledSelectRow
-              label={t("labels.account")}
-              name="sync-account"
-              settingsControlId="sync-account"
-              value={current.id}
-              options={items.map(({ id, name }) => ({ value: id, label: name }))}
-              onChange={setAccountId}
-            />
-          )}
-          <AccountFeedTagSync key={current.id} account={current} />
-        </div>
+        {!accounts.data ? (
+          <p role="status" className="text-sm text-foreground-soft">
+            {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
+          </p>
+        ) : current ? (
+          <div className="min-w-0 space-y-4">
+            {items.length === 1 ? (
+              <p className="text-sm text-foreground-soft">
+                {t("labels.account")} <strong className="font-medium text-foreground">{current.name}</strong>
+              </p>
+            ) : (
+              <LabeledSelectRow
+                label={t("labels.account")}
+                name="sync-account"
+                settingsControlId="sync-account"
+                value={current.id}
+                options={items.map(({ id, name }) => ({ value: id, label: name }))}
+                onChange={setAccountId}
+              />
+            )}
+            <AccountFeedTagSync key={current.id} account={current} />
+          </div>
+        ) : (
+          <p role="status" className="text-sm text-foreground-soft">
+            {t("sync.freshrss_required")}
+          </p>
+        )}
       </SyncSection>
-      <AccountAgentInbox key={`inbox-${current.id}`} account={current} />
+      {accounts.data && current && <AccountAgentInbox key={`inbox-${current.id}`} account={current} />}
     </div>
   );
 }
@@ -120,7 +106,7 @@ function AccountAgentInbox({ account }: { account: AccountDto }) {
   if (!isValidRequiredHttpServerUrl(serverUrl)) return null;
 
   return (
-    <SettingsSection heading={t("tag_sync.inbox_heading")} surface="flat">
+    <SettingsSection heading={t("tag_sync.inbox_heading")} headingControlId="agent-inbox" surface="flat">
       <AgentInboxSection accountId={account.id} />
     </SettingsSection>
   );

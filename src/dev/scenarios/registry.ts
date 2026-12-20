@@ -77,6 +77,7 @@ export const DEV_SCENARIO_SETTINGS_ROUTES = {
   [DEV_SCENARIO_ID.openSettingsTags]: "tags",
   [DEV_SCENARIO_ID.openSettingsShortcuts]: "shortcuts",
   [DEV_SCENARIO_ID.openSettingsActions]: "actions",
+  [DEV_SCENARIO_ID.openSettingsSync]: "sync",
   [DEV_SCENARIO_ID.openSettingsData]: "data",
   [DEV_SCENARIO_ID.openSettingsDebug]: "debug",
   [DEV_SCENARIO_ID.openSettingsAccounts]: "accounts",
@@ -161,6 +162,13 @@ const DEV_SCENARIO_DETAILS: Record<DevScenarioId, Omit<DevScenario, "id">> = {
     keywords: ["settings", "actions"],
     run: createUiBackedDevScenarioRunner((ui) =>
       ui.openSettings(DEV_SCENARIO_SETTINGS_ROUTES[DEV_SCENARIO_ID.openSettingsActions]),
+    ),
+  },
+  [DEV_SCENARIO_ID.openSettingsSync]: {
+    title: "Open settings sync",
+    keywords: ["settings", "sync", "同期", "同期フォルダ", "エージェント受付"],
+    run: createUiBackedDevScenarioRunner((ui) =>
+      ui.openSettings(DEV_SCENARIO_SETTINGS_ROUTES[DEV_SCENARIO_ID.openSettingsSync]),
     ),
   },
   [DEV_SCENARIO_ID.openSettingsData]: {

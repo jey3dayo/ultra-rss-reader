@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
-import { FeedTagTransferView } from "@/components/settings/account-detail/feed-tag-transfer-view";
+import { FeedTagTransferContent } from "@/components/settings/account-detail/feed-tag-transfer-view";
 import { useFeedTagTransfer } from "@/components/settings/hooks/account-detail/use-feed-tag-transfer";
 import { useSettingsProfileController } from "@/components/settings/hooks/use-settings-profile-controller";
 import { SettingsProfileSection } from "@/components/settings/settings-profile-section";
@@ -38,29 +38,30 @@ function ManualFeedTagTransferSection() {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const accounts = useAccounts();
+  const items = accounts.data?.filter(({ kind }) => kind === "Local" || kind === "FreshRss") ?? [];
+  const hasItems = items.length > 0;
 
-  if (!accounts.data) {
-    return (
-      <SettingsSection heading={t("feed_tag_file.heading")} surface="flat" contentClassName="pt-1">
+  return (
+    <SettingsSection
+      heading={t("feed_tag_file.heading")}
+      headingControlId="feed-tag-transfer"
+      note={hasItems ? t("feed_tag_file.note") : undefined}
+      surface="flat"
+      contentClassName={hasItems ? "flex flex-col gap-3 pt-1" : "pt-1"}
+    >
+      {!accounts.data ? (
         <p role="status" className="text-sm text-foreground-soft">
           {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
         </p>
-      </SettingsSection>
-    );
-  }
-
-  const items = accounts.data.filter(({ kind }) => kind === "Local" || kind === "FreshRss");
-  if (items.length === 0) {
-    return (
-      <SettingsSection heading={t("feed_tag_file.heading")} surface="flat" contentClassName="pt-1">
+      ) : hasItems ? (
+        <ManualFeedTagTransferPicker items={items} />
+      ) : (
         <p role="status" className="text-sm text-foreground-soft">
           {t("labels.no_account")}
         </p>
-      </SettingsSection>
-    );
-  }
-
-  return <ManualFeedTagTransferPicker items={items} />;
+      )}
+    </SettingsSection>
+  );
 }
 
 function ManualFeedTagTransferPicker({ items }: { items: readonly AccountDto[] }) {
@@ -109,5 +110,5 @@ function ManualFeedTagTransferAccount({
       />
     );
 
-  return <FeedTagTransferView {...transfer} accountPicker={accountPicker} />;
+  return <FeedTagTransferContent {...transfer} accountPicker={accountPicker} />;
 }

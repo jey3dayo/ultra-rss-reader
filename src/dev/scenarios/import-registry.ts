@@ -16,6 +16,7 @@ export const DEV_SCENARIO_MODULE_IMPORTERS = {
   [DEV_SCENARIO_ID.openSettingsTags]: loadDevScenariosRegistryModule,
   [DEV_SCENARIO_ID.openSettingsShortcuts]: loadDevScenariosRegistryModule,
   [DEV_SCENARIO_ID.openSettingsActions]: loadDevScenariosRegistryModule,
+  [DEV_SCENARIO_ID.openSettingsSync]: loadDevScenariosRegistryModule,
   [DEV_SCENARIO_ID.openSettingsData]: loadDevScenariosRegistryModule,
   [DEV_SCENARIO_ID.openSettingsDebug]: loadDevScenariosRegistryModule,
   [DEV_SCENARIO_ID.openSettingsAccounts]: loadDevScenariosRegistryModule,

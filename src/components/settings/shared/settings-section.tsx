@@ -6,6 +6,7 @@ import { SETTINGS_SECTION_BORDER_CLASS } from "./settings-surface";
 
 type SettingsSectionProps = {
   heading: string;
+  headingControlId?: string;
   headingAccessory?: ReactNode;
   children: ReactNode;
   note?: string;
@@ -19,6 +20,7 @@ type SettingsSectionProps = {
 
 export function SettingsSection({
   heading,
+  headingControlId,
   headingAccessory,
   children,
   note,
@@ -35,11 +37,15 @@ export function SettingsSection({
   );
   const sectionHeading = headingAccessory ? (
     <div className="mb-2.5 flex min-w-0 items-center gap-1.5 sm:mb-3">
-      <SectionHeading className={cn("mb-0 min-w-0", headingClassName)}>{heading}</SectionHeading>
+      <SectionHeading className={cn("mb-0 min-w-0", headingClassName)} settingsControlId={headingControlId}>
+        {heading}
+      </SectionHeading>
       <span className="shrink-0">{headingAccessory}</span>
     </div>
   ) : (
-    <SectionHeading className={cn("mb-2.5 sm:mb-3", headingClassName)}>{heading}</SectionHeading>
+    <SectionHeading className={cn("mb-2.5 sm:mb-3", headingClassName)} settingsControlId={headingControlId}>
+      {heading}
+    </SectionHeading>
   );
 
   if (surface === "flat") {

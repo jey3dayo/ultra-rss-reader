@@ -56,7 +56,12 @@ export function SettingsProfileSection({
   };
 
   return (
-    <SettingsSection heading={t("data.settings_profile")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+    <SettingsSection
+      heading={t("data.settings_profile")}
+      headingControlId="settings-profile"
+      surface="flat"
+      className={SETTINGS_SECTION_PADDING_CLASS}
+    >
       <LabeledControlRow
         label={t("data.settings_profile_export")}
         description={t("data.settings_profile_privacy_warning")}

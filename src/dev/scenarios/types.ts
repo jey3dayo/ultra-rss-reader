@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { AccountDto, ArticleDto, FeedDto, TagDto } from "@/api/tauri-commands";
 import { DEV_SCENARIO_ID, DEV_SCENARIO_IDS, type DevScenarioId } from "@/dev/scenario-ids";
 import type { AppAction } from "@/lib/app-actions";
+import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 import type { ArticleEngagement } from "@/stores/ui-store.types";
 
 export type { DevScenarioId };
@@ -21,19 +22,7 @@ export type DevScenarioContext = {
     selectArticle(id: string, options?: { engagement?: ArticleEngagement }): void;
     openBrowser(url: string): void;
     setViewMode(mode: "all" | "unread" | "starred"): void;
-    openSettings(
-      tab?:
-        | "general"
-        | "appearance"
-        | "mute"
-        | "reading"
-        | "shortcuts"
-        | "actions"
-        | "data"
-        | "debug"
-        | "tags"
-        | "accounts",
-    ): void;
+    openSettings(tab?: SettingsCategory): void;
     openSettingsAccount(id: string): void;
     openSubscriptionsIndex(): void;
     openAddFeedDialog(): void;
