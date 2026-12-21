@@ -120,6 +120,43 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
 });
 
+it("warns when the folder has only another group's history", () => {
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        other_group_history_only: true,
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByText(/other_group_history_only|another sync group|別の同期グループ/u)).toBeDefined();
+  view.rerender(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        other_group_history_only: false,
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.queryByText(/other_group_history_only|another sync group|別の同期グループ/u)).toBeNull();
+});
+
 it("shows the saved folder name and opens it for the account", async () => {
   vi.clearAllMocks();
   vi.mocked(openSyncFolder).mockResolvedValueOnce(Result.succeed(null));

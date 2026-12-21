@@ -47,6 +47,17 @@ export const Paused: Story = {
     },
   },
 };
+export const OtherGroupHistory: Story = {
+  args: {
+    status: {
+      configured: true,
+      enabled: true,
+      other_group_history_only: true,
+      changes: [],
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+    },
+  },
+};
 export const Conflict: Story = {
   args: {
     status: {

@@ -3,17 +3,19 @@ use crate::domain::feed_tag::FeedTagChange;
 use crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository;
 use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};
 
-fn member(db_path: &Path, folder: &Path) -> Mutex<DbManager> {
+fn member_with_username(db_path: &Path, folder: &Path, username: &str) -> Mutex<DbManager> {
     let db = DbManager::new(db_path).unwrap();
     let account = AccountFixture::local("a");
     account.insert(db.writer());
     FeedFixture::new(&account.id, "feed")
         .remote_id("feed/17")
         .insert(db.writer());
-    db.writer().execute(
-        "UPDATE accounts SET kind='FreshRss',server_url='https://example.test',username='fixture'",
-        [],
-    ).unwrap();
+    db.writer()
+        .execute(
+            "UPDATE accounts SET kind='FreshRss',server_url='https://example.test',username=?1",
+            [username],
+        )
+        .unwrap();
     let db = Mutex::new(db);
     configure(
         &db,
@@ -23,6 +25,10 @@ fn member(db_path: &Path, folder: &Path) -> Mutex<DbManager> {
     )
     .unwrap();
     db
+}
+
+fn member(db_path: &Path, folder: &Path) -> Mutex<DbManager> {
+    member_with_username(db_path, folder, "fixture")
 }
 
 fn tags<T>(db: &Mutex<DbManager>, action: impl FnOnce(SqliteFeedTagRepository<'_>) -> T) -> T {
@@ -201,6 +207,25 @@ fn status_exposes_only_the_saved_folder_name_while_configured() {
     configure(&db, "a", Setting::Disconnect, None).unwrap();
     let disconnected = status(&db, "a").unwrap();
     assert!(disconnected.sync_folder_name.is_none());
+}
+
+#[test]
+fn status_warns_only_when_the_folder_has_history_from_another_group() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("shared");
+    std::fs::create_dir(&folder).unwrap();
+    let first = member_with_username(&root.path().join("first.db"), &folder, "fixture");
+    tags(&first, |repo| repo.create("Comic").unwrap());
+    sync(&first);
+    assert!(!status(&first, "a").unwrap().other_group_history_only);
+
+    let second = member_with_username(&root.path().join("second.db"), &folder, "Fixture");
+    assert_ne!(channel(&first).group, channel(&second).group);
+    assert!(status(&second, "a").unwrap().other_group_history_only);
+
+    tags(&second, |repo| repo.create("Archive").unwrap());
+    sync(&second);
+    assert!(!status(&second, "a").unwrap().other_group_history_only);
 }
 
 #[test]

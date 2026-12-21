@@ -105,6 +105,22 @@ it("accepts held conflict names and rejects counts or blank names", () => {
   ).toThrow();
 });
 
+it("accepts an other-group-only history warning and rejects non-booleans", () => {
+  const response = {
+    configured: true,
+    enabled: true,
+    other_group_history_only: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+  };
+  expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
+  expect(parse(FeedTagSyncStatusSchema, { ...response, other_group_history_only: false })).toEqual({
+    ...response,
+    other_group_history_only: false,
+  });
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, other_group_history_only: "true" })).toThrow();
+});
+
 it("exposes only a nonblank folder name for the chosen sync folder", () => {
   const response = {
     configured: true,

@@ -315,6 +315,7 @@
     "unsupported_folder": "ハードリンクを作成できませんでした。ハードリンクに対応した書き込み可能なフォルダを選んでください。",
     "local_conflicts": "端末内だけの$t(common:terms.labels)変更と名前が重なるため、{{names}} をこの端末で保留しています。$t(common:terms.labels)名を変更すると、もう一度照合します。",
     "local_conflicts_separator": "、",
+    "other_group_history_only": "このフォルダには別の同期グループの履歴だけがあります。すべての端末で FreshRSS のサーバー URL とユーザー名（大文字・小文字を含む）が同じか確認してください。",
     "pause": "同期を一時停止",
     "unconfirmed": "このアカウントの同期結果を確認できませんでした。同期設定を確認して、もう一度お試しください。",
     "sync_now": "$t(common:terms.labels)を今すぐ同期",

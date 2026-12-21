@@ -315,6 +315,7 @@
     "unsupported_folder": "Could not create a hard link. Choose a writable folder that supports hard links.",
     "local_conflicts": "Conflicting $t(common:terms.label_plural) held on this device: {{names}}. Change the local $t(common:terms.label) name to check again.",
     "local_conflicts_separator": ", ",
+    "other_group_history_only": "This folder contains history only from another sync group. Check that every device uses the same FreshRSS server URL and username, including capitalization.",
     "pause": "Pause sync",
     "unconfirmed": "Could not verify the sync result for this account. Check your sync settings and try again.",
     "sync_now": "Sync $t(common:terms.label_plural) now",

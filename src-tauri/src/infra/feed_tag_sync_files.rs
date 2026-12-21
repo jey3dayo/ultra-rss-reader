@@ -268,7 +268,7 @@ fn write_operations(
     Ok(())
 }
 
-fn operation_name(name: &str) -> bool {
+pub(crate) fn operation_name(name: &str) -> bool {
     name.strip_suffix(".json")
         .is_some_and(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
 }
