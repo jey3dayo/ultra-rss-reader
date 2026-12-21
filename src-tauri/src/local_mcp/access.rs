@@ -584,14 +584,15 @@ impl WorkerState {
         if control.mode == Mode::Preview {
             return writes.preview(&tx, account, client, control, mutation);
         }
-        let (plan, digest, pending) =
+        let (plan, digest, pending, settled) =
             match writes.prepare(&tx, account, grant, client, control, &mutation)? {
                 Prepared::Replay(value) => return Ok(value),
                 Prepared::Apply {
                     plan,
                     digest,
                     pending,
-                } => (plan, digest, pending),
+                    settled,
+                } => (plan, digest, pending, settled),
             };
         let _maintenance = if plan.requires_maintenance() {
             Some(
@@ -663,7 +664,30 @@ impl WorkerState {
                 let rename = plan.renamed_subscription().ok_or(Failure::InvalidInput)?;
                 let changed = rename.changed();
                 if changed && rename.fresh_rss() {
-                    self.execute_remote_subscription_rename(rename)?;
+                    self.execute_remote_subscription_rename(rename, &mut || {
+                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                        let tx = Transaction::new_unchecked(
+                            manager.writer(),
+                            TransactionBehavior::Immediate,
+                        )
+                        .map_err(|_| Failure::Unavailable)?;
+                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                            return Err(Failure::AccessDenied);
+                        }
+                        let Prepared::Apply {
+                            plan: current,
+                            pending: still_pending,
+                            ..
+                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
+                        else {
+                            return Err(Failure::RequestIdConflict);
+                        };
+                        if current != plan || pending != still_pending {
+                            return Err(Failure::PreviewChanged);
+                        }
+                        tx.commit().map_err(|_| Failure::Unavailable)?;
+                        Ok(())
+                    })?;
                 }
                 let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
                 let tx =
@@ -674,7 +698,7 @@ impl WorkerState {
                 }
                 let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
                 tx.commit().map_err(|_| Failure::Unavailable)?;
-                (result, changed)
+                (result, changed || settled)
             }
             Some(remote_moves) => {
                 drop(tx);

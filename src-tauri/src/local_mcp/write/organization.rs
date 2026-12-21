@@ -58,6 +58,7 @@ pub(super) enum Prepared {
         plan: Plan,
         digest: String,
         pending: bool,
+        settled: bool,
     },
 }
 
@@ -190,6 +191,7 @@ impl OrganizationWrites {
                 plan,
                 digest,
                 pending: true,
+                settled: false,
             });
         }
         let (key, preview) = self
@@ -210,8 +212,9 @@ impl OrganizationWrites {
                 error
             }
         })?;
+        let mut settled = false;
         if current != preview.plan {
-            let settled = matches!(
+            settled = matches!(
                 (&preview.plan, &current),
                 (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
                     if expected.settles(current)
@@ -224,6 +227,7 @@ impl OrganizationWrites {
             plan: current,
             digest,
             pending: false,
+            settled,
         })
     }
 

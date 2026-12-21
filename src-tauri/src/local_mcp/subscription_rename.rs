@@ -2,20 +2,43 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 
 use super::{metadata::safe_text, protocol::Failure};
+use crate::domain::account::Account;
 use crate::domain::provider::ProviderKind;
 use crate::domain::types::AccountId;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_feed_tag::inbox;
 use crate::repository::account::AccountRepository;
 
-#[derive(Clone, PartialEq, Eq)]
+mod remote;
+
+pub(super) use remote::prepare_remote_rename;
+#[cfg(test)]
+pub(super) use remote::rename_with_session;
+
+#[derive(Clone)]
 pub(super) struct RenamePlan {
     id: String,
     feed_id: String,
     from: String,
     to: String,
-    fresh_rss: bool,
+    remote_id: Option<String>,
+    account: Account,
 }
+
+impl PartialEq for RenamePlan {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.feed_id == other.feed_id
+            && self.from == other.from
+            && self.to == other.to
+            && self.remote_id == other.remote_id
+            && self.account.id == other.account.id
+            && self.account.kind == other.account.kind
+            && self.account.server_url == other.account.server_url
+            && self.account.username == other.account.username
+    }
+}
+impl Eq for RenamePlan {}
 
 pub(super) fn plan(
     conn: &Connection,
@@ -27,21 +50,19 @@ pub(super) fn plan(
         .find_by_id(&AccountId(account.to_owned()))
         .map_err(|_| Failure::Unavailable)?
         .ok_or(Failure::AccessDenied)?;
-    let fresh_rss = match account_row.kind {
-        ProviderKind::FreshRss => true,
-        ProviderKind::Local => false,
-        ProviderKind::Quarantined => return Err(Failure::AccessDenied),
-    };
+    if matches!(account_row.kind, ProviderKind::Quarantined) {
+        return Err(Failure::AccessDenied);
+    }
     let feed_id = inbox::local_subscription_ids(conn, account)
         .map_err(|_| Failure::Unavailable)?
         .into_iter()
         .find_map(|(feed, opaque)| (opaque == subscription_id).then_some(feed))
         .ok_or(Failure::InvalidInput)?;
-    let from: String = conn
+    let (from, remote_id): (String, Option<String>) = conn
         .query_row(
-            "SELECT title FROM feeds WHERE id=?1 AND account_id=?2",
+            "SELECT title, remote_id FROM feeds WHERE id=?1 AND account_id=?2",
             params![feed_id, account],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(|_| Failure::Unavailable)?
@@ -51,7 +72,8 @@ pub(super) fn plan(
         feed_id,
         from,
         to: name.to_owned(),
-        fresh_rss,
+        remote_id,
+        account: account_row,
     })
 }
 
@@ -61,11 +83,15 @@ impl RenamePlan {
     }
 
     pub(super) fn fresh_rss(&self) -> bool {
-        self.fresh_rss
+        matches!(self.account.kind, ProviderKind::FreshRss)
     }
 
-    pub(super) fn feed_id(&self) -> &str {
-        &self.feed_id
+    pub(super) fn account(&self) -> &Account {
+        &self.account
+    }
+
+    pub(super) fn remote_id(&self) -> Option<&str> {
+        self.remote_id.as_deref()
     }
 
     pub(super) fn new_name(&self) -> &str {
@@ -76,7 +102,11 @@ impl RenamePlan {
         self.changed()
             && current.id == self.id
             && current.feed_id == self.feed_id
-            && current.fresh_rss == self.fresh_rss
+            && current.remote_id == self.remote_id
+            && current.account.id == self.account.id
+            && current.account.kind == self.account.kind
+            && current.account.server_url == self.account.server_url
+            && current.account.username == self.account.username
             && current.from == self.to
             && current.to == self.to
             && !current.changed()

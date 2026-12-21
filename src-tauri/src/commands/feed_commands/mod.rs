@@ -137,13 +137,11 @@ pub(super) use feed_add::{
     validate_add_freshrss_feed_preflight_in_db, validate_add_freshrss_subscription_unique_in_db,
     validate_add_local_feed_account_in_db, validate_add_local_feed_duplicate_url_in_db,
 };
-#[cfg(any(test, feature = "local-mcp-preview"))]
-pub(crate) use feed_mutations::rename_feed_with_remote_sync_boundary;
 #[cfg(test)]
 pub(super) use feed_mutations::{
     delete_feed_in_db, delete_feed_with_provider_sync_boundary,
     delete_feed_with_remote_sync_boundary, delete_feed_with_sync_boundary, rename_feed_in_db,
-    update_feed_url_in_db, update_feed_url_with_boundary,
+    rename_feed_with_remote_sync_boundary, update_feed_url_in_db, update_feed_url_with_boundary,
 };
 pub(super) use feed_mutations::{load_delete_feed_account, load_feed_for_delete};
 #[cfg(test)]

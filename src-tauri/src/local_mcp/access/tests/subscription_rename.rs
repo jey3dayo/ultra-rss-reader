@@ -107,7 +107,7 @@ fn rename_subscription_applies_local_account_without_remote_calls() {
     let (_, mut worker) = organization_worker("local", false);
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
-    worker.remote_subscription_rename = Some(Arc::new(move |_| {
+    worker.remote_subscription_rename = Some(Arc::new(move |_, _| {
         observed.fetch_add(1, Ordering::Relaxed);
         Err(Failure::Unavailable)
     }));
@@ -213,9 +213,9 @@ fn rename_subscription_remote_failure_keeps_local_name_and_leaves_no_pending() {
     let calls = Arc::new(AtomicUsize::new(0));
     let fail = Arc::new(AtomicUsize::new(1));
     let (observed, failing) = (calls.clone(), fail.clone());
-    worker.remote_subscription_rename = Some(Arc::new(move |rename| {
-        assert_eq!(rename.feed_id(), "a-1");
+    worker.remote_subscription_rename = Some(Arc::new(move |rename, persist| {
         assert_eq!(rename.new_name(), "Renamed");
+        persist()?;
         observed.fetch_add(1, Ordering::Relaxed);
         if failing.swap(0, Ordering::Relaxed) == 1 {
             Err(Failure::Unavailable)
@@ -334,18 +334,24 @@ fn rename_subscription_recovers_same_apply_after_service_updated_local_title() {
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
     let db = worker.db.clone();
-    worker.remote_subscription_rename = Some(Arc::new(move |rename| {
+    worker.remote_subscription_rename = Some(Arc::new(move |rename, persist| {
+        persist()?;
         observed.fetch_add(1, Ordering::Relaxed);
         db.lock()
             .unwrap()
             .writer()
             .execute(
-                "UPDATE feeds SET title=?1 WHERE id=?2",
-                params![rename.new_name(), rename.feed_id()],
+                "UPDATE feeds SET title=?1 WHERE id='a-1'",
+                [rename.new_name()],
             )
             .unwrap();
         Ok(())
     }));
+    let notifications = Arc::new(AtomicUsize::new(0));
+    let observed = notifications.clone();
+    worker.on_folder_change = Arc::new(move |_| {
+        observed.fetch_add(1, Ordering::Relaxed);
+    });
     let client = Uuid::new_v4();
     let call = |operation| worker.dispatch(organization_request("a", client, operation));
     let subscription_id = inbox::local_subscription_ids(worker.db.lock().unwrap().reader(), "a")
@@ -378,6 +384,7 @@ fn rename_subscription_recovers_same_apply_after_service_updated_local_title() {
         Err(Failure::Unavailable)
     );
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(notifications.load(Ordering::Relaxed), 0);
     let title: String = worker
         .db
         .lock()
@@ -407,6 +414,7 @@ fn rename_subscription_recovers_same_apply_after_service_updated_local_title() {
     assert_eq!(applied["subscription_name"], "Renamed");
     assert_eq!(applied["subscriptions_renamed"], 0);
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(notifications.load(Ordering::Relaxed), 1);
     assert_eq!(
         call(rename_op(
             &subscription_id,
@@ -416,6 +424,7 @@ fn rename_subscription_recovers_same_apply_after_service_updated_local_title() {
         Ok(applied)
     );
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(notifications.load(Ordering::Relaxed), 1);
 }
 
 #[test]
@@ -423,7 +432,8 @@ fn rename_subscription_rejects_stale_preview_without_remote_call() {
     let (_, mut worker) = organization_worker("a", false);
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
-    worker.remote_subscription_rename = Some(Arc::new(move |_| {
+    worker.remote_subscription_rename = Some(Arc::new(move |_, persist| {
+        persist()?;
         observed.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }));
