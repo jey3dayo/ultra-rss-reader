@@ -246,6 +246,11 @@ export function FeedTagSyncView({
       ) : (
         status?.configured && !status.enabled && <Resume changes={status.changes} disabled={pending} change={change} />
       )}
+      {status?.other_group_history_only && (
+        <p role="status" className="break-words text-sm text-foreground-soft">
+          {t("tag_sync.other_group_history_only")}
+        </p>
+      )}
       {status?.enabled && (
         <>
           <div className="flex flex-wrap gap-2">

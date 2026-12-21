@@ -20,6 +20,7 @@ export function feedTagSyncSummary({
   if (
     failed ||
     status?.reconnect_required ||
+    status?.other_group_history_only ||
     inboxFailed ||
     (status?.enabled &&
       (status.report.unmatched ||

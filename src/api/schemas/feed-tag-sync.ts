@@ -46,6 +46,7 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   outbox_count: v.optional(v.nullable(count)),
   inbox_folder: v.optional(v.nullable(v.string())),
   inbox_held: v.optional(v.boolean()),
+  other_group_history_only: v.optional(v.boolean()),
   changes: v.array(
     s.strictObject({
       id: changeId,

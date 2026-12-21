@@ -7,7 +7,7 @@ use rusqlite::{Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 use super::app_error::{lock_db, AppError, AppErrorKind};
-use super::sync_folder::sync_folder_display_name;
+use super::sync_folder::{other_group_history_only, sync_folder_display_name};
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
@@ -36,6 +36,7 @@ pub struct Status {
     outbox_count: usize,
     inbox_folder: Option<String>,
     inbox_held: bool,
+    other_group_history_only: bool,
     report: daily::Report,
 }
 
@@ -71,59 +72,74 @@ pub enum Setting {
 }
 
 pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, AppError> {
-    let guard = lock_db(db)?;
-    let conn = guard.reader();
-    let channel = daily::channel(conn, account)?;
-    let configured = channel.is_some();
-    let reconnect_required = match &channel {
-        Some(ch) => !ch.matches_account(conn)?,
-        None => false,
-    };
-    let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
-    let inbox_folder = match channel {
-        Some(ch) if !reconnect_required => inbox_db::receiver(conn, account)?
-            .map(|receiver| relative_directory(&ch.group, &receiver)),
-        _ => None,
-    };
-    let inbox_held =
-        enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
-    let sync_folder_name = if configured {
-        daily::saved_folder(conn, account)?
-            .as_deref()
-            .and_then(sync_folder_display_name)
-    } else {
-        None
-    };
-    let last_sync_at = if configured {
-        daily::last_sync_at(conn, account)?
-    } else {
-        None
-    };
-    let outbox_count = if configured {
-        daily::outbox_count(conn, account)?
-    } else {
-        0
-    };
-    Ok(Status {
-        configured,
-        reconnect_required,
-        enabled,
-        sync_folder_name,
-        last_sync_at,
-        outbox_count,
-        inbox_folder,
-        inbox_held,
-        changes: if configured && !enabled && !reconnect_required {
-            daily::paused_changes(conn, account)?
+    let (mut status, folder_group) = {
+        let guard = lock_db(db)?;
+        let conn = guard.reader();
+        let channel = daily::channel(conn, account)?;
+        let configured = channel.is_some();
+        let reconnect_required = match &channel {
+            Some(ch) => !ch.matches_account(conn)?,
+            None => false,
+        };
+        let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
+        let inbox_folder = match &channel {
+            Some(ch) if !reconnect_required => inbox_db::receiver(conn, account)?
+                .map(|receiver| relative_directory(&ch.group, &receiver)),
+            _ => None,
+        };
+        let inbox_held =
+            enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
+        let saved_folder = if configured {
+            daily::saved_folder(conn, account)?
         } else {
-            Vec::new()
-        },
-        report: if enabled {
-            daily::inspect(conn, account)?
+            None
+        };
+        let sync_folder_name = saved_folder.as_deref().and_then(sync_folder_display_name);
+        let last_sync_at = if configured {
+            daily::last_sync_at(conn, account)?
         } else {
-            daily::Report::default()
-        },
-    })
+            None
+        };
+        let outbox_count = if configured {
+            daily::outbox_count(conn, account)?
+        } else {
+            0
+        };
+        let folder_group = if enabled {
+            saved_folder
+                .as_deref()
+                .zip(channel.as_ref().map(|ch| ch.group.as_str()))
+                .map(|(folder, group)| (folder.to_owned(), group.to_owned()))
+        } else {
+            None
+        };
+        let status = Status {
+            configured,
+            reconnect_required,
+            enabled,
+            sync_folder_name,
+            last_sync_at,
+            outbox_count,
+            inbox_folder,
+            inbox_held,
+            other_group_history_only: false,
+            changes: if configured && !enabled && !reconnect_required {
+                daily::paused_changes(conn, account)?
+            } else {
+                Vec::new()
+            },
+            report: if enabled {
+                daily::inspect(conn, account)?
+            } else {
+                daily::Report::default()
+            },
+        };
+        (status, folder_group)
+    };
+    if let Some((folder, group)) = folder_group {
+        status.other_group_history_only = other_group_history_only(Path::new(&folder), &group);
+    }
+    Ok(status)
 }
 
 fn folder_error(issue: FolderIssue) -> AppError {
