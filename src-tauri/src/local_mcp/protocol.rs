@@ -13,7 +13,7 @@ use zeroize::Zeroizing;
 
 use super::write::{
     Assign, Control, Create, DeleteFolder, DeleteLabel, Mode, MoveSubscriptionsToFolder,
-    MoveToFolder, Mutation, RenameFolder, RenameLabel, SetLabels,
+    MoveToFolder, Mutation, RenameFolder, RenameLabel, RenameSubscription, SetLabels,
 };
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
@@ -40,6 +40,7 @@ pub(super) enum Operation {
     RenameFolder(RenameFolder),
     DeleteLabel(DeleteLabel),
     RenameLabel(RenameLabel),
+    RenameSubscription(RenameSubscription),
     AddLabelAssignments(Assign),
     RemoveLabelAssignments(Assign),
     SetSubscriptionLabels(SetLabels),
@@ -126,8 +127,15 @@ impl Operation {
         )
     }
 
+    pub(super) fn is_subscription_rename_apply(&self) -> bool {
+        matches!(
+            self,
+            Self::RenameSubscription(rename) if rename.change.mode == Mode::Apply
+        )
+    }
+
     pub(super) fn response_deadline(&self, deadline: Instant) -> Instant {
-        if self.is_move_apply() || self.is_rename_apply() {
+        if self.is_move_apply() || self.is_rename_apply() || self.is_subscription_rename_apply() {
             Instant::now() + Duration::from_secs(90)
         } else {
             deadline
@@ -143,6 +151,7 @@ impl Operation {
                 | Self::RenameFolder(_)
                 | Self::DeleteLabel(_)
                 | Self::RenameLabel(_)
+                | Self::RenameSubscription(_)
                 | Self::RemoveLabelAssignments(_)
                 | Self::SetSubscriptionLabels(_)
                 | Self::MoveSubscriptionToFolder(_)
@@ -158,6 +167,7 @@ impl Operation {
             Self::RenameFolder(data) => Ok(Some((&data.change, data.validated()?))),
             Self::DeleteLabel(data) => Ok(Some((&data.change, data.validated()?))),
             Self::RenameLabel(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::RenameSubscription(data) => Ok(Some((&data.change, data.validated()?))),
             Self::AddLabelAssignments(data) => Ok(Some((&data.change, data.validated(false)?))),
             Self::RemoveLabelAssignments(data) => Ok(Some((&data.change, data.validated(true)?))),
             Self::SetSubscriptionLabels(data) => Ok(Some((&data.change, data.validated()?))),

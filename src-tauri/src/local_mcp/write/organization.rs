@@ -13,6 +13,7 @@ use super::{
     folders, label_delete, label_rename,
     metadata::safe_text,
     protocol::Failure,
+    subscription_rename,
     write::{Control, Mutation, MAX_ASSIGNMENTS},
 };
 
@@ -29,6 +30,7 @@ pub(super) enum Plan {
     RenameFolder(folders::RenameFolderPlan),
     DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
+    RenameSubscription(subscription_rename::RenamePlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
     MoveBatch(folders::BatchMovePlan),
@@ -209,7 +211,14 @@ impl OrganizationWrites {
             }
         })?;
         if current != preview.plan {
-            return Err(Failure::PreviewChanged);
+            let settled = matches!(
+                (&preview.plan, &current),
+                (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
+                    if expected.settles(current)
+            );
+            if !settled {
+                return Err(Failure::PreviewChanged);
+            }
         }
         Ok(Prepared::Apply {
             plan: current,
@@ -239,9 +248,11 @@ impl Plan {
             Self::CreateFolder(_) | Self::DeleteFolder(_) | Self::RenameFolder(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
-            Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
-                false
-            }
+            Self::Create { .. }
+            | Self::DeleteLabel(_)
+            | Self::RenameLabel(_)
+            | Self::RenameSubscription(_)
+            | Self::Tags(_) => false,
         }
     }
 
@@ -255,6 +266,13 @@ impl Plan {
     pub(super) fn renamed_folder(&self) -> Option<&folders::RenameFolderPlan> {
         match self {
             Self::RenameFolder(folder) => Some(folder),
+            _ => None,
+        }
+    }
+
+    pub(super) fn renamed_subscription(&self) -> Option<&subscription_rename::RenamePlan> {
+        match self {
+            Self::RenameSubscription(rename) => Some(rename),
             _ => None,
         }
     }
@@ -287,6 +305,7 @@ impl Plan {
             Self::RenameFolder(folder) => folder.summary(),
             Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
+            Self::RenameSubscription(rename) => rename.summary(),
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
                 "label_id": null,
@@ -345,6 +364,7 @@ impl Plan {
             }
             Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
+            Self::RenameSubscription(rename) => (rename.apply(tx, account)?, rename.changed()),
             Self::Tags(changes) => {
                 let mut added = 0;
                 let mut removed = 0;
@@ -434,6 +454,13 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         }
         Mutation::RenameLabel { label_id, name } => {
             return label_rename::plan(conn, account, label_id, name).map(Plan::RenameLabel);
+        }
+        Mutation::RenameSubscription {
+            subscription_id,
+            name,
+        } => {
+            return subscription_rename::plan(conn, account, subscription_id, name)
+                .map(Plan::RenameSubscription);
         }
         _ => {}
     }
