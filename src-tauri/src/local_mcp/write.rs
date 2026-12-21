@@ -66,6 +66,15 @@ pub(super) struct DeleteFolder {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub(super) struct RenameFolder {
+    pub(super) folder_id: String,
+    pub(super) name: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub(super) struct DeleteLabel {
     pub(super) label_id: String,
     pub(super) change: Control,
@@ -131,6 +140,10 @@ pub(super) enum Mutation {
     DeleteFolder {
         folder_id: String,
     },
+    RenameFolder {
+        folder_id: String,
+        name: String,
+    },
     DeleteLabel {
         label_id: String,
     },
@@ -168,6 +181,27 @@ impl DeleteFolder {
         }
         Ok(Mutation::DeleteFolder {
             folder_id: self.folder_id.clone(),
+        })
+    }
+}
+
+fn folder_name(raw: &str) -> Result<String, Failure> {
+    let name = normalize_folder_name(raw).map_err(|_| Failure::InvalidInput)?;
+    if name.contains('/') || safe_text(name.clone()) != name {
+        return Err(Failure::InvalidInput);
+    }
+    Ok(name)
+}
+
+impl RenameFolder {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.folder_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::RenameFolder {
+            folder_id: self.folder_id.clone(),
+            name: folder_name(&self.name)?,
         })
     }
 }
@@ -215,11 +249,9 @@ impl Create {
 
     pub(super) fn validated_folder(&self) -> Result<Mutation, Failure> {
         self.change.validate()?;
-        let name = normalize_folder_name(&self.name).map_err(|_| Failure::InvalidInput)?;
-        if name.contains('/') || safe_text(name.clone()) != name {
-            return Err(Failure::InvalidInput);
-        }
-        Ok(Mutation::CreateFolder { name })
+        Ok(Mutation::CreateFolder {
+            name: folder_name(&self.name)?,
+        })
     }
 }
 

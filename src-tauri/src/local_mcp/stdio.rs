@@ -17,7 +17,7 @@ use super::{
     credential, transport,
     write::{
         Assign, Create, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder,
-        RenameLabel, SetLabels,
+        RenameFolder, RenameLabel, SetLabels,
     },
 };
 
@@ -134,6 +134,23 @@ impl Reader {
         Parameters(input): Parameters<DeleteFolder>,
     ) -> CallToolResult {
         self.result(Operation::DeleteFolder(input), Page::default())
+            .await
+    }
+
+    #[tool(
+        description = "Preview renaming a folder in the authorized FreshRSS account. The preview shows how many subscriptions the folder holds; subscriptions keep their folder and show the new name. Apply renames the folder on the FreshRSS server and on this device. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn urr_rename_folder(
+        &self,
+        Parameters(input): Parameters<RenameFolder>,
+    ) -> CallToolResult {
+        self.result(Operation::RenameFolder(input), Page::default())
             .await
     }
 
@@ -452,7 +469,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 13);
+        assert_eq!(tools.len(), 14);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -463,6 +480,7 @@ mod tests {
                 "urr_create_label"
                 | "urr_create_folder"
                 | "urr_delete_folder"
+                | "urr_rename_folder"
                 | "urr_delete_label"
                 | "urr_rename_label"
                 | "urr_add_label_assignments"

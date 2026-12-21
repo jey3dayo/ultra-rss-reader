@@ -395,6 +395,8 @@ fn refresh_routes(
                 remote_move: None,
                 #[cfg(test)]
                 remote_delete: None,
+                #[cfg(test)]
+                remote_rename: None,
                 syncing: syncing.clone(),
                 organization_gate: organization_gate.clone(),
                 on_folder_change: on_folder_change.clone(),
@@ -461,6 +463,8 @@ struct WorkerState {
     remote_move: Option<TestRemoteMove>,
     #[cfg(test)]
     remote_delete: Option<folder_delete::TestRemoteDelete>,
+    #[cfg(test)]
+    remote_rename: Option<folder_rename::TestRemoteRename>,
 }
 
 impl WorkerState {
@@ -602,6 +606,13 @@ impl WorkerState {
                     true,
                 )
             }
+            None if plan.renamed_folder().is_some() => {
+                drop(tx);
+                drop(manager);
+                let rename = plan.renamed_folder().ok_or(Failure::InvalidInput)?;
+                let result = self.apply_folder_rename(&plan, rename, grant, control, &digest)?;
+                (result, rename.changed())
+            }
             Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
@@ -656,6 +667,7 @@ impl WorkerState {
             match plan {
                 Plan::CreateFolder(_)
                 | Plan::DeleteFolder(_)
+                | Plan::RenameFolder(_)
                 | Plan::Move(_)
                 | Plan::MoveBatch(_) => (self.on_folder_change)(account),
                 _ => (self.on_label_change)(account),
@@ -888,5 +900,6 @@ fn page<T>(
 }
 
 mod folder_delete;
+mod folder_rename;
 #[cfg(test)]
 mod tests;
