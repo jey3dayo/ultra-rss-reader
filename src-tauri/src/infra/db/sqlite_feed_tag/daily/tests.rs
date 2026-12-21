@@ -1,3 +1,4 @@
+use super::apply::{split_conflicts, Conflict};
 use super::*;
 use crate::domain::feed_tag::transfer::plan::Disposition;
 use crate::domain::feed_tag::transfer::{TagAssignment, TagDefinition, TagFile};
@@ -623,4 +624,64 @@ fn changing_folders_preserves_pause_and_disconnect_leaves_local_tags_intact() {
     assert!(ordered(&conn, "a", false).unwrap().is_empty());
     assert_eq!(repo.list().unwrap().len(), 1);
     assert_ne!(start(&conn).device, ch.device);
+}
+
+#[test]
+fn split_conflicts_deduplicates_local_names_and_sorts_them_ascending() {
+    let conn = fixture();
+    let visible = vec![
+        Conflict {
+            name: "beta".into(),
+            first: TAG.into(),
+            second: OTHER.into(),
+        },
+        Conflict {
+            name: "Alpha".into(),
+            first: TAG.into(),
+            second: PHONE.into(),
+        },
+        Conflict {
+            name: "beta".into(),
+            first: OTHER.into(),
+            second: PHONE.into(),
+        },
+    ];
+    let (mergeable, local) = split_conflicts(&conn, "a", &visible).unwrap();
+    assert!(mergeable.is_empty());
+    assert_eq!(local, ["Alpha", "beta"]);
+}
+
+#[test]
+fn split_conflicts_trims_local_names_and_drops_blank_ones() {
+    let conn = fixture();
+    let visible = vec![
+        Conflict {
+            name: "  ".into(),
+            first: TAG.into(),
+            second: OTHER.into(),
+        },
+        Conflict {
+            name: String::new(),
+            first: TAG.into(),
+            second: PHONE.into(),
+        },
+        Conflict {
+            name: "\u{feff}".into(),
+            first: OTHER.into(),
+            second: TABLET.into(),
+        },
+        Conflict {
+            name: "  gamma ".into(),
+            first: OTHER.into(),
+            second: PHONE.into(),
+        },
+        Conflict {
+            name: "gamma".into(),
+            first: TAG.into(),
+            second: TABLET.into(),
+        },
+    ];
+    let (mergeable, local) = split_conflicts(&conn, "a", &visible).unwrap();
+    assert!(mergeable.is_empty());
+    assert_eq!(local, ["gamma"]);
 }
