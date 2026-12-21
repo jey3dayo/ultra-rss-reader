@@ -13,7 +13,7 @@ use super::{
     folders, label_delete, label_rename,
     metadata::safe_text,
     protocol::Failure,
-    subscription_rename,
+    subscription_rename, unsubscribe,
     write::{Control, Mutation, MAX_ASSIGNMENTS},
 };
 
@@ -31,6 +31,7 @@ pub(super) enum Plan {
     DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
     RenameSubscription(subscription_rename::RenamePlan),
+    Unsubscribe(unsubscribe::UnsubscribePlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
     MoveBatch(folders::BatchMovePlan),
@@ -59,6 +60,7 @@ pub(super) enum Prepared {
         digest: String,
         pending: bool,
         settled: bool,
+        preview_matches: bool,
     },
 }
 
@@ -192,6 +194,7 @@ impl OrganizationWrites {
                 digest,
                 pending: true,
                 settled: false,
+                preview_matches: true,
             });
         }
         let (key, preview) = self
@@ -213,14 +216,23 @@ impl OrganizationWrites {
             }
         })?;
         let mut settled = false;
+        let mut preview_matches = true;
         if current != preview.plan {
             settled = matches!(
                 (&preview.plan, &current),
                 (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
                     if expected.settles(current)
             );
-            if !settled {
+            let allowed_recovery = matches!(
+                (&preview.plan, &current),
+                (Plan::Unsubscribe(expected), Plan::Unsubscribe(current))
+                    if current.fresh_rss() && expected.same_target(current)
+            );
+            if !settled && !allowed_recovery {
                 return Err(Failure::PreviewChanged);
+            }
+            if allowed_recovery {
+                preview_matches = false;
             }
         }
         Ok(Prepared::Apply {
@@ -228,6 +240,7 @@ impl OrganizationWrites {
             digest,
             pending: false,
             settled,
+            preview_matches,
         })
     }
 
@@ -252,7 +265,8 @@ impl Plan {
             Self::CreateFolder(_)
             | Self::DeleteFolder(_)
             | Self::RenameFolder(_)
-            | Self::RenameSubscription(_) => true,
+            | Self::RenameSubscription(_)
+            | Self::Unsubscribe(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
             Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
@@ -278,6 +292,13 @@ impl Plan {
     pub(super) fn renamed_subscription(&self) -> Option<&subscription_rename::RenamePlan> {
         match self {
             Self::RenameSubscription(rename) => Some(rename),
+            _ => None,
+        }
+    }
+
+    pub(super) fn unsubscribed_subscription(&self) -> Option<&unsubscribe::UnsubscribePlan> {
+        match self {
+            Self::Unsubscribe(unsubscribe) => Some(unsubscribe),
             _ => None,
         }
     }
@@ -311,6 +332,7 @@ impl Plan {
             Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
             Self::RenameSubscription(rename) => rename.summary(),
+            Self::Unsubscribe(unsubscribe) => unsubscribe.summary(),
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
                 "label_id": null,
@@ -342,7 +364,7 @@ impl Plan {
         control: &Control,
         digest: &str,
     ) -> Result<(Value, bool), Failure> {
-        let (mut result, changed) = match self {
+        let (result, changed) = match self {
             Self::Create { id, name } => {
                 SqliteFeedTagRepository::create_in_transaction(tx, account, id, name)
                     .map_err(|_| Failure::Unavailable)?;
@@ -370,6 +392,7 @@ impl Plan {
             Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
             Self::RenameSubscription(rename) => (rename.apply(tx, account)?, rename.changed()),
+            Self::Unsubscribe(unsubscribe) => (unsubscribe.apply(tx, account)?, true),
             Self::Tags(changes) => {
                 let mut added = 0;
                 let mut removed = 0;
@@ -420,6 +443,32 @@ impl Plan {
                 )
             }
         };
+        Self::finish(tx, grant, control, digest, result, changed)
+    }
+
+    pub(super) fn apply_after_remote_unsubscribe(
+        &self,
+        tx: &Transaction<'_>,
+        account: &str,
+        grant: &str,
+        control: &Control,
+        digest: &str,
+    ) -> Result<(Value, bool), Failure> {
+        let Self::Unsubscribe(unsubscribe) = self else {
+            return Err(Failure::InvalidInput);
+        };
+        let result = unsubscribe.apply_after_remote(tx, account)?;
+        Self::finish(tx, grant, control, digest, result, true)
+    }
+
+    fn finish(
+        tx: &Transaction<'_>,
+        grant: &str,
+        control: &Control,
+        digest: &str,
+        mut result: Value,
+        changed: bool,
+    ) -> Result<(Value, bool), Failure> {
         result["status"] = json!("applied_to_this_device");
         result["request_id"] = json!(control.request_id);
         tx.execute(
@@ -466,6 +515,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         } => {
             return subscription_rename::plan(conn, account, subscription_id, name)
                 .map(Plan::RenameSubscription);
+        }
+        Mutation::Unsubscribe { subscription_id } => {
+            return unsubscribe::plan(conn, account, subscription_id).map(Plan::Unsubscribe);
         }
         _ => {}
     }

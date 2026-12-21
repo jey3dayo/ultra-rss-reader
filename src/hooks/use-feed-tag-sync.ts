@@ -15,6 +15,7 @@ import {
 import { APP_EVENTS } from "@/constants/events";
 import {
   getQueryKeyRootName,
+  invalidateDeleteFeedQueries,
   invalidateFeedFolderMoveQueries,
   invalidateQueryKeysLogOnly,
   queryKeys,
@@ -186,6 +187,10 @@ export function useAutomaticFeedTagSync(ready: boolean) {
         if (typeof payload !== "string" || !payload.trim()) return;
         void refreshTags(client, payload);
         feedTagEdited(client, payload);
+      }),
+      listenTauriEvent<unknown>(APP_EVENTS.mcpUnsubscribed, ({ payload }) => {
+        if (typeof payload !== "string" || !payload.trim()) return;
+        invalidateDeleteFeedQueries(client, { accountId: payload });
       }),
     ]);
     return () => {

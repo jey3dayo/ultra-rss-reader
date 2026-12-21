@@ -312,6 +312,7 @@ impl Access {
         syncing: Arc<AtomicBool>,
         on_label_change: ChangeNotifier,
         on_folder_change: ChangeNotifier,
+        on_unsubscribe_change: ChangeNotifier,
     ) -> Result<(), Failure> {
         let mut active = self.active.lock().map_err(|_| Failure::Unavailable)?;
         let scopes = {
@@ -328,6 +329,7 @@ impl Access {
             self.organization_gate.clone(),
             on_label_change,
             on_folder_change,
+            on_unsubscribe_change,
             scopes,
             previous,
         )?;
@@ -363,6 +365,7 @@ fn refresh_routes(
     organization_gate: Arc<Mutex<()>>,
     on_label_change: ChangeNotifier,
     on_folder_change: ChangeNotifier,
+    on_unsubscribe_change: ChangeNotifier,
     scopes: BTreeMap<String, RouteScope>,
     mut previous: BTreeMap<String, WorkerState>,
 ) -> Result<BTreeMap<String, WorkerState>, Failure> {
@@ -400,9 +403,12 @@ fn refresh_routes(
                 remote_rename: None,
                 #[cfg(test)]
                 remote_subscription_rename: None,
+                #[cfg(test)]
+                remote_unsubscribe: None,
                 syncing: syncing.clone(),
                 organization_gate: organization_gate.clone(),
                 on_folder_change: on_folder_change.clone(),
+                on_unsubscribe_change: on_unsubscribe_change.clone(),
                 replies_enabled: Arc::new(RwLock::new(true)),
                 on_label_change: on_label_change.clone(),
             },
@@ -459,6 +465,7 @@ struct WorkerState {
     replies_enabled: Arc<RwLock<bool>>,
     on_label_change: ChangeNotifier,
     on_folder_change: ChangeNotifier,
+    on_unsubscribe_change: ChangeNotifier,
     syncing: Arc<AtomicBool>,
     organization_gate: Arc<Mutex<()>>,
     organization_writes: Arc<Mutex<OrganizationWrites>>,
@@ -470,6 +477,8 @@ struct WorkerState {
     remote_rename: Option<folder_rename::TestRemoteRename>,
     #[cfg(test)]
     remote_subscription_rename: Option<subscription_rename::TestRemoteSubscriptionRename>,
+    #[cfg(test)]
+    remote_unsubscribe: Option<unsubscribe::TestRemoteUnsubscribe>,
 }
 
 impl WorkerState {
@@ -584,7 +593,7 @@ impl WorkerState {
         if control.mode == Mode::Preview {
             return writes.preview(&tx, account, client, control, mutation);
         }
-        let (plan, digest, pending, settled) =
+        let (plan, digest, pending, settled, preview_matches) =
             match writes.prepare(&tx, account, grant, client, control, &mutation)? {
                 Prepared::Replay(value) => return Ok(value),
                 Prepared::Apply {
@@ -592,7 +601,8 @@ impl WorkerState {
                     digest,
                     pending,
                     settled,
-                } => (plan, digest, pending, settled),
+                    preview_matches,
+                } => (plan, digest, pending, settled, preview_matches),
             };
         let _maintenance = if plan.requires_maintenance() {
             Some(
@@ -700,6 +710,53 @@ impl WorkerState {
                 tx.commit().map_err(|_| Failure::Unavailable)?;
                 (result, changed || settled)
             }
+            None if plan.unsubscribed_subscription().is_some() => {
+                drop(tx);
+                drop(manager);
+                let unsubscribe = plan
+                    .unsubscribed_subscription()
+                    .ok_or(Failure::InvalidInput)?;
+                if unsubscribe.fresh_rss() {
+                    self.execute_remote_unsubscribe(unsubscribe, preview_matches, &mut || {
+                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                        let tx = Transaction::new_unchecked(
+                            manager.writer(),
+                            TransactionBehavior::Immediate,
+                        )
+                        .map_err(|_| Failure::Unavailable)?;
+                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                            return Err(Failure::AccessDenied);
+                        }
+                        let Prepared::Apply {
+                            plan: current,
+                            pending: still_pending,
+                            ..
+                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
+                        else {
+                            return Err(Failure::RequestIdConflict);
+                        };
+                        if current != plan || pending != still_pending {
+                            return Err(Failure::PreviewChanged);
+                        }
+                        tx.commit().map_err(|_| Failure::Unavailable)?;
+                        Ok(())
+                    })?;
+                }
+                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                let tx =
+                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+                        .map_err(|_| Failure::Unavailable)?;
+                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                    return Err(Failure::AccessDenied);
+                }
+                let (result, _) = if unsubscribe.fresh_rss() {
+                    plan.apply_after_remote_unsubscribe(&tx, account, grant, control, &digest)?
+                } else {
+                    plan.apply(&tx, account, grant, control, &digest)?
+                };
+                tx.commit().map_err(|_| Failure::Unavailable)?;
+                (result, true)
+            }
             Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
@@ -752,6 +809,7 @@ impl WorkerState {
         writes.complete(control);
         if changed {
             match plan {
+                Plan::Unsubscribe(_) => (self.on_unsubscribe_change)(account),
                 Plan::CreateFolder(_)
                 | Plan::DeleteFolder(_)
                 | Plan::RenameFolder(_)
@@ -1000,3 +1058,4 @@ mod folder_rename;
 mod subscription_rename;
 #[cfg(test)]
 mod tests;
+mod unsubscribe;

@@ -132,12 +132,14 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         replies_enabled: Arc::new(RwLock::new(true)),
         on_label_change: Arc::new(|_| {}),
         on_folder_change: Arc::new(|_| {}),
+        on_unsubscribe_change: Arc::new(|_| {}),
         syncing: Arc::default(),
         organization_writes: Arc::default(),
         remote_move: None,
         remote_delete: None,
         remote_rename: None,
         remote_subscription_rename: None,
+        remote_unsubscribe: None,
         organization_gate: Arc::default(),
     };
     let server_key = Credential::new();
@@ -627,12 +629,14 @@ fn write_worker() -> WorkerState {
         replies_enabled: Arc::new(RwLock::new(true)),
         on_label_change: Arc::new(|_| {}),
         on_folder_change: Arc::new(|_| {}),
+        on_unsubscribe_change: Arc::new(|_| {}),
         syncing: Arc::default(),
         organization_writes: Arc::default(),
         remote_move: None,
         remote_delete: None,
         remote_rename: None,
         remote_subscription_rename: None,
+        remote_unsubscribe: None,
         organization_gate: Arc::default(),
     }
 }
@@ -760,6 +764,7 @@ fn toggling_standalone_read_preserves_the_existing_inbox_write_preview() {
             original.organization_gate.clone(),
             original.on_label_change.clone(),
             original.on_folder_change.clone(),
+            original.on_unsubscribe_change.clone(),
             scopes,
             old_routes,
         )
@@ -1127,6 +1132,7 @@ fn organization_worker(account: &str, inbox_enabled: bool) -> (Access, WorkerSta
         access.organization_gate.clone(),
         Arc::new(|_| {}),
         Arc::new(|_| {}),
+        Arc::new(|_| {}),
         scopes,
         BTreeMap::new(),
     )
@@ -1394,6 +1400,7 @@ fn an_existing_inbox_preview_still_applies_after_organization_is_enabled() {
         access.organization_gate.clone(),
         old.on_label_change.clone(),
         old.on_folder_change.clone(),
+        old.on_unsubscribe_change.clone(),
         scopes,
         BTreeMap::from([("a".into(), old)]),
     )
@@ -1511,6 +1518,7 @@ async fn check_pending_move_recovery(edit_status: usize) {
                 assert_eq!(account, "a");
                 notifications.fetch_add(1, Ordering::Relaxed);
             }),
+            Arc::new(|_| {}),
             scopes,
             BTreeMap::new(),
         )
@@ -1660,6 +1668,7 @@ fn an_organization_receipt_owns_its_id_even_when_an_inbox_preview_exists() {
         access.organization_gate.clone(),
         old.on_label_change.clone(),
         old.on_folder_change.clone(),
+        old.on_unsubscribe_change.clone(),
         scopes,
         BTreeMap::from([("a".into(), old)]),
     )
@@ -1792,7 +1801,13 @@ async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone
         let access = Arc::clone(&access);
         let db = Arc::clone(&db);
         tokio::task::spawn_blocking(move || {
-            access.refresh(db, Arc::default(), Arc::new(|_| {}), Arc::new(|_| {}))
+            access.refresh(
+                db,
+                Arc::default(),
+                Arc::new(|_| {}),
+                Arc::new(|_| {}),
+                Arc::new(|_| {}),
+            )
         })
     };
     refresh().await.unwrap().unwrap();
@@ -1831,3 +1846,6 @@ mod label_delete;
 mod label_rename;
 mod subscription_rename;
 mod subscription_rename_remote;
+mod unsubscribe;
+mod unsubscribe_recovery;
+mod unsubscribe_remote;

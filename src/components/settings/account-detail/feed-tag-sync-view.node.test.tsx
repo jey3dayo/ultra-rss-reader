@@ -10,7 +10,7 @@ import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/taur
 import { openSyncFolder } from "@/api/tauri-commands/sync";
 import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
-import { queryKeys } from "@/lib/query/query-invalidation";
+import { queryKeys, resolveDeleteFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 
@@ -482,6 +482,28 @@ it("refreshes subscriptions and folder results after an MCP move", async () => {
   );
   try {
     const event = APP_EVENTS.mcpFoldersChanged;
+    const listener = vi.mocked(listen).mock.calls.find(([name]) => name === event)?.[1];
+    listener?.({ id: 1, event, payload: "a" });
+    await waitFor(() => {
+      for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    });
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
+it("refreshes deletion-dependent caches after an MCP unsubscribe", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  const keys = resolveDeleteFeedInvalidationQueryKeys({ accountId: "a" });
+  for (const key of keys) client.setQueryData(key, []);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <Automatic />
+    </QueryClientProvider>,
+  );
+  try {
+    const event = APP_EVENTS.mcpUnsubscribed;
     const listener = vi.mocked(listen).mock.calls.find(([name]) => name === event)?.[1];
     listener?.({ id: 1, event, payload: "a" });
     await waitFor(() => {

@@ -1,6 +1,7 @@
 export const APP_EVENTS = {
   mcpFoldersChanged: "mcp-folders-changed",
   mcpLabelsChanged: "mcp-labels-changed",
+  mcpUnsubscribed: "mcp-unsubscribed",
   navigateArticle: "ultra-rss:navigate-article",
   navigateFeed: "ultra-rss:navigate-feed",
   debugInputTrace: "ultra-rss:debug-input-trace",
