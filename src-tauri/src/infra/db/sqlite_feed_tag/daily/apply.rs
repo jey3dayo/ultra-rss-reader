@@ -51,7 +51,9 @@ pub(crate) fn split_conflicts(
         if shared.contains(pair) {
             mergeable.push(pair.clone());
         } else {
-            let name = pair.name.trim();
+            let name = pair
+                .name
+                .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
             if !name.is_empty() {
                 local.insert(name.to_string());
             }

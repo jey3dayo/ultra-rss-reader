@@ -1,3 +1,4 @@
+use super::apply::{split_conflicts, Conflict};
 use super::*;
 use crate::domain::feed_tag::transfer::plan::Disposition;
 use crate::domain::feed_tag::transfer::{TagAssignment, TagDefinition, TagFile};
@@ -663,6 +664,11 @@ fn split_conflicts_trims_local_names_and_drops_blank_ones() {
             name: String::new(),
             first: TAG.into(),
             second: PHONE.into(),
+        },
+        Conflict {
+            name: "\u{feff}".into(),
+            first: OTHER.into(),
+            second: TABLET.into(),
         },
         Conflict {
             name: "  gamma ".into(),
