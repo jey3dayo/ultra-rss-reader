@@ -7,6 +7,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, expect, it, vi } from "vitest";
 import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/tauri-commands/feed-tag-sync";
+import { openSyncFolder } from "@/api/tauri-commands/sync";
 import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -21,6 +22,10 @@ vi.mock("@/api/tauri-commands/feed-tag-sync", () => ({
   runFeedTagSync: vi.fn(),
 }));
 
+vi.mock("@/api/tauri-commands/sync", () => ({
+  openSyncFolder: vi.fn(),
+}));
+
 setupBrowserTestDom();
 afterEach(async () => {
   await act(async () => cleanup());
@@ -30,6 +35,7 @@ it("does not send paused edits by default and drops dependent links when a new t
   const change = vi.fn();
   const view = render(
     <FeedTagSyncView
+      accountId="a"
       change={change}
       failed={false}
       pending={false}
@@ -65,6 +71,7 @@ it("reports a device-only conflict without presenting a merge action", () => {
   const change = vi.fn();
   const view = render(
     <FeedTagSyncView
+      accountId="a"
       change={change}
       failed={false}
       pending={false}
@@ -93,6 +100,7 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   const retry = vi.fn();
   const page = (ids: string[]) => (
     <FeedTagSyncView
+      accountId="a"
       change={change}
       retry={retry}
       pending={false}
@@ -111,6 +119,69 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   fireEvent.click(view.getAllByRole("button")[0]);
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
 });
+
+it("shows the saved folder name and opens it for the account", async () => {
+  vi.clearAllMocks();
+  vi.mocked(openSyncFolder).mockResolvedValueOnce(Result.succeed(null));
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        sync_folder_name: "Shared Sync",
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByText("Shared Sync")).toBeDefined();
+  fireEvent.click(view.getByRole("button", { name: /sync\.open_folder|Open folder|フォルダを開く/u }));
+  await waitFor(() => expect(openSyncFolder).toHaveBeenCalledWith("a"));
+});
+
+it.each(["failure", "rejection"] as const)(
+  "shows an inline error when opening the folder ends with %s",
+  async (outcome) => {
+    vi.clearAllMocks();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      if (outcome === "failure") {
+        vi.mocked(openSyncFolder).mockResolvedValueOnce(
+          Result.fail({ type: "UserVisible", message: "Could not open the sync folder" }),
+        );
+      } else {
+        vi.mocked(openSyncFolder).mockRejectedValueOnce(new Error("native opener unavailable"));
+      }
+      const view = render(
+        <FeedTagSyncView
+          accountId="a"
+          change={vi.fn()}
+          failed={false}
+          pending={false}
+          retry={vi.fn()}
+          status={{
+            configured: true,
+            enabled: true,
+            sync_folder_name: "Shared Sync",
+            report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+            changes: [],
+          }}
+        />,
+      );
+      fireEvent.click(view.getByRole("button", { name: /sync\.open_folder|Open folder|フォルダを開く/u }));
+      expect((await view.findByRole("alert")).textContent).toMatch(
+        /sync\.open_folder_failed|Could not open the folder|フォルダを開けませんでした/u,
+      );
+    } finally {
+      consoleError.mockRestore();
+    }
+  },
+);
 
 function renderSettings(enabled: boolean, Section = FeedTagSyncSection) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });

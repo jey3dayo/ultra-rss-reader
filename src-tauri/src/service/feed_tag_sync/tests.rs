@@ -185,6 +185,25 @@ fn idle_exchange_does_not_acquire_the_database_writer() {
 }
 
 #[test]
+fn status_exposes_only_the_saved_folder_name_while_configured() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("Shared Sync");
+    std::fs::create_dir(&folder).unwrap();
+    let db = member(&root.path().join("member.db"), &folder);
+    assert_eq!(
+        status(&db, "a").unwrap().sync_folder_name.as_deref(),
+        Some("Shared Sync")
+    );
+    configure(&db, "a", Setting::Pause, None).unwrap();
+    let paused = status(&db, "a").unwrap();
+    assert!(!paused.enabled);
+    assert_eq!(paused.sync_folder_name.as_deref(), Some("Shared Sync"));
+    configure(&db, "a", Setting::Disconnect, None).unwrap();
+    let disconnected = status(&db, "a").unwrap();
+    assert!(disconnected.sync_folder_name.is_none());
+}
+
+#[test]
 fn a_corrupt_remote_clock_does_not_disable_local_edits_even_when_paused() {
     let root = tempfile::tempdir().unwrap();
     let a = member(&root.path().join("a.db"), root.path());

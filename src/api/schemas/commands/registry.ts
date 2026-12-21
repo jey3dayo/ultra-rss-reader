@@ -91,6 +91,7 @@ import {
   exportLocalAccountSyncOperationsArgs,
   getLocalAccountSyncSettingsArgs,
   importLocalAccountSyncOperationsArgs,
+  openSyncFolderArgs,
   setLocalAccountSyncSettingsArgs,
 } from "./local-account-sync";
 import {
@@ -217,6 +218,7 @@ export const commandArgsSchemas = {
   set_local_account_sync_settings: setLocalAccountSyncSettingsArgs,
   export_local_account_sync_operations: exportLocalAccountSyncOperationsArgs,
   import_local_account_sync_operations: importLocalAccountSyncOperationsArgs,
+  open_sync_folder: openSyncFolderArgs,
   record_read_diagnostics_batch: recordReadDiagnosticsBatchArgs,
 } as const satisfies Partial<Record<InvokableCommandName, CommandArgsSchema>>;
 

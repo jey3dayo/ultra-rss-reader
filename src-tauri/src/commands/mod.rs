@@ -18,6 +18,7 @@ pub mod preference_commands;
 pub mod settings_profile_commands;
 pub mod share_commands;
 pub mod sync_commands;
+pub mod sync_folder_commands;
 mod sync_providers;
 pub mod tag_commands;
 pub mod updater_commands;
@@ -139,6 +140,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "set_local_account_sync_settings"
         | "export_local_account_sync_operations"
         | "import_local_account_sync_operations"
+        | "open_sync_folder"
         | "get_preferences"
         | "set_preference"
         | "list_feed_tags"

@@ -13,11 +13,19 @@ import { getCurrentIsoTimestamp } from "@/lib/datetime";
 
 export type DevLocalSyncSettings = {
   account_id: string;
+  sync_folder_name: string;
   sync_folder_path: string;
   sync_account_id: string;
   device_id: string;
   enabled: boolean;
 };
+
+function devSyncFolderName(path: string): string {
+  const trimmed = path.trim().replace(/[\\/]+$/u, "");
+  if (!trimmed) return path;
+  const parts = trimmed.split(/[\\/]/u);
+  return parts.at(-1) || trimmed;
+}
 
 function normalizeSettingsProfileServerUrl(serverUrl: string | null): string | null {
   if (!serverUrl) return null;
@@ -198,6 +206,7 @@ export function setMockLocalAccountSyncSettings(
   const existing = localSyncSettings.get(accountId);
   const settings = {
     account_id: accountId,
+    sync_folder_name: devSyncFolderName(syncFolderPath),
     sync_folder_path: syncFolderPath,
     sync_account_id: existing?.sync_account_id ?? `dev-sync-${accountId}`,
     device_id: existing?.device_id ?? "dev-device",

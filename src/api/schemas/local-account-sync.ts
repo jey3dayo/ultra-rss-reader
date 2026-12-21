@@ -4,6 +4,7 @@ import { CountResponseSchema } from "./common";
 
 export const LocalAccountSyncSettingsDtoSchema = s.object({
   account_id: v.pipe(v.string(), v.minLength(1)),
+  sync_folder_name: v.pipe(v.string(), v.minLength(1)),
   sync_folder_path: v.pipe(v.string(), v.minLength(1)),
   sync_account_id: v.pipe(v.string(), v.minLength(1)),
   device_id: v.pipe(v.string(), v.minLength(1)),

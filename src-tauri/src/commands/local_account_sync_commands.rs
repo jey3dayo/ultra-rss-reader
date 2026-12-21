@@ -20,10 +20,12 @@ use crate::repository::local_account_sync_settings::{
 use crate::service::local_account_sync::{
     export_local_account_sync_folder, import_local_account_sync_folder,
 };
+use crate::service::sync_folder::sync_folder_display_name;
 
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 pub struct LocalAccountSyncSettingsDto {
     pub account_id: String,
+    pub sync_folder_name: String,
     pub sync_folder_path: String,
     pub sync_account_id: String,
     pub device_id: String,
@@ -167,8 +169,10 @@ fn prepare_local_account_sync_settings_update(
 }
 
 fn settings_to_dto(settings: LocalAccountSyncSettings) -> LocalAccountSyncSettingsDto {
+    let sync_folder_name = sync_folder_display_name(&settings.sync_folder_path).unwrap_or_default();
     LocalAccountSyncSettingsDto {
         account_id: settings.account_id.0,
+        sync_folder_name,
         sync_folder_path: settings.sync_folder_path,
         sync_account_id: settings.sync_account_id.0,
         device_id: settings.device_id.0,

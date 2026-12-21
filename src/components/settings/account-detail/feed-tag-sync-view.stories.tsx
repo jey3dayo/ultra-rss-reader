@@ -8,6 +8,7 @@ const meta = {
   component: FeedTagSyncView,
   loaders: [loadSettingsNamespace],
   args: {
+    accountId: "account-1",
     status: {
       configured: false,
       enabled: false,

@@ -7,6 +7,7 @@ use rusqlite::{Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 use super::app_error::{lock_db, AppError, AppErrorKind};
+use super::sync_folder::sync_folder_display_name;
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
@@ -30,6 +31,7 @@ pub struct Status {
     reconnect_required: bool,
     enabled: bool,
     changes: Vec<daily::PausedChange>,
+    sync_folder_name: Option<String>,
     inbox_folder: Option<String>,
     inbox_held: bool,
     report: daily::Report,
@@ -83,10 +85,18 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     };
     let inbox_held =
         enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
+    let sync_folder_name = if configured {
+        daily::saved_folder(conn, account)?
+            .as_deref()
+            .and_then(sync_folder_display_name)
+    } else {
+        None
+    };
     Ok(Status {
         configured,
         reconnect_required,
         enabled,
+        sync_folder_name,
         inbox_folder,
         inbox_held,
         changes: if configured && !enabled && !reconnect_required {

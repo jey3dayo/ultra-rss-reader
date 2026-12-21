@@ -633,7 +633,11 @@
     "local_note": "ローカルアカウント専用です。上の「同期フォルダ」とは別のフォルダを指定してください。",
     "manual_heading": "手動ファイル移行（JSON）",
     "manual_lead": "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
-    "manual_account": "対象アカウント"
+    "manual_account": "対象アカウント",
+    "folder_location": "保存先フォルダ",
+    "open_folder": "フォルダを開く",
+    "opening_folder": "フォルダを開いています…",
+    "open_folder_failed": "フォルダを開けませんでした。フォルダが存在するか確認してください。"
   },
   "data": {
     "heading": "データ管理",

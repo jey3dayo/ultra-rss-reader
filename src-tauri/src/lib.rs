@@ -402,6 +402,7 @@ pub fn run() {
             commands::local_account_sync_commands::set_local_account_sync_settings,
             commands::local_account_sync_commands::export_local_account_sync_operations,
             commands::local_account_sync_commands::import_local_account_sync_operations,
+            commands::sync_folder_commands::open_sync_folder,
             commands::preference_commands::get_preferences,
             commands::preference_commands::set_preference,
             commands::settings_profile_commands::export_settings_profile,

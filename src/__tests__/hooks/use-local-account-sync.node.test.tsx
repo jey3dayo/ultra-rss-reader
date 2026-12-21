@@ -73,6 +73,7 @@ describe("useLocalAccountSync", () => {
     setLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -133,6 +134,7 @@ describe("useLocalAccountSync", () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -234,6 +236,7 @@ describe("useLocalAccountSync", () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -248,6 +251,7 @@ describe("useLocalAccountSync", () => {
     await waitFor(() => {
       expect(result.current.localSyncFolderPath).toBe("/tmp/UltraRSSReader");
     });
+    expect(result.current.savedLocalSyncFolderName).toBe("UltraRSSReader");
     expect(result.current.localSyncEnabled).toBe(false);
   });
 
@@ -268,6 +272,7 @@ describe("useLocalAccountSync", () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -278,6 +283,7 @@ describe("useLocalAccountSync", () => {
       Promise.resolve(
         Result.succeed({
           account_id: accountId,
+          sync_folder_name: "UltraRSSReader",
           sync_folder_path: syncFolderPath,
           sync_account_id: "sync-account-1",
           device_id: "device-1",
@@ -320,6 +326,7 @@ describe("useLocalAccountSync", () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -329,6 +336,7 @@ describe("useLocalAccountSync", () => {
     setLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
@@ -361,6 +369,7 @@ describe("useLocalAccountSync", () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(
       Result.succeed({
         account_id: "acc-1",
+        sync_folder_name: "UltraRSSReader",
         sync_folder_path: "/tmp/UltraRSSReader",
         sync_account_id: "sync-account-1",
         device_id: "device-1",
