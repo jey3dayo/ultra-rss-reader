@@ -12,7 +12,9 @@ use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
 use crate::infra::db::sqlite_feed_tag::inbox as inbox_db;
 use crate::infra::feed_tag_inbox_files::relative_directory;
-use crate::infra::feed_tag_sync_files::{publish_outbox, restore_missing, scan, FolderIssue};
+use crate::infra::feed_tag_sync_files::{
+    publish_outbox, restore_missing, scan, validate_writable_folder, FolderIssue,
+};
 
 static IO: Mutex<()> = Mutex::new(());
 
@@ -163,6 +165,10 @@ pub(crate) fn configure(
     } else {
         Some(IO.lock().map_err(|_| failed())?)
     };
+    if matches!(setting, Setting::Choose | Setting::ChangeFolder) {
+        let folder = path.as_deref().ok_or_else(failed)?;
+        validate_writable_folder(Path::new(folder)).map_err(folder_error)?;
+    }
     if matches!(setting, Setting::ChangeFolder) {
         carry_unseen_files(db, account, path.as_deref().ok_or_else(failed)?)?;
     }
