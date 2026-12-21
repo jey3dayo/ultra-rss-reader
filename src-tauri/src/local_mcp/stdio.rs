@@ -17,7 +17,7 @@ use super::{
     credential, transport,
     write::{
         Assign, Create, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder,
-        RenameFolder, RenameLabel, RenameSubscription, SetLabels,
+        RenameFolder, RenameLabel, RenameSubscription, SetLabels, Unsubscribe,
     },
 };
 
@@ -212,6 +212,20 @@ impl Reader {
     }
 
     #[tool(
+        description = "Preview unsubscribing from one subscription in the authorized account. The preview shows the subscription ID, name, folder, articles to delete with unread and starred counts, and a warning when starred articles would be deleted. Apply removes the subscription and its articles on this device and, for FreshRSS accounts, on the FreshRSS server. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn urr_unsubscribe(&self, Parameters(input): Parameters<Unsubscribe>) -> CallToolResult {
+        self.result(Operation::Unsubscribe(input), Page::default())
+            .await
+    }
+
+    #[tool(
         description = "Preview removing a label assignment from the selected subscriptions. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms.",
         annotations(
             read_only_hint = false,
@@ -291,6 +305,7 @@ impl Reader {
         let move_apply = operation.is_move_apply();
         let rename_apply = operation.is_rename_apply();
         let subscription_rename_apply = operation.is_subscription_rename_apply();
+        let unsubscribe_apply = operation.is_unsubscribe_apply();
         let access_hint = access_denied_hint(&operation);
         let result = async {
             let account = self
@@ -326,6 +341,7 @@ impl Reader {
                 move_apply,
                 rename_apply,
                 subscription_rename_apply,
+                unsubscribe_apply,
             ),
         }
     }
@@ -375,6 +391,7 @@ fn tool_error(
     move_apply: bool,
     rename_apply: bool,
     subscription_rename_apply: bool,
+    unsubscribe_apply: bool,
 ) -> CallToolResult {
     let hint = match error {
         Failure::AppNotRunning => "Start URR and grant local MCP access for the intended account.",
@@ -385,6 +402,12 @@ fn tool_error(
             "The local MCP connection was refused. Keep URR running and reconnect with the settings copied from URR."
         }
         Failure::AccessDenied => access_hint,
+        Failure::Unavailable if unsubscribe_apply => {
+            "The unsubscribe could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and subscription."
+        }
+        Failure::PreviewChanged if unsubscribe_apply => {
+            "The subscription or its articles changed. Refresh the account and review a new preview before applying another unsubscribe."
+        }
         Failure::Unavailable if subscription_rename_apply => {
             "The subscription rename could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and name."
         }
@@ -474,7 +497,7 @@ mod tests {
                 "Grant local MCP read access",
             ),
         ] {
-            let result = tool_error(failure, access_hint, false, false, false);
+            let result = tool_error(failure, access_hint, false, false, false, false);
             assert_eq!(result.is_error, Some(true));
             let payload = result
                 .structured_content
@@ -485,7 +508,7 @@ mod tests {
                 .is_some_and(|text| text.contains(hint)));
         }
         for failure in [Failure::Unavailable, Failure::PreviewChanged] {
-            let result = tool_error(failure, access_hint, false, true, false);
+            let result = tool_error(failure, access_hint, false, true, false, false);
             let payload = result
                 .structured_content
                 .expect("rename errors should report a structured code and hint");
@@ -496,7 +519,7 @@ mod tests {
             assert!(!hint.contains("move"));
         }
         for failure in [Failure::Unavailable, Failure::PreviewChanged] {
-            let result = tool_error(failure, access_hint, false, false, true);
+            let result = tool_error(failure, access_hint, false, false, true, false);
             let payload = result
                 .structured_content
                 .expect("subscription rename errors should report a structured code and hint");
@@ -504,6 +527,19 @@ mod tests {
                 .as_str()
                 .expect("subscription rename hint should be text");
             assert!(hint.contains("subscription"));
+            assert!(!hint.contains("folder"));
+            assert!(!hint.contains("move"));
+        }
+        for failure in [Failure::Unavailable, Failure::PreviewChanged] {
+            let result = tool_error(failure, access_hint, false, false, false, true);
+            let payload = result
+                .structured_content
+                .expect("unsubscribe errors should report a structured code and hint");
+            let hint = payload["hint"]
+                .as_str()
+                .expect("unsubscribe hint should be text");
+            assert!(hint.contains("unsubscribe"));
+            assert!(!hint.contains("rename"));
             assert!(!hint.contains("folder"));
             assert!(!hint.contains("move"));
         }
@@ -547,7 +583,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 16);
+        assert_eq!(tools.len(), 17);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -565,6 +601,7 @@ mod tests {
                 | "urr_delete_label"
                 | "urr_rename_label"
                 | "urr_rename_subscription"
+                | "urr_unsubscribe"
                 | "urr_add_label_assignments"
                 | "urr_remove_label_assignments"
                 | "urr_set_subscription_labels"

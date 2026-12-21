@@ -192,6 +192,7 @@ pub(crate) fn refresh(app: &AppHandle) {
                 state.syncing.clone(),
                 notifier(app.clone(), "mcp-labels-changed"),
                 notifier(app.clone(), "mcp-folders-changed"),
+                notifier(app.clone(), "mcp-unsubscribed"),
             )
             .is_err()
         {
