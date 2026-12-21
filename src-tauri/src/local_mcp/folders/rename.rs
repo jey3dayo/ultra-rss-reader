@@ -48,7 +48,6 @@ pub(in crate::local_mcp) struct RenameRecovery {
     remote_id: String,
     new_name: String,
     new_remote_id: String,
-    subscriptions: usize,
 }
 
 fn rename_account(conn: &Connection, account: &str) -> Result<Account, Failure> {
@@ -122,7 +121,6 @@ impl RenameFolderPlan {
             remote_id: self.remote_id.clone(),
             new_name: self.new_name.clone(),
             new_remote_id: self.new_remote_id.clone(),
-            subscriptions: self.subscriptions,
         }
     }
 
@@ -155,18 +153,32 @@ pub(in crate::local_mcp) fn resume_rename(
 ) -> Result<RenameFolderPlan, Failure> {
     rename_account(conn, account)?;
     let folders = list(conn, account)?;
-    let old_present = folders.iter().any(|folder| {
-        folder.id == folder_id
-            && folder.key == recovery.key
-            && folder.raw_name == recovery.raw_name
-            && folder.remote_id.as_deref() == Some(recovery.remote_id.as_str())
-    });
-    if old_present {
-        match plan_rename(conn, account, folder_id, name) {
-            Ok(current) if current.recovery() == *recovery => return Ok(current),
-            Ok(_) | Err(Failure::InvalidInput) => {}
-            Err(error) => return Err(error),
+    if let Some(original) = folders.iter().find(|folder| folder.id == folder_id) {
+        let settled = original.raw_name == name
+            && original.remote_id.as_deref() == Some(recovery.new_remote_id.as_str());
+        let pending_old = original.key == recovery.key
+            && original.raw_name == recovery.raw_name
+            && original.remote_id.as_deref() == Some(recovery.remote_id.as_str());
+        if !settled && !pending_old {
+            return Err(Failure::PreviewChanged);
         }
+        let plan = plan_rename(conn, account, folder_id, name).map_err(|error| {
+            if error == Failure::InvalidInput {
+                Failure::PreviewChanged
+            } else {
+                error
+            }
+        })?;
+        if settled {
+            if plan.changed() || plan.remote_id != recovery.new_remote_id {
+                return Err(Failure::PreviewChanged);
+            }
+            return Ok(plan);
+        }
+        if plan.recovery() != *recovery {
+            return Err(Failure::PreviewChanged);
+        }
+        return Ok(plan);
     }
     let settled = folders
         .iter()
