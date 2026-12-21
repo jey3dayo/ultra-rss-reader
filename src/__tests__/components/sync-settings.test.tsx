@@ -21,7 +21,7 @@ const idleSyncStatus: FeedTagSyncStatus = {
   configured: false,
   enabled: false,
   changes: [],
-  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  report: { conflicts: [], local_conflicts: [], unmatched: 0 },
 };
 
 type AccountFixture = {
@@ -298,7 +298,7 @@ describe("SyncSettings", () => {
         configured: true,
         enabled: true,
         changes: [],
-        report: { conflicts: [], local_conflicts: 0, unmatched: 1 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 1 },
       }),
     });
     expect(await screen.findByText("Needs attention")).toBeVisible();
@@ -325,7 +325,7 @@ describe("SyncSettings", () => {
       configured: true,
       enabled: true,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     };
     const { calls, queryClient } = setupSync({ syncStatus: () => syncStatus });
     expect(await screen.findByText("On")).toBeVisible();
@@ -342,6 +342,26 @@ describe("SyncSettings", () => {
     expect(screen.getByText(/Unmatched assignments: 1\./)).toBeVisible();
   });
 
+  it("shows the names of held local conflicts in the sync disclosure", async () => {
+    await i18n.changeLanguage("en");
+    setupSync({
+      syncStatus: () => ({
+        configured: true,
+        enabled: true,
+        changes: [],
+        report: { conflicts: [], local_conflicts: ["Pick", "Archive"], unmatched: 0 },
+      }),
+    });
+    expect(await screen.findByText("Needs attention")).toBeVisible();
+    const disclosure = screen.getByText("Feed tag sync").closest("details");
+    if (!disclosure) throw new Error("The feed tag sync disclosure must be rendered");
+    expect(
+      within(disclosure).getByText(
+        "Conflicting feed tags held on this device: Pick, Archive. Change the local feed tag name to check again.",
+      ),
+    ).toBeVisible();
+  });
+
   it("shows the held-inbox reason in the sync disclosure body when local-only edits pause agent intake", async () => {
     await i18n.changeLanguage("en");
     setupSync({
@@ -351,7 +371,7 @@ describe("SyncSettings", () => {
         inbox_folder: "urr-feed-tags-v1/fixture/agents/example-receiver",
         inbox_held: true,
         changes: [],
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       }),
     });
     expect(await screen.findByText("Needs attention")).toBeVisible();

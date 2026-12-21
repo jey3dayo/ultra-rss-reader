@@ -90,7 +90,7 @@ function setup({
           changes: [],
           inbox_folder: inbox ? "fixture/inbox" : null,
           inbox_held: inboxHeld,
-          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+          report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         };
         return syncLookup ? syncLookup.then(() => status) : status;
       }

@@ -41,7 +41,7 @@ it("maps inbox status consistently across on, paused and off states", () => {
     configured: true,
     enabled: true,
     changes: [],
-    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
   };
   expect(agentInboxStatusKey({ ...base, inbox_folder: "fixture/inbox" })).toBe("local_mcp.on");
   expect(agentInboxStatusKey({ ...base, inbox_folder: "fixture/inbox", inbox_held: true })).toBe("local_mcp.paused");
@@ -56,7 +56,7 @@ it("offers inbox opt-in only when tag sync is enabled and shows the designated i
     configured: true,
     enabled: true,
     changes: [],
-    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+    report: { conflicts: [], unmatched: 0, local_conflicts: [] },
   };
   const inbox_folder = "urr-feed-tags-v1/fixture/agents/example-receiver";
   const view = render(<AgentInboxView {...props} status={active} />);
@@ -87,7 +87,7 @@ it("shows the sync requirement directly below the disabled switch without a scre
     configured: false,
     enabled: false,
     changes: [],
-    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+    report: { conflicts: [], unmatched: 0, local_conflicts: [] },
   };
   const view = render(<AgentInboxView {...props} status={status} />);
   const toggle = view.getByRole("switch");
@@ -106,7 +106,7 @@ it("shows the single-device notice even when the inbox is off without duplicatin
     configured: true,
     enabled: true,
     changes: [],
-    report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+    report: { conflicts: [], unmatched: 0, local_conflicts: [] },
   };
   const noticePattern = /tag_sync\.inbox_note|取り込みを担当する端末|one receiving device/i;
   const view = render(<AgentInboxView {...props} status={status} />);
@@ -123,7 +123,7 @@ it("waits for capability disclosure only when retrying an enable action", () => 
       configured: true,
       enabled: true,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
     pending: false,
     change: vi.fn(),
@@ -183,7 +183,7 @@ function renderSettings(enabled: boolean) {
       configured: enabled,
       enabled,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     }),
   );
   const view = render(
@@ -213,7 +213,7 @@ it("clears the old inbox failure when intake is disabled and enabled again, befo
     configured: true,
     enabled: true,
     changes: [],
-    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
   };
   vi.mocked(getFeedTagSync).mockImplementation(async () => Result.succeed({ ...status, inbox_folder: inboxFolder }));
   vi.mocked(runFeedTagSync)

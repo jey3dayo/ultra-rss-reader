@@ -9,7 +9,7 @@ pub(crate) struct Report {
     #[serde(skip)]
     pub changed: bool,
     pub conflicts: Vec<Conflict>,
-    pub local_conflicts: usize,
+    pub local_conflicts: Vec<String>,
     pub unmatched: usize,
 }
 
@@ -40,18 +40,21 @@ fn split_conflicts(
     conn: &Connection,
     account: &str,
     visible: &[Conflict],
-) -> DomainResult<(Vec<Conflict>, usize)> {
+) -> DomainResult<(Vec<Conflict>, Vec<String>)> {
     if visible.is_empty() {
-        return Ok((Vec::new(), 0));
+        return Ok((Vec::new(), Vec::new()));
     }
     let shared = conflicts(&shared_projection(conn, account)?);
-    let mergeable: Vec<_> = visible
-        .iter()
-        .filter(|pair| shared.contains(pair))
-        .cloned()
-        .collect();
-    let local_only = visible.len() - mergeable.len();
-    Ok((mergeable, local_only))
+    let mut mergeable = Vec::new();
+    let mut local = BTreeSet::new();
+    for pair in visible {
+        if shared.contains(pair) {
+            mergeable.push(pair.clone());
+        } else {
+            local.insert(pair.name.clone());
+        }
+    }
+    Ok((mergeable, local.into_iter().collect()))
 }
 
 pub(crate) fn inspect(conn: &Connection, account: &str) -> DomainResult<Report> {

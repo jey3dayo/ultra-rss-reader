@@ -273,9 +273,11 @@ export function FeedTagSyncView({
               {t("tag_sync.unmatched", { total: status.report.unmatched })}
             </p>
           )}
-          {status.report.local_conflicts > 0 && (
-            <p role="status" className="text-sm text-foreground-soft">
-              {t("tag_sync.local_conflicts", { total: status.report.local_conflicts })}
+          {status.report.local_conflicts.length > 0 && (
+            <p role="status" className="break-words text-sm text-foreground-soft">
+              {t("tag_sync.local_conflicts", {
+                names: status.report.local_conflicts.join(t("tag_sync.local_conflicts_separator")),
+              })}
             </p>
           )}
           {status.report.conflicts.map((pair) => (

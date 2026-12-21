@@ -57,7 +57,7 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   ),
   report: s.strictObject({
     conflicts: v.array(s.strictObject(conflict)),
-    local_conflicts: count,
+    local_conflicts: v.array(feedTagNameSchema),
     unmatched: count,
   }),
 });

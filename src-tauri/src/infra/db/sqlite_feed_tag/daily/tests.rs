@@ -249,8 +249,8 @@ fn a_private_rename_cannot_turn_into_a_shared_merge() {
     resume_with(&conn, &[]);
     let result = receive(&conn, &ch, &[remote(&ch, 3, vec![name(OTHER, "Pick")])]);
     assert!(result.conflicts.is_empty());
-    assert_eq!(result.local_conflicts, 1);
-    assert_eq!(inspect(&conn, "a").unwrap().local_conflicts, 1);
+    assert_eq!(result.local_conflicts, ["Pick"]);
+    assert_eq!(inspect(&conn, "a").unwrap().local_conflicts, ["Pick"]);
 
     let tx = conn.unchecked_transaction().unwrap();
     assert!(confirm_merge(&tx, "a", TAG.into(), OTHER.into(), "Pick".into()).is_err());
@@ -493,7 +493,7 @@ fn a_pending_name_conflict_keeps_receipt_and_defers_only_tags_blocked_by_retaine
         )],
     );
     assert_eq!(report.conflicts.len(), 1);
-    assert_eq!(report.local_conflicts, 0);
+    assert!(report.local_conflicts.is_empty());
     assert_eq!(
         shared_projection(&conn, "a").unwrap().names[CHAINED],
         "Backup"
