@@ -820,13 +820,11 @@ fn read(
         return bounded(json!({"folders": folders, "next_cursor": cursor}));
     }
     if matches!(request.operation, Operation::ListStarred) {
-        let articles = starred::list(conn, &scope.account)?;
-        let (articles, cursor) = page(
-            articles,
-            |article| &article.id,
-            request.page.after.as_deref(),
-            limit,
-        );
+        if scope.standalone.is_none() {
+            return Err(Failure::AccessDenied);
+        }
+        let (articles, cursor) =
+            starred::list(conn, &scope.account, request.page.after.as_deref(), limit)?;
         return bounded(json!({"articles": articles, "next_cursor": cursor}));
     }
     let catalog = match channel {

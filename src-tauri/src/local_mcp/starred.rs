@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 use serde::Serialize;
 
 use super::metadata::safe_text;
@@ -17,7 +17,12 @@ pub(super) struct StarredArticle {
     is_read: bool,
 }
 
-pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<StarredArticle>, Failure> {
+pub(super) fn list(
+    conn: &Connection,
+    account: &str,
+    after: Option<&str>,
+    limit: usize,
+) -> Result<(Vec<StarredArticle>, Option<String>), Failure> {
     let mute_clause = SqliteMuteKeywordRepository::new(conn)
         .has_any()
         .map_err(|_| Failure::Unavailable)?
@@ -36,12 +41,14 @@ pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<StarredArticl
          WHERE a.account_id = ?1
            AND f.account_id = ?1
            AND a.is_starred = 1
+           AND (?2 IS NULL OR a.id > ?2)
            {mute_clause}
-         ORDER BY a.id"
+         ORDER BY a.id
+         LIMIT ?3"
     );
     let mut stmt = conn.prepare(&sql).map_err(|_| Failure::Unavailable)?;
-    let articles = stmt
-        .query_map([account], |row| {
+    let mut articles = stmt
+        .query_map(params![account, after, limit as i64 + 1], |row| {
             Ok(StarredArticle {
                 id: row.get(0)?,
                 title: safe_text(row.get(1)?),
@@ -53,5 +60,11 @@ pub(super) fn list(conn: &Connection, account: &str) -> Result<Vec<StarredArticl
         .map_err(|_| Failure::Unavailable)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| Failure::Unavailable)?;
-    Ok(articles)
+    let cursor = if articles.len() > limit {
+        articles.pop();
+        articles.last().map(|article| article.id.clone())
+    } else {
+        None
+    };
+    Ok((articles, cursor))
 }

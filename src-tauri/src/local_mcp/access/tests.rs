@@ -423,6 +423,42 @@ fn starred_list_uses_read_grant_and_returns_bounded_article_metadata_with_cursor
     }
 }
 
+#[test]
+fn starred_list_requires_device_read_grant_not_organization_or_agent_requests() {
+    let db = manager();
+    let conn = db.writer();
+    ArticleFixture::new(&FeedId("a-1".into()), "5".repeat(64))
+        .starred()
+        .insert(conn);
+    let request = Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListStarred,
+        page: Page::default(),
+        client_id: Uuid::new_v4(),
+    };
+    let agent_request = enable(conn, "a");
+    assert_eq!(
+        read(conn, &agent_request, request),
+        Err(Failure::AccessDenied)
+    );
+
+    let (_, worker) = organization_worker("a", false);
+    {
+        let guard = worker.db.lock().unwrap();
+        ArticleFixture::new(&FeedId("a-1".into()), "6".repeat(64))
+            .starred()
+            .insert(guard.writer());
+    }
+    assert_eq!(
+        worker.dispatch(organization_request(
+            "a",
+            Uuid::new_v4(),
+            Operation::ListStarred,
+        )),
+        Err(Failure::AccessDenied)
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn revocation_waits_until_the_reply_task_has_stopped() {
     let (started, running) = tokio::sync::oneshot::channel();
