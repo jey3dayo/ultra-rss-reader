@@ -10,7 +10,7 @@ use crate::domain::feed_tag::{daily::Operation, is_uuid};
 
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 const MAX_TOTAL: u64 = 64 * 1024 * 1024;
-const MAX_ENTRIES: usize = 65_536;
+pub(crate) const MAX_ENTRIES: usize = 65_536;
 
 fn unavailable() -> DomainError {
     DomainError::Persistence("Subscription tag sync folder unavailable or invalid".into())

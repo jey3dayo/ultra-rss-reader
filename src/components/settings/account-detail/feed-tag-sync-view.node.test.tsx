@@ -10,6 +10,7 @@ import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/taur
 import { openSyncFolder } from "@/api/tauri-commands/sync";
 import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
+import "@/lib/i18n";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
@@ -137,7 +138,7 @@ it("warns when the folder has only another group's history", () => {
       }}
     />,
   );
-  expect(view.getByText(/other_group_history_only|another sync group|別の同期グループ/u)).toBeDefined();
+  expect(view.getByText(/another sync group|別の同期グループ/u)).toBeDefined();
   view.rerender(
     <FeedTagSyncView
       accountId="a"
@@ -154,7 +155,7 @@ it("warns when the folder has only another group's history", () => {
       }}
     />,
   );
-  expect(view.queryByText(/other_group_history_only|another sync group|別の同期グループ/u)).toBeNull();
+  expect(view.queryByText(/another sync group|別の同期グループ/u)).toBeNull();
 });
 
 it("shows the saved folder name and opens it for the account", async () => {
