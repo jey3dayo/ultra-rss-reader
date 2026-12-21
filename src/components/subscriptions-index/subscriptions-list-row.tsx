@@ -15,7 +15,7 @@ import { ContextMenu } from "@/design-system/context-menu";
 import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
 import { SubscriptionRowTags, useSubscriptionRowActions } from "./subscription-tags";
-import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import { SUBSCRIPTIONS_LIST_LEFT_COLUMN, type SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 
 export type SubscriptionsKeptMarker = {
   feedIds: ReadonlySet<string>;
@@ -207,7 +207,7 @@ export function SubscriptionsListRow({
       aria-pressed={selected}
       aria-current={selected ? "page" : undefined}
       onClick={() => onSelectFeed(row.feed.id)}
-      className={cn(rowButtonVariants({ selected }), "min-w-0", selecting && "pl-[2.875rem]")}
+      className={cn(rowButtonVariants({ selected }), "min-w-0")}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[28rem]:grid-cols-[auto_minmax(0,1fr)_8.5rem_5.5rem]">
         <span
@@ -249,10 +249,7 @@ export function SubscriptionsListRow({
   return (
     <div className="relative flex items-center">
       {bulkSelection && selecting ? (
-        <label
-          htmlFor={checkboxId}
-          className="motion-list-item-enter group absolute inset-y-0 left-0 z-10 flex cursor-pointer items-center rounded-l-md pr-1.5 pl-[calc(0.875rem+1px)]"
-        >
+        <label htmlFor={checkboxId} className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.rowCheckboxLabel}>
           <span className="flex size-6 items-center justify-center">
             <Checkbox
               id={checkboxId}

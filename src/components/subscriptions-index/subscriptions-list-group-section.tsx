@@ -2,7 +2,7 @@ import { cn } from "cn";
 import { ChevronDown, Folder } from "lucide-react";
 import { MOTION_DATA_STATE_ATTRIBUTE, MOTION_STATE_CLOSED, MOTION_STATE_OPEN } from "@/constants/motion";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
-import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import { SUBSCRIPTIONS_LIST_LEFT_COLUMN, type SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import {
   type SubscriptionsActionableStatusLabels,
   type SubscriptionsKeptMarker,
@@ -10,7 +10,7 @@ import {
   SubscriptionsListRow,
 } from "./subscriptions-list-row";
 
-const SUBSCRIPTION_ROWS_CLASS_NAME = "space-y-1.5 pl-9 pt-1";
+const SUBSCRIPTION_ROWS_CLASS_NAME = `space-y-1.5 ${SUBSCRIPTIONS_LIST_LEFT_COLUMN.rowsIndent} pt-1`;
 
 type SubscriptionGroupDisclosureButtonProps = {
   group: SubscriptionListGroup;
@@ -34,19 +34,21 @@ function SubscriptionGroupDisclosureButton({
       aria-controls={controlsId}
       onClick={() => onToggleGroup(group.key)}
       className={cn(
-        "motion-disclosure-trigger flex min-h-11 w-full items-center justify-between rounded-md border border-transparent px-2.5 py-1.5 text-left text-foreground transition-[background-color,color] duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
+        "motion-disclosure-trigger flex min-h-11 w-full items-center justify-between rounded-md border border-transparent pr-2.5 py-1.5 text-left text-foreground transition-[background-color,color] duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
         expanded ? "bg-[color:var(--subscriptions-list-row-hover)]" : "text-foreground-soft",
       )}
     >
-      <span className="flex min-w-0 items-center gap-1.5">
-        <span className="flex size-5 shrink-0 items-center justify-center text-foreground-soft">
-          <ChevronDown
-            aria-hidden="true"
-            className={cn("motion-disclosure-icon size-3.5 shrink-0", expanded ? "rotate-0" : "-rotate-90")}
-          />
-        </span>
-        <span className="flex size-5 shrink-0 items-center justify-center text-foreground-soft">
-          <Folder aria-hidden="true" className="size-3.5" />
+      <span className="flex min-w-0 items-center">
+        <span className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.groupLeadingSlot}>
+          <span className="flex size-4 shrink-0 items-center justify-center text-foreground-soft">
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("motion-disclosure-icon size-3.5 shrink-0", expanded ? "rotate-0" : "-rotate-90")}
+            />
+          </span>
+          <span className="flex size-4 shrink-0 items-center justify-center text-foreground-soft">
+            <Folder aria-hidden="true" className="size-3.5" />
+          </span>
         </span>
         <h3 className="min-w-0 truncate text-[0.88rem] font-medium tracking-[-0.01em]">{group.label}</h3>
       </span>
