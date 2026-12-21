@@ -1,14 +1,13 @@
 use std::path::Path;
 
 pub(crate) fn sync_folder_display_name(path: &str) -> Option<String> {
-    let trimmed = path.trim();
-    if trimmed.is_empty() {
+    if path.trim().is_empty() {
         return None;
     }
-    let name = Path::new(trimmed)
+    let name = Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or(trimmed);
+        .unwrap_or(path);
     Some(name.to_string())
 }
 
@@ -17,10 +16,14 @@ mod tests {
     use super::sync_folder_display_name;
 
     #[test]
-    fn display_name_uses_the_last_folder_segment() {
+    fn display_name_preserves_trailing_whitespace_in_the_folder_name() {
         assert_eq!(
-            sync_folder_display_name(" /tmp/Sync Folder/ "),
-            Some("Sync Folder".to_string())
+            sync_folder_display_name("/tmp/Sync Folder "),
+            Some("Sync Folder ".to_string())
+        );
+        assert_eq!(
+            sync_folder_display_name("/tmp/Sync Folder /"),
+            Some("Sync Folder ".to_string())
         );
     }
 
