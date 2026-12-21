@@ -603,6 +603,96 @@ fn a_folder_change_waits_for_an_unseen_deletion_to_be_readable() {
 }
 
 #[test]
+fn choosing_an_unusable_folder_does_not_store_settings() {
+    let root = tempfile::tempdir().unwrap();
+    let db = Mutex::new(DbManager::new(&root.path().join("test.db")).unwrap());
+    let account = AccountFixture::local("a");
+    let missing = root.path().join("missing");
+    {
+        let guard = db.lock().unwrap();
+        account.insert(guard.writer());
+        guard
+            .writer()
+            .execute(
+                "UPDATE accounts SET kind='FreshRss',server_url='https://example.test',username='fixture'",
+                [],
+            )
+            .unwrap();
+    }
+    let error = configure(
+        &db,
+        "a",
+        Setting::Choose,
+        Some(missing.to_str().unwrap().into()),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind {
+            kind: AppErrorKind::FeedTagSyncFolderUnavailable,
+            ..
+        }
+    ));
+    assert!(daily::channel(db.lock().unwrap().reader(), "a")
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn choosing_a_writable_folder_leaves_no_probe_files() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("folder");
+    std::fs::create_dir(&folder).unwrap();
+    let db = Mutex::new(DbManager::new(&root.path().join("test.db")).unwrap());
+    let account = AccountFixture::local("a");
+    {
+        let guard = db.lock().unwrap();
+        account.insert(guard.writer());
+        guard
+            .writer()
+            .execute(
+                "UPDATE accounts SET kind='FreshRss',server_url='https://example.test',username='fixture'",
+                [],
+            )
+            .unwrap();
+    }
+    configure(
+        &db,
+        "a",
+        Setting::Choose,
+        Some(folder.to_str().unwrap().into()),
+    )
+    .unwrap();
+    assert!(std::fs::read_dir(&folder).unwrap().next().is_none());
+}
+
+#[test]
+fn changing_to_an_unusable_folder_keeps_the_existing_folder() {
+    let root = tempfile::tempdir().unwrap();
+    let old = root.path().join("old");
+    let new = root.path().join("new");
+    std::fs::create_dir(&old).unwrap();
+    let db = member(&root.path().join("test.db"), &old);
+    let ch = channel(&db);
+    let error = configure(
+        &db,
+        "a",
+        Setting::ChangeFolder,
+        Some(new.to_str().unwrap().into()),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind {
+            kind: AppErrorKind::FeedTagSyncFolderUnavailable,
+            ..
+        }
+    ));
+    assert_eq!(channel(&db), ch);
+    assert!(!new.exists());
+}
+
+#[test]
 fn a_restore_only_failure_reports_a_folder_issue_without_queued_operations() {
     let root = tempfile::tempdir().unwrap();
     let db = member(&root.path().join("test.db"), root.path());

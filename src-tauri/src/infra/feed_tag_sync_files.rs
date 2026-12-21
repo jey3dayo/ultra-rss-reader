@@ -165,6 +165,26 @@ enum WriteMode {
     Restore,
 }
 
+pub(crate) fn validate_writable_folder(root: &Path) -> Result<(), FolderIssue> {
+    directory(root, false).map_err(|_| FolderIssue::Unavailable)?;
+    let temp = root.join(format!(".{}.tmp", Uuid::new_v4()));
+    let link = root.join(format!(".{}.tmp", Uuid::new_v4()));
+    let result = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&temp)
+        .map_err(|_| FolderIssue::Unavailable)
+        .and_then(|mut file| {
+            file.write_all(b"validation")
+                .and_then(|()| file.sync_all())
+                .map_err(|_| FolderIssue::Unavailable)
+        })
+        .and_then(|()| fs::hard_link(&temp, &link).map_err(|error| hard_link_issue(&error)));
+    let _ = fs::remove_file(&link);
+    let _ = fs::remove_file(&temp);
+    result
+}
+
 fn publish(dir: &Path, op: &Operation, mode: WriteMode) -> Result<(), FolderIssue> {
     let path = dir.join(format!("{:08}.json", op.sequence));
     if mode == WriteMode::Restore && path.symlink_metadata().is_ok() {
@@ -385,6 +405,36 @@ mod tests {
             scan(temp.path(), &group),
             Err(FolderIssue::DownloadPending)
         ));
+    }
+
+    #[test]
+    fn writable_folder_validation_leaves_no_probe_files_behind() {
+        let root = tempfile::tempdir().unwrap();
+        validate_writable_folder(root.path()).unwrap();
+        assert!(fs::read_dir(root.path()).unwrap().next().is_none());
+        assert!(matches!(
+            validate_writable_folder(&root.path().join("missing")),
+            Err(FolderIssue::Unavailable)
+        ));
+        let file = root.path().join("file");
+        fs::write(&file, "").unwrap();
+        assert!(matches!(
+            validate_writable_folder(&file),
+            Err(FolderIssue::Unavailable)
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writable_folder_validation_rejects_a_read_only_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("read-only");
+        fs::create_dir(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        let validation = validate_writable_folder(&dir);
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(validation, Err(FolderIssue::Unavailable)));
     }
 
     #[test]

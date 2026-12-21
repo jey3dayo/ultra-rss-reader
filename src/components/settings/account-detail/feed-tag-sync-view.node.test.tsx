@@ -212,6 +212,20 @@ it("does not carry manual sync feedback over to another account", async () => {
   expect(other.hasAttribute("disabled")).toBe(false);
 });
 
+it.each([
+  ["feed_tag_sync_unsupported_folder", /unsupported_folder|hard link|ハードリンク/i],
+  ["feed_tag_sync_folder_unavailable", /folder_unavailable|read and write|読み書き/i],
+] as const)("shows the folder validation reason for %s", async (kind, message) => {
+  vi.clearAllMocks();
+  vi.mocked(configureFeedTagSync).mockResolvedValueOnce(
+    Result.fail({ type: "UserVisible", message: "Folder validation failed", kind }),
+  );
+  const { view } = renderSettings(false);
+  fireEvent.click(await view.findByRole("button"));
+  expect((await view.findByRole("alert")).textContent).toMatch(message);
+  expect(runFeedTagSync).not.toHaveBeenCalled();
+});
+
 it("shows an iCloud download notice instead of a generic folder change failure", async () => {
   vi.clearAllMocks();
   vi.mocked(configureFeedTagSync).mockResolvedValueOnce(

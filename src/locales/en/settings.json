@@ -311,7 +311,7 @@
     "limit": "Sync history exceeds 65,536 entries or 64 MiB. Changing folders keeps the history. To switch to a new empty folder while keeping the old folder and history, export each device’s $t(common:terms.label_plural) as a JSON backup first, then disconnect sync and choose the new folder.",
     "download_pending": "Waiting for iCloud. Download the sync folder to this device, then try again.",
     "incomplete_history": "The folder has not changed. Restore the unreadable history in the original folder and try again. To continue without unsynced changes, keep the original folder and pause sync before changing folders.",
-    "folder_unavailable": "The sync folder hasn't changed. Check that you can read the original folder and write to the new one, then try again.",
+    "folder_unavailable": "The sync folder hasn't changed. Check that the folder exists and that you can read and write to it, then try again.",
     "unsupported_folder": "Could not create a hard link. Choose a writable folder that supports hard links.",
     "local_conflicts": "{{total}} $t(common:terms.label_plural) conflict with changes kept on this device. Change the local $t(common:terms.label) name to check again.",
     "pause": "Pause sync",
