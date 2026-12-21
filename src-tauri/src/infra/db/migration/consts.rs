@@ -66,6 +66,7 @@ pub(super) const MIGRATION_V41: &str =
     include_str!("../../../../migrations/V41__local_mcp_read_grants.sql");
 pub(super) const MIGRATION_V42: &str =
     include_str!("../../../../migrations/V42__local_mcp_organization_grants.sql");
+pub(super) const MIGRATION_V43: &str = include_str!("../../../../migrations/V43__sync_status.sql");
 #[cfg(test)]
 pub(super) const MIGRATION_V27: &str =
     include_str!("../../../../migrations/V27__account_folder_order_mode.sql");

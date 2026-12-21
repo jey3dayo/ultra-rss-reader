@@ -204,6 +204,27 @@ fn status_exposes_only_the_saved_folder_name_while_configured() {
 }
 
 #[test]
+fn status_reports_last_sync_time_and_pending_outbox_count() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("sync");
+    std::fs::create_dir(&folder).unwrap();
+    let db = member(&root.path().join("member.db"), &folder);
+    let before = status(&db, "a").unwrap();
+    assert!(before.last_sync_at.is_none());
+    assert_eq!(before.outbox_count, 0);
+
+    tags(&db, |repo| repo.create("Local").unwrap());
+    let pending = status(&db, "a").unwrap();
+    assert!(pending.last_sync_at.is_none());
+    assert_eq!(pending.outbox_count, 1);
+
+    sync(&db);
+    let after = status(&db, "a").unwrap();
+    assert!(after.last_sync_at.is_some());
+    assert_eq!(after.outbox_count, 0);
+}
+
+#[test]
 fn a_corrupt_remote_clock_does_not_disable_local_edits_even_when_paused() {
     let root = tempfile::tempdir().unwrap();
     let a = member(&root.path().join("a.db"), root.path());

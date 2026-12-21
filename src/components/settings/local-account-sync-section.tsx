@@ -5,6 +5,7 @@ import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
+import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
 import { Input, LabeledSelectRow, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useUiStore } from "@/stores/ui-store";
@@ -166,6 +167,12 @@ function LocalAccountSyncBody({
             folderName={controls.savedLocalSyncFolderName}
             disabled={localSyncDisabled}
           />
+          {controls.localSyncStatus ? (
+            <SyncStatusSummary
+              lastSyncAt={controls.localSyncStatus.lastSyncAt}
+              outboxCount={controls.localSyncStatus.outboxCount}
+            />
+          ) : null}
           <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
             {t("account.local_sync_folder")}
             <Input

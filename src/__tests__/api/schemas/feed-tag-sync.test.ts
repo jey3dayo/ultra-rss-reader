@@ -42,6 +42,24 @@ it("rejects a settings response that exposes the chosen private path", () => {
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, folder: "/tmp/test" })).toThrow();
 });
 
+it("accepts a valid last sync time and outbox count and rejects invalid values", () => {
+  const response = {
+    configured: true,
+    enabled: true,
+    last_sync_at: "2026-12-20T12:34:00Z",
+    outbox_count: 2,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
+  expect(parse(FeedTagSyncStatusSchema, { ...response, last_sync_at: null })).toEqual({
+    ...response,
+    last_sync_at: null,
+  });
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, last_sync_at: "2026-12-20" })).toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, outbox_count: -1 })).toThrow();
+});
+
 it("exposes only a nonblank folder name for the chosen sync folder", () => {
   const response = {
     configured: true,

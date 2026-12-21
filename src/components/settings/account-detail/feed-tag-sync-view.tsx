@@ -8,6 +8,7 @@ import { SettingsActionButton } from "@/components/settings/shared/settings-acti
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
+import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
 import { LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
@@ -89,6 +90,7 @@ function FolderActions({
         folderName={status?.sync_folder_name}
         disabled={pending}
       />
+      <SyncStatusSummary lastSyncAt={status?.last_sync_at} outboxCount={status?.outbox_count} />
       {confirming ? (
         <div className="space-y-2">
           <p className="text-sm text-foreground-soft" role="alert">

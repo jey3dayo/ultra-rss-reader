@@ -17,7 +17,8 @@ use crate::repository::local_account_sync_settings::{
 use crate::service::local_account_sync::{
     build_current_state_operations, compute_local_account_sync_digest, export_changed_operations,
     export_local_account_sync_folder, export_local_account_sync_folder_if_changed,
-    import_local_account_sync_folder, LocalAccountSyncImportReport,
+    import_local_account_sync_folder, pending_local_account_sync_operation_count,
+    LocalAccountSyncImportReport,
 };
 
 fn ts(seconds: i64) -> DateTime<Utc> {
@@ -745,6 +746,37 @@ fn seeded_settings(sync_folder_path: &str, account_id: &AccountId) -> LocalAccou
         enabled: true,
         last_export_digest: None,
     }
+}
+
+#[test]
+fn pending_operation_count_tracks_operations_not_yet_exported() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    seed_export_fixture(&db, &account_id);
+    let dir = tempfile::tempdir().unwrap();
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    let settings = seeded_settings(&dir.path().to_string_lossy(), &account_id);
+    settings_repo.save(&settings).unwrap();
+
+    assert_eq!(
+        pending_local_account_sync_operation_count(&db, &account_id, &settings).unwrap(),
+        4
+    );
+    export_local_account_sync_folder_if_changed(&db, &account_id, &settings)
+        .unwrap()
+        .expect("first export should write files");
+    assert_eq!(
+        pending_local_account_sync_operation_count(&db, &account_id, &settings).unwrap(),
+        0
+    );
+
+    db.writer()
+        .execute("UPDATE articles SET is_read = 0 WHERE id = 'article-1'", [])
+        .unwrap();
+    assert_eq!(
+        pending_local_account_sync_operation_count(&db, &account_id, &settings).unwrap(),
+        1
+    );
 }
 
 #[test]

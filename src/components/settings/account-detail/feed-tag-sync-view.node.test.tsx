@@ -144,6 +144,52 @@ it("shows the saved folder name and opens it for the account", async () => {
   await waitFor(() => expect(openSyncFolder).toHaveBeenCalledWith("a"));
 });
 
+it("shows the last sync time and the pending outbox count", () => {
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: true,
+        last_sync_at: "2026-12-20T12:34:00Z",
+        outbox_count: 3,
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByText(/sync\.last_sync|Last synced|最終同期/u)).toBeDefined();
+  expect(view.getByText(/sync\.outbox$|Unsent|未送信/u)).toBeDefined();
+  expect(view.getByText(/sync\.outbox_count|3 items|3 件/u)).toBeDefined();
+  expect(view.queryByText(/sync\.last_sync_never|Not synced yet|まだ同期していません/u)).toBeNull();
+});
+
+it("shows that sync has not run yet and that there are no unsent items", () => {
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured: true,
+        enabled: false,
+        last_sync_at: null,
+        outbox_count: 0,
+        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  expect(view.getByText(/sync\.last_sync_never|Not synced yet|まだ同期していません/u)).toBeDefined();
+  expect(view.getByText(/sync\.outbox_count|0 items|0 件/u)).toBeDefined();
+});
+
 it.each(["failure", "rejection"] as const)(
   "shows an inline error when opening the folder ends with %s",
   async (outcome) => {

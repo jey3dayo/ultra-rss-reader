@@ -77,6 +77,34 @@ pub(crate) fn saved_folder(conn: &Connection, account: &str) -> DomainResult<Opt
         .flatten())
 }
 
+pub(crate) fn last_sync_at(conn: &Connection, account: &str) -> DomainResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT last_sync_at FROM feed_tag_sync WHERE account_id=?1",
+            [account],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten())
+}
+
+pub(crate) fn outbox_count(conn: &Connection, account: &str) -> DomainResult<usize> {
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM feed_tag_sync_events WHERE account_id=?1 AND state='outbox'",
+        [account],
+        |row| row.get(0),
+    )?;
+    usize::try_from(count).map_err(|_| invalid())
+}
+
+pub(crate) fn mark_synced(tx: &Transaction<'_>, account: &str) -> DomainResult<()> {
+    tx.execute(
+        "UPDATE feed_tag_sync SET last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id=?1",
+        [account],
+    )?;
+    Ok(())
+}
+
 impl Channel {
     pub(crate) fn matches_account(&self, conn: &Connection) -> DomainResult<bool> {
         Ok(account_group(conn, &self.account)?.as_ref() == Some(&self.group))

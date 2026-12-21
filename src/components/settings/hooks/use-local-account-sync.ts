@@ -32,9 +32,15 @@ const EMPTY_LOCAL_SYNC_DRAFT: LocalSyncDraft = { folderPath: "", enabled: true }
 
 type LocalAccountSyncLoadState = "loading" | "ready" | "error";
 
+type LocalAccountSyncStatus = {
+  lastSyncAt: string | null;
+  outboxCount: number;
+};
+
 export type LocalAccountSyncResult = {
   localSyncFolderPath: string;
   savedLocalSyncFolderName: string | null;
+  localSyncStatus: LocalAccountSyncStatus | null;
   setLocalSyncFolderPath: (value: string) => void;
   localSyncEnabled: boolean;
   handleToggleLocalSyncEnabled: (next: boolean) => void;
@@ -67,6 +73,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     applyLocalSyncDraft({ ...localSyncDraftRef.current, folderPath });
   const [localSyncLoadState, setLocalSyncLoadState] = useState<LocalAccountSyncLoadState>("loading");
   const [savedLocalSyncFolderName, setSavedLocalSyncFolderName] = useState<string | null>(null);
+  const [localSyncStatus, setLocalSyncStatus] = useState<LocalAccountSyncStatus | null>(null);
   const [savingLocalSyncSettings, setSavingLocalSyncSettings] = useState(false);
   const [exportingLocalSyncOperations, setExportingLocalSyncOperations] = useState(false);
   const [importingLocalSyncOperations, setImportingLocalSyncOperations] = useState(false);
@@ -93,6 +100,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     setLocalSyncErrorMessage(null);
     setLocalSyncLoadState("loading");
     setSavedLocalSyncFolderName(null);
+    setLocalSyncStatus(null);
     if (account.kind !== "Local") {
       applyLocalSyncDraft(EMPTY_LOCAL_SYNC_DRAFT);
       setLocalSyncLoadState("ready");
@@ -116,6 +124,9 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true });
           setSavedLocalSyncFolderName(settings?.sync_folder_name ?? null);
+          setLocalSyncStatus(
+            settings ? { lastSyncAt: settings.last_sync_at ?? null, outboxCount: settings.outbox_count ?? 0 } : null,
+          );
         }),
       );
     });
@@ -140,6 +151,10 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
           setSavedLocalSyncFolderName(settings.sync_folder_name);
+          setLocalSyncStatus({
+            lastSyncAt: settings.last_sync_at ?? null,
+            outboxCount: settings.outbox_count ?? 0,
+          });
           useUiStore.getState().showToast(t("account.local_sync_settings_saved"));
         }),
       );
@@ -171,6 +186,10 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
             setLocalSyncErrorMessage(null);
             applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
             setSavedLocalSyncFolderName(settings.sync_folder_name);
+            setLocalSyncStatus({
+              lastSyncAt: settings.last_sync_at ?? null,
+              outboxCount: settings.outbox_count ?? 0,
+            });
             useUiStore
               .getState()
               .showToast(
@@ -187,6 +206,25 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
       });
   };
 
+  const refreshLocalSyncStatus = async (accountId: string) => {
+    const result = await getLocalAccountSyncSettings(accountId);
+    if (!mountedRef.current) return;
+    Result.pipe(
+      result,
+      Result.inspectError((error) => {
+        console.error("Failed to refresh local sync status:", error);
+      }),
+      Result.inspect((settings) => {
+        if (!settings) return;
+        setSavedLocalSyncFolderName(settings.sync_folder_name);
+        setLocalSyncStatus({
+          lastSyncAt: settings.last_sync_at ?? null,
+          outboxCount: settings.outbox_count ?? 0,
+        });
+      }),
+    );
+  };
+
   const handleExportLocalSyncOperations = async () => {
     if (account.kind !== "Local" || pendingLocalSyncOperations.current.has("export")) return;
     pendingLocalSyncOperations.current.add("export");
@@ -198,6 +236,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
         Result.inspect((report) => {
           setLocalSyncErrorMessage(null);
           useUiStore.getState().showToast(t("account.local_sync_export_success", { count: report.operations_written }));
+          void refreshLocalSyncStatus(account.id);
         }),
       );
     } finally {
@@ -232,6 +271,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
                   severity: "warning",
                 },
           );
+          void refreshLocalSyncStatus(account.id);
         }),
       );
     } finally {
@@ -245,6 +285,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   return {
     localSyncFolderPath: localSyncDraft.folderPath,
     savedLocalSyncFolderName,
+    localSyncStatus,
     setLocalSyncFolderPath,
     localSyncEnabled: localSyncDraft.enabled,
     handleToggleLocalSyncEnabled,

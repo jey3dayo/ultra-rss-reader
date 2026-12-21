@@ -181,6 +181,28 @@ impl LocalAccountSyncSettingsRepository for SqliteLocalAccountSyncSettingsReposi
         }
         Ok(())
     }
+
+    fn load_last_sync_at(&self, account_id: &AccountId) -> DomainResult<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT last_sync_at FROM local_account_sync_settings WHERE account_id = ?1",
+                params![account_id.0],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    fn mark_synced(&self, account_id: &AccountId) -> DomainResult<()> {
+        self.conn.execute(
+            "UPDATE local_account_sync_settings
+             SET last_sync_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE account_id = ?1",
+            params![account_id.0],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +251,45 @@ mod tests {
             repo.find_by_account_id(&account_id).unwrap(),
             Some(settings)
         );
+    }
+
+    #[test]
+    fn marks_and_reads_last_sync_time() {
+        let db = DbManager::new_in_memory().unwrap();
+        let repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+        let account_id = AccountId("account-1".to_string());
+        db.writer()
+            .execute(
+                "INSERT INTO accounts (
+                    id,
+                    kind,
+                    name,
+                    sync_interval_secs,
+                    sync_on_startup,
+                    sync_on_wake,
+                    keep_read_items_days
+                 )
+                 VALUES (?1, 'Local', 'Local', 3600, 0, 0, 30)",
+                [&account_id.0],
+            )
+            .unwrap();
+        let settings = LocalAccountSyncSettings {
+            account_id: account_id.clone(),
+            sync_folder_path: "/Users/example/Sync/UltraRSSReader/local-accounts/account-1"
+                .to_string(),
+            sync_account_id: LocalSyncAccountId("sync-account-1".to_string()),
+            device_id: LocalSyncDeviceId("device-1".to_string()),
+            enabled: true,
+            last_export_digest: None,
+        };
+        repo.save(&settings).unwrap();
+        assert_eq!(repo.load_last_sync_at(&account_id).unwrap(), None);
+
+        repo.mark_synced(&account_id).unwrap();
+
+        let last_sync_at = repo.load_last_sync_at(&account_id).unwrap();
+        assert!(last_sync_at.is_some());
+        assert!(chrono::DateTime::parse_from_rfc3339(last_sync_at.as_deref().unwrap()).is_ok());
     }
 
     #[test]

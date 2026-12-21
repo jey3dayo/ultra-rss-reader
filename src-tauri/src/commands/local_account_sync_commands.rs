@@ -19,6 +19,7 @@ use crate::repository::local_account_sync_settings::{
 };
 use crate::service::local_account_sync::{
     export_local_account_sync_folder, import_local_account_sync_folder,
+    pending_local_account_sync_operation_count,
 };
 use crate::service::sync_folder::sync_folder_display_name;
 
@@ -30,6 +31,8 @@ pub struct LocalAccountSyncSettingsDto {
     pub sync_account_id: String,
     pub device_id: String,
     pub enabled: bool,
+    pub last_sync_at: Option<String>,
+    pub outbox_count: usize,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
@@ -168,7 +171,11 @@ fn prepare_local_account_sync_settings_update(
     Ok(settings)
 }
 
-fn settings_to_dto(settings: LocalAccountSyncSettings) -> LocalAccountSyncSettingsDto {
+fn settings_to_dto(
+    settings: LocalAccountSyncSettings,
+    last_sync_at: Option<String>,
+    outbox_count: usize,
+) -> LocalAccountSyncSettingsDto {
     let sync_folder_name = sync_folder_display_name(&settings.sync_folder_path).unwrap_or_default();
     LocalAccountSyncSettingsDto {
         account_id: settings.account_id.0,
@@ -177,6 +184,8 @@ fn settings_to_dto(settings: LocalAccountSyncSettings) -> LocalAccountSyncSettin
         sync_account_id: settings.sync_account_id.0,
         device_id: settings.device_id.0,
         enabled: settings.enabled,
+        last_sync_at,
+        outbox_count,
     }
 }
 
@@ -196,9 +205,12 @@ pub fn get_local_account_sync_settings(
     ensure_local_account(&account)?;
 
     let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.reader());
-    Ok(settings_repo
-        .find_by_account_id(&account_id)?
-        .map(settings_to_dto))
+    let Some(settings) = settings_repo.find_by_account_id(&account_id)? else {
+        return Ok(None);
+    };
+    let last_sync_at = settings_repo.load_last_sync_at(&account_id)?;
+    let outbox_count = pending_local_account_sync_operation_count(&db, &account_id, &settings)?;
+    Ok(Some(settings_to_dto(settings, last_sync_at, outbox_count)))
 }
 
 #[tauri::command]
@@ -228,7 +240,10 @@ pub fn set_local_account_sync_settings(
         existing.as_ref(),
     )?;
     settings_repo.save(&settings)?;
-    Ok(settings_to_dto(settings))
+    let last_sync_at = settings_repo.load_last_sync_at(&settings.account_id)?;
+    let outbox_count =
+        pending_local_account_sync_operation_count(&db, &settings.account_id, &settings)?;
+    Ok(settings_to_dto(settings, last_sync_at, outbox_count))
 }
 
 #[tauri::command]
