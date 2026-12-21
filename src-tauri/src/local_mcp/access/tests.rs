@@ -2,10 +2,13 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::*;
+use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::domain::types::{AccountId, FeedId};
 use crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository;
+use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::test_fixtures::{AccountFixture, ArticleFixture, FeedFixture};
 use crate::local_mcp::protocol::Page;
+use crate::repository::mute_keyword::MuteKeywordRepository;
 
 fn manager() -> DbManager {
     populated_manager(DbManager::new_in_memory().unwrap())
@@ -461,6 +464,78 @@ fn starred_list_requires_device_read_grant_not_organization_or_agent_requests() 
         )),
         Err(Failure::AccessDenied)
     );
+}
+
+#[test]
+fn starred_list_allows_read_grant_combined_with_other_grants() {
+    let db = manager();
+    let conn = db.writer();
+    ArticleFixture::new(&FeedId("a-1".into()), "9".repeat(64))
+        .starred()
+        .insert(conn);
+    let request = || Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListStarred,
+        page: Page::default(),
+        client_id: Uuid::new_v4(),
+    };
+    conn.execute(
+        "INSERT INTO local_mcp_organization_grants (account_id, grant_id) VALUES ('a', 'grant')",
+        [],
+    )
+    .unwrap();
+    set_read_grant(conn, "a", true).unwrap();
+    let (with_organization, _) = route_scope(conn, "a").unwrap();
+    let page = read(conn, &with_organization, request()).unwrap();
+    assert_eq!(page["articles"].as_array().unwrap().len(), 1);
+
+    let with_inbox = enable(conn, "a");
+    let page = read(conn, &with_inbox, request()).unwrap();
+    assert_eq!(page["articles"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn starred_list_excludes_articles_matching_mute_keywords() {
+    let db = manager();
+    let conn = db.writer();
+    let muted = "7".repeat(64);
+    let kept = "8".repeat(64);
+    ArticleFixture::new(&FeedId("a-1".into()), &muted)
+        .starred()
+        .insert(conn);
+    ArticleFixture::new(&FeedId("a-1".into()), &kept)
+        .starred()
+        .insert(conn);
+    conn.execute(
+        "UPDATE articles SET title='Muted giveaway post' WHERE id=?1",
+        [&muted],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE articles SET title='Starred keeper' WHERE id=?1",
+        [&kept],
+    )
+    .unwrap();
+    SqliteMuteKeywordRepository::new(conn)
+        .create("giveaway", MuteKeywordScope::Title)
+        .unwrap();
+    set_read_grant(conn, "a", true).unwrap();
+    let (grant, _) = route_scope(conn, "a").unwrap();
+    let page = read(
+        conn,
+        &grant,
+        Request {
+            account: Some("a".to_string()),
+            operation: Operation::ListStarred,
+            page: Page::default(),
+            client_id: Uuid::new_v4(),
+        },
+    )
+    .unwrap();
+    let articles = page["articles"].as_array().unwrap();
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0]["id"], kept.as_str());
+    assert_eq!(page["next_cursor"], Value::Null);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
