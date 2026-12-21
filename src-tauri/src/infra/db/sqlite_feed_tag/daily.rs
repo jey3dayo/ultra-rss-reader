@@ -15,7 +15,9 @@ mod publication;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use apply::{acknowledge, confirm_merge, inspect, needs_apply, reconcile, Report};
+pub(crate) use apply::{
+    acknowledge, confirm_merge, inspect, needs_apply, reconcile, split_conflicts, Conflict, Report,
+};
 pub(crate) use exchange::{change_folder, compare_folder, disconnect, receive_batch};
 pub(crate) use paused::{paused_changes, resume, PausedChange};
 

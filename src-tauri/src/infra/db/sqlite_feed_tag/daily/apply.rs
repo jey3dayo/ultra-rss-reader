@@ -36,7 +36,7 @@ fn conflicts(view: &Projection) -> Vec<Conflict> {
     pending
 }
 
-fn split_conflicts(
+pub(crate) fn split_conflicts(
     conn: &Connection,
     account: &str,
     visible: &[Conflict],
@@ -51,7 +51,10 @@ fn split_conflicts(
         if shared.contains(pair) {
             mergeable.push(pair.clone());
         } else {
-            local.insert(pair.name.clone());
+            let name = pair.name.trim();
+            if !name.is_empty() {
+                local.insert(name.to_string());
+            }
         }
     }
     Ok((mergeable, local.into_iter().collect()))
