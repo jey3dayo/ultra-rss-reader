@@ -530,7 +530,7 @@ describe("useLocalAccountSync", () => {
     expect(listenMock).toHaveBeenCalledWith("sync-completed", expect.any(Function));
   });
 
-  it("does not let a sync-completed refresh invalidate an in-flight settings reload", async () => {
+  it("replays a sync-completed refresh dropped during an in-flight settings reload", async () => {
     let syncCompletedListener: EventCallback | undefined;
     listenMock.mockImplementation(async (eventName, callback) => {
       if (eventName === "sync-completed") {
@@ -581,7 +581,10 @@ describe("useLocalAccountSync", () => {
     await waitFor(() => {
       expect(result.current.localSyncLoadState).toBe("ready");
     });
-    expect(getLocalAccountSyncSettingsMock).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(result.current.localSyncStatus?.outboxCount).toBe(0);
+    });
+    expect(getLocalAccountSyncSettingsMock).toHaveBeenCalledTimes(3);
   });
 
   it("toggling without a saved folder path only updates local state without persisting", async () => {

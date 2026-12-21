@@ -91,8 +91,12 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   });
   const statusRequestIdRef = useRef(0);
   const loadingLocalSyncSettingsRef = useRef(true);
+  const pendingStatusRefreshRef = useRef(false);
   const refreshLocalSyncStatus = useCallback(async (accountId: string) => {
-    if (loadingLocalSyncSettingsRef.current) return;
+    if (loadingLocalSyncSettingsRef.current) {
+      pendingStatusRefreshRef.current = true;
+      return;
+    }
     statusRequestIdRef.current += 1;
     const requestId = statusRequestIdRef.current;
     const result = await getLocalAccountSyncSettings(accountId);
@@ -122,6 +126,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
 
   useEffect(() => {
     loadingLocalSyncSettingsRef.current = true;
+    pendingStatusRefreshRef.current = false;
     statusRequestIdRef.current += 1;
     const requestId = statusRequestIdRef.current;
     setLocalSyncErrorMessage(null);
@@ -139,6 +144,8 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     void getLocalAccountSyncSettings(account.id).then((result) => {
       if (cancelled || !mountedRef.current || requestId !== statusRequestIdRef.current) return;
       loadingLocalSyncSettingsRef.current = false;
+      const shouldRefreshStatus = pendingStatusRefreshRef.current;
+      pendingStatusRefreshRef.current = false;
       const showLoadError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
         persistMessage: setLocalSyncErrorMessage,
       });
@@ -158,12 +165,15 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           );
         }),
       );
+      if (shouldRefreshStatus) {
+        void refreshLocalSyncStatus(account.id);
+      }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [account.id, account.kind, applyLocalSyncDraft, t]);
+  }, [account.id, account.kind, applyLocalSyncDraft, refreshLocalSyncStatus, t]);
 
   useEffect(() => {
     if (account.kind !== "Local" || localSyncLoadState !== "ready") return;
