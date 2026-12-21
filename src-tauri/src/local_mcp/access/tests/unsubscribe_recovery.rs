@@ -179,6 +179,67 @@ fn unsubscribe_retry_deletes_local_when_server_is_absent_and_state_changed() {
 }
 
 #[test]
+fn unsubscribe_rejects_changed_feed_identity_during_recovery() {
+    let (_, mut worker) = organization_worker("a", false);
+    worker
+        .db
+        .lock()
+        .unwrap()
+        .writer()
+        .execute("UPDATE feeds SET remote_id=NULL WHERE id='a-1'", [])
+        .unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let observed_calls = calls.clone();
+    worker.remote_unsubscribe = Some(Arc::new(move |_, preview_matches, persist| {
+        observed_calls.fetch_add(1, Ordering::Relaxed);
+        run_remote_action(preview_matches, false, persist)
+    }));
+    let notifications = Arc::new(AtomicUsize::new(0));
+    let observed_notifications = notifications.clone();
+    worker.on_unsubscribe_change = Arc::new(move |_| {
+        observed_notifications.fetch_add(1, Ordering::Relaxed);
+    });
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("a", client, operation));
+    let subscription_id = fresh_rss_subscription_id(&worker);
+    let preview = call(unsubscribe_op(
+        &subscription_id,
+        mcp_control(Uuid::new_v4(), None),
+    ))
+    .unwrap();
+    worker
+        .db
+        .lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "UPDATE feeds SET url='https://example.test/feeds/changed.xml' WHERE id='a-1'",
+            [],
+        )
+        .unwrap();
+
+    assert_eq!(
+        call(unsubscribe_op(
+            &subscription_id,
+            mcp_control(Uuid::new_v4(), Some(preview_token(&preview)))
+        )),
+        Err(Failure::PreviewChanged)
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert_eq!(notifications.load(Ordering::Relaxed), 0);
+    let feeds: i64 = worker
+        .db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row("SELECT COUNT(*) FROM feeds WHERE id='a-1'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(feeds, 1);
+}
+
+#[test]
 fn unsubscribe_rejects_changed_preview_before_send_while_server_has_subscription() {
     let (_, mut worker) = organization_worker("a", false);
     {

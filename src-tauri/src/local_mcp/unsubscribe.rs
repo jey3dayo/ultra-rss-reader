@@ -127,6 +127,8 @@ impl UnsubscribePlan {
     pub(super) fn same_target(&self, other: &Self) -> bool {
         self.id == other.id
             && self.feed_id == other.feed_id
+            && self.url == other.url
+            && self.remote_id == other.remote_id
             && self.account.id == other.account.id
             && self.account.kind == other.account.kind
             && self.account.server_url == other.account.server_url
