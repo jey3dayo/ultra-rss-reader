@@ -17,7 +17,7 @@ use super::{
     credential, transport,
     write::{
         Assign, Create, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder,
-        RenameLabel, SetLabels,
+        RenameFolder, RenameLabel, SetLabels,
     },
 };
 
@@ -150,6 +150,23 @@ impl Reader {
     }
 
     #[tool(
+        description = "Preview renaming a folder in the authorized FreshRSS account. The preview shows how many subscriptions the folder holds; subscriptions keep their folder and show the new name. Apply renames the folder on the FreshRSS server and on this device. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn urr_rename_folder(
+        &self,
+        Parameters(input): Parameters<RenameFolder>,
+    ) -> CallToolResult {
+        self.result(Operation::RenameFolder(input), Page::default())
+            .await
+    }
+
+    #[tool(
         description = "Preview deleting a label. The preview shows how many subscriptions carry it; deleting removes the label and its assignments but never the subscriptions. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
         annotations(
             read_only_hint = false,
@@ -255,6 +272,7 @@ impl ServerHandler for Reader {}
 impl Reader {
     async fn result(&self, operation: Operation, page: Page) -> CallToolResult {
         let move_apply = operation.is_move_apply();
+        let rename_apply = operation.is_rename_apply();
         let access_hint = access_denied_hint(&operation);
         let result = async {
             let account = self
@@ -284,7 +302,7 @@ impl Reader {
         match result {
             Ok(value) if value["status"] == "blocked" => CallToolResult::structured_error(value),
             Ok(value) => CallToolResult::structured(value),
-            Err(error) => tool_error(error, access_hint, move_apply),
+            Err(error) => tool_error(error, access_hint, move_apply, rename_apply),
         }
     }
 
@@ -327,7 +345,12 @@ fn access_denied_hint(operation: &Operation) -> &'static str {
     }
 }
 
-fn tool_error(error: Failure, access_hint: &str, move_apply: bool) -> CallToolResult {
+fn tool_error(
+    error: Failure,
+    access_hint: &str,
+    move_apply: bool,
+    rename_apply: bool,
+) -> CallToolResult {
     let hint = match error {
         Failure::AppNotRunning => "Start URR and grant local MCP access for the intended account.",
         Failure::PairingUnavailable => {
@@ -337,6 +360,12 @@ fn tool_error(error: Failure, access_hint: &str, move_apply: bool) -> CallToolRe
             "The local MCP connection was refused. Keep URR running and reconnect with the settings copied from URR."
         }
         Failure::AccessDenied => access_hint,
+        Failure::Unavailable if rename_apply => {
+            "The rename could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and name."
+        }
+        Failure::PreviewChanged if rename_apply => {
+            "The folder or its name changed. Refresh the account and review a new preview before applying another rename."
+        }
         Failure::Unavailable if move_apply => {
             "The move could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and destination."
         }
@@ -414,7 +443,7 @@ mod tests {
                 "Grant local MCP read access",
             ),
         ] {
-            let result = tool_error(failure, access_hint, false);
+            let result = tool_error(failure, access_hint, false, false);
             assert_eq!(result.is_error, Some(true));
             let payload = result
                 .structured_content
@@ -423,6 +452,17 @@ mod tests {
             assert!(payload["hint"]
                 .as_str()
                 .is_some_and(|text| text.contains(hint)));
+        }
+        for failure in [Failure::Unavailable, Failure::PreviewChanged] {
+            let result = tool_error(failure, access_hint, false, true);
+            let payload = result
+                .structured_content
+                .expect("rename errors should report a structured code and hint");
+            let hint = payload["hint"]
+                .as_str()
+                .expect("rename hint should be text");
+            assert!(hint.contains("rename"));
+            assert!(!hint.contains("move"));
         }
     }
 
@@ -464,7 +504,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 14);
+        assert_eq!(tools.len(), 15);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -478,6 +518,7 @@ mod tests {
                 "urr_create_label"
                 | "urr_create_folder"
                 | "urr_delete_folder"
+                | "urr_rename_folder"
                 | "urr_delete_label"
                 | "urr_rename_label"
                 | "urr_add_label_assignments"

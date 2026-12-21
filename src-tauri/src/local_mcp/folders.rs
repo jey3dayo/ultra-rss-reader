@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusqlite::{Connection, Transaction};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use super::{metadata::safe_text, protocol::Failure};
 use crate::domain::account::Account;
@@ -17,6 +18,8 @@ mod create;
 mod delete;
 mod delete_remote;
 mod remote;
+mod rename;
+mod rename_remote;
 use create::was_created_by_mcp;
 pub(super) use create::{apply_create, plan_create, CreateFolderPlan};
 pub(super) use delete::{apply_delete, plan_delete, DeleteFolderPlan};
@@ -26,6 +29,19 @@ pub(super) use delete_remote::delete_with_session;
 pub(super) use remote::prepare_remote;
 #[cfg(test)]
 pub(super) use remote::prepare_with_session;
+pub(super) use rename::{
+    apply_rename, plan_rename, resume_rename, RenameFolderPlan, RenameRecovery,
+};
+pub(super) use rename_remote::prepare_rename_remote;
+#[cfg(test)]
+pub(super) use rename_remote::rename_with_session;
+
+pub(super) fn fold(name: &str) -> String {
+    name.nfd()
+        .filter(|ch| !is_combining_mark(*ch))
+        .flat_map(char::to_lowercase)
+        .collect()
+}
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub(super) struct Folder {

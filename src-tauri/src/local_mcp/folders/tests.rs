@@ -57,6 +57,56 @@ fn current(conn: &Connection) -> String {
 }
 
 #[test]
+fn rename_recovery_rejects_settled_other_folder_while_original_remains() {
+    let db = fixture(Some("https://example.test"));
+    let conn = db.writer();
+    let old = list(conn, "a")
+        .unwrap()
+        .into_iter()
+        .find(|folder| folder.name == "Old")
+        .unwrap();
+    let plan = plan_rename(conn, "a", &old.id, "Fresh").expect("rename should preview");
+    let recovery = plan.recovery();
+    conn.execute(
+        "UPDATE folders SET name='Fresh', remote_id='user/-/label/Fresh' WHERE id='new-key'",
+        [],
+    )
+    .unwrap();
+    assert!(matches!(
+        resume_rename(conn, "a", &old.id, "Fresh", &recovery),
+        Err(Failure::PreviewChanged)
+    ));
+    assert_eq!(
+        list(conn, "a")
+            .unwrap()
+            .into_iter()
+            .find(|folder| folder.id == old.id)
+            .unwrap()
+            .raw_name,
+        "Old"
+    );
+}
+
+#[test]
+fn rename_recovery_accepts_membership_changes_while_original_remains() {
+    let db = fixture(Some("https://example.test"));
+    let conn = db.writer();
+    let old = list(conn, "a")
+        .unwrap()
+        .into_iter()
+        .find(|folder| folder.name == "Old")
+        .unwrap();
+    let plan = plan_rename(conn, "a", &old.id, "Fresh").expect("rename should preview");
+    let recovery = plan.recovery();
+    conn.execute("UPDATE feeds SET folder_id=NULL WHERE id='private-key'", [])
+        .unwrap();
+    let resumed = resume_rename(conn, "a", &old.id, "Fresh", &recovery)
+        .expect("recovery should ignore changed membership");
+    assert!(resumed.changed());
+    assert_eq!(resumed.id, old.id);
+}
+
+#[test]
 fn local_move_uses_only_the_previewed_account_and_folder() {
     let db = fixture(None);
     let conn = db.writer();

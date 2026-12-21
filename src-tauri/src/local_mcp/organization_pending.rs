@@ -13,6 +13,7 @@ pub(super) fn record_pending(
     let recovery = match plan {
         Plan::Move(folder) => serde_json::to_string(&folder.recovery()),
         Plan::MoveBatch(batch) => serde_json::to_string(&batch.recovery()),
+        Plan::RenameFolder(folder) => serde_json::to_string(&folder.recovery()),
         _ => return Err(Failure::InvalidInput),
     }
     .map_err(|_| Failure::Unavailable)?;

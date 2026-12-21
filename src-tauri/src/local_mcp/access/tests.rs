@@ -136,6 +136,7 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         organization_writes: Arc::default(),
         remote_move: None,
         remote_delete: None,
+        remote_rename: None,
         organization_gate: Arc::default(),
     };
     let server_key = Credential::new();
@@ -629,6 +630,7 @@ fn write_worker() -> WorkerState {
         organization_writes: Arc::default(),
         remote_move: None,
         remote_delete: None,
+        remote_rename: None,
         organization_gate: Arc::default(),
     }
 }
@@ -1821,5 +1823,7 @@ async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone
 mod folder_bulk_remote;
 mod folder_delete;
 mod folder_organization;
+mod folder_rename;
+mod folder_rename_remote;
 mod label_delete;
 mod label_rename;
