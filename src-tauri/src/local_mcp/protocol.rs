@@ -109,14 +109,18 @@ impl Operation {
         ) || matches!(
             self,
             Self::DeleteFolder(delete) if delete.change.mode == Mode::Apply
-        ) || matches!(
+        )
+    }
+
+    pub(super) fn is_rename_apply(&self) -> bool {
+        matches!(
             self,
             Self::RenameFolder(rename) if rename.change.mode == Mode::Apply
         )
     }
 
     pub(super) fn response_deadline(&self, deadline: Instant) -> Instant {
-        if self.is_move_apply() {
+        if self.is_move_apply() || self.is_rename_apply() {
             Instant::now() + Duration::from_secs(90)
         } else {
             deadline

@@ -1,4 +1,5 @@
 use rusqlite::{Connection, Transaction};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::{fold, list};
@@ -40,12 +41,17 @@ impl PartialEq for RenameFolderPlan {
 }
 impl Eq for RenameFolderPlan {}
 
-pub(in crate::local_mcp) fn plan_rename(
-    conn: &Connection,
-    account: &str,
-    folder_id: &str,
-    name: &str,
-) -> Result<RenameFolderPlan, Failure> {
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub(in crate::local_mcp) struct RenameRecovery {
+    key: FolderId,
+    raw_name: String,
+    remote_id: String,
+    new_name: String,
+    new_remote_id: String,
+    subscriptions: usize,
+}
+
+fn rename_account(conn: &Connection, account: &str) -> Result<Account, Failure> {
     let account_row = SqliteAccountRepository::new(conn)
         .find_by_id(&AccountId(account.to_owned()))
         .map_err(|_| Failure::Unavailable)?
@@ -53,6 +59,16 @@ pub(in crate::local_mcp) fn plan_rename(
     if account_row.kind != ProviderKind::FreshRss {
         return Err(Failure::AccessDenied);
     }
+    Ok(account_row)
+}
+
+pub(in crate::local_mcp) fn plan_rename(
+    conn: &Connection,
+    account: &str,
+    folder_id: &str,
+    name: &str,
+) -> Result<RenameFolderPlan, Failure> {
+    let account_row = rename_account(conn, account)?;
     let folders = list(conn, account)?;
     let folder = folders
         .iter()
@@ -99,6 +115,17 @@ impl RenameFolderPlan {
         self.raw_name != self.new_name
     }
 
+    pub(in crate::local_mcp) fn recovery(&self) -> RenameRecovery {
+        RenameRecovery {
+            key: self.key.clone(),
+            raw_name: self.raw_name.clone(),
+            remote_id: self.remote_id.clone(),
+            new_name: self.new_name.clone(),
+            new_remote_id: self.new_remote_id.clone(),
+            subscriptions: self.subscriptions,
+        }
+    }
+
     pub(in crate::local_mcp) fn summary(&self) -> Value {
         json!({
             "folder_id": self.id,
@@ -117,6 +144,48 @@ impl RenameFolderPlan {
             "subscriptions_kept": self.subscriptions,
         })
     }
+}
+
+pub(in crate::local_mcp) fn resume_rename(
+    conn: &Connection,
+    account: &str,
+    folder_id: &str,
+    name: &str,
+    recovery: &RenameRecovery,
+) -> Result<RenameFolderPlan, Failure> {
+    rename_account(conn, account)?;
+    let folders = list(conn, account)?;
+    let old_present = folders.iter().any(|folder| {
+        folder.id == folder_id
+            && folder.key == recovery.key
+            && folder.raw_name == recovery.raw_name
+            && folder.remote_id.as_deref() == Some(recovery.remote_id.as_str())
+    });
+    if old_present {
+        match plan_rename(conn, account, folder_id, name) {
+            Ok(current) if current.recovery() == *recovery => return Ok(current),
+            Ok(_) | Err(Failure::InvalidInput) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    let settled = folders
+        .iter()
+        .find(|folder| {
+            folder.raw_name == name
+                && folder.remote_id.as_deref() == Some(recovery.new_remote_id.as_str())
+        })
+        .ok_or(Failure::PreviewChanged)?;
+    let plan = plan_rename(conn, account, &settled.id, name).map_err(|error| {
+        if error == Failure::InvalidInput {
+            Failure::PreviewChanged
+        } else {
+            error
+        }
+    })?;
+    if plan.changed() || plan.remote_id != recovery.new_remote_id {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok(plan)
 }
 
 pub(in crate::local_mcp) fn apply_rename(

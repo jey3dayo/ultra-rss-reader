@@ -171,6 +171,17 @@ impl OrganizationWrites {
                         &recoveries,
                     )?)
                 }
+                Mutation::RenameFolder { folder_id, name } => {
+                    let recovery: folders::RenameRecovery =
+                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
+                    Plan::RenameFolder(folders::resume_rename(
+                        conn,
+                        account,
+                        folder_id,
+                        name,
+                        &recovery,
+                    )?)
+                }
                 _ => return Err(Failure::RequestIdConflict),
             };
             return Ok(Prepared::Apply {

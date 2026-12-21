@@ -610,8 +610,47 @@ impl WorkerState {
                 drop(tx);
                 drop(manager);
                 let rename = plan.renamed_folder().ok_or(Failure::InvalidInput)?;
-                let result = self.apply_folder_rename(&plan, rename, grant, control, &digest)?;
-                (result, rename.changed())
+                let changed = rename.changed();
+                if changed {
+                    self.execute_remote_rename(rename, &mut || {
+                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                        let tx = Transaction::new_unchecked(
+                            manager.writer(),
+                            TransactionBehavior::Immediate,
+                        )
+                        .map_err(|_| Failure::Unavailable)?;
+                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                            return Err(Failure::AccessDenied);
+                        }
+                        let Prepared::Apply {
+                            plan: current,
+                            pending: still_pending,
+                            ..
+                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
+                        else {
+                            return Err(Failure::RequestIdConflict);
+                        };
+                        if current != plan || pending != still_pending {
+                            return Err(Failure::PreviewChanged);
+                        }
+                        if !pending {
+                            organization::record_pending(&tx, grant, control, &digest, &plan)?;
+                        }
+                        tx.commit().map_err(|_| Failure::Unavailable)?;
+                        Ok(())
+                    })?;
+                }
+                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                let tx =
+                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+                        .map_err(|_| Failure::Unavailable)?;
+                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                    return Err(Failure::AccessDenied);
+                }
+                let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
+                organization::clear_pending(&tx, grant, control.request_id)?;
+                tx.commit().map_err(|_| Failure::Unavailable)?;
+                (result, changed)
             }
             Some(remote_moves) => {
                 drop(tx);

@@ -343,3 +343,96 @@ fn rename_folder_replays_and_recovers_from_remote_failure() {
     );
     assert_eq!(calls.load(Ordering::Relaxed), 2);
 }
+
+#[test]
+fn rename_folder_recovers_the_same_apply_after_sync_replaced_the_folder() {
+    let (_, mut worker) = organization_worker("a", false);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let observed = calls.clone();
+    worker.remote_rename = Some(Arc::new(move |_| {
+        observed.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }));
+    let notifications = Arc::new(AtomicUsize::new(0));
+    let observed = notifications.clone();
+    worker.on_folder_change = Arc::new(move |_| {
+        observed.fetch_add(1, Ordering::Relaxed);
+    });
+    insert_folder(&worker, "old-key", "Old");
+    worker
+        .db
+        .lock()
+        .unwrap()
+        .writer()
+        .execute("UPDATE feeds SET folder_id='old-key' WHERE id='a-1'", [])
+        .unwrap();
+    worker
+        .db
+        .lock()
+        .unwrap()
+        .writer()
+        .execute_batch(
+            "CREATE TEMP TRIGGER fail_rename_receipt BEFORE INSERT ON local_mcp_organization_receipts
+             BEGIN SELECT RAISE(ABORT, 'simulated local receipt failure'); END;",
+        )
+        .unwrap();
+    let client = Uuid::new_v4();
+    let old = folder_id(&worker, client, "Old");
+    let call = |operation| worker.dispatch(organization_request("a", client, operation));
+    let preview = call(rename_op(&old, "New", mcp_control(Uuid::new_v4(), None))).unwrap();
+    let apply_id = Uuid::new_v4();
+    let token = preview_token(&preview);
+    assert_eq!(
+        call(rename_op(&old, "New", mcp_control(apply_id, Some(token)))),
+        Err(Failure::Unavailable)
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(folder_id(&worker, client, "Old"), old);
+    assert_eq!(notifications.load(Ordering::Relaxed), 0);
+    {
+        let guard = worker.db.lock().unwrap();
+        guard
+            .writer()
+            .execute_batch("DROP TRIGGER fail_rename_receipt")
+            .unwrap();
+        guard
+            .writer()
+            .execute(
+                "INSERT INTO folders (id, account_id, name, remote_id, sort_order)
+                 VALUES ('new-key', 'a', 'New', 'user/-/label/New', (SELECT COUNT(*) FROM folders))",
+                [],
+            )
+            .unwrap();
+        guard
+            .writer()
+            .execute("UPDATE feeds SET folder_id='new-key' WHERE id='a-1'", [])
+            .unwrap();
+        guard
+            .writer()
+            .execute("DELETE FROM folders WHERE id='old-key'", [])
+            .unwrap();
+    }
+    let applied = call(rename_op(&old, "New", mcp_control(apply_id, Some(token)))).unwrap();
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert_eq!(applied["folder_name"], "New");
+    assert_eq!(applied["folders_renamed"], 0);
+    assert_eq!(applied["subscriptions_kept"], 1);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(folder_id(&worker, client, "New"), applied["folder_id"]);
+    assert_eq!(
+        call(rename_op(&old, "New", mcp_control(apply_id, Some(token)))),
+        Ok(applied)
+    );
+    let pending: bool = worker
+        .db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM local_mcp_pending_folder_moves WHERE request_id=?1)",
+            [apply_id.to_string()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!pending);
+}

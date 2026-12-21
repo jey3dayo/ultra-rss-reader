@@ -29,8 +29,10 @@ pub(super) use delete_remote::delete_with_session;
 pub(super) use remote::prepare_remote;
 #[cfg(test)]
 pub(super) use remote::prepare_with_session;
-pub(super) use rename::{apply_rename, plan_rename, RenameFolderPlan};
-pub(super) use rename_remote::rename_remote;
+pub(super) use rename::{
+    apply_rename, plan_rename, resume_rename, RenameFolderPlan, RenameRecovery,
+};
+pub(super) use rename_remote::prepare_rename_remote;
 #[cfg(test)]
 pub(super) use rename_remote::rename_with_session;
 
