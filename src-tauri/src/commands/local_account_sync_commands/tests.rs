@@ -2,8 +2,8 @@ use chrono::{DateTime, Utc};
 
 use crate::commands::dto::AppError;
 use crate::commands::local_account_sync_commands::{
-    ensure_local_account, merge_local_account_sync_settings_update,
-    prepare_local_account_sync_settings_update,
+    ensure_local_account, local_sync_status_fields, merge_local_account_sync_settings_update,
+    prepare_local_account_sync_settings_update, settings_to_dto,
 };
 use crate::domain::account::{Account, ConnectionVerificationStatus};
 use crate::domain::local_account_sync::{
@@ -241,6 +241,31 @@ fn merge_settings_update_clears_digest_when_folder_path_changes() {
     assert_eq!(updated.last_export_digest, None);
     assert_eq!(updated.sync_account_id, existing.sync_account_id);
     assert_eq!(updated.device_id, existing.device_id);
+}
+
+#[test]
+fn status_fields_fall_back_to_unknown_when_outbox_count_fails() {
+    let db = DbManager::new_in_memory().unwrap();
+    let account_id = AccountId("account-1".to_string());
+    db.writer()
+        .execute(
+            "INSERT INTO accounts (id, kind, name) VALUES (?1, 'Local', 'Local')",
+            [&account_id.0],
+        )
+        .unwrap();
+    let settings_repo = SqliteLocalAccountSyncSettingsRepository::new(db.writer());
+    let settings = seeded_settings("/tmp/sync", &account_id);
+    settings_repo.save(&settings).unwrap();
+    settings_repo.mark_synced(&account_id).unwrap();
+    db.writer().execute_batch("DROP TABLE folders;").unwrap();
+
+    let (last_sync_at, outbox_count) =
+        local_sync_status_fields(&db, &settings_repo, &account_id, &settings);
+
+    assert!(last_sync_at.is_some());
+    assert_eq!(outbox_count, None);
+    let dto = settings_to_dto(settings, last_sync_at, outbox_count);
+    assert_eq!(dto.outbox_count, None);
 }
 
 /// Reproduces the final-review finding: pointing an account at a new

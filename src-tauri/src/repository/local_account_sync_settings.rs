@@ -33,4 +33,8 @@ pub trait LocalAccountSyncSettingsRepository {
         digest: &str,
         snapshot: &str,
     ) -> DomainResult<()>;
+
+    fn load_last_sync_at(&self, account_id: &AccountId) -> DomainResult<Option<String>>;
+
+    fn mark_synced(&self, account_id: &AccountId) -> DomainResult<()>;
 }

@@ -10,6 +10,10 @@ import type { FeedTagSyncStatus } from "@/api/schemas";
 import { SyncSettings } from "@/components/settings/sync-settings";
 import { useUiStore } from "@/stores/ui-store";
 
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
+
 const idleSyncStatus: FeedTagSyncStatus = {
   configured: false,
   enabled: false,
@@ -62,6 +66,8 @@ type LocalSyncSettings = {
   sync_account_id: string;
   device_id: string;
   enabled: boolean;
+  last_sync_at?: string | null;
+  outbox_count?: number | null;
 };
 
 const defaultAccounts: AccountFixture[] = [
@@ -335,6 +341,32 @@ describe("SyncSettings local account folder sync", () => {
     await waitFor(() => {
       expect(calls).toContainEqual({ cmd: "open_sync_folder", args: { accountId: "local" } });
     });
+  });
+
+  it("shows the local sync last sync time and the pending outbox count", async () => {
+    setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+      getLocalSyncSettings: (accountId) =>
+        createLocalSyncSettings(accountId, { last_sync_at: "2026-12-20T12:34:00Z", outbox_count: 2 }),
+    });
+    await screen.findAllByText("Local fixture");
+    const section = getSection("Folder sync for local accounts");
+
+    expect(await within(section).findByText("Last synced")).toBeVisible();
+    expect(within(section).getByText("Unsent")).toBeVisible();
+    expect(within(section).getByText("2 items")).toBeVisible();
+  });
+
+  it("shows an unknown outbox count when the count is unavailable", async () => {
+    setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+      getLocalSyncSettings: (accountId) =>
+        createLocalSyncSettings(accountId, { last_sync_at: null, outbox_count: null }),
+    });
+    await screen.findAllByText("Local fixture");
+    const section = getSection("Folder sync for local accounts");
+
+    expect(await within(section).findByText("Unknown")).toBeVisible();
   });
 
   it("disables the local account selector while a local sync operation is running", async () => {

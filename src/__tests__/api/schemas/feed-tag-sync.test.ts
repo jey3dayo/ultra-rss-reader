@@ -1,6 +1,11 @@
 import { parse } from "valibot";
 import { expect, it } from "vitest";
-import { configureFeedTagSyncArgs, FeedTagSyncStatusSchema, LocalMcpAccessInfoSchema } from "@/api/schemas";
+import {
+  configureFeedTagSyncArgs,
+  FeedTagSyncStatusSchema,
+  LocalAccountSyncSettingsDtoSchema,
+  LocalMcpAccessInfoSchema,
+} from "@/api/schemas";
 
 it.each(["0", "01"])("rejects change ID %s when resuming sync", (id) => {
   const setting = { action: "resume", reviewed: [id], selected: [] };
@@ -40,6 +45,42 @@ it("rejects a settings response that exposes the chosen private path", () => {
   };
   expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, folder: "/tmp/test" })).toThrow();
+});
+
+it("accepts a valid last sync time and outbox count and rejects invalid values", () => {
+  const response = {
+    configured: true,
+    enabled: true,
+    last_sync_at: "2026-12-20T12:34:00Z",
+    outbox_count: 2,
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
+  expect(parse(FeedTagSyncStatusSchema, { ...response, last_sync_at: null })).toEqual({
+    ...response,
+    last_sync_at: null,
+  });
+  expect(parse(FeedTagSyncStatusSchema, { ...response, outbox_count: null })).toEqual({
+    ...response,
+    outbox_count: null,
+  });
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, last_sync_at: "2026-12-20" })).toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, outbox_count: -1 })).toThrow();
+});
+
+it("allows an unknown outbox count in local account sync settings", () => {
+  const response = {
+    account_id: "a",
+    sync_folder_name: "Sync",
+    sync_folder_path: "/tmp/Sync",
+    sync_account_id: "sync-account",
+    device_id: "device",
+    enabled: true,
+    last_sync_at: "2026-12-20T12:34:00Z",
+    outbox_count: null,
+  };
+  expect(parse(LocalAccountSyncSettingsDtoSchema, response)).toEqual(response);
 });
 
 it("exposes only a nonblank folder name for the chosen sync folder", () => {

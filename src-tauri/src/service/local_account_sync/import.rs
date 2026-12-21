@@ -4,7 +4,9 @@ use crate::domain::error::DomainResult;
 use crate::domain::local_account_sync::{merge_local_account_sync_operations, LocalSyncAccountId};
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
+use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
 use crate::infra::local_account_sync_files::load_local_sync_operation_dir;
+use crate::repository::local_account_sync_settings::LocalAccountSyncSettingsRepository;
 use crate::service::local_account_sync_apply::{
     apply_local_account_sync_projection, LocalAccountSyncApplyReport,
 };
@@ -39,12 +41,14 @@ pub fn import_local_account_sync_folder(
     let should_apply =
         load_report.rejected_files.is_empty() && load_report.conflicted_candidates.is_empty();
     let apply_report = if should_apply {
-        apply_local_account_sync_projection(
+        let report = apply_local_account_sync_projection(
             db,
             account_id,
             sync_account_id,
             &merge_result.projection,
-        )?
+        )?;
+        SqliteLocalAccountSyncSettingsRepository::new(db.writer()).mark_synced(account_id)?;
+        report
     } else {
         LocalAccountSyncApplyReport::default()
     };

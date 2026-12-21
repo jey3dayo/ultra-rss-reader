@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import * as s from "@/schemas/validation";
-import { CountResponseSchema } from "./common";
+import { CountResponseSchema, IsoDateTimeStringSchema } from "./common";
 
 export const LocalAccountSyncSettingsDtoSchema = s.object({
   account_id: v.pipe(v.string(), v.minLength(1)),
@@ -9,6 +9,8 @@ export const LocalAccountSyncSettingsDtoSchema = s.object({
   sync_account_id: v.pipe(v.string(), v.minLength(1)),
   device_id: v.pipe(v.string(), v.minLength(1)),
   enabled: v.boolean(),
+  last_sync_at: v.optional(v.nullable(IsoDateTimeStringSchema)),
+  outbox_count: v.optional(v.nullable(CountResponseSchema)),
 });
 export type LocalAccountSyncSettingsDto = v.InferOutput<typeof LocalAccountSyncSettingsDtoSchema>;
 

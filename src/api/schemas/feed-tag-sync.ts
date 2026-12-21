@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import * as s from "@/schemas/validation";
+import { IsoDateTimeStringSchema } from "./common";
 import { feedTagIdSchema, feedTagNameSchema } from "./feed-tag";
 
 const accountId = feedTagIdSchema;
@@ -41,6 +42,8 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   reconnect_required: v.optional(v.boolean()),
   enabled: v.boolean(),
   sync_folder_name: v.optional(v.nullable(v.pipe(v.string(), v.minLength(1)))),
+  last_sync_at: v.optional(v.nullable(IsoDateTimeStringSchema)),
+  outbox_count: v.optional(v.nullable(count)),
   inbox_folder: v.optional(v.nullable(v.string())),
   inbox_held: v.optional(v.boolean()),
   changes: v.array(

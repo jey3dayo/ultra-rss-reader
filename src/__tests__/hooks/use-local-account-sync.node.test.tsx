@@ -14,16 +14,25 @@ const TAGS_QUERY_KEY = ["tags"] as const;
 const ARTICLE_TAGS_QUERY_KEY = ["articleTags"] as const;
 const MUTE_KEYWORD_QUERY_KEY = ["muteKeywords"] as const;
 
+type EventCallback = (event: unknown) => void;
+type ListenerCleanup = () => void;
+
 const {
   exportLocalAccountSyncOperationsMock,
   getLocalAccountSyncSettingsMock,
   importLocalAccountSyncOperationsMock,
+  listenMock,
   setLocalAccountSyncSettingsMock,
 } = vi.hoisted(() => ({
   exportLocalAccountSyncOperationsMock: vi.fn(),
   getLocalAccountSyncSettingsMock: vi.fn(),
   importLocalAccountSyncOperationsMock: vi.fn(),
+  listenMock: vi.fn<(eventName: string, callback: EventCallback) => Promise<ListenerCleanup>>(),
   setLocalAccountSyncSettingsMock: vi.fn(),
+}));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: listenMock,
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
@@ -44,6 +53,8 @@ describe("useLocalAccountSync", () => {
     exportLocalAccountSyncOperationsMock.mockReset();
     getLocalAccountSyncSettingsMock.mockReset();
     importLocalAccountSyncOperationsMock.mockReset();
+    listenMock.mockReset();
+    listenMock.mockResolvedValue(() => {});
     setLocalAccountSyncSettingsMock.mockReset();
     getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(null));
     exportLocalAccountSyncOperationsMock.mockResolvedValue(Result.succeed({ operations_written: 0 }));
@@ -402,6 +413,178 @@ describe("useLocalAccountSync", () => {
     await waitFor(() => {
       expect(result.current.savingLocalSyncSettings).toBe(false);
     });
+  });
+
+  it("keeps newer saved settings when an older status refresh settles late", async () => {
+    const initialSettings = {
+      account_id: "acc-1",
+      sync_folder_name: "UltraRSSReader",
+      sync_folder_path: "/tmp/UltraRSSReader",
+      sync_account_id: "sync-account-1",
+      device_id: "device-1",
+      enabled: true,
+      last_sync_at: "2026-12-20T00:00:00Z",
+      outbox_count: 3,
+    };
+    const newerSettings = {
+      ...initialSettings,
+      sync_folder_name: "NewFolder",
+      sync_folder_path: "/tmp/NewFolder",
+      last_sync_at: "2026-12-21T01:00:00Z",
+      outbox_count: 0,
+    };
+    const staleRefresh = createDeferred<unknown>();
+    getLocalAccountSyncSettingsMock
+      .mockResolvedValueOnce(Result.succeed(initialSettings))
+      .mockReturnValueOnce(staleRefresh.promise);
+    exportLocalAccountSyncOperationsMock.mockResolvedValueOnce(Result.succeed({ operations_written: 1 }));
+    setLocalAccountSyncSettingsMock.mockResolvedValueOnce(Result.succeed(newerSettings));
+
+    const { result } = renderHook(() =>
+      useLocalAccountSync({ account: localAccount, queryClient: createTestQueryClient(), t }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    await act(async () => {
+      await result.current.handleExportLocalSyncOperations();
+    });
+    expect(getLocalAccountSyncSettingsMock).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      result.current.setLocalSyncFolderPath("/tmp/NewFolder");
+    });
+    await act(async () => {
+      await result.current.handleSaveLocalSyncFolder();
+    });
+    expect(result.current.savedLocalSyncFolderName).toBe("NewFolder");
+    expect(result.current.localSyncStatus).toEqual({
+      lastSyncAt: "2026-12-21T01:00:00Z",
+      outboxCount: 0,
+    });
+
+    await act(async () => {
+      staleRefresh.resolve(Result.succeed(initialSettings));
+    });
+
+    expect(result.current.savedLocalSyncFolderName).toBe("NewFolder");
+    expect(result.current.localSyncStatus).toEqual({
+      lastSyncAt: "2026-12-21T01:00:00Z",
+      outboxCount: 0,
+    });
+  });
+
+  it("refreshes the status on sync-completed without resetting the folder draft", async () => {
+    let syncCompletedListener: EventCallback | undefined;
+    listenMock.mockImplementation(async (eventName, callback) => {
+      if (eventName === "sync-completed") {
+        syncCompletedListener = callback;
+      }
+      return () => {};
+    });
+    const initialSettings = {
+      account_id: "acc-1",
+      sync_folder_name: "UltraRSSReader",
+      sync_folder_path: "/tmp/UltraRSSReader",
+      sync_account_id: "sync-account-1",
+      device_id: "device-1",
+      enabled: true,
+      last_sync_at: "2026-12-20T00:00:00Z",
+      outbox_count: 2,
+    };
+    const refreshedSettings = {
+      ...initialSettings,
+      last_sync_at: "2026-12-21T01:00:00Z",
+      outbox_count: 0,
+    };
+    getLocalAccountSyncSettingsMock
+      .mockResolvedValueOnce(Result.succeed(initialSettings))
+      .mockResolvedValueOnce(Result.succeed(refreshedSettings));
+
+    const { result } = renderHook(() =>
+      useLocalAccountSync({ account: localAccount, queryClient: createTestQueryClient(), t }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    await waitFor(() => {
+      expect(syncCompletedListener).toBeTypeOf("function");
+    });
+    act(() => {
+      result.current.setLocalSyncFolderPath("/tmp/Draft");
+    });
+
+    await act(async () => {
+      syncCompletedListener?.({ payload: null });
+    });
+
+    await waitFor(() => {
+      expect(result.current.localSyncStatus).toEqual({
+        lastSyncAt: "2026-12-21T01:00:00Z",
+        outboxCount: 0,
+      });
+    });
+    expect(result.current.localSyncFolderPath).toBe("/tmp/Draft");
+    expect(listenMock).toHaveBeenCalledWith("sync-completed", expect.any(Function));
+  });
+
+  it("replays a sync-completed refresh dropped during an in-flight settings reload", async () => {
+    let syncCompletedListener: EventCallback | undefined;
+    listenMock.mockImplementation(async (eventName, callback) => {
+      if (eventName === "sync-completed") {
+        syncCompletedListener = callback;
+      }
+      return () => {};
+    });
+    const initialSettings = {
+      account_id: "acc-1",
+      sync_folder_name: "UltraRSSReader",
+      sync_folder_path: "/tmp/UltraRSSReader",
+      sync_account_id: "sync-account-1",
+      device_id: "device-1",
+      enabled: true,
+      last_sync_at: null,
+      outbox_count: 1,
+    };
+    const reload = createDeferred<unknown>();
+    getLocalAccountSyncSettingsMock
+      .mockResolvedValueOnce(Result.succeed(initialSettings))
+      .mockReturnValueOnce(reload.promise)
+      .mockResolvedValueOnce(Result.succeed({ ...initialSettings, outbox_count: 0 }));
+    const queryClient = createTestQueryClient();
+    const tJa = i18n.getFixedT("ja", "settings");
+    const { result, rerender } = renderHook(
+      ({ hookT }) => useLocalAccountSync({ account: localAccount, queryClient, t: hookT }),
+      { initialProps: { hookT: t } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    await waitFor(() => {
+      expect(syncCompletedListener).toBeTypeOf("function");
+    });
+
+    rerender({ hookT: tJa });
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("loading");
+    });
+    act(() => {
+      syncCompletedListener?.({ payload: null });
+    });
+    await act(async () => {
+      reload.resolve(Result.succeed(initialSettings));
+    });
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    await waitFor(() => {
+      expect(result.current.localSyncStatus?.outboxCount).toBe(0);
+    });
+    expect(getLocalAccountSyncSettingsMock).toHaveBeenCalledTimes(3);
   });
 
   it("toggling without a saved folder path only updates local state without persisting", async () => {

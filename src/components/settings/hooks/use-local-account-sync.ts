@@ -13,6 +13,7 @@ import {
   invalidateOpmlImportQueries,
   invalidateQueryKeysLogOnly,
 } from "@/lib/query/query-invalidation";
+import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../account-detail/toast";
 import type { AccountDetailAccount } from "../account-detail/types";
@@ -32,9 +33,15 @@ const EMPTY_LOCAL_SYNC_DRAFT: LocalSyncDraft = { folderPath: "", enabled: true }
 
 type LocalAccountSyncLoadState = "loading" | "ready" | "error";
 
+type LocalAccountSyncStatus = {
+  lastSyncAt: string | null;
+  outboxCount: number | null;
+};
+
 export type LocalAccountSyncResult = {
   localSyncFolderPath: string;
   savedLocalSyncFolderName: string | null;
+  localSyncStatus: LocalAccountSyncStatus | null;
   setLocalSyncFolderPath: (value: string) => void;
   localSyncEnabled: boolean;
   handleToggleLocalSyncEnabled: (next: boolean) => void;
@@ -67,6 +74,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     applyLocalSyncDraft({ ...localSyncDraftRef.current, folderPath });
   const [localSyncLoadState, setLocalSyncLoadState] = useState<LocalAccountSyncLoadState>("loading");
   const [savedLocalSyncFolderName, setSavedLocalSyncFolderName] = useState<string | null>(null);
+  const [localSyncStatus, setLocalSyncStatus] = useState<LocalAccountSyncStatus | null>(null);
   const [savingLocalSyncSettings, setSavingLocalSyncSettings] = useState(false);
   const [exportingLocalSyncOperations, setExportingLocalSyncOperations] = useState(false);
   const [importingLocalSyncOperations, setImportingLocalSyncOperations] = useState(false);
@@ -81,6 +89,33 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   const showLocalSyncImportError = createAccountDetailErrorToast(t, "account.local_sync_import_failed", {
     persistMessage: setLocalSyncErrorMessage,
   });
+  const statusRequestIdRef = useRef(0);
+  const loadingLocalSyncSettingsRef = useRef(true);
+  const pendingStatusRefreshRef = useRef(false);
+  const refreshLocalSyncStatus = useCallback(async (accountId: string) => {
+    if (loadingLocalSyncSettingsRef.current) {
+      pendingStatusRefreshRef.current = true;
+      return;
+    }
+    statusRequestIdRef.current += 1;
+    const requestId = statusRequestIdRef.current;
+    const result = await getLocalAccountSyncSettings(accountId);
+    if (!mountedRef.current || requestId !== statusRequestIdRef.current) return;
+    Result.pipe(
+      result,
+      Result.inspectError((error) => {
+        console.error("Failed to refresh local sync status:", error);
+      }),
+      Result.inspect((settings) => {
+        if (!settings) return;
+        setSavedLocalSyncFolderName(settings.sync_folder_name);
+        setLocalSyncStatus({
+          lastSyncAt: settings.last_sync_at ?? null,
+          outboxCount: settings.outbox_count ?? null,
+        });
+      }),
+    );
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -90,10 +125,16 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   }, []);
 
   useEffect(() => {
+    loadingLocalSyncSettingsRef.current = true;
+    pendingStatusRefreshRef.current = false;
+    statusRequestIdRef.current += 1;
+    const requestId = statusRequestIdRef.current;
     setLocalSyncErrorMessage(null);
     setLocalSyncLoadState("loading");
     setSavedLocalSyncFolderName(null);
+    setLocalSyncStatus(null);
     if (account.kind !== "Local") {
+      loadingLocalSyncSettingsRef.current = false;
       applyLocalSyncDraft(EMPTY_LOCAL_SYNC_DRAFT);
       setLocalSyncLoadState("ready");
       return;
@@ -101,7 +142,10 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
 
     let cancelled = false;
     void getLocalAccountSyncSettings(account.id).then((result) => {
-      if (cancelled || !mountedRef.current) return;
+      if (cancelled || !mountedRef.current || requestId !== statusRequestIdRef.current) return;
+      loadingLocalSyncSettingsRef.current = false;
+      const shouldRefreshStatus = pendingStatusRefreshRef.current;
+      pendingStatusRefreshRef.current = false;
       const showLoadError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
         persistMessage: setLocalSyncErrorMessage,
       });
@@ -116,14 +160,29 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true });
           setSavedLocalSyncFolderName(settings?.sync_folder_name ?? null);
+          setLocalSyncStatus(
+            settings ? { lastSyncAt: settings.last_sync_at ?? null, outboxCount: settings.outbox_count ?? null } : null,
+          );
         }),
       );
+      if (shouldRefreshStatus) {
+        void refreshLocalSyncStatus(account.id);
+      }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [account.id, account.kind, applyLocalSyncDraft, t]);
+  }, [account.id, account.kind, applyLocalSyncDraft, refreshLocalSyncStatus, t]);
+
+  useEffect(() => {
+    if (account.kind !== "Local" || localSyncLoadState !== "ready") return;
+    return attachTauriListeners([
+      listenTauriEvent<null>("sync-completed", () => {
+        void refreshLocalSyncStatus(account.id);
+      }),
+    ]);
+  }, [account.id, account.kind, localSyncLoadState, refreshLocalSyncStatus]);
 
   const loadingLocalSyncSettings = localSyncLoadState === "loading";
 
@@ -137,9 +196,14 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
         await setLocalAccountSyncSettings(account.id, folderPath, enabled),
         Result.inspectError(showLocalSyncSettingsError),
         Result.inspect((settings) => {
+          statusRequestIdRef.current += 1;
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
           setSavedLocalSyncFolderName(settings.sync_folder_name);
+          setLocalSyncStatus({
+            lastSyncAt: settings.last_sync_at ?? null,
+            outboxCount: settings.outbox_count ?? null,
+          });
           useUiStore.getState().showToast(t("account.local_sync_settings_saved"));
         }),
       );
@@ -168,9 +232,14 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           result,
           Result.inspectError(showLocalSyncSettingsError),
           Result.inspect((settings) => {
+            statusRequestIdRef.current += 1;
             setLocalSyncErrorMessage(null);
             applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
             setSavedLocalSyncFolderName(settings.sync_folder_name);
+            setLocalSyncStatus({
+              lastSyncAt: settings.last_sync_at ?? null,
+              outboxCount: settings.outbox_count ?? null,
+            });
             useUiStore
               .getState()
               .showToast(
@@ -198,6 +267,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
         Result.inspect((report) => {
           setLocalSyncErrorMessage(null);
           useUiStore.getState().showToast(t("account.local_sync_export_success", { count: report.operations_written }));
+          void refreshLocalSyncStatus(account.id);
         }),
       );
     } finally {
@@ -232,6 +302,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
                   severity: "warning",
                 },
           );
+          void refreshLocalSyncStatus(account.id);
         }),
       );
     } finally {
@@ -245,6 +316,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   return {
     localSyncFolderPath: localSyncDraft.folderPath,
     savedLocalSyncFolderName,
+    localSyncStatus,
     setLocalSyncFolderPath,
     localSyncEnabled: localSyncDraft.enabled,
     handleToggleLocalSyncEnabled,

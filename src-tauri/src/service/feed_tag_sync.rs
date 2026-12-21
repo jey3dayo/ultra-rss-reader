@@ -32,6 +32,8 @@ pub struct Status {
     enabled: bool,
     changes: Vec<daily::PausedChange>,
     sync_folder_name: Option<String>,
+    last_sync_at: Option<String>,
+    outbox_count: usize,
     inbox_folder: Option<String>,
     inbox_held: bool,
     report: daily::Report,
@@ -92,11 +94,23 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
     } else {
         None
     };
+    let last_sync_at = if configured {
+        daily::last_sync_at(conn, account)?
+    } else {
+        None
+    };
+    let outbox_count = if configured {
+        daily::outbox_count(conn, account)?
+    } else {
+        0
+    };
     Ok(Status {
         configured,
         reconnect_required,
         enabled,
         sync_folder_name,
+        last_sync_at,
+        outbox_count,
         inbox_folder,
         inbox_held,
         changes: if configured && !enabled && !reconnect_required {
@@ -247,6 +261,7 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
             let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
                 .map_err(DomainError::from)?;
             let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
+            daily::mark_synced(&tx, account)?;
             tx.commit().map_err(DomainError::from)?;
             outcome.changed = changed;
             ch
@@ -262,6 +277,9 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
     let (changed, failed) = inbox::run(db, &ch);
     outcome.changed |= changed;
     outcome.inbox_failed = failed;
+    if changed {
+        mark_synced(db, account)?;
+    }
     let published = if changed {
         flush_outbox(db, &ch, root)
     } else {
@@ -272,7 +290,20 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
     } else {
         restore_missing(root, &ch.group, &missing)
     };
-    published.and(restored)
+    published.and(restored)?;
+    if !missing.is_empty() {
+        mark_synced(db, account)?;
+    }
+    Ok(())
+}
+
+fn mark_synced(db: &Mutex<DbManager>, account: &str) -> Result<(), FolderIssue> {
+    let guard = lock_db(db)?;
+    let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+        .map_err(DomainError::from)?;
+    daily::mark_synced(&tx, account)?;
+    tx.commit().map_err(DomainError::from)?;
+    Ok(())
 }
 
 fn flush_outbox(
@@ -284,14 +315,16 @@ fn flush_outbox(
         let guard = lock_db(db)?;
         daily::outbox(guard.reader(), ch)?
     };
-    if !pending.is_empty() {
-        publish_outbox(root, &ch.group, &pending)?;
-        let guard = lock_db(db)?;
-        let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
-            .map_err(DomainError::from)?;
-        daily::acknowledge(&tx, ch, &pending)?;
-        tx.commit().map_err(DomainError::from)?;
+    if pending.is_empty() {
+        return Ok(());
     }
+    publish_outbox(root, &ch.group, &pending)?;
+    let guard = lock_db(db)?;
+    let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
+        .map_err(DomainError::from)?;
+    daily::acknowledge(&tx, ch, &pending)?;
+    daily::mark_synced(&tx, ch.account.as_str())?;
+    tx.commit().map_err(DomainError::from)?;
     Ok(())
 }
 

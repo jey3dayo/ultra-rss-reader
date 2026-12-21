@@ -55,6 +55,27 @@ pub fn export_local_account_sync_folder_if_changed(
     export_changed_operations(db, account_id, settings, write_local_sync_operation_file)
 }
 
+pub fn pending_local_account_sync_operation_count(
+    db: &DbManager,
+    account_id: &AccountId,
+    settings: &LocalAccountSyncSettings,
+) -> DomainResult<usize> {
+    let operations = build_current_state_operations(
+        db,
+        account_id,
+        &settings.sync_account_id,
+        &settings.device_id,
+    )?;
+    let entries = snapshot_entries(&operations);
+    let previous = SqliteLocalAccountSyncSettingsRepository::new(db.reader())
+        .load_export_snapshot(account_id, settings)?;
+    let exported: HashSet<&str> = previous.iter().flat_map(|text| text.lines()).collect();
+    Ok(entries
+        .iter()
+        .filter(|entry| !exported.contains(entry.as_str()))
+        .count())
+}
+
 pub(super) fn export_changed_operations(
     db: &DbManager,
     account_id: &AccountId,
@@ -71,6 +92,7 @@ pub(super) fn export_changed_operations(
     let snapshot = encode_snapshot(&entries);
     let previous = load_usable_export_snapshot(db, account_id, settings)?;
     if previous.as_deref() == Some(snapshot.as_str()) {
+        SqliteLocalAccountSyncSettingsRepository::new(db.writer()).mark_synced(account_id)?;
         return Ok(None);
     }
 
@@ -137,6 +159,7 @@ fn write_export_snapshot<'a>(
         &snapshot_digest(snapshot),
         snapshot,
     )?;
+    settings_repo.mark_synced(account_id)?;
     prune_orphan_article_tag_tombstones(&tx)?;
     tx.commit()?;
     Ok(LocalAccountSyncExportReport { operations_written })

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsModal } from "@/components/settings/settings-modal";
 import { SyncSettings } from "@/components/settings/sync-settings";
@@ -12,6 +12,10 @@ import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import { buildSettingsSearchItems, getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
 
 const idleSyncStatus: FeedTagSyncStatus = {
   configured: false,
