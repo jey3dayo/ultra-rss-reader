@@ -9,7 +9,7 @@ pub(crate) fn change_folder(tx: &Transaction<'_>, account: &str, folder: &str) -
     let ch = channel(tx, account)?.ok_or_else(invalid)?;
     ch.check(tx)?;
     tx.execute(
-        "UPDATE feed_tag_sync SET folder=?2 WHERE account_id=?1 AND folder<>?2",
+        "UPDATE feed_tag_sync SET folder=?2, last_sync_at=NULL WHERE account_id=?1 AND folder<>?2",
         params![account, folder],
     )?;
     Ok(())

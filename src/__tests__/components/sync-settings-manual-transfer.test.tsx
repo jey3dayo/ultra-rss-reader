@@ -11,6 +11,10 @@ import { SyncSettings } from "@/components/settings/sync-settings";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
+
 const idleSyncStatus: FeedTagSyncStatus = {
   configured: false,
   enabled: false,

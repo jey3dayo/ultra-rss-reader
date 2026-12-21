@@ -13,6 +13,7 @@ import {
   invalidateOpmlImportQueries,
   invalidateQueryKeysLogOnly,
 } from "@/lib/query/query-invalidation";
+import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../account-detail/toast";
 import type { AccountDetailAccount } from "../account-detail/types";
@@ -34,7 +35,7 @@ type LocalAccountSyncLoadState = "loading" | "ready" | "error";
 
 type LocalAccountSyncStatus = {
   lastSyncAt: string | null;
-  outboxCount: number;
+  outboxCount: number | null;
 };
 
 export type LocalAccountSyncResult = {
@@ -88,6 +89,27 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   const showLocalSyncImportError = createAccountDetailErrorToast(t, "account.local_sync_import_failed", {
     persistMessage: setLocalSyncErrorMessage,
   });
+  const statusRequestIdRef = useRef(0);
+  const refreshLocalSyncStatus = useCallback(async (accountId: string) => {
+    statusRequestIdRef.current += 1;
+    const requestId = statusRequestIdRef.current;
+    const result = await getLocalAccountSyncSettings(accountId);
+    if (!mountedRef.current || requestId !== statusRequestIdRef.current) return;
+    Result.pipe(
+      result,
+      Result.inspectError((error) => {
+        console.error("Failed to refresh local sync status:", error);
+      }),
+      Result.inspect((settings) => {
+        if (!settings) return;
+        setSavedLocalSyncFolderName(settings.sync_folder_name);
+        setLocalSyncStatus({
+          lastSyncAt: settings.last_sync_at ?? null,
+          outboxCount: settings.outbox_count ?? null,
+        });
+      }),
+    );
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -97,6 +119,8 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   }, []);
 
   useEffect(() => {
+    statusRequestIdRef.current += 1;
+    const requestId = statusRequestIdRef.current;
     setLocalSyncErrorMessage(null);
     setLocalSyncLoadState("loading");
     setSavedLocalSyncFolderName(null);
@@ -109,7 +133,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
 
     let cancelled = false;
     void getLocalAccountSyncSettings(account.id).then((result) => {
-      if (cancelled || !mountedRef.current) return;
+      if (cancelled || !mountedRef.current || requestId !== statusRequestIdRef.current) return;
       const showLoadError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
         persistMessage: setLocalSyncErrorMessage,
       });
@@ -125,7 +149,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           applyLocalSyncDraft({ folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true });
           setSavedLocalSyncFolderName(settings?.sync_folder_name ?? null);
           setLocalSyncStatus(
-            settings ? { lastSyncAt: settings.last_sync_at ?? null, outboxCount: settings.outbox_count ?? 0 } : null,
+            settings ? { lastSyncAt: settings.last_sync_at ?? null, outboxCount: settings.outbox_count ?? null } : null,
           );
         }),
       );
@@ -135,6 +159,15 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
       cancelled = true;
     };
   }, [account.id, account.kind, applyLocalSyncDraft, t]);
+
+  useEffect(() => {
+    if (account.kind !== "Local" || localSyncLoadState !== "ready") return;
+    return attachTauriListeners([
+      listenTauriEvent<null>("sync-completed", () => {
+        void refreshLocalSyncStatus(account.id);
+      }),
+    ]);
+  }, [account.id, account.kind, localSyncLoadState, refreshLocalSyncStatus]);
 
   const loadingLocalSyncSettings = localSyncLoadState === "loading";
 
@@ -148,12 +181,13 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
         await setLocalAccountSyncSettings(account.id, folderPath, enabled),
         Result.inspectError(showLocalSyncSettingsError),
         Result.inspect((settings) => {
+          statusRequestIdRef.current += 1;
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
           setSavedLocalSyncFolderName(settings.sync_folder_name);
           setLocalSyncStatus({
             lastSyncAt: settings.last_sync_at ?? null,
-            outboxCount: settings.outbox_count ?? 0,
+            outboxCount: settings.outbox_count ?? null,
           });
           useUiStore.getState().showToast(t("account.local_sync_settings_saved"));
         }),
@@ -183,12 +217,13 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           result,
           Result.inspectError(showLocalSyncSettingsError),
           Result.inspect((settings) => {
+            statusRequestIdRef.current += 1;
             setLocalSyncErrorMessage(null);
             applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
             setSavedLocalSyncFolderName(settings.sync_folder_name);
             setLocalSyncStatus({
               lastSyncAt: settings.last_sync_at ?? null,
-              outboxCount: settings.outbox_count ?? 0,
+              outboxCount: settings.outbox_count ?? null,
             });
             useUiStore
               .getState()
@@ -204,25 +239,6 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setSavingLocalSyncSettings(false);
         }
       });
-  };
-
-  const refreshLocalSyncStatus = async (accountId: string) => {
-    const result = await getLocalAccountSyncSettings(accountId);
-    if (!mountedRef.current) return;
-    Result.pipe(
-      result,
-      Result.inspectError((error) => {
-        console.error("Failed to refresh local sync status:", error);
-      }),
-      Result.inspect((settings) => {
-        if (!settings) return;
-        setSavedLocalSyncFolderName(settings.sync_folder_name);
-        setLocalSyncStatus({
-          lastSyncAt: settings.last_sync_at ?? null,
-          outboxCount: settings.outbox_count ?? 0,
-        });
-      }),
-    );
   };
 
   const handleExportLocalSyncOperations = async () => {

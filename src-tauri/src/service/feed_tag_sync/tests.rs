@@ -222,6 +222,18 @@ fn status_reports_last_sync_time_and_pending_outbox_count() {
     let after = status(&db, "a").unwrap();
     assert!(after.last_sync_at.is_some());
     assert_eq!(after.outbox_count, 0);
+
+    let next_folder = root.path().join("next-sync");
+    std::fs::create_dir(&next_folder).unwrap();
+    configure(
+        &db,
+        "a",
+        Setting::ChangeFolder,
+        Some(next_folder.to_str().unwrap().into()),
+    )
+    .unwrap();
+    let changed = status(&db, "a").unwrap();
+    assert!(changed.last_sync_at.is_none());
 }
 
 #[test]

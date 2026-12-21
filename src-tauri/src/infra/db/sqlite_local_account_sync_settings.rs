@@ -115,6 +115,11 @@ impl LocalAccountSyncSettingsRepository for SqliteLocalAccountSyncSettingsReposi
                      AND last_export_digest IS excluded.last_export_digest
                     THEN last_export_snapshot
                 END,
+                last_sync_at = CASE
+                    WHEN sync_folder_path = excluded.sync_folder_path
+                    THEN last_sync_at
+                    ELSE NULL
+                END,
                 updated_at = excluded.updated_at",
             params![
                 settings.account_id.0,
@@ -290,6 +295,20 @@ mod tests {
         let last_sync_at = repo.load_last_sync_at(&account_id).unwrap();
         assert!(last_sync_at.is_some());
         assert!(chrono::DateTime::parse_from_rfc3339(last_sync_at.as_deref().unwrap()).is_ok());
+
+        let same_folder = LocalAccountSyncSettings {
+            enabled: false,
+            ..settings.clone()
+        };
+        repo.save(&same_folder).unwrap();
+        assert!(repo.load_last_sync_at(&account_id).unwrap().is_some());
+
+        let changed_folder = LocalAccountSyncSettings {
+            sync_folder_path: "/Users/example/Sync/UltraRSSReader/other".to_string(),
+            ..settings
+        };
+        repo.save(&changed_folder).unwrap();
+        assert_eq!(repo.load_last_sync_at(&account_id).unwrap(), None);
     }
 
     #[test]

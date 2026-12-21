@@ -10,7 +10,7 @@ export const LocalAccountSyncSettingsDtoSchema = s.object({
   device_id: v.pipe(v.string(), v.minLength(1)),
   enabled: v.boolean(),
   last_sync_at: v.optional(v.nullable(IsoDateTimeStringSchema)),
-  outbox_count: v.optional(CountResponseSchema),
+  outbox_count: v.optional(v.nullable(CountResponseSchema)),
 });
 export type LocalAccountSyncSettingsDto = v.InferOutput<typeof LocalAccountSyncSettingsDtoSchema>;
 

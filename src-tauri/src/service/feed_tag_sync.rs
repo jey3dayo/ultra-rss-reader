@@ -250,7 +250,6 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         }
         Err(issue) => (Vec::new(), Some(issue)),
     };
-    let mut synced = false;
     let (ch, missing) = {
         let guard = lock_db(db)?;
         let delta = if issue.is_none() {
@@ -262,9 +261,9 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
             let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
                 .map_err(DomainError::from)?;
             let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
+            daily::mark_synced(&tx, account)?;
             tx.commit().map_err(DomainError::from)?;
             outcome.changed = changed;
-            synced = true;
             ch
         } else {
             original.clone()
@@ -274,25 +273,25 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         }
         (ch, delta.missing)
     };
-    if flush_outbox(db, &ch, root)? {
-        synced = true;
-    }
+    flush_outbox(db, &ch, root)?;
     let (changed, failed) = inbox::run(db, &ch);
     outcome.changed |= changed;
     outcome.inbox_failed = failed;
-    synced |= changed;
+    if changed {
+        mark_synced(db, account)?;
+    }
     let published = if changed {
-        flush_outbox(db, &ch, root).map(|wrote| synced |= wrote)
+        flush_outbox(db, &ch, root)
     } else {
         Ok(())
     };
     let restored = if missing.is_empty() {
         Ok(())
     } else {
-        restore_missing(root, &ch.group, &missing).map(|()| synced = true)
+        restore_missing(root, &ch.group, &missing)
     };
     published.and(restored)?;
-    if synced {
+    if !missing.is_empty() {
         mark_synced(db, account)?;
     }
     Ok(())
@@ -311,21 +310,22 @@ fn flush_outbox(
     db: &Mutex<DbManager>,
     ch: &daily::Channel,
     root: &Path,
-) -> Result<bool, FolderIssue> {
+) -> Result<(), FolderIssue> {
     let pending = {
         let guard = lock_db(db)?;
         daily::outbox(guard.reader(), ch)?
     };
     if pending.is_empty() {
-        return Ok(false);
+        return Ok(());
     }
     publish_outbox(root, &ch.group, &pending)?;
     let guard = lock_db(db)?;
     let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
         .map_err(DomainError::from)?;
     daily::acknowledge(&tx, ch, &pending)?;
+    daily::mark_synced(&tx, ch.account.as_str())?;
     tx.commit().map_err(DomainError::from)?;
-    Ok(true)
+    Ok(())
 }
 
 pub(crate) fn run(db: &Mutex<DbManager>) -> Result<Vec<Outcome>, AppError> {

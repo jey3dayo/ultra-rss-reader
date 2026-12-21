@@ -43,7 +43,7 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   enabled: v.boolean(),
   sync_folder_name: v.optional(v.nullable(v.pipe(v.string(), v.minLength(1)))),
   last_sync_at: v.optional(v.nullable(IsoDateTimeStringSchema)),
-  outbox_count: v.optional(count),
+  outbox_count: v.optional(v.nullable(count)),
   inbox_folder: v.optional(v.nullable(v.string())),
   inbox_held: v.optional(v.boolean()),
   changes: v.array(

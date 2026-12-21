@@ -637,6 +637,7 @@
     "last_sync": "最終同期",
     "last_sync_never": "まだ同期していません",
     "outbox": "未送信",
+    "outbox_unknown": "不明",
     "outbox_count_one": "{{count}} 件",
     "outbox_count_other": "{{count}} 件",
     "folder_location": "保存先フォルダ",

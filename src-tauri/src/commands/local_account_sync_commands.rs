@@ -10,6 +10,7 @@ use crate::domain::account::Account;
 use crate::domain::local_account_sync::LocalSyncAccountId;
 use crate::domain::provider::ProviderKind;
 use crate::domain::types::AccountId;
+use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
 use crate::infra::db::sqlite_local_account_sync_settings::SqliteLocalAccountSyncSettingsRepository;
 use crate::infra::local_account_sync_files::load_local_sync_operation_dir;
@@ -32,7 +33,7 @@ pub struct LocalAccountSyncSettingsDto {
     pub device_id: String,
     pub enabled: bool,
     pub last_sync_at: Option<String>,
-    pub outbox_count: usize,
+    pub outbox_count: Option<usize>,
 }
 
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
@@ -171,10 +172,33 @@ fn prepare_local_account_sync_settings_update(
     Ok(settings)
 }
 
+fn local_sync_status_fields(
+    db: &DbManager,
+    settings_repo: &SqliteLocalAccountSyncSettingsRepository<'_>,
+    account_id: &AccountId,
+    settings: &LocalAccountSyncSettings,
+) -> (Option<String>, Option<usize>) {
+    let last_sync_at = match settings_repo.load_last_sync_at(account_id) {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::warn!("Failed to read local sync last sync time: {error}");
+            None
+        }
+    };
+    let outbox_count = match pending_local_account_sync_operation_count(db, account_id, settings) {
+        Ok(count) => Some(count),
+        Err(error) => {
+            tracing::warn!("Failed to count pending local sync operations: {error}");
+            None
+        }
+    };
+    (last_sync_at, outbox_count)
+}
+
 fn settings_to_dto(
     settings: LocalAccountSyncSettings,
     last_sync_at: Option<String>,
-    outbox_count: usize,
+    outbox_count: Option<usize>,
 ) -> LocalAccountSyncSettingsDto {
     let sync_folder_name = sync_folder_display_name(&settings.sync_folder_path).unwrap_or_default();
     LocalAccountSyncSettingsDto {
@@ -208,8 +232,8 @@ pub fn get_local_account_sync_settings(
     let Some(settings) = settings_repo.find_by_account_id(&account_id)? else {
         return Ok(None);
     };
-    let last_sync_at = settings_repo.load_last_sync_at(&account_id)?;
-    let outbox_count = pending_local_account_sync_operation_count(&db, &account_id, &settings)?;
+    let (last_sync_at, outbox_count) =
+        local_sync_status_fields(&db, &settings_repo, &account_id, &settings);
     Ok(Some(settings_to_dto(settings, last_sync_at, outbox_count)))
 }
 
@@ -240,9 +264,8 @@ pub fn set_local_account_sync_settings(
         existing.as_ref(),
     )?;
     settings_repo.save(&settings)?;
-    let last_sync_at = settings_repo.load_last_sync_at(&settings.account_id)?;
-    let outbox_count =
-        pending_local_account_sync_operation_count(&db, &settings.account_id, &settings)?;
+    let (last_sync_at, outbox_count) =
+        local_sync_status_fields(&db, &settings_repo, &settings.account_id, &settings);
     Ok(settings_to_dto(settings, last_sync_at, outbox_count))
 }
 
