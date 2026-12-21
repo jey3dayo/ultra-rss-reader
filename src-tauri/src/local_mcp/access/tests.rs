@@ -2,9 +2,9 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::*;
-use crate::domain::types::AccountId;
+use crate::domain::types::{AccountId, FeedId};
 use crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository;
-use crate::infra::db::test_fixtures::{AccountFixture, FeedFixture};
+use crate::infra::db::test_fixtures::{AccountFixture, ArticleFixture, FeedFixture};
 use crate::local_mcp::protocol::Page;
 
 fn manager() -> DbManager {
@@ -317,6 +317,105 @@ fn authenticated_readers_get_bounded_metadata_without_urls_or_other_accounts() {
             "Other account",
             "receiver_id",
             "account_id",
+            "feed/",
+        ] {
+            assert!(!text.contains(absent));
+        }
+    }
+}
+
+#[test]
+fn starred_list_uses_read_grant_and_returns_bounded_article_metadata_with_cursor() {
+    let db = manager();
+    let conn = db.writer();
+    let first = "1".repeat(64);
+    let second = "2".repeat(64);
+    let other_account = "3".repeat(64);
+    ArticleFixture::new(&FeedId("a-1".into()), &first)
+        .starred()
+        .insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), &second)
+        .read()
+        .starred()
+        .insert(conn);
+    ArticleFixture::new(&FeedId("b-1".into()), &other_account)
+        .starred()
+        .insert(conn);
+    ArticleFixture::new(&FeedId("a-1".into()), "4".repeat(64)).insert(conn);
+    conn.execute("UPDATE feeds SET title='Starred Feed' WHERE id='a-1'", [])
+        .unwrap();
+    conn.execute(
+        "UPDATE articles
+         SET title='Starred first',
+             content_raw='secret body',
+             content_sanitized='<p>secret body</p>',
+             content_text='secret body',
+             summary='secret summary',
+             url='https://article.example.test/secret',
+             published_at='2024-01-02T03:04:05Z'
+         WHERE id=?1",
+        [&first],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE articles SET title='Starred second' WHERE id=?1",
+        [&second],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE articles SET title='Other starred' WHERE id=?1",
+        [&other_account],
+    )
+    .unwrap();
+    set_read_grant(conn, "a", true).unwrap();
+    let (grant, _) = route_scope(conn, "a").unwrap();
+    let starred = |after: Option<String>, limit: u16| Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListStarred,
+        page: Page {
+            after,
+            limit: Some(limit),
+        },
+        client_id: Uuid::new_v4(),
+    };
+
+    let first_page = read(conn, &grant, starred(None, 1)).unwrap();
+    let cursor = first_page["next_cursor"].as_str().unwrap().to_owned();
+    assert_eq!(cursor, first);
+    assert_eq!(first_page["articles"].as_array().unwrap().len(), 1);
+    let item = &first_page["articles"][0];
+    assert_eq!(item["id"], first.as_str());
+    assert_eq!(item["title"], "Starred first");
+    assert_eq!(item["subscription"], "Starred Feed");
+    assert_eq!(item["published_at"], "2024-01-02T03:04:05Z");
+    assert_eq!(item["is_read"], false);
+    assert_eq!(item.as_object().unwrap().len(), 5);
+
+    let second_page = read(conn, &grant, starred(Some(cursor), 1)).unwrap();
+    assert_eq!(second_page["next_cursor"], Value::Null);
+    assert_eq!(second_page["articles"].as_array().unwrap().len(), 1);
+    let item = &second_page["articles"][0];
+    assert_eq!(item["id"], second.as_str());
+    assert_eq!(item["title"], "Starred second");
+    assert_eq!(item["subscription"], "Test Feed");
+    assert_eq!(item["is_read"], true);
+
+    let empty_page = read(conn, &grant, starred(Some(second), 1)).unwrap();
+    assert_eq!(empty_page, json!({"articles": [], "next_cursor": null}));
+    assert_eq!(
+        read(conn, &grant, starred(Some("other-account".into()), 1)),
+        Err(Failure::InvalidInput)
+    );
+
+    for response in [first_page, second_page, empty_page] {
+        let text = response.to_string();
+        for absent in [
+            "http",
+            "example.test",
+            "secret",
+            "Other starred",
+            "Other account",
+            "a-1",
             "feed/",
         ] {
             assert!(!text.contains(absent));

@@ -17,6 +17,7 @@ use super::protocol::{self, Credential, Failure, Operation, Request, MAX_RESPONS
 use super::{
     credential, folders,
     organization::{self, OrganizationWrites, Plan, Prepared},
+    starred,
     transport::{Connection as PeerConnection, Listener, MAX_CONNECTIONS},
     write::{Control, Mode, Mutation},
     write_session::Writes,
@@ -817,6 +818,16 @@ fn read(
             limit,
         );
         return bounded(json!({"folders": folders, "next_cursor": cursor}));
+    }
+    if matches!(request.operation, Operation::ListStarred) {
+        let articles = starred::list(conn, &scope.account)?;
+        let (articles, cursor) = page(
+            articles,
+            |article| &article.id,
+            request.page.after.as_deref(),
+            limit,
+        );
+        return bounded(json!({"articles": articles, "next_cursor": cursor}));
     }
     let catalog = match channel {
         Some(channel) if scope.organization.is_none() => inbox::catalog_snapshot(conn, &channel),
