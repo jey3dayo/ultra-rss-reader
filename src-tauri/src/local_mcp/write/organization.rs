@@ -26,6 +26,7 @@ pub(super) enum Plan {
     Create { id: String, name: String },
     CreateFolder(folders::CreateFolderPlan),
     DeleteFolder(folders::DeleteFolderPlan),
+    RenameFolder(folders::RenameFolderPlan),
     DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
     Tags(Vec<LinkChange>),
@@ -170,6 +171,17 @@ impl OrganizationWrites {
                         &recoveries,
                     )?)
                 }
+                Mutation::RenameFolder { folder_id, name } => {
+                    let recovery: folders::RenameRecovery =
+                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
+                    Plan::RenameFolder(folders::resume_rename(
+                        conn,
+                        account,
+                        folder_id,
+                        name,
+                        &recovery,
+                    )?)
+                }
                 _ => return Err(Failure::RequestIdConflict),
             };
             return Ok(Prepared::Apply {
@@ -224,7 +236,7 @@ impl Preview {
 impl Plan {
     pub(super) fn requires_maintenance(&self) -> bool {
         match self {
-            Self::CreateFolder(_) | Self::DeleteFolder(_) => true,
+            Self::CreateFolder(_) | Self::DeleteFolder(_) | Self::RenameFolder(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
             Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
@@ -236,6 +248,13 @@ impl Plan {
     pub(super) fn deleted_folder(&self) -> Option<&folders::DeleteFolderPlan> {
         match self {
             Self::DeleteFolder(folder) => Some(folder),
+            _ => None,
+        }
+    }
+
+    pub(super) fn renamed_folder(&self) -> Option<&folders::RenameFolderPlan> {
+        match self {
+            Self::RenameFolder(folder) => Some(folder),
             _ => None,
         }
     }
@@ -265,6 +284,7 @@ impl Plan {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
             Self::DeleteFolder(folder) => folder.summary(),
+            Self::RenameFolder(folder) => folder.summary(),
             Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
             Self::Tags(changes) => json!({
@@ -318,6 +338,10 @@ impl Plan {
             Self::DeleteFolder(folder) => {
                 folders::apply_delete(tx, folder)?;
                 (folder.result(), true)
+            }
+            Self::RenameFolder(folder) => {
+                folders::apply_rename(tx, folder)?;
+                (folder.result(), folder.changed())
             }
             Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
@@ -401,6 +425,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         }
         Mutation::DeleteFolder { folder_id } => {
             return folders::plan_delete(conn, account, folder_id).map(Plan::DeleteFolder);
+        }
+        Mutation::RenameFolder { folder_id, name } => {
+            return folders::plan_rename(conn, account, folder_id, name).map(Plan::RenameFolder);
         }
         Mutation::DeleteLabel { label_id } => {
             return label_delete::plan(conn, account, label_id).map(Plan::DeleteLabel);

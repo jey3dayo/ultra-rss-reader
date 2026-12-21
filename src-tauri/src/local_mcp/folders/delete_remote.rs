@@ -1,7 +1,6 @@
-use super::DeleteFolderPlan;
+use super::{fold, DeleteFolderPlan};
 use crate::local_mcp::protocol::Failure;
 use crate::service::sync::freshrss::GReaderSession;
-use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 pub(in crate::local_mcp) async fn delete_remote(plan: &DeleteFolderPlan) -> Result<(), Failure> {
     let session = GReaderSession::establish(&plan.account)
@@ -44,11 +43,4 @@ pub(in crate::local_mcp) async fn delete_with_session(
         }
         _ => Err(Failure::PreviewChanged),
     }
-}
-
-fn fold(name: &str) -> String {
-    name.nfd()
-        .filter(|ch| !is_combining_mark(*ch))
-        .flat_map(char::to_lowercase)
-        .collect()
 }
