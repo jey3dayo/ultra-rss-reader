@@ -131,6 +131,61 @@ fn rename_subscription_rechecks_grant_before_remote_send() {
     assert_eq!(calls.load(Ordering::Relaxed), 0);
 }
 
+#[test]
+fn rename_subscription_rejects_apply_while_syncing() {
+    let (_, mut worker) = organization_worker("a", false);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let sent = calls.clone();
+    worker.remote_subscription_rename = Some(Arc::new(move |_, persist| {
+        persist()?;
+        sent.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }));
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("a", client, operation));
+    let subscription_id = inbox::local_subscription_ids(worker.db.lock().unwrap().reader(), "a")
+        .unwrap()["a-1"]
+        .clone();
+    let preview = call(rename_op(
+        &subscription_id,
+        "Renamed",
+        mcp_control(Uuid::new_v4(), None),
+    ))
+    .unwrap();
+    worker.syncing.store(true, Ordering::SeqCst);
+
+    assert_eq!(
+        call(rename_op(
+            &subscription_id,
+            "Renamed",
+            mcp_control(Uuid::new_v4(), Some(preview_token(&preview)))
+        )),
+        Err(Failure::Busy)
+    );
+    assert!(worker.syncing.load(Ordering::SeqCst));
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    let title: String = worker
+        .db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row("SELECT title FROM feeds WHERE id='a-1'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(title, "Test Feed");
+
+    worker.syncing.store(false, Ordering::SeqCst);
+    let applied = call(rename_op(
+        &subscription_id,
+        "Renamed",
+        mcp_control(Uuid::new_v4(), Some(preview_token(&preview))),
+    ))
+    .unwrap();
+    assert_eq!(applied["subscriptions_renamed"], 1);
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
 #[tokio::test]
 async fn remote_rename_sends_the_freshrss_subscription_edit_request() {
     let mut server = mockito::Server::new_async().await;

@@ -249,14 +249,15 @@ impl Preview {
 impl Plan {
     pub(super) fn requires_maintenance(&self) -> bool {
         match self {
-            Self::CreateFolder(_) | Self::DeleteFolder(_) | Self::RenameFolder(_) => true,
+            Self::CreateFolder(_)
+            | Self::DeleteFolder(_)
+            | Self::RenameFolder(_)
+            | Self::RenameSubscription(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
-            Self::Create { .. }
-            | Self::DeleteLabel(_)
-            | Self::RenameLabel(_)
-            | Self::RenameSubscription(_)
-            | Self::Tags(_) => false,
+            Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
+                false
+            }
         }
     }
 
