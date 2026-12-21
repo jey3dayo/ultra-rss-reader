@@ -33,6 +33,7 @@ pub(super) enum Operation {
     ListSubscriptions,
     ListLabels,
     ListFolders,
+    ListStarred,
     CreateLabel(Create),
     CreateFolder(Create),
     DeleteFolder(DeleteFolder),
@@ -76,7 +77,9 @@ impl Request {
                 .after
                 .as_deref()
                 .is_some_and(|id| !match self.operation {
-                    Operation::ListSubscriptions | Operation::ListFolders => is_digest(id),
+                    Operation::ListSubscriptions
+                    | Operation::ListFolders
+                    | Operation::ListStarred => is_digest(id),
                     Operation::ListLabels => is_uuid(id),
                     _ => false,
                 })
@@ -95,7 +98,11 @@ impl Operation {
     pub(super) fn is_write(&self) -> bool {
         !matches!(
             self,
-            Self::ResolveAccount | Self::ListSubscriptions | Self::ListLabels | Self::ListFolders
+            Self::ResolveAccount
+                | Self::ListSubscriptions
+                | Self::ListLabels
+                | Self::ListFolders
+                | Self::ListStarred
         )
     }
 
