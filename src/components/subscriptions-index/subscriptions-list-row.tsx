@@ -15,7 +15,8 @@ import { ContextMenu } from "@/design-system/context-menu";
 import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
 import { SubscriptionRowTags, useSubscriptionRowActions } from "./subscription-tags";
-import { SUBSCRIPTIONS_LIST_LEFT_COLUMN, type SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import { SUBSCRIPTIONS_LIST_LEFT_COLUMN } from "./subscriptions-list-layout";
 
 export type SubscriptionsKeptMarker = {
   feedIds: ReadonlySet<string>;

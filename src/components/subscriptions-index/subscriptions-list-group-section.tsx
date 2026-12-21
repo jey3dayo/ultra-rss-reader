@@ -2,7 +2,8 @@ import { cn } from "cn";
 import { ChevronDown, Folder } from "lucide-react";
 import { MOTION_DATA_STATE_ATTRIBUTE, MOTION_STATE_CLOSED, MOTION_STATE_OPEN } from "@/constants/motion";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
-import { SUBSCRIPTIONS_LIST_LEFT_COLUMN, type SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
+import { SUBSCRIPTIONS_LIST_LEFT_COLUMN } from "./subscriptions-list-layout";
 import {
   type SubscriptionsActionableStatusLabels,
   type SubscriptionsKeptMarker,
