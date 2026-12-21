@@ -90,7 +90,9 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     persistMessage: setLocalSyncErrorMessage,
   });
   const statusRequestIdRef = useRef(0);
+  const loadingLocalSyncSettingsRef = useRef(true);
   const refreshLocalSyncStatus = useCallback(async (accountId: string) => {
+    if (loadingLocalSyncSettingsRef.current) return;
     statusRequestIdRef.current += 1;
     const requestId = statusRequestIdRef.current;
     const result = await getLocalAccountSyncSettings(accountId);
@@ -119,6 +121,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   }, []);
 
   useEffect(() => {
+    loadingLocalSyncSettingsRef.current = true;
     statusRequestIdRef.current += 1;
     const requestId = statusRequestIdRef.current;
     setLocalSyncErrorMessage(null);
@@ -126,6 +129,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     setSavedLocalSyncFolderName(null);
     setLocalSyncStatus(null);
     if (account.kind !== "Local") {
+      loadingLocalSyncSettingsRef.current = false;
       applyLocalSyncDraft(EMPTY_LOCAL_SYNC_DRAFT);
       setLocalSyncLoadState("ready");
       return;
@@ -134,6 +138,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     let cancelled = false;
     void getLocalAccountSyncSettings(account.id).then((result) => {
       if (cancelled || !mountedRef.current || requestId !== statusRequestIdRef.current) return;
+      loadingLocalSyncSettingsRef.current = false;
       const showLoadError = createAccountDetailErrorToast(t, "account.local_sync_settings_failed", {
         persistMessage: setLocalSyncErrorMessage,
       });

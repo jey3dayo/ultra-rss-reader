@@ -530,6 +530,60 @@ describe("useLocalAccountSync", () => {
     expect(listenMock).toHaveBeenCalledWith("sync-completed", expect.any(Function));
   });
 
+  it("does not let a sync-completed refresh invalidate an in-flight settings reload", async () => {
+    let syncCompletedListener: EventCallback | undefined;
+    listenMock.mockImplementation(async (eventName, callback) => {
+      if (eventName === "sync-completed") {
+        syncCompletedListener = callback;
+      }
+      return () => {};
+    });
+    const initialSettings = {
+      account_id: "acc-1",
+      sync_folder_name: "UltraRSSReader",
+      sync_folder_path: "/tmp/UltraRSSReader",
+      sync_account_id: "sync-account-1",
+      device_id: "device-1",
+      enabled: true,
+      last_sync_at: null,
+      outbox_count: 1,
+    };
+    const reload = createDeferred<unknown>();
+    getLocalAccountSyncSettingsMock
+      .mockResolvedValueOnce(Result.succeed(initialSettings))
+      .mockReturnValueOnce(reload.promise)
+      .mockResolvedValueOnce(Result.succeed({ ...initialSettings, outbox_count: 0 }));
+    const queryClient = createTestQueryClient();
+    const tJa = i18n.getFixedT("ja", "settings");
+    const { result, rerender } = renderHook(
+      ({ hookT }) => useLocalAccountSync({ account: localAccount, queryClient, t: hookT }),
+      { initialProps: { hookT: t } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    await waitFor(() => {
+      expect(syncCompletedListener).toBeTypeOf("function");
+    });
+
+    rerender({ hookT: tJa });
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("loading");
+    });
+    act(() => {
+      syncCompletedListener?.({ payload: null });
+    });
+    await act(async () => {
+      reload.resolve(Result.succeed(initialSettings));
+    });
+
+    await waitFor(() => {
+      expect(result.current.localSyncLoadState).toBe("ready");
+    });
+    expect(getLocalAccountSyncSettingsMock).toHaveBeenCalledTimes(2);
+  });
+
   it("toggling without a saved folder path only updates local state without persisting", async () => {
     getLocalAccountSyncSettingsMock.mockResolvedValue(Result.succeed(null));
 
