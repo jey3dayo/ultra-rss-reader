@@ -8,6 +8,9 @@ use super::{metadata::safe_text, protocol::Failure};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest, validate_name};
 use crate::domain::folder::normalize_folder_name;
 
+mod unsubscribe;
+pub(super) use unsubscribe::Unsubscribe;
+
 pub(super) const MAX_ASSIGNMENTS: usize = 32;
 
 #[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
@@ -163,6 +166,9 @@ pub(super) enum Mutation {
     RenameSubscription {
         subscription_id: String,
         name: String,
+    },
+    Unsubscribe {
+        subscription_id: String,
     },
     Assign {
         label_id: String,

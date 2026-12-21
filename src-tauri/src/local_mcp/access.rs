@@ -400,6 +400,8 @@ fn refresh_routes(
                 remote_rename: None,
                 #[cfg(test)]
                 remote_subscription_rename: None,
+                #[cfg(test)]
+                remote_unsubscribe: None,
                 syncing: syncing.clone(),
                 organization_gate: organization_gate.clone(),
                 on_folder_change: on_folder_change.clone(),
@@ -470,6 +472,8 @@ struct WorkerState {
     remote_rename: Option<folder_rename::TestRemoteRename>,
     #[cfg(test)]
     remote_subscription_rename: Option<subscription_rename::TestRemoteSubscriptionRename>,
+    #[cfg(test)]
+    remote_unsubscribe: Option<unsubscribe::TestRemoteUnsubscribe>,
 }
 
 impl WorkerState {
@@ -700,6 +704,49 @@ impl WorkerState {
                 tx.commit().map_err(|_| Failure::Unavailable)?;
                 (result, changed || settled)
             }
+            None if plan.unsubscribed_subscription().is_some() => {
+                drop(tx);
+                drop(manager);
+                let unsubscribe = plan
+                    .unsubscribed_subscription()
+                    .ok_or(Failure::InvalidInput)?;
+                if unsubscribe.fresh_rss() {
+                    self.execute_remote_unsubscribe(unsubscribe, &mut || {
+                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                        let tx = Transaction::new_unchecked(
+                            manager.writer(),
+                            TransactionBehavior::Immediate,
+                        )
+                        .map_err(|_| Failure::Unavailable)?;
+                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                            return Err(Failure::AccessDenied);
+                        }
+                        let Prepared::Apply {
+                            plan: current,
+                            pending: still_pending,
+                            ..
+                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
+                        else {
+                            return Err(Failure::RequestIdConflict);
+                        };
+                        if current != plan || pending != still_pending {
+                            return Err(Failure::PreviewChanged);
+                        }
+                        tx.commit().map_err(|_| Failure::Unavailable)?;
+                        Ok(())
+                    })?;
+                }
+                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                let tx =
+                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+                        .map_err(|_| Failure::Unavailable)?;
+                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                    return Err(Failure::AccessDenied);
+                }
+                let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
+                tx.commit().map_err(|_| Failure::Unavailable)?;
+                (result, true)
+            }
             Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
@@ -756,6 +803,7 @@ impl WorkerState {
                 | Plan::DeleteFolder(_)
                 | Plan::RenameFolder(_)
                 | Plan::RenameSubscription(_)
+                | Plan::Unsubscribe(_)
                 | Plan::Move(_)
                 | Plan::MoveBatch(_) => (self.on_folder_change)(account),
                 _ => (self.on_label_change)(account),
@@ -1000,3 +1048,4 @@ mod folder_rename;
 mod subscription_rename;
 #[cfg(test)]
 mod tests;
+mod unsubscribe;

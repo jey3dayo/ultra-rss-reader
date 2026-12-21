@@ -13,7 +13,7 @@ use super::{
     folders, label_delete, label_rename,
     metadata::safe_text,
     protocol::Failure,
-    subscription_rename,
+    subscription_rename, unsubscribe,
     write::{Control, Mutation, MAX_ASSIGNMENTS},
 };
 
@@ -31,6 +31,7 @@ pub(super) enum Plan {
     DeleteLabel(label_delete::DeletePlan),
     RenameLabel(label_rename::RenamePlan),
     RenameSubscription(subscription_rename::RenamePlan),
+    Unsubscribe(unsubscribe::UnsubscribePlan),
     Tags(Vec<LinkChange>),
     Move(folders::MovePlan),
     MoveBatch(folders::BatchMovePlan),
@@ -252,7 +253,8 @@ impl Plan {
             Self::CreateFolder(_)
             | Self::DeleteFolder(_)
             | Self::RenameFolder(_)
-            | Self::RenameSubscription(_) => true,
+            | Self::RenameSubscription(_)
+            | Self::Unsubscribe(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
             Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
@@ -278,6 +280,13 @@ impl Plan {
     pub(super) fn renamed_subscription(&self) -> Option<&subscription_rename::RenamePlan> {
         match self {
             Self::RenameSubscription(rename) => Some(rename),
+            _ => None,
+        }
+    }
+
+    pub(super) fn unsubscribed_subscription(&self) -> Option<&unsubscribe::UnsubscribePlan> {
+        match self {
+            Self::Unsubscribe(unsubscribe) => Some(unsubscribe),
             _ => None,
         }
     }
@@ -311,6 +320,7 @@ impl Plan {
             Self::DeleteLabel(delete) => delete.summary(),
             Self::RenameLabel(rename) => rename.summary(),
             Self::RenameSubscription(rename) => rename.summary(),
+            Self::Unsubscribe(unsubscribe) => unsubscribe.summary(),
             Self::Tags(changes) => json!({
                 "labels_to_create": 0,
                 "label_id": null,
@@ -370,6 +380,7 @@ impl Plan {
             Self::DeleteLabel(delete) => (delete.apply(tx, account)?, true),
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
             Self::RenameSubscription(rename) => (rename.apply(tx, account)?, rename.changed()),
+            Self::Unsubscribe(unsubscribe) => (unsubscribe.apply(tx, account)?, true),
             Self::Tags(changes) => {
                 let mut added = 0;
                 let mut removed = 0;
@@ -466,6 +477,9 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         } => {
             return subscription_rename::plan(conn, account, subscription_id, name)
                 .map(Plan::RenameSubscription);
+        }
+        Mutation::Unsubscribe { subscription_id } => {
+            return unsubscribe::plan(conn, account, subscription_id).map(Plan::Unsubscribe);
         }
         _ => {}
     }
