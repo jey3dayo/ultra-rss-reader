@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { Input, LabeledSelectRow, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useUiStore } from "@/stores/ui-store";
@@ -92,13 +93,21 @@ function LocalAccountSyncAccount({
     <LocalSyncSectionFrame>
       <div className="min-w-0 space-y-4">
         {accountPicker}
-        <LocalAccountSyncBody controls={controls} disabled={isSyncing || isSetupActive} />
+        <LocalAccountSyncBody accountId={account.id} controls={controls} disabled={isSyncing || isSetupActive} />
       </div>
     </LocalSyncSectionFrame>
   );
 }
 
-function LocalAccountSyncBody({ controls, disabled }: { controls: LocalAccountSyncResult; disabled: boolean }) {
+function LocalAccountSyncBody({
+  accountId,
+  controls,
+  disabled,
+}: {
+  accountId: string;
+  controls: LocalAccountSyncResult;
+  disabled: boolean;
+}) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const busy =
@@ -151,6 +160,12 @@ function LocalAccountSyncBody({ controls, disabled }: { controls: LocalAccountSy
               disabled={localSyncDisabled}
             />
           </div>
+          <SyncFolderLocation
+            key={controls.savedLocalSyncFolderName ?? "sync-folder"}
+            accountId={accountId}
+            folderName={controls.savedLocalSyncFolderName}
+            disabled={localSyncDisabled}
+          />
           <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
             {t("account.local_sync_folder")}
             <Input

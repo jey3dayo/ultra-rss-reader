@@ -41,3 +41,16 @@ it("rejects a settings response that exposes the chosen private path", () => {
   expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, folder: "/tmp/test" })).toThrow();
 });
+
+it("exposes only a nonblank folder name for the chosen sync folder", () => {
+  const response = {
+    configured: true,
+    enabled: true,
+    sync_folder_name: "Sync Folder",
+    changes: [],
+    report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  };
+  expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_name: "" })).toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_name: null })).not.toThrow();
+});

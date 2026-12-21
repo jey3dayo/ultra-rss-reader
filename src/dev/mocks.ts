@@ -505,6 +505,9 @@ export function setupDevMocks(
         return null;
       case "open_log_dir":
         return null;
+      case "open_sync_folder":
+        parseBrowserMockArgs("open_sync_folder", rawIpcPayload);
+        return null;
       case "record_read_diagnostics_batch":
         parseBrowserMockArgs("record_read_diagnostics_batch", rawIpcPayload);
         return null;

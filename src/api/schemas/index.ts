@@ -99,6 +99,7 @@ export {
   oldUnreadArticlesArgs,
   openExternalUrlArgs,
   openInBrowserArgs,
+  openSyncFolderArgs,
   previewFeedTagImportArgs,
   type ReadDiagnosticCancelReason,
   type ReadDiagnosticErrorClass,

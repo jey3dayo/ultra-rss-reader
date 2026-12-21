@@ -5,6 +5,7 @@ import {
   NullResponseSchema,
   OpmlExportReceiptSchema,
   OpmlImportResultSchema,
+  openSyncFolderArgs,
   revealExportedOpmlArgs,
   SyncResultSchema,
   startupSyncArgs,
@@ -51,3 +52,6 @@ export const revealExportedOpml = (exportId: string) =>
 
 export const importOpml = (accountId: string, opmlContent: string) =>
   safeInvoke("import_opml", { response: OpmlImportResultSchema, args: importOpmlArgs }, { accountId, opmlContent });
+
+export const openSyncFolder = (accountId: string) =>
+  safeInvoke("open_sync_folder", { response: NullResponseSchema, args: openSyncFolderArgs }, { accountId });

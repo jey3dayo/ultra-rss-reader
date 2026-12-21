@@ -18,6 +18,7 @@ pub mod preference_commands;
 pub mod settings_profile_commands;
 pub mod share_commands;
 pub mod sync_commands;
+pub mod sync_folder_commands;
 mod sync_providers;
 pub mod tag_commands;
 pub mod updater_commands;
@@ -174,6 +175,7 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "set_local_mcp_organization_access"
         | "configure_feed_tag_sync"
         | "run_feed_tag_sync"
+        | "open_sync_folder"
         | "trigger_sync"
         | "trigger_startup_sync"
         | "trigger_wake_sync"

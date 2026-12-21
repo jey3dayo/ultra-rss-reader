@@ -7,4 +7,5 @@ pub mod local_account_sync_apply;
 pub(crate) mod opml;
 pub(crate) mod settings_profile;
 pub(crate) mod sync;
+pub(crate) mod sync_folder;
 pub mod sync_scheduler;

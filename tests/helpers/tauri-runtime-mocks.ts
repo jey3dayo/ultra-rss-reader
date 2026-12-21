@@ -29,6 +29,7 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
     case "open_in_browser":
     case "plugin:opener|open_url":
     case "open_log_dir":
+    case "open_sync_folder":
     case "record_read_diagnostics_batch":
     case "backup_database":
       return null;

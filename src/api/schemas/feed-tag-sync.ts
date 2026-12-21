@@ -40,6 +40,7 @@ export const FeedTagSyncStatusSchema = s.strictObject({
   configured: v.boolean(),
   reconnect_required: v.optional(v.boolean()),
   enabled: v.boolean(),
+  sync_folder_name: v.optional(v.nullable(v.pipe(v.string(), v.minLength(1)))),
   inbox_folder: v.optional(v.nullable(v.string())),
   inbox_held: v.optional(v.boolean()),
   changes: v.array(

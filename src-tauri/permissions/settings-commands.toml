@@ -16,6 +16,7 @@ commands.allow = [
   "set_local_account_sync_settings",
   "export_local_account_sync_operations",
   "import_local_account_sync_operations",
+  "open_sync_folder",
   "export_settings_profile",
   "export_settings_profile_to_file",
   "import_settings_profile",

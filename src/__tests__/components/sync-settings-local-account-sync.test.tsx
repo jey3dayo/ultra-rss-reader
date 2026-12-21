@@ -57,6 +57,7 @@ type AccountFixture = {
 
 type LocalSyncSettings = {
   account_id: string;
+  sync_folder_name: string;
   sync_folder_path: string;
   sync_account_id: string;
   device_id: string;
@@ -79,10 +80,17 @@ function createAccountsData(accounts: AccountFixture[]) {
   }));
 }
 
+function syncFolderName(path: string): string {
+  const trimmed = path.trim().replace(/\/+$/u, "");
+  return trimmed.split("/").at(-1) || path;
+}
+
 function createLocalSyncSettings(accountId: string, overrides: Partial<LocalSyncSettings> = {}): LocalSyncSettings {
+  const syncFolderPath = overrides.sync_folder_path ?? "/tmp/UltraRSSReader";
   return {
     account_id: accountId,
-    sync_folder_path: "/tmp/UltraRSSReader",
+    sync_folder_name: syncFolderName(syncFolderPath),
+    sync_folder_path: syncFolderPath,
     sync_account_id: `sync-${accountId}`,
     device_id: "device-1",
     enabled: true,
@@ -128,6 +136,8 @@ function setupSync({
         return exportLocalSyncOperations(String(args.accountId));
       case "import_local_account_sync_operations":
         return importLocalSyncOperations(String(args.accountId));
+      case "open_sync_folder":
+        return null;
       default:
         return undefined;
     }
@@ -309,6 +319,22 @@ describe("SyncSettings local account folder sync", () => {
     );
     expect(within(section).queryByRole("switch")).not.toBeInTheDocument();
     expect(within(section).queryByLabelText("Folder path")).not.toBeInTheDocument();
+  });
+
+  it("shows the saved folder name and opens the local sync folder", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync({
+      accounts: [{ id: "local", name: "Local fixture", kind: "Local", serverUrl: null }],
+      getLocalSyncSettings: (accountId) =>
+        createLocalSyncSettings(accountId, { sync_folder_path: "/Users/alice/Sync/UltraRSSReader" }),
+    });
+    await screen.findAllByText("Local fixture");
+    const section = getSection("Folder sync for local accounts");
+    expect(await within(section).findByText("UltraRSSReader")).toBeVisible();
+    await user.click(within(section).getByRole("button", { name: "Open folder" }));
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "open_sync_folder", args: { accountId: "local" } });
+    });
   });
 
   it("disables the local account selector while a local sync operation is running", async () => {

@@ -66,6 +66,17 @@ pub(crate) fn channel(conn: &Connection, account: &str) -> DomainResult<Option<C
         .optional()?)
 }
 
+pub(crate) fn saved_folder(conn: &Connection, account: &str) -> DomainResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            "SELECT folder FROM feed_tag_sync WHERE account_id=?1",
+            [account],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten())
+}
+
 impl Channel {
     pub(crate) fn matches_account(&self, conn: &Connection) -> DomainResult<bool> {
         Ok(account_group(conn, &self.account)?.as_ref() == Some(&self.group))

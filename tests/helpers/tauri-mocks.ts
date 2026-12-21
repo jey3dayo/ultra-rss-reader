@@ -95,6 +95,13 @@ function paginate<T>(items: readonly T[], args: ValidatedMockTauriCommandArgs): 
   return items.slice(offset, offset + limit);
 }
 
+function mockSyncFolderName(path: string): string {
+  const trimmed = path.trim().replace(/[\\/]+$/u, "");
+  if (!trimmed) return path;
+  const parts = trimmed.split(/[\\/]/u);
+  return parts.at(-1) || trimmed;
+}
+
 function createDefaultHandler(): MockHandler {
   const mockFeeds = createSampleFeeds();
   let mockArticles = createSampleArticles();
@@ -103,6 +110,7 @@ function createDefaultHandler(): MockHandler {
     string,
     {
       account_id: string;
+      sync_folder_name: string;
       sync_folder_path: string;
       sync_account_id: string;
       device_id: string;
@@ -433,9 +441,11 @@ function createDefaultHandler(): MockHandler {
         return structuredClone(mockLocalSyncSettings.get(String(args.accountId)) ?? null);
       case "set_local_account_sync_settings": {
         const accountId = String(args.accountId);
+        const syncFolderPath = String(args.syncFolderPath);
         const nextSettings = {
           account_id: accountId,
-          sync_folder_path: String(args.syncFolderPath),
+          sync_folder_name: mockSyncFolderName(syncFolderPath),
+          sync_folder_path: syncFolderPath,
           sync_account_id: `dev-sync-${accountId}`,
           device_id: "dev-device",
           enabled: args.enabled !== false,

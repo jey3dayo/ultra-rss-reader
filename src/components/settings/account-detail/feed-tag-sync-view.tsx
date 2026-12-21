@@ -7,6 +7,7 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
+import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
@@ -62,6 +63,7 @@ function Resume({ changes, disabled, change }: ResumeProps) {
 }
 
 type Props = {
+  accountId: string;
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
@@ -71,35 +73,48 @@ type Props = {
   retry: ReturnType<typeof useFeedTagSync>["retry"];
 };
 
-function FolderActions({ pending, change, status }: Pick<Props, "pending" | "change" | "status">) {
+function FolderActions({
+  accountId,
+  pending,
+  change,
+  status,
+}: Pick<Props, "accountId" | "pending" | "change" | "status">) {
   const { t } = useTranslation("settings");
   const [confirming, setConfirming] = useState(false);
-  if (confirming)
-    return (
-      <div className="space-y-2">
-        <p className="text-sm text-foreground-soft" role="alert">
-          {t("tag_sync.disconnect_note")}
-        </p>
+  return (
+    <div className="space-y-3">
+      <SyncFolderLocation
+        key={status?.sync_folder_name ?? "sync-folder"}
+        accountId={accountId}
+        folderName={status?.sync_folder_name}
+        disabled={pending}
+      />
+      {confirming ? (
+        <div className="space-y-2">
+          <p className="text-sm text-foreground-soft" role="alert">
+            {t("tag_sync.disconnect_note")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <SettingsActionButton disabled={pending} onClick={() => setConfirming(false)}>
+              {t("tag_sync.cancel")}
+            </SettingsActionButton>
+            <SettingsActionButton tone="danger" disabled={pending} onClick={() => change({ action: "disconnect" })}>
+              {t("tag_sync.disconnect_confirm")}
+            </SettingsActionButton>
+          </div>
+        </div>
+      ) : (
         <div className="flex flex-wrap gap-2">
-          <SettingsActionButton disabled={pending} onClick={() => setConfirming(false)}>
-            {t("tag_sync.cancel")}
-          </SettingsActionButton>
-          <SettingsActionButton tone="danger" disabled={pending} onClick={() => change({ action: "disconnect" })}>
-            {t("tag_sync.disconnect_confirm")}
+          {!status?.reconnect_required && (
+            <SettingsActionButton disabled={pending} onClick={() => change({ action: "change_folder" })}>
+              {t("tag_sync.change_folder")}
+            </SettingsActionButton>
+          )}
+          <SettingsActionButton tone="danger" disabled={pending} onClick={() => setConfirming(true)}>
+            {t("tag_sync.disconnect")}
           </SettingsActionButton>
         </div>
-      </div>
-    );
-  return (
-    <div className="flex flex-wrap gap-2">
-      {!status?.reconnect_required && (
-        <SettingsActionButton disabled={pending} onClick={() => change({ action: "change_folder" })}>
-          {t("tag_sync.change_folder")}
-        </SettingsActionButton>
       )}
-      <SettingsActionButton tone="danger" disabled={pending} onClick={() => setConfirming(true)}>
-        {t("tag_sync.disconnect")}
-      </SettingsActionButton>
     </div>
   );
 }
@@ -187,6 +202,7 @@ function FeedTagSyncDisclosure({
 }
 
 export function FeedTagSyncView({
+  accountId,
   status,
   failed,
   inboxFailed,
@@ -270,7 +286,7 @@ export function FeedTagSyncView({
           ))}
         </>
       )}
-      {status?.configured && <FolderActions status={status} pending={pending} change={change} />}
+      {status?.configured && <FolderActions accountId={accountId} status={status} pending={pending} change={change} />}
     </>
   );
 

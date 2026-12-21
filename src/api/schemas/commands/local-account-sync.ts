@@ -19,3 +19,7 @@ export const exportLocalAccountSyncOperationsArgs = s.object({
 export const importLocalAccountSyncOperationsArgs = s.object({
   accountId: nonBlankTrimmedIdSchema,
 });
+
+export const openSyncFolderArgs = s.object({
+  accountId: nonBlankTrimmedIdSchema,
+});

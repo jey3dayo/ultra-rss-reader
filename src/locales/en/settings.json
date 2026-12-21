@@ -633,7 +633,11 @@
     "local_note": "For local accounts only. Choose a different folder from the sync folder above.",
     "manual_heading": "Manual file transfer (JSON)",
     "manual_lead": "Use the sync folder above for everyday sync between devices. Use the JSON files below to move to another account or for one-off backups.",
-    "manual_account": "Target account"
+    "manual_account": "Target account",
+    "folder_location": "Saved folder",
+    "open_folder": "Open folder",
+    "opening_folder": "Opening folder…",
+    "open_folder_failed": "Could not open the folder. Check that it still exists."
   },
   "data": {
     "heading": "Data management",
