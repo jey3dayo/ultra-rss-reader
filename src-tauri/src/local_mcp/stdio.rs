@@ -17,7 +17,7 @@ use super::{
     credential, transport,
     write::{
         Assign, Create, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder, MoveToFolder,
-        RenameFolder, RenameLabel, SetLabels,
+        RenameFolder, RenameLabel, RenameSubscription, SetLabels,
     },
 };
 
@@ -195,6 +195,23 @@ impl Reader {
     }
 
     #[tool(
+        description = "Preview renaming a subscription in the authorized account. The preview shows the subscription's current name and the new name. Apply renames the subscription on this device and, for FreshRSS accounts, on the FreshRSS server. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn urr_rename_subscription(
+        &self,
+        Parameters(input): Parameters<RenameSubscription>,
+    ) -> CallToolResult {
+        self.result(Operation::RenameSubscription(input), Page::default())
+            .await
+    }
+
+    #[tool(
         description = "Preview removing a label assignment from the selected subscriptions. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms.",
         annotations(
             read_only_hint = false,
@@ -273,6 +290,7 @@ impl Reader {
     async fn result(&self, operation: Operation, page: Page) -> CallToolResult {
         let move_apply = operation.is_move_apply();
         let rename_apply = operation.is_rename_apply();
+        let subscription_rename_apply = operation.is_subscription_rename_apply();
         let access_hint = access_denied_hint(&operation);
         let result = async {
             let account = self
@@ -302,7 +320,13 @@ impl Reader {
         match result {
             Ok(value) if value["status"] == "blocked" => CallToolResult::structured_error(value),
             Ok(value) => CallToolResult::structured(value),
-            Err(error) => tool_error(error, access_hint, move_apply, rename_apply),
+            Err(error) => tool_error(
+                error,
+                access_hint,
+                move_apply,
+                rename_apply,
+                subscription_rename_apply,
+            ),
         }
     }
 
@@ -350,6 +374,7 @@ fn tool_error(
     access_hint: &str,
     move_apply: bool,
     rename_apply: bool,
+    subscription_rename_apply: bool,
 ) -> CallToolResult {
     let hint = match error {
         Failure::AppNotRunning => "Start URR and grant local MCP access for the intended account.",
@@ -360,6 +385,12 @@ fn tool_error(
             "The local MCP connection was refused. Keep URR running and reconnect with the settings copied from URR."
         }
         Failure::AccessDenied => access_hint,
+        Failure::Unavailable if subscription_rename_apply => {
+            "The subscription rename could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and name."
+        }
+        Failure::PreviewChanged if subscription_rename_apply => {
+            "The subscription or its name changed. Refresh the account and review a new preview before applying another rename."
+        }
         Failure::Unavailable if rename_apply => {
             "The rename could not be confirmed. Check the selected account's connection and retry the same apply with the original request ID, preview ID, and name."
         }
@@ -443,7 +474,7 @@ mod tests {
                 "Grant local MCP read access",
             ),
         ] {
-            let result = tool_error(failure, access_hint, false, false);
+            let result = tool_error(failure, access_hint, false, false, false);
             assert_eq!(result.is_error, Some(true));
             let payload = result
                 .structured_content
@@ -454,7 +485,7 @@ mod tests {
                 .is_some_and(|text| text.contains(hint)));
         }
         for failure in [Failure::Unavailable, Failure::PreviewChanged] {
-            let result = tool_error(failure, access_hint, false, true);
+            let result = tool_error(failure, access_hint, false, true, false);
             let payload = result
                 .structured_content
                 .expect("rename errors should report a structured code and hint");
@@ -462,6 +493,18 @@ mod tests {
                 .as_str()
                 .expect("rename hint should be text");
             assert!(hint.contains("rename"));
+            assert!(!hint.contains("move"));
+        }
+        for failure in [Failure::Unavailable, Failure::PreviewChanged] {
+            let result = tool_error(failure, access_hint, false, false, true);
+            let payload = result
+                .structured_content
+                .expect("subscription rename errors should report a structured code and hint");
+            let hint = payload["hint"]
+                .as_str()
+                .expect("subscription rename hint should be text");
+            assert!(hint.contains("subscription"));
+            assert!(!hint.contains("folder"));
             assert!(!hint.contains("move"));
         }
     }
@@ -504,7 +547,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 15);
+        assert_eq!(tools.len(), 16);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -521,6 +564,7 @@ mod tests {
                 | "urr_rename_folder"
                 | "urr_delete_label"
                 | "urr_rename_label"
+                | "urr_rename_subscription"
                 | "urr_add_label_assignments"
                 | "urr_remove_label_assignments"
                 | "urr_set_subscription_labels"

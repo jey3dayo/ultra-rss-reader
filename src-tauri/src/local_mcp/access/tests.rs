@@ -137,6 +137,7 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         remote_move: None,
         remote_delete: None,
         remote_rename: None,
+        remote_subscription_rename: None,
         organization_gate: Arc::default(),
     };
     let server_key = Credential::new();
@@ -631,6 +632,7 @@ fn write_worker() -> WorkerState {
         remote_move: None,
         remote_delete: None,
         remote_rename: None,
+        remote_subscription_rename: None,
         organization_gate: Arc::default(),
     }
 }
@@ -1827,3 +1829,5 @@ mod folder_rename;
 mod folder_rename_remote;
 mod label_delete;
 mod label_rename;
+mod subscription_rename;
+mod subscription_rename_remote;

@@ -398,6 +398,8 @@ fn refresh_routes(
                 remote_delete: None,
                 #[cfg(test)]
                 remote_rename: None,
+                #[cfg(test)]
+                remote_subscription_rename: None,
                 syncing: syncing.clone(),
                 organization_gate: organization_gate.clone(),
                 on_folder_change: on_folder_change.clone(),
@@ -466,6 +468,8 @@ struct WorkerState {
     remote_delete: Option<folder_delete::TestRemoteDelete>,
     #[cfg(test)]
     remote_rename: Option<folder_rename::TestRemoteRename>,
+    #[cfg(test)]
+    remote_subscription_rename: Option<subscription_rename::TestRemoteSubscriptionRename>,
 }
 
 impl WorkerState {
@@ -580,14 +584,15 @@ impl WorkerState {
         if control.mode == Mode::Preview {
             return writes.preview(&tx, account, client, control, mutation);
         }
-        let (plan, digest, pending) =
+        let (plan, digest, pending, settled) =
             match writes.prepare(&tx, account, grant, client, control, &mutation)? {
                 Prepared::Replay(value) => return Ok(value),
                 Prepared::Apply {
                     plan,
                     digest,
                     pending,
-                } => (plan, digest, pending),
+                    settled,
+                } => (plan, digest, pending, settled),
             };
         let _maintenance = if plan.requires_maintenance() {
             Some(
@@ -653,6 +658,48 @@ impl WorkerState {
                 tx.commit().map_err(|_| Failure::Unavailable)?;
                 (result, changed)
             }
+            None if plan.renamed_subscription().is_some() => {
+                drop(tx);
+                drop(manager);
+                let rename = plan.renamed_subscription().ok_or(Failure::InvalidInput)?;
+                let changed = rename.changed();
+                if changed && rename.fresh_rss() {
+                    self.execute_remote_subscription_rename(rename, &mut || {
+                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                        let tx = Transaction::new_unchecked(
+                            manager.writer(),
+                            TransactionBehavior::Immediate,
+                        )
+                        .map_err(|_| Failure::Unavailable)?;
+                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                            return Err(Failure::AccessDenied);
+                        }
+                        let Prepared::Apply {
+                            plan: current,
+                            pending: still_pending,
+                            ..
+                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
+                        else {
+                            return Err(Failure::RequestIdConflict);
+                        };
+                        if current != plan || pending != still_pending {
+                            return Err(Failure::PreviewChanged);
+                        }
+                        tx.commit().map_err(|_| Failure::Unavailable)?;
+                        Ok(())
+                    })?;
+                }
+                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+                let tx =
+                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+                        .map_err(|_| Failure::Unavailable)?;
+                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                    return Err(Failure::AccessDenied);
+                }
+                let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
+                tx.commit().map_err(|_| Failure::Unavailable)?;
+                (result, changed || settled)
+            }
             Some(remote_moves) => {
                 drop(tx);
                 drop(manager);
@@ -708,6 +755,7 @@ impl WorkerState {
                 Plan::CreateFolder(_)
                 | Plan::DeleteFolder(_)
                 | Plan::RenameFolder(_)
+                | Plan::RenameSubscription(_)
                 | Plan::Move(_)
                 | Plan::MoveBatch(_) => (self.on_folder_change)(account),
                 _ => (self.on_label_change)(account),
@@ -949,5 +997,6 @@ fn page<T>(
 
 mod folder_delete;
 mod folder_rename;
+mod subscription_rename;
 #[cfg(test)]
 mod tests;

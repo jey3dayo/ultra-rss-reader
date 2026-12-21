@@ -23,6 +23,8 @@ mod organization;
 mod organization_pending;
 #[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
 mod starred;
+#[cfg(any(debug_assertions, feature = "local-mcp-direct", test))]
+mod subscription_rename;
 #[cfg(any(debug_assertions, feature = "local-mcp-direct"))]
 pub(crate) use access::Access;
 pub use stdio::stdio_main;

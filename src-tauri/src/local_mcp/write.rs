@@ -92,6 +92,15 @@ pub(super) struct RenameLabel {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub(super) struct RenameSubscription {
+    pub(super) subscription_id: String,
+    pub(super) name: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub(super) struct Assign {
     pub(super) label_id: String,
     #[schemars(length(min = 1, max = 32))]
@@ -149,6 +158,10 @@ pub(super) enum Mutation {
     },
     RenameLabel {
         label_id: String,
+        name: String,
+    },
+    RenameSubscription {
+        subscription_id: String,
         name: String,
     },
     Assign {
@@ -218,7 +231,7 @@ impl DeleteLabel {
     }
 }
 
-fn label_name(raw: &str) -> Result<String, Failure> {
+fn display_name(raw: &str) -> Result<String, Failure> {
     let name = validate_name(raw).map_err(|_| Failure::InvalidInput)?;
     if safe_text(name.to_owned()) != name {
         return Err(Failure::InvalidInput);
@@ -234,7 +247,20 @@ impl RenameLabel {
         }
         Ok(Mutation::RenameLabel {
             label_id: self.label_id.clone(),
-            name: label_name(&self.name)?,
+            name: display_name(&self.name)?,
+        })
+    }
+}
+
+impl RenameSubscription {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_digest(&self.subscription_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::RenameSubscription {
+            subscription_id: self.subscription_id.clone(),
+            name: display_name(&self.name)?,
         })
     }
 }
@@ -243,7 +269,7 @@ impl Create {
     pub(super) fn validated(&self) -> Result<Mutation, Failure> {
         self.change.validate()?;
         Ok(Mutation::Create {
-            name: label_name(&self.name)?,
+            name: display_name(&self.name)?,
         })
     }
 
