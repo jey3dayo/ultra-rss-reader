@@ -12,7 +12,7 @@ const meta = {
       configured: false,
       enabled: false,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
     pending: false,
     failed: false,
@@ -41,7 +41,7 @@ export const AgentInboxEnabled: Story = {
       changes: [],
       inbox_folder:
         "urr-feed-tags-v1/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/agents/12345678-abcd-4000-8000-000000000002",
-      report: { conflicts: [], unmatched: 0, local_conflicts: 0 },
+      report: { conflicts: [], unmatched: 0, local_conflicts: [] },
     },
   },
 };

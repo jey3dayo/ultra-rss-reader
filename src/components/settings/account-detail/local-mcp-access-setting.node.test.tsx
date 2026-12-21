@@ -43,7 +43,7 @@ const mcpSyncStatus = {
   enabled: true,
   changes: [],
   inbox_folder: "fixture/inbox",
-  report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+  report: { conflicts: [], local_conflicts: [], unmatched: 0 },
 };
 
 it("reloads MCP access after a successful folder change without switching accounts", async () => {

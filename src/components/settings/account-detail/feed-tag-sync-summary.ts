@@ -22,7 +22,10 @@ export function feedTagSyncSummary({
     status?.reconnect_required ||
     inboxFailed ||
     (status?.enabled &&
-      (status.report.unmatched || status.report.local_conflicts || status.report.conflicts.length || status.inbox_held))
+      (status.report.unmatched ||
+        status.report.local_conflicts.length ||
+        status.report.conflicts.length ||
+        status.inbox_held))
   ) {
     return "attention";
   }

@@ -43,7 +43,7 @@ it("does not send paused edits by default and drops dependent links when a new t
       status={{
         configured: true,
         enabled: false,
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: [
           { id: "1", name: "Comic", action: "name", feed: null, requires: null },
           { id: "2", name: "Comic", action: "add", feed: "Example", requires: "1" },
@@ -79,7 +79,7 @@ it("reports a device-only conflict without presenting a merge action", () => {
       status={{
         configured: true,
         enabled: true,
-        report: { conflicts: [], local_conflicts: 1, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: ["Pick", "Archive"], unmatched: 0 },
         changes: [],
       }}
     />,
@@ -108,7 +108,7 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
       status={{
         configured: true,
         enabled: false,
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: ids.map((id) => ({ id, name: id, action: "name", feed: null, requires: null })),
       }}
     />
@@ -134,7 +134,7 @@ it("shows the saved folder name and opens it for the account", async () => {
         configured: true,
         enabled: true,
         sync_folder_name: "Shared Sync",
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: [],
       }}
     />,
@@ -157,7 +157,7 @@ it("shows the last sync time and the pending outbox count", () => {
         enabled: true,
         last_sync_at: "2026-12-20T12:34:00Z",
         outbox_count: 3,
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: [],
       }}
     />,
@@ -181,7 +181,7 @@ it("shows that sync has not run yet and that there are no unsent items", () => {
         enabled: false,
         last_sync_at: null,
         outbox_count: 0,
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: [],
       }}
     />,
@@ -214,7 +214,7 @@ it.each(["failure", "rejection"] as const)(
             configured: true,
             enabled: true,
             sync_folder_name: "Shared Sync",
-            report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+            report: { conflicts: [], local_conflicts: [], unmatched: 0 },
             changes: [],
           }}
         />,
@@ -236,7 +236,7 @@ function renderSettings(enabled: boolean, Section = FeedTagSyncSection) {
       configured: enabled,
       enabled,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     }),
   );
   const view = render(
@@ -433,7 +433,7 @@ it.each([true, false])("reloads stale status after sync was disabled (configured
         configured,
         enabled: false,
         changes: [],
-        report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       }),
     );
   await act(async () => {

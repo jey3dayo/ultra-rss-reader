@@ -22,7 +22,7 @@ function setup(
       configured: false,
       enabled: false,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
   }: {
     failRefresh?: boolean;
@@ -107,7 +107,7 @@ const labelSyncStates = [
       configured: false,
       enabled: false,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
   },
   {
@@ -116,7 +116,7 @@ const labelSyncStates = [
       configured: true,
       enabled: true,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
   },
   {
@@ -125,7 +125,7 @@ const labelSyncStates = [
       configured: true,
       enabled: false,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 0 },
     },
   },
   {
@@ -134,7 +134,7 @@ const labelSyncStates = [
       configured: true,
       enabled: true,
       changes: [],
-      report: { conflicts: [], local_conflicts: 0, unmatched: 1 },
+      report: { conflicts: [], local_conflicts: [], unmatched: 1 },
     },
   },
 ] satisfies { label: string; status: FeedTagSyncStatus }[];

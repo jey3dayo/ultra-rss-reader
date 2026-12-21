@@ -155,7 +155,7 @@ export function setupDevMocks(
           configured: false,
           enabled: false,
           changes: [],
-          report: { conflicts: [], local_conflicts: 0, unmatched: 0 },
+          report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         };
       case "configure_feed_tag_sync":
         parseBrowserMockArgs("configure_feed_tag_sync", rawIpcPayload);
