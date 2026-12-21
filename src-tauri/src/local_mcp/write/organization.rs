@@ -60,6 +60,7 @@ pub(super) enum Prepared {
         digest: String,
         pending: bool,
         settled: bool,
+        preview_matches: bool,
     },
 }
 
@@ -193,6 +194,7 @@ impl OrganizationWrites {
                 digest,
                 pending: true,
                 settled: false,
+                preview_matches: true,
             });
         }
         let (key, preview) = self
@@ -214,14 +216,23 @@ impl OrganizationWrites {
             }
         })?;
         let mut settled = false;
+        let mut preview_matches = true;
         if current != preview.plan {
             settled = matches!(
                 (&preview.plan, &current),
                 (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
                     if expected.settles(current)
             );
-            if !settled {
+            let allowed_recovery = matches!(
+                (&preview.plan, &current),
+                (Plan::Unsubscribe(expected), Plan::Unsubscribe(current))
+                    if current.fresh_rss() && expected.same_target(current)
+            );
+            if !settled && !allowed_recovery {
                 return Err(Failure::PreviewChanged);
+            }
+            if allowed_recovery {
+                preview_matches = false;
             }
         }
         Ok(Prepared::Apply {
@@ -229,6 +240,7 @@ impl OrganizationWrites {
             digest,
             pending: false,
             settled,
+            preview_matches,
         })
     }
 
@@ -352,7 +364,7 @@ impl Plan {
         control: &Control,
         digest: &str,
     ) -> Result<(Value, bool), Failure> {
-        let (mut result, changed) = match self {
+        let (result, changed) = match self {
             Self::Create { id, name } => {
                 SqliteFeedTagRepository::create_in_transaction(tx, account, id, name)
                     .map_err(|_| Failure::Unavailable)?;
@@ -431,6 +443,32 @@ impl Plan {
                 )
             }
         };
+        Self::finish(tx, grant, control, digest, result, changed)
+    }
+
+    pub(super) fn apply_after_remote_unsubscribe(
+        &self,
+        tx: &Transaction<'_>,
+        account: &str,
+        grant: &str,
+        control: &Control,
+        digest: &str,
+    ) -> Result<(Value, bool), Failure> {
+        let Self::Unsubscribe(unsubscribe) = self else {
+            return Err(Failure::InvalidInput);
+        };
+        let result = unsubscribe.apply_after_remote(tx, account)?;
+        Self::finish(tx, grant, control, digest, result, true)
+    }
+
+    fn finish(
+        tx: &Transaction<'_>,
+        grant: &str,
+        control: &Control,
+        digest: &str,
+        mut result: Value,
+        changed: bool,
+    ) -> Result<(Value, bool), Failure> {
         result["status"] = json!("applied_to_this_device");
         result["request_id"] = json!(control.request_id);
         tx.execute(

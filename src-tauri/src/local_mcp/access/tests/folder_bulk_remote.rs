@@ -69,6 +69,7 @@ async fn freshrss_bulk_move_into_created_folder_blocks_partial_bad_targets_and_r
                 assert_eq!(account, "a");
                 notifications.fetch_add(1, Ordering::Relaxed);
             }),
+            Arc::new(|_| {}),
             scopes,
             BTreeMap::new(),
         )

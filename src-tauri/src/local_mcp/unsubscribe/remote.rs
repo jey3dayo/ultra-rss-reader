@@ -9,6 +9,10 @@ pub(in crate::local_mcp) struct RemoteUnsubscribe {
 }
 
 impl RemoteUnsubscribe {
+    pub(in crate::local_mcp) fn will_send(&self) -> bool {
+        self.action.is_some()
+    }
+
     pub(in crate::local_mcp) async fn send(self) -> Result<(), Failure> {
         let Some((session, remote_id)) = self.action else {
             return Ok(());

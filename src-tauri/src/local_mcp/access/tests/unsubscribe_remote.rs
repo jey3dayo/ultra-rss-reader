@@ -10,6 +10,7 @@ use crate::local_mcp::unsubscribe;
 use crate::local_mcp::write::{Control, Unsubscribe};
 use crate::service::sync::freshrss::GReaderSession;
 
+use super::super::unsubscribe::run_remote_action;
 use super::*;
 
 const TARGET_URL: &str = "https://example.test/feeds/a-1.xml";
@@ -50,7 +51,7 @@ fn unsubscribe_rechecks_grant_before_remote_send() {
     let calls = Arc::new(AtomicUsize::new(0));
     let sent = calls.clone();
     let db = worker.db.clone();
-    worker.remote_unsubscribe = Some(Arc::new(move |_, persist| {
+    worker.remote_unsubscribe = Some(Arc::new(move |_, preview_matches, persist| {
         db.lock()
             .unwrap()
             .writer()
@@ -59,7 +60,7 @@ fn unsubscribe_rechecks_grant_before_remote_send() {
                 [],
             )
             .unwrap();
-        persist()?;
+        run_remote_action(preview_matches, true, persist)?;
         sent.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }));
@@ -98,10 +99,10 @@ fn unsubscribe_rechecks_current_counts_before_remote_send() {
     let calls = Arc::new(AtomicUsize::new(0));
     let sent = calls.clone();
     let db = worker.db.clone();
-    worker.remote_unsubscribe = Some(Arc::new(move |_, persist| {
+    worker.remote_unsubscribe = Some(Arc::new(move |_, preview_matches, persist| {
         ArticleFixture::new(&FeedId("a-1".into()), "late-article")
             .insert(db.lock().unwrap().writer());
-        persist()?;
+        run_remote_action(preview_matches, true, persist)?;
         sent.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }));
@@ -141,8 +142,8 @@ fn unsubscribe_remote_failure_keeps_local_and_recovery_notifies() {
     let calls = Arc::new(AtomicUsize::new(0));
     let fail = Arc::new(AtomicUsize::new(1));
     let (observed, failing) = (calls.clone(), fail.clone());
-    worker.remote_unsubscribe = Some(Arc::new(move |_, persist| {
-        persist()?;
+    worker.remote_unsubscribe = Some(Arc::new(move |_, preview_matches, persist| {
+        run_remote_action(preview_matches, true, persist)?;
         observed.fetch_add(1, Ordering::Relaxed);
         if failing.swap(0, Ordering::Relaxed) == 1 {
             Err(Failure::Unavailable)
@@ -152,7 +153,7 @@ fn unsubscribe_remote_failure_keeps_local_and_recovery_notifies() {
     }));
     let notifications = Arc::new(AtomicUsize::new(0));
     let observed_notifications = notifications.clone();
-    worker.on_folder_change = Arc::new(move |_| {
+    worker.on_unsubscribe_change = Arc::new(move |_| {
         observed_notifications.fetch_add(1, Ordering::Relaxed);
     });
     let client = Uuid::new_v4();
@@ -207,14 +208,14 @@ fn unsubscribe_local_commit_failure_after_remote_success_recovers_with_notificat
     let (_, mut worker) = organization_worker("a", false);
     let calls = Arc::new(AtomicUsize::new(0));
     let sent = calls.clone();
-    worker.remote_unsubscribe = Some(Arc::new(move |_, persist| {
-        persist()?;
+    worker.remote_unsubscribe = Some(Arc::new(move |_, preview_matches, persist| {
+        run_remote_action(preview_matches, true, persist)?;
         sent.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }));
     let notifications = Arc::new(AtomicUsize::new(0));
     let observed_notifications = notifications.clone();
-    worker.on_folder_change = Arc::new(move |_| {
+    worker.on_unsubscribe_change = Arc::new(move |_| {
         observed_notifications.fetch_add(1, Ordering::Relaxed);
     });
     let client = Uuid::new_v4();

@@ -68,7 +68,7 @@ fn unsubscribe_requires_organization_access_previews_warning_and_deletes_only_ta
     }
     let notifications = Arc::new(AtomicUsize::new(0));
     let observed = notifications.clone();
-    worker.on_folder_change = Arc::new(move |account| {
+    worker.on_unsubscribe_change = Arc::new(move |account| {
         assert_eq!(account, "local");
         observed.fetch_add(1, Ordering::Relaxed);
     });
@@ -228,7 +228,7 @@ fn unsubscribe_rejects_stale_preview_when_articles_unread_or_stars_change() {
     }
     let notifications = Arc::new(AtomicUsize::new(0));
     let observed = notifications.clone();
-    worker.on_folder_change = Arc::new(move |_| {
+    worker.on_unsubscribe_change = Arc::new(move |_| {
         observed.fetch_add(1, Ordering::Relaxed);
     });
     let client = Uuid::new_v4();
@@ -293,14 +293,14 @@ fn unsubscribe_rejects_apply_while_syncing() {
     let calls = Arc::new(AtomicUsize::new(0));
     let observed_calls = calls.clone();
     let mut worker = worker;
-    worker.remote_unsubscribe = Some(Arc::new(move |_, persist| {
+    worker.remote_unsubscribe = Some(Arc::new(move |_, _, persist| {
         persist()?;
         observed_calls.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }));
     let notifications = Arc::new(AtomicUsize::new(0));
     let observed_notifications = notifications.clone();
-    worker.on_folder_change = Arc::new(move |_| {
+    worker.on_unsubscribe_change = Arc::new(move |_| {
         observed_notifications.fetch_add(1, Ordering::Relaxed);
     });
     let client = Uuid::new_v4();
