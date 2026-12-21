@@ -222,6 +222,19 @@ fn status_warns_only_when_the_folder_has_history_from_another_group() {
     let second = member_with_username(&root.path().join("second.db"), &folder, "Fixture");
     assert_ne!(channel(&first).group, channel(&second).group);
     assert!(status(&second, "a").unwrap().other_group_history_only);
+    configure(&second, "a", Setting::Pause, None).unwrap();
+    assert!(!status(&second, "a").unwrap().other_group_history_only);
+    configure(
+        &second,
+        "a",
+        Setting::Resume {
+            reviewed: vec![],
+            selected: vec![],
+        },
+        None,
+    )
+    .unwrap();
+    assert!(status(&second, "a").unwrap().other_group_history_only);
 
     tags(&second, |repo| repo.create("Archive").unwrap());
     sync(&second);

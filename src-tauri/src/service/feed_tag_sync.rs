@@ -105,7 +105,7 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
         } else {
             0
         };
-        let folder_group = if configured && !reconnect_required {
+        let folder_group = if enabled {
             saved_folder
                 .as_deref()
                 .zip(channel.as_ref().map(|ch| ch.group.as_str()))
