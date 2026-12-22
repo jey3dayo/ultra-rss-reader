@@ -9,6 +9,7 @@ import { FeedContextMenuContent } from "./feed-context-menu";
 type FeedContextMenuTriggerProps = {
   feed: FeedDto;
   onSelect?: () => void;
+  onEditTags?: (feed: FeedDto, trigger: HTMLElement | null) => void;
   render: ReactElement;
 };
 
@@ -17,9 +18,10 @@ type FeedContextMenuTriggerProps = {
  * Mirrors feed-tree-row.tsx: the feed is snapshotted while the menu is open so
  * menu labels and actions keep using the field values the user right-clicked.
  */
-export function FeedContextMenuTrigger({ feed, onSelect, render }: FeedContextMenuTriggerProps) {
+export function FeedContextMenuTrigger({ feed, onSelect, onEditTags, render }: FeedContextMenuTriggerProps) {
   const { contextMenuTarget, captureTarget, captureKeyboardTarget, clearTarget } = useContextMenuTargetSnapshot(feed);
   const isMenuOpenRef = useRef(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const { data: allFeeds } = useFeeds(contextMenuTarget.account_id);
   const sameSiteFeedIndex = useSameSiteFeedIndex(allFeeds);
 
@@ -44,12 +46,18 @@ export function FeedContextMenuTrigger({ feed, onSelect, render }: FeedContextMe
       }}
     >
       <ContextMenu.Trigger
+        ref={triggerRef}
         render={render}
         onContextMenu={captureTarget}
         onKeyDownCapture={captureKeyboardTarget}
         onClick={handleClick}
       />
-      <FeedContextMenuContent feed={contextMenuTarget} allFeeds={allFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />
+      <FeedContextMenuContent
+        feed={contextMenuTarget}
+        onEditTags={onEditTags ? () => onEditTags(contextMenuTarget, triggerRef.current) : undefined}
+        allFeeds={allFeeds}
+        sameSiteFeedIndex={sameSiteFeedIndex}
+      />
     </ContextMenu.Root>
   );
 }

@@ -1,7 +1,9 @@
 import { cn } from "cn";
 import { Clock3, Folder, Hash, Inbox, Star } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { FeedDto } from "@/api/tauri-commands";
 import {
   MOTION_CONTENT_SWAP_CLASS_NAME,
   MOTION_CONTENT_SWAP_SLOW_DURATION_MS,
@@ -24,6 +26,7 @@ import { FeedSiteLink } from "./feed-site-link";
 import { useReaderLinkRouting } from "./hooks/use-reader-link-routing";
 import { useReaderPassiveLayoutBodyRef, useReaderPassiveLayoutCard } from "./hooks/use-reader-passive-layout-context";
 import { readerPassiveCardClassName, readerPassiveCardPaddingClassName } from "./reader-passive-card";
+import { type FeedTagShortcutTarget, SidebarFeedTagShortcut } from "./sidebar-feed-tag-shortcut";
 
 const SUMMARY_CONTAINER_CLASS_NAME = "w-full max-w-[39rem]";
 
@@ -74,7 +77,15 @@ function SummaryMetric({ label, value }: SummaryIdentityProps) {
   );
 }
 
-function RecentFeedRow({ feed, onSelect }: { feed: ArticleViewSummaryFeed; onSelect: (feedId: string) => void }) {
+function RecentFeedRow({
+  feed,
+  onSelect,
+  onEditTags,
+}: {
+  feed: ArticleViewSummaryFeed;
+  onSelect: (feedId: string) => void;
+  onEditTags: (feed: FeedDto, trigger: HTMLElement | null) => void;
+}) {
   const hasUnread = feed.unread_count > 0;
 
   return (
@@ -82,6 +93,7 @@ function RecentFeedRow({ feed, onSelect }: { feed: ArticleViewSummaryFeed; onSel
       <FeedContextMenuTrigger
         feed={feed}
         onSelect={() => onSelect(feed.id)}
+        onEditTags={onEditTags}
         render={
           <button
             type="button"
@@ -140,6 +152,14 @@ function SummaryEmptyState({
   const { openReaderLink, readerLinkTitle } = useReaderLinkRouting(motionKey);
   const bodyRef = useReaderPassiveLayoutBodyRef("content");
   const passiveCard = useReaderPassiveLayoutCard("content", motionKey);
+  const [tagTarget, setTagTarget] = useState<FeedTagShortcutTarget | null>(null);
+  const closeTagShortcut = useCallback(() => setTagTarget(null), []);
+  const openTagShortcut = useCallback((feed: FeedDto, trigger: HTMLElement | null) => {
+    const { selectedAccountId, subscriptionsWorkspace } = useUiStore.getState();
+    if (!trigger?.isConnected || selectedAccountId !== feed.account_id || subscriptionsWorkspace) return;
+    const fallbackContainer = trigger.closest<HTMLElement>('[data-testid="article-selection-summary"]');
+    setTagTarget((current) => current ?? { feed, trigger, sidebar: null, fallbackContainer });
+  }, []);
 
   function handleSelectRecentFeed(feedId: string) {
     selectFeedFromCurrentContext(feedId);
@@ -152,133 +172,151 @@ function SummaryEmptyState({
   const feedCounts = Array.isArray(metrics) ? null : metrics;
 
   return (
-    <ArticleEmptyStateShell
-      registerBody={false}
-      toolbar={
-        <ArticleToolbar article={null} isBrowserOpen={false} onCloseView={() => {}} onToggleBrowserOverlay={() => {}} />
-      }
-      body={
-        <div
-          ref={bodyRef}
-          className={cn(
-            "flex flex-1 items-start justify-start overflow-y-auto px-10",
-            passiveCard.enabled ? "pb-6" : "pt-10 pb-12",
-          )}
-        >
-          <section
-            key={motionKey}
-            ref={passiveCard.cardRef}
-            data-testid="article-selection-summary"
-            data-selection-identity=""
-            data-selection-identity-accent={accentTone}
-            data-passive-layout-mode={passiveCard.enabled ? passiveCard.mode : undefined}
-            aria-label={title}
-            data-motion-phase="entering"
+    <>
+      <ArticleEmptyStateShell
+        registerBody={false}
+        toolbar={
+          <ArticleToolbar
+            article={null}
+            isBrowserOpen={false}
+            onCloseView={() => {}}
+            onToggleBrowserOverlay={() => {}}
+          />
+        }
+        body={
+          <div
+            ref={bodyRef}
             className={cn(
-              SUMMARY_CONTAINER_CLASS_NAME,
-              readerPassiveCardClassName,
-              readerPassiveCardPaddingClassName,
-              MOTION_CONTENT_SWAP_CLASS_NAME,
+              "flex flex-1 items-start justify-start overflow-y-auto px-10",
+              passiveCard.enabled ? "pb-6" : "pt-10 pb-12",
             )}
-            style={{
-              ...SUMMARY_MOTION_STYLE,
-              ...(passiveCard.enabled
-                ? passiveCard.isMeasured
-                  ? { marginTop: passiveCard.offsetPx }
-                  : { visibility: "hidden" }
-                : undefined),
-            }}
           >
-            <div className="w-full @container">
-              <div
-                className={cn("flex min-w-0 items-start justify-between gap-3", feedCounts ? "mb-5 flex-wrap" : "mb-7")}
-              >
-                <div className={cn("flex min-w-0 items-center gap-3", feedCounts && "flex-[1_1_12rem]")}>
-                  <span
-                    aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-md text-foreground-soft"
-                  >
-                    {visual}
-                  </span>
-                  <div className="min-w-0">
-                    <p
-                      className={cn(
-                        "font-sans text-xl font-semibold leading-tight text-foreground",
-                        feedCounts ? "wrap-anywhere" : "truncate",
-                      )}
-                      dir="auto"
-                    >
-                      {title}
-                    </p>
-                    <p className="mt-1 text-xs leading-tight text-foreground-soft">
-                      {websiteLink ? (
-                        <FeedSiteLink
-                          href={websiteLink.href}
-                          title={readerLinkTitle(websiteLink.href)}
-                          onOpen={openReaderLink}
-                          className="inline-flex max-w-full items-center gap-1"
-                        >
-                          {websiteLink.label}
-                        </FeedSiteLink>
-                      ) : (
-                        subtitle
-                      )}
-                    </p>
-                  </div>
-                </div>
-                {feedCounts ? (
-                  <MotionNumber
-                    key={feedCounts.unread}
-                    value={feedCounts.unread}
-                    className="mt-1 wrap-anywhere text-sm font-medium text-foreground"
-                  />
-                ) : (
-                  <div className="shrink-0 pl-3 text-right">
-                    <p className="text-[0.7rem] leading-tight text-foreground-soft">{latestUpdateLabel}</p>
-                    <p className="mt-0.5 font-sans text-[0.95rem] font-medium leading-tight tracking-tight text-foreground tabular-nums">
-                      {latestUpdateValue}
-                    </p>
-                  </div>
-                )}
-              </div>
-              {Array.isArray(metrics) ? (
-                <div
-                  className="grid grid-cols-1 gap-x-6 gap-y-5 @[16rem]:grid-cols-3"
-                  data-testid="article-selection-summary-metrics"
-                >
-                  {metrics.map((metric) => (
-                    <SummaryMetric key={metric.label} {...metric} />
-                  ))}
-                </div>
-              ) : (
-                <dl className="grid grid-cols-1 gap-x-5 gap-y-1 wrap-anywhere text-sm text-foreground @[18rem]:grid-cols-[auto_minmax(0,1fr)] @[18rem]:gap-y-2">
-                  <dt className="text-foreground-soft">{latestUpdateLabel}</dt>
-                  <dd className="tabular-nums">{latestUpdateValue}</dd>
-                  <dt className="mt-1 text-foreground-soft @[18rem]:mt-0">{t("feed_summary_published")}</dt>
-                  <dd className="flex flex-wrap gap-x-2">
-                    <MotionNumber key={metrics.today} value={metrics.today} />
-                    <span className="inline-flex gap-2">
-                      <span aria-hidden="true">·</span>
-                      <MotionNumber key={metrics.week} value={metrics.week} />
-                    </span>
-                  </dd>
-                </dl>
+            <section
+              key={motionKey}
+              ref={passiveCard.cardRef}
+              data-testid="article-selection-summary"
+              data-selection-identity=""
+              data-selection-identity-accent={accentTone}
+              data-passive-layout-mode={passiveCard.enabled ? passiveCard.mode : undefined}
+              aria-label={title}
+              tabIndex={-1}
+              data-motion-phase="entering"
+              className={cn(
+                SUMMARY_CONTAINER_CLASS_NAME,
+                readerPassiveCardClassName,
+                readerPassiveCardPaddingClassName,
+                MOTION_CONTENT_SWAP_CLASS_NAME,
+                "focus:outline-none",
               )}
-              {recentFeeds.length > 0 ? (
-                <div className="mt-8">
-                  <h3 className="text-sm font-medium text-foreground">{t("recent_feeds")}</h3>
-                  <ul className="mt-3 grid grid-cols-2 gap-2.5">
-                    {recentFeeds.map((feed) => (
-                      <RecentFeedRow key={feed.id} feed={feed} onSelect={handleSelectRecentFeed} />
-                    ))}
-                  </ul>
+              style={{
+                ...SUMMARY_MOTION_STYLE,
+                ...(passiveCard.enabled
+                  ? passiveCard.isMeasured
+                    ? { marginTop: passiveCard.offsetPx }
+                    : { visibility: "hidden" }
+                  : undefined),
+              }}
+            >
+              <div className="w-full @container">
+                <div
+                  className={cn(
+                    "flex min-w-0 items-start justify-between gap-3",
+                    feedCounts ? "mb-5 flex-wrap" : "mb-7",
+                  )}
+                >
+                  <div className={cn("flex min-w-0 items-center gap-3", feedCounts && "flex-[1_1_12rem]")}>
+                    <span
+                      aria-hidden="true"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-md text-foreground-soft"
+                    >
+                      {visual}
+                    </span>
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "font-sans text-xl font-semibold leading-tight text-foreground",
+                          feedCounts ? "wrap-anywhere" : "truncate",
+                        )}
+                        dir="auto"
+                      >
+                        {title}
+                      </p>
+                      <p className="mt-1 text-xs leading-tight text-foreground-soft">
+                        {websiteLink ? (
+                          <FeedSiteLink
+                            href={websiteLink.href}
+                            title={readerLinkTitle(websiteLink.href)}
+                            onOpen={openReaderLink}
+                            className="inline-flex max-w-full items-center gap-1"
+                          >
+                            {websiteLink.label}
+                          </FeedSiteLink>
+                        ) : (
+                          subtitle
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  {feedCounts ? (
+                    <MotionNumber
+                      key={feedCounts.unread}
+                      value={feedCounts.unread}
+                      className="mt-1 wrap-anywhere text-sm font-medium text-foreground"
+                    />
+                  ) : (
+                    <div className="shrink-0 pl-3 text-right">
+                      <p className="text-[0.7rem] leading-tight text-foreground-soft">{latestUpdateLabel}</p>
+                      <p className="mt-0.5 font-sans text-[0.95rem] font-medium leading-tight tracking-tight text-foreground tabular-nums">
+                        {latestUpdateValue}
+                      </p>
+                    </div>
+                  )}
                 </div>
-              ) : null}
-            </div>
-          </section>
-        </div>
-      }
-    />
+                {Array.isArray(metrics) ? (
+                  <div
+                    className="grid grid-cols-1 gap-x-6 gap-y-5 @[16rem]:grid-cols-3"
+                    data-testid="article-selection-summary-metrics"
+                  >
+                    {metrics.map((metric) => (
+                      <SummaryMetric key={metric.label} {...metric} />
+                    ))}
+                  </div>
+                ) : (
+                  <dl className="grid grid-cols-1 gap-x-5 gap-y-1 wrap-anywhere text-sm text-foreground @[18rem]:grid-cols-[auto_minmax(0,1fr)] @[18rem]:gap-y-2">
+                    <dt className="text-foreground-soft">{latestUpdateLabel}</dt>
+                    <dd className="tabular-nums">{latestUpdateValue}</dd>
+                    <dt className="mt-1 text-foreground-soft @[18rem]:mt-0">{t("feed_summary_published")}</dt>
+                    <dd className="flex flex-wrap gap-x-2">
+                      <MotionNumber key={metrics.today} value={metrics.today} />
+                      <span className="inline-flex gap-2">
+                        <span aria-hidden="true">·</span>
+                        <MotionNumber key={metrics.week} value={metrics.week} />
+                      </span>
+                    </dd>
+                  </dl>
+                )}
+                {recentFeeds.length > 0 ? (
+                  <div className="mt-8">
+                    <h3 className="text-sm font-medium text-foreground">{t("recent_feeds")}</h3>
+                    <ul className="mt-3 grid grid-cols-2 gap-2.5">
+                      {recentFeeds.map((feed) => (
+                        <RecentFeedRow
+                          key={feed.id}
+                          feed={feed}
+                          onSelect={handleSelectRecentFeed}
+                          onEditTags={openTagShortcut}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          </div>
+        }
+      />
+      {tagTarget ? <SidebarFeedTagShortcut target={tagTarget} close={closeTagShortcut} /> : null}
+    </>
   );
 }
 

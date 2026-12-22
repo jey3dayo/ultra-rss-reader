@@ -16,7 +16,12 @@ import {
 import { useUiStore } from "@/stores/ui-store";
 import type { UiStoreState } from "@/stores/ui-store.types";
 
-export type FeedTagShortcutTarget = { feed: FeedDto; trigger: HTMLElement; sidebar: HTMLElement | null };
+export type FeedTagShortcutTarget = {
+  feed: FeedDto;
+  trigger: HTMLElement;
+  sidebar: HTMLElement | null;
+  fallbackContainer?: HTMLElement | null;
+};
 
 function canRestoreFocus(target: HTMLElement) {
   return (
@@ -37,11 +42,8 @@ function isSidebarPaneVisible(state: UiStoreState) {
   return isPaneVisible(layoutMode, resolveVisiblePane(layoutMode, focusedPane, selectedAccountId), "sidebar");
 }
 
-function returnFocus({ feed, trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
-  const state = useUiStore.getState();
+function findSidebarFallbackFocus(sidebar: HTMLElement | null, state: UiStoreState, sameScope: boolean) {
   if (!sidebar?.isConnected || !isSidebarPaneVisible(state)) return false;
-  const sameScope = isSidebarScopeActive(state, feed.account_id);
-  if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;
   const selected = sameScope
     ? Array.from(
         sidebar.querySelectorAll<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_SELECTED_TARGET_ATTRIBUTE)),
@@ -49,6 +51,33 @@ function returnFocus({ feed, trigger, sidebar }: FeedTagShortcutTarget, canRetur
     : undefined;
   const fallback = sidebar.querySelector<HTMLElement>(getReaderFocusBooleanSelector(SIDEBAR_FALLBACK_TARGET_ATTRIBUTE));
   return selected ?? (fallback && canRestoreFocus(fallback) ? fallback : false);
+}
+
+function returnFocus(
+  { feed, trigger, sidebar, fallbackContainer }: FeedTagShortcutTarget,
+  canReturnToTrigger: boolean,
+) {
+  const state = useUiStore.getState();
+  const sameScope = isSidebarScopeActive(state, feed.account_id);
+  if (!sidebar) {
+    if (sameScope) {
+      if (canReturnToTrigger && canRestoreFocus(trigger)) return trigger;
+      if (fallbackContainer?.isConnected) {
+        const remaining = Array.from(fallbackContainer.querySelectorAll<HTMLElement>("button, a[href]")).find(
+          (element) => element !== trigger && canRestoreFocus(element),
+        );
+        if (remaining) return remaining;
+        if (canRestoreFocus(fallbackContainer)) return fallbackContainer;
+      }
+    }
+    const documentSidebar = (fallbackContainer?.ownerDocument ?? trigger.ownerDocument).querySelector<HTMLElement>(
+      '[data-sidebar-pane="true"]',
+    );
+    return findSidebarFallbackFocus(documentSidebar, state, sameScope);
+  }
+  if (!sidebar.isConnected || !isSidebarPaneVisible(state)) return false;
+  if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;
+  return findSidebarFallbackFocus(sidebar, state, sameScope);
 }
 
 function isSidebarScopeActive(state: UiStoreState, accountId: string) {
