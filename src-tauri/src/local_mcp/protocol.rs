@@ -12,8 +12,9 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::write::{
-    Assign, Control, Create, DeleteFolder, DeleteLabel, Mode, MoveSubscriptionsToFolder,
-    MoveToFolder, Mutation, RenameFolder, RenameLabel, RenameSubscription, SetLabels, Unsubscribe,
+    Assign, Control, Create, CreateMuteKeyword, DeleteFolder, DeleteLabel, Mode,
+    MoveSubscriptionsToFolder, MoveToFolder, Mutation, RenameFolder, RenameLabel,
+    RenameSubscription, SetLabels, Unsubscribe,
 };
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
@@ -34,6 +35,8 @@ pub(super) enum Operation {
     ListLabels,
     ListFolders,
     ListStarred,
+    ListMuteKeywords,
+    CreateMuteKeyword(CreateMuteKeyword),
     CreateLabel(Create),
     CreateFolder(Create),
     DeleteFolder(DeleteFolder),
@@ -82,7 +85,7 @@ impl Request {
                     Operation::ListSubscriptions
                     | Operation::ListFolders
                     | Operation::ListStarred => is_digest(id),
-                    Operation::ListLabels => is_uuid(id),
+                    Operation::ListLabels | Operation::ListMuteKeywords => is_uuid(id),
                     _ => false,
                 })
         {
@@ -105,6 +108,7 @@ impl Operation {
                 | Self::ListLabels
                 | Self::ListFolders
                 | Self::ListStarred
+                | Self::ListMuteKeywords
         )
     }
 
@@ -158,6 +162,7 @@ impl Operation {
         matches!(
             self,
             Self::ListFolders
+                | Self::CreateMuteKeyword(_)
                 | Self::CreateFolder(_)
                 | Self::DeleteFolder(_)
                 | Self::RenameFolder(_)
@@ -174,6 +179,7 @@ impl Operation {
 
     pub(super) fn validated_write(&self) -> Result<Option<(&Control, Mutation)>, Failure> {
         match self {
+            Self::CreateMuteKeyword(data) => Ok(Some((&data.change, data.validated()?))),
             Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
             Self::CreateFolder(data) => Ok(Some((&data.change, data.validated_folder()?))),
             Self::DeleteFolder(data) => Ok(Some((&data.change, data.validated()?))),

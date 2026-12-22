@@ -28,6 +28,8 @@ use crate::infra::db::sqlite_feed_tag::{
     daily::{self, Channel},
     inbox,
 };
+use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
+use crate::repository::mute_keyword::MuteKeywordRepository;
 
 type ChangeNotifier = Arc<dyn Fn(&str) + Send + Sync>;
 
@@ -810,6 +812,7 @@ impl WorkerState {
         if changed {
             match plan {
                 Plan::Unsubscribe(_) => (self.on_unsubscribe_change)(account),
+                Plan::CreateMuteKeyword { .. } => {}
                 Plan::CreateFolder(_)
                 | Plan::DeleteFolder(_)
                 | Plan::RenameFolder(_)
@@ -983,6 +986,28 @@ fn read(
         let (articles, cursor) =
             starred::list(conn, &scope.account, request.page.after.as_deref(), limit)?;
         return bounded(json!({"articles": articles, "next_cursor": cursor}));
+    }
+    if matches!(request.operation, Operation::ListMuteKeywords) {
+        let keywords = SqliteMuteKeywordRepository::new(conn)
+            .find_all()
+            .map_err(|_| Failure::Unavailable)?;
+        let (items, cursor) = page(
+            keywords,
+            |keyword| &keyword.id,
+            request.page.after.as_deref(),
+            limit,
+        );
+        let mute_keywords = items
+            .into_iter()
+            .map(|keyword| {
+                json!({
+                    "id": keyword.id,
+                    "keyword": safe_text(keyword.keyword),
+                    "scope": keyword.scope.as_str(),
+                })
+            })
+            .collect::<Vec<_>>();
+        return bounded(json!({"mute_keywords": mute_keywords, "next_cursor": cursor}));
     }
     let catalog = match channel {
         Some(channel) if scope.organization.is_none() => inbox::catalog_snapshot(conn, &channel),

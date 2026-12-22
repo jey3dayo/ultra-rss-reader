@@ -5,8 +5,12 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::domain::error::DomainError;
 use crate::domain::feed_tag::{FeedTag, FeedTagChange};
+use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
+use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
+use crate::repository::mute_keyword::MuteKeywordRepository;
 
 use super::write_session::{request_digest, MAX_PREVIEWS, PREVIEW_TTL};
 use super::{
@@ -24,7 +28,14 @@ pub(super) struct OrganizationWrites {
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) enum Plan {
-    Create { id: String, name: String },
+    Create {
+        id: String,
+        name: String,
+    },
+    CreateMuteKeyword {
+        keyword: String,
+        scope: MuteKeywordScope,
+    },
     CreateFolder(folders::CreateFolderPlan),
     DeleteFolder(folders::DeleteFolderPlan),
     RenameFolder(folders::RenameFolderPlan),
@@ -269,9 +280,11 @@ impl Plan {
             | Self::Unsubscribe(_) => true,
             Self::Move(folder) => folder.changed() || folder.requires_remote(),
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
-            Self::Create { .. } | Self::DeleteLabel(_) | Self::RenameLabel(_) | Self::Tags(_) => {
-                false
-            }
+            Self::Create { .. }
+            | Self::CreateMuteKeyword { .. }
+            | Self::DeleteLabel(_)
+            | Self::RenameLabel(_)
+            | Self::Tags(_) => false,
         }
     }
 
@@ -324,6 +337,11 @@ impl Plan {
             Self::Create { id, name } => {
                 json!({"label_id": id, "label_name": name, "labels_to_create": 1, "assignments_to_add": 0})
             }
+            Self::CreateMuteKeyword { keyword, scope } => json!({
+                "keyword": safe_text(keyword.clone()),
+                "scope": scope.as_str(),
+                "mute_keywords_to_create": 1,
+            }),
             Self::CreateFolder(folder) => {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
             }
@@ -370,6 +388,23 @@ impl Plan {
                     .map_err(|_| Failure::Unavailable)?;
                 (
                     json!({"label_id": id, "labels_created": 1, "assignments_added": 0}),
+                    true,
+                )
+            }
+            Self::CreateMuteKeyword { keyword, scope } => {
+                let created = SqliteMuteKeywordRepository::new(tx)
+                    .create(keyword, scope.clone())
+                    .map_err(|error| match error {
+                        DomainError::Validation(_) => Failure::PreviewChanged,
+                        _ => Failure::Unavailable,
+                    })?;
+                (
+                    json!({
+                        "mute_keyword_id": created.id,
+                        "keyword": safe_text(created.keyword),
+                        "scope": created.scope.as_str(),
+                        "mute_keywords_created": 1,
+                    }),
                     true,
                 )
             }
@@ -518,6 +553,22 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         }
         Mutation::Unsubscribe { subscription_id } => {
             return unsubscribe::plan(conn, account, subscription_id).map(Plan::Unsubscribe);
+        }
+        Mutation::CreateMuteKeyword { keyword, scope } => {
+            let scope = scope.into_domain();
+            let existing = SqliteMuteKeywordRepository::new(conn)
+                .find_all()
+                .map_err(|_| Failure::Unavailable)?;
+            if existing.iter().any(|rule| {
+                rule.keyword.trim().to_ascii_lowercase() == keyword.trim().to_ascii_lowercase()
+                    && rule.scope == scope
+            }) {
+                return Err(Failure::InvalidInput);
+            }
+            return Ok(Plan::CreateMuteKeyword {
+                keyword: keyword.clone(),
+                scope,
+            });
         }
         _ => {}
     }

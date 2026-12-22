@@ -1919,6 +1919,7 @@ mod folder_rename;
 mod folder_rename_remote;
 mod label_delete;
 mod label_rename;
+mod mute_keyword;
 mod subscription_rename;
 mod subscription_rename_remote;
 mod unsubscribe;
