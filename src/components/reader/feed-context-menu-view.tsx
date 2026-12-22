@@ -17,6 +17,7 @@ type FeedContextMenuViewProps = {
   unsubscribeLabel: string;
   editLabel: string;
   labelsMenu?: ReactNode;
+  folderMenu?: ReactNode;
   onOpenSite: () => void;
   onOpenInSubscriptions: () => void;
   onMarkAllRead: () => void;
@@ -39,6 +40,7 @@ export function FeedContextMenuView({
   unsubscribeLabel,
   editLabel,
   labelsMenu,
+  folderMenu,
   onOpenSite,
   onOpenInSubscriptions,
   onMarkAllRead,
@@ -59,6 +61,7 @@ export function FeedContextMenuView({
             {editLabel}
           </ContextMenu.Item>
           {labelsMenu}
+          {folderMenu}
           <ContextMenu.Item
             data-action-id={CONTEXT_MENU_ACTION_IDS.feedOpenInSubscriptionsIndex}
             className={contextMenuStyles.item}

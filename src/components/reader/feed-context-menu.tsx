@@ -17,6 +17,7 @@ import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu
 import { openFeedSiteInBrowser } from "./feed-context-menu-actions";
 import { FeedContextMenuView } from "./feed-context-menu-view";
 import { FeedEditDialog } from "./feed-edit-dialog";
+import { FeedFolderMenu } from "./feed-folder-menu";
 import { FeedLabelMenu } from "./feed-label-menu";
 import { buildFeedMarkAllReadConfirmation } from "./feed-mark-all-read";
 import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
@@ -188,6 +189,7 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
         labelsMenu={
           onEditTags ? <FeedLabelMenu feed={feed} onManage={() => openReaderDialog(onEditTags)} /> : undefined
         }
+        folderMenu={<FeedFolderMenu feed={feed} />}
         hasUnreadArticles={feed.unread_count > 0}
         onOpenSite={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.feedOpenSite, handleOpenSite, { showToast })}
         onOpenInSubscriptions={createMenuActionHandler(
