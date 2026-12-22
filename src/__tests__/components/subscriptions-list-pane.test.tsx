@@ -254,6 +254,17 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(rowsContainerBefore.className).not.toContain("grid");
   });
 
+  it("keeps the row button className unchanged when selection mode toggles", () => {
+    const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
+    const buttonBefore = screen.getByRole("button", { name: /alpha feed/ });
+    const classNameBefore = buttonBefore.className;
+
+    rerender(buildBulkPaneElement(buildBulkSelection({ mode: true })));
+
+    expect(screen.getByRole("button", { name: /alpha feed/ })).toBe(buttonBefore);
+    expect(buttonBefore.className).toBe(classNameBefore);
+  });
+
   it("toggles from the checkbox strip without selecting the row, exactly once per click", async () => {
     const user = userEvent.setup();
     const onToggleFeed = vi.fn();
