@@ -157,7 +157,8 @@ function SummaryEmptyState({
   const openTagShortcut = useCallback((feed: FeedDto, trigger: HTMLElement | null) => {
     const { selectedAccountId, subscriptionsWorkspace } = useUiStore.getState();
     if (!trigger?.isConnected || selectedAccountId !== feed.account_id || subscriptionsWorkspace) return;
-    setTagTarget((current) => current ?? { feed, trigger, sidebar: null });
+    const fallbackContainer = trigger.closest<HTMLElement>('[data-testid="article-selection-summary"]');
+    setTagTarget((current) => current ?? { feed, trigger, sidebar: null, fallbackContainer });
   }, []);
 
   function handleSelectRecentFeed(feedId: string) {
@@ -198,12 +199,14 @@ function SummaryEmptyState({
               data-selection-identity-accent={accentTone}
               data-passive-layout-mode={passiveCard.enabled ? passiveCard.mode : undefined}
               aria-label={title}
+              tabIndex={-1}
               data-motion-phase="entering"
               className={cn(
                 SUMMARY_CONTAINER_CLASS_NAME,
                 readerPassiveCardClassName,
                 readerPassiveCardPaddingClassName,
                 MOTION_CONTENT_SWAP_CLASS_NAME,
+                "focus:outline-none",
               )}
               style={{
                 ...SUMMARY_MOTION_STYLE,

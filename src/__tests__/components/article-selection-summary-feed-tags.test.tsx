@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleFeeds, sampleFolders } from "@tests/helpers/fixtures";
@@ -15,19 +15,19 @@ afterEach(() => {
   useUiStore.setState(useUiStore.getInitialState());
 });
 
-function createSummaryFixture() {
+function createSummaryFixture(extraFeeds: (typeof sampleFeeds)[number][] = []) {
   const target = { ...sampleFeeds[0], id: "target-feed", title: "Target Feed" };
-  const feeds = [target];
+  const feeds = [target, ...extraFeeds];
   const folders = [sampleFolders[0]];
   const summary: ArticleViewSummaryState = {
     kind: "folder",
     folder: folders[0],
-    feedCount: 1,
+    feedCount: feeds.length,
     unreadCount: 0,
     articleCount: 0,
     todayArticleCount: 0,
     weekArticleCount: 0,
-    recentFeeds: [target],
+    recentFeeds: feeds,
     latestArticlePublishedAt: null,
   };
   const { queryClient, wrapper } = createQueryWrapper();
@@ -50,7 +50,7 @@ function createSummaryFixture() {
     return undefined;
   });
   setupTauriMocks(handler);
-  return { summary, wrapper, target, calls };
+  return { queryClient, summary, wrapper, target, calls };
 }
 
 async function openTagEditor(user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) {
@@ -106,4 +106,30 @@ it("shows the folder submenu in the summary card context menu", async () => {
   fireEvent.contextMenu(screen.getByRole("button", { name: /Target Feed/ }));
   expect(await screen.findByRole("menuitem", { name: "Feed tags" })).toBeInTheDocument();
   expect(await screen.findByRole("menuitem", { name: "Folder" })).toBeInTheDocument();
+});
+
+it("moves focus to another remaining feed button when the edited feed is deleted", async () => {
+  const user = userEvent.setup();
+  const other = { ...sampleFeeds[0], id: "other-feed", title: "Other Feed" };
+  const { queryClient, summary, wrapper, target } = createSummaryFixture([other]);
+  render(<SelectionSummaryEmptyState summary={summary} />, { wrapper });
+  await openTagEditor(user, screen.getByRole("button", { name: /Target Feed/ }));
+  await screen.findByRole("dialog", { name: /Target Feed/ });
+  act(() => {
+    queryClient.setQueryData(queryKeys.feeds.byAccount(target.account_id), [other]);
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Target Feed/ })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: /Other Feed/ })).toHaveFocus());
+});
+
+it("moves focus to the summary card when the trigger row disappears and no other control remains", async () => {
+  const user = userEvent.setup();
+  const { summary, wrapper } = createSummaryFixture();
+  const { rerender } = render(<SelectionSummaryEmptyState summary={summary} />, { wrapper });
+  await openTagEditor(user, screen.getByRole("button", { name: /Target Feed/ }));
+  await screen.findByRole("dialog", { name: /Target Feed/ });
+  rerender(<SelectionSummaryEmptyState summary={{ ...summary, feedCount: 0, recentFeeds: [] }} />);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Target Feed/ })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByTestId("article-selection-summary")).toHaveFocus());
 });
