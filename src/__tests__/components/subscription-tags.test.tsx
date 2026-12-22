@@ -100,6 +100,9 @@ async function openRowLabels(user: ReturnType<typeof userEvent.setup>, title = "
   const row = await screen.findByRole("button", { name: new RegExp(`^${title}`) });
   row.focus();
   await user.keyboard("{Shift>}{F10}{/Shift}");
+  const labels = await screen.findByRole("menuitem", { name: "フィードタグ" });
+  labels.focus();
+  await user.keyboard("{ArrowRight}");
   await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
   return row;
 }
@@ -201,6 +204,9 @@ describe("Labels", () => {
     await user.click(alpha);
     fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 });
     fireEvent.click(beta, { ctrlKey: true });
+    const labels = await screen.findByRole("menuitem", { name: "フィードタグ" });
+    labels.focus();
+    await user.keyboard("{ArrowRight}");
     await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "「Beta」のフィードタグ" }));
     await user.click(dialog.getByRole("checkbox", { name: "Art" }));
@@ -214,14 +220,39 @@ describe("Labels", () => {
     expect(alpha).toHaveAttribute("aria-pressed", "true");
 
     await user.keyboard("{Shift>}{F10}{/Shift}");
+    const labelsAgain = await screen.findByRole("menuitem", { name: "フィードタグ" });
+    labelsAgain.focus();
+    await user.keyboard("{ArrowRight}");
     await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
     expect(await screen.findByRole("dialog", { name: "「Beta」のフィードタグ" })).toBeVisible();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "まとめて選択" }));
     expect(screen.getByRole("button", { name: /^Beta/ })).toBe(beta);
     expect(fireEvent.contextMenu(beta, { clientX: 80, clientY: 30 })).toBe(true);
+    expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "フィードタグを編集…" })).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Beta を選択" })).toBeInTheDocument();
+  });
+
+  it("toggles a feed tag from the row context menu without opening a dialog or changing selection", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    const alpha = await screen.findByRole("button", { name: /^Alpha/ });
+    await user.click(alpha);
+    alpha.focus();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    const labels = await screen.findByRole("menuitem", { name: "フィードタグ" });
+    labels.focus();
+    await user.keyboard("{ArrowRight}");
+    const web = await screen.findByRole("menuitemcheckbox", { name: "Web" });
+    await user.click(web);
+    await waitFor(() => expect(web).not.toBeChecked());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(calls).toContainEqual({
+      cmd: "remove_feed_tag_links",
+      args: { accountId: "acc-1", feedIds: ["Alpha"], tagIds: ["a"] },
+    });
+    expect(alpha).toHaveAttribute("aria-pressed", "true");
   });
 
   it("creates the first tag and retries only the failed attachment using the returned ID", async () => {

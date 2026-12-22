@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CONTEXT_MENU_ACTION_IDS } from "@/components/reader/context-menu-action-policy";
 import { contextMenuStyles } from "@/components/reader/context-menu-styles";
 import { useContextMenuTargetSnapshot } from "@/components/reader/context-menu-target";
+import { FeedLabelMenu } from "@/components/reader/feed-label-menu";
 import {
   MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
   MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
@@ -296,13 +297,10 @@ export function SubscriptionsListRow({
                 >
                   {t("edit_ellipsis")}
                 </ContextMenu.Item>
-                <ContextMenu.Item
-                  className={contextMenuStyles.item}
-                  data-action-id={CONTEXT_MENU_ACTION_IDS.feedEditTags}
-                  onClick={() => actions.edit(contextMenuTarget, rowTrigger.current ?? undefined)}
-                >
-                  {t("feed_tags.edit_menu")}
-                </ContextMenu.Item>
+                <FeedLabelMenu
+                  feed={contextMenuTarget.feed}
+                  onManage={() => actions.edit(contextMenuTarget, rowTrigger.current ?? undefined)}
+                />
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
