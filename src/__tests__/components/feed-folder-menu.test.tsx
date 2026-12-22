@@ -82,7 +82,7 @@ describe("FeedFolderMenu", () => {
     const calls = setupFolderMocks();
     const { wrapper } = createQueryWrapper();
     const feed = { ...sampleFeeds[0], folder_id: "folder-a" };
-    render(<FolderMenuFixture feed={feed} />, { wrapper });
+    const { rerender } = render(<FolderMenuFixture feed={feed} />, { wrapper });
 
     const items = await openFolderSubmenu(user);
     expect(items.map((item) => item.textContent)).toEqual(["No folder", "Beta", "Alpha"]);
@@ -93,10 +93,20 @@ describe("FeedFolderMenu", () => {
     await waitFor(() => {
       expect(calls).toContainEqual({ cmd: "update_feed_folder", args: { feedId: feed.id, folderId: "folder-b" } });
     });
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
+    });
 
-    await user.click(items[0]);
+    rerender(<FolderMenuFixture feed={{ ...feed, folder_id: "folder-b" }} />);
+    const reopened = await openFolderSubmenu(user);
+    expect(reopened[1]).toHaveAttribute("aria-checked", "true");
+
+    await user.click(reopened[0]);
     await waitFor(() => {
       expect(calls).toContainEqual({ cmd: "update_feed_folder", args: { feedId: feed.id, folderId: null } });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
     });
   });
 
@@ -120,10 +130,13 @@ describe("FeedFolderMenu", () => {
     const items = await openFolderSubmenu(user);
     await user.click(items[2]);
 
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
+    });
     expect(calls.filter((call) => call.cmd === "update_feed_folder")).toHaveLength(0);
   });
 
-  it("disables the options while an update is pending and does not send twice", async () => {
+  it("closes the menu when an update starts and calls the mutation once", async () => {
     const user = userEvent.setup();
     const gate = createDeferred<null>();
     const calls = setupFolderMocks({ updateFeedFolder: () => gate.promise });
@@ -132,12 +145,12 @@ describe("FeedFolderMenu", () => {
 
     const items = await openFolderSubmenu(user);
     await user.click(items[1]);
-    await waitFor(() => expect(items[0]).toHaveAttribute("aria-disabled", "true"));
-    await user.click(items[0]);
+    await waitFor(() => {
+      expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
+    });
+    expect(calls.filter((call) => call.cmd === "update_feed_folder")).toHaveLength(1);
 
     gate.resolve(null);
-    await waitFor(() => expect(items[0]).not.toHaveAttribute("aria-disabled", "true"));
-    expect(calls.filter((call) => call.cmd === "update_feed_folder")).toHaveLength(1);
   });
 
   it("shows the failure toast exactly once when the update fails", async () => {

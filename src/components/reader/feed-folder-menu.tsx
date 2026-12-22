@@ -97,6 +97,8 @@ export function FeedFolderMenu({ feed }: { feed: FeedDto }) {
                   <ContextMenu.RadioItem
                     key={option.value}
                     value={option.value}
+                    label={option.label}
+                    closeOnClick
                     className={`${contextMenuStyles.item} gap-2`}
                     disabled={pending}
                   >
