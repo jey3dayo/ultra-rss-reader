@@ -56,6 +56,8 @@ function setup(
       case "delete_feed_tag":
         tags = tags.filter((tag) => tag.id !== args.tagId);
         return null;
+      case "update_feed_folder":
+        return null;
       case "add_feed_tag_links":
       case "remove_feed_tag_links": {
         const isAdd = cmd === "add_feed_tag_links";
@@ -105,6 +107,16 @@ async function openRowLabels(user: ReturnType<typeof userEvent.setup>, title = "
   await user.keyboard("{ArrowRight}");
   await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
   return row;
+}
+
+async function openRowFolderSubmenu(user: ReturnType<typeof userEvent.setup>, title = "Alpha") {
+  const row = await screen.findByRole("button", { name: new RegExp(`^${title}`) });
+  row.focus();
+  await user.keyboard("{Shift>}{F10}{/Shift}");
+  const folder = await screen.findByRole("menuitem", { name: "フォルダ" });
+  folder.focus();
+  await user.keyboard("{ArrowRight}");
+  return screen.findAllByRole("menuitemradio");
 }
 
 async function openBulkLabels(user: ReturnType<typeof userEvent.setup>, ...titles: string[]) {
@@ -253,6 +265,37 @@ describe("Labels", () => {
       args: { accountId: "acc-1", feedIds: ["Alpha"], tagIds: ["a"] },
     });
     expect(alpha).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("moves a feed to another folder from the row folder submenu and closes the menu", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    const items = await openRowFolderSubmenu(user);
+    expect(items.map((item) => item.textContent)).toEqual(["フォルダなし", "Comic (f1)", "Comic (f2)"]);
+    expect(items[1]).toHaveAttribute("aria-checked", "true");
+    expect(items[2]).toHaveAttribute("aria-checked", "false");
+    await user.click(items[2]);
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "update_feed_folder",
+        args: { feedId: "Alpha", folderId: "f2" },
+      });
+    });
+    await waitFor(() => expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument());
+  });
+
+  it("moves a feed to no folder from the row folder submenu and closes the menu", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    const items = await openRowFolderSubmenu(user);
+    await user.click(items[0]);
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "update_feed_folder",
+        args: { feedId: "Alpha", folderId: null },
+      });
+    });
+    await waitFor(() => expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument());
   });
 
   it("creates the first tag and retries only the failed attachment using the returned ID", async () => {

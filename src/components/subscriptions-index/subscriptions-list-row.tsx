@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { CONTEXT_MENU_ACTION_IDS } from "@/components/reader/context-menu-action-policy";
 import { contextMenuStyles } from "@/components/reader/context-menu-styles";
 import { useContextMenuTargetSnapshot } from "@/components/reader/context-menu-target";
+import { FeedFolderMenu } from "@/components/reader/feed-folder-menu";
 import { FeedLabelMenu } from "@/components/reader/feed-label-menu";
 import {
   MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
@@ -301,6 +302,7 @@ export function SubscriptionsListRow({
                   feed={contextMenuTarget.feed}
                   onManage={() => actions.edit(contextMenuTarget, rowTrigger.current ?? undefined)}
                 />
+                <FeedFolderMenu feed={contextMenuTarget.feed} />
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
