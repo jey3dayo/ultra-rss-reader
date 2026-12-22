@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { WORKSPACE_CANVAS_CLASS, WORKSPACE_CHROME_SPACING_CLASS, workspaceSplitShellClassName } from "@/design-system";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
@@ -86,6 +86,7 @@ type SubscriptionsIndexPageViewProps = {
   bulkRunStatus?: SubscriptionsBulkRunStatus | null;
   folderLabel: string;
   folderNoneLabel: string;
+  detailFolderControl?: ReactNode;
   latestArticleLabel: string;
   latestArticleEmptyLabel: string;
   updateFrequencyLabel: string;
@@ -162,6 +163,7 @@ export function SubscriptionsIndexPageView({
   bulkRunStatus,
   folderLabel,
   folderNoneLabel,
+  detailFolderControl,
   latestArticleLabel,
   latestArticleEmptyLabel,
   updateFrequencyLabel,
@@ -260,6 +262,7 @@ export function SubscriptionsIndexPageView({
               emptyLabel={detailEmptyLabel}
               folderLabel={folderLabel}
               folderNoneLabel={folderNoneLabel}
+              folderControl={detailFolderControl}
               latestArticleLabel={latestArticleLabel}
               latestArticleEmptyLabel={latestArticleEmptyLabel}
               updateFrequencyLabel={updateFrequencyLabel}
