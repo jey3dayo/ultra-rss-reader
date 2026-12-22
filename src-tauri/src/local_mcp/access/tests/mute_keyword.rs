@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn mute_keyword_create_previews_applies_replays_and_lists() {
-    let (_, worker) = organization_worker("local", false);
+    let (_, worker) = organization_worker_with_read_grant("local", false);
     let client = Uuid::new_v4();
     let call = |operation| worker.dispatch(organization_request("local", client, operation));
     let create = |keyword: &str, scope, change| {
@@ -100,6 +100,59 @@ fn mute_keyword_create_requires_organization_access() {
         )),
         Err(Failure::AccessDenied)
     );
+}
+
+#[test]
+fn mute_keyword_list_requires_local_read_grant_without_inbox_route() {
+    let db = manager();
+    let conn = db.writer();
+    SqliteMuteKeywordRepository::new(conn)
+        .create("giveaway", MuteKeywordScope::Title)
+        .unwrap();
+    join_inbox(conn, "a");
+    let (grant, _) = route_scope(conn, "a").unwrap();
+    assert!(grant.standalone.is_none());
+    assert!(grant.inbox.is_some());
+    let request = Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListMuteKeywords,
+        page: Page::default(),
+        client_id: Uuid::new_v4(),
+    };
+    assert_eq!(read(conn, &grant, request), Err(Failure::AccessDenied));
+}
+
+#[test]
+fn mute_keyword_create_notifies_only_on_successful_apply() {
+    let (_, mut worker) = organization_worker("local", false);
+    let notified: Arc<Mutex<Vec<String>>> = Arc::default();
+    let recorded = notified.clone();
+    worker.on_mute_keyword_change = Arc::new(move |account| {
+        recorded.lock().unwrap().push(account.to_owned());
+    });
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("local", client, operation));
+    let create = |change| {
+        Operation::CreateMuteKeyword(CreateMuteKeyword {
+            keyword: "giveaway".to_owned(),
+            scope: MuteScope::Title,
+            change,
+        })
+    };
+
+    let preview = call(create(mcp_control(Uuid::new_v4(), None))).unwrap();
+    assert!(notified.lock().unwrap().is_empty());
+
+    let apply_id = Uuid::new_v4();
+    let applied = call(create(mcp_control(apply_id, Some(preview_token(&preview))))).unwrap();
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert_eq!(notified.lock().unwrap().as_slice(), ["local"]);
+
+    assert_eq!(
+        call(create(mcp_control(apply_id, Some(preview_token(&preview))))),
+        Ok(applied)
+    );
+    assert_eq!(notified.lock().unwrap().as_slice(), ["local"]);
 }
 
 #[test]

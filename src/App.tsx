@@ -9,6 +9,7 @@ import { AgentationMount } from "./components/app/agentation-mount";
 import { AppShell } from "./components/app-shell";
 import { BulkUnsubscribeRunner } from "./components/subscriptions-index/bulk-unsubscribe-runner";
 import { scheduleFeedTagSync, useAutomaticFeedTagSync } from "./hooks/use-feed-tag-sync";
+import { useMuteKeywordMcpChanges } from "./hooks/use-mute-keywords";
 import { useSyncOnWake } from "./hooks/use-sync-on-wake";
 import { queryClient } from "./lib/query/query-client";
 import { invalidateSyncCompletedQueries } from "./lib/query/query-invalidation";
@@ -86,6 +87,7 @@ function AppInner() {
     if (feedTagSyncReady) scheduleFeedTagSync(queryClient);
   });
   useAutomaticFeedTagSync(feedTagSyncReady);
+  useMuteKeywordMcpChanges();
 
   // Keep background sync invalidation scoped to data that can change during sync.
   useEffect(() => {

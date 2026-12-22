@@ -1,6 +1,7 @@
 import { Result } from "@praha/byethrow";
 import type { QueryClient } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import type { MuteKeywordScope } from "@/api/schemas";
 import {
   createMuteKeyword,
@@ -9,11 +10,13 @@ import {
   setMuteAutoMarkRead,
   updateMuteKeyword,
 } from "@/api/tauri-commands";
+import { APP_EVENTS } from "@/constants/events";
 import { createMutation } from "@/hooks/create-mutation";
 import {
   invalidateQueryKeysLogOnly,
   resolveArticleMutationInvalidationQueryKeys,
 } from "@/lib/query/query-invalidation";
+import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
 
 export type CreateMuteKeywordMutationInput = {
   keyword: string;
@@ -45,6 +48,20 @@ function invalidateMuteKeywordQueries(qc: QueryClient) {
   invalidateQueryKeysLogOnly(qc, resolveMuteKeywordInvalidationQueryKeys(), {
     actionOwner: "mute-keyword-mutation",
   });
+}
+
+export function useMuteKeywordMcpChanges() {
+  const client = useQueryClient();
+  useEffect(
+    () =>
+      attachTauriListeners([
+        listenTauriEvent<unknown>(APP_EVENTS.mcpMuteKeywordsChanged, ({ payload }) => {
+          if (typeof payload !== "string" || !payload.trim()) return;
+          invalidateMuteKeywordQueries(client);
+        }),
+      ]),
+    [client],
+  );
 }
 
 export function useMuteKeywords() {

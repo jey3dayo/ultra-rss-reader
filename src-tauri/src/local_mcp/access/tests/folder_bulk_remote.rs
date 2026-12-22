@@ -70,6 +70,7 @@ async fn freshrss_bulk_move_into_created_folder_blocks_partial_bad_targets_and_r
                 notifications.fetch_add(1, Ordering::Relaxed);
             }),
             Arc::new(|_| {}),
+            Arc::new(|_| {}),
             scopes,
             BTreeMap::new(),
         )
