@@ -39,8 +39,11 @@ function isSidebarPaneVisible(state: UiStoreState) {
 
 function returnFocus({ feed, trigger, sidebar }: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
   const state = useUiStore.getState();
-  if (!sidebar?.isConnected || !isSidebarPaneVisible(state)) return false;
   const sameScope = isSidebarScopeActive(state, feed.account_id);
+  if (!sidebar) {
+    return sameScope && canReturnToTrigger && canRestoreFocus(trigger) ? trigger : false;
+  }
+  if (!sidebar.isConnected || !isSidebarPaneVisible(state)) return false;
   if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;
   const selected = sameScope
     ? Array.from(
