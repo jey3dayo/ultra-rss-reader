@@ -67,14 +67,13 @@ function returnFocus(
           (element) => element !== trigger && canRestoreFocus(element),
         );
         if (remaining) return remaining;
+        if (canRestoreFocus(fallbackContainer)) return fallbackContainer;
       }
     }
     const documentSidebar = (fallbackContainer?.ownerDocument ?? trigger.ownerDocument).querySelector<HTMLElement>(
       '[data-sidebar-pane="true"]',
     );
-    const sidebarTarget = findSidebarFallbackFocus(documentSidebar, state, sameScope);
-    if (sidebarTarget) return sidebarTarget;
-    return sameScope && fallbackContainer && canRestoreFocus(fallbackContainer) ? fallbackContainer : false;
+    return findSidebarFallbackFocus(documentSidebar, state, sameScope);
   }
   if (!sidebar.isConnected || !isSidebarPaneVisible(state)) return false;
   if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;

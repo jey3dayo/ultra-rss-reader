@@ -125,10 +125,29 @@ it("moves focus to another remaining feed button when the edited feed is deleted
 it("moves focus to the summary card when the trigger row disappears and no other control remains", async () => {
   const user = userEvent.setup();
   const { summary, wrapper } = createSummaryFixture();
-  const { rerender } = render(<SelectionSummaryEmptyState summary={summary} />, { wrapper });
+  const { rerender } = render(
+    <>
+      <aside data-sidebar-pane="true">
+        <button type="button" data-sidebar-selected-target="true">
+          Selected
+        </button>
+      </aside>
+      <SelectionSummaryEmptyState summary={summary} />
+    </>,
+    { wrapper },
+  );
   await openTagEditor(user, screen.getByRole("button", { name: /Target Feed/ }));
   await screen.findByRole("dialog", { name: /Target Feed/ });
-  rerender(<SelectionSummaryEmptyState summary={{ ...summary, feedCount: 0, recentFeeds: [] }} />);
+  rerender(
+    <>
+      <aside data-sidebar-pane="true">
+        <button type="button" data-sidebar-selected-target="true">
+          Selected
+        </button>
+      </aside>
+      <SelectionSummaryEmptyState summary={{ ...summary, feedCount: 0, recentFeeds: [] }} />
+    </>,
+  );
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: /Target Feed/ })).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByTestId("article-selection-summary")).toHaveFocus());
