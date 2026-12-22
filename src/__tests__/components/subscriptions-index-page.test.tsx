@@ -37,6 +37,7 @@ function getRequiredHTMLElement(element: Element | null, description: string) {
 
 let deleteFeedHandler: (() => unknown) | null = null;
 let deleteFeedCalls: string[] = [];
+let updateFeedFolderCalls: Array<{ feedId: unknown; folderId: unknown }> = [];
 let feedRows: FeedDto[] = [];
 let extraFeedSummaries: FeedArticleSummaryDto[] = [];
 let documentVisibilityState = "visible";
@@ -62,6 +63,7 @@ describe("SubscriptionsIndexPage", () => {
     usePreferencesStore.setState({ prefs: {}, loaded: true });
     deleteFeedHandler = null;
     deleteFeedCalls = [];
+    updateFeedFolderCalls = [];
     __resetFeedRetryStateForTests();
     setDocumentVisibilityState("visible");
     extraFeedSummaries = [];
@@ -218,6 +220,9 @@ describe("SubscriptionsIndexPage", () => {
         case "delete_feed":
           deleteFeedCalls.push(String(args.feedId));
           return deleteFeedHandler ? deleteFeedHandler() : null;
+        case "update_feed_folder":
+          updateFeedFolderCalls.push({ feedId: args.feedId, folderId: args.folderId });
+          return null;
         default:
           return undefined;
       }
@@ -934,6 +939,30 @@ describe("SubscriptionsIndexPage", () => {
     // Growing to fill the pane would push the action rail away from short content.
     expect(detailScrollRegion).not.toHaveClass("lg:flex-1");
     expect(detailScrollRegion).toHaveClass("lg:overflow-y-auto");
+  });
+
+  it("changes the folder from the detail pane folder menu", async () => {
+    const user = userEvent.setup();
+
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: /Example Feed/ }));
+
+    const detailPane = screen.getByTestId("subscriptions-detail-pane");
+    const folderButton = await within(detailPane).findByRole("button", { name: "フォルダ: Work" });
+    await user.click(folderButton);
+
+    const items = await screen.findAllByRole("menuitemradio");
+    expect(items.map((item) => item.textContent)).toEqual(["フォルダなし", "Work (folder-1)", "Work (folder-2)"]);
+    expect(items[1]).toHaveAttribute("aria-checked", "true");
+
+    await user.click(items[2]);
+    await waitFor(() => {
+      expect(updateFeedFolderCalls).toContainEqual({ feedId: "feed-1", folderId: "folder-2" });
+    });
+    await waitFor(() => {
+      expect(screen.queryAllByRole("menuitemradio")).toHaveLength(0);
+    });
   });
 
   it("filters the list in place from the filter bar and restores all subscriptions", async () => {

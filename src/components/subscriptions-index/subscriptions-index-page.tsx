@@ -33,6 +33,7 @@ import { useSubscriptionsIndexEscape } from "./hooks/use-subscriptions-index-esc
 import { useSubscriptionsIndexViewProps } from "./hooks/use-subscriptions-index-view-props";
 import { useSubscriptionsReviewClock } from "./hooks/use-subscriptions-review-clock";
 import { ResetKeptDialog } from "./reset-kept-dialog";
+import { SubscriptionDetailFolderMenu } from "./subscription-detail-folder-menu";
 import { SubscriptionTags } from "./subscription-tags";
 import { SubscriptionsIndexPageView } from "./subscriptions-index-page-view";
 
@@ -402,7 +403,20 @@ function SubscriptionsIndexPageForAccount({
         endSelection={viewProps.bulk.endSelection}
         heading={listHeadingRef}
       >
-        <SubscriptionsIndexPageView {...viewProps.viewProps} />
+        <SubscriptionsIndexPageView
+          {...viewProps.viewProps}
+          detailFolderControl={
+            viewProps.viewProps.selectedRow ? (
+              <SubscriptionDetailFolderMenu
+                key={viewProps.viewProps.selectedRow.feed.id}
+                feed={viewProps.viewProps.selectedRow.feed}
+                folderName={viewProps.viewProps.selectedRow.folderName}
+                folderLabel={viewProps.viewProps.folderLabel}
+                folderNoneLabel={viewProps.viewProps.folderNoneLabel}
+              />
+            ) : undefined
+          }
+        />
       </SubscriptionTags>
 
       {selectedAccountId ? (

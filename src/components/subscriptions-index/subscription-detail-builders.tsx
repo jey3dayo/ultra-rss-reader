@@ -65,6 +65,7 @@ export type DetailMetricsInput = {
   dateLocale: string;
   folderLabel: string;
   folderNoneLabel: string;
+  folderValue?: ReactNode;
   latestArticleLabel: string;
   latestArticleEmptyLabel: string;
   updateFrequencyLabel: string;
@@ -82,6 +83,7 @@ export function buildDetailMetrics({
   dateLocale,
   folderLabel,
   folderNoneLabel,
+  folderValue,
   latestArticleLabel,
   latestArticleEmptyLabel,
   updateFrequencyLabel,
@@ -117,7 +119,7 @@ export function buildDetailMetrics({
     },
     { label: unreadCountLabel, value: row.feed.unread_count },
     { label: starredCountLabel, value: metrics.starredCount },
-    { label: folderLabel, value: row.folderName ?? folderNoneLabel },
+    { label: folderLabel, value: folderValue ?? row.folderName ?? folderNoneLabel },
     { label: displayModeLabel, value: displayModeValue },
   ];
 }

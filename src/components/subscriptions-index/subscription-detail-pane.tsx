@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
 import { Button, FeedDetailPanel, FeedFavicon } from "@/design-system";
@@ -37,6 +37,7 @@ type SubscriptionDetailPaneProps = {
   detailCandidate: SubscriptionDetailCandidate | null;
   folderLabel: string;
   folderNoneLabel: string;
+  folderControl?: ReactNode;
   latestArticleLabel: string;
   latestArticleEmptyLabel?: string;
   updateFrequencyLabel: string;
@@ -103,6 +104,7 @@ export function SubscriptionDetailPane({
   detailCandidate,
   folderLabel,
   folderNoneLabel,
+  folderControl,
   latestArticleLabel,
   latestArticleEmptyLabel = "—",
   updateFrequencyLabel,
@@ -249,6 +251,7 @@ export function SubscriptionDetailPane({
                   dateLocale,
                   folderLabel,
                   folderNoneLabel,
+                  folderValue: folderControl,
                   latestArticleLabel,
                   latestArticleEmptyLabel,
                   updateFrequencyLabel,
