@@ -11,9 +11,13 @@ type SidebarSectionToggleProps = {
   className?: string;
   panelId?: string;
   contextMenu?: ReactNode;
+  headerAction?: ReactNode;
 };
 
 export const sidebarSectionLabelClassName = "system-micro text-[var(--sidebar-foreground-tertiary)]";
+
+const toggleButtonClassName =
+  "motion-disclosure-trigger flex w-full items-center justify-between rounded-lg px-1.5 py-1.5 text-sidebar-foreground select-none transition-[background-color,color] duration-150 hover:bg-surface-1/72 hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-0 motion-reduce:transition-none";
 
 export function SidebarSectionToggle({
   label,
@@ -22,27 +26,42 @@ export function SidebarSectionToggle({
   className,
   panelId,
   contextMenu,
+  headerAction,
 }: SidebarSectionToggleProps) {
-  const toggle = (
+  const chevron = (
+    <ChevronDown
+      aria-hidden={headerAction ? "true" : undefined}
+      className={cn(
+        "motion-disclosure-icon size-3.5 translate-x-[3px] text-sidebar-foreground/54",
+        !isOpen && "-rotate-90",
+      )}
+    />
+  );
+
+  const toggle = headerAction ? (
+    <div className="flex w-full items-center">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        className={cn(toggleButtonClassName, "min-w-0 flex-1", className)}
+      >
+        <span className={sidebarSectionLabelClassName}>{label}</span>
+        <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>{chevron}</span>
+      </button>
+      <span className={cn(SIDEBAR_RIGHT_RAIL_CLASS_NAME, "items-center pr-1.5")}>{headerAction}</span>
+    </div>
+  ) : (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={isOpen}
       aria-controls={panelId}
-      className={cn(
-        "motion-disclosure-trigger flex w-full items-center justify-between rounded-lg px-1.5 py-1.5 text-sidebar-foreground select-none transition-[background-color,color] duration-150 hover:bg-surface-1/72 hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-0 motion-reduce:transition-none",
-        className,
-      )}
+      className={cn(toggleButtonClassName, className)}
     >
       <span className={sidebarSectionLabelClassName}>{label}</span>
-      <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>
-        <ChevronDown
-          className={cn(
-            "motion-disclosure-icon size-3.5 translate-x-[3px] text-sidebar-foreground/54",
-            !isOpen && "-rotate-90",
-          )}
-        />
-      </span>
+      <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>{chevron}</span>
     </button>
   );
 

@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { Tag } from "lucide-react";
 import type { ReactNode } from "react";
-import { SidebarSectionToggle } from "@/design-system";
+import { SidebarSectionShell } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
@@ -38,15 +38,13 @@ export function TagListView({
 
   return (
     <div>
-      <div className="-mr-3 px-3 pt-3 pb-1.5">
-        <SidebarSectionToggle
-          label={tagsLabel}
-          isOpen={isOpen}
-          onToggle={onToggleOpen}
-          panelId={panelId}
-          contextMenu={renderTagSectionContextMenu?.()}
-        />
-      </div>
+      <SidebarSectionShell
+        title={tagsLabel}
+        panelId={panelId}
+        isOpen={isOpen}
+        onToggle={onToggleOpen}
+        contextMenu={renderTagSectionContextMenu?.()}
+      />
       <div
         id={panelId}
         data-state={isOpen ? "open" : "closed"}

@@ -24,4 +24,41 @@ describe("SidebarSectionToggle", () => {
 
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+
+  it("renders a header action in the shared right rail without toggling", () => {
+    const onToggle = vi.fn();
+    const onAction = vi.fn();
+
+    render(
+      <SidebarSectionToggle
+        label="Feed tags"
+        isOpen={true}
+        onToggle={onToggle}
+        headerAction={
+          <button type="button" onClick={onAction}>
+            Manage
+          </button>
+        }
+      />,
+    );
+
+    const action = screen.getByRole("button", { name: "Manage" });
+    const rail = action.parentElement;
+
+    expect(rail).toHaveClass("min-w-8", "justify-end", "text-right");
+    expect(rail?.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Feed tags" }).querySelector("svg")).toHaveClass(
+      "size-3.5",
+      "translate-x-[3px]",
+    );
+
+    fireEvent.click(action);
+
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Feed tags" }));
+
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });
