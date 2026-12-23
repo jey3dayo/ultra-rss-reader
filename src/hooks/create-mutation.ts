@@ -29,18 +29,18 @@ function unwrapGeneratedMutationResult<TData>(result: Result.Result<TData, Gener
 
 export function createMutation<TArgs, TData = void>(
   mutationFn: (args: TArgs) => Result.ResultAsync<TData, GeneratedMutationError>,
-  invalidate: (qc: QueryClient, args: TArgs, data: TData) => void | Promise<void>,
+  invalidate: (queryClient: QueryClient, args: TArgs, data: TData) => void | Promise<void>,
   invalidationDiagnostics?: CreateMutationInvalidationDiagnostics,
 ) {
   return function useGeneratedMutation() {
-    const qc = useQueryClient();
+    const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (args: TArgs) => mutationFn(args).then(unwrapGeneratedMutationResult),
       onSuccess: async (data, args) => {
         // Generated mutation invalidation is strict: rejection keeps the mutation in an error state.
         // Callers that should stay successful must use log-only invalidation helpers inside this callback.
         try {
-          await invalidate(qc, args, data);
+          await invalidate(queryClient, args, data);
         } catch (error) {
           if (invalidationDiagnostics !== undefined) {
             logRuntimeDiagnostic("mutation-invalidation", "[createMutation] invalidation failed:", {
