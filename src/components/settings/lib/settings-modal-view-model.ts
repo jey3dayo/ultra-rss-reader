@@ -98,8 +98,7 @@ export function buildAccountNavItems({
     username: account.username,
     serverUrl: account.server_url,
     isActive: settingsAccountId === account.id,
-    ...(account.kind === "Local"
-      ? {}
-      : { syncEnabled: account.sync_enabled, syncPending: syncPendingAccountIds?.has(account.id) ?? false }),
+    syncEnabled: account.sync_enabled,
+    syncPending: syncPendingAccountIds?.has(account.id) ?? false,
   }));
 }

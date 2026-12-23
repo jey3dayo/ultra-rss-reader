@@ -626,8 +626,12 @@ async fn trigger_startup_sync_import_supplement_covers_excluded_local_accounts_o
     let db = Mutex::new(DbManager::new_in_memory().unwrap());
     let startup_account = test_sync_command_account("startup-local", ProviderKind::Local, true);
     let excluded_account = test_sync_command_account("excluded-local", ProviderKind::Local, false);
+    let mut disabled_account =
+        test_sync_command_account("disabled-local", ProviderKind::Local, false);
+    disabled_account.sync_enabled = false;
     insert_local_account_row(&db, &startup_account);
     insert_local_account_row(&db, &excluded_account);
+    insert_local_account_row(&db, &disabled_account);
 
     let excluded_dir = tempfile::tempdir().unwrap();
     let other_device_op = LocalAccountSyncOperation {
@@ -651,9 +655,22 @@ async fn trigger_startup_sync_import_supplement_covers_excluded_local_accounts_o
         true,
     );
 
+    let disabled_dir = tempfile::tempdir().unwrap();
+    write_local_sync_operation_file(disabled_dir.path(), &other_device_op, 1).unwrap();
+    save_local_sync_settings(
+        &db,
+        &disabled_account.id,
+        &disabled_dir.path().to_string_lossy(),
+        true,
+    );
+
     let warnings = run_local_account_startup_import_supplement(
         &db,
-        &[startup_account.clone(), excluded_account.clone()],
+        &[
+            startup_account.clone(),
+            excluded_account.clone(),
+            disabled_account.clone(),
+        ],
         &[startup_account],
     );
 
@@ -675,6 +692,21 @@ async fn trigger_startup_sync_import_supplement_covers_excluded_local_accounts_o
     assert_eq!(
         folder_count, 1,
         "excluded local account should still be imported as a startup supplement"
+    );
+
+    let disabled_folder_count: i64 = db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row(
+            "SELECT COUNT(*) FROM folders WHERE account_id = ?1 AND name = 'Tech'",
+            rusqlite::params![disabled_account.id.as_ref()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        disabled_folder_count, 0,
+        "sync-disabled local account should not be imported as a startup supplement"
     );
 }
 

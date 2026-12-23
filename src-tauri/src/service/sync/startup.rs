@@ -202,7 +202,9 @@ pub(crate) fn select_startup_import_supplement_accounts<'a>(
         .collect::<std::collections::HashSet<_>>();
 
     all_accounts.iter().filter(move |account| {
-        matches!(account.kind, ProviderKind::Local) && !startup_ids.contains(account.id.as_ref())
+        matches!(account.kind, ProviderKind::Local)
+            && account.sync_enabled
+            && !startup_ids.contains(account.id.as_ref())
     })
 }
 

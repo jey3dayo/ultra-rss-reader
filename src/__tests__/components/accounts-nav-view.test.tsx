@@ -273,7 +273,7 @@ describe("AccountsNavView", () => {
       <AccountsNavView
         accounts={[
           { id: "acc-1", name: "FreshRSS", kind: "freshrss", isActive: false, syncEnabled: true },
-          { id: "acc-local", name: "Local", kind: "local", isActive: false },
+          { id: "acc-local", name: "Local", kind: "local", isActive: false, syncEnabled: false },
         ]}
         addAccountLabel="Add account…"
         isAddAccountActive={false}
@@ -285,12 +285,14 @@ describe("AccountsNavView", () => {
     );
 
     const toggle = screen.getByRole("switch", { name: "FreshRSS Sync" });
+    const localToggle = screen.getByRole("switch", { name: "Local Sync" });
     expect(toggle).toBeChecked();
-    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(localToggle).not.toBeChecked();
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
 
-    fireEvent.click(toggle);
+    fireEvent.click(localToggle);
 
-    expect(onToggleAccountSync).toHaveBeenCalledWith("acc-1", false);
+    expect(onToggleAccountSync).toHaveBeenCalledWith("acc-local", true);
     expect(onSelectAccount).not.toHaveBeenCalled();
   });
 });

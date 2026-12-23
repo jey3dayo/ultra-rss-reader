@@ -113,7 +113,7 @@ fn normalize_profile_account(
             sync_interval_secs: account.sync_interval_secs,
             sync_on_startup: account.sync_on_startup,
             sync_on_wake: account.sync_on_wake,
-            sync_enabled: true,
+            sync_enabled: account.sync_enabled,
             keep_read_items_days: account.keep_read_items_days,
         }),
         ProviderKind::FreshRss => {

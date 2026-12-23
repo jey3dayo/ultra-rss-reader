@@ -9,9 +9,6 @@ use crate::domain::url_policy::{
     MISSING_HOST_URL_VALIDATION_MESSAGE, UNSUPPORTED_URL_VALIDATION_MESSAGE,
 };
 
-#[cfg(test)]
-pub(super) use crate::service::sync::account_settings::validate_sync_enabled_for_kind;
-
 pub(crate) fn normalize_new_freshrss_server_url(server_url: &str) -> Result<String, AppError> {
     let trimmed = server_url.trim();
     let url = reqwest::Url::parse(trimmed).map_err(|_| AppError::UserVisible {
@@ -135,19 +132,5 @@ pub(crate) fn normalize_updated_account_server_url(
         }
         ProviderKind::Local => Ok(server_url.map(ToOwned::to_owned)),
         ProviderKind::Quarantined => Ok(None),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::validate_sync_enabled_for_kind;
-    use crate::domain::provider::ProviderKind;
-
-    #[test]
-    fn disabling_sync_is_rejected_for_local_accounts_only() {
-        assert!(validate_sync_enabled_for_kind(ProviderKind::Local, false).is_err());
-        assert!(validate_sync_enabled_for_kind(ProviderKind::Local, true).is_ok());
-        assert!(validate_sync_enabled_for_kind(ProviderKind::FreshRss, false).is_ok());
-        assert!(validate_sync_enabled_for_kind(ProviderKind::FreshRss, true).is_ok());
     }
 }
