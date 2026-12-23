@@ -410,6 +410,12 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   assert.ok(workflow.includes(`PR_HEAD_SHA: ${expression("github.event.pull_request.head.sha")}`));
   assert.ok(workflow.includes(`CI_NEEDS: ${expression("toJSON(needs)")}`));
   assert.ok(!workflow.includes("  macos-native:"));
+  assert.ok(
+    workflow.includes(
+      `CLIPPY_TASK: ${expression("github.event_name == 'pull_request' && 'lint:clippy:dev' || 'lint:clippy'")}`,
+    ),
+  );
+  assert.ok(workflow.includes('mise run "$CLIPPY_TASK"'));
   assert.ok(!workflow.includes("Check: macOS native smoke"));
   const macosWorkflow = readFileSync(".github/workflows/native-smoke-macos.yml", "utf8");
   assert.ok(macosWorkflow.includes("  macos-native:"));

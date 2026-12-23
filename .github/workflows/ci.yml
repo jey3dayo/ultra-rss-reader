@@ -219,7 +219,9 @@ jobs:
       - name: Run lint
         timeout-minutes: 35
         shell: bash
-        run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/lint.log mise run lint:clippy
+        env:
+          CLIPPY_TASK: ${{ github.event_name == 'pull_request' && 'lint:clippy:dev' || 'lint:clippy' }}
+        run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/lint.log mise run "$CLIPPY_TASK"
 
       - name: Upload Rust failure diagnostics
         if: failure()

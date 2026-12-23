@@ -874,6 +874,7 @@ describe("release repository contract", { timeout: 30_000 }, () => {
 
   it("keeps a local release preflight available before pushing release tags", () => {
     const localPreflightTask = extractTaskBlock(miseToml, "release:preflight:local");
+    expect(localPreflightTask).toContain('depends = ["lint:clippy:release"]');
 
     expect(localPreflightTask).toContain("RELEASE_TAG:?set RELEASE_TAG=vX.Y.Z");
     expect(localPreflightTask).toContain("mise exec -- node ./scripts/release/validate-release-config.ts");

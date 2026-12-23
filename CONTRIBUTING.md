@@ -107,7 +107,7 @@ Always run `mise run check` before committing. Run `mise run check:wsl` when for
 
 ### Test Scope
 
-- `mise run check` is the default fast verification loop for local work (format + lint + Knip gate + Rust tests + CI planner tests + node Vitest).
+- `mise run check` runs format, fast lint, Knip, Rust tests, CI planner tests and node Vitest. Daily checks and PRs use dev-profile Clippy. `mise run lint`, `mise run ci`, main pushes and manual CI check both profiles. Local release preflight also requires release-profile Clippy.
 - `mise run check:wsl` is the WSL-backed static-analysis gate for formatter/linter stability. On Windows, install a WSL distribution visible to the current Windows user, then set `WSL_REPO_DIR` to that WSL checkout path before running it.
 - `mise run test` runs the full repository test set (Rust + Vitest).
 - `mise run test:ci` runs the quieter CI test gate with Vitest first, then Rust tests.
