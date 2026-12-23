@@ -2053,9 +2053,10 @@ describe("SubscriptionsIndexPage", () => {
     expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    // The dialog's confirm button shares the top-bar button's name, so wait
+    // until the exiting dialog has unmounted and only the top-bar button remains.
     await waitFor(() => {
-      const closingDialog = screen.queryByRole("dialog", { hidden: true });
-      expect(closingDialog === null || closingDialog.hasAttribute("data-closed")).toBe(true);
+      expect(screen.getAllByRole("button", { name: "見直し対象外をすべて取り消す" })).toHaveLength(1);
     });
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
