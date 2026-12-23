@@ -12,9 +12,7 @@ use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 use crate::repository::preference::PreferenceRepository;
 
-pub(crate) fn maybe_mark_existing_muted_articles_as_read(
-    conn: &rusqlite::Connection,
-) -> Result<(), AppError> {
+fn maybe_mark_existing_muted_articles_as_read(conn: &rusqlite::Connection) -> Result<(), AppError> {
     if !is_mute_auto_mark_read_enabled(conn)? {
         return Ok(());
     }

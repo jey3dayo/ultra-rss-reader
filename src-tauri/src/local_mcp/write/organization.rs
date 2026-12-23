@@ -5,10 +5,11 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::commands::mute_keyword_commands::maybe_mark_existing_muted_articles_as_read;
 use crate::domain::error::DomainError;
 use crate::domain::feed_tag::{FeedTag, FeedTagChange};
 use crate::domain::mute_keyword::MuteKeywordScope;
+use crate::domain::types::AccountId;
+use crate::infra::db::sqlite_article::mark_muted_unread_as_read_with_conn;
 use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
@@ -452,7 +453,9 @@ impl Plan {
                         DomainError::Validation(_) => Failure::PreviewChanged,
                         _ => Failure::Unavailable,
                     })?;
-                maybe_mark_existing_muted_articles_as_read(tx).map_err(|_| Failure::Unavailable)?;
+                if scope != previous_scope {
+                    maybe_mark_existing_muted_articles_as_read(tx, account)?;
+                }
                 (
                     json!({
                         "mute_keyword_id": updated.id,
@@ -581,6 +584,18 @@ impl Plan {
         ).map_err(|_| Failure::Unavailable)?;
         Ok((result, changed))
     }
+}
+
+// Marks unread articles of the account that authorized the update, not the
+// UI-selected account, when `mute_auto_mark_read` is enabled. The underlying
+// helper re-checks the preference, so a disabled preference is a no-op.
+fn maybe_mark_existing_muted_articles_as_read(
+    tx: &Transaction<'_>,
+    account: &str,
+) -> Result<(), Failure> {
+    mark_muted_unread_as_read_with_conn(tx, &AccountId(account.to_owned()), None)
+        .map(|_| ())
+        .map_err(|_| Failure::Unavailable)
 }
 
 fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Result<Plan, Failure> {

@@ -443,10 +443,10 @@ fn mute_keyword_list_uses_read_grant_and_uuid_cursor() {
     );
 }
 
-fn insert_unread_article(conn: &Connection, title: &str) -> String {
+fn insert_unread_article(conn: &Connection, feed_id: &str, title: &str) -> String {
     let article = Article {
         id: ArticleId(Uuid::new_v4().to_string()),
-        feed_id: FeedId("local-feed".to_owned()),
+        feed_id: FeedId(feed_id.to_owned()),
         remote_id: None,
         title: title.to_owned(),
         content_raw: "raw".to_owned(),
@@ -501,7 +501,8 @@ fn mute_keyword_update_honors_mute_auto_mark_read_for_newly_matching_articles() 
 
     let first_article = {
         let guard = worker.db.lock().unwrap();
-        let article_id = insert_unread_article(guard.writer(), "Giveaway announcement");
+        let article_id =
+            insert_unread_article(guard.writer(), "local-feed", "Giveaway announcement");
         SqlitePreferenceRepository::new(guard.writer())
             .set("selected_account_id", "local")
             .unwrap();
@@ -521,7 +522,7 @@ fn mute_keyword_update_honors_mute_auto_mark_read_for_newly_matching_articles() 
 
     let second_article = {
         let guard = worker.db.lock().unwrap();
-        let article_id = insert_unread_article(guard.writer(), "Giveaway again");
+        let article_id = insert_unread_article(guard.writer(), "local-feed", "Giveaway again");
         SqlitePreferenceRepository::new(guard.writer())
             .set("mute_auto_mark_read", "false")
             .unwrap();
@@ -533,5 +534,65 @@ fn mute_keyword_update_honors_mute_auto_mark_read_for_newly_matching_articles() 
     assert!(!article_is_read(
         worker.db.lock().unwrap().reader(),
         &second_article
+    ));
+}
+
+#[test]
+fn mute_keyword_update_marks_only_the_authorized_account_and_skips_unchanged_scope() {
+    let (_, worker) = organization_worker_with_read_grant("local", false);
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("local", client, operation));
+    let id = seed_mute_keyword(&call, "giveaway", MuteScope::Body);
+
+    let update = |scope, change| {
+        Operation::UpdateMuteKeyword(UpdateMuteKeyword {
+            mute_keyword_id: id.clone(),
+            scope,
+            change,
+        })
+    };
+    let apply_update = |scope| {
+        let preview = call(update(scope, mcp_control(Uuid::new_v4(), None))).unwrap();
+        call(update(
+            scope,
+            mcp_control(Uuid::new_v4(), Some(preview_token(&preview))),
+        ))
+        .unwrap()
+    };
+
+    let (authorized_article, selected_article) = {
+        let guard = worker.db.lock().unwrap();
+        let authorized =
+            insert_unread_article(guard.writer(), "local-feed", "Giveaway announcement");
+        let selected = insert_unread_article(guard.writer(), "a-1", "Giveaway announcement");
+        SqlitePreferenceRepository::new(guard.writer())
+            .set("selected_account_id", "a")
+            .unwrap();
+        SqlitePreferenceRepository::new(guard.writer())
+            .set("mute_auto_mark_read", "true")
+            .unwrap();
+        (authorized, selected)
+    };
+
+    let applied = apply_update(MuteScope::Title);
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert!(article_is_read(
+        worker.db.lock().unwrap().reader(),
+        &authorized_article
+    ));
+    assert!(!article_is_read(
+        worker.db.lock().unwrap().reader(),
+        &selected_article
+    ));
+
+    let noop_article = {
+        let guard = worker.db.lock().unwrap();
+        insert_unread_article(guard.writer(), "local-feed", "Giveaway again")
+    };
+    let applied = apply_update(MuteScope::Title);
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert!(!article_is_read(
+        worker.db.lock().unwrap().reader(),
+        &noop_article
     ));
 }
