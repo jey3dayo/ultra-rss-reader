@@ -2027,9 +2027,9 @@ describe("SubscriptionsIndexPage", () => {
   });
 
   it("reaches kept feeds hidden by the stale filter and resets every kept decision of the account after confirming", async () => {
-    // Base UI unmounts the closing dialog one animation frame after open flips
-    // false, so fake the frame clock too and let user-event advance it; otherwise
-    // the exit unmount races the real rAF in CI.
+    // Base UI keeps a closing dialog mounted until one animation frame after
+    // open flips false, so fake the frame clock and let user-event advance it
+    // deterministically instead of depending on the real frame schedule.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
