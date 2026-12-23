@@ -817,7 +817,9 @@ impl WorkerState {
         if changed {
             match plan {
                 Plan::Unsubscribe(_) => (self.on_unsubscribe_change)(account),
-                Plan::CreateMuteKeyword { .. } => (self.on_mute_keyword_change)(account),
+                Plan::CreateMuteKeyword { .. }
+                | Plan::UpdateMuteKeyword { .. }
+                | Plan::DeleteMuteKeyword { .. } => (self.on_mute_keyword_change)(account),
                 Plan::CreateFolder(_)
                 | Plan::DeleteFolder(_)
                 | Plan::RenameFolder(_)

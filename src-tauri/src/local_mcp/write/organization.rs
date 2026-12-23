@@ -36,6 +36,17 @@ pub(super) enum Plan {
         keyword: String,
         scope: MuteKeywordScope,
     },
+    UpdateMuteKeyword {
+        id: String,
+        keyword: String,
+        previous_scope: MuteKeywordScope,
+        scope: MuteKeywordScope,
+    },
+    DeleteMuteKeyword {
+        id: String,
+        keyword: String,
+        scope: MuteKeywordScope,
+    },
     CreateFolder(folders::CreateFolderPlan),
     DeleteFolder(folders::DeleteFolderPlan),
     RenameFolder(folders::RenameFolderPlan),
@@ -282,6 +293,8 @@ impl Plan {
             Self::MoveBatch(batch) => batch.changed() || batch.requires_remote(),
             Self::Create { .. }
             | Self::CreateMuteKeyword { .. }
+            | Self::UpdateMuteKeyword { .. }
+            | Self::DeleteMuteKeyword { .. }
             | Self::DeleteLabel(_)
             | Self::RenameLabel(_)
             | Self::Tags(_) => false,
@@ -341,6 +354,24 @@ impl Plan {
                 "keyword": safe_text(keyword.clone()),
                 "scope": scope.as_str(),
                 "mute_keywords_to_create": 1,
+            }),
+            Self::UpdateMuteKeyword {
+                id,
+                keyword,
+                previous_scope,
+                scope,
+            } => json!({
+                "mute_keyword_id": id,
+                "keyword": safe_text(keyword.clone()),
+                "previous_scope": previous_scope.as_str(),
+                "scope": scope.as_str(),
+                "mute_keywords_to_update": 1,
+            }),
+            Self::DeleteMuteKeyword { id, keyword, scope } => json!({
+                "mute_keyword_id": id,
+                "keyword": safe_text(keyword.clone()),
+                "scope": scope.as_str(),
+                "mute_keywords_to_delete": 1,
             }),
             Self::CreateFolder(folder) => {
                 json!({"folder_id": folder.id, "folder_name": folder.name, "folders_to_create": 1})
@@ -404,6 +435,42 @@ impl Plan {
                         "keyword": safe_text(created.keyword),
                         "scope": created.scope.as_str(),
                         "mute_keywords_created": 1,
+                    }),
+                    true,
+                )
+            }
+            Self::UpdateMuteKeyword {
+                id,
+                previous_scope,
+                scope,
+                ..
+            } => {
+                let updated = SqliteMuteKeywordRepository::new(tx)
+                    .update_scope(id, scope.clone())
+                    .map_err(|error| match error {
+                        DomainError::Validation(_) => Failure::PreviewChanged,
+                        _ => Failure::Unavailable,
+                    })?;
+                (
+                    json!({
+                        "mute_keyword_id": updated.id,
+                        "keyword": safe_text(updated.keyword),
+                        "scope": updated.scope.as_str(),
+                        "mute_keywords_updated": 1,
+                    }),
+                    scope != previous_scope,
+                )
+            }
+            Self::DeleteMuteKeyword { id, keyword, scope } => {
+                SqliteMuteKeywordRepository::new(tx)
+                    .delete(id)
+                    .map_err(|_| Failure::Unavailable)?;
+                (
+                    json!({
+                        "mute_keyword_id": id,
+                        "keyword": safe_text(keyword.clone()),
+                        "scope": scope.as_str(),
+                        "mute_keywords_deleted": 1,
                     }),
                     true,
                 )
@@ -568,6 +635,47 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
             return Ok(Plan::CreateMuteKeyword {
                 keyword: keyword.clone(),
                 scope,
+            });
+        }
+        Mutation::UpdateMuteKeyword {
+            mute_keyword_id,
+            scope,
+        } => {
+            let scope = scope.into_domain();
+            let existing = SqliteMuteKeywordRepository::new(conn)
+                .find_all()
+                .map_err(|_| Failure::Unavailable)?;
+            let current = existing
+                .iter()
+                .find(|rule| &rule.id == mute_keyword_id)
+                .ok_or(Failure::InvalidInput)?;
+            if existing.iter().any(|rule| {
+                rule.id != current.id
+                    && rule.keyword.trim().to_ascii_lowercase()
+                        == current.keyword.trim().to_ascii_lowercase()
+                    && rule.scope == scope
+            }) {
+                return Err(Failure::InvalidInput);
+            }
+            return Ok(Plan::UpdateMuteKeyword {
+                id: current.id.clone(),
+                keyword: current.keyword.clone(),
+                previous_scope: current.scope.clone(),
+                scope,
+            });
+        }
+        Mutation::DeleteMuteKeyword { mute_keyword_id } => {
+            let existing = SqliteMuteKeywordRepository::new(conn)
+                .find_all()
+                .map_err(|_| Failure::Unavailable)?;
+            let current = existing
+                .iter()
+                .find(|rule| &rule.id == mute_keyword_id)
+                .ok_or(Failure::InvalidInput)?;
+            return Ok(Plan::DeleteMuteKeyword {
+                id: current.id.clone(),
+                keyword: current.keyword.clone(),
+                scope: current.scope.clone(),
             });
         }
         _ => {}

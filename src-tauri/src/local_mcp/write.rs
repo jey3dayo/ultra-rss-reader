@@ -170,6 +170,23 @@ pub(super) struct CreateMuteKeyword {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
+pub(super) struct UpdateMuteKeyword {
+    pub(super) mute_keyword_id: String,
+    pub(super) scope: MuteScope,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct DeleteMuteKeyword {
+    pub(super) mute_keyword_id: String,
+    pub(super) change: Control,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
 pub(super) struct MoveSubscriptionsToFolder {
     #[schemars(length(min = 1, max = 32))]
     pub(super) subscription_ids: Vec<String>,
@@ -230,6 +247,13 @@ pub(super) enum Mutation {
     CreateMuteKeyword {
         keyword: String,
         scope: MuteScope,
+    },
+    UpdateMuteKeyword {
+        mute_keyword_id: String,
+        scope: MuteScope,
+    },
+    DeleteMuteKeyword {
+        mute_keyword_id: String,
     },
 }
 
@@ -401,6 +425,31 @@ impl CreateMuteKeyword {
         Ok(Mutation::CreateMuteKeyword {
             keyword: keyword.to_owned(),
             scope: self.scope,
+        })
+    }
+}
+
+impl UpdateMuteKeyword {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_uuid(&self.mute_keyword_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::UpdateMuteKeyword {
+            mute_keyword_id: self.mute_keyword_id.clone(),
+            scope: self.scope,
+        })
+    }
+}
+
+impl DeleteMuteKeyword {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        if !is_uuid(&self.mute_keyword_id) {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::DeleteMuteKeyword {
+            mute_keyword_id: self.mute_keyword_id.clone(),
         })
     }
 }
@@ -580,5 +629,59 @@ mod tests {
             MuteScope::TitleAndBody.into_domain(),
             MuteKeywordScope::TitleAndBody
         );
+    }
+
+    #[test]
+    fn validates_mute_keyword_update_and_delete_ids_and_preview_rules() {
+        let request_id = Uuid::new_v4();
+        let id = Uuid::new_v4().to_string();
+        let update = |mute_keyword_id: &str, mode, preview_id| UpdateMuteKeyword {
+            mute_keyword_id: mute_keyword_id.to_owned(),
+            scope: MuteScope::Body,
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        let delete = |mute_keyword_id: &str, mode, preview_id| DeleteMuteKeyword {
+            mute_keyword_id: mute_keyword_id.to_owned(),
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        for invalid_id in ["", "not-a-uuid"] {
+            assert!(matches!(
+                update(invalid_id, Mode::Preview, None).validated(),
+                Err(Failure::InvalidInput)
+            ));
+            assert!(matches!(
+                delete(invalid_id, Mode::Preview, None).validated(),
+                Err(Failure::InvalidInput)
+            ));
+        }
+        assert!(matches!(
+            update(&id, Mode::Apply, None).validated(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            delete(&id, Mode::Apply, None).validated(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            delete(&id, Mode::Apply, Some(request_id)).validated(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(matches!(
+            update(&id, Mode::Preview, None).validated(),
+            Ok(Mutation::UpdateMuteKeyword { mute_keyword_id, scope })
+                if mute_keyword_id == id && scope == MuteScope::Body
+        ));
+        assert!(matches!(
+            delete(&id, Mode::Preview, None).validated(),
+            Ok(Mutation::DeleteMuteKeyword { mute_keyword_id }) if mute_keyword_id == id
+        ));
     }
 }
