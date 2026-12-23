@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark, ListFilter } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
-import { Button, Checkbox, FormDialogShell, StackedSelectField } from "@/design-system";
+import { Button, Checkbox, FeedTagIcon, FormDialogShell, StackedSelectField } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -321,7 +321,7 @@ export function SubscriptionBulkLabelsAction({ checked }: { checked: ReadonlySet
       disabled={!checked.size || controls.loading || controls.unavailable}
       onClick={(event) => controls.editSelected(checked, event.currentTarget)}
     >
-      <Bookmark aria-hidden="true" />
+      <FeedTagIcon />
       {t("feed_tags.add_action")}
     </Button>
   );
@@ -337,7 +337,7 @@ export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
   if (!names) return null;
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-foreground-soft" title={names}>
-      <Bookmark aria-hidden="true" className="size-3 shrink-0" />
+      <FeedTagIcon className="size-3" />
       <span className="sr-only">{tr("feed_tags.title")}: </span>
       <span className="truncate">{names}</span>
     </span>

@@ -2059,6 +2059,9 @@ describe("SubscriptionsIndexPage", () => {
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
 
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+    });
     await user.click(screen.getByRole("button", { name: "見直し対象外をすべて取り消す" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "見直し対象外をすべて取り消す" }),

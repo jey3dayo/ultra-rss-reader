@@ -1,8 +1,8 @@
-import { ArrowRight, Bookmark, Settings2 } from "lucide-react";
+import { ArrowRight, Settings2 } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
-import { Button, SidebarSectionShell } from "@/design-system";
+import { Button, FeedTagIcon, SidebarSectionShell } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
@@ -77,7 +77,7 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
           <>
             <p className="px-1.5 text-xs text-foreground-soft">{t("feed_tags.empty")}</p>
             <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>
-              <Bookmark aria-hidden="true" className="size-4 shrink-0" />
+              <FeedTagIcon className="size-4" />
               <span className="truncate">{t("feed_tags.manage")}</span>
               <ArrowRight aria-hidden="true" className="size-3 shrink-0" />
             </SidebarNavButton>
@@ -145,7 +145,7 @@ function SidebarFeedTagRow({
         if (!menuOpen.current && !event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
       }}
     >
-      <Bookmark aria-hidden="true" className="size-4 shrink-0" color={color} />
+      <FeedTagIcon color={color} className="size-4" />
       <span className="truncate" dir="auto" title={tag.name}>
         {tag.name}
       </span>
