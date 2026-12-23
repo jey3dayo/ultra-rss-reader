@@ -7,6 +7,7 @@ use uuid::Uuid;
 use super::{metadata::safe_text, protocol::Failure};
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest, validate_name};
 use crate::domain::folder::normalize_folder_name;
+use crate::domain::mute_keyword::MuteKeywordScope;
 
 mod unsubscribe;
 pub(super) use unsubscribe::Unsubscribe;
@@ -130,6 +131,42 @@ pub(super) struct MoveToFolder {
     pub(super) change: Control,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(rename_all = "snake_case")]
+pub(super) enum MuteScope {
+    Title,
+    Body,
+    TitleAndBody,
+}
+
+impl MuteScope {
+    pub(super) fn into_domain(self) -> MuteKeywordScope {
+        match self {
+            Self::Title => MuteKeywordScope::Title,
+            Self::Body => MuteKeywordScope::Body,
+            Self::TitleAndBody => MuteKeywordScope::TitleAndBody,
+        }
+    }
+
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Body => "body",
+            Self::TitleAndBody => "title_and_body",
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub(super) struct CreateMuteKeyword {
+    pub(super) keyword: String,
+    pub(super) scope: MuteScope,
+    pub(super) change: Control,
+}
+
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 #[serde(deny_unknown_fields)]
@@ -189,6 +226,10 @@ pub(super) enum Mutation {
     MoveSubscriptionsToFolder {
         subscription_ids: BTreeSet<String>,
         folder_id: String,
+    },
+    CreateMuteKeyword {
+        keyword: String,
+        scope: MuteScope,
     },
 }
 
@@ -349,6 +390,21 @@ impl MoveToFolder {
     }
 }
 
+impl CreateMuteKeyword {
+    pub(super) fn validated(&self) -> Result<Mutation, Failure> {
+        self.change.validate()?;
+        let keyword = self.keyword.trim();
+        if !(3..=100).contains(&keyword.chars().count()) || safe_text(keyword.to_owned()) != keyword
+        {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(Mutation::CreateMuteKeyword {
+            keyword: keyword.to_owned(),
+            scope: self.scope,
+        })
+    }
+}
+
 impl MoveSubscriptionsToFolder {
     pub(super) fn validated(&self) -> Result<Mutation, Failure> {
         self.change.validate()?;
@@ -480,5 +536,49 @@ mod tests {
             bulk_move((0..33).map(digest).collect(), Mode::Preview, None).validated(),
             Err(Failure::InvalidInput)
         ));
+    }
+
+    #[test]
+    fn validates_mute_keyword_length_safety_and_preview_ids() {
+        let request_id = Uuid::new_v4();
+        let create = |keyword: &str, scope, mode, preview_id| CreateMuteKeyword {
+            keyword: keyword.to_owned(),
+            scope,
+            change: Control {
+                request_id,
+                mode,
+                preview_id,
+            },
+        };
+        for invalid in [
+            "",
+            "  ",
+            "ab",
+            &"a".repeat(101),
+            "https://name:fixture@example.test/",
+            "hidden\u{200B} format",
+        ] {
+            assert!(matches!(
+                create(invalid, MuteScope::Title, Mode::Preview, None).validated(),
+                Err(Failure::InvalidInput)
+            ));
+        }
+        assert!(matches!(
+            create("giveaway", MuteScope::Title, Mode::Apply, None).validated(),
+            Err(Failure::PreviewRequired)
+        ));
+        assert!(matches!(
+            create("giveaway", MuteScope::Title, Mode::Apply, Some(request_id)).validated(),
+            Err(Failure::InvalidInput)
+        ));
+        assert!(matches!(
+            create("  giveaway  ", MuteScope::TitleAndBody, Mode::Preview, None).validated(),
+            Ok(Mutation::CreateMuteKeyword { keyword, scope })
+                if keyword == "giveaway" && scope == MuteScope::TitleAndBody
+        ));
+        assert_eq!(
+            MuteScope::TitleAndBody.into_domain(),
+            MuteKeywordScope::TitleAndBody
+        );
     }
 }

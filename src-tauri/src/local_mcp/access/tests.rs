@@ -136,6 +136,7 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         on_label_change: Arc::new(|_| {}),
         on_folder_change: Arc::new(|_| {}),
         on_unsubscribe_change: Arc::new(|_| {}),
+        on_mute_keyword_change: Arc::new(|_| {}),
         syncing: Arc::default(),
         organization_writes: Arc::default(),
         remote_move: None,
@@ -705,6 +706,7 @@ fn write_worker() -> WorkerState {
         on_label_change: Arc::new(|_| {}),
         on_folder_change: Arc::new(|_| {}),
         on_unsubscribe_change: Arc::new(|_| {}),
+        on_mute_keyword_change: Arc::new(|_| {}),
         syncing: Arc::default(),
         organization_writes: Arc::default(),
         remote_move: None,
@@ -840,6 +842,7 @@ fn toggling_standalone_read_preserves_the_existing_inbox_write_preview() {
             original.on_label_change.clone(),
             original.on_folder_change.clone(),
             original.on_unsubscribe_change.clone(),
+            original.on_mute_keyword_change.clone(),
             scopes,
             old_routes,
         )
@@ -1208,6 +1211,37 @@ fn organization_worker(account: &str, inbox_enabled: bool) -> (Access, WorkerSta
         Arc::new(|_| {}),
         Arc::new(|_| {}),
         Arc::new(|_| {}),
+        Arc::new(|_| {}),
+        scopes,
+        BTreeMap::new(),
+    )
+    .unwrap();
+    (access, routes.remove(account).unwrap())
+}
+
+fn organization_worker_with_read_grant(
+    account: &str,
+    inbox_enabled: bool,
+) -> (Access, WorkerState) {
+    let db = manager();
+    let conn = db.writer();
+    FeedFixture::new(&AccountId("local".into()), "local-feed").insert(conn);
+    if inbox_enabled {
+        join_inbox(conn, account);
+    }
+    let db = Arc::new(Mutex::new(db));
+    let access = Access::default();
+    access.set_read_grant(&db, account, true).unwrap();
+    access.set_organization_grant(&db, account, true).unwrap();
+    let scopes = eligible_scopes(db.lock().unwrap().reader()).unwrap();
+    let mut routes = refresh_routes(
+        db,
+        Arc::default(),
+        access.organization_gate.clone(),
+        Arc::new(|_| {}),
+        Arc::new(|_| {}),
+        Arc::new(|_| {}),
+        Arc::new(|_| {}),
         scopes,
         BTreeMap::new(),
     )
@@ -1476,6 +1510,7 @@ fn an_existing_inbox_preview_still_applies_after_organization_is_enabled() {
         old.on_label_change.clone(),
         old.on_folder_change.clone(),
         old.on_unsubscribe_change.clone(),
+        old.on_mute_keyword_change.clone(),
         scopes,
         BTreeMap::from([("a".into(), old)]),
     )
@@ -1593,6 +1628,7 @@ async fn check_pending_move_recovery(edit_status: usize) {
                 assert_eq!(account, "a");
                 notifications.fetch_add(1, Ordering::Relaxed);
             }),
+            Arc::new(|_| {}),
             Arc::new(|_| {}),
             scopes,
             BTreeMap::new(),
@@ -1744,6 +1780,7 @@ fn an_organization_receipt_owns_its_id_even_when_an_inbox_preview_exists() {
         old.on_label_change.clone(),
         old.on_folder_change.clone(),
         old.on_unsubscribe_change.clone(),
+        old.on_mute_keyword_change.clone(),
         scopes,
         BTreeMap::from([("a".into(), old)]),
     )
@@ -1882,6 +1919,7 @@ async fn debug_profile_pairing_requires_a_grant_and_authenticates_the_standalone
                 Arc::new(|_| {}),
                 Arc::new(|_| {}),
                 Arc::new(|_| {}),
+                Arc::new(|_| {}),
             )
         })
     };
@@ -1919,6 +1957,7 @@ mod folder_rename;
 mod folder_rename_remote;
 mod label_delete;
 mod label_rename;
+mod mute_keyword;
 mod subscription_rename;
 mod subscription_rename_remote;
 mod unsubscribe;

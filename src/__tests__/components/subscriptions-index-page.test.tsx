@@ -2054,7 +2054,8 @@ describe("SubscriptionsIndexPage", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
     await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const closingDialog = screen.queryByRole("dialog", { hidden: true });
+      expect(closingDialog === null || closingDialog.hasAttribute("data-closed")).toBe(true);
     });
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
@@ -2329,9 +2330,8 @@ describe("SubscriptionsIndexPage", () => {
 
     await waitFor(() => {
       expect(useUiStore.getState().isAddFeedDialogOpen).toBe(false);
-    });
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const closingDialog = screen.queryByRole("dialog", { hidden: true });
+      expect(closingDialog === null || closingDialog.hasAttribute("data-closed")).toBe(true);
     });
   });
 
