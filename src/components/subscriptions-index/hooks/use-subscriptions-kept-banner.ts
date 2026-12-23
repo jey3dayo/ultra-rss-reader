@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { resolveSubscriptionKeptBannerMode } from "@/lib/subscriptions/subscription-kept-visibility";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
-import type { SubscriptionsKeptBanner } from "../subscriptions-kept-banner";
+import type { SubscriptionsKeptBanner, SubscriptionsKeptReset } from "../subscriptions-kept-banner";
 
 type UseSubscriptionsKeptBannerParams = {
   activeSummaryFilter: SubscriptionSummaryFilterKey;
@@ -26,25 +26,25 @@ export function useSubscriptionsKeptBanner({
     return null;
   }
 
-  const common = {
-    resetLabel: t("kept_banner_reset"),
-    resetScopeLabel: t("kept_banner_summary", { count: existingKeptCount }),
+  const reset: SubscriptionsKeptReset | null = {
+    label: t("kept_banner_reset"),
+    scopeLabel: t("kept_banner_summary", { count: existingKeptCount }),
     onReset: () => onRequestReset(existingKeptCount),
   };
   switch (resolveSubscriptionKeptBannerMode({ activeSummaryFilter, showKept, hiddenKeptCount })) {
     case "hidden":
       return {
-        ...common,
         message: t("kept_banner_hidden", { count: hiddenKeptCount }),
         toggle: { label: t("kept_banner_show"), onClick: onToggleShowKept },
+        reset: null,
       };
     case "shown":
       return {
-        ...common,
         message: t("kept_banner_shown", { count: hiddenKeptCount }),
         toggle: { label: t("kept_banner_hide"), onClick: onToggleShowKept },
+        reset,
       };
     case "summary":
-      return { ...common, message: null, toggle: null };
+      return { message: null, toggle: null, reset };
   }
 }

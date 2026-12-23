@@ -28,6 +28,7 @@ import type {
   SubscriptionsKeptMarker,
   SubscriptionsLatestArticleLabels,
 } from "./subscriptions-list-row";
+import { SubscriptionsListTopBar } from "./subscriptions-list-top-bar";
 import { type SubscriptionsListLoadState, SubscriptionsListLoadStatus } from "./subscriptions-load-status";
 import { type SubscriptionsSearchCondition, SubscriptionsSearchConditionView } from "./subscriptions-search-condition";
 
@@ -283,10 +284,13 @@ export function SubscriptionsListPane({
         onAddFeed={onAddFeed}
         filterBar={filterBar}
         keptBanner={showKeptBanner ? keptBanner : null}
-        bulkSelection={bulkSelection}
         bulkRunStatus={bulkRunStatus}
-        bulkToggleDisabled={loading || listUnavailable}
         onSearchQueryChange={onSearchQueryChange}
+      />
+      <SubscriptionsListTopBar
+        bulkSelection={bulkSelection}
+        bulkToggleDisabled={loading || listUnavailable}
+        keptReset={showKeptBanner ? (keptBanner?.reset ?? null) : null}
       />
       <div
         ref={scrollRegionRef}

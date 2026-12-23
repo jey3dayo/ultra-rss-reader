@@ -201,7 +201,7 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
-  it("toggles the same header button into an end action while selecting", async () => {
+  it("toggles the same list-top button into an end action while selecting", async () => {
     const user = userEvent.setup();
     const onEnd = vi.fn();
     renderListPane(buildBulkRows(), { bulkSelection: buildBulkSelection({ onEnd }) });
@@ -398,7 +398,7 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(actionBarPanel).toHaveAttribute("data-state", "closed");
   });
 
-  it("keeps one header toggle element whose accessible name is only the active label", () => {
+  it("keeps one list-top toggle element whose accessible name is only the active label", () => {
     const { rerender } = render(buildBulkPaneElement(buildBulkSelection({ mode: false })));
     const toggle = screen.getByRole("button", { name: "まとめて選択" });
     expect(toggle).toHaveAccessibleName("まとめて選択");
@@ -408,7 +408,7 @@ describe("SubscriptionsListPane bulk selection", () => {
     expect(toggle).toHaveAccessibleName("選択を終了");
   });
 
-  it("ends selection from the action bar and returns focus to the header toggle", async () => {
+  it("ends selection from the action bar and returns focus to the list-top toggle", async () => {
     const user = userEvent.setup();
     const onEnd = vi.fn();
     renderListPane(buildBulkRows(), {

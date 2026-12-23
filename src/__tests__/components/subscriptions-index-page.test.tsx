@@ -2039,15 +2039,14 @@ describe("SubscriptionsIndexPage", () => {
     const banner = await screen.findByTestId("subscriptions-kept-banner");
     expect(screen.getByText("「90日以上未更新」に一致する購読はありません")).toBeInTheDocument();
     expect(within(banner).getByText("見直し対象外 1件を非表示")).toBeInTheDocument();
-    expect(
-      within(banner).getByRole("button", { description: "このアカウント全体で見直し対象外：2件" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "見直し対象外をすべて取り消す" })).not.toBeInTheDocument();
 
     await user.click(within(banner).getByRole("button", { name: "表示する" }));
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
     expect(within(banner).getByText("見直し対象外 1件を表示中")).toBeInTheDocument();
+    expect(screen.getByText("このアカウント全体で見直し対象外：2件")).toBeInTheDocument();
 
-    await user.click(within(banner).getByRole("button", { name: "見直し対象外をすべて取り消す" }));
+    await user.click(screen.getByRole("button", { name: "見直し対象外をすべて取り消す" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Local の見直し対象外（2件）をすべて取り消します/)).toBeInTheDocument();
     expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
@@ -2060,7 +2059,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
 
-    await user.click(within(banner).getByRole("button", { name: "見直し対象外をすべて取り消す" }));
+    await user.click(screen.getByRole("button", { name: "見直し対象外をすべて取り消す" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "見直し対象外をすべて取り消す" }),
     );
@@ -2317,7 +2316,13 @@ describe("SubscriptionsIndexPage", () => {
     addFeed.focus();
     await user.tab();
     expect(search).toHaveFocus();
-    await user.tab();
+    for (
+      let attempts = 0;
+      attempts < 6 && document.activeElement !== screen.getByRole("button", { name: "まとめて選択" });
+      attempts++
+    ) {
+      await user.tab();
+    }
     expect(screen.getByRole("button", { name: "まとめて選択" })).toHaveFocus();
 
     await user.click(addFeed);
