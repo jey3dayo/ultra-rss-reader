@@ -18,6 +18,30 @@ export function createMockTag({ name, color }: ParsedBrowserMockArgs<"create_tag
   return cloneMockResponse(tag);
 }
 
+export function createMockTagAndAssignArticle({
+  articleId,
+  name,
+  color,
+}: ParsedBrowserMockArgs<"create_tag_and_assign_article">) {
+  let tag = mockTags.find((t) => t.name === name);
+  if (!tag) {
+    tag = {
+      id: `dev-tag-${takeNextDevMockTagId()}`,
+      name,
+      color: color ?? null,
+    };
+    mockTags.push(tag);
+  }
+  const exists = mockArticleTags.some((at) => at.article_id === articleId && at.tag_id === tag.id);
+  if (!exists) {
+    mockArticleTags.push({
+      article_id: articleId,
+      tag_id: tag.id,
+    });
+  }
+  return cloneMockResponse(tag);
+}
+
 export function renameMockTag({ tagId, name, color }: ParsedBrowserMockArgs<"rename_tag">) {
   const renameIdx = mockTags.findIndex((t) => t.id === tagId);
   if (renameIdx >= 0) {
