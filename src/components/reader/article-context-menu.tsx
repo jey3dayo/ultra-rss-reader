@@ -9,6 +9,8 @@ import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
 import { openArticleInExternalBrowser, resolveExternalBrowserUrl } from "./article-browser-actions";
 import { ArticleContextMenuView } from "./article-context-menu-view";
+import { ArticleTagCreateDialog } from "./article-tag-create-dialog";
+import { ArticleTagMenu } from "./article-tag-menu";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedEditDialog } from "./feed-edit-dialog";
@@ -36,6 +38,7 @@ export function ArticleContextMenu({
   const targetSourceFeed = contextMenuTarget.sourceFeed;
   const feedSiteUrl = targetSourceFeed ? resolveExternalBrowserUrl(targetSourceFeed.site_url) : null;
   const [feedEditTarget, setFeedEditTarget] = useState<FeedDto | null>(null);
+  const [tagCreateTarget, setTagCreateTarget] = useState<ArticleDto | null>(null);
   const showToast = useUiStore((s) => s.showToast);
   const commands = useArticleCommands(targetArticle);
 
@@ -82,6 +85,12 @@ export function ArticleContextMenu({
               )
             : undefined
         }
+        tagsMenu={
+          <ArticleTagMenu
+            article={targetArticle}
+            onCreateNew={() => openReaderDialog(() => setTagCreateTarget(targetArticle))}
+          />
+        }
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
         onEditSourceFeed={
           targetSourceFeed
@@ -103,6 +112,9 @@ export function ArticleContextMenu({
             }
           }}
         />
+      ) : null}
+      {tagCreateTarget ? (
+        <ArticleTagCreateDialog article={tagCreateTarget} close={() => setTagCreateTarget(null)} />
       ) : null}
     </ContextMenu.Root>
   );

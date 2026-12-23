@@ -49,6 +49,7 @@ export {
   createFolderArgs,
   createMuteKeywordArgs,
   createOrUpdateBrowserWebviewArgs,
+  createTagAndAssignArticleArgs,
   createTagArgs,
   deleteAccountArgs,
   deleteFeedArgs,

@@ -54,6 +54,7 @@ const INTENTIONALLY_UNHANDLED_DEFAULT_MOCK_COMMANDS = [
   "copy_to_clipboard",
   "create_feed_tag",
   "create_folder",
+  "create_tag_and_assign_article",
   "reorder_folders",
   "reset_folder_order",
   "delete_feed",

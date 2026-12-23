@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { ContextMenu } from "@/design-system/context-menu";
 import { ArticleMenuPositioner } from "./article-menu-positioner";
 import { CONTEXT_MENU_ACTION_IDS } from "./context-menu-action-policy";
@@ -12,6 +12,7 @@ type ArticleContextMenuViewProps = {
   copyArticleLinkLabel?: string;
   openFeedSiteLabel?: string;
   editSourceFeedLabel?: string;
+  tagsMenu?: ReactNode;
   onToggleRead: () => void;
   onToggleStar: () => void;
   onOpenInBrowser?: () => void;
@@ -28,6 +29,7 @@ export function ArticleContextMenuView({
   copyArticleLinkLabel,
   openFeedSiteLabel,
   editSourceFeedLabel,
+  tagsMenu,
   onToggleRead,
   onToggleStar,
   onOpenInBrowser,
@@ -58,6 +60,7 @@ export function ArticleContextMenuView({
           >
             {toggleStarLabel}
           </ContextMenu.Item>
+          {tagsMenu}
           {hasSecondaryActions && (
             <>
               <ContextMenu.Separator className={contextMenuStyles.separator} />
