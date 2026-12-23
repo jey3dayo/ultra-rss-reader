@@ -316,10 +316,12 @@ export const BulkSelecting: Story = {
     kept: { feedIds: new Set(["feed-3"]), chipLabel: "Excluded from review" },
     keptBanner: {
       message: null,
-      resetScopeLabel: enSubscriptions.kept_banner_summary_one,
       toggle: null,
-      resetLabel: enSubscriptions.kept_banner_reset,
-      onReset: fn(),
+      reset: {
+        label: enSubscriptions.kept_banner_reset,
+        scopeLabel: enSubscriptions.kept_banner_summary_one,
+        onReset: fn(),
+      },
     },
   },
 };

@@ -1,24 +1,10 @@
-import { cva } from "class-variance-authority";
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { Button, Input } from "@/design-system";
 import { SubscriptionTagControls } from "./subscription-tags";
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
-import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
 import { type SubscriptionsKeptBanner, SubscriptionsKeptBannerView } from "./subscriptions-kept-banner";
-
-const bulkToggleLabelVariants = cva(
-  "col-start-1 row-start-1 transition-[opacity,visibility] duration-(--motion-duration-content-swap) ease-standard",
-  {
-    variants: {
-      active: {
-        true: "visible opacity-100",
-        false: "invisible opacity-0",
-      },
-    },
-  },
-);
 
 type SubscriptionsListPaneHeaderProps = {
   heading: string;
@@ -31,41 +17,9 @@ type SubscriptionsListPaneHeaderProps = {
   onAddFeed?: () => void;
   filterBar?: SubscriptionsFilterBarProps;
   keptBanner?: SubscriptionsKeptBanner | null;
-  bulkSelection?: SubscriptionsBulkSelection;
   bulkRunStatus?: SubscriptionsBulkRunStatus | null;
-  bulkToggleDisabled: boolean;
   onSearchQueryChange: (query: string) => void;
 };
-
-function BulkSelectionToggle({
-  bulkSelection,
-  disabled,
-}: {
-  bulkSelection: SubscriptionsBulkSelection;
-  disabled: boolean;
-}) {
-  const selecting = bulkSelection.mode;
-
-  return (
-    <Button
-      ref={bulkSelection.toggleButtonRef}
-      type="button"
-      variant="ghost"
-      disabled={disabled}
-      onClick={selecting ? bulkSelection.onEnd : bulkSelection.onStart}
-      size="multiline"
-    >
-      <span className="grid justify-items-center">
-        <span aria-hidden={selecting ? "true" : undefined} className={bulkToggleLabelVariants({ active: !selecting })}>
-          {bulkSelection.labels.start}
-        </span>
-        <span aria-hidden={selecting ? undefined : "true"} className={bulkToggleLabelVariants({ active: selecting })}>
-          {bulkSelection.labels.end}
-        </span>
-      </span>
-    </Button>
-  );
-}
 
 export function SubscriptionsListPaneHeader({
   heading,
@@ -78,9 +32,7 @@ export function SubscriptionsListPaneHeader({
   onAddFeed,
   filterBar,
   keptBanner,
-  bulkSelection,
   bulkRunStatus,
-  bulkToggleDisabled,
   onSearchQueryChange,
 }: SubscriptionsListPaneHeaderProps) {
   const addFeedButton =
@@ -120,14 +72,7 @@ export function SubscriptionsListPaneHeader({
         </h2>
         {addFeedButton}
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {searchField}
-        {bulkSelection ? (
-          <div className="ml-auto max-w-full">
-            <BulkSelectionToggle bulkSelection={bulkSelection} disabled={bulkToggleDisabled} />
-          </div>
-        ) : null}
-      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{searchField}</div>
       <SubscriptionTagControls />
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
