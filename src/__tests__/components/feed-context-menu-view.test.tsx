@@ -169,6 +169,36 @@ describe("FeedContextMenuView", () => {
     expect(screen.queryByRole("menuitemradio")).not.toBeInTheDocument();
   });
 
+  it("renders the display preset menu between edit and the labels menu", () => {
+    render(
+      <ContextMenu.Root open>
+        <FeedContextMenuView
+          openSiteLabel="Open site"
+          openInSubscriptionsLabel="Open in Subscriptions"
+          markAllReadLabel="Mark all as read"
+          markOldUnreadReadLabel="Mark old unread as read"
+          oldUnreadDayLabel={(days) => `${days} days`}
+          unsubscribeLabel="Unsubscribe…"
+          editLabel="Edit…"
+          displayPresetMenu={<div data-testid="display-preset-menu" />}
+          labelsMenu={<div data-testid="labels-menu" />}
+          onOpenSite={vi.fn()}
+          onOpenInSubscriptions={vi.fn()}
+          onMarkAllRead={vi.fn()}
+          onMarkOldUnreadRead={vi.fn()}
+          onUnsubscribe={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      </ContextMenu.Root>,
+    );
+
+    const edit = screen.getByRole("menuitem", { name: "Edit…" });
+    const preset = screen.getByTestId("display-preset-menu");
+    const labels = screen.getByTestId("labels-menu");
+    expect(edit.compareDocumentPosition(preset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(preset.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("hides mark all read when the feed has no unread articles", () => {
     const onMarkAllRead = vi.fn();
 

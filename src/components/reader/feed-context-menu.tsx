@@ -16,6 +16,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { openFeedSiteInBrowser } from "./feed-context-menu-actions";
 import { FeedContextMenuView } from "./feed-context-menu-view";
+import { FeedDisplayPresetMenu } from "./feed-display-preset-menu";
 import { FeedEditDialog } from "./feed-edit-dialog";
 import { FeedFolderMenu } from "./feed-folder-menu";
 import { FeedLabelMenu } from "./feed-label-menu";
@@ -186,6 +187,7 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
+        displayPresetMenu={<FeedDisplayPresetMenu feed={feed} />}
         labelsMenu={
           onEditTags ? <FeedLabelMenu feed={feed} onManage={() => openReaderDialog(onEditTags)} /> : undefined
         }

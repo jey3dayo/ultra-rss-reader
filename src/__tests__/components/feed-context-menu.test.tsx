@@ -32,6 +32,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite,
     onMarkSameSiteFeedsRead,
     onUnsubscribe,
+    displayPresetMenu,
     labelsMenu,
   }: {
     openSiteLabel: string;
@@ -41,6 +42,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite: () => void;
     onMarkSameSiteFeedsRead?: () => void;
     onUnsubscribe: () => void;
+    displayPresetMenu?: ReactNode;
     labelsMenu?: ReactNode;
   }) => (
     <>
@@ -55,9 +57,14 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
       <button type="button" onClick={onUnsubscribe}>
         Unsubscribe…
       </button>
+      {displayPresetMenu}
       {labelsMenu}
     </>
   ),
+}));
+
+vi.mock("@/components/reader/feed-display-preset-menu", () => ({
+  FeedDisplayPresetMenu: () => <div data-testid="display-preset-menu" />,
 }));
 
 vi.mock("@/components/reader/feed-label-menu", () => ({
@@ -245,6 +252,12 @@ describe("FeedContextMenuContent", () => {
     } else {
       expect(unsubscribeDialogPropsRef.current?.open).toBe(true);
     }
+  });
+
+  it("wires the display preset menu into the feed context menu", () => {
+    renderFeedMenu(sampleFeeds[0]);
+
+    expect(screen.getByTestId("display-preset-menu")).toBeInTheDocument();
   });
 
   it("hides mark same-site feeds item when only one feed exists", () => {
