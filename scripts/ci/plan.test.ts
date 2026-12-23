@@ -664,3 +664,36 @@ test("formatJobResults reports every job missing when needs is not an object", (
     assert.ok(statuses.every((line) => line.endsWith(": missing")));
   }
 });
+
+test("release retries unsuccessful macOS smoke without blocking publication", (context) => {
+  const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+  const job = workflow.split("  dispatch-macos-smoke:")[1]?.split("\n  preflight:")[0];
+  assert.ok(job);
+  assert.match(job, /^ {4}continue-on-error: true$/m);
+  if (spawnSync("jq", ["--version"]).error || process.platform === "win32") {
+    context.diagnostic("Smoke dispatch simulation requires bash and jq");
+    return;
+  }
+  const script = job.match(/run: \|\n((?: {10}.*\n)+)/)?.[1];
+  assert.ok(script);
+  const mock = 'gh() { if [[ "$1" == api ]]; then echo "$RUNS"; else echo "$@"; fi; }';
+  for (const [status, conclusion, retry] of [
+    ["completed", "cancelled", true],
+    ["completed", "failure", true],
+    ["completed", "success", false],
+    ["in_progress", null, false],
+  ] as const) {
+    const run = { head_branch: "v1", event: "workflow_dispatch", id: 1, status, conclusion };
+    const output = execFileSync("bash", ["-c", `${mock}\n${script}`], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        RELEASE_TAG: "v1",
+        GH_REPO: "test/repo",
+        GITHUB_SHA: "abc",
+        RUNS: JSON.stringify({ workflow_runs: [run] }),
+      },
+    });
+    assert.equal(output.trim(), retry ? "workflow run native-smoke-macos.yml --ref v1" : "");
+  }
+});

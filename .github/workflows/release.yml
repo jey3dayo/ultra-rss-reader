@@ -35,6 +35,7 @@ concurrency:
 jobs:
   # GITHUB_TOKEN tag pushes skip push workflows. Keep this retry independent of release creation.
   dispatch-macos-smoke:
+    continue-on-error: true
     if: >-
       github.event_name == 'workflow_dispatch' && !inputs.dry_run && !inputs.reuse_existing_assets &&
       startsWith(github.ref, 'refs/tags/v') && github.ref_name == inputs.release_tag
@@ -51,10 +52,15 @@ jobs:
         run: |
           set -euo pipefail
           runs=$(gh api --paginate "repos/$GH_REPO/actions/workflows/native-smoke-macos.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
-            jq -r '.workflow_runs[] | select(.head_branch == env.RELEASE_TAG and (.event == "push" or .event == "workflow_dispatch")) | .id')
+            jq -r '.workflow_runs[] | select(.head_branch == env.RELEASE_TAG and
+              (.event == "push" or .event == "workflow_dispatch") and
+              (.status != "completed" or .conclusion == "success")) | .id')
           if [[ -z "$runs" ]]; then
             gh workflow run native-smoke-macos.yml --ref "$RELEASE_TAG"
           fi
+      - name: Report macOS smoke dispatch failure
+        if: failure()
+        run: echo "::warning::Could not confirm macOS smoke. Re-run this job or manually dispatch native-smoke-macos.yml for the release tag."
 
   preflight:
     permissions:
