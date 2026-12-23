@@ -397,6 +397,18 @@ fn filters_unsafe_srcset_candidates_while_retaining_safe_urls() {
 }
 
 #[test]
+fn keeps_entity_encoded_safe_srcset_candidates() {
+    let input = r#"<img srcset="https&#58;//example.com/a.jpg 1x, https://example.com/b.jpg 2x">"#;
+
+    let output = sanitize_html(input);
+
+    assert!(
+        output.contains(r#"srcset="https://example.com/a.jpg 1x, https://example.com/b.jpg 2x""#),
+        "entity-encoded safe candidates should survive: {output}"
+    );
+}
+
+#[test]
 fn filters_srcset_parser_edge_case_corpus_by_url_safety_boundary() {
     let huge_srcset = (0..64)
         .map(|index| format!("https://example.com/hero-{index}.jpg {index}w"))
