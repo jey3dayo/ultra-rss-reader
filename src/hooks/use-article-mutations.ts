@@ -11,6 +11,7 @@ import {
   markAccountStarredRead,
   markArticleRead,
   markFeedRead,
+  markFeedTagRead,
   markFolderRead,
   markOldUnreadRead,
   recordArticleView,
@@ -293,6 +294,13 @@ export const useMarkFeedRead = createMutation(guardBulkRead(markFeedRead), (qc, 
 
 export const useMarkFolderRead = createMutation(guardBulkRead(markFolderRead), (qc, _folderId, markedArticleIds) =>
   patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds),
+);
+
+// Unguarded: the tag scope itself is the filter, so a tag-filtered
+// selection must not block marking that tag's articles read.
+export const useMarkFeedTagRead = createMutation(
+  ({ accountId, tagId }: { accountId: string; tagId: string }) => markFeedTagRead(accountId, tagId),
+  (qc, _input, markedArticleIds) => patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds),
 );
 export function useToggleStar() {
   const qc = useQueryClient();

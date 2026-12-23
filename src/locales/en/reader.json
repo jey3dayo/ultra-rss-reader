@@ -258,6 +258,8 @@
   "confirm_mark_feed_read_other": "Mark {{count, count}} articles in this feed as read?",
   "confirm_mark_folder_read_one": "Mark 1 article in this folder as read?",
   "confirm_mark_folder_read_other": "Mark {{count, count}} articles in this folder as read?",
+  "confirm_mark_feed_tag_read_one": "Mark 1 article in this feed tag as read?",
+  "confirm_mark_feed_tag_read_other": "Mark {{count, count}} articles in this feed tag as read?",
   "mark_read_count_accessible_label_one": "Mark 1 article as read. Use Mark as unread to reverse individual articles.",
   "mark_read_count_accessible_label_other": "Mark {{count, count}} articles as read. Use Mark as unread to reverse individual articles.",
   "edit_feed": "Edit feed",

@@ -57,6 +57,7 @@ commands.allow = [
   "clear_article_view_history",
   "mark_articles_read",
   "mark_feed_read",
+  "mark_feed_tag_read",
   "mark_folder_read",
   "toggle_article_star",
   "import_opml",
