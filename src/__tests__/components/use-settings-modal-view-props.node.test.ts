@@ -132,7 +132,7 @@ describe("settings modal view model", () => {
     ]);
   });
 
-  it("omits the sync toggle state for local accounts because they cannot disable sync", () => {
+  it("includes the sync toggle state for local accounts", () => {
     const [item] = buildAccountNavItems({
       accounts: [
         {
@@ -144,13 +144,14 @@ describe("settings modal view model", () => {
           sync_interval_secs: 3600,
           sync_on_startup: true,
           sync_on_wake: false,
-          sync_enabled: true,
+          sync_enabled: false,
           keep_read_items_days: 30,
         },
       ],
       settingsAccountId: null,
     });
 
-    expect(item).not.toHaveProperty("syncEnabled");
+    expect(item.syncEnabled).toBe(false);
+    expect(item.syncPending).toBe(false);
   });
 });

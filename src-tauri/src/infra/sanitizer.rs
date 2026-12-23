@@ -47,6 +47,9 @@ fn sanitize_article_html(raw: &str) -> String {
         return String::new();
     }
 
+    // Ammonia drops a whole `srcset` attribute when any candidate fails its
+    // scheme check, so prune unsafe candidates before handing the markup over.
+    let prepared = prefilter_srcset_attributes(raw);
     let sanitized = ammonia::Builder::default()
         .add_tags(SANITIZER_ADDED_TAGS)
         .add_generic_attributes(SANITIZER_GENERIC_ATTRS)
@@ -77,7 +80,7 @@ fn sanitize_article_html(raw: &str) -> String {
 
             Some(Cow::Borrowed(value))
         })
-        .clean(raw)
+        .clean(&prepared)
         .to_string();
 
     apply_reader_media_policy(&sanitized)
@@ -101,6 +104,159 @@ fn filter_srcset(srcset: &str) -> Option<String> {
         .join(", ");
 
     (!filtered.is_empty()).then_some(filtered)
+}
+
+fn prefilter_srcset_attributes(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(raw.len());
+    let mut index = 0;
+    let mut in_tag = false;
+    let mut quote: Option<u8> = None;
+
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if !in_tag {
+            out.push(byte);
+            if byte == b'<' {
+                in_tag = true;
+            }
+            index += 1;
+            continue;
+        }
+
+        if let Some(quote_byte) = quote {
+            out.push(byte);
+            if byte == quote_byte {
+                quote = None;
+            }
+            index += 1;
+            continue;
+        }
+
+        if byte == b'>' {
+            in_tag = false;
+            out.push(byte);
+            index += 1;
+            continue;
+        }
+
+        // A quote only opens a quoted value when it follows `=`; a quote
+        // inside an unquoted value is literal text, not a delimiter.
+        let follows_equals = index > 0
+            && bytes[..index]
+                .iter()
+                .rev()
+                .find(|candidate| !candidate.is_ascii_whitespace())
+                .is_some_and(|candidate| *candidate == b'=');
+        if follows_equals && matches!(byte, b'"' | b'\'') {
+            quote = Some(byte);
+            out.push(byte);
+            index += 1;
+            continue;
+        }
+
+        // Only treat `srcset` as an attribute when it follows whitespace,
+        // `>`, or `/`, so `data-srcset` and similar names pass through.
+        let preceded_by_separator =
+            index == 0 || matches!(bytes[index - 1], b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/');
+        if preceded_by_separator
+            && bytes[index..].len() >= 6
+            && bytes[index..index + 6].eq_ignore_ascii_case(b"srcset")
+        {
+            let mut cursor = index + 6;
+            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                cursor += 1;
+            }
+            if cursor < bytes.len() && bytes[cursor] == b'=' {
+                cursor += 1;
+                while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+                    cursor += 1;
+                }
+                let (value, next) = if cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'')
+                {
+                    let quote_byte = bytes[cursor];
+                    let start = cursor + 1;
+                    let end = bytes[start..]
+                        .iter()
+                        .position(|candidate| *candidate == quote_byte)
+                        .map(|offset| start + offset)
+                        .unwrap_or(bytes.len());
+                    (
+                        &raw[start..end],
+                        end.min(bytes.len()) + usize::from(end < bytes.len()),
+                    )
+                } else {
+                    let start = cursor;
+                    let end = bytes[start..]
+                        .iter()
+                        .position(|candidate| candidate.is_ascii_whitespace() || *candidate == b'>')
+                        .map(|offset| start + offset)
+                        .unwrap_or(bytes.len());
+                    (&raw[start..end], end)
+                };
+                if let Some(filtered) = filter_srcset(&decode_html_entities(value)) {
+                    out.extend_from_slice(b"srcset=\"");
+                    out.extend_from_slice(
+                        filtered
+                            .replace('&', "&amp;")
+                            .replace('"', "&quot;")
+                            .as_bytes(),
+                    );
+                    out.push(b'"');
+                }
+                index = next;
+                continue;
+            }
+        }
+
+        out.push(byte);
+        index += 1;
+    }
+
+    String::from_utf8(out).expect("prefilter preserves valid UTF-8")
+}
+
+/// Decode the character references a `srcset` value may carry before
+/// filtering, so `https&#58;//...` is judged on the URL ammonia would see.
+/// Unknown or malformed references pass through unchanged.
+fn decode_html_entities(value: &str) -> String {
+    let mut decoded = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(index) = rest.find('&') {
+        decoded.push_str(&rest[..index]);
+        rest = &rest[index + 1..];
+        let Some(end) = rest.find(';') else {
+            decoded.push('&');
+            break;
+        };
+        let body = &rest[..end];
+        let replacement = match body {
+            "amp" => Some('&'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "colon" => Some(':'),
+            _ if body.starts_with('#') => body[1..]
+                .strip_prefix('x')
+                .and_then(|digits| u32::from_str_radix(digits, 16).ok())
+                .or_else(|| body[1..].parse::<u32>().ok())
+                .and_then(char::from_u32),
+            _ => None,
+        };
+        match replacement {
+            Some(character) => {
+                decoded.push(character);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                decoded.push('&');
+                rest = &rest[..end + 1];
+            }
+        }
+    }
+    decoded.push_str(rest);
+    decoded
 }
 
 fn srcset_candidates(srcset: &str) -> impl Iterator<Item = &str> {

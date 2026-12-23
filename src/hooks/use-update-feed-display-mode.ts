@@ -15,7 +15,7 @@ type UpdateFeedDisplaySettingsOptions = {
 
 export function useUpdateFeedDisplaySettings() {
   const { t } = useTranslation("reader");
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const showToast = useUiStore((state) => state.showToast);
   const latestRequestIdRef = useRef(0);
 
@@ -28,10 +28,10 @@ export function useUpdateFeedDisplaySettings() {
     ): Promise<boolean> => {
       const requestId = latestRequestIdRef.current + 1;
       latestRequestIdRef.current = requestId;
-      await qc.cancelQueries({ queryKey: queryKeys.feeds.root });
-      const previousFeedsQueries = qc.getQueriesData<FeedDto[]>({ queryKey: queryKeys.feeds.root });
+      await queryClient.cancelQueries({ queryKey: queryKeys.feeds.root });
+      const previousFeedsQueries = queryClient.getQueriesData<FeedDto[]>({ queryKey: queryKeys.feeds.root });
 
-      qc.setQueriesData<FeedDto[]>({ queryKey: queryKeys.feeds.root }, (prev) =>
+      queryClient.setQueriesData<FeedDto[]>({ queryKey: queryKeys.feeds.root }, (prev) =>
         prev?.map((feed) =>
           feed.id === feedId ? { ...feed, reader_mode: readerMode, web_preview_mode: webPreviewMode } : feed,
         ),
@@ -43,7 +43,7 @@ export function useUpdateFeedDisplaySettings() {
           return false;
         }
         for (const [queryKey, previousFeeds] of previousFeedsQueries) {
-          qc.setQueryData(queryKey, previousFeeds);
+          queryClient.setQueryData(queryKey, previousFeeds);
         }
         const error = Result.unwrapError(result);
         if (onError) {
@@ -66,9 +66,9 @@ export function useUpdateFeedDisplaySettings() {
         return false;
       }
 
-      invalidateFeedRootQueries(qc, "feed-display-update");
+      invalidateFeedRootQueries(queryClient, "feed-display-update");
       return true;
     },
-    [qc, showToast, t],
+    [queryClient, showToast, t],
   );
 }

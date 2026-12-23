@@ -95,6 +95,7 @@ export type UiState = {
   expandedFolderIds: Set<string>;
   isFeedsSectionOpen: boolean;
   isTagsSectionOpen: boolean;
+  isFeedTagsSectionOpen: boolean;
   settingsOpen: boolean;
   settingsSearchRequest: SettingsControlFocusRequest | null;
   settingsCategory: SettingsCategory;
@@ -178,6 +179,7 @@ export type UiActions = {
   setExpandedFolders: (folderIds: Iterable<string>) => void;
   setIsFeedsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   setIsTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
+  setIsFeedTagsSectionOpen: (open: boolean | ((current: boolean) => boolean)) => void;
   openSettings: (tab?: SettingsCategory, accountId?: string) => void;
   openSettingsSearchTarget: (target: SettingsSearchTarget) => void;
   closeSettings: () => void;
@@ -265,6 +267,7 @@ export type UiStoreReaderState = Pick<
   | "expandedFolderIds"
   | "isFeedsSectionOpen"
   | "isTagsSectionOpen"
+  | "isFeedTagsSectionOpen"
   | "recentlyReadIds"
   | "retainedArticleIds"
   | "readingResume"
@@ -317,6 +320,7 @@ export type UiStoreReaderActions = Pick<
   | "setExpandedFolders"
   | "setIsFeedsSectionOpen"
   | "setIsTagsSectionOpen"
+  | "setIsFeedTagsSectionOpen"
   | "openSubscriptionsIndex"
   | "closeSubscriptionsWorkspace"
   | "switchSubscriptionsAccount"

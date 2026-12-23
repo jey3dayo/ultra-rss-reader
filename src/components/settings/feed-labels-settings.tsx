@@ -1,4 +1,3 @@
-import { Bookmark } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
@@ -8,7 +7,7 @@ import {
 } from "@/components/settings/account-detail/feed-tag-sync-summary";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
-import { LabeledSelectRow } from "@/design-system";
+import { FeedTagIcon, LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { saveFeedTagColor, useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
@@ -62,7 +61,7 @@ function AccountLabelSync({ account }: { account: AccountDto }) {
   if (account.kind !== "FreshRss") {
     return (
       <p className="flex items-center gap-1.5 text-sm text-foreground-soft">
-        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
+        <FeedTagIcon className="size-3.5" />
         {t("labels.device_only")}
       </p>
     );

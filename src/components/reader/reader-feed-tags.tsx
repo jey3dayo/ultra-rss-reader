@@ -1,8 +1,8 @@
-import { ArrowRight, Bookmark, Settings2 } from "lucide-react";
+import { ArrowRight, Settings2 } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
-import { Button, sidebarSectionLabelClassName } from "@/design-system";
+import { Button, FeedTagIcon, SidebarSectionShell } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
@@ -22,71 +22,79 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
   const openSubscriptions = useUiStore((s) => s.openSubscriptionsIndex);
   const selection = useUiStore((s) => s.selection);
   const selectAll = useUiStore((s) => s.selectAll);
+  const isSectionOpen = useUiStore((s) => s.isFeedTagsSectionOpen);
+  const setIsSectionOpen = useUiStore((s) => s.setIsFeedTagsSectionOpen);
   const activeTagId =
     selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
 
   return (
-    <section aria-label={t("feed_tags.title")} className="px-3 pt-3 pb-2">
-      <div className="flex items-center justify-between px-1.5 pb-1">
-        <h3 className={sidebarSectionLabelClassName}>{t("feed_tags.title")}</h3>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-6 shrink-0"
-          aria-label={t("feed_tags.manage_settings")}
-          title={t("feed_tags.manage_settings")}
-          onClick={() => openSettings("labels")}
-        >
-          <Settings2 aria-hidden="true" className="size-3.5" />
-        </Button>
-      </div>
-      {isError && (
-        <div className="px-1.5">
-          <p role="status" className="text-xs text-foreground-soft">
-            {t(tags ? "feed_tags.cached" : "feed_tags.unavailable")}
-          </p>
-          <Button size="xs" variant="ghost" onClick={() => void refetch()}>
-            {t("feed_tags.retry")}
+    <section aria-label={t("feed_tags.title")}>
+      <SidebarSectionShell
+        title={t("feed_tags.title")}
+        isOpen={isSectionOpen}
+        onToggle={() => setIsSectionOpen((open) => !open)}
+        headerAction={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-6 shrink-0"
+            aria-label={t("feed_tags.manage_settings")}
+            title={t("feed_tags.manage_settings")}
+            onClick={() => openSettings("labels")}
+          >
+            <Settings2 aria-hidden="true" className="size-3.5" />
           </Button>
-        </div>
-      )}
-      {!isError && activeTagId && !tags?.some(({ id }) => id === activeTagId) && (
-        <div className="px-1.5">
-          <p role="status" className="text-xs text-foreground-soft">
-            {t("feed_tags.not_found")}
+        }
+        bodyClassName="space-y-0 pb-2"
+      >
+        {isError && (
+          <div className="px-1.5">
+            <p role="status" className="text-xs text-foreground-soft">
+              {t(tags ? "feed_tags.cached" : "feed_tags.unavailable")}
+            </p>
+            <Button size="xs" variant="ghost" onClick={() => void refetch()}>
+              {t("feed_tags.retry")}
+            </Button>
+          </div>
+        )}
+        {!isError && activeTagId && !tags?.some(({ id }) => id === activeTagId) && (
+          <div className="px-1.5">
+            <p role="status" className="text-xs text-foreground-soft">
+              {t("feed_tags.not_found")}
+            </p>
+            <Button size="xs" variant="ghost" onClick={selectAll}>
+              {t("feed_tags.back_to_all")}
+            </Button>
+          </div>
+        )}
+        {!tags && !isError ? (
+          <p role="status" className="px-1.5 text-xs text-foreground-soft">
+            {t("feed_tags.loading")}
           </p>
-          <Button size="xs" variant="ghost" onClick={selectAll}>
-            {t("feed_tags.back_to_all")}
-          </Button>
-        </div>
-      )}
-      {!tags && !isError ? (
-        <p role="status" className="px-1.5 text-xs text-foreground-soft">
-          {t("feed_tags.loading")}
-        </p>
-      ) : null}
-      {tags?.length === 0 && !isError && (
-        <>
-          <p className="px-1.5 text-xs text-foreground-soft">{t("feed_tags.empty")}</p>
-          <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>
-            <Bookmark aria-hidden="true" className="size-4 shrink-0" />
-            <span className="truncate">{t("feed_tags.manage")}</span>
-            <ArrowRight aria-hidden="true" className="size-3 shrink-0" />
-          </SidebarNavButton>
-        </>
-      )}
-      {tags?.map((tag) => (
-        <SidebarFeedTagRow
-          key={`${accountId}:${tag.id}`}
-          tag={tag}
-          color={colors.get(tag.id)}
-          tags={tags}
-          density={density}
-          selected={activeTagId === tag.id}
-          writable={!isError}
-        />
-      ))}
+        ) : null}
+        {tags?.length === 0 && !isError && (
+          <>
+            <p className="px-1.5 text-xs text-foreground-soft">{t("feed_tags.empty")}</p>
+            <SidebarNavButton density={density} onClick={() => openSubscriptions(undefined, undefined, accountId)}>
+              <FeedTagIcon className="size-4" />
+              <span className="truncate">{t("feed_tags.manage")}</span>
+              <ArrowRight aria-hidden="true" className="size-3 shrink-0" />
+            </SidebarNavButton>
+          </>
+        )}
+        {tags?.map((tag) => (
+          <SidebarFeedTagRow
+            key={`${accountId}:${tag.id}`}
+            tag={tag}
+            color={colors.get(tag.id)}
+            tags={tags}
+            density={density}
+            selected={activeTagId === tag.id}
+            writable={!isError}
+          />
+        ))}
+      </SidebarSectionShell>
     </section>
   );
 }
@@ -137,7 +145,7 @@ function SidebarFeedTagRow({
         if (!menuOpen.current && !event.ctrlKey) selectFeedTag(tag.account_id, tag.id);
       }}
     >
-      <Bookmark aria-hidden="true" className="size-4 shrink-0" color={color} />
+      <FeedTagIcon color={color} className="size-4" />
       <span className="truncate" dir="auto" title={tag.name}>
         {tag.name}
       </span>

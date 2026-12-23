@@ -7,6 +7,7 @@ type SidebarSectionShellProps = {
   isOpen?: boolean;
   onToggle?: () => void;
   contextMenu?: ReactNode;
+  headerAction?: ReactNode;
   headerClassName?: string;
   bodyClassName?: string;
   children?: ReactNode;
@@ -18,6 +19,7 @@ export function SidebarSectionShell({
   isOpen = true,
   onToggle,
   contextMenu,
+  headerAction,
   headerClassName,
   bodyClassName,
   children,
@@ -39,6 +41,7 @@ export function SidebarSectionShell({
               onToggle={onToggle}
               panelId={resolvedPanelId}
               contextMenu={contextMenu}
+              headerAction={headerAction}
             />
           ) : null}
           {!onToggle ? <div className={cn("px-1", sidebarSectionLabelClassName)}>{title}</div> : null}
@@ -49,6 +52,7 @@ export function SidebarSectionShell({
           id={resolvedPanelId}
           data-state={isOpen ? "open" : "closed"}
           aria-hidden={isOpen ? "false" : "true"}
+          inert={isOpen ? undefined : true}
           className="motion-disclosure-panel"
         >
           <div className="motion-disclosure-body">

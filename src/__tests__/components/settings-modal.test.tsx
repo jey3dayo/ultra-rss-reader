@@ -1155,8 +1155,8 @@ describe("SettingsModal", () => {
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     expect(screen.getByText("Later")).toBeInTheDocument();
     expect(screen.getByTestId("tags-settings-row-tag-1")).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-color-dot-tag-1")).toBeInTheDocument();
-    expect(screen.queryByTestId("tags-settings-color-dot-tag-2")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-icon-tag-1")).toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-icon-tag-2")).toBeInTheDocument();
     expect(screen.queryByTestId("tags-settings-swatch-tag-1")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Edit Tech" }));

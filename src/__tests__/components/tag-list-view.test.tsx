@@ -30,7 +30,8 @@ describe("TagListView", () => {
   it("uses the same section toggle inset as the subscriptions header", () => {
     render(<TagListView tagsLabel="Tags" isOpen onToggleOpen={vi.fn()} tags={[]} onSelectTag={vi.fn()} />);
 
-    expect(screen.getByRole("button", { name: "Tags" }).parentElement).toHaveClass("-mr-3", "px-3", "pt-3", "pb-1.5");
+    expect(screen.getByRole("button", { name: "Tags" }).parentElement).toHaveClass("px-3", "pt-3", "pb-1.5");
+    expect(screen.getByRole("button", { name: "Tags" }).parentElement).not.toHaveClass("-mr-3");
   });
 
   it("removes closed tag rows from the tab order", () => {

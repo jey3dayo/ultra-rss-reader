@@ -1,7 +1,6 @@
 use std::sync::Mutex;
 
 use crate::domain::account::{Account, FolderOrderMode};
-use crate::domain::provider::ProviderKind;
 use crate::domain::types::AccountId;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_account::SqliteAccountRepository;
@@ -21,7 +20,6 @@ pub(crate) fn update_sync_settings(
     let existing = repo.find_by_id(id)?.ok_or_else(|| AppError::UserVisible {
         message: "Account not found".into(),
     })?;
-    validate_sync_enabled_for_kind(existing.kind, update.sync_enabled)?;
     repo.update_sync_settings(id, update)?;
     let account = repo.find_by_id(id)?.ok_or_else(|| AppError::UserVisible {
         message: "Account not found".into(),
@@ -31,18 +29,6 @@ pub(crate) fn update_sync_settings(
     }
     let folder_order_mode = repo.get_folder_order_mode(&account.id)?;
     Ok((account, folder_order_mode))
-}
-
-pub(crate) fn validate_sync_enabled_for_kind(
-    kind: ProviderKind,
-    sync_enabled: bool,
-) -> Result<(), AppError> {
-    if !sync_enabled && matches!(kind, ProviderKind::Local) {
-        return Err(AppError::UserVisible {
-            message: "Sync cannot be disabled for a local account".into(),
-        });
-    }
-    Ok(())
 }
 
 pub(crate) fn validate_account_sync_settings(

@@ -16,8 +16,8 @@ describe("TagsSettingsView stories", () => {
     expect(savedTagRows).toHaveLength(2);
     expect(firstRow).toBeInTheDocument();
     expect(secondRow).toBeInTheDocument();
-    expect(screen.getByTestId("tags-settings-color-dot-tag-1")).toBeInTheDocument();
-    expect(screen.queryByTestId("tags-settings-color-dot-tag-2")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-icon-tag-1")).toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-icon-tag-2")).toBeInTheDocument();
     expect(within(firstRow).getByText("Later")).toBeInTheDocument();
     expect(within(secondRow).getByText("Reference")).toBeInTheDocument();
     expect(firstRow).toHaveTextContent(/^Later$/);

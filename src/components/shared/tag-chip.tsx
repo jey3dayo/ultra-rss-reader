@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { X } from "lucide-react";
+import { FeedTagIcon } from "@/components/shared/feed-tag-icon";
 
 type TagChipProps = {
   label: string;
@@ -17,7 +18,7 @@ export function TagChip({ label, color, onRemove, removeLabel, className }: TagC
         className,
       )}
     >
-      {color ? <span className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} /> : null}
+      <FeedTagIcon color={color} className="size-3.5" />
       <span className="truncate">{label}</span>
       {onRemove && removeLabel ? (
         <button

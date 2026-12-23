@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 import {
   BellOff,
-  Bookmark,
   BookOpen,
   Bug,
   Command,
@@ -12,7 +11,6 @@ import {
   Plug,
   Settings,
   Share2,
-  Tag,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AccountDto } from "@/api/tauri-commands";
@@ -26,6 +24,7 @@ import {
 } from "@/components/settings/lib/settings-modal-view-model";
 import type { SettingsModalViewProps } from "@/components/settings/settings-modal-view";
 import { type SettingsNavItem, type SettingsNavItemId, SettingsNavView } from "@/components/settings/settings-nav-view";
+import { FeedTagIcon } from "@/design-system";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 
@@ -60,8 +59,8 @@ const settingsNavIcons: Record<SettingsNavItemId, ReactNode> = {
   reading: <BookOpen className="size-5" />,
   appearance: <Palette className="size-5" />,
   mute: <BellOff className="size-5" />,
-  tags: <Tag className="size-5" />,
-  labels: <Bookmark className="size-5" />,
+  tags: <FeedTagIcon className="size-5" />,
+  labels: <FeedTagIcon className="size-5" />,
   mcp: <Plug className="size-5" />,
   shortcuts: <Command className="size-5" />,
   actions: <Share2 className="size-5" />,

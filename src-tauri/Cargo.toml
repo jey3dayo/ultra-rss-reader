@@ -57,7 +57,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "system-proxy",
 ] }
 feed-rs = "3"
-ammonia = "4.2.3"
+ammonia = "4.2.7"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.11"
