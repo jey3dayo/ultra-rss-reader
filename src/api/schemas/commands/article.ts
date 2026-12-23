@@ -181,3 +181,4 @@ export const toggleArticleStarArgs = s.object({
 
 export const markFeedReadArgs = s.object({ feedId: nonBlankTrimmedIdSchema });
 export const markFolderReadArgs = s.object({ folderId: nonBlankTrimmedIdSchema });
+export const markFeedTagReadArgs = s.object({ accountId: nonBlankTrimmedIdSchema, tagId: nonBlankTrimmedIdSchema });

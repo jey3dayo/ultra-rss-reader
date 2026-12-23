@@ -35,6 +35,7 @@ export {
   useMarkAccountRead,
   useMarkAccountStarredRead,
   useMarkFeedRead,
+  useMarkFeedTagRead,
   useMarkFolderRead,
   useMarkOldUnreadRead,
   useRecordArticleView,

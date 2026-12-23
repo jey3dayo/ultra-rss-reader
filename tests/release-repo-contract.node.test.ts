@@ -583,6 +583,7 @@ const extractTauriActionBlock = (source: string): string => {
 
 const assertReleaseTokenUseScope = (source: string): void => {
   const bindings = new Map([
+    ["name: Dispatch macOS native smoke for the release tag", "GH_TOKEN: $" + "{{ github.token }}"],
     ["name: Reject duplicate or published release builds", "GH_TOKEN: $" + "{{ github.token }}"],
     ["uses: tauri-apps/tauri-action@v1.0.0", "GITHUB_TOKEN: $" + "{{ secrets.GITHUB_TOKEN }}"],
     ...[
@@ -873,6 +874,7 @@ describe("release repository contract", { timeout: 30_000 }, () => {
 
   it("keeps a local release preflight available before pushing release tags", () => {
     const localPreflightTask = extractTaskBlock(miseToml, "release:preflight:local");
+    expect(localPreflightTask).toContain('depends = ["lint:clippy:release"]');
 
     expect(localPreflightTask).toContain("RELEASE_TAG:?set RELEASE_TAG=vX.Y.Z");
     expect(localPreflightTask).toContain("mise exec -- node ./scripts/release/validate-release-config.ts");
@@ -995,12 +997,13 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     }
   });
 
-  it("limits release writes to contents and preflight run-history access to read", () => {
+  it("limits actions writes to smoke dispatch and preflight run-history access to read", () => {
     const releasePermissions = extractYamlScalarBlockEntries(extractTopLevelYamlBlock(releaseWorkflow, "permissions"));
 
     expect(releasePermissions).toEqual({ contents: "write" });
     const jobPermissions = [...releaseWorkflow.matchAll(/^ {4}permissions:\n((?: {6}[^\n]+\n)+)/gm)];
     expect(jobPermissions.map((match) => match[1])).toEqual([
+      "      actions: write\n      contents: read\n",
       "      contents: write\n      actions: read\n",
       "      contents: read\n",
     ]);
@@ -1188,10 +1191,12 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     expect(gateJob).toContain("node scripts/ci/quality-gate.ts");
     expect(ciWorkflow).not.toContain("mise run test:ci");
     expect(ciWorkflow).not.toMatch(/\brun:\s+cargo test\b/);
-    const credentialPolicyStep = extractWorkflowStepBlocks(ciWorkflow).find((step) =>
+    const macosWorkflow = readText(".github/workflows/native-smoke-macos.yml");
+    const credentialPolicyStep = extractWorkflowStepBlocks(macosWorkflow).find((step) =>
       step.includes("mise run test:keychain-session"),
     );
-    expect(credentialPolicyStep).toContain("needs.change-plan.outputs.credentials == 'true'");
+    expect(credentialPolicyStep).toBeDefined();
+    expect(credentialPolicyStep).not.toContain("needs.change-plan");
     expect(credentialPolicyStep).not.toContain("runner.os == 'macOS'");
     expect(ciWorkflow).not.toMatch(/mise run test:unit:ci:dom\b(?!:shard)/);
   });

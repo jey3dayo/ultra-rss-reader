@@ -780,6 +780,10 @@ describe("repository static contracts", () => {
         },
       },
       {
+        path: ".github/workflows/native-smoke-macos.yml",
+        permissions: { contents: "read" },
+      },
+      {
         path: ".github/workflows/pr-insights-labeler.yml",
         permissions: {
           contents: "read",
