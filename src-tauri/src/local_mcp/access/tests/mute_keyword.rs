@@ -1,4 +1,10 @@
+use crate::domain::article::Article;
+use crate::domain::types::{ArticleId, FeedId};
+use crate::infra::db::sqlite_article::SqliteArticleRepository;
+use crate::infra::db::sqlite_preference::SqlitePreferenceRepository;
 use crate::local_mcp::write::{CreateMuteKeyword, DeleteMuteKeyword, MuteScope, UpdateMuteKeyword};
+use crate::repository::article::ArticleMutationRepository;
+use crate::repository::preference::PreferenceRepository;
 
 use super::*;
 
@@ -435,4 +441,97 @@ fn mute_keyword_list_uses_read_grant_and_uuid_cursor() {
         read(conn, &grant, request(None, 51)),
         Err(Failure::InvalidInput)
     );
+}
+
+fn insert_unread_article(conn: &Connection, title: &str) -> String {
+    let article = Article {
+        id: ArticleId(Uuid::new_v4().to_string()),
+        feed_id: FeedId("local-feed".to_owned()),
+        remote_id: None,
+        title: title.to_owned(),
+        content_raw: "raw".to_owned(),
+        content_sanitized: "sanitized".to_owned(),
+        sanitizer_version: 1,
+        summary: None,
+        url: None,
+        author: None,
+        published_at: chrono::Utc::now(),
+        thumbnail: None,
+        is_read: false,
+        is_starred: false,
+        fetched_at: chrono::Utc::now(),
+    };
+    SqliteArticleRepository::new(conn)
+        .upsert(std::slice::from_ref(&article))
+        .unwrap();
+    article.id.0
+}
+
+fn article_is_read(conn: &Connection, article_id: &str) -> bool {
+    conn.query_row(
+        "SELECT is_read FROM articles WHERE id = ?1",
+        params![article_id],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn mute_keyword_update_honors_mute_auto_mark_read_for_newly_matching_articles() {
+    let (_, worker) = organization_worker_with_read_grant("local", false);
+    let client = Uuid::new_v4();
+    let call = |operation| worker.dispatch(organization_request("local", client, operation));
+    let id = seed_mute_keyword(&call, "giveaway", MuteScope::Body);
+
+    let update = |scope, change| {
+        Operation::UpdateMuteKeyword(UpdateMuteKeyword {
+            mute_keyword_id: id.clone(),
+            scope,
+            change,
+        })
+    };
+    let apply_update = |scope| {
+        let preview = call(update(scope, mcp_control(Uuid::new_v4(), None))).unwrap();
+        call(update(
+            scope,
+            mcp_control(Uuid::new_v4(), Some(preview_token(&preview))),
+        ))
+        .unwrap()
+    };
+
+    let first_article = {
+        let guard = worker.db.lock().unwrap();
+        let article_id = insert_unread_article(guard.writer(), "Giveaway announcement");
+        SqlitePreferenceRepository::new(guard.writer())
+            .set("selected_account_id", "local")
+            .unwrap();
+        SqlitePreferenceRepository::new(guard.writer())
+            .set("mute_auto_mark_read", "true")
+            .unwrap();
+        article_id
+    };
+
+    let applied = apply_update(MuteScope::Title);
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert_eq!(applied["scope"], "title");
+    assert!(article_is_read(
+        worker.db.lock().unwrap().reader(),
+        &first_article
+    ));
+
+    let second_article = {
+        let guard = worker.db.lock().unwrap();
+        let article_id = insert_unread_article(guard.writer(), "Giveaway again");
+        SqlitePreferenceRepository::new(guard.writer())
+            .set("mute_auto_mark_read", "false")
+            .unwrap();
+        article_id
+    };
+
+    let applied = apply_update(MuteScope::TitleAndBody);
+    assert_eq!(applied["status"], "applied_to_this_device");
+    assert!(!article_is_read(
+        worker.db.lock().unwrap().reader(),
+        &second_article
+    ));
 }

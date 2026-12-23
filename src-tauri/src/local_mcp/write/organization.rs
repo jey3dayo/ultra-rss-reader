@@ -5,6 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::commands::mute_keyword_commands::maybe_mark_existing_muted_articles_as_read;
 use crate::domain::error::DomainError;
 use crate::domain::feed_tag::{FeedTag, FeedTagChange};
 use crate::domain::mute_keyword::MuteKeywordScope;
@@ -451,6 +452,7 @@ impl Plan {
                         DomainError::Validation(_) => Failure::PreviewChanged,
                         _ => Failure::Unavailable,
                     })?;
+                maybe_mark_existing_muted_articles_as_read(tx).map_err(|_| Failure::Unavailable)?;
                 (
                     json!({
                         "mute_keyword_id": updated.id,
