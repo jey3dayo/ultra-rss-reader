@@ -160,7 +160,8 @@ export function useSubscriptionsIndexViewProps({
   );
 
   const tags = useSubscriptionTags(selectedAccountId, rows, scopedIndexReturnState?.tagFilters);
-  const rowsPending = accountRowsPending || (tags.filters.tagIds.length > 0 && tags.loading);
+  const rowsPending =
+    accountRowsPending || ((tags.filters.tagIds.length > 0 || !!tags.filters.untagged) && tags.loading);
   const state = useSubscriptionsIndexState(tags.scopedRows, {
     accountRows: rows,
     accountId: selectedAccountId,

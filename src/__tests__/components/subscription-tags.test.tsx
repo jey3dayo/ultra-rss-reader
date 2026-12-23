@@ -398,6 +398,23 @@ describe("Labels", () => {
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta)/ })).toHaveLength(1);
   });
 
+  it("filters to feeds with no feed tag, exclusively with tag checkboxes", async () => {
+    const user = userEvent.setup();
+    setup("local", () => [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const untagged = dialog.getByRole("checkbox", { name: "フィードタグなし" });
+    await user.click(untagged);
+    expect(untagged).toBeChecked();
+    await user.click(dialog.getByRole("checkbox", { name: "Web" }));
+    expect(untagged).not.toBeChecked();
+    await user.click(untagged);
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Alpha/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "絞り込みを解除：フィードタグなし" })).toBeVisible();
+  });
+
   it("adds to the checked subscriptions without clearing other assignments or the selection", async () => {
     const user = userEvent.setup();
     const { calls, queryClient } = setup("FreshRss");

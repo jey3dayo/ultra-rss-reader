@@ -9,6 +9,7 @@
     "folder": "Folder",
     "host": "Hostname",
     "any": "$t(common:terms.labels) (match any)",
+    "untagged": "No $t(common:terms.label_plural)",
     "all": "All",
     "apply": "Apply filters",
     "clear": "Clear filters: {{label}}",
