@@ -140,7 +140,15 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
             continue;
         }
 
-        if byte == b'"' || byte == b'\'' {
+        // A quote only opens a quoted value when it follows `=`; a quote
+        // inside an unquoted value is literal text, not a delimiter.
+        let follows_equals = index > 0
+            && bytes[..index]
+                .iter()
+                .rev()
+                .find(|candidate| !candidate.is_ascii_whitespace())
+                .is_some_and(|candidate| *candidate == b'=');
+        if follows_equals && matches!(byte, b'"' | b'\'') {
             quote = Some(byte);
             out.push(byte);
             index += 1;
@@ -186,9 +194,14 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
                         .unwrap_or(bytes.len());
                     (&raw[start..end], end)
                 };
-                if let Some(filtered) = filter_srcset(value) {
+                if let Some(filtered) = filter_srcset(&decode_html_entities(value)) {
                     out.extend_from_slice(b"srcset=\"");
-                    out.extend_from_slice(filtered.as_bytes());
+                    out.extend_from_slice(
+                        filtered
+                            .replace('&', "&amp;")
+                            .replace('"', "&quot;")
+                            .as_bytes(),
+                    );
                     out.push(b'"');
                 }
                 index = next;
@@ -201,6 +214,49 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
     }
 
     String::from_utf8(out).expect("prefilter preserves valid UTF-8")
+}
+
+/// Decode the character references a `srcset` value may carry before
+/// filtering, so `https&#58;//...` is judged on the URL ammonia would see.
+/// Unknown or malformed references pass through unchanged.
+fn decode_html_entities(value: &str) -> String {
+    let mut decoded = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(index) = rest.find('&') {
+        decoded.push_str(&rest[..index]);
+        rest = &rest[index + 1..];
+        let Some(end) = rest.find(';') else {
+            decoded.push('&');
+            break;
+        };
+        let body = &rest[..end];
+        let replacement = match body {
+            "amp" => Some('&'),
+            "quot" => Some('"'),
+            "apos" => Some('\''),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "colon" => Some(':'),
+            _ if body.starts_with('#') => body[1..]
+                .strip_prefix('x')
+                .and_then(|digits| u32::from_str_radix(digits, 16).ok())
+                .or_else(|| body[1..].parse::<u32>().ok())
+                .and_then(char::from_u32),
+            _ => None,
+        };
+        match replacement {
+            Some(character) => {
+                decoded.push(character);
+                rest = &rest[end + 1..];
+            }
+            None => {
+                decoded.push('&');
+                rest = &rest[..end + 1];
+            }
+        }
+    }
+    decoded.push_str(rest);
+    decoded
 }
 
 fn srcset_candidates(srcset: &str) -> impl Iterator<Item = &str> {
