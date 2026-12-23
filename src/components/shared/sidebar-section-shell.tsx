@@ -52,6 +52,7 @@ export function SidebarSectionShell({
           id={resolvedPanelId}
           data-state={isOpen ? "open" : "closed"}
           aria-hidden={isOpen ? "false" : "true"}
+          inert={isOpen ? undefined : true}
           className="motion-disclosure-panel"
         >
           <div className="motion-disclosure-body">

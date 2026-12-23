@@ -46,7 +46,11 @@ describe("SidebarSectionToggle", () => {
     const rail = action.parentElement;
 
     expect(rail).toHaveClass("min-w-8", "justify-end", "text-right");
-    expect(rail?.querySelector("svg")).toHaveClass("size-3.5", "translate-x-[3px]");
+    expect(rail?.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Feed tags" }).querySelector("svg")).toHaveClass(
+      "size-3.5",
+      "translate-x-[3px]",
+    );
 
     fireEvent.click(action);
 

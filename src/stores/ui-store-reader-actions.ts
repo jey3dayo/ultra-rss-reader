@@ -349,6 +349,9 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
             ? { isFeedsSectionOpen: true }
             : {}),
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
+          ...((selection.type === "all" || selection.type === "folder") && selection.feedTagIds?.length
+            ? { isFeedTagsSectionOpen: true }
+            : {}),
         };
       }),
     resumeReading: (position, folderId) =>
@@ -372,6 +375,9 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
             ? { isFeedsSectionOpen: true }
             : {}),
           ...(selection.type === "tag" ? { isTagsSectionOpen: true } : {}),
+          ...((selection.type === "all" || selection.type === "folder") && selection.feedTagIds?.length
+            ? { isFeedTagsSectionOpen: true }
+            : {}),
           sidebarOpen: state.layoutMode === "wide" && state.sidebarOpen,
           selectedArticleId: articleId,
           readingResume: position,

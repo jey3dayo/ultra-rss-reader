@@ -316,10 +316,12 @@ describe("reader labels", () => {
     expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(panel).toHaveAttribute("data-state", "closed");
+    expect(panel).toHaveAttribute("inert");
     fireEvent.click(toggle);
     expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(true);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(panel).toHaveAttribute("data-state", "open");
+    expect(panel).not.toHaveAttribute("inert");
   });
 
   it("opens an account from the sidebar and keeps all-mode searches tagged across folders", async () => {

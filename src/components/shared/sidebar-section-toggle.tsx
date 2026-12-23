@@ -48,11 +48,9 @@ export function SidebarSectionToggle({
         className={cn(toggleButtonClassName, "min-w-0 flex-1", className)}
       >
         <span className={sidebarSectionLabelClassName}>{label}</span>
+        <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>{chevron}</span>
       </button>
-      <span className={cn(SIDEBAR_RIGHT_RAIL_CLASS_NAME, "items-center gap-1 pr-1.5")}>
-        {headerAction}
-        {chevron}
-      </span>
+      <span className={cn(SIDEBAR_RIGHT_RAIL_CLASS_NAME, "items-center pr-1.5")}>{headerAction}</span>
     </div>
   ) : (
     <button
