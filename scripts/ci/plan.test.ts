@@ -670,7 +670,7 @@ test("release retries unsuccessful macOS smoke without blocking publication", (c
   const job = workflow.split("  dispatch-macos-smoke:")[1]?.split("\n  preflight:")[0];
   assert.ok(job);
   assert.match(job, /^ {4}continue-on-error: true$/m);
-  if (spawnSync("jq", ["--version"]).error || process.platform === "win32") {
+  if (process.platform === "win32" || spawnSync("bash", ["-c", "command -v jq"]).status !== 0) {
     context.diagnostic("Smoke dispatch simulation requires bash and jq");
     return;
   }
@@ -684,7 +684,7 @@ test("release retries unsuccessful macOS smoke without blocking publication", (c
     ["in_progress", null, false],
   ] as const) {
     const run = { head_branch: "v1", event: "workflow_dispatch", id: 1, status, conclusion };
-    const output = execFileSync("bash", ["-c", `${mock}\n${script}`], {
+    const output: string = execFileSync("bash", ["-c", `${mock}\n${script}`], {
       encoding: "utf8",
       env: {
         PATH: process.env.PATH,
