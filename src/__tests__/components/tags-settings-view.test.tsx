@@ -30,7 +30,7 @@ describe("TagsSettingsView", () => {
     render(<TagsSettingsView {...labels} tags={[tag]} onEdit={onEdit} onDelete={onDelete} />);
     const row = screen.getByTestId("tags-settings-row-tag-later");
 
-    expect(within(row).getByTestId("tags-settings-color-dot-tag-later")).toBeInTheDocument();
+    expect(within(row).getByTestId("tags-settings-icon-tag-later")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Edit Later" }));
     await user.click(within(row).getByRole("button", { name: "Delete Later" }));
 

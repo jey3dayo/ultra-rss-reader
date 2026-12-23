@@ -2059,13 +2059,10 @@ describe("SubscriptionsIndexPage", () => {
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
 
-    // The closing dialog stays mounted with its confirm button, so pick the
-    // top-bar reset button outside any dialog.
-    await user.click(
-      screen
-        .getAllByRole("button", { name: "見直し対象外をすべて取り消す" })
-        .find((element) => !element.closest('[role="dialog"]')),
-    );
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+    });
+    await user.click(screen.getByRole("button", { name: "見直し対象外をすべて取り消す" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "見直し対象外をすべて取り消す" }),
     );
