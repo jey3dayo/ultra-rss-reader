@@ -37,7 +37,6 @@ test("UI-only runs the complete Ubuntu frontend lane without native compilation"
     lint: true,
     "react-doctor-diff": true,
     "rust-clippy": false,
-    "macos-native": false,
     "test-node": true,
     "test-rust": false,
     "test-jsdom": true,
@@ -410,9 +409,16 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   assert.ok(workflow.includes(`PR_BASE_SHA: ${expression("github.event.pull_request.base.sha")}`));
   assert.ok(workflow.includes(`PR_HEAD_SHA: ${expression("github.event.pull_request.head.sha")}`));
   assert.ok(workflow.includes(`CI_NEEDS: ${expression("toJSON(needs)")}`));
-  assert.ok(workflow.includes("needs.change-plan.outputs.credentials == 'true'"));
-  assert.ok(workflow.includes("  macos-native:"));
-  assert.ok(workflow.includes("Check: macOS native smoke"));
+  assert.ok(!workflow.includes("  macos-native:"));
+  assert.ok(!workflow.includes("Check: macOS native smoke"));
+  const macosWorkflow = readFileSync(".github/workflows/native-smoke-macos.yml", "utf8");
+  assert.ok(macosWorkflow.includes("  macos-native:"));
+  assert.ok(macosWorkflow.includes("Check: macOS native smoke"));
+  assert.ok(macosWorkflow.includes('cron: "0 18 * * *"'));
+  assert.ok(macosWorkflow.includes("workflow_dispatch:"));
+  assert.ok(macosWorkflow.includes('tags: ["v*"]'));
+  assert.ok(!macosWorkflow.includes("needs: change-plan"));
+  assert.ok(!macosWorkflow.includes("needs.change-plan.outputs"));
   const diffJob = workflow.slice(workflow.indexOf("  react-doctor-diff:"), workflow.indexOf("  rust-clippy:"));
   assert.ok(diffJob.includes("fetch-depth: 2"));
   assert.ok(diffJob.includes("github.event_name == 'pull_request' && needs.change-plan.outputs.frontend == 'true'"));
@@ -427,7 +433,7 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
 
 test("Storybook audit runs independently on static output and retains failure evidence", () => {
   const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
-  const job = workflow.slice(workflow.indexOf("  storybook-a11y:"), workflow.indexOf("  macos-native:"));
+  const job = workflow.slice(workflow.indexOf("  storybook-a11y:"), workflow.indexOf("  native-smoke:"));
   assert.ok(job.includes("needs.change-plan.outputs.storybook == 'true'"));
   assert.ok(job.includes("runs-on: ubuntu-latest"));
   assert.ok(job.includes("pnpm exec playwright install --with-deps chromium"));
