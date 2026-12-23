@@ -92,6 +92,7 @@ async function selectTagFilters(user: ReturnType<typeof userEvent.setup>) {
   await user.click(filters.getByRole("combobox", { name: "フォルダ" }));
   await user.click(await screen.findByRole("option", { name: "Comic · Alpha" }));
   await user.click(filters.getByRole("combobox", { name: "ホスト名" }));
+  await user.type(filters.getByRole("combobox", { name: "ホスト名" }), "site");
   expect(screen.queryByRole("option", { name: "relay.example" })).toBeNull();
   await user.click(await screen.findByRole("option", { name: "site.example" }));
   await user.click(filters.getByRole("checkbox", { name: "Web" }));
@@ -398,6 +399,66 @@ describe("Labels", () => {
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta)/ })).toHaveLength(1);
   });
 
+  it("shows only feeds with no tags when the exclusive no-tags filter is applied", async () => {
+    const user = userEvent.setup();
+    setup("local", () => [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const filters = within(await screen.findByRole("dialog"));
+    const noTags = filters.getByRole("checkbox", { name: "タグなし" });
+    const web = filters.getByRole("checkbox", { name: "Web" });
+    await user.click(web);
+    await user.click(noTags);
+    expect(web).not.toBeChecked();
+    await user.click(noTags);
+    await user.click(web);
+    expect(noTags).not.toBeChecked();
+    await user.click(noTags);
+    await user.click(filters.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Beta|Other|Hidden)/ })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Alpha/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "絞り込みを解除：タグなし" })).toBeVisible();
+  });
+
+  it("suggests hosts by typed text and keeps the all-hosts choice", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const filters = within(await screen.findByRole("dialog"));
+    const host = filters.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "other");
+    expect(screen.queryByRole("option", { name: "site.example" })).toBeNull();
+    await user.click(await screen.findByRole("option", { name: "other.example" }));
+    await user.click(filters.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^Other/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^Alpha/ })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const reopened = within(await screen.findByRole("dialog"));
+    const hostAgain = reopened.getByRole("combobox", { name: "ホスト名" });
+    expect(hostAgain).toHaveValue("other.example");
+    await user.clear(hostAgain);
+    await user.click(await screen.findByRole("option", { name: "すべて" }));
+    await user.click(reopened.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(4);
+  });
+
+  it("selects a suggested host with arrow keys and Enter", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const filters = within(await screen.findByRole("dialog"));
+    const host = filters.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "site");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Enter}");
+    expect(host).toHaveValue("site.example");
+    await user.click(filters.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Hidden)/ })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Other/ })).toBeNull();
+  });
+
   it("adds to the checked subscriptions without clearing other assignments or the selection", async () => {
     const user = userEvent.setup();
     const { calls, queryClient } = setup("FreshRss");
@@ -455,7 +516,7 @@ describe("Labels", () => {
           selectedFeedId: "Alpha",
           expandedGroups: {},
           listScrollTop: { scrollTop: 0, layoutGeneration: "", viewportHeight: window.innerHeight },
-          tagFilters: { folder: "subscription-list:1-folder:f1", host: "site.example", tagIds: ["a"] },
+          tagFilters: { folder: "subscription-list:1-folder:f1", host: "site.example", tagIds: ["a"], noTags: false },
         },
       },
     });

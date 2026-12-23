@@ -3,7 +3,7 @@ import { ListFilter } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
-import { Button, Checkbox, FeedTagIcon, FormDialogShell, StackedSelectField } from "@/design-system";
+import { Button, Checkbox, FeedTagIcon, FormDialogShell, Input, StackedSelectField } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -16,7 +16,7 @@ import { SingleFeedTagEditor } from "./single-feed-tag-editor";
 import { SubscriptionTagEditor } from "./subscription-tag-editor";
 
 type Filters = NonNullable<SubscriptionsWorkspaceReturnState["tagFilters"]>;
-const emptyFilters: Filters = { folder: "", host: "", tagIds: [] };
+const emptyFilters: Filters = { folder: "", host: "", tagIds: [], noTags: false };
 const noTags: FeedTagDto[] = [];
 
 type Panel =
@@ -53,21 +53,23 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     ? null
     : !unavailable
       ? "cached"
-      : filters.tagIds.length
+      : filters.tagIds.length || filters.noTags
         ? "paused"
         : "unavailable";
   const selected = useMemo(() => new Set(unavailable ? [] : filters.tagIds), [filters.tagIds, unavailable]);
+  const onlyUntagged = !unavailable && filters.noTags;
   const scopedRows = useMemo(
     () =>
-      !filters.folder && !filters.host && !selected.size
+      !filters.folder && !filters.host && !selected.size && !onlyUntagged
         ? rows
         : rows.filter(
             ({ feed, folderId }) =>
               (!filters.folder || resolveSubscriptionListGroupKey(folderId) === filters.folder) &&
               (!filters.host || hosts.get(feed.id) === filters.host) &&
+              (!onlyUntagged || !byFeed.get(feed.id)?.length) &&
               (!selected.size || byFeed.get(feed.id)?.some((tag) => selected.has(tag.id))),
           ),
-    [rows, filters, hosts, byFeed, selected],
+    [rows, filters, hosts, byFeed, selected, onlyUntagged],
   );
   const folders = useMemo(() => {
     const counts = new Map<string, number>();
@@ -86,6 +88,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   const label = [
     filters.folder && (folderLabel ?? t("feed_tags.missing")),
     filters.host,
+    ...(filters.noTags ? [t("feed_tags.no_tags")] : []),
     ...filters.tagIds.map((id) => tagNames.get(id) ?? t("feed_tags.missing")),
   ]
     .filter(Boolean)
@@ -119,6 +122,114 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
 
 type TagState = ReturnType<typeof useSubscriptionTags>;
 
+function HostSuggestField({
+  label,
+  allLabel,
+  name,
+  value,
+  hosts,
+  onChange,
+}: {
+  label: string;
+  allLabel: string;
+  name: string;
+  value: string;
+  hosts: string[];
+  onChange: (host: string) => void;
+}) {
+  const labelId = useId();
+  const listboxId = useId();
+  const [text, setText] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const query = text.trim().toLocaleLowerCase();
+  const options = useMemo(() => {
+    const matched = query ? hosts.filter((host) => host.toLocaleLowerCase().includes(query)) : hosts;
+    const hostOptions = matched.map((host) => ({ value: host, label: host }));
+    return query ? hostOptions : [{ value: "", label: allLabel }, ...hostOptions];
+  }, [hosts, query, allLabel]);
+  const select = (option: { value: string }) => {
+    setText(option.value);
+    onChange(option.value);
+    setOpen(false);
+    setActiveIndex(null);
+  };
+  return (
+    <div className="block text-sm text-foreground-soft">
+      <span id={labelId} className="mb-1 block">
+        {label}
+      </span>
+      <div className="relative">
+        <Input
+          name={name}
+          type="text"
+          role="combobox"
+          aria-labelledby={labelId}
+          aria-expanded={open}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setOpen(true);
+            setActiveIndex(null);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              setOpen(true);
+              setActiveIndex((index) => (index === null ? 0 : Math.min(index + 1, options.length - 1)));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setOpen(true);
+              setActiveIndex((index) => (index === null ? 0 : Math.max(index - 1, 0)));
+            } else if (event.key === "Enter" && open && activeIndex !== null) {
+              event.preventDefault();
+              select(options[activeIndex]);
+            } else if (event.key === "Escape" && open) {
+              event.preventDefault();
+              setOpen(false);
+              setActiveIndex(null);
+            }
+          }}
+        />
+        {open && options.length > 0 ? (
+          <div
+            role="listbox"
+            id={listboxId}
+            className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-border bg-surface-1 p-1 shadow-elevation-2"
+          >
+            {options.map((option, index) => (
+              <div
+                key={option.value || "all"}
+                id={`${listboxId}-option-${index}`}
+                role="option"
+                tabIndex={-1}
+                aria-selected={option.value === value}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  select(option);
+                }}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={
+                  index === activeIndex
+                    ? "flex min-h-8 cursor-pointer items-center rounded-sm bg-surface-3 px-2 py-1.5 text-sm text-foreground"
+                    : "flex min-h-8 cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm text-foreground"
+                }
+              >
+                {option.label}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function TagFilterDialog({ state, close }: { state: TagState; close: () => void }) {
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
@@ -150,33 +261,47 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
         options={[all, ...state.folders]}
         onChange={(folder) => setDraft({ ...draft, folder })}
       />
-      <StackedSelectField
+      <HostSuggestField
         name="host"
         label={t("feed_tags.host")}
+        allLabel={all.label}
         value={draft.host}
-        options={[all, ...hosts.map((host) => ({ value: host, label: host }))]}
+        hosts={hosts}
         onChange={(host) => setDraft({ ...draft, host })}
       />
-      {state.tags.length > 0 ? (
-        <fieldset className="space-y-2">
-          <legend className="text-sm text-foreground-soft">{t("feed_tags.any")}</legend>
-          {state.tags.map((tag) => (
-            <label htmlFor={prefix + tag.id} key={tag.id} className="flex items-center gap-2">
-              <Checkbox
-                id={prefix + tag.id}
-                checked={selected.has(tag.id)}
-                onCheckedChange={(checked) =>
-                  setDraft({
-                    ...draft,
-                    tagIds: checked ? [...draft.tagIds, tag.id] : draft.tagIds.filter((id) => id !== tag.id),
-                  })
-                }
-              />
-              <span className="min-w-0 break-words">{tag.name}</span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
+      <div className="space-y-2">
+        <label htmlFor={`${prefix}no-tags`} className="flex items-center gap-2">
+          <Checkbox
+            id={`${prefix}no-tags`}
+            checked={draft.noTags}
+            onCheckedChange={(checked) =>
+              setDraft(checked ? { ...draft, noTags: true, tagIds: [] } : { ...draft, noTags: false })
+            }
+          />
+          <span className="min-w-0 break-words">{t("feed_tags.no_tags")}</span>
+        </label>
+        {state.tags.length > 0 ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm text-foreground-soft">{t("feed_tags.any")}</legend>
+            {state.tags.map((tag) => (
+              <label htmlFor={prefix + tag.id} key={tag.id} className="flex items-center gap-2">
+                <Checkbox
+                  id={prefix + tag.id}
+                  checked={selected.has(tag.id)}
+                  onCheckedChange={(checked) =>
+                    setDraft({
+                      ...draft,
+                      noTags: false,
+                      tagIds: checked ? [...draft.tagIds, tag.id] : draft.tagIds.filter((id) => id !== tag.id),
+                    })
+                  }
+                />
+                <span className="min-w-0 break-words">{tag.name}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+      </div>
     </FormDialogShell>
   );
 }

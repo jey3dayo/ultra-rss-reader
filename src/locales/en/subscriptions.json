@@ -9,6 +9,7 @@
     "folder": "Folder",
     "host": "Hostname",
     "any": "$t(common:terms.labels) (match any)",
+    "no_tags": "No tags",
     "all": "All",
     "apply": "Apply filters",
     "clear": "Clear filters: {{label}}",

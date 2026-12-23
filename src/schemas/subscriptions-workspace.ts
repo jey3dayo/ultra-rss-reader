@@ -51,6 +51,7 @@ export const SubscriptionsWorkspaceReturnStateSchema = s.strictObject({
       folder: v.string(),
       host: v.string(),
       tagIds: v.array(subscriptionsWorkspaceIdentitySchema),
+      noTags: v.optional(v.boolean(), false),
     }),
   ),
 });

@@ -1113,6 +1113,30 @@ describe("useUiStore", () => {
     ).toThrow();
   });
 
+  it("defaults legacy tag filters without noTags to false and accepts the no-tags filter", () => {
+    const base = {
+      accountId: "acc-1",
+      activeSummaryFilter: "all",
+      selectedFeedId: null,
+      expandedGroups: {},
+      listScrollTop: { scrollTop: 0, layoutGeneration: "", viewportHeight: 720 },
+    };
+    const legacy = safeParse(SubscriptionsWorkspaceReturnStateSchema, {
+      ...base,
+      tagFilters: { folder: "", host: "", tagIds: ["a"] },
+    });
+    expect(legacy.success).toBe(true);
+    if (legacy.success)
+      expect(legacy.output.tagFilters).toEqual({ folder: "", host: "", tagIds: ["a"], noTags: false });
+
+    const noTags = safeParse(SubscriptionsWorkspaceReturnStateSchema, {
+      ...base,
+      tagFilters: { folder: "", host: "", tagIds: [], noTags: true },
+    });
+    expect(noTags.success).toBe(true);
+    if (noTags.success) expect(noTags.output.tagFilters?.noTags).toBe(true);
+  });
+
   it("persists and restores the frequent summary filter without throwing at the schema boundary", () => {
     const returnState = {
       accountId: "acc-1",
