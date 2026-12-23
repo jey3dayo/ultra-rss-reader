@@ -7,8 +7,9 @@ import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-type MarkAllReadConfirmationScope = "feed" | "folder" | "visible";
-type ConfirmMessageKey = "confirm_mark_feed_read" | "confirm_mark_folder_read" | "confirm_mark_read";
+type MarkAllReadConfirmationScope = "feed" | "folder" | "visible" | "feedTag";
+type ConfirmMessageKey =
+  "confirm_mark_feed_read" | "confirm_mark_folder_read" | "confirm_mark_feed_tag_read" | "confirm_mark_read";
 
 type ConfirmMarkAllReadOptions = {
   count: number;
@@ -22,6 +23,8 @@ function resolveConfirmMessageKey(scope: MarkAllReadConfirmationScope): ConfirmM
       return "confirm_mark_feed_read";
     case "folder":
       return "confirm_mark_folder_read";
+    case "feedTag":
+      return "confirm_mark_feed_tag_read";
     case "visible":
       return "confirm_mark_read";
   }
@@ -37,9 +40,12 @@ export function useConfirmMarkAllRead() {
   return useCallback(
     ({ count, scope, onConfirm }: ConfirmMarkAllReadOptions) => {
       if (!Number.isFinite(count) || count <= 0) return;
-      const isCurrent = () => useUiStore.getState().selection === owner && !hasFeedTagFilter(owner);
+      // A feedTag scope is itself the tag filter, so only other scopes are
+      // blocked when a tag narrows the current selection.
+      const isCurrent = () =>
+        useUiStore.getState().selection === owner && (scope === "feedTag" || !hasFeedTagFilter(owner));
       if (!isCurrent()) {
-        if (hasFeedTagFilter(useUiStore.getState().selection))
+        if (scope !== "feedTag" && hasFeedTagFilter(useUiStore.getState().selection))
           useUiStore.getState().showToast(t("feed_tags.bulk_disabled"));
         return;
       }

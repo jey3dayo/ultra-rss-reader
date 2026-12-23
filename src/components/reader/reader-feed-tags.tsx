@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
 import { Button, FeedTagIcon, SidebarSectionShell } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
+import { useMarkFeedTagRead } from "@/hooks/use-articles";
+import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
@@ -132,6 +134,14 @@ function SidebarFeedTagRow({
   const scope: FeedTaggedArticleScope = { kind: "account", accountId: tag.account_id, tagIds: [tag.id] };
   const unread = useFeedTaggedUnreadCount(scope, writable && hasFeeds);
   const count = hasFeeds && unread.data ? formatSidebarUnreadCount(unread.data) : null;
+  const confirmMarkAllRead = useConfirmMarkAllRead();
+  const markFeedTagRead = useMarkFeedTagRead();
+  const handleMarkAllRead = () =>
+    confirmMarkAllRead({
+      count: unread.data ?? 0,
+      scope: "feedTag",
+      onConfirm: () => markFeedTagRead.mutate({ accountId: tag.account_id, tagId: tag.id }),
+    });
   const button = (
     <SidebarNavButton
       density={density}
@@ -164,6 +174,14 @@ function SidebarFeedTagRow({
         <ContextMenu.Portal>
           <ContextMenu.Positioner className={contextMenuStyles.positioner}>
             <ContextMenu.Popup className={contextMenuStyles.popup}>
+              <ContextMenu.Item
+                className={contextMenuStyles.item}
+                disabled={!hasFeeds || !unread.data}
+                onClick={handleMarkAllRead}
+              >
+                {t("mark_all_as_read")}
+              </ContextMenu.Item>
+              <ContextMenu.Separator className={contextMenuStyles.separator} />
               <ContextMenu.Item className={contextMenuStyles.item} onClick={() => setDialog("rename")}>
                 {t("feed_tags.rename_menu")}
               </ContextMenu.Item>

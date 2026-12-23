@@ -100,6 +100,27 @@ describe("useConfirmMarkAllRead", () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it("confirms a feedTag scope even when the selection carries a feed tag filter", () => {
+    const onConfirm = vi.fn();
+    const showConfirm = vi.fn();
+    useUiStore.setState({
+      showConfirm,
+      selectedAccountId: "account",
+      selection: { type: "all", feedTagIds: ["work"] },
+    });
+    usePreferencesStore.setState({ prefs: { ask_before_mark_all: "true" }, loaded: true });
+    const { result } = renderHook(() => useConfirmMarkAllRead());
+
+    act(() => result.current({ count: 2, scope: "feedTag", onConfirm }));
+
+    expect(showConfirm).toHaveBeenCalledWith("confirm_mark_feed_tag_read:2", expect.any(Function), {
+      actionLabel: "mark_as_read_action",
+      actionAccessibleLabel: "mark_read_count_accessible_label:2",
+      variant: "warning",
+    });
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it("closes the native browser preview before opening the confirmation dialog", async () => {
     const onConfirm = vi.fn();
     const showConfirm = vi.fn();

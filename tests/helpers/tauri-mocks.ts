@@ -297,6 +297,8 @@ function createDefaultHandler(): MockHandler {
         );
         return markedArticleIds;
       }
+      case "mark_feed_tag_read":
+        return [];
       case "mark_folder_read": {
         const folderFeedIds = new Set(
           mockFeeds.filter((feed) => feed.folder_id === args.folderId).map((feed) => feed.id),

@@ -376,6 +376,7 @@ pub fn run() {
             commands::article_commands::clear_article_view_history,
             commands::article_commands::mark_articles_read,
             commands::article_commands::mark_feed_read,
+            commands::article_commands::mark_feed_tag_read,
             commands::article_commands::mark_folder_read,
             commands::article_commands::toggle_article_star,
             commands::article_commands::open_in_browser,
