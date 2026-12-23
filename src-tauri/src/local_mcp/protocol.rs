@@ -12,9 +12,9 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::write::{
-    Assign, Control, Create, CreateMuteKeyword, DeleteFolder, DeleteLabel, Mode,
+    Assign, Control, Create, CreateMuteKeyword, DeleteFolder, DeleteLabel, DeleteMuteKeyword, Mode,
     MoveSubscriptionsToFolder, MoveToFolder, Mutation, RenameFolder, RenameLabel,
-    RenameSubscription, SetLabels, Unsubscribe,
+    RenameSubscription, SetLabels, Unsubscribe, UpdateMuteKeyword,
 };
 use crate::domain::feed_tag::{is_uuid, transfer::is_digest};
 
@@ -37,6 +37,8 @@ pub(super) enum Operation {
     ListStarred,
     ListMuteKeywords,
     CreateMuteKeyword(CreateMuteKeyword),
+    UpdateMuteKeyword(UpdateMuteKeyword),
+    DeleteMuteKeyword(DeleteMuteKeyword),
     CreateLabel(Create),
     CreateFolder(Create),
     DeleteFolder(DeleteFolder),
@@ -163,6 +165,8 @@ impl Operation {
             self,
             Self::ListFolders
                 | Self::CreateMuteKeyword(_)
+                | Self::UpdateMuteKeyword(_)
+                | Self::DeleteMuteKeyword(_)
                 | Self::CreateFolder(_)
                 | Self::DeleteFolder(_)
                 | Self::RenameFolder(_)
@@ -180,6 +184,8 @@ impl Operation {
     pub(super) fn validated_write(&self) -> Result<Option<(&Control, Mutation)>, Failure> {
         match self {
             Self::CreateMuteKeyword(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::UpdateMuteKeyword(data) => Ok(Some((&data.change, data.validated()?))),
+            Self::DeleteMuteKeyword(data) => Ok(Some((&data.change, data.validated()?))),
             Self::CreateLabel(data) => Ok(Some((&data.change, data.validated()?))),
             Self::CreateFolder(data) => Ok(Some((&data.change, data.validated_folder()?))),
             Self::DeleteFolder(data) => Ok(Some((&data.change, data.validated()?))),

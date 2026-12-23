@@ -16,8 +16,9 @@ use super::protocol::{self, Failure, Operation, Page, Request, TIMEOUT};
 use super::{
     credential, transport,
     write::{
-        Assign, Create, CreateMuteKeyword, DeleteFolder, DeleteLabel, MoveSubscriptionsToFolder,
-        MoveToFolder, RenameFolder, RenameLabel, RenameSubscription, SetLabels, Unsubscribe,
+        Assign, Create, CreateMuteKeyword, DeleteFolder, DeleteLabel, DeleteMuteKeyword,
+        MoveSubscriptionsToFolder, MoveToFolder, RenameFolder, RenameLabel, RenameSubscription,
+        SetLabels, Unsubscribe, UpdateMuteKeyword,
     },
 };
 
@@ -102,6 +103,40 @@ impl Reader {
         Parameters(input): Parameters<CreateMuteKeyword>,
     ) -> CallToolResult {
         self.result(Operation::CreateMuteKeyword(input), Page::default())
+            .await
+    }
+
+    #[tool(
+        description = "Preview updating the scope of a mute keyword on this device. The preview shows the keyword with its current and new scopes. A scope already used by the same keyword is refused. Requires organization access. When the user confirms, use apply, a separate request ID and the returned preview ID. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn urr_update_mute_keyword(
+        &self,
+        Parameters(input): Parameters<UpdateMuteKeyword>,
+    ) -> CallToolResult {
+        self.result(Operation::UpdateMuteKeyword(input), Page::default())
+            .await
+    }
+
+    #[tool(
+        description = "Preview deleting a mute keyword on this device. The preview shows the keyword and scope that will be removed; articles muted only by it become visible again. Requires organization access. Apply only with a separate request ID and the preview ID after the user confirms. If the result is uncertain, retry the same apply with the same payload and request ID.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn urr_delete_mute_keyword(
+        &self,
+        Parameters(input): Parameters<DeleteMuteKeyword>,
+    ) -> CallToolResult {
+        self.result(Operation::DeleteMuteKeyword(input), Page::default())
             .await
     }
 
@@ -612,7 +647,7 @@ mod tests {
     #[test]
     fn stdio_advertises_account_read_and_confirmed_organization_tools() {
         let tools = Reader::tool_router().list_all();
-        assert_eq!(tools.len(), 19);
+        assert_eq!(tools.len(), 21);
         for tool in tools {
             let annotations = tool.annotations.expect("tools declare their write scope");
 
@@ -626,6 +661,8 @@ mod tests {
                 }
                 "urr_create_label"
                 | "urr_create_mute_keyword"
+                | "urr_update_mute_keyword"
+                | "urr_delete_mute_keyword"
                 | "urr_create_folder"
                 | "urr_delete_folder"
                 | "urr_rename_folder"
