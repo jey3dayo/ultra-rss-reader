@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { TagChip } from "@/design-system";
 
 describe("TagChip", () => {
-  it("renders the label and optional color dot", () => {
+  it("renders the label with the feed tag icon in the tag color", () => {
     const { container } = render(<TagChip label="personal" color="#ff6b6b" />);
 
     expect(screen.getByText("personal")).toBeInTheDocument();
-    expect(container.querySelector("span[style]")).not.toBeNull();
+    expect(container.querySelector("svg")).toHaveAttribute("stroke", "#ff6b6b");
   });
 
   it("calls remove when the dismiss control is pressed", async () => {
