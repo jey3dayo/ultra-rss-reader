@@ -16,7 +16,7 @@ import { SingleFeedTagEditor } from "./single-feed-tag-editor";
 import { SubscriptionTagEditor } from "./subscription-tag-editor";
 
 type Filters = NonNullable<SubscriptionsWorkspaceReturnState["tagFilters"]>;
-const emptyFilters: Filters = { folder: "", host: "", tagIds: [] };
+const emptyFilters: Filters = { folder: "", host: "", tagIds: [], untagged: false };
 const noTags: FeedTagDto[] = [];
 
 type Panel =
@@ -53,21 +53,24 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     ? null
     : !unavailable
       ? "cached"
-      : filters.tagIds.length
+      : filters.tagIds.length || filters.untagged
         ? "paused"
         : "unavailable";
   const selected = useMemo(() => new Set(unavailable ? [] : filters.tagIds), [filters.tagIds, unavailable]);
+  const untagged = !unavailable && !!filters.untagged;
   const scopedRows = useMemo(
     () =>
-      !filters.folder && !filters.host && !selected.size
+      !filters.folder && !filters.host && !selected.size && !untagged
         ? rows
         : rows.filter(
             ({ feed, folderId }) =>
               (!filters.folder || resolveSubscriptionListGroupKey(folderId) === filters.folder) &&
               (!filters.host || hosts.get(feed.id) === filters.host) &&
-              (!selected.size || byFeed.get(feed.id)?.some((tag) => selected.has(tag.id))),
+              (untagged
+                ? !byFeed.get(feed.id)?.length
+                : !selected.size || byFeed.get(feed.id)?.some((tag) => selected.has(tag.id))),
           ),
-    [rows, filters, hosts, byFeed, selected],
+    [rows, filters, hosts, byFeed, selected, untagged],
   );
   const folders = useMemo(() => {
     const counts = new Map<string, number>();
@@ -86,6 +89,7 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   const label = [
     filters.folder && (folderLabel ?? t("feed_tags.missing")),
     filters.host,
+    ...(filters.untagged ? [t("feed_tags.untagged")] : []),
     ...filters.tagIds.map((id) => tagNames.get(id) ?? t("feed_tags.missing")),
   ]
     .filter(Boolean)
@@ -124,7 +128,9 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
   const { t: tc } = useTranslation("common");
   const prefix = useId();
   const [changes, setDraft] = useState<Filters | null>(null);
-  const draft = changes ?? state.filters;
+  const draft =
+    changes ??
+    (state.filters.untagged && state.filters.tagIds.length ? { ...state.filters, tagIds: [] } : state.filters);
   const selected = new Set(draft.tagIds);
   const hosts = [...new Set(state.hosts.values())].filter(Boolean).sort();
   const all = { value: "", label: t("feed_tags.all") };
@@ -157,26 +163,35 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
         options={[all, ...hosts.map((host) => ({ value: host, label: host }))]}
         onChange={(host) => setDraft({ ...draft, host })}
       />
-      {state.tags.length > 0 ? (
-        <fieldset className="space-y-2">
-          <legend className="text-sm text-foreground-soft">{t("feed_tags.any")}</legend>
-          {state.tags.map((tag) => (
-            <label htmlFor={prefix + tag.id} key={tag.id} className="flex items-center gap-2">
-              <Checkbox
-                id={prefix + tag.id}
-                checked={selected.has(tag.id)}
-                onCheckedChange={(checked) =>
-                  setDraft({
-                    ...draft,
-                    tagIds: checked ? [...draft.tagIds, tag.id] : draft.tagIds.filter((id) => id !== tag.id),
-                  })
-                }
-              />
-              <span className="min-w-0 break-words">{tag.name}</span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
+      <fieldset className="space-y-2">
+        <legend className="text-sm text-foreground-soft">{t("feed_tags.any")}</legend>
+        <label htmlFor={prefix + "untagged"} className="flex items-center gap-2">
+          <Checkbox
+            id={prefix + "untagged"}
+            checked={!!draft.untagged}
+            onCheckedChange={(checked) =>
+              setDraft({ ...draft, untagged: checked, tagIds: checked ? [] : draft.tagIds })
+            }
+          />
+          <span className="min-w-0 break-words">{t("feed_tags.untagged")}</span>
+        </label>
+        {state.tags.map((tag) => (
+          <label htmlFor={prefix + tag.id} key={tag.id} className="flex items-center gap-2">
+            <Checkbox
+              id={prefix + tag.id}
+              checked={selected.has(tag.id)}
+              onCheckedChange={(checked) =>
+                setDraft({
+                  ...draft,
+                  untagged: false,
+                  tagIds: checked ? [...draft.tagIds, tag.id] : draft.tagIds.filter((id) => id !== tag.id),
+                })
+              }
+            />
+            <span className="min-w-0 break-words">{tag.name}</span>
+          </label>
+        ))}
+      </fieldset>
     </FormDialogShell>
   );
 }

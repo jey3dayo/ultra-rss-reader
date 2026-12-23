@@ -9,6 +9,7 @@
     "folder": "フォルダ",
     "host": "ホスト名",
     "any": "$t(common:terms.labels)（いずれかに一致）",
+    "untagged": "$t(common:terms.labels)なし",
     "all": "すべて",
     "apply": "絞り込む",
     "clear": "絞り込みを解除：{{label}}",
