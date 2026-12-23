@@ -403,6 +403,10 @@ export function setupDevMocks(
         return tagMockCommands.listMockTags();
       case "create_tag":
         return tagMockCommands.createMockTag(parseBrowserMockArgs("create_tag", rawIpcPayload));
+      case "create_tag_and_assign_article":
+        return tagMockCommands.createMockTagAndAssignArticle(
+          parseBrowserMockArgs("create_tag_and_assign_article", rawIpcPayload),
+        );
       case "rename_tag":
         return tagMockCommands.renameMockTag(parseBrowserMockArgs("rename_tag", rawIpcPayload));
       case "delete_tag":

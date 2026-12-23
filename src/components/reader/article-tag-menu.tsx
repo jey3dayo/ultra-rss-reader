@@ -1,0 +1,95 @@
+import { Check, ChevronRight } from "lucide-react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { ArticleDto } from "@/api/tauri-commands";
+import { ContextMenu } from "@/design-system/context-menu";
+import { useArticleTags, useTagArticle, useTags, useUntagArticle } from "@/hooks/use-tags";
+import { useUiStore } from "@/stores/ui-store";
+import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
+import { contextMenuStyles } from "./context-menu-styles";
+
+export function ArticleTagMenu({ article, onCreateNew }: { article: ArticleDto; onCreateNew: () => void }) {
+  const { t } = useTranslation("reader");
+  const { data: tags, isError: tagsError, isPending: tagsPending } = useTags();
+  const { data: articleTags, isError: articleTagsError, isPending: articleTagsPending } = useArticleTags(article.id);
+  const { mutateAsync: tagArticle } = useTagArticle();
+  const { mutateAsync: untagArticle } = useUntagArticle();
+  const showToast = useUiStore((s) => s.showToast);
+  const inFlight = useRef(new Set<string>());
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+
+  const isPending = tagsPending || articleTagsPending;
+  const isError = tagsError || articleTagsError;
+  const assignedTagIds = new Set((articleTags ?? []).map((tag) => tag.id));
+
+  const setTag = (tagId: string, checked: boolean) =>
+    createMenuActionHandler(
+      CONTEXT_MENU_ACTION_IDS.articleToggleTag,
+      async () => {
+        if (inFlight.current.has(tagId)) return;
+        inFlight.current.add(tagId);
+        setPending(new Set(inFlight.current));
+        try {
+          if (checked) {
+            await tagArticle({ articleId: article.id, tagId });
+          } else {
+            await untagArticle({ articleId: article.id, tagId });
+          }
+        } finally {
+          inFlight.current.delete(tagId);
+          setPending(new Set(inFlight.current));
+        }
+      },
+      { showToast, getToastMessage: () => t("article_tags.assignment_failed") },
+    )();
+
+  return (
+    <ContextMenu.SubmenuRoot>
+      <ContextMenu.SubmenuTrigger className={contextMenuStyles.item}>
+        <span className="min-w-0 flex-1">{t("article_tags.title")}</span>
+        <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
+      </ContextMenu.SubmenuTrigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+          <ContextMenu.Popup
+            className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
+          >
+            {isPending || isError || !tags?.length ? (
+              <ContextMenu.Item disabled className={contextMenuStyles.item}>
+                {t(isPending ? "article_tags.loading" : isError ? "article_tags.unavailable" : "article_tags.empty")}
+              </ContextMenu.Item>
+            ) : (
+              tags.map((tag) => (
+                <ContextMenu.CheckboxItem
+                  key={tag.id}
+                  className={`${contextMenuStyles.item} gap-2`}
+                  label={tag.name}
+                  checked={assignedTagIds.has(tag.id)}
+                  disabled={pending.has(tag.id)}
+                  onCheckedChange={(checked) => setTag(tag.id, checked)}
+                >
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    <ContextMenu.CheckboxItemIndicator>
+                      <Check aria-hidden="true" className="size-4" />
+                    </ContextMenu.CheckboxItemIndicator>
+                  </span>
+                  <span className="truncate" dir="auto" title={tag.name}>
+                    {tag.name}
+                  </span>
+                </ContextMenu.CheckboxItem>
+              ))
+            )}
+            <ContextMenu.Separator className={contextMenuStyles.separator} />
+            <ContextMenu.Item
+              data-action-id={CONTEXT_MENU_ACTION_IDS.articleCreateTag}
+              className={contextMenuStyles.item}
+              onClick={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCreateTag, onCreateNew, { showToast })}
+            >
+              {t("article_tags.create_new")}
+            </ContextMenu.Item>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.SubmenuRoot>
+  );
+}

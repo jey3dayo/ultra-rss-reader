@@ -1,6 +1,7 @@
 import {
   ArticleDtoListSchema,
   type ArticleListMode,
+  createTagAndAssignArticleArgs,
   createTagArgs,
   deleteTagArgs,
   exportSettingsProfileToFileArgs,
@@ -54,6 +55,13 @@ export const listTags = () => safeInvoke("list_tags", { response: TagDtoListSche
 
 export const createTag = (name: string, color?: string) =>
   safeInvoke("create_tag", { response: TagDtoSchema, args: createTagArgs }, { name, color });
+
+export const createTagAndAssignArticle = (articleId: string, name: string, color?: string) =>
+  safeInvoke(
+    "create_tag_and_assign_article",
+    { response: TagDtoSchema, args: createTagAndAssignArticleArgs },
+    { articleId, name, color },
+  );
 
 export const renameTag = (tagId: string, name: string, color?: string | null) =>
   safeInvoke("rename_tag", { response: TagDtoSchema, args: renameTagArgs }, { tagId, name, color });

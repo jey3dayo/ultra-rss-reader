@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import {
   createTag,
+  createTagAndAssignArticle,
   deleteTag,
   getArticleTags,
   getTagArticleCounts,
@@ -33,6 +34,12 @@ export type CreateTagMutationInput = {
 export type ArticleTagMutationInput = {
   articleId: string;
   tagId: string;
+};
+
+export type CreateTagAndAssignArticleMutationInput = {
+  articleId: string;
+  name: string;
+  color?: string;
 };
 
 export type RenameTagMutationInput = {
@@ -158,6 +165,15 @@ function invalidateArticleTagQueries(qc: QueryClient) {
 export const useTagArticle = createMutation(
   ({ articleId, tagId }: ArticleTagMutationInput) => tagArticle(articleId, tagId),
   invalidateArticleTagQueries,
+);
+
+export const useCreateTagAndAssignArticle = createMutation(
+  ({ articleId, name, color }: CreateTagAndAssignArticleMutationInput) =>
+    createTagAndAssignArticle(articleId, name, color),
+  (qc) => {
+    invalidateTagQueryKeys(qc, resolveTagMutationInvalidationQueryKeys("metadata"));
+    invalidateArticleMutationQueries(qc, "tag-article-assignment");
+  },
 );
 
 export const useUntagArticle = createMutation(

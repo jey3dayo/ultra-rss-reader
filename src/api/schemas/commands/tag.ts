@@ -28,6 +28,12 @@ export const createTagArgs = s.object({
   color: optionalTagColorSchema,
 });
 
+export const createTagAndAssignArticleArgs = s.object({
+  articleId: nonBlankTrimmedIdSchema,
+  name: tagNameSchema,
+  color: optionalTagColorSchema,
+});
+
 export const renameTagArgs = s.object({
   tagId: nonBlankTrimmedIdSchema,
   name: tagNameSchema,

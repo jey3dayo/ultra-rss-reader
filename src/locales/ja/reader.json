@@ -22,6 +22,16 @@
     "back_to_all": "すべての購読に戻る",
     "assignment_failed": "$t(common:terms.labels)を更新できませんでした。"
   },
+  "article_tags": {
+    "title": "$t(common:terms.tags)",
+    "loading": "読み込み中…",
+    "unavailable": "$t(common:terms.tags)を読み込めませんでした。",
+    "empty": "$t(common:terms.tags)はまだありません",
+    "create_new": "新しい$t(common:terms.tags)を作成…",
+    "create_title": "新しい$t(common:terms.tags)",
+    "assignment_failed": "$t(common:terms.tags)を更新できませんでした。",
+    "create_failed": "$t(common:terms.tags)を作成できませんでした。"
+  },
   "articles": "記事",
   "feeds": "フィード",
   "unread": "未読",

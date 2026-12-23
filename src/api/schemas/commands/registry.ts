@@ -103,6 +103,7 @@ import {
 import { recordReadDiagnosticsBatchArgs } from "./read-diagnostics";
 import { exportSettingsProfileToFileArgs, importSettingsProfileArgs } from "./settings-profile";
 import {
+  createTagAndAssignArticleArgs,
   createTagArgs,
   deleteTagArgs,
   getArticleTagsArgs,
@@ -203,6 +204,7 @@ export const commandArgsSchemas = {
   add_feed_tag_links: addFeedTagLinksArgs,
   remove_feed_tag_links: removeFeedTagLinksArgs,
   create_tag: createTagArgs,
+  create_tag_and_assign_article: createTagAndAssignArticleArgs,
   rename_tag: renameTagArgs,
   delete_tag: deleteTagArgs,
   tag_article: tagArticleArgs,
