@@ -74,10 +74,14 @@ depends = [
 
 [tasks.lint]
 description = "All lint checks"
+depends = ["lint:fast", "lint:clippy:release"]
+
+[tasks."lint:fast"]
+description = "Daily lint checks with dev-profile Clippy"
 depends = [
   "lint:types",
   "lint:biome",
-  "lint:clippy",
+  "lint:clippy:dev",
   "lint:md",
   "lint:yaml",
   "lint:actions",
@@ -248,7 +252,7 @@ run_windows = "echo 'app:icon:liquid is macOS-only (requires Xcode actool and si
 description = "Fast local verification (format + lint + Knip gate + Rust tests + CI planner tests + node Vitest)"
 depends = [
   "format",
-  "lint",
+  "lint:fast",
   "quality:knip",
   "test:rust",
   "test:change-plan",
@@ -268,6 +272,7 @@ run = [
 run_windows = "pwsh -NoProfile -File scripts/run-wsl-mise-task.ps1 check:wsl"
 
 [tasks."release:preflight:local"]
+depends = ["lint:clippy:release"]
 description = "Pre-push release preflight mirror; set RELEASE_TAG=vX.Y.Z after creating the local annotated tag"
 run = """
 : "${RELEASE_TAG:?set RELEASE_TAG=vX.Y.Z}"

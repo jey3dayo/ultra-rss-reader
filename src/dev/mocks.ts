@@ -285,6 +285,8 @@ export function setupDevMocks(
         return articleMockCommands.markMockArticlesRead(parseBrowserMockArgs("mark_articles_read", rawIpcPayload));
       case "mark_feed_read":
         return articleMockCommands.markMockFeedRead(parseBrowserMockArgs("mark_feed_read", rawIpcPayload));
+      case "mark_feed_tag_read":
+        return articleMockCommands.markMockFeedTagRead(parseBrowserMockArgs("mark_feed_tag_read", rawIpcPayload));
       case "mark_folder_read":
         return articleMockCommands.markMockFolderRead(parseBrowserMockArgs("mark_folder_read", rawIpcPayload));
       case "toggle_article_star":

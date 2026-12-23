@@ -470,6 +470,19 @@ export function markMockFeedRead({ feedId }: ParsedBrowserMockArgs<"mark_feed_re
   return markedArticleIds;
 }
 
+export function markMockFeedTagRead({ accountId, tagId }: ParsedBrowserMockArgs<"mark_feed_tag_read">) {
+  const feedIds = new Set(listMockFeedTags({ accountId }).find((tag) => tag.id === tagId)?.feed_ids ?? []);
+  const markedArticleIds: string[] = [];
+  for (const art of mockArticles) {
+    if (feedIds.has(art.feed_id) && !art.is_read) {
+      art.is_read = true;
+      markedArticleIds.push(art.id);
+    }
+  }
+  for (const fid of feedIds) recalcUnread(fid);
+  return markedArticleIds;
+}
+
 export function markMockFolderRead({ folderId }: ParsedBrowserMockArgs<"mark_folder_read">) {
   const folderFeedIds = new Set<string>();
   for (const feed of mockFeeds) {

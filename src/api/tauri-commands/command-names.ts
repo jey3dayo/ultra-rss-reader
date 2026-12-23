@@ -86,6 +86,7 @@ export const TAURI_COMMAND_NAMES = [
   "mark_article_read",
   "mark_articles_read",
   "mark_feed_read",
+  "mark_feed_tag_read",
   "mark_folder_read",
   "mark_old_unread_read",
   "open_in_browser",

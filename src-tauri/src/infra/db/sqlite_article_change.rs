@@ -30,6 +30,10 @@ pub(crate) enum ArticleReadScope<'a> {
     Articles(&'a [ArticleId]),
     Feed(&'a FeedId),
     Folder(&'a FolderId),
+    FeedTag {
+        account_id: &'a AccountId,
+        tag_id: &'a str,
+    },
     Account(&'a AccountId),
     StarredAccount(&'a AccountId),
     Old {
@@ -180,6 +184,9 @@ fn select_read_rows(
         ArticleReadScope::Articles(ids) => collect_existing_article_rows_by_id(conn, ids),
         ArticleReadScope::Feed(id) => collect_feed_unread_rows(conn, id),
         ArticleReadScope::Folder(id) => collect_folder_unread_rows(conn, id),
+        ArticleReadScope::FeedTag { account_id, tag_id } => {
+            collect_feed_tag_unread_rows(conn, account_id, tag_id)
+        }
         ArticleReadScope::Account(id) => collect_account_unread_rows(conn, id),
         ArticleReadScope::StarredAccount(id) => collect_account_starred_unread_rows(conn, id),
         ArticleReadScope::Old {
@@ -312,6 +319,24 @@ fn collect_feed_unread_rows(
          JOIN accounts acc ON f.account_id = acc.id
          WHERE a.feed_id = ?1 AND a.is_read = 0",
         &[&feed_id.0],
+    )
+}
+
+fn collect_feed_tag_unread_rows(
+    conn: &rusqlite::Connection,
+    account_id: &AccountId,
+    tag_id: &str,
+) -> DomainResult<Vec<BulkArticleMutationRow>> {
+    let tag_id = tag_id.to_string();
+    collect_article_mutation_rows(
+        conn,
+        "SELECT a.id, a.feed_id, a.remote_id, acc.kind, f.account_id, f.remote_id
+         FROM articles a
+         JOIN feeds f ON a.feed_id = f.id
+         JOIN accounts acc ON f.account_id = acc.id
+         JOIN feed_tag_links l ON l.account_id = f.account_id AND l.feed_id = f.id
+         WHERE f.account_id = ?1 AND l.tag_id = ?2 AND a.is_read = 0",
+        &[&account_id.0, &tag_id],
     )
 }
 

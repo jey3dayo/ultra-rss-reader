@@ -92,6 +92,7 @@ export {
   markArticleReadArgs,
   markArticlesReadArgs,
   markFeedReadArgs,
+  markFeedTagReadArgs,
   markFolderReadArgs,
   type OldUnreadDays,
   type OldUnreadScopeKind,

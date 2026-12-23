@@ -19,6 +19,7 @@ import {
   listFeedsArgs,
   listFoldersArgs,
   markFeedReadArgs,
+  markFeedTagReadArgs,
   markFolderReadArgs,
   NullResponseSchema,
   renameFeedArgs,
@@ -77,6 +78,13 @@ export const markFeedRead = (feedId: string) =>
 
 export const markFolderRead = (folderId: string) =>
   safeInvoke("mark_folder_read", { response: ArticleIdListResponseSchema, args: markFolderReadArgs }, { folderId });
+
+export const markFeedTagRead = (accountId: string, tagId: string) =>
+  safeInvoke(
+    "mark_feed_tag_read",
+    { response: ArticleIdListResponseSchema, args: markFeedTagReadArgs },
+    { accountId, tagId },
+  );
 
 export const discoverFeeds = (url: string) =>
   safeInvoke("discover_feeds", { response: DiscoveredFeedDtoListSchema, args: discoverFeedsArgs }, { url });
