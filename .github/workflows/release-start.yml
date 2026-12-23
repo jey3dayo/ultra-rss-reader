@@ -57,3 +57,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node ./scripts/release/start-release.ts
+
+      # Tags created with GITHUB_TOKEN do not trigger push workflows.
+      - name: Dispatch macOS native smoke for the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run native-smoke-macos.yml --ref "$RELEASE_TAG"

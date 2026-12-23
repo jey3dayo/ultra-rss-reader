@@ -416,6 +416,8 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   assert.ok(macosWorkflow.includes("Check: macOS native smoke"));
   assert.ok(macosWorkflow.includes('cron: "0 18 * * *"'));
   assert.ok(macosWorkflow.includes("workflow_dispatch:"));
+  const releaseStart = readFileSync(".github/workflows/release-start.yml", "utf8");
+  assert.ok(releaseStart.includes('gh workflow run native-smoke-macos.yml --ref "$RELEASE_TAG"'));
   assert.ok(macosWorkflow.includes('tags: ["v*"]'));
   assert.ok(!macosWorkflow.includes("needs: change-plan"));
   assert.ok(!macosWorkflow.includes("needs.change-plan.outputs"));
