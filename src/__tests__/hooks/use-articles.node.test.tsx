@@ -31,6 +31,7 @@ import {
   useMarkAccountRead,
   useMarkAccountStarredRead,
   useMarkFeedRead,
+  useMarkFeedTagRead,
   useMarkFolderRead,
   useMarkOldUnreadRead,
   useRecentArticles,
@@ -1495,6 +1496,81 @@ describe("useMarkFolderRead / useMarkFeedRead", () => {
     await expect(result.current.mutateAsync("folder-1")).rejects.toThrow("mark folder read failed");
 
     expect(queryClient.getQueryData(queryKeys.folderArticles.byFolder("folder-1", "all"))).toEqual(sampleArticles);
+  });
+});
+
+describe("useMarkFeedTagRead", () => {
+  let wrapper: ReturnType<typeof createQueryWrapper>["wrapper"];
+
+  beforeEach(() => {
+    const queryWrapper = createQueryWrapper({
+      queryClientConfig: {
+        defaultOptions: {
+          mutations: { retry: false },
+        },
+      },
+    });
+    wrapper = queryWrapper.wrapper;
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  it("retains bulk-marked articles in the unread view even when the selection has a feed-tag filter", async () => {
+    setupTauriMocks((cmd) => (cmd === "mark_feed_tag_read" ? ["art-1"] : undefined));
+    useUiStore.setState({
+      ...useUiStore.getInitialState(),
+      selection: { type: "all", feedTagIds: ["work"] },
+      viewMode: "unread",
+    });
+
+    const { result } = renderHook(() => useMarkFeedTagRead(), { wrapper });
+
+    await result.current.mutateAsync({ accountId: "acc-1", tagId: "work" });
+
+    expect(useUiStore.getState().retainedArticleIds).toEqual(new Set(["art-1"]));
+  });
+
+  it("does not retain bulk-marked articles outside the unread view", async () => {
+    setupTauriMocks((cmd) => (cmd === "mark_feed_tag_read" ? ["art-1"] : undefined));
+    useUiStore.setState({
+      ...useUiStore.getInitialState(),
+      selection: { type: "all", feedTagIds: ["work"] },
+      viewMode: "all",
+    });
+
+    const { result } = renderHook(() => useMarkFeedTagRead(), { wrapper });
+
+    await result.current.mutateAsync({ accountId: "acc-1", tagId: "work" });
+
+    expect(useUiStore.getState().retainedArticleIds).toEqual(new Set());
+  });
+
+  it("shows a localized error toast when marking a feed tag as read fails", async () => {
+    const showToastMock = vi.fn();
+    useUiStore.setState({ showToast: showToastMock });
+    setupTauriMocks((cmd) => {
+      if (cmd === "mark_feed_tag_read") {
+        throw new Error("mark feed tag read failed");
+      }
+      return undefined;
+    });
+
+    const { result } = renderHook(() => useMarkFeedTagRead(), { wrapper });
+
+    await expect(result.current.mutateAsync({ accountId: "acc-1", tagId: "work" })).rejects.toThrow(
+      "mark feed tag read failed",
+    );
+
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining("mark feed tag read failed"),
+        severity: "error",
+        persistent: true,
+      }),
+    );
   });
 });
 

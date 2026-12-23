@@ -14,6 +14,7 @@ import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { resolveReaderSourcePlan } from "@/lib/reader/reader-query";
 import { readReadingPosition } from "@/lib/reader/reading-position-storage";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
 const tag = { id: "work", account_id: "acc-1", name: "Work", feed_ids: ["feed-1"] };
@@ -201,6 +202,28 @@ describe("reader labels", () => {
     expect(recorder.calls.some(({ cmd }) => cmd === "search_articles" || cmd === "mark_folder_read")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Back to all subscriptions" }));
     expect(useUiStore.getState().selection).toEqual({ type: "all" });
+  });
+
+  it("marks all articles of a feed tag as read from its context menu", async () => {
+    usePreferencesStore.setState({ prefs: { ask_before_mark_all: "false" }, loaded: true });
+    const recorder = createTauriMockCallRecorder((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "count_feed_tagged_unread_articles") return 1;
+      if (cmd === "mark_feed_tag_read") return ["article-1"];
+      return undefined;
+    });
+    setupTauriMocks(recorder.handler);
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    const work = await screen.findByRole("button", { name: "Work" });
+    fireEvent.contextMenu(work);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mark all as read" }));
+    await waitFor(() =>
+      expect(recorder.calls).toContainEqual({
+        cmd: "mark_feed_tag_read",
+        args: { accountId: "acc-1", tagId: "work" },
+      }),
+    );
   });
 
   it("opens the label menu with Shift+F10 and renames, then confirms deleting only the label", async () => {

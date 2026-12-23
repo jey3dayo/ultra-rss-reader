@@ -8,8 +8,9 @@ use super::{
     bulk_mark_account_read, bulk_mark_account_starred_read, bulk_mark_old_unread_read,
     bulk_unstar_account_articles, has_blocking_frame_ancestors, has_blocking_x_frame_options,
     mark_article_read_impl, mark_article_read_with_conn, mark_articles_read_with_conn,
-    mark_feed_read_with_conn, mark_folder_read_with_conn, native_browser_open_failure_message,
-    old_unread_before_from_now, open_browser_in_background_with_command, parse_article_list_mode,
+    mark_feed_read_with_conn, mark_feed_tag_read_with_conn, mark_folder_read_with_conn,
+    native_browser_open_failure_message, old_unread_before_from_now,
+    open_browser_in_background_with_command, parse_article_list_mode,
     record_article_view_with_conn, repair_outdated_articles_for_render,
     should_use_background_browser_open, toggle_article_star_with_conn,
     validate_browser_embed_redirect, validate_feed_article_filters, validate_older_than_days,
@@ -2211,6 +2212,52 @@ fn mark_folder_read_returns_marked_unread_article_ids() {
 
     assert_eq!(marked_ids, vec!["article-unread".to_string()]);
     assert!(article_is_read(&db, "article-unread"));
+}
+
+#[test]
+fn mark_feed_tag_read_returns_marked_unread_article_ids() {
+    let db = DbManager::new_in_memory().expect("in-memory DB should initialize");
+    insert_bulk_account(&db, "acc-a", "FreshRss");
+    insert_bulk_feed(&db, "feed-a", "acc-a", None, Some("feed/a"));
+    insert_bulk_feed(&db, "feed-b", "acc-a", None, Some("feed/b"));
+    db.writer()
+        .execute(
+            "INSERT INTO feed_tags (account_id, id, name) VALUES ('acc-a', 'tag-1', 'Tag')",
+            [],
+        )
+        .expect("feed tag insert should succeed");
+    db.writer()
+        .execute(
+            "INSERT INTO feed_tag_links (account_id, feed_id, tag_id) VALUES ('acc-a', 'feed-a', 'tag-1')",
+            [],
+        )
+        .expect("feed tag link insert should succeed");
+    insert_bulk_article(
+        &db,
+        "article-tagged",
+        "feed-a",
+        Some("remote-a"),
+        "2026-04-01T00:00:00Z",
+        false,
+        false,
+    );
+    insert_bulk_article(
+        &db,
+        "article-untagged",
+        "feed-b",
+        Some("remote-b"),
+        "2026-04-02T00:00:00Z",
+        false,
+        false,
+    );
+
+    let marked_ids =
+        mark_feed_tag_read_with_conn(db.writer(), AccountId("acc-a".to_string()), "tag-1")
+            .expect("feed tag mark read should succeed");
+
+    assert_eq!(marked_ids, vec!["article-tagged".to_string()]);
+    assert!(article_is_read(&db, "article-tagged"));
+    assert!(!article_is_read(&db, "article-untagged"));
 }
 
 #[test]

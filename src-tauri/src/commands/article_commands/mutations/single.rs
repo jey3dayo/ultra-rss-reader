@@ -88,6 +88,21 @@ pub(crate) fn mark_folder_read_with_conn(
     .map_err(|failure| AppError::from(failure.error))
 }
 
+pub(crate) fn mark_feed_tag_read_with_conn(
+    conn: &rusqlite::Connection,
+    account_id: AccountId,
+    tag_id: &str,
+) -> Result<Vec<String>, AppError> {
+    apply_article_change(
+        conn,
+        ArticleChange::MarkRead(ArticleReadScope::FeedTag {
+            account_id: &account_id,
+            tag_id,
+        }),
+    )
+    .map_err(|failure| AppError::from(failure.error))
+}
+
 pub(crate) fn record_article_view_with_conn(
     conn: &rusqlite::Connection,
     account_id: AccountId,
@@ -228,6 +243,16 @@ pub fn mark_folder_read(
     let db = crate::commands::lock_db(&state.db)?;
     let folder_id = FolderId(folder_id);
     mark_folder_read_with_conn(db.writer(), folder_id)
+}
+
+#[tauri::command]
+pub fn mark_feed_tag_read(
+    state: State<'_, AppState>,
+    account_id: String,
+    tag_id: String,
+) -> Result<Vec<String>, AppError> {
+    let db = crate::commands::lock_db(&state.db)?;
+    mark_feed_tag_read_with_conn(db.writer(), AccountId(account_id), &tag_id)
 }
 
 #[tauri::command]

@@ -12,13 +12,14 @@ pub use bulk::{
 };
 pub use single::{
     __cmd__clear_article_view_history, __cmd__mark_article_read, __cmd__mark_articles_read,
-    __cmd__mark_feed_read, __cmd__mark_folder_read, __cmd__record_article_view,
-    __cmd__toggle_article_star, __tauri_command_name_clear_article_view_history,
-    __tauri_command_name_mark_article_read, __tauri_command_name_mark_articles_read,
-    __tauri_command_name_mark_feed_read, __tauri_command_name_mark_folder_read,
+    __cmd__mark_feed_read, __cmd__mark_feed_tag_read, __cmd__mark_folder_read,
+    __cmd__record_article_view, __cmd__toggle_article_star,
+    __tauri_command_name_clear_article_view_history, __tauri_command_name_mark_article_read,
+    __tauri_command_name_mark_articles_read, __tauri_command_name_mark_feed_read,
+    __tauri_command_name_mark_feed_tag_read, __tauri_command_name_mark_folder_read,
     __tauri_command_name_record_article_view, __tauri_command_name_toggle_article_star,
     clear_article_view_history, mark_article_read, mark_articles_read, mark_feed_read,
-    mark_folder_read, record_article_view, toggle_article_star,
+    mark_feed_tag_read, mark_folder_read, record_article_view, toggle_article_star,
 };
 
 #[cfg(test)]
@@ -31,6 +32,6 @@ pub(crate) use bulk::{
 #[cfg(test)]
 pub(crate) use single::{
     mark_article_read_impl, mark_article_read_with_conn, mark_articles_read_with_conn,
-    mark_feed_read_with_conn, mark_folder_read_with_conn, record_article_view_with_conn,
-    toggle_article_star_with_conn,
+    mark_feed_read_with_conn, mark_feed_tag_read_with_conn, mark_folder_read_with_conn,
+    record_article_view_with_conn, toggle_article_star_with_conn,
 };
