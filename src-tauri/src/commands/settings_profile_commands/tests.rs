@@ -533,7 +533,7 @@ fn import_rejects_invalid_profile_metadata_and_invalid_preference() {
 }
 
 #[test]
-fn import_preserves_disabled_sync_for_freshrss_and_normalizes_local_to_enabled() {
+fn import_preserves_disabled_sync_for_freshrss_and_local() {
     let db = test_db();
     let mut profile = empty_profile();
     profile.accounts.push(SettingsProfileAccount {
@@ -569,7 +569,7 @@ fn import_preserves_disabled_sync_for_freshrss_and_normalizes_local_to_enabled()
     let remote = accounts.iter().find(|a| a.name == "Remote").unwrap();
     let local = accounts.iter().find(|a| a.name == "Local").unwrap();
     assert!(!remote.sync_enabled);
-    assert!(local.sync_enabled);
+    assert!(!local.sync_enabled);
 }
 
 #[test]
