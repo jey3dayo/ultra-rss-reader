@@ -123,6 +123,7 @@ fn mute_keyword_list_requires_local_read_grant_without_inbox_route() {
         account: Some("a".to_string()),
         operation: Operation::ListMuteKeywords,
         page: Page::default(),
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
     assert_eq!(read(conn, &grant, request), Err(Failure::AccessDenied));
@@ -422,6 +423,7 @@ fn mute_keyword_list_uses_read_grant_and_uuid_cursor() {
             after,
             limit: Some(limit),
         },
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
 
