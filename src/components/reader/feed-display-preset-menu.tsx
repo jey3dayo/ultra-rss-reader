@@ -10,16 +10,18 @@ import {
   isFeedDisplayPresetOption,
   resolveFeedDisplayPreset,
 } from "@/lib/articles/article-display";
+import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
-export function FeedDisplayPresetMenu({ feed }: { feed: FeedDto }) {
+export function FeedDisplayPresetMenu({ feed, liveFeed }: { feed: FeedDto; liveFeed?: FeedDto }) {
   const { t } = useTranslation("reader");
   const updateDisplaySettings = useUpdateFeedDisplaySettings();
+  const showToast = useUiStore((state) => state.showToast);
   const inFlightRef = useRef(false);
   const [pending, setPending] = useState(false);
 
-  const currentValue = resolveFeedDisplayPreset(feed);
+  const currentValue = resolveFeedDisplayPreset(liveFeed ?? feed);
   const options = buildFeedDisplayPresetOptions({
     default: t("display_mode_default"),
     standard: t("display_mode_standard"),
@@ -48,7 +50,7 @@ export function FeedDisplayPresetMenu({ feed }: { feed: FeedDto }) {
           setPending(false);
         }
       },
-      {},
+      { showToast },
     )();
   };
 

@@ -187,7 +187,9 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
-        displayPresetMenu={<FeedDisplayPresetMenu feed={feed} />}
+        displayPresetMenu={
+          <FeedDisplayPresetMenu feed={feed} liveFeed={allFeeds?.find((candidate) => candidate.id === feed.id)} />
+        }
         labelsMenu={
           onEditTags ? <FeedLabelMenu feed={feed} onManage={() => openReaderDialog(onEditTags)} /> : undefined
         }
