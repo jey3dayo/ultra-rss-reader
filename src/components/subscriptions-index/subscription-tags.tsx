@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark } from "lucide-react";
+import { Bookmark, ListFilter } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
@@ -288,6 +288,7 @@ export function SubscriptionTagControls() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant="outline" onClick={controls.filter}>
+        <ListFilter aria-hidden="true" />
         {t("feed_tags.filter")}
       </Button>
       {controls.label ? (
