@@ -275,10 +275,19 @@ export function useClearArticleViewHistory() {
   });
 }
 
-function patchMarkedArticlesReadAndInvalidate(qc: QueryClient, markedArticleIds: readonly string[]) {
+function patchMarkedArticlesReadAndInvalidate(
+  qc: QueryClient,
+  markedArticleIds: readonly string[],
+  retainDespiteTagFilter = false,
+) {
   // Bulk mark-read retention policy contract: see article-read-projection.ts.
+  // The tag scope itself is the filter, so tag-scoped mark-read retains even
+  // when the current selection carries a feed-tag filter.
   const { viewMode, retainArticles } = useUiStore.getState();
-  if (!hasFeedTagFilter(useUiStore.getState().selection) && shouldRetainBulkMarkedRead(viewMode)) {
+  if (
+    (retainDespiteTagFilter || !hasFeedTagFilter(useUiStore.getState().selection)) &&
+    shouldRetainBulkMarkedRead(viewMode)
+  ) {
     retainArticles(markedArticleIds);
   }
 
@@ -297,11 +306,27 @@ export const useMarkFolderRead = createMutation(guardBulkRead(markFolderRead), (
 );
 
 // Unguarded: the tag scope itself is the filter, so a tag-filtered
-// selection must not block marking that tag's articles read.
-export const useMarkFeedTagRead = createMutation(
-  ({ accountId, tagId }: { accountId: string; tagId: string }) => markFeedTagRead(accountId, tagId),
-  (qc, _input, markedArticleIds) => patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds),
-);
+// selection must not block marking that tag's articles read. Unlike the
+// feed/folder bulk marks, failures surface as a localized error toast
+// instead of being silently dropped.
+export function useMarkFeedTagRead() {
+  const { t } = useTranslation("reader");
+  const qc = useQueryClient();
+  const showToast = useUiStore((state) => state.showToast);
+
+  return useMutation<readonly string[], Error, { accountId: string; tagId: string }>({
+    mutationFn: ({ accountId, tagId }) => markFeedTagRead(accountId, tagId).then((result) => Result.unwrap(result)),
+    onSuccess: (markedArticleIds) => patchMarkedArticlesReadAndInvalidate(qc, markedArticleIds, true),
+    onError: (error) => {
+      showToast({
+        message: t("failed_to_mark_feed_tag_read", {
+          message: localizeUserVisibleAppErrorMessage(error.message),
+        }),
+        severity: "error",
+      });
+    },
+  });
+}
 export function useToggleStar() {
   const qc = useQueryClient();
   const [instanceId] = useState(() => Symbol("useToggleStar"));
