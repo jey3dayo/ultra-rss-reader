@@ -583,6 +583,7 @@ const extractTauriActionBlock = (source: string): string => {
 
 const assertReleaseTokenUseScope = (source: string): void => {
   const bindings = new Map([
+    ["name: Dispatch macOS native smoke for the release tag", "GH_TOKEN: $" + "{{ github.token }}"],
     ["name: Reject duplicate or published release builds", "GH_TOKEN: $" + "{{ github.token }}"],
     ["uses: tauri-apps/tauri-action@v1.0.0", "GITHUB_TOKEN: $" + "{{ secrets.GITHUB_TOKEN }}"],
     ...[
@@ -995,12 +996,13 @@ describe("release repository contract", { timeout: 30_000 }, () => {
     }
   });
 
-  it("limits release writes to contents and preflight run-history access to read", () => {
+  it("limits actions writes to smoke dispatch and preflight run-history access to read", () => {
     const releasePermissions = extractYamlScalarBlockEntries(extractTopLevelYamlBlock(releaseWorkflow, "permissions"));
 
     expect(releasePermissions).toEqual({ contents: "write" });
     const jobPermissions = [...releaseWorkflow.matchAll(/^ {4}permissions:\n((?: {6}[^\n]+\n)+)/gm)];
     expect(jobPermissions.map((match) => match[1])).toEqual([
+      "      actions: write\n      contents: read\n",
       "      contents: write\n      actions: read\n",
       "      contents: read\n",
     ]);
