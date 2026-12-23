@@ -12,6 +12,7 @@ fn request() -> Request {
         account: None,
         operation: Operation::ListLabels,
         page: Page::default(),
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     }
 }
