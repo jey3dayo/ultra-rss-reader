@@ -29,6 +29,13 @@ workflows:
         - 'pnpm/setup@v1.0.0'
         - 'swatinem/rust-cache@v2.9.3'
         - 'tauri-apps/tauri-action@v1.0.0'
+    '.github/workflows/native-smoke-macos.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31'
+        - 'jdx/mise-action@v5.5.0'
+        - 'pnpm/setup@v1.0.0'
+        - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/pr-insights-labeler.yml':
         - 'actions/checkout@v7.0.1'
         - 'jey3dayo/pr-insights-labeler@v2.0.0'

@@ -23,7 +23,6 @@ export function expectedMatrixJobs(plan: Plan): string[] {
       : []),
     ...(required.build ? ["Check: Build (ubuntu-latest)"] : []),
     ...(required["rust-clippy"] ? ["ubuntu-latest", "windows-latest"].map((os) => `Check: Rust Clippy (${os})`) : []),
-    ...(required["macos-native"] ? ["Check: macOS native smoke"] : []),
     ...(required["test-rust"] ? ["ubuntu-latest", "windows-latest"].map((os) => `Check: Test (Rust) (${os})`) : []),
   ];
 }

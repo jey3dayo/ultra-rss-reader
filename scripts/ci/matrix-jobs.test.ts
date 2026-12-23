@@ -21,7 +21,6 @@ const recordedJobs = [
   [153210793863, "Check: Test (Node) (windows-latest)"],
   [153210793892, "Check: Rust Clippy (windows-latest)"],
   [153210793995, "Check: Rust Clippy (ubuntu-latest)"],
-  [153210794160, "Check: macOS native smoke"],
   [153210794172, "Check: Test (jsdom windows-latest shard 2)"],
   [153210794183, "Check: Build (ubuntu-latest)"],
   [153210794212, "Check: Test (jsdom ubuntu-latest shard 1)"],
@@ -98,20 +97,20 @@ test("an API error or lag can recover, but a partial rerun never uses older succ
   assert.ok(paths.every((path) => path.endsWith("/attempts/2/jobs")));
 });
 
-test("a failed, cancelled, skipped or missing macOS check cannot be covered by other jobs", async () => {
-  const mac = "Check: macOS native smoke";
+test("a failed, cancelled, skipped or missing expected check cannot be covered by other jobs", async () => {
+  const target = "Check: Rust Clippy (ubuntu-latest)";
   const controls = [
     ...["failure", "cancelled", "skipped"].map((conclusion) => ({
-      jobs: recordedJobs.map((job) => (job.name === mac ? { ...job, conclusion } : job)),
-      message: /did not succeed: Check: macOS native smoke/,
+      jobs: recordedJobs.map((job) => (job.name === target ? { ...job, conclusion } : job)),
+      message: /did not succeed: Check: Rust Clippy \(ubuntu-latest\)/,
     })),
     {
       jobs: [...recordedJobs, { ...recordedJobs[0], id: 1 }],
       message: /duplicate jobs/,
     },
     {
-      jobs: recordedJobs.map((job) => (job.name === mac ? { ...job, name: "unrelated success" } : job)),
-      message: /missing completed matrix jobs: Check: macOS native smoke/,
+      jobs: recordedJobs.map((job) => (job.name === target ? { ...job, name: "unrelated success" } : job)),
+      message: /missing completed matrix jobs: Check: Rust Clippy \(ubuntu-latest\)/,
     },
   ];
   for (const { jobs, message } of controls) {
@@ -156,7 +155,7 @@ test("the gate entrypoint accepts API-confirmed jobs and refuses a falsely green
       },
       stdio: "pipe",
     });
-  assert.match(runGate(fixture), /Matrix verification: 14 required jobs succeeded/);
+  assert.match(runGate(fixture), /Matrix verification: 13 required jobs succeeded/);
   const badJobs = JSON.stringify({
     total_count: recordedJobs.length,
     jobs: recordedJobs.map((job) => ({ ...job, conclusion: "cancelled" })),

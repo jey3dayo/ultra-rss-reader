@@ -37,7 +37,6 @@ test("UI-only runs the complete Ubuntu frontend lane without native compilation"
     lint: true,
     "react-doctor-diff": true,
     "rust-clippy": false,
-    "macos-native": false,
     "test-node": true,
     "test-rust": false,
     "test-jsdom": true,
@@ -410,9 +409,24 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   assert.ok(workflow.includes(`PR_BASE_SHA: ${expression("github.event.pull_request.base.sha")}`));
   assert.ok(workflow.includes(`PR_HEAD_SHA: ${expression("github.event.pull_request.head.sha")}`));
   assert.ok(workflow.includes(`CI_NEEDS: ${expression("toJSON(needs)")}`));
-  assert.ok(workflow.includes("needs.change-plan.outputs.credentials == 'true'"));
-  assert.ok(workflow.includes("  macos-native:"));
-  assert.ok(workflow.includes("Check: macOS native smoke"));
+  assert.ok(!workflow.includes("  macos-native:"));
+  assert.ok(
+    workflow.includes(
+      `CLIPPY_TASK: ${expression("github.event_name == 'pull_request' && 'lint:clippy:dev' || 'lint:clippy'")}`,
+    ),
+  );
+  assert.ok(workflow.includes('mise run "$CLIPPY_TASK"'));
+  assert.ok(!workflow.includes("Check: macOS native smoke"));
+  const macosWorkflow = readFileSync(".github/workflows/native-smoke-macos.yml", "utf8");
+  assert.ok(macosWorkflow.includes("  macos-native:"));
+  assert.ok(macosWorkflow.includes("Check: macOS native smoke"));
+  assert.ok(macosWorkflow.includes('cron: "0 18 * * *"'));
+  assert.ok(macosWorkflow.includes("workflow_dispatch:"));
+  const releaseWorkflow = readFileSync(".github/workflows/release.yml", "utf8");
+  assert.ok(releaseWorkflow.includes('gh workflow run native-smoke-macos.yml --ref "$RELEASE_TAG"'));
+  assert.ok(macosWorkflow.includes('tags: ["v*"]'));
+  assert.ok(!macosWorkflow.includes("needs: change-plan"));
+  assert.ok(!macosWorkflow.includes("needs.change-plan.outputs"));
   const diffJob = workflow.slice(workflow.indexOf("  react-doctor-diff:"), workflow.indexOf("  rust-clippy:"));
   assert.ok(diffJob.includes("fetch-depth: 2"));
   assert.ok(diffJob.includes("github.event_name == 'pull_request' && needs.change-plan.outputs.frontend == 'true'"));
@@ -427,7 +441,7 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
 
 test("Storybook audit runs independently on static output and retains failure evidence", () => {
   const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
-  const job = workflow.slice(workflow.indexOf("  storybook-a11y:"), workflow.indexOf("  macos-native:"));
+  const job = workflow.slice(workflow.indexOf("  storybook-a11y:"), workflow.indexOf("  native-smoke:"));
   assert.ok(job.includes("needs.change-plan.outputs.storybook == 'true'"));
   assert.ok(job.includes("runs-on: ubuntu-latest"));
   assert.ok(job.includes("pnpm exec playwright install --with-deps chromium"));
@@ -654,5 +668,38 @@ test("formatJobResults reports every job missing when needs is not an object", (
     const statuses = formatJobResults(needs).trimEnd().split("\n");
     assert.equal(statuses.length, checkJobs.length + 1);
     assert.ok(statuses.every((line) => line.endsWith(": missing")));
+  }
+});
+
+test("release retries unsuccessful macOS smoke without blocking publication", (context) => {
+  const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+  const job = workflow.split("  dispatch-macos-smoke:")[1]?.split("\n  preflight:")[0];
+  assert.ok(job);
+  assert.match(job, /^ {4}continue-on-error: true$/m);
+  if (process.platform === "win32" || spawnSync("bash", ["-c", "command -v jq"]).status !== 0) {
+    context.diagnostic("Smoke dispatch simulation requires bash and jq");
+    return;
+  }
+  const script = job.match(/run: \|\n((?: {10}.*\n)+)/)?.[1];
+  assert.ok(script);
+  const mock = 'gh() { if [[ "$1" == api ]]; then echo "$RUNS"; else echo "$@"; fi; }';
+  for (const [status, conclusion, retry] of [
+    ["completed", "cancelled", true],
+    ["completed", "failure", true],
+    ["completed", "success", false],
+    ["in_progress", null, false],
+  ] as const) {
+    const run = { head_branch: "v1", event: "workflow_dispatch", id: 1, status, conclusion };
+    const output: string = execFileSync("bash", ["-c", `${mock}\n${script}`], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        RELEASE_TAG: "v1",
+        GH_REPO: "test/repo",
+        GITHUB_SHA: "abc",
+        RUNS: JSON.stringify({ workflow_runs: [run] }),
+      },
+    });
+    assert.equal(output.trim(), retry ? "workflow run native-smoke-macos.yml --ref v1" : "");
   }
 });
