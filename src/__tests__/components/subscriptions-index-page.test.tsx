@@ -2027,9 +2027,12 @@ describe("SubscriptionsIndexPage", () => {
   });
 
   it("reaches kept feeds hidden by the stale filter and resets every kept decision of the account after confirming", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    // Base UI unmounts the closing dialog one animation frame after open flips
+    // false, so fake the frame clock too and let user-event advance it; otherwise
+    // the exit unmount races the real rAF in CI.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     useSubscriptionReviewStore.setState({ kept: new Map([["acc-1", new Set(["feed-1", "feed-3"])]]) });
     const keptFeedIds = () => [...(useSubscriptionReviewStore.getState().kept.get("acc-1") ?? [])].sort();
 
