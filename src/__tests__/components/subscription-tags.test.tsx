@@ -398,6 +398,57 @@ describe("Labels", () => {
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta)/ })).toHaveLength(1);
   });
 
+  it("filters hosts by typed text and selects with Enter without submitting the dialog", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "OTHER");
+    expect(screen.getByRole("option", { name: "other.example" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "site.example" })).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(host).toHaveValue("other.example");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Other/ })).toBeVisible();
+  });
+
+  it("shows a no-match state and Escape closes only the suggestion list", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "no-such-host");
+    expect(dialog.getByText("一致するホスト名はありません。")).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(host).toHaveValue("");
+  });
+
+  it("moves to all hosts with ArrowDown selection and then back via the all option", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(host).toHaveValue("other.example");
+    await user.click(host);
+    await user.click(screen.getByRole("option", { name: "すべて" }));
+    expect(host).toHaveValue("");
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(4);
+  });
+
   it("filters to feeds with no feed tag, exclusively with tag checkboxes", async () => {
     const user = userEvent.setup();
     setup("local", () => [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);

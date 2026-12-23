@@ -3,7 +3,7 @@ import { ListFilter } from "lucide-react";
 import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
-import { Button, Checkbox, FeedTagIcon, FormDialogShell, StackedSelectField } from "@/design-system";
+import { Button, Checkbox, FeedTagIcon, FormDialogShell, Input, StackedSelectField } from "@/design-system";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -121,6 +121,135 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   };
 }
 
+function HostSuggestField({
+  label,
+  name,
+  value,
+  allLabel,
+  hosts,
+  noMatchLabel,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  allLabel: string;
+  hosts: string[];
+  noMatchLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const prefix = useId();
+  const listId = `${prefix}-list`;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlighted, setHighlighted] = useState(0);
+  const options = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const all = [{ value: "", label: allLabel }, ...hosts.map((host) => ({ value: host, label: host }))];
+    return needle ? all.filter((option) => option.label.toLowerCase().includes(needle)) : all;
+  }, [allLabel, hosts, query]);
+  const select = (optionValue: string) => {
+    onChange(optionValue);
+    setOpen(false);
+    setQuery("");
+  };
+  const openList = () => {
+    setQuery("");
+    setHighlighted(0);
+    setOpen(true);
+  };
+  return (
+    <div className="block text-sm text-foreground-soft">
+      <span id={`${prefix}-label`} className="mb-1 block">
+        {label}
+      </span>
+      <div className="relative">
+        <Input
+          name={name}
+          role="combobox"
+          aria-labelledby={`${prefix}-label`}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={open && options[highlighted] ? `${listId}-${highlighted}` : undefined}
+          value={open ? query : value}
+          placeholder={allLabel}
+          autoComplete="off"
+          onFocus={openList}
+          onClick={openList}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setHighlighted(0);
+            setOpen(true);
+          }}
+          onBlur={() => {
+            setOpen(false);
+            setQuery("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              if (!open) openList();
+              else setHighlighted((current) => Math.min(current + 1, options.length - 1));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setHighlighted((current) => Math.max(current - 1, 0));
+            } else if (event.key === "Home" && open) {
+              event.preventDefault();
+              setHighlighted(0);
+            } else if (event.key === "End" && open) {
+              event.preventDefault();
+              setHighlighted(options.length - 1);
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              if (open && options[highlighted]) select(options[highlighted].value);
+            } else if (event.key === "Escape" && open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              setQuery("");
+            }
+          }}
+        />
+        {open ? (
+          <div
+            id={listId}
+            role="listbox"
+            aria-labelledby={`${prefix}-label`}
+            className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-border bg-surface-1 p-1 shadow-elevation-2"
+          >
+            {options.length ? (
+              options.map((option, index) => (
+                <div
+                  key={option.value || "__all"}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={option.value === value}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    select(option.value);
+                  }}
+                  onMouseEnter={() => setHighlighted(index)}
+                  className={
+                    index === highlighted
+                      ? "flex min-h-8 cursor-default items-center rounded-sm bg-surface-3 px-2 py-1.5 text-sm text-foreground"
+                      : "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1.5 text-sm text-foreground"
+                  }
+                >
+                  {option.label}
+                </div>
+              ))
+            ) : (
+              <p className="px-2 py-1.5 text-sm text-foreground-soft">{noMatchLabel}</p>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 type TagState = ReturnType<typeof useSubscriptionTags>;
 
 function TagFilterDialog({ state, close }: { state: TagState; close: () => void }) {
@@ -156,11 +285,13 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
         options={[all, ...state.folders]}
         onChange={(folder) => setDraft({ ...draft, folder })}
       />
-      <StackedSelectField
+      <HostSuggestField
         name="host"
         label={t("feed_tags.host")}
         value={draft.host}
-        options={[all, ...hosts.map((host) => ({ value: host, label: host }))]}
+        allLabel={all.label}
+        hosts={hosts}
+        noMatchLabel={t("feed_tags.host_no_match")}
         onChange={(host) => setDraft({ ...draft, host })}
       />
       <fieldset className="space-y-2">

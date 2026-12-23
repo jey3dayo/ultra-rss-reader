@@ -8,6 +8,7 @@
     "filter": "フォルダ・ホスト・$t(common:terms.labels)",
     "folder": "フォルダ",
     "host": "ホスト名",
+    "host_no_match": "一致するホスト名はありません。",
     "any": "$t(common:terms.labels)（いずれかに一致）",
     "untagged": "$t(common:terms.labels)なし",
     "all": "すべて",
