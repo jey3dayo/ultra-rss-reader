@@ -451,6 +451,10 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       set((state) => ({
         isTagsSectionOpen: typeof open === "function" ? open(state.isTagsSectionOpen) : open,
       })),
+    setIsFeedTagsSectionOpen: (open) =>
+      set((state) => ({
+        isFeedTagsSectionOpen: typeof open === "function" ? open(state.isFeedTagsSectionOpen) : open,
+      })),
     ...createUiStoreReaderSubscriptionsActions(set, runtime),
     addRecentlyRead: (id) =>
       set((state) => {

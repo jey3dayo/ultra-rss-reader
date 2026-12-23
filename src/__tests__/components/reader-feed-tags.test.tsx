@@ -299,6 +299,29 @@ describe("reader labels", () => {
     expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
   });
 
+  it("collapses and expands the section from its header toggle and keeps the state in the store", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    await screen.findByRole("button", { name: "Work" });
+    const toggle = screen.getByRole("button", { name: "Feed tags" });
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveAttribute("data-state", "open");
+    fireEvent.click(toggle);
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveAttribute("data-state", "closed");
+    fireEvent.click(toggle);
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(true);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveAttribute("data-state", "open");
+  });
+
   it("opens an account from the sidebar and keeps all-mode searches tagged across folders", async () => {
     const recorder = createTauriMockCallRecorder((cmd) => {
       if (cmd === "list_feed_tags") return [tag];

@@ -90,6 +90,7 @@ const initialState: UiState = {
   expandedFolderIds: new Set(),
   isFeedsSectionOpen: true,
   isTagsSectionOpen: true,
+  isFeedTagsSectionOpen: true,
   settingsOpen: false,
   settingsSearchRequest: null,
   settingsCategory: "general",
