@@ -8,6 +8,7 @@
     "filter": "Folder, host and $t(common:terms.label_plural)",
     "folder": "Folder",
     "host": "Hostname",
+    "host_no_match": "No matching hostname.",
     "any": "$t(common:terms.labels) (match any)",
     "untagged": "No $t(common:terms.label_plural)",
     "all": "All",

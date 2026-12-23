@@ -1,15 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { cn } from "cn";
 import { ListFilter } from "lucide-react";
-import { createContext, type ReactNode, use, useCallback, useId, useMemo, useState } from "react";
+import { createContext, type ReactNode, use, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
-import { Button, Checkbox, FeedTagIcon, FormDialogShell, StackedSelectField } from "@/design-system";
+import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
+import { Button, Checkbox, FeedTagIcon, FormDialogShell, Input, StackedSelectField } from "@/design-system";
+import { Popover } from "@/design-system/popover";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
+import { isImeCommitKeyEvent } from "@/lib/keyboard/ime-key-event";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { buildSubscriptionListGroups, resolveSubscriptionListGroupKey } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
+import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 import { useUiStore } from "@/stores/ui-store";
 import { SingleFeedTagEditor } from "./single-feed-tag-editor";
@@ -121,6 +126,206 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   };
 }
 
+type HostOption = { value: string; label: string };
+
+function HostSuggestOptions({
+  options,
+  listId,
+  selectedValue,
+  highlighted,
+  noMatchLabel,
+  onSelect,
+  onHighlight,
+}: {
+  options: HostOption[];
+  listId: string;
+  selectedValue: string;
+  highlighted: number;
+  noMatchLabel: string;
+  onSelect: (value: string) => void;
+  onHighlight: (index: number) => void;
+}) {
+  const optionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  useEffect(() => {
+    if (!options[highlighted]) return;
+    optionRefs.current[highlighted]?.scrollIntoView?.({ block: "nearest" });
+  }, [highlighted, options]);
+  if (!options.length) {
+    return <p className="px-2 py-1.5 text-sm text-foreground-soft">{noMatchLabel}</p>;
+  }
+  return options.map((option, index) => (
+    <div
+      key={option.value || "__all"}
+      ref={(element) => {
+        optionRefs.current[index] = element;
+      }}
+      id={`${listId}-${index}`}
+      role="option"
+      tabIndex={-1}
+      aria-selected={option.value === selectedValue}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onSelect(option.value);
+      }}
+      onMouseEnter={() => onHighlight(index)}
+      className={
+        index === highlighted
+          ? "flex min-h-8 cursor-default items-center rounded-sm bg-surface-3 px-2 py-1.5 text-sm text-foreground"
+          : "flex min-h-8 cursor-default items-center rounded-sm px-2 py-1.5 text-sm text-foreground"
+      }
+    >
+      {option.label}
+    </div>
+  ));
+}
+
+function HostSuggestField({
+  label,
+  name,
+  value,
+  allLabel,
+  hosts,
+  noMatchLabel,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  allLabel: string;
+  hosts: string[];
+  noMatchLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const prefix = useId();
+  const labelId = `${prefix}-label`;
+  const listId = `${prefix}-list`;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [highlighted, setHighlighted] = useState(0);
+  const allOptions = useMemo<HostOption[]>(
+    () => [{ value: "", label: allLabel }, ...hosts.map((host) => ({ value: host, label: host }))],
+    [allLabel, hosts],
+  );
+  const options = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return needle ? allOptions.filter((option) => option.label.toLowerCase().includes(needle)) : allOptions;
+  }, [allOptions, query]);
+  const activeOption = options[highlighted];
+  const select = (optionValue: string) => {
+    onChange(optionValue);
+    setOpen(false);
+    setQuery("");
+  };
+  const openList = () => {
+    if (open) return;
+    setQuery("");
+    setHighlighted(
+      Math.max(
+        0,
+        allOptions.findIndex((option) => option.value === value),
+      ),
+    );
+    setOpen(true);
+  };
+  return (
+    <Popover.Root open={open}>
+      <div className="block text-sm text-foreground-soft">
+        <span id={labelId} className="mb-1 block">
+          {label}
+        </span>
+        <Input
+          ref={inputRef}
+          name={name}
+          role="combobox"
+          aria-labelledby={labelId}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={open && activeOption ? `${listId}-${highlighted}` : undefined}
+          value={open ? query : value}
+          placeholder={allLabel}
+          autoComplete="off"
+          onFocus={openList}
+          onClick={openList}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setHighlighted(0);
+            setOpen(true);
+          }}
+          onBlur={() => {
+            setOpen(false);
+            setQuery("");
+          }}
+          onKeyDown={(event) => {
+            if (isImeCommitKeyEvent(event.nativeEvent)) {
+              event.stopPropagation();
+              return;
+            }
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              if (!open) openList();
+              else setHighlighted((current) => Math.min(current + 1, Math.max(options.length - 1, 0)));
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              setHighlighted((current) => Math.max(current - 1, 0));
+            } else if (event.key === "Home" && open) {
+              event.preventDefault();
+              setHighlighted(0);
+            } else if (event.key === "End" && open) {
+              event.preventDefault();
+              setHighlighted(Math.max(options.length - 1, 0));
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              if (open && activeOption) select(activeOption.value);
+            } else if (event.key === "Escape" && open) {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              setQuery("");
+            }
+          }}
+        />
+        <Popover.Portal>
+          <Popover.Positioner
+            anchor={inputRef}
+            side="bottom"
+            align="start"
+            sideOffset={4}
+            positionMethod="fixed"
+            collisionAvoidance={{ side: "flip", align: "shift" }}
+            collisionPadding={8}
+            className={APP_STACKING_CLASS_NAMES.popup}
+          >
+            <Popover.Popup
+              id={listId}
+              role="listbox"
+              aria-labelledby={labelId}
+              initialFocus={false}
+              finalFocus={false}
+              className={cn(
+                MOTION_POPUP_SURFACE_CLASS_NAME,
+                APP_STACKING_CLASS_NAMES.popup,
+                "max-h-[min(16rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto rounded-md border border-border bg-surface-1 p-1 text-sm shadow-elevation-2 outline-none",
+              )}
+            >
+              <HostSuggestOptions
+                options={options}
+                listId={listId}
+                selectedValue={value}
+                highlighted={highlighted}
+                noMatchLabel={noMatchLabel}
+                onSelect={select}
+                onHighlight={setHighlighted}
+              />
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </div>
+    </Popover.Root>
+  );
+}
+
 type TagState = ReturnType<typeof useSubscriptionTags>;
 
 function TagFilterDialog({ state, close }: { state: TagState; close: () => void }) {
@@ -156,11 +361,13 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
         options={[all, ...state.folders]}
         onChange={(folder) => setDraft({ ...draft, folder })}
       />
-      <StackedSelectField
+      <HostSuggestField
         name="host"
         label={t("feed_tags.host")}
         value={draft.host}
-        options={[all, ...hosts.map((host) => ({ value: host, label: host }))]}
+        allLabel={all.label}
+        hosts={hosts}
+        noMatchLabel={t("feed_tags.host_no_match")}
         onChange={(host) => setDraft({ ...draft, host })}
       />
       <fieldset className="space-y-2">

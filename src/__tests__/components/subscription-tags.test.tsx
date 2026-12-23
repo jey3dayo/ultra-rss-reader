@@ -4,7 +4,7 @@ import { createSampleAccounts, requireSampleFeed } from "@tests/helpers/api-fixt
 import { createQueryWrapper, createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedTagDto } from "@/api/tauri-commands";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
@@ -396,6 +396,168 @@ describe("Labels", () => {
     const input = screen.getByRole("searchbox");
     await user.type(input, "Beta");
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta)/ })).toHaveLength(1);
+  });
+
+  it("filters hosts by typed text and selects with Enter without submitting the dialog", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "OTHER");
+    expect(screen.getByRole("option", { name: "other.example" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "site.example" })).not.toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(host).toHaveValue("other.example");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Other/ })).toBeVisible();
+  });
+
+  it("shows a no-match state and Escape closes only the suggestion list", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "no-such-host");
+    expect(screen.getByText("一致するホスト名はありません。")).toBeVisible();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(host).toHaveValue("");
+  });
+
+  it("moves to all hosts with ArrowDown selection and then back via the all option", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(host).toHaveValue("other.example");
+    await user.click(host);
+    await user.click(screen.getByRole("option", { name: "すべて" }));
+    expect(host).toHaveValue("");
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(4);
+  });
+
+  it("keeps the host query and highlight when clicking the open field", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "example");
+    await user.keyboard("{ArrowDown}");
+    const active = screen.getByRole("option", { name: "site.example" });
+    expect(host).toHaveAttribute("aria-activedescendant", active.id);
+    await user.click(host);
+    expect(host).toHaveValue("example");
+    expect(host).toHaveAttribute("aria-activedescendant", active.id);
+    expect(screen.getByRole("option", { name: "site.example" })).toBe(active);
+    expect(screen.queryByRole("option", { name: "すべて" })).not.toBeInTheDocument();
+  });
+
+  it("keeps an existing host selection when reopening the field and pressing Enter", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.click(screen.getByRole("option", { name: "site.example" }));
+    expect(host).toHaveValue("site.example");
+    await user.click(host);
+    const selected = screen.getByRole("option", { name: "site.example" });
+    expect(host).toHaveAttribute("aria-activedescendant", selected.id);
+    await user.keyboard("{Enter}");
+    expect(host).toHaveValue("site.example");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+    expect(screen.queryByRole("button", { name: /^Other/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Alpha/ })).toBeVisible();
+  });
+
+  it("ignores IME candidate keys in the host combobox", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const host = dialog.getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    await user.type(host, "example");
+    const active = screen.getByRole("option", { name: "other.example" });
+    expect(host).toHaveAttribute("aria-activedescendant", active.id);
+
+    fireEvent.keyDown(host, { key: "ArrowDown", isComposing: true });
+    expect(host).toHaveAttribute("aria-activedescendant", active.id);
+    fireEvent.keyDown(host, { key: "Enter", isComposing: true });
+    expect(host).toHaveValue("example");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    fireEvent.keyDown(host, { key: "Enter", keyCode: 229 });
+    expect(host).toHaveValue("example");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    fireEvent.keyDown(host, { key: "Escape", isComposing: true });
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    fireEvent.keyDown(host, { key: "Escape", keyCode: 229 });
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+    fireEvent.keyDown(host, { key: "ArrowDown" });
+    expect(host).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "site.example" }).id);
+    fireEvent.keyDown(host, { key: "Enter" });
+    expect(host).toHaveValue("site.example");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+  });
+
+  it("scrolls the highlighted host option into view on keyboard navigation and filtering", async () => {
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const user = userEvent.setup();
+      setup();
+      await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const host = dialog.getByRole("combobox", { name: "ホスト名" });
+      await user.click(host);
+      scrollIntoView.mockClear();
+
+      await user.keyboard("{ArrowDown}");
+      const other = screen.getByRole("option", { name: "other.example" });
+      await waitFor(() => expect(scrollIntoView.mock.contexts.at(-1)).toBe(other));
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+
+      scrollIntoView.mockClear();
+      await user.type(host, "site");
+      const site = screen.getByRole("option", { name: "site.example" });
+      await waitFor(() => expect(scrollIntoView.mock.contexts.at(-1)).toBe(site));
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("portals host suggestions outside the dialog so they are not clipped", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    const dialog = screen.getByRole("dialog");
+    const host = within(dialog).getByRole("combobox", { name: "ホスト名" });
+    await user.click(host);
+    const listbox = screen.getByRole("listbox");
+    expect(dialog).not.toContainElement(listbox);
+    expect(listbox.closest('[data-slot="dialog-content"]')).toBeNull();
+    expect(listbox.closest('[aria-hidden="true"],[inert]')).toBeNull();
+    expect(listbox.parentElement).toHaveStyle({ position: "fixed" });
+    expect(listbox).toHaveClass("max-h-[min(16rem,var(--available-height))]");
   });
 
   it("filters to feeds with no feed tag, exclusively with tag checkboxes", async () => {
