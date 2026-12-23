@@ -69,15 +69,14 @@ export function useMarkSameSiteFeedsRead() {
         if (owner !== useUiStore.getState().selection || hasFeedTagFilter(owner)) break;
         const result = await markFeedRead(feed.id);
         if (Result.isSuccess(result)) {
-          const markedArticleIds = Result.unwrap(result);
-          allMarkedArticleIds.push(...markedArticleIds);
+          const feedMarkedArticleIds = Result.unwrap(result);
+          allMarkedArticleIds.push(...feedMarkedArticleIds);
           succeededFeedIds.push(feed.id);
         } else {
           failedFeedIds.push(feed.id);
         }
       }
 
-      // Apply the same retention policy as bulk mark-read
       const { viewMode, retainArticles } = useUiStore.getState();
       if (owner === useUiStore.getState().selection && shouldRetainBulkMarkedRead(viewMode)) {
         retainArticles(allMarkedArticleIds);

@@ -26,16 +26,14 @@ export function useSameSiteFeedIndex(feeds: FeedDto[] | undefined): Map<string, 
 
     for (const feed of feeds) {
       const host = extractNormalizedSiteHost(feed.site_url, feed.url);
-
-      // Exclude feeds with no determinable host
       if (!host) {
         continue;
       }
 
-      const stats = index.get(host);
-      if (stats) {
-        stats.feedIds.push(feed.id);
-        stats.unreadCount += feed.unread_count;
+      const hostStats = index.get(host);
+      if (hostStats) {
+        hostStats.feedIds.push(feed.id);
+        hostStats.unreadCount += feed.unread_count;
       } else {
         index.set(host, {
           feedIds: [feed.id],
