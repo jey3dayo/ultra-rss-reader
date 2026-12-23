@@ -323,6 +323,8 @@ export function useMarkFeedTagRead() {
           message: localizeUserVisibleAppErrorMessage(error.message),
         }),
         severity: "error",
+        // Context-menu trigger, so a 4s auto-dismiss toast could be missed.
+        persistent: true,
       });
     },
   });

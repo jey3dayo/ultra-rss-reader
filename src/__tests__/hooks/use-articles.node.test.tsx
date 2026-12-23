@@ -1568,6 +1568,7 @@ describe("useMarkFeedTagRead", () => {
       expect.objectContaining({
         message: expect.stringContaining("mark feed tag read failed"),
         severity: "error",
+        persistent: true,
       }),
     );
   });
