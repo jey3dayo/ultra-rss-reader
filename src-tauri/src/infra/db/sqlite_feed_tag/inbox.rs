@@ -101,7 +101,9 @@ pub(crate) struct Subscription {
 }
 
 /// Host extracted from `feeds.site_url` only; never derived from the feed URL,
-/// so conversion-service hosts stay out. Returns `None` for IP, localhost,
+/// so conversion-service hosts stay out. A stored `site_url` equal to the
+/// `feeds.url` (normalized) is the `select_feed_site_url` fallback and yields
+/// `None`; a distinct homepage on the same host is kept. Returns `None` for IP, localhost,
 /// single-label, and internal/reserved suffix hosts. The last-label check
 /// covers IANA special-use suffixes (`.alt`, `.example`, `.invalid`, `.local`,
 /// `.localhost`, `.onion`, `.test`, `.home.arpa`) and, conservatively,
@@ -109,8 +111,16 @@ pub(crate) struct Subscription {
 /// `.corp`, `.lan`, `.intranet`, `.internal`, `.private`, `.home`).
 /// Syntax alone cannot distinguish split-horizon/private DNS under a normal
 /// TLD, so this is a best-effort filter, not a public-host guarantee.
-fn site_domain(site_url: Option<String>) -> Option<String> {
+fn site_domain(site_url: Option<String>, feed_url: Option<String>) -> Option<String> {
     let url = reqwest::Url::parse(&site_url?).ok()?;
+    // Suppress the `select_feed_site_url` fallback, where the stored site_url
+    // is exactly the feed URL. Compare normalized URLs, not hosts: a distinct
+    // homepage on the same host is legitimate publisher metadata.
+    if let Some(feed) = feed_url.and_then(|f| reqwest::Url::parse(&f).ok()) {
+        if url == feed {
+            return None;
+        }
+    }
     if !matches!(url.scheme(), "http" | "https") {
         return None;
     }
@@ -221,7 +231,7 @@ pub(crate) fn catalog_snapshot(
         }
     }
     let mut stmt = conn.prepare(
-        "SELECT feeds.id, feeds.title, folders.name, feeds.site_url
+        "SELECT feeds.id, feeds.title, folders.name, feeds.site_url, feeds.url
          FROM feeds LEFT JOIN folders
          ON folders.id=feeds.folder_id AND folders.account_id=feeds.account_id
          WHERE feeds.account_id=?1 ORDER BY feeds.id",
@@ -240,7 +250,10 @@ pub(crate) fn catalog_snapshot(
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
                 tag_ids: feed_tags.remove(id.as_str()).unwrap_or_default(),
-                site_domain: site_domain(row.get::<_, Option<String>>(3)?),
+                site_domain: site_domain(
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                ),
             });
         }
     }
@@ -278,7 +291,7 @@ pub(crate) fn local_catalog_snapshot(
         .collect();
     let ids = local_subscription_ids(conn, account)?;
     let mut stmt = conn.prepare(
-        "SELECT feeds.id, feeds.title, folders.name, feeds.site_url
+        "SELECT feeds.id, feeds.title, folders.name, feeds.site_url, feeds.url
          FROM feeds LEFT JOIN folders
          ON folders.id=feeds.folder_id AND folders.account_id=feeds.account_id
          WHERE feeds.account_id=?1",
@@ -294,7 +307,10 @@ pub(crate) fn local_catalog_snapshot(
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
                 tag_ids: assignments.remove(&feed).unwrap_or_default(),
-                site_domain: site_domain(row.get::<_, Option<String>>(3)?),
+                site_domain: site_domain(
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                ),
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

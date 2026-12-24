@@ -269,6 +269,37 @@ fn catalog_site_domain_comes_only_from_site_url_host() {
 }
 
 #[test]
+fn catalog_site_domain_suppresses_exact_feed_url_fallback_but_keeps_distinct_homepage() {
+    // No explicit publisher link: select_feed_site_url falls back to the
+    // feed URL, so site_url equals feeds.url and must not leak the
+    // conversion-service host.
+    let (conn, channel, receiver_id) = fixture();
+    conn.execute(
+        "UPDATE feeds SET url='https://rsshub.example.com/feed?x=1',
+         site_url='https://rsshub.example.com/feed?x=1'",
+        [],
+    )
+    .unwrap();
+    let value = serde_json::to_value(catalog(&conn, &channel, &receiver_id).unwrap()).unwrap();
+    assert_eq!(
+        value["subscriptions"][0]["site_domain"],
+        serde_json::Value::Null
+    );
+    assert!(!value.to_string().contains("rsshub"));
+
+    // A distinct homepage on the same host is legitimate publisher metadata.
+    let (conn, channel, receiver_id) = fixture();
+    conn.execute(
+        "UPDATE feeds SET url='https://www.nhk.or.jp/feed.xml',
+         site_url='https://www.nhk.or.jp/'",
+        [],
+    )
+    .unwrap();
+    let value = serde_json::to_value(catalog(&conn, &channel, &receiver_id).unwrap()).unwrap();
+    assert_eq!(value["subscriptions"][0]["site_domain"], "www.nhk.or.jp");
+}
+
+#[test]
 fn catalog_site_domain_is_null_for_private_or_non_public_site_urls() {
     for site_url in [
         "https://192.168.1.1/feed",
@@ -293,7 +324,7 @@ fn catalog_site_domain_is_null_for_private_or_non_public_site_urls() {
 #[test]
 fn site_domain_unit_host_and_rejections() {
     assert_eq!(
-        site_domain(Some("https://WWW.NHK.OR.JP./path".into())),
+        site_domain(Some("https://WWW.NHK.OR.JP./path".into()), None),
         Some("www.nhk.or.jp".to_string())
     );
     // IANA-listed example.com/.net/.org names and their subdomains.
@@ -304,17 +335,20 @@ fn site_domain_unit_host_and_rejections() {
         "example.org",
     ] {
         assert_eq!(
-            site_domain(Some(format!("https://{host}/feed"))),
+            site_domain(Some(format!("https://{host}/feed")), None),
             None,
             "{host} should be rejected"
         );
     }
-    assert_eq!(site_domain(None), None);
-    assert_eq!(site_domain(Some("https://single/feed".into())), None);
-    assert_eq!(site_domain(Some("https://[::1]/feed".into())), None);
-    assert_eq!(site_domain(Some("https://home.arpa/feed".into())), None);
+    assert_eq!(site_domain(None, None), None);
+    assert_eq!(site_domain(Some("https://single/feed".into()), None), None);
+    assert_eq!(site_domain(Some("https://[::1]/feed".into()), None), None);
     assert_eq!(
-        site_domain(Some("https://sub.example.onion/feed".into())),
+        site_domain(Some("https://home.arpa/feed".into()), None),
+        None
+    );
+    assert_eq!(
+        site_domain(Some("https://sub.example.onion/feed".into()), None),
         None
     );
     // IANA special-use suffixes, including subdomains.
@@ -331,7 +365,7 @@ fn site_domain_unit_host_and_rejections() {
         "host.home.arpa",
     ] {
         assert_eq!(
-            site_domain(Some(format!("https://{host}/feed"))),
+            site_domain(Some(format!("https://{host}/feed")), None),
             None,
             "{host} should be rejected"
         );
@@ -349,14 +383,39 @@ fn site_domain_unit_host_and_rejections() {
         "host.home",
     ] {
         assert_eq!(
-            site_domain(Some(format!("https://{host}/feed"))),
+            site_domain(Some(format!("https://{host}/feed")), None),
             None,
             "{host} should be rejected"
         );
     }
     // A normal host under a regular TLD is kept.
     assert_eq!(
-        site_domain(Some("https://www.nhk.or.jp/feed".into())),
+        site_domain(Some("https://www.nhk.or.jp/feed".into()), None),
+        Some("www.nhk.or.jp".to_string())
+    );
+    // Exact normalized feed-URL fallback is suppressed, even when the
+    // site_url differs only by case or default port.
+    assert_eq!(
+        site_domain(
+            Some("https://WWW.NHK.OR.JP:443/feed".into()),
+            Some("https://www.nhk.or.jp/feed".into()),
+        ),
+        None
+    );
+    // A distinct homepage on the same host is legitimate publisher metadata.
+    assert_eq!(
+        site_domain(
+            Some("https://www.nhk.or.jp/".into()),
+            Some("https://www.nhk.or.jp/feed.xml".into()),
+        ),
+        Some("www.nhk.or.jp".to_string())
+    );
+    // A different publisher host is kept.
+    assert_eq!(
+        site_domain(
+            Some("https://www.nhk.or.jp/".into()),
+            Some("https://feed-proxy.invalid/feed".into()),
+        ),
         Some("www.nhk.or.jp".to_string())
     );
 }
