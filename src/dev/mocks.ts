@@ -514,6 +514,26 @@ export function setupDevMocks(
       case "open_sync_folder":
         parseBrowserMockArgs("open_sync_folder", rawIpcPayload);
         return null;
+      case "record_notification_history_entry":
+        parseBrowserMockArgs("record_notification_history_entry", rawIpcPayload);
+        return null;
+      case "list_notification_history":
+        return [
+          {
+            recorded_at: "2026-12-24T09:12:00+09:00",
+            severity: "error",
+            message: "Sync failed: Network error",
+            account_name: "Demo Account",
+            feed_title: null,
+          },
+          {
+            recorded_at: "2026-12-24T08:03:00+09:00",
+            severity: "warning",
+            message: "Sync completed with warnings",
+            account_name: "Demo Account",
+            feed_title: "Example Feed",
+          },
+        ];
       case "record_read_diagnostics_batch":
         parseBrowserMockArgs("record_read_diagnostics_batch", rawIpcPayload);
         return null;

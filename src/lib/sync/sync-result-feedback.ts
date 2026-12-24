@@ -32,6 +32,7 @@ export type SyncFeedback = (
     }
   | { kind: "success" }
 ) & {
+  accountName?: string;
   localFeedSyncFailureCount?: number;
   localFeedSyncFailureFeedTitle?: string;
   localFeedSyncFailureAccountId?: string;
@@ -192,6 +193,15 @@ function getDistinctAccountNames(
   return `${visibleLabels.join(", ")} +${omittedCount} more`;
 }
 
+function getSingleAccountName(items: Array<AccountSyncError | AccountSyncWarning>): string | undefined {
+  const accountIds = new Set(items.map((item) => item.account_id.trim()).filter((id) => id.length > 0));
+  if (accountIds.size !== 1) {
+    return undefined;
+  }
+  const names = new Set(items.map((item) => item.account_name.trim()).filter((name) => name.length > 0));
+  return names.size === 1 ? names.values().next().value : undefined;
+}
+
 function hasRetryPendingWarnings(warnings: AccountSyncWarning[]): boolean {
   return warnings.some((warning) => warning.kind === "retry_pending");
 }
@@ -311,9 +321,11 @@ export function summarizeSyncResult(
   }
 
   if (result.failed.length > 0) {
+    const accountName = getSingleAccountName(result.failed);
     return {
       kind: "partial-failure",
       accounts: getDistinctAccountNames(result.failed, copy),
+      ...(accountName ? { accountName } : {}),
       ...getLocalFeedSyncFailureSummary(result.warnings),
       ...getAccountSettingsSummary(result.warnings, result.failed),
     };
@@ -333,11 +345,13 @@ export function summarizeSyncWarnings(
   const { detail, remainingWarningCount } = getRepresentativeWarningDetail(warnings);
   const localFeedFailureSummary = getLocalFeedSyncFailureSummary(warnings);
   const accountSettingsSummary = getAccountSettingsSummary(warnings);
+  const accountName = getSingleAccountName(warnings);
   const scheduledRetry = getEarliestRetryWarning(warnings);
   if (scheduledRetry) {
     return {
       kind: "retry-scheduled",
       accounts: getDistinctAccountNames(warnings, copy),
+      ...(accountName ? { accountName } : {}),
       retryAt: scheduledRetry.retry_at ?? undefined,
       retryInSeconds: scheduledRetry.retry_in_seconds ?? undefined,
       detail,
@@ -350,6 +364,7 @@ export function summarizeSyncWarnings(
   return {
     kind: hasRetryPendingWarnings(warnings) ? "retry-pending" : "warnings",
     accounts: getDistinctAccountNames(warnings, copy),
+    ...(accountName ? { accountName } : {}),
     detail,
     remainingWarningCount,
     ...localFeedFailureSummary,
@@ -471,10 +486,15 @@ export function buildSyncFeedbackToast(
   if (actions.length === 0 && !severity) {
     return message;
   }
+  const context: ToastData["context"] = {
+    ...(feedback.accountName ? { accountName: feedback.accountName } : {}),
+    ...(feedback.localFeedSyncFailureFeedTitle ? { feedTitle: feedback.localFeedSyncFailureFeedTitle } : {}),
+  };
   return {
     message,
     ...(actions.length > 0 ? { actions } : {}),
     ...(severity ? { severity } : {}),
+    ...(Object.keys(context).length > 0 ? { context } : {}),
     ...(isActionableSyncFeedback(feedback) && !options?.hasInlineMessage
       ? { persistent: true, variant: "sync-recovery" }
       : {}),

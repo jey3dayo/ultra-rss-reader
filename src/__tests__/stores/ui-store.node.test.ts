@@ -1,10 +1,18 @@
+import { Result } from "@praha/byethrow";
 import { is, safeParse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
+import { queryClient } from "@/lib/query/query-client";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
 import { useUiStore } from "../../stores/ui-store";
+
+vi.mock("@/api/tauri-commands", () => ({
+  recordNotificationHistoryEntry: vi.fn(),
+}));
 
 function getReaderStateSnapshot(state: UiStoreReaderState) {
   return {
@@ -59,6 +67,8 @@ function expectBrowserStateReset() {
 describe("useUiStore", () => {
   beforeEach(() => {
     useUiStore.setState(useUiStore.getInitialState());
+    vi.mocked(recordNotificationHistoryEntry).mockReset();
+    vi.mocked(recordNotificationHistoryEntry).mockResolvedValue(Result.succeed(null));
   });
 
   afterEach(() => {
@@ -2307,5 +2317,103 @@ describe("useUiStore", () => {
       icon: null,
       onConfirm: null,
     });
+  });
+
+  it("records warning and error toasts once with context", () => {
+    useUiStore.getState().showToast({
+      message: "Sync failed",
+      severity: "warning",
+      context: { accountName: "FreshRSS", feedTitle: "Example" },
+    });
+    useUiStore.getState().showToast({ message: "Fetch failed", severity: "error" });
+
+    expect(vi.mocked(recordNotificationHistoryEntry)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(recordNotificationHistoryEntry)).toHaveBeenNthCalledWith(1, {
+      severity: "warning",
+      message: "Sync failed",
+      accountName: "FreshRSS",
+      feedTitle: "Example",
+    });
+    expect(vi.mocked(recordNotificationHistoryEntry)).toHaveBeenNthCalledWith(2, {
+      severity: "error",
+      message: "Fetch failed",
+    });
+  });
+
+  it("does not record success, info, or unspecified severity toasts", () => {
+    useUiStore.getState().showToast({ message: "Saved", severity: "success" });
+    useUiStore.getState().showToast({ message: "Heads up", severity: "info" });
+    useUiStore.getState().showToast("Plain message");
+
+    expect(vi.mocked(recordNotificationHistoryEntry)).not.toHaveBeenCalled();
+  });
+
+  it("does not record a rejected replacement", () => {
+    const stale: ToastData = { message: "Stale" };
+    useUiStore.getState().showToast({ message: "Failure", severity: "error" }, { replaceCurrent: stale });
+
+    expect(vi.mocked(recordNotificationHistoryEntry)).not.toHaveBeenCalled();
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("keeps the toast and dismiss timer when recording fails", () => {
+    vi.useFakeTimers();
+    vi.mocked(recordNotificationHistoryEntry).mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "record failed" }),
+    );
+
+    useUiStore.getState().showToast({ message: "Failure", severity: "error" });
+
+    expect(useUiStore.getState().toastMessage).toEqual(
+      expect.objectContaining({ message: "Failure", severity: "error" }),
+    );
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("truncates over-limit payloads without splitting surrogate pairs", () => {
+    const message = `${"a".repeat(1998)}😀${"b".repeat(10)}`;
+    const accountName = `${"x".repeat(198)}😀${"y".repeat(10)}`;
+
+    useUiStore.getState().showToast({
+      message,
+      severity: "error",
+      context: { accountName },
+    });
+
+    expect(vi.mocked(recordNotificationHistoryEntry)).toHaveBeenCalledTimes(1);
+    const entry = vi.mocked(recordNotificationHistoryEntry).mock.calls[0]?.[0];
+    expect(entry?.message.length).toBeLessThanOrEqual(2000);
+    expect(entry?.message.endsWith("😀")).toBe(true);
+    expect(entry?.accountName?.length).toBeLessThanOrEqual(200);
+    expect(entry?.accountName?.endsWith("😀")).toBe(true);
+  });
+
+  it("invalidates notification history after recording succeeds", async () => {
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    try {
+      useUiStore.getState().showToast({ message: "Failure", severity: "error" });
+      await vi.waitFor(() =>
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.notificationHistory.root }),
+      );
+    } finally {
+      invalidateSpy.mockRestore();
+    }
+  });
+
+  it("does not invalidate notification history when recording fails", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    vi.mocked(recordNotificationHistoryEntry).mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "record failed" }),
+    );
+    try {
+      useUiStore.getState().showToast({ message: "Failure", severity: "error" });
+      await vi.waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
+      expect(invalidateSpy).not.toHaveBeenCalled();
+    } finally {
+      invalidateSpy.mockRestore();
+      consoleErrorSpy.mockRestore();
+    }
   });
 });

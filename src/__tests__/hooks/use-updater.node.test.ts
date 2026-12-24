@@ -12,12 +12,14 @@ import { TAURI_EVENT_LISTENER_FAILURE_EVENT } from "@/lib/runtime/tauri-event-li
 
 const mockCheckForUpdate = vi.hoisted(() => vi.fn());
 const mockDownloadUpdate = vi.hoisted(() => vi.fn());
+const mockRecordNotificationHistoryEntry = vi.hoisted(() => vi.fn());
 const mockRestartApp = vi.hoisted(() => vi.fn());
 const mockListen = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/tauri-commands", () => ({
   checkForUpdate: mockCheckForUpdate,
   downloadUpdate: mockDownloadUpdate,
+  recordNotificationHistoryEntry: mockRecordNotificationHistoryEntry,
   restartApp: mockRestartApp,
 }));
 
@@ -93,6 +95,8 @@ describe("use-updater background download flow", () => {
     vi.resetModules();
     mockCheckForUpdate.mockReset();
     mockDownloadUpdate.mockReset();
+    mockRecordNotificationHistoryEntry.mockReset();
+    mockRecordNotificationHistoryEntry.mockResolvedValue(Result.succeed(null));
     mockRestartApp.mockReset();
     mockListen.mockReset().mockResolvedValue(() => {});
     delete window.__DEV_BROWSER_MOCKS__;

@@ -3,7 +3,9 @@ identifier = "debug-log-commands"
 description = "Allows debug, diagnostics, platform recovery, and support log commands."
 commands.allow = [
   "get_dev_runtime_options",
+  "list_notification_history",
   "open_log_dir",
+  "record_notification_history_entry",
   "record_read_diagnostics_batch",
   "reset_oversized_dev_credentials_store",
 ]

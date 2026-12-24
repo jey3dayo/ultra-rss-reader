@@ -7,7 +7,10 @@ import { useReaderLinkRouting } from "@/components/reader/hooks/use-reader-link-
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-vi.mock("@/api/tauri-commands", () => ({ openInBrowser: vi.fn() }));
+vi.mock("@/api/tauri-commands", () => ({
+  openInBrowser: vi.fn(),
+  recordNotificationHistoryEntry: vi.fn().mockResolvedValue(Result.succeed(null)),
+}));
 const openInBrowserMock = vi.mocked(openInBrowser);
 
 describe("reader link navigation", () => {

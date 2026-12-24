@@ -1,5 +1,3 @@
-import type { DataSettingsControllerState } from "./reducer";
-
 /**
  * Data settings actions can outlive one settings panel render. Keeping this
  * lifecycle at module scope lets a reopened panel observe an action that was
@@ -31,7 +29,9 @@ export type DataSettingsActionOwnerId = symbol;
  * single transition point and avoids exposing a store-like API for a feature
  * that only needs two maintenance flags.
  */
-type DataSettingsActionLifecycle = Pick<DataSettingsControllerState, DataSettingsActionKey> & {
+type DataSettingsActionLifecycle = {
+  vacuuming: boolean;
+  openingLogDir: boolean;
   vacuumingOwnerId: DataSettingsActionOwnerId | null;
   lastCompletedVacuumOwnerId: DataSettingsActionOwnerId | null;
 };
