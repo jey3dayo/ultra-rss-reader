@@ -570,17 +570,27 @@ fn list_subscriptions_unread_count_excludes_muted_articles() {
 #[test]
 fn list_subscriptions_reports_cli_feed_id_for_each_subscription() {
     let db = manager();
-    let grant = enable(db.writer(), "a");
     let conn = db.writer();
-    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+    conn.execute("UPDATE feeds SET title='Feed a-1' WHERE id='a-1'", [])
+        .unwrap();
+    conn.execute("UPDATE feeds SET title='Feed a-2' WHERE id='a-2'", [])
+        .unwrap();
+    let grant = enable(conn, "a");
     let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
     let items = result["subscriptions"].as_array().unwrap();
     assert_eq!(items.len(), 2);
-    for item in items {
-        let feed_id = item["feed_id"].as_str().unwrap();
-        assert_eq!(item["id"], json!(ids[feed_id]));
-        assert!(ids.contains_key(feed_id));
-    }
+    let by_feed_id: std::collections::HashMap<&str, &Value> = items
+        .iter()
+        .map(|item| (item["feed_id"].as_str().unwrap(), item))
+        .collect();
+    assert_eq!(by_feed_id.len(), 2);
+    assert_eq!(by_feed_id["a-1"]["name"], "Feed a-1");
+    assert_eq!(by_feed_id["a-2"]["name"], "Feed a-2");
+    let ids = by_feed_id
+        .values()
+        .map(|item| item["id"].as_str().unwrap())
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(ids.len(), 2);
 }
 
 #[test]
