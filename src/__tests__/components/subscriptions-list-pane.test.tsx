@@ -551,6 +551,16 @@ describe("SubscriptionsListPane", () => {
     expect(document.activeElement).toBe(within(header).getByRole("button", { name: /^総購読数/ }));
   });
 
+  it("leaves no empty tag-controls flex item when the account has no tag context", () => {
+    renderListPane([]);
+
+    const header = screen.getByTestId("subscriptions-list-pane-header");
+    const searchRow = header.children[1];
+    expect(searchRow).toHaveClass("flex", "flex-wrap");
+    expect(searchRow.children).toHaveLength(1);
+    expect(within(searchRow).getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
+  });
+
   it("does not add a duplicate clear button to the search input", () => {
     const row = {
       feed: buildFeed({ title: "Searchable Feed" }),

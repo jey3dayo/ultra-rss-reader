@@ -508,13 +508,13 @@ export function SubscriptionTagControls() {
   const { t } = useTranslation("subscriptions");
   if (!controls) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       <Button type="button" size="sm" variant="outline" onClick={controls.filter}>
         <ListFilter aria-hidden="true" />
         {t("feed_tags.filter")}
       </Button>
       {controls.label ? (
-        <Button type="button" variant="ghost" size="sm" className="max-w-full" onClick={controls.clear}>
+        <Button type="button" variant="ghost" size="sm" className="min-w-0 max-w-full" onClick={controls.clear}>
           <span className="truncate">{t("feed_tags.clear", { label: controls.label })}</span>
         </Button>
       ) : null}

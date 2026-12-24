@@ -77,9 +77,7 @@ export function SubscriptionsListPaneHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {searchField}
-        <div className="shrink-0">
-          <SubscriptionTagControls />
-        </div>
+        <SubscriptionTagControls />
       </div>
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
