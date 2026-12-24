@@ -162,6 +162,16 @@ describe("Labels", () => {
     );
   });
 
+  it("constrains tag controls to the available header width so long labels shrink instead of overflowing", async () => {
+    setup();
+    const filterButton = await screen.findByRole("button", { name: "フォルダ・ホスト・フィードタグ" });
+    const controls = filterButton.parentElement;
+    expect(controls).not.toBeNull();
+    expect(controls).toHaveClass("min-w-0", "max-w-full");
+    const header = screen.getByTestId("subscriptions-list-pane-header");
+    expect(header.contains(controls)).toBe(true);
+  });
+
   it("opens label settings from a feed’s label editor", async () => {
     const user = userEvent.setup();
     setup();

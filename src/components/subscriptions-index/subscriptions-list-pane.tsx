@@ -267,7 +267,7 @@ export function SubscriptionsListPane({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col rounded-md px-4 py-5 sm:px-5 sm:py-6 lg:min-h-0 lg:rounded-r-none lg:border-r lg:border-[color:var(--subscriptions-pane-divider)]"
+      className="flex flex-col rounded-md px-4 py-4 sm:px-5 sm:py-5 lg:min-h-0 lg:rounded-r-none lg:border-r lg:border-[color:var(--subscriptions-pane-divider)]"
       style={{
         backgroundColor: "var(--subscriptions-list-surface)",
       }}

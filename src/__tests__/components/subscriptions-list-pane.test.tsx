@@ -522,6 +522,45 @@ describe("SubscriptionsListPane", () => {
     expect(unavailable.querySelector("[data-label-chip]")).toBeNull();
   });
 
+  it("groups search and filter chips in one compact header band reachable by keyboard", async () => {
+    const user = userEvent.setup();
+    renderListPane([], {
+      groups: [],
+      filterBar: {
+        model: {
+          ariaLabel: "購読の絞り込み",
+          options: [
+            { filterKey: "all", label: "総購読数", count: 16, isActive: true },
+            { filterKey: "stale", label: "90日以上未更新", count: 2, isActive: false },
+          ],
+          activeDescription: null,
+        },
+        onSelect: vi.fn(),
+      },
+    });
+
+    const header = screen.getByTestId("subscriptions-list-pane-header");
+    expect(header).toHaveClass("mb-3", "pb-3", "gap-2");
+    const search = within(header).getByRole("searchbox", { name: "購読を検索" });
+    expect(within(header).getByRole("button", { name: /^総購読数/ })).toBeInTheDocument();
+    expect(header.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.tab();
+    expect(document.activeElement).toBe(search);
+    await user.tab();
+    expect(document.activeElement).toBe(within(header).getByRole("button", { name: /^総購読数/ }));
+  });
+
+  it("leaves no empty tag-controls flex item when the account has no tag context", () => {
+    renderListPane([]);
+
+    const header = screen.getByTestId("subscriptions-list-pane-header");
+    const searchRow = header.children[1];
+    expect(searchRow).toHaveClass("flex", "flex-wrap");
+    expect(searchRow.children).toHaveLength(1);
+    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
+  });
+
   it("does not add a duplicate clear button to the search input", () => {
     const row = {
       feed: buildFeed({ title: "Searchable Feed" }),
