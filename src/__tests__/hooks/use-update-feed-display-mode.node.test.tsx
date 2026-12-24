@@ -379,6 +379,28 @@ describe("useUpdateFeedDisplaySettings", () => {
     );
   });
 
+  it("rolls back without throwing when a feed query cache entry is undefined", async () => {
+    seedFeeds();
+    queryClient.getQueryCache().build(queryClient, {
+      queryKey: queryKeys.feeds.byAccount("unloaded"),
+      queryFn: async () => [],
+    });
+    vi.spyOn(tauriCommands, "updateFeedDisplaySettings").mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "boom" }),
+    );
+    const { result } = createHook();
+
+    await expect(result.current("feed-1", "on", "on")).resolves.toBe(false);
+
+    expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))).toEqual([
+      expect.objectContaining({ id: "feed-1", reader_mode: "inherit", web_preview_mode: "inherit", created_at: null }),
+    ]);
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "failed_to_update_display_settings:boom", severity: "error" }),
+    );
+    expect(queryClient.getQueryData(queryKeys.feeds.byAccount("unloaded"))).toBeUndefined();
+  });
+
   it("does not let an older successful update invalidate feeds or restore the earlier preset", async () => {
     seedFeeds();
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");

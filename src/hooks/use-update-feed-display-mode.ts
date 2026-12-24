@@ -43,6 +43,9 @@ export function useUpdateFeedDisplaySettings() {
           return false;
         }
         for (const [queryKey, previousFeeds] of previousFeedsQueries) {
+          if (!previousFeeds) {
+            continue;
+          }
           const previousFeed = previousFeeds.find((candidate) => candidate.id === feedId);
           if (!previousFeed) {
             continue;
