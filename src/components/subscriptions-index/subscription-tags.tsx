@@ -12,6 +12,7 @@ import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/f
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
 import { isImeCommitKeyEvent } from "@/lib/keyboard/ime-key-event";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { buildFeedTagOverview } from "@/lib/subscriptions/feed-tag-overview";
 import { buildSubscriptionListGroups, resolveSubscriptionListGroupKey } from "@/lib/subscriptions/subscriptions-index";
 import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import { APP_STACKING_CLASS_NAMES } from "@/lib/window/window-chrome";
@@ -91,6 +92,23 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
   const retry = useCallback(() => void refetch(), [refetch]);
   const open = useCallback((next: Panel, trigger = getRestorableActiveElement()) => setPanel({ ...next, trigger }), []);
   const clear = useCallback(() => setFilters(emptyFilters), []);
+  const overview = useMemo(
+    () =>
+      buildFeedTagOverview(
+        unavailable ? noTags : tags,
+        rows.map(({ feed }) => feed.id),
+      ),
+    [tags, rows, unavailable],
+  );
+  const selectOverview = useCallback((selection: "all" | "untagged" | string) => {
+    setFilters(
+      selection === "all"
+        ? emptyFilters
+        : selection === "untagged"
+          ? { ...emptyFilters, untagged: true }
+          : { ...emptyFilters, tagIds: [selection] },
+    );
+  }, []);
   const label = [
     filters.folder && (folderLabel ?? t("feed_tags.missing")),
     filters.host,
@@ -115,6 +133,8 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
     loadStatus,
     loading: query.isPending,
     retry,
+    overview,
+    selectOverview,
     open,
     close: (fallback: HTMLElement | null) => {
       setPanel(null);
@@ -404,6 +424,10 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
 }
 
 type TagControls = Pick<TagState, "byFeed" | "label" | "loading" | "loadStatus" | "unavailable" | "retry"> & {
+  overview: TagState["overview"];
+  selectOverview: TagState["selectOverview"];
+  filters: TagState["filters"];
+} & {
   edit: (row: SubscriptionListRow, trigger?: HTMLElement) => void;
   editFeed: (feedId: string) => void;
   editSelected: (ids: ReadonlySet<string>, trigger: HTMLElement) => void;
@@ -429,7 +453,21 @@ export function SubscriptionTags({
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const client = useQueryClient();
-  const { panel, byFeed, label, loading, loadStatus, unavailable, retry, open, clear, rows } = state;
+  const {
+    panel,
+    byFeed,
+    label,
+    loading,
+    loadStatus,
+    unavailable,
+    retry,
+    open,
+    clear,
+    rows,
+    overview,
+    selectOverview,
+    filters,
+  } = state;
   const close = () => state.close(heading.current);
   const controls = useMemo<TagControls>(
     () => ({
@@ -439,6 +477,9 @@ export function SubscriptionTags({
       loadStatus,
       unavailable,
       retry,
+      overview,
+      selectOverview,
+      filters,
       edit: (row, trigger) => {
         endSelection();
         open({ kind: "single", feed: row.feed }, trigger);
@@ -457,7 +498,22 @@ export function SubscriptionTags({
         clear();
       },
     }),
-    [byFeed, label, loading, loadStatus, unavailable, retry, endSelection, open, onEditFeed, rows, clear],
+    [
+      byFeed,
+      label,
+      loading,
+      loadStatus,
+      unavailable,
+      retry,
+      overview,
+      selectOverview,
+      filters,
+      endSelection,
+      open,
+      onEditFeed,
+      rows,
+      clear,
+    ],
   );
   if (!accountId) return children;
   return (
@@ -509,6 +565,7 @@ export function SubscriptionTagControls() {
   if (!controls) return null;
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <SubscriptionsTagOverview />
       <Button type="button" size="sm" variant="outline" onClick={controls.filter}>
         <ListFilter aria-hidden="true" />
         {t("feed_tags.filter")}
@@ -529,6 +586,51 @@ export function SubscriptionTagControls() {
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function SubscriptionsTagOverview() {
+  const controls = use(TagContext);
+  const { t } = useTranslation("subscriptions");
+  if (!controls || controls.unavailable) return null;
+  const { overview, selectOverview, filters } = controls;
+  if (overview.isEmpty) return null;
+  const selectedKey = filters.untagged
+    ? "untagged"
+    : filters.tagIds.length === 1 && !filters.folder && !filters.host
+      ? filters.tagIds[0]
+      : filters.tagIds.length === 0 && !filters.folder && !filters.host
+        ? "all"
+        : null;
+  // All count is the distinct current feed ids, not the sum of tag counts
+  // (a feed with several tags is counted once).
+  const total = new Set([...overview.untagged.feedIds, ...overview.tags.flatMap((entry) => entry.feedIds)]).size;
+  const items: { key: string; name: string; count: number }[] = [
+    { key: "all", name: t("feed_tags.overview_all"), count: total },
+    ...overview.tags.flatMap((entry) =>
+      entry.kind === "tag" && entry.tagId !== null
+        ? [{ key: entry.tagId, name: entry.name, count: entry.feedIds.length }]
+        : [],
+    ),
+    { key: "untagged", name: t("feed_tags.untagged"), count: overview.untagged.feedIds.length },
+  ];
+  return (
+    <nav aria-label={t("feed_tags.overview")} className="flex flex-wrap items-center gap-2">
+      {items.map((item) => (
+        <Button
+          key={item.key}
+          type="button"
+          size="sm"
+          variant={selectedKey === item.key ? "default" : "outline"}
+          aria-pressed={selectedKey === item.key}
+          aria-label={t("feed_tags.overview_aria", { name: item.name, count: item.count })}
+          onClick={() => selectOverview(item.key)}
+        >
+          <span className="truncate">{item.name}</span>
+          <span aria-hidden="true">{item.count}</span>
+        </Button>
+      ))}
+    </nav>
   );
 }
 
