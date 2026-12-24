@@ -293,7 +293,7 @@
     "create_shared": "Create shared $t(common:terms.label_plural)"
   },
   "tag_sync": {
-    "reconnect_required": "This account has changed. In Settings → Sync, disconnect sync, then choose a folder for the current account again.",
+    "reconnect_required": "This account has changed. Disconnect sync, then choose a folder for the current account again.",
     "inbox_failed": "Could not process agent $t(common:terms.label) requests. Check read and write access to the intake folder and sync again.",
     "inbox_held": "This device has unshared $t(common:terms.label) changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
     "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake. Changing or disconnecting the sync folder turns intake off.",

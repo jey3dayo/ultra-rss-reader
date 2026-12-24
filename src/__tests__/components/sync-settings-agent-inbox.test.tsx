@@ -173,8 +173,7 @@ it.each([
   {
     name: "reconnecting account",
     status: { configured: true, enabled: false, reconnect: true },
-    reason:
-      "This account has changed. In Settings → Sync, disconnect sync, then choose a folder for the current account again.",
+    reason: "This account has changed. Disconnect sync, then choose a folder for the current account again.",
   },
 ])("disables agent intake with guidance below the switch when $name", async ({ status, reason }) => {
   setup(status);
