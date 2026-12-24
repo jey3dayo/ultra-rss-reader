@@ -96,7 +96,8 @@ fn create_mute_keyword_impl(
     keyword: String,
     scope: String,
 ) -> Result<MuteKeywordDto, AppError> {
-    let scope = MuteKeywordScope::try_from(scope.as_str())
+    let scope = scope
+        .parse::<MuteKeywordScope>()
         .map_err(|message| AppError::UserVisible { message })?;
     let db = lock_db(db)?;
     let tx =
@@ -124,7 +125,8 @@ fn update_mute_keyword_impl(
     mute_keyword_id: String,
     scope: String,
 ) -> Result<MuteKeywordDto, AppError> {
-    let scope = MuteKeywordScope::try_from(scope.as_str())
+    let scope = scope
+        .parse::<MuteKeywordScope>()
         .map_err(|message| AppError::UserVisible { message })?;
     let db = lock_db(db)?;
     let tx =
