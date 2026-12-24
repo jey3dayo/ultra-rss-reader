@@ -1029,6 +1029,7 @@ fn read(
     let result = match request.operation {
         Operation::ListSubscriptions => {
             let folder_ids = folders::subscription_folder_ids(conn, &scope.account)?;
+            let unread_counts = unread_counts(conn, &scope.account)?;
             let mut subscriptions = catalog.subscriptions;
             if let Some(filter) = &subscription_filter {
                 subscriptions.retain(|sub| {
@@ -1053,6 +1054,7 @@ fn read(
                         "folder": sub.folder.map(safe_text),
                         "folder_id": folder_id,
                         "label_ids": sub.tag_ids,
+                        "unread_count": unread_counts.get(&sub.id).copied().unwrap_or(0),
                     })
                 })
                 .collect::<Vec<_>>();
@@ -1069,6 +1071,40 @@ fn read(
         _ => return Err(Failure::InvalidInput),
     };
     bounded(result)
+}
+
+fn unread_counts(conn: &Connection, account: &str) -> Result<BTreeMap<String, usize>, Failure> {
+    let subscriptions =
+        inbox::local_subscription_ids(conn, account).map_err(|_| Failure::Unavailable)?;
+    let mute_filter = if SqliteMuteKeywordRepository::new(conn)
+        .has_any()
+        .map_err(|_| Failure::Unavailable)?
+    {
+        " AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = articles.id)"
+    } else {
+        ""
+    };
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT feed_id, COUNT(*) FROM articles WHERE account_id=?1 AND is_read=0{mute_filter} GROUP BY feed_id"
+        ))
+        .map_err(|_| Failure::Unavailable)?;
+    let rows = stmt
+        .query_map([account], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })
+        .map_err(|_| Failure::Unavailable)?;
+    let mut counts = BTreeMap::new();
+    for row in rows {
+        let (feed_id, count) = row.map_err(|_| Failure::Unavailable)?;
+        if let Some(subscription_id) = subscriptions.get(&feed_id) {
+            counts.insert(
+                subscription_id.clone(),
+                usize::try_from(count).map_err(|_| Failure::Unavailable)?,
+            );
+        }
+    }
+    Ok(counts)
 }
 
 fn bounded(result: serde_json::Value) -> Result<serde_json::Value, Failure> {
