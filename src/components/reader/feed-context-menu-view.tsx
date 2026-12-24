@@ -16,6 +16,7 @@ type FeedContextMenuViewProps = {
   hasSameSiteUnread?: boolean;
   unsubscribeLabel: string;
   editLabel: string;
+  displayPresetMenu?: ReactNode;
   labelsMenu?: ReactNode;
   folderMenu?: ReactNode;
   onOpenSite: () => void;
@@ -39,6 +40,7 @@ export function FeedContextMenuView({
   hasSameSiteUnread = false,
   unsubscribeLabel,
   editLabel,
+  displayPresetMenu,
   labelsMenu,
   folderMenu,
   onOpenSite,
@@ -60,6 +62,7 @@ export function FeedContextMenuView({
           >
             {editLabel}
           </ContextMenu.Item>
+          {displayPresetMenu}
           {labelsMenu}
           {folderMenu}
           <ContextMenu.Item

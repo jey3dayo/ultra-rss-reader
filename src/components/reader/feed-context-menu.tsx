@@ -7,6 +7,7 @@ import { useConfirmMarkAllRead } from "@/hooks/use-confirm-mark-all-read";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
 import { useMarkSameSiteFeedsRead } from "@/hooks/use-mark-same-site-feeds-read";
 import type { SameSiteFeedStats } from "@/hooks/use-same-site-feed-index";
+import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
 import { normalizeSiteHost, resolveSiteHostLabel } from "@/lib/feed/feed";
 import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
@@ -16,6 +17,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { openFeedSiteInBrowser } from "./feed-context-menu-actions";
 import { FeedContextMenuView } from "./feed-context-menu-view";
+import { FeedDisplayPresetMenu } from "./feed-display-preset-menu";
 import { FeedEditDialog } from "./feed-edit-dialog";
 import { FeedFolderMenu } from "./feed-folder-menu";
 import { FeedLabelMenu } from "./feed-label-menu";
@@ -63,11 +65,14 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
   const markFeedRead = useMarkFeedRead();
   const markOldUnreadRead = useOldUnreadReadAction("feed", feed.id);
   const deleteFeedMutation = useDeleteFeed();
+  const updateDisplaySettings = useUpdateFeedDisplaySettings();
   const showToast = useUiStore((s) => s.showToast);
   const showConfirm = useUiStore((s) => s.showConfirm);
   const askBeforeMarkAll = usePreferencesStore((s) => resolvePreferenceValue(s.prefs, "ask_before_mark_all"));
   const unsubscribePendingRef = useRef(false);
   const [unsubscribePending, setUnsubscribePending] = useState(false);
+  const displayPresetInFlightRef = useRef(false);
+  const [displayPresetPending, setDisplayPresetPending] = useState(false);
 
   const markSameSiteFeedsRead = useMarkSameSiteFeedsRead();
   const siteHost = resolveSiteHostLabel(feed.site_url, feed.url);
@@ -186,6 +191,16 @@ export function FeedContextMenuContent({ feed, onEditTags, allFeeds, sameSiteFee
         hasSameSiteUnread={sameSiteUnreadCount > 0}
         unsubscribeLabel={t("unsubscribe_ellipsis")}
         editLabel={t("edit_ellipsis")}
+        displayPresetMenu={
+          <FeedDisplayPresetMenu
+            feed={feed}
+            liveFeed={allFeeds?.find((candidate) => candidate.id === feed.id)}
+            updateDisplaySettings={updateDisplaySettings}
+            inFlightRef={displayPresetInFlightRef}
+            pending={displayPresetPending}
+            setPending={setDisplayPresetPending}
+          />
+        }
         labelsMenu={
           onEditTags ? <FeedLabelMenu feed={feed} onManage={() => openReaderDialog(onEditTags)} /> : undefined
         }
