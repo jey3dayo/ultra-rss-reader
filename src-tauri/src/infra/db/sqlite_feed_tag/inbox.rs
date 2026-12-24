@@ -100,9 +100,15 @@ pub(crate) struct Subscription {
     pub(crate) site_domain: Option<String>,
 }
 
-/// Public site host from `feeds.site_url` only; never derived from the feed URL,
+/// Host extracted from `feeds.site_url` only; never derived from the feed URL,
 /// so conversion-service hosts stay out. Returns `None` for IP, localhost,
-/// single-label, and known internal/reserved suffix hosts.
+/// single-label, and internal/reserved suffix hosts. The last-label check
+/// covers IANA special-use suffixes (`.alt`, `.example`, `.invalid`, `.local`,
+/// `.localhost`, `.onion`, `.test`, `.home.arpa`) and, conservatively,
+/// common internal suffixes (`.localdomain`, `.i2p`, `.svc`, `.consul`,
+/// `.corp`, `.lan`, `.intranet`, `.internal`, `.private`, `.home`).
+/// Syntax alone cannot distinguish split-horizon/private DNS under a normal
+/// TLD, so this is a best-effort filter, not a public-host guarantee.
 fn site_domain(site_url: Option<String>) -> Option<String> {
     let url = reqwest::Url::parse(&site_url?).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -110,31 +116,43 @@ fn site_domain(site_url: Option<String>) -> Option<String> {
     }
     let host = url.host_str()?;
     let host = host.trim_end_matches('.');
-    if host.parse::<std::net::IpAddr>().is_ok()
-        || host == "localhost"
-        || host.ends_with(".localhost")
-    {
+    if host.parse::<std::net::IpAddr>().is_ok() {
         return None;
     }
     let labels: Vec<&str> = host.split('.').collect();
+    // IANA special-use names and their subdomains, e.g. `example.com`,
+    // `www.example.com`, `example.net`, `example.org`.
+    if labels.len() >= 2
+        && matches!(
+            (&labels[..labels.len() - 2], &labels[labels.len() - 2..]),
+            (_, ["example", "com" | "net" | "org"])
+        )
+    {
+        return None;
+    }
     if labels.len() < 2
         || host == "home.arpa"
         || host.ends_with(".home.arpa")
         || matches!(
             labels.last(),
             Some(
-                &"local"
+                &"alt"
+                    | &"example"
+                    | &"invalid"
+                    | &"local"
                     | &"localhost"
+                    | &"onion"
+                    | &"test"
+                    | &"localdomain"
+                    | &"i2p"
+                    | &"svc"
+                    | &"consul"
+                    | &"corp"
                     | &"lan"
                     | &"intranet"
                     | &"internal"
-                    | &"corp"
-                    | &"home"
                     | &"private"
-                    | &"onion"
-                    | &"test"
-                    | &"invalid"
-                    | &"example"
+                    | &"home"
             )
         )
     {

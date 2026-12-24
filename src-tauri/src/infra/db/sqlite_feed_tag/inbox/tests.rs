@@ -251,17 +251,17 @@ fn catalog_excludes_feed_urls_and_uses_account_scoped_subscription_ids() {
 }
 
 #[test]
-fn catalog_site_domain_comes_only_from_site_url_public_host() {
+fn catalog_site_domain_comes_only_from_site_url_host() {
     let (conn, channel, receiver_id) = fixture();
     conn.execute(
         "UPDATE feeds SET url='https://feed-proxy.invalid/private?secret=test',
-         site_url='https://user:pass@www.example.com/path?query=1'",
+         site_url='https://user:pass@www.nhk.or.jp/path?query=1'",
         [],
     )
     .unwrap();
     let value = serde_json::to_value(catalog(&conn, &channel, &receiver_id).unwrap()).unwrap();
     let subscription = &value["subscriptions"][0];
-    assert_eq!(subscription["site_domain"], "www.example.com");
+    assert_eq!(subscription["site_domain"], "www.nhk.or.jp");
     // Feed URL host, path, query and credentials must not leak.
     assert!(!value.to_string().contains("feed-proxy"));
     assert!(!value.to_string().contains("user:pass"));
@@ -291,11 +291,24 @@ fn catalog_site_domain_is_null_for_private_or_non_public_site_urls() {
 }
 
 #[test]
-fn site_domain_unit_public_host_and_rejections() {
+fn site_domain_unit_host_and_rejections() {
     assert_eq!(
-        site_domain(Some("https://WWW.Example.COM./path".into())),
-        Some("www.example.com".to_string())
+        site_domain(Some("https://WWW.NHK.OR.JP./path".into())),
+        Some("www.nhk.or.jp".to_string())
     );
+    // IANA-listed example.com/.net/.org names and their subdomains.
+    for host in [
+        "example.com",
+        "www.example.com",
+        "example.net",
+        "example.org",
+    ] {
+        assert_eq!(
+            site_domain(Some(format!("https://{host}/feed"))),
+            None,
+            "{host} should be rejected"
+        );
+    }
     assert_eq!(site_domain(None), None);
     assert_eq!(site_domain(Some("https://single/feed".into())), None);
     assert_eq!(site_domain(Some("https://[::1]/feed".into())), None);
@@ -303,6 +316,48 @@ fn site_domain_unit_public_host_and_rejections() {
     assert_eq!(
         site_domain(Some("https://sub.example.onion/feed".into())),
         None
+    );
+    // IANA special-use suffixes, including subdomains.
+    for host in [
+        "localhost.localdomain",
+        "printer.localdomain",
+        "host.alt",
+        "host.example",
+        "host.invalid",
+        "host.local",
+        "host.localhost",
+        "host.onion",
+        "host.test",
+        "host.home.arpa",
+    ] {
+        assert_eq!(
+            site_domain(Some(format!("https://{host}/feed"))),
+            None,
+            "{host} should be rejected"
+        );
+    }
+    // Conservative internal suffixes (not IANA special-use).
+    for host in [
+        "host.i2p",
+        "host.svc",
+        "host.consul",
+        "host.corp",
+        "host.lan",
+        "host.intranet",
+        "host.internal",
+        "host.private",
+        "host.home",
+    ] {
+        assert_eq!(
+            site_domain(Some(format!("https://{host}/feed"))),
+            None,
+            "{host} should be rejected"
+        );
+    }
+    // A normal host under a regular TLD is kept.
+    assert_eq!(
+        site_domain(Some("https://www.nhk.or.jp/feed".into())),
+        Some("www.nhk.or.jp".to_string())
     );
 }
 
