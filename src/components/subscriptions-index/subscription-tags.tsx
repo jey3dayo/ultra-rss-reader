@@ -392,9 +392,9 @@ function TagFilterDialog({ state, close }: { state: TagState; close: () => void 
       />
       <fieldset className="space-y-2">
         <legend className="text-sm text-foreground-soft">{t("feed_tags.any")}</legend>
-        <label htmlFor={prefix + "untagged"} className="flex items-center gap-2">
+        <label htmlFor={`${prefix}untagged`} className="flex items-center gap-2">
           <Checkbox
-            id={prefix + "untagged"}
+            id={`${prefix}untagged`}
             checked={!!draft.untagged}
             onCheckedChange={(checked) =>
               setDraft({ ...draft, untagged: checked, tagIds: checked ? [] : draft.tagIds })
