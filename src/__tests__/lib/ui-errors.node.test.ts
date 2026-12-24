@@ -123,6 +123,65 @@ describe("ui error projection", () => {
     expect(classifyAppRecoveryCategory(error)).toBe("permission");
   });
 
+  it.each([
+    {
+      kind: "auth",
+      message: "Authentication failed",
+      transient: "none",
+      recovery: "auth",
+    },
+    {
+      kind: "auth",
+      message: "認証に失敗しました",
+      transient: "none",
+      recovery: "auth",
+    },
+    {
+      kind: "persistence",
+      message: "Persistence error: Database is busy",
+      transient: "manual-retry",
+      recovery: "unknown",
+    },
+    {
+      kind: "persistence",
+      message: "Persistence error: attempt to write a readonly database",
+      transient: "none",
+      recovery: "permission",
+    },
+    {
+      kind: "keychain",
+      message: "Keychain error: Dev store exceeds maximum size of 65536 bytes",
+      transient: "none",
+      recovery: "storage",
+    },
+    {
+      kind: "keychain",
+      message: "Keychain error: Failed to restrict dev store permissions: permission denied",
+      transient: "none",
+      recovery: "permission",
+    },
+    {
+      kind: "parse",
+      message: "Parse error: malformed provider response",
+      transient: "none",
+      recovery: "storage",
+    },
+    {
+      kind: "validation",
+      message: "Validation error: Requests are temporarily delayed",
+      transient: "manual-retry",
+      recovery: "unknown",
+    },
+  ] as const)(
+    "keeps recovery heuristics for coarse kind $kind with message $message",
+    ({ kind, message, transient, recovery }) => {
+      const error = parseAppErrorOrNull({ type: "UserVisible", kind, message });
+      expect.assert(error);
+      expect(classifyQueryTransientFailureUx(error)).toBe(transient);
+      expect(classifyAppRecoveryCategory(error)).toBe(recovery);
+    },
+  );
+
   it("classifies runtime action errors shared by clipboard and article actions", () => {
     expect(classifyRuntimeActionErrorCategory("unknown command copy_to_clipboard")).toBe("runtime_unavailable");
     expect(classifyRuntimeActionErrorCategory("clipboard plugin not available")).toBe("runtime_unavailable");

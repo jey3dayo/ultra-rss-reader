@@ -18,6 +18,7 @@ describe("settings modal view model", () => {
     "nav.actions": "Actions & Sharing",
     "nav.sync": "Sync",
     "nav.data": "Data Management",
+    "nav.history_and_logs": "History and logs",
     "nav.debug": "Development",
     "nav.info": "Information",
   };
@@ -43,6 +44,7 @@ describe("settings modal view model", () => {
       "Actions & Sharing",
       "Sync",
       "Data Management",
+      "History and logs",
       "Development",
       "Information",
     ]);

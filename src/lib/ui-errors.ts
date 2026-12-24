@@ -73,6 +73,14 @@ const TRANSIENT_USER_VISIBLE_PATTERNS = [
   /\btemporar(?:y|ily)\b/i,
 ];
 
+const COARSE_ERROR_KINDS = new Set<NonNullable<AppError["kind"]>>([
+  "keychain",
+  "auth",
+  "validation",
+  "persistence",
+  "parse",
+]);
+
 const APP_ERROR_RECOVERY_ACTIONS = {
   auth: ["open-settings"],
   network: ["retry", "open-settings"],
@@ -89,7 +97,7 @@ export function classifyQueryTransientFailureUx(error: AppError): QueryTransient
   if (error.type === "Diagnostics") {
     return "diagnostics";
   }
-  if (error.kind !== undefined) {
+  if (error.kind !== undefined && !COARSE_ERROR_KINDS.has(error.kind)) {
     return error.kind === "database_locked" ? "manual-retry" : "none";
   }
   if (TRANSIENT_USER_VISIBLE_PATTERNS.some((pattern) => pattern.test(error.message))) {
@@ -105,13 +113,16 @@ export function classifyAppRecoveryCategory(error: AppError): AppRecoveryCategor
   if (error.type === "Retryable") {
     return "network";
   }
+  if (error.kind === "auth") {
+    return "auth";
+  }
   if (error.kind === "database_permission_denied") {
     return "permission";
   }
   if (error.kind === "database_corrupt") {
     return "storage";
   }
-  if (error.kind !== undefined) {
+  if (error.kind !== undefined && !COARSE_ERROR_KINDS.has(error.kind)) {
     return "unknown";
   }
 

@@ -5,7 +5,7 @@ import { createDeferred } from "@tests/helpers/deferred";
 import { parse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DatabaseInfoDtoSchema } from "@/api/schemas/database-info";
-import { backupDatabase, getDatabaseInfo, openLogDir, vacuumDatabase } from "@/api/tauri-commands";
+import { backupDatabase, getDatabaseInfo, vacuumDatabase } from "@/api/tauri-commands";
 import { classifyDatabaseRuntimeRecoverySurface, formatBytes } from "@/components/settings/hooks/recovery";
 import { useDataSettingsController } from "@/components/settings/hooks/use-data-settings-controller";
 import type { ToastData } from "@/lib/ui/toast.types";
@@ -26,7 +26,6 @@ vi.mock("@/api/tauri-commands", () => ({
       total_size_bytes: 1024,
     }),
   ),
-  openLogDir: vi.fn(async () => Result.succeed(null)),
   backupDatabase: vi.fn(async () => Result.succeed(null)),
   vacuumDatabase: vi.fn(async () =>
     Result.succeed({
@@ -406,80 +405,6 @@ describe("useDataSettingsController", () => {
     expect(vacuumDatabase).not.toHaveBeenCalled();
   });
 
-  it("delegates log directory opening to the native command", async () => {
-    const showToast = vi.fn();
-    const { result } = renderDataSettingsController({ showToast });
-
-    await act(async () => {
-      await result.current.handleOpenLogDir();
-    });
-
-    expect(openLogDir).toHaveBeenCalledTimes(1);
-    expect(showToast).not.toHaveBeenCalled();
-  });
-
-  it("shows non-duplicated copy when opening the log directory fails", async () => {
-    vi.mocked(openLogDir).mockResolvedValue(
-      Result.fail({
-        type: "UserVisible",
-        message: "Check OS permissions and try again.",
-      }),
-    );
-    const showToast = vi.fn();
-    const { result } = renderHook(() =>
-      useDataSettingsController({
-        t: ((key: string, options?: { message?: string }) =>
-          key === "data.open_log_dir_failed"
-            ? `Failed to open log directory: ${options?.message ?? ""}`
-            : key) as never,
-        showToast,
-        setSettingsLoading: vi.fn(),
-      }),
-    );
-
-    await act(async () => {
-      await result.current.handleOpenLogDir();
-    });
-
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: "Failed to open log directory: Check OS permissions and try again.",
-        severity: "error",
-      }),
-    );
-    expect(showToast.mock.calls[0]?.[0].message.match(/Failed to open log directory/g)).toHaveLength(1);
-  });
-
-  it("tracks log directory pending state and suppresses duplicate data actions", async () => {
-    let resolveOpenLogDir: (() => void) | undefined;
-    vi.mocked(openLogDir).mockReturnValue(
-      new Promise((resolve) => {
-        resolveOpenLogDir = () => resolve(Result.succeed(null));
-      }),
-    );
-    const { result } = renderDataSettingsController();
-
-    await act(async () => {
-      void result.current.handleOpenLogDir();
-    });
-
-    expect(result.current.openingLogDir).toBe(true);
-
-    await act(async () => {
-      void result.current.handleOpenLogDir();
-      void result.current.handleVacuum();
-    });
-
-    expect(openLogDir).toHaveBeenCalledTimes(1);
-    expect(vacuumDatabase).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolveOpenLogDir?.();
-    });
-
-    expect(result.current.openingLogDir).toBe(false);
-  });
-
   it("suppresses duplicate vacuum commands from the same render closure", async () => {
     let resolveVacuum: (() => void) | undefined;
     vi.mocked(vacuumDatabase).mockReturnValue(
@@ -681,28 +606,6 @@ describe("useDataSettingsController", () => {
     expect(result.current.databaseSizeValue).toBe("1.0 KiB");
   });
 
-  it("suppresses duplicate open log directory commands from the same render closure", async () => {
-    let resolveOpenLogDir: (() => void) | undefined;
-    vi.mocked(openLogDir).mockReturnValue(
-      new Promise((resolve) => {
-        resolveOpenLogDir = () => resolve(Result.succeed(null));
-      }),
-    );
-    const { result } = renderDataSettingsController();
-    const { handleOpenLogDir } = result.current;
-
-    await act(async () => {
-      void handleOpenLogDir();
-      void handleOpenLogDir();
-    });
-
-    expect(openLogDir).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveOpenLogDir?.();
-    });
-  });
-
   it("ignores initial database info resolution after unmount", async () => {
     let resolveDatabaseInfo: ((value: Awaited<ReturnType<typeof getDatabaseInfo>>) => void) | undefined;
     vi.mocked(getDatabaseInfo).mockReturnValue(
@@ -790,45 +693,10 @@ describe("useDataSettingsController", () => {
 
     expect(setSettingsLoading).toHaveBeenLastCalledWith(false);
   });
-
-  it("syncs open log loading with settings-wide loading and suppresses post-unmount errors", async () => {
-    let rejectOpenLogDir: ((error: Error) => void) | undefined;
-    vi.mocked(openLogDir).mockReturnValue(
-      new Promise((_, reject) => {
-        rejectOpenLogDir = reject;
-      }),
-    );
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const setSettingsLoading = vi.fn();
-    const showToast = vi.fn();
-    const { result, unmount } = renderDataSettingsController({
-      setSettingsLoading,
-      showToast,
-    });
-
-    await act(async () => {
-      void result.current.handleOpenLogDir();
-    });
-    expect(result.current.openingLogDir).toBe(true);
-    expect(setSettingsLoading).toHaveBeenCalledWith(true);
-
-    unmount();
-
-    expect(setSettingsLoading).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      rejectOpenLogDir?.(new Error("open log failed"));
-    });
-
-    expect(setSettingsLoading).toHaveBeenLastCalledWith(false);
-    expect(showToast).not.toHaveBeenCalled();
-    expect(consoleError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
-  });
 });
 
 describe("useDataSettingsController action failures", () => {
-  type FailureOperation = "vacuum" | "backup" | "openLogDir";
+  type FailureOperation = "vacuum" | "backup";
   const infoSuccess = (size: number) =>
     Result.succeed({
       db_size_bytes: size,
@@ -852,14 +720,6 @@ describe("useDataSettingsController action failures", () => {
       failOnce: (error) => vi.mocked(backupDatabase).mockResolvedValueOnce(Result.fail(error)),
       rejectOnce: (error) => vi.mocked(backupDatabase).mockRejectedValueOnce(error),
       succeedOnce: () => vi.mocked(backupDatabase).mockResolvedValueOnce(Result.succeed(null)),
-    },
-    {
-      operation: "openLogDir",
-      failureKey: "data.open_log_dir_failed",
-      run: (controller) => controller.handleOpenLogDir(),
-      failOnce: (error) => vi.mocked(openLogDir).mockResolvedValueOnce(Result.fail(error)),
-      rejectOnce: (error) => vi.mocked(openLogDir).mockRejectedValueOnce(error),
-      succeedOnce: () => vi.mocked(openLogDir).mockResolvedValueOnce(Result.succeed(null)),
     },
   ] satisfies {
     operation: FailureOperation;
@@ -888,7 +748,6 @@ describe("useDataSettingsController action failures", () => {
   const noFailures = {
     vacuum: null,
     backup: null,
-    openLogDir: null,
   };
 
   beforeEach(() => {
@@ -942,10 +801,9 @@ describe("useDataSettingsController action failures", () => {
     expect(result.current.actionFailures).toEqual(noFailures);
   });
 
-  it("keeps each operation's failure when another operation fails or succeeds afterwards", async () => {
+  it("keeps each operation's failure when another operation fails afterwards", async () => {
     vi.mocked(backupDatabase).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "disk is full" }));
     vi.mocked(vacuumDatabase).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "locked" }));
-    vi.mocked(openLogDir).mockResolvedValueOnce(Result.succeed(null));
     const { result } = await renderController();
 
     await act(async () => {
@@ -953,9 +811,6 @@ describe("useDataSettingsController action failures", () => {
     });
     await act(async () => {
       await result.current.handleVacuum();
-    });
-    await act(async () => {
-      await result.current.handleOpenLogDir();
     });
 
     expect(result.current.actionFailures).toEqual({
@@ -1048,26 +903,6 @@ describe("useDataSettingsController stale results and overlapping actions", () =
       await result.current.handleVacuum();
     });
     expect(vacuumDatabase).not.toHaveBeenCalled();
-
-    await act(async () => {
-      backup.resolve(Result.succeed(null));
-    });
-  });
-
-  it("does not open the log directory while a database backup is running", async () => {
-    const backup = createDeferred<BackupResult>();
-    vi.mocked(backupDatabase).mockReturnValueOnce(backup.promise);
-    const { result } = await renderReadyController();
-
-    await act(async () => {
-      void result.current.handleBackupDatabase();
-    });
-    expect(result.current.backingUp).toBe(true);
-
-    await act(async () => {
-      await result.current.handleOpenLogDir();
-    });
-    expect(openLogDir).not.toHaveBeenCalled();
 
     await act(async () => {
       backup.resolve(Result.succeed(null));

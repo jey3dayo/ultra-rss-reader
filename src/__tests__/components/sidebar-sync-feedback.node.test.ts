@@ -2,11 +2,17 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveSidebarSyncFeedbackMessage } from "@/components/reader/sidebar-sync-feedback";
 import { formatAccountSyncRetryTime } from "@/lib/account/account-sync-status-format";
-import { createFetchErrorsToastAction, createSyncFeedbackToastActions } from "@/lib/actions";
+import {
+  buildManualSyncFailureToast,
+  createFetchErrorsToastAction,
+  createSyncFeedbackToastActions,
+} from "@/lib/actions";
 import i18n from "@/lib/i18n";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { createSettingsDirtyStateRegistry } from "@/lib/settings/settings-dirty-state-registry";
 import type { SyncFeedback } from "@/lib/sync/sync-result-feedback";
+import { useUiStore } from "@/stores/ui-store";
 
 function getSidebarT() {
   return i18n.getFixedT(i18n.language, "sidebar");
@@ -147,7 +153,79 @@ describe("sidebar-sync-feedback", () => {
         },
         { accountSettings: "Account settings", localFeedErrors: "View details" },
       ).map((action) => action.label),
-    ).toEqual(["Account settings", "View details"]);
+    ).toEqual(["Account settings", "View details", "History and logs"]);
+  });
+
+  describe("history and logs toast action", () => {
+    const labels = { accountSettings: "Account settings", localFeedErrors: "View details" };
+
+    beforeEach(() => {
+      useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
+    });
+
+    afterEach(() => {
+      useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
+    });
+
+    it("adds the History and logs action to warning and error feedback", () => {
+      const feedbacks: SyncFeedback[] = [
+        { kind: "partial-failure", accounts: "FreshRSS" },
+        { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+        { kind: "retry-pending", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+        { kind: "retry-scheduled", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+      ];
+
+      for (const feedback of feedbacks) {
+        const actions = createSyncFeedbackToastActions(feedback, labels);
+        expect(actions.at(-1)?.label).toBe("History and logs");
+      }
+    });
+
+    it("omits the History and logs action for success and already-in-progress feedback", () => {
+      expect(createSyncFeedbackToastActions({ kind: "success" }, labels)).toEqual([]);
+      expect(createSyncFeedbackToastActions({ kind: "already-in-progress" }, labels)).toEqual([]);
+    });
+
+    it("opens the History and Logs category when activated", () => {
+      const actions = createSyncFeedbackToastActions(
+        { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+        labels,
+      );
+      const action = actions.find((candidate) => candidate.label === "History and logs");
+
+      action?.onClick();
+
+      expect(useUiStore.getState().settingsOpen).toBe(true);
+      expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
+    });
+
+    it("adds the History and logs action to manual sync failure toasts", () => {
+      const toast = buildManualSyncFailureToast("boom");
+      const action = toast.actions?.find((candidate) => candidate.label === "History and logs");
+
+      expect(action).toBeDefined();
+      action?.onClick();
+
+      expect(useUiStore.getState().settingsOpen).toBe(true);
+      expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
+    });
+
+    it("keeps dirty settings open instead of switching to History and Logs", () => {
+      useUiStore.setState({ settingsOpen: true, settingsCategory: "general" });
+      const registry = createSettingsDirtyStateRegistry();
+      registry.setEntry({ owner: "preferences", dirty: true, pending: false, blockingReason: null });
+      try {
+        const actions = createSyncFeedbackToastActions(
+          { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+          labels,
+        );
+        actions.find((candidate) => candidate.label === "History and logs")?.onClick();
+
+        expect(useUiStore.getState().settingsCategory).toBe("general");
+      } finally {
+        registry.deleteEntry("preferences");
+      }
+    });
   });
 
   it("formats partial failure feedback with the affected account list", () => {

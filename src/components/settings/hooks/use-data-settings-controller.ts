@@ -2,11 +2,7 @@ import type { TFunction } from "i18next";
 import { useReducer, useRef, useState } from "react";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { createActionFailureHandlers, type DataSettingsActionContext } from "./data-settings-action-context";
-import {
-  createBackupDatabaseHandler,
-  createOpenLogDirHandler,
-  createVacuumHandler,
-} from "./data-settings-maintenance-actions";
+import { createBackupDatabaseHandler, createVacuumHandler } from "./data-settings-maintenance-actions";
 import { type DataSettingsActionOwnerId, getDataSettingsActionLifecycle } from "./lifecycle";
 import { type DatabaseRuntimeRecoverySurface, type DatabaseSizeStatus, formatBytes } from "./recovery";
 import {
@@ -31,11 +27,9 @@ type UseDataSettingsControllerResult = {
   databaseRuntimeRecoverySurface: DatabaseRuntimeRecoverySurface | null;
   vacuuming: boolean;
   backingUp: boolean;
-  openingLogDir: boolean;
   actionFailures: DataSettingsActionFailures;
   handleVacuum: () => Promise<void>;
   handleBackupDatabase: () => Promise<void>;
-  handleOpenLogDir: () => Promise<void>;
 };
 
 export function useDataSettingsController({
@@ -47,7 +41,7 @@ export function useDataSettingsController({
     ...initialDataSettingsControllerState,
     ...getDataSettingsActionLifecycle(),
   });
-  const { databaseSizeStatus, totalSize, databaseRuntimeRecoverySurface, vacuuming, openingLogDir } = state;
+  const { databaseSizeStatus, totalSize, databaseRuntimeRecoverySurface, vacuuming } = state;
   const { backingUp, actionFailures } = state;
   const [controllerId] = useState<DataSettingsActionOwnerId>(() => Symbol("data-settings-controller"));
   const databaseSizeRequestRevisionRef = useRef(0);
@@ -76,7 +70,6 @@ export function useDataSettingsController({
     isActiveDatabaseSizeRequest,
   });
   const handleBackupDatabase = createBackupDatabaseHandler(actionContext);
-  const handleOpenLogDir = createOpenLogDirHandler(actionContext);
 
   return {
     databaseSizeStatus,
@@ -84,10 +77,8 @@ export function useDataSettingsController({
     databaseRuntimeRecoverySurface,
     vacuuming,
     backingUp,
-    openingLogDir,
     actionFailures,
     handleVacuum,
     handleBackupDatabase,
-    handleOpenLogDir,
   };
 }

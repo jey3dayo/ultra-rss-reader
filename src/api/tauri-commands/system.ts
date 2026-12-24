@@ -7,11 +7,14 @@ import {
   DevRuntimeOptionsSchema,
   getReleaseHistoryArgs,
   getReleaseNotesArgs,
+  NotificationHistoryListSchema,
   NullResponseSchema,
   PlatformInfoSchema,
   type ReadDiagnosticEventArgs,
+  type RecordNotificationHistoryEntryArgs,
   ReleaseHistoryDtoSchema,
   ReleaseNotesDtoSchema,
+  recordNotificationHistoryEntryArgs,
   recordReadDiagnosticsBatchArgs,
   setCredentialStorageArgs,
   UpdateInfoDtoSchema,
@@ -57,6 +60,16 @@ export const vacuumDatabase = () => safeInvoke("vacuum_database", { response: Da
 export const backupDatabase = () => safeInvoke("backup_database", { response: NullResponseSchema });
 
 export const openLogDir = () => safeInvoke("open_log_dir", { response: NullResponseSchema });
+
+export const recordNotificationHistoryEntry = (entry: RecordNotificationHistoryEntryArgs) =>
+  safeInvoke(
+    "record_notification_history_entry",
+    { response: NullResponseSchema, args: recordNotificationHistoryEntryArgs },
+    entry,
+  );
+
+export const listNotificationHistory = () =>
+  safeInvoke("list_notification_history", { response: NotificationHistoryListSchema });
 
 // Read-state diagnostics (see src/components/reader/hooks/article/read-state-diagnostics.ts)
 export const recordReadDiagnosticsBatch = (events: readonly ReadDiagnosticEventArgs[], droppedCount: number) =>

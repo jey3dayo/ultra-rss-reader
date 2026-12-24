@@ -1,5 +1,6 @@
 mod error;
 mod feed;
+mod notification_history;
 mod platform;
 mod read_diagnostics;
 mod sync;
@@ -18,6 +19,12 @@ pub use feed::{
     AccountDto, AccountProviderCapabilitiesDto, ArticleDto, DiscoveredFeedDto, FeedDto,
     FeedIntegrityCleanupDto, FeedIntegrityIssueDto, FeedIntegrityReportDto, FolderDto,
     MuteKeywordDto, TagDto,
+};
+pub use notification_history::{
+    NotificationHistoryEntryDto, NotificationHistorySeverity,
+    NOTIFICATION_HISTORY_CONTEXT_MAX_CHARS, NOTIFICATION_HISTORY_FILE_NAME,
+    NOTIFICATION_HISTORY_LIST_MAX_ENTRIES, NOTIFICATION_HISTORY_MAX_BYTES,
+    NOTIFICATION_HISTORY_MESSAGE_MAX_CHARS,
 };
 pub use platform::{
     DevRuntimeOptionsDto, PlatformCapabilitiesDto, PlatformInfoDto, PlatformKindDto,

@@ -37,15 +37,9 @@ type DataSettingsViewProps = {
   vacuumLabel: string;
   vacuumActionLabel?: string;
   vacuuming: boolean;
-  logsHeading: string;
-  openLogDirDescription: string;
-  openLogDirLabel: string;
-  openLogDirActionLabel?: string;
-  openingLogDir: boolean;
   actionFailures?: DataSettingsActionFailures;
   onVacuum: () => void;
   onBackupDatabase: () => void;
-  onOpenLogDir: () => void;
   onOpenSync: () => void;
 };
 
@@ -93,15 +87,9 @@ export function DataSettingsView({
   vacuumLabel,
   vacuumActionLabel,
   vacuuming,
-  logsHeading,
-  openLogDirDescription,
-  openLogDirLabel,
-  openLogDirActionLabel,
-  openingLogDir,
   actionFailures,
   onVacuum,
   onBackupDatabase,
-  onOpenLogDir,
   onOpenSync,
 }: DataSettingsViewProps) {
   const databaseSizeDisplayValue =
@@ -113,9 +101,8 @@ export function DataSettingsView({
   const vacuumUnavailable = databaseSizeStatus !== "ready";
   const vacuumDescriptionText =
     databaseSizeStatus === "ready" ? vacuumSummary : `${vacuumSummary} ${databaseSizeDisplayValue}`;
-  const vacuumActionUnavailable = backingUp || vacuuming || openingLogDir || vacuumUnavailable;
-  const backupActionUnavailable = backingUp || vacuuming || openingLogDir;
-  const openLogDirActionUnavailable = backingUp || openingLogDir || vacuuming;
+  const vacuumActionUnavailable = backingUp || vacuuming || vacuumUnavailable;
+  const backupActionUnavailable = backingUp || vacuuming;
 
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="data-settings-root">
@@ -212,25 +199,6 @@ export function DataSettingsView({
               {openSyncLabel}
             </SettingsActionButton>
           </div>
-        </SettingsSection>
-
-        <SettingsSection heading={logsHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-          <LabeledControlRow
-            label={openLogDirLabel}
-            description={openLogDirDescription}
-            className={DATA_ACTION_ROW_CLASS_NAME}
-          >
-            <SettingsLoadingActionButton
-              size="standalone"
-              disabled={openLogDirActionUnavailable}
-              loading={openingLogDir}
-              loadingLabel={openLogDirActionLabel}
-              onClick={onOpenLogDir}
-            >
-              {openLogDirActionLabel ?? openLogDirLabel}
-            </SettingsLoadingActionButton>
-          </LabeledControlRow>
-          <DataSettingsErrorAlert message={actionFailures?.openLogDir} />
         </SettingsSection>
       </div>
     </SettingsContentLayout>
