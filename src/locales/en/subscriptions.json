@@ -42,7 +42,10 @@
     "removed": "$t(common:terms.labels) removed from {{count}} subscriptions.",
     "retry": "Reload $t(common:terms.label_plural)",
     "changed": "The selection changed. Close and select again.",
-    "error": "Could not update $t(common:terms.label_plural). Check for duplicate names or missing subscriptions."
+    "error": "Could not update $t(common:terms.label_plural). Check for duplicate names or missing subscriptions.",
+    "overview": "By $t(common:terms.label)",
+    "overview_all": "All subscriptions",
+    "overview_aria": "{{name}} ({{count}})"
   },
   "fetch_error_navigation_blocked_dialog": "Close the feed dialog, then try again.",
   "title": "Subscriptions",

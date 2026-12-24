@@ -17,17 +17,24 @@ import { useUiStore } from "@/stores/ui-store";
 function setup(
   kind = "local",
   loadTags?: () => FeedTagDto[],
-  { empty = false, createWait }: { empty?: boolean; createWait?: Promise<void> } = {},
+  {
+    empty = false,
+    createWait,
+    feedTitlesByAccount,
+  }: { empty?: boolean; createWait?: Promise<void>; feedTitlesByAccount?: Record<string, string[]> } = {},
 ) {
   const accountId = "acc-1";
-  const feeds = ["Alpha", "Beta", "Other", "Hidden"].map((title, index) => ({
-    ...requireSampleFeed("feed-1"),
-    id: title,
-    title,
-    folder_id: index === 3 ? "f2" : "f1",
-    url: `https://relay.example/feed/${title}`,
-    site_url: index === 2 ? "https://other.example" : `https://site.example/${title}`,
-  }));
+  const buildFeeds = (owner: string, titles: string[]) =>
+    titles.map((title, index) => ({
+      ...requireSampleFeed("feed-1"),
+      id: title,
+      title,
+      account_id: owner,
+      folder_id: index === 3 ? "f2" : "f1",
+      url: `https://relay.example/feed/${title}`,
+      site_url: index === 2 ? "https://other.example" : `https://site.example/${title}`,
+    }));
+  const feeds = buildFeeds(accountId, ["Alpha", "Beta", "Other", "Hidden"]);
   let tags: FeedTagDto[] = empty
     ? []
     : [
@@ -40,7 +47,9 @@ function setup(
       case "list_accounts":
         return createSampleAccounts().map((account) => ({ ...account, kind }));
       case "list_feeds":
-        return feeds;
+        return feedTitlesByAccount?.[args.accountId]
+          ? buildFeeds(args.accountId, feedTitlesByAccount[args.accountId])
+          : feeds;
       case "list_folders":
         return ["f1", "f2"].map((id, sort_order) => ({ id, account_id: accountId, name: "Comic", sort_order }));
       case "list_feed_tags":
@@ -160,6 +169,54 @@ describe("Labels", () => {
     expect(await screen.findByRole("dialog", { name: "フィードタグをまとめて編集" })).toHaveAccessibleDescription(
       description,
     );
+  });
+
+  it("filters rows by tag overview selection, including untagged and all", async () => {
+    const user = userEvent.setup();
+    setup("local", () => [
+      { id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] },
+      { id: "b", account_id: "acc-1", name: "Art", feed_ids: ["Beta"] },
+    ]);
+    const web = await screen.findByRole("button", { name: "Web（1件）" });
+    expect(screen.getByRole("button", { name: "すべての購読（4件）" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "フィードタグなし（2件）" })).toBeVisible();
+    await user.click(web);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Beta/ })).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: /^Alpha/ })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "フィードタグなし（2件）" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Alpha/ })).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: /^Other/ })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "すべての購読（4件）" }));
+    expect(await screen.findByRole("button", { name: /^Alpha/ })).toBeVisible();
+  });
+
+  it("shows untagged overview when no tags exist and no tag buttons", async () => {
+    setup("local", () => []);
+    expect(await screen.findByRole("button", { name: "すべての購読（4件）" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "フィードタグなし（4件）" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Web（" })).not.toBeInTheDocument();
+  });
+
+  it("updates overview counts when switching accounts", async () => {
+    let current: FeedTagDto[] = [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha", "Hidden"] }];
+    setup("local", () => current, { feedTitlesByAccount: { "acc-2": ["Gamma", "Delta"] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Web（2件）" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Beta/ })).not.toBeInTheDocument());
+    current = [{ id: "b", account_id: "acc-2", name: "Web2", feed_ids: ["Gamma", "Delta"] }];
+    act(() =>
+      useUiStore.setState({
+        selectedAccountId: "acc-2",
+        subscriptionsWorkspace: { kind: "index", accountId: "acc-2" },
+      }),
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Web2（2件）" })).toBeVisible());
+    expect(screen.queryByRole("button", { name: "Web（2件）" })).not.toBeInTheDocument();
+    // acc-1 selection is cleared: All is pressed again, with acc-2's feed count.
+    expect(screen.getByRole("button", { name: "すべての購読（2件）" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Web2（2件）" }));
+    expect(await screen.findByRole("button", { name: /^Gamma/ })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Alpha/ })).not.toBeInTheDocument();
   });
 
   it("constrains tag controls to the available header width so long labels shrink instead of overflowing", async () => {
