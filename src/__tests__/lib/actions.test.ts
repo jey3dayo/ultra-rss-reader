@@ -12,7 +12,16 @@ import { getVisibleSidebarFeeds } from "@/lib/sidebar/sidebar-feed-tree";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const { triggerSyncMock, i18nTMock, isWindowFullscreenMock, setWindowFullscreenMock } = vi.hoisted(() => ({
+const {
+  triggerSyncMock,
+  i18nTMock,
+  isWindowFullscreenMock,
+  setWindowFullscreenMock,
+  reloadBrowserWebviewMock,
+  goBackBrowserWebviewMock,
+  goForwardBrowserWebviewMock,
+  restartAppMock,
+} = vi.hoisted(() => ({
   triggerSyncMock: vi.fn(),
   i18nTMock: vi.fn((key: string, options?: Record<string, string>) => {
     if (options?.accounts) {
@@ -25,38 +34,38 @@ const { triggerSyncMock, i18nTMock, isWindowFullscreenMock, setWindowFullscreenM
   }),
   isWindowFullscreenMock: vi.fn(),
   setWindowFullscreenMock: vi.fn(),
+  reloadBrowserWebviewMock: vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
+    Result.succeed({
+      url: "https://example.com/article",
+      can_go_back: false,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 1,
+    }),
+  ),
+  goBackBrowserWebviewMock: vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
+    Result.succeed({
+      url: "https://example.com/article",
+      can_go_back: true,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 1,
+    }),
+  ),
+  goForwardBrowserWebviewMock: vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
+    Result.succeed({
+      url: "https://example.com/article",
+      can_go_back: true,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 1,
+    }),
+  ),
+  restartAppMock: vi.fn(),
 }));
 
 const runManualUpdateCheckMock = vi.fn();
-const restartAppMock = vi.fn();
 const performUpdateCheckMock = vi.fn();
-const reloadBrowserWebviewMock = vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
-  Result.succeed({
-    url: "https://example.com/article",
-    can_go_back: false,
-    can_go_forward: false,
-    is_loading: false,
-    load_generation: 1,
-  }),
-);
-const goBackBrowserWebviewMock = vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
-  Result.succeed({
-    url: "https://example.com/article",
-    can_go_back: true,
-    can_go_forward: false,
-    is_loading: false,
-    load_generation: 1,
-  }),
-);
-const goForwardBrowserWebviewMock = vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
-  Result.succeed({
-    url: "https://example.com/article",
-    can_go_back: true,
-    can_go_forward: false,
-    is_loading: false,
-    load_generation: 1,
-  }),
-);
 
 function stubWindowLocationReload(reload: Location["reload"]) {
   const location: Location = {
@@ -73,6 +82,7 @@ vi.mock("@/api/tauri-commands", () => ({
   restartApp: restartAppMock,
   triggerSync: triggerSyncMock,
   listAccounts: vi.fn(async () => Result.succeed([])),
+  recordNotificationHistoryEntry: vi.fn(async () => Result.succeed(null)),
 }));
 
 vi.mock("@/lib/i18n", () => ({

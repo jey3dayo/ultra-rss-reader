@@ -13,11 +13,13 @@ import { useAccountDetailNameEditor } from "@/components/settings/hooks/account-
 import { scheduleInputFocus } from "@/lib/dom/input-focus";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
-const { renameAccountMock } = vi.hoisted(() => ({
+const { recordNotificationHistoryEntryMock, renameAccountMock } = vi.hoisted(() => ({
+  recordNotificationHistoryEntryMock: vi.fn(),
   renameAccountMock: vi.fn(),
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   renameAccount: renameAccountMock,
 }));
 
@@ -27,6 +29,8 @@ describe("useAccountDetailNameEditor", () => {
   const t = i18n.getFixedT("en", "settings");
 
   beforeEach(() => {
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     renameAccountMock.mockReset();
   });
 

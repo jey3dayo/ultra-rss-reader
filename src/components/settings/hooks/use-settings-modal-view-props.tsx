@@ -6,6 +6,7 @@ import {
   Command,
   Database,
   FolderSync,
+  History,
   Info,
   Palette,
   Plug,
@@ -66,6 +67,7 @@ const settingsNavIcons: Record<SettingsNavItemId, ReactNode> = {
   actions: <Share2 className="size-5" />,
   sync: <FolderSync className="size-5" />,
   data: <Database className="size-5" />,
+  history_and_logs: <History className="size-5" />,
   debug: <Bug className="size-5" />,
   info: <Info className="size-5" />,
 };

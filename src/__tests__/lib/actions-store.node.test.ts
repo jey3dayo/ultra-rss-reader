@@ -3,19 +3,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppAction } from "@/lib/actions";
 import { useUiStore } from "@/stores/ui-store";
 
-const { triggerSyncMock, i18nTMock, isWindowFullscreenMock, setWindowFullscreenMock } = vi.hoisted(() => ({
+const {
+  triggerSyncMock,
+  i18nTMock,
+  isWindowFullscreenMock,
+  setWindowFullscreenMock,
+  runManualUpdateCheckMock,
+  restartAppMock,
+  performUpdateCheckMock,
+  reloadBrowserWebviewMock,
+  goBackBrowserWebviewMock,
+  goForwardBrowserWebviewMock,
+} = vi.hoisted(() => ({
   triggerSyncMock: vi.fn(),
   i18nTMock: vi.fn((key: string) => `translated:${key}`),
   isWindowFullscreenMock: vi.fn(),
   setWindowFullscreenMock: vi.fn(),
+  runManualUpdateCheckMock: vi.fn(),
+  restartAppMock: vi.fn(),
+  performUpdateCheckMock: vi.fn(),
+  reloadBrowserWebviewMock: vi.fn(),
+  goBackBrowserWebviewMock: vi.fn(),
+  goForwardBrowserWebviewMock: vi.fn(),
 }));
-
-const runManualUpdateCheckMock = vi.fn();
-const restartAppMock = vi.fn();
-const performUpdateCheckMock = vi.fn();
-const reloadBrowserWebviewMock = vi.fn();
-const goBackBrowserWebviewMock = vi.fn();
-const goForwardBrowserWebviewMock = vi.fn();
 
 vi.mock("@/api/tauri-commands", () => ({
   goBackBrowserWebview: goBackBrowserWebviewMock,

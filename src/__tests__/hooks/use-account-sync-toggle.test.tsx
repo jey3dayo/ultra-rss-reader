@@ -14,10 +14,14 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { useUiStore } from "@/stores/ui-store";
 
-const { updateAccountSyncMock } = vi.hoisted(() => ({ updateAccountSyncMock: vi.fn() }));
+const { recordNotificationHistoryEntryMock, updateAccountSyncMock } = vi.hoisted(() => ({
+  recordNotificationHistoryEntryMock: vi.fn(),
+  updateAccountSyncMock: vi.fn(),
+}));
 
 vi.mock("@/api/tauri-commands", () => ({
   listAccounts: vi.fn(),
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   syncAccount: vi.fn(),
   updateAccountSync: updateAccountSyncMock,
 }));
@@ -26,6 +30,8 @@ const account = { ...sampleAccounts[0], sync_enabled: true };
 
 describe("useAccountSyncToggle", () => {
   beforeEach(() => {
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     updateAccountSyncMock.mockReset();
     useUiStore.setState(useUiStore.getInitialState(), true);
   });

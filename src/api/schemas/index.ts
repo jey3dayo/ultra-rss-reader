@@ -210,6 +210,15 @@ export {
   type MuteKeywordScope,
 } from "./mute-keyword";
 export {
+  type NotificationHistoryEntryDto,
+  NotificationHistoryEntryDtoSchema,
+  NotificationHistoryListSchema,
+  type NotificationHistorySeverity,
+  NotificationHistorySeveritySchema,
+  type RecordNotificationHistoryEntryArgs,
+  recordNotificationHistoryEntryArgs,
+} from "./notification-history";
+export {
   type CredentialStorageDto,
   type CredentialStorageKind,
   CredentialStorageKindSchema,
