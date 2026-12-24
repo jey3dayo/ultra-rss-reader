@@ -1968,8 +1968,13 @@ describe("AccountDetail", () => {
 
   it("shows a warning toast when account sync completes with anomalies", async () => {
     const user = userEvent.setup();
+    const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
+    const originalShowToast = useUiStore.getState().showToast;
+    const showToast = vi.fn(originalShowToast);
+    useUiStore.setState({ showToast });
 
-    setupTauriMocks((cmd) => {
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
       switch (cmd) {
         case "list_accounts":
           return [
@@ -2010,18 +2015,29 @@ describe("AccountDetail", () => {
     await user.click(await screen.findByRole("button", { name: "Sync now" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().toastMessage).toEqual({
-        message: "Sync completed with warnings.",
-        severity: "warning",
-        context: { accountName: "FreshRSS" },
-      });
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "Sync completed with warnings.",
+          severity: "warning",
+          context: expect.objectContaining({ accountName: "FreshRSS" }),
+          actions: expect.arrayContaining([expect.objectContaining({ label: "History and logs" })]),
+        }),
+      );
     });
+    expect(calls.map((call) => call.cmd)).toEqual(
+      expect.arrayContaining(["trigger_sync_account", "record_notification_history_entry"]),
+    );
   });
 
   it("shows a retry-pending toast when account sync queues another attempt", async () => {
     const user = userEvent.setup();
+    const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
+    const originalShowToast = useUiStore.getState().showToast;
+    const showToast = vi.fn(originalShowToast);
+    useUiStore.setState({ showToast });
 
-    setupTauriMocks((cmd) => {
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
       switch (cmd) {
         case "list_accounts":
           return [
@@ -2063,12 +2079,18 @@ describe("AccountDetail", () => {
     await user.click(await screen.findByRole("button", { name: "Sync now" }));
 
     await waitFor(() => {
-      expect(useUiStore.getState().toastMessage).toEqual({
-        message: "Some changes will retry on the next sync.",
-        severity: "warning",
-        context: { accountName: "FreshRSS" },
-      });
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "Some changes will retry on the next sync.",
+          severity: "warning",
+          context: expect.objectContaining({ accountName: "FreshRSS" }),
+          actions: expect.arrayContaining([expect.objectContaining({ label: "History and logs" })]),
+        }),
+      );
     });
+    expect(calls.map((call) => call.cmd)).toEqual(
+      expect.arrayContaining(["trigger_sync_account", "record_notification_history_entry"]),
+    );
   });
 
   it("does not toggle settings-wide loading for manual account sync", async () => {
