@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
+import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedDisplayPresetMenu } from "@/components/reader/feed-display-preset-menu";
 import { ContextMenu } from "@/design-system/context-menu";
@@ -18,13 +19,22 @@ function DisplayPresetMenuFixture({
   liveFeed?: (typeof sampleFeeds)[number];
 }) {
   const updateDisplaySettings = useUpdateFeedDisplaySettings();
+  const inFlightRef = useRef(false);
+  const [pending, setPending] = useState(false);
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger render={<button type="button">Feed</button>} />
       <ContextMenu.Portal>
         <ContextMenu.Positioner>
           <ContextMenu.Popup>
-            <FeedDisplayPresetMenu feed={feed} liveFeed={liveFeed} updateDisplaySettings={updateDisplaySettings} />
+            <FeedDisplayPresetMenu
+              feed={feed}
+              liveFeed={liveFeed}
+              updateDisplaySettings={updateDisplaySettings}
+              inFlightRef={inFlightRef}
+              pending={pending}
+              setPending={setPending}
+            />
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>

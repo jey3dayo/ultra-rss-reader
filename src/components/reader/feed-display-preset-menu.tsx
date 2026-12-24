@@ -1,5 +1,5 @@
 import { Check, ChevronRight } from "lucide-react";
-import { useRef, useState } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
@@ -18,15 +18,19 @@ export function FeedDisplayPresetMenu({
   feed,
   liveFeed,
   updateDisplaySettings,
+  inFlightRef,
+  pending,
+  setPending,
 }: {
   feed: FeedDto;
   liveFeed?: FeedDto;
   updateDisplaySettings: ReturnType<typeof useUpdateFeedDisplaySettings>;
+  inFlightRef: MutableRefObject<boolean>;
+  pending: boolean;
+  setPending: Dispatch<SetStateAction<boolean>>;
 }) {
   const { t } = useTranslation("reader");
   const showToast = useUiStore((state) => state.showToast);
-  const inFlightRef = useRef(false);
-  const [pending, setPending] = useState(false);
 
   const currentValue = resolveFeedDisplayPreset(liveFeed ?? feed);
   const options = buildFeedDisplayPresetOptions({

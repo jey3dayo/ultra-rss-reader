@@ -43,7 +43,7 @@ describe("FeedContextMenuContent display preset reopen race", () => {
     useUiStore.setState(useUiStore.getInitialState());
   });
 
-  it("keeps the second menu's success when the first menu's update fails late after reopening", async () => {
+  it("blocks a second pick while the first update is in flight, then accepts it after settling", async () => {
     const showToast = vi.fn();
     useUiStore.setState({ showToast });
     const updateDeferreds: Deferred<null>[] = [];
@@ -64,28 +64,36 @@ describe("FeedContextMenuContent display preset reopen race", () => {
     };
     queryClient.setQueryData(queryKeys.feeds.byAccount(feed.account_id), [feed]);
     const { rerender } = render(<FeedMenuHarness feed={feed} allFeeds={[feed]} />, { wrapper });
+    const user = userEvent.setup();
 
-    const firstItems = await openDisplayPresetSubmenu(userEvent.setup());
-    await userEvent.setup().click(firstItems[2]);
+    const firstItems = await openDisplayPresetSubmenu(user);
+    await user.click(firstItems[2]);
     await waitFor(() => expect(updateDeferreds).toHaveLength(1));
-    await userEvent.setup().keyboard("{Escape}");
+    await user.keyboard("{Escape}");
 
-    const secondItems = await openDisplayPresetSubmenu(userEvent.setup());
-    await userEvent.setup().click(secondItems[1]);
+    const secondItems = await openDisplayPresetSubmenu(user);
+    await user.click(secondItems[1]);
+    await act(async () => {});
+    expect(updateDeferreds).toHaveLength(1);
+    const optimistic = queryClient.getQueryData<(typeof sampleFeeds)[number][]>(
+      queryKeys.feeds.byAccount(feed.account_id),
+    );
+    expect(optimistic?.[0]).toMatchObject({ reader_mode: "on", web_preview_mode: "on" });
+
+    await act(async () => {
+      updateDeferreds[0].resolve(null);
+    });
+    await act(async () => {});
+    const afterFirst = queryClient.getQueryData<(typeof sampleFeeds)[number][]>(
+      queryKeys.feeds.byAccount(feed.account_id),
+    );
+    expect(afterFirst?.[0]).toMatchObject({ reader_mode: "on", web_preview_mode: "on" });
+
+    await user.click(secondItems[1]);
     await waitFor(() => expect(updateDeferreds).toHaveLength(2));
 
     await act(async () => {
       updateDeferreds[1].resolve(null);
-    });
-    const afterSecond = queryClient.getQueryData<(typeof sampleFeeds)[number][]>(
-      queryKeys.feeds.byAccount(feed.account_id),
-    );
-    expect(afterSecond?.[0]).toMatchObject({ reader_mode: "on", web_preview_mode: "off" });
-
-    rerender(<FeedMenuHarness feed={feed} allFeeds={afterSecond ?? [feed]} />);
-
-    await act(async () => {
-      updateDeferreds[0].reject({ type: "UserVisible", message: "Display update failed" });
     });
     await act(async () => {});
 
@@ -93,7 +101,9 @@ describe("FeedContextMenuContent display preset reopen race", () => {
     expect(cached?.[0]).toMatchObject({ reader_mode: "on", web_preview_mode: "off" });
     expect(showToast).not.toHaveBeenCalled();
 
-    const reopenedItems = await openDisplayPresetSubmenu(userEvent.setup());
+    await user.keyboard("{Escape}");
+    rerender(<FeedMenuHarness feed={feed} allFeeds={cached ? [cached[0]] : [feed]} />);
+    const reopenedItems = await openDisplayPresetSubmenu(user);
     expect(reopenedItems[1]).toHaveAttribute("aria-checked", "true");
     expect(reopenedItems[2]).toHaveAttribute("aria-checked", "false");
   });
