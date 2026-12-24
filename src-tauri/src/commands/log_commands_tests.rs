@@ -477,7 +477,7 @@ fn notification_history_append_and_read_roundtrip_newest_first() {
     )
     .expect("append should succeed");
 
-    let entries = read_notification_history_entries(dir.path());
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
     assert_eq!(entries.len(), 2);
     assert_eq!(entries[0].message, "second");
     assert_eq!(entries[0].severity, NotificationHistorySeverity::Error);
@@ -487,7 +487,9 @@ fn notification_history_append_and_read_roundtrip_newest_first() {
 #[test]
 fn notification_history_read_returns_empty_when_file_is_missing() {
     let dir = tempfile::tempdir().expect("tempdir should be created");
-    assert!(read_notification_history_entries(dir.path()).is_empty());
+    assert!(read_notification_history_entries(dir.path())
+        .expect("missing file should read as empty")
+        .is_empty());
 }
 
 #[test]
@@ -500,7 +502,7 @@ fn notification_history_read_skips_malformed_lines() {
     )
     .expect("fixture write should succeed");
 
-    let entries = read_notification_history_entries(dir.path());
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].message, "kept");
 }
@@ -520,7 +522,7 @@ fn notification_history_read_caps_to_latest_entries() {
     std::fs::write(dir.path().join("notification-history.jsonl"), content)
         .expect("fixture write should succeed");
 
-    let entries = read_notification_history_entries(dir.path());
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
     assert_eq!(entries.len(), NOTIFICATION_HISTORY_LIST_MAX_ENTRIES);
     assert_eq!(
         entries[0].message,
@@ -555,7 +557,7 @@ fn notification_history_append_rotates_when_over_cap() {
     )
     .expect("append should rotate and succeed");
 
-    let entries = read_notification_history_entries(dir.path());
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].message, "fresh");
     assert!(
@@ -563,5 +565,43 @@ fn notification_history_append_rotates_when_over_cap() {
             .expect("metadata should be readable")
             .len()
             <= NOTIFICATION_HISTORY_MAX_BYTES
+    );
+}
+
+#[test]
+fn notification_history_read_returns_error_for_invalid_utf8() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    std::fs::write(
+        dir.path().join("notification-history.jsonl"),
+        [0xFF, 0xFE, 0xFD],
+    )
+    .expect("fixture write should succeed");
+
+    let result = read_notification_history_entries(dir.path());
+    assert!(
+        result.is_err(),
+        "non-missing read failure should propagate instead of reporting an empty history"
+    );
+}
+
+#[test]
+fn notification_history_append_preserves_existing_bytes_when_rotation_read_fails() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    let path = dir.path().join("notification-history.jsonl");
+    let original: Vec<u8> = vec![0xFF; (NOTIFICATION_HISTORY_MAX_BYTES + 1) as usize];
+    std::fs::write(&path, &original).expect("fixture write should succeed");
+
+    let result = append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Error, "fresh"),
+    );
+    assert!(
+        result.is_err(),
+        "rotation must not proceed when the existing history cannot be read"
+    );
+    assert_eq!(
+        std::fs::read(&path).expect("original bytes should still be readable"),
+        original,
+        "failed rotation must leave the existing history file untouched"
     );
 }

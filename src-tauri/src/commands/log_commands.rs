@@ -446,7 +446,15 @@ fn append_notification_history_entry(
                 message: log_dir_error_message("record", e),
             });
     }
-    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let existing = match std::fs::read_to_string(&path) {
+        Ok(content) => content,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => {
+            return Err(AppError::UserVisible {
+                message: log_dir_error_message("record", e),
+            });
+        }
+    };
     let mut lines: Vec<String> = existing.lines().map(|line| format!("{line}\n")).collect();
     lines.push(line);
     let rotated = rotate_notification_history_lines(lines, NOTIFICATION_HISTORY_MAX_BYTES);
@@ -457,10 +465,15 @@ fn append_notification_history_entry(
 
 fn read_notification_history_entries(
     log_dir: &std::path::Path,
-) -> Vec<NotificationHistoryEntryDto> {
+) -> Result<Vec<NotificationHistoryEntryDto>, AppError> {
     let content = match std::fs::read_to_string(notification_history_file_path(log_dir)) {
         Ok(content) => content,
-        Err(_) => return Vec::new(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => {
+            return Err(AppError::UserVisible {
+                message: log_dir_error_message("read", e),
+            });
+        }
     };
     let mut entries: Vec<NotificationHistoryEntryDto> = content
         .lines()
@@ -468,7 +481,7 @@ fn read_notification_history_entries(
         .collect();
     entries.reverse();
     entries.truncate(NOTIFICATION_HISTORY_LIST_MAX_ENTRIES);
-    entries
+    Ok(entries)
 }
 
 /// Records one warning/error toast in the local notification history. The
@@ -516,7 +529,7 @@ pub fn list_notification_history(
         .map_err(|e| AppError::UserVisible {
             message: log_dir_error_message("resolve", e),
         })?;
-    Ok(read_notification_history_entries(&log_dir))
+    read_notification_history_entries(&log_dir)
 }
 
 #[cfg(test)]
