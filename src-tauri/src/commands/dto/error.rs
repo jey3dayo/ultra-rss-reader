@@ -80,8 +80,61 @@ mod tests {
 
         assert_eq!(
             serde_json::to_value(error).expect("IPC error should serialize"),
-            serde_json::json!({ "type": "UserVisible", "message": "Persistence error: This contains locked" })
+            serde_json::json!({ "type": "UserVisible", "message": "Persistence error: This contains locked", "kind": "persistence" })
         );
+    }
+
+    #[test]
+    fn diagnostic_kind_uses_the_structured_kind_not_the_message_text() {
+        use crate::service::app_error::AppErrorKind;
+
+        let cases = [
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::Auth,
+                },
+                "auth",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::Keychain,
+                },
+                "keychain",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::Validation,
+                },
+                "validation",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::Persistence,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::Parse,
+                },
+                "parse",
+            ),
+            (
+                AppError::UserVisible {
+                    message: "Keychain error: locked".into(),
+                },
+                "user-visible",
+            ),
+        ];
+
+        for (error, expected) in cases {
+            assert_eq!(error.diagnostic_kind(), expected);
+        }
     }
 
     #[test]
