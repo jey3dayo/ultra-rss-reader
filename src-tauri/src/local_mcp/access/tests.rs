@@ -568,6 +568,22 @@ fn list_subscriptions_unread_count_excludes_muted_articles() {
 }
 
 #[test]
+fn list_subscriptions_reports_cli_feed_id_for_each_subscription() {
+    let db = manager();
+    let grant = enable(db.writer(), "a");
+    let conn = db.writer();
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+    let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    let items = result["subscriptions"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    for item in items {
+        let feed_id = item["feed_id"].as_str().unwrap();
+        assert_eq!(item["id"], json!(ids[feed_id]));
+        assert!(ids.contains_key(feed_id));
+    }
+}
+
+#[test]
 fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
     let (db, grant, folder_two, _, _, _) = subscription_filter_fixture();
     let conn = db.writer();
