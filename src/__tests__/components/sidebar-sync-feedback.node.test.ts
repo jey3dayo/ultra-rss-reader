@@ -2,7 +2,11 @@ import { sampleAccounts } from "@tests/helpers/fixtures";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resolveSidebarSyncFeedbackMessage } from "@/components/reader/sidebar-sync-feedback";
 import { formatAccountSyncRetryTime } from "@/lib/account/account-sync-status-format";
-import { createFetchErrorsToastAction, createSyncFeedbackToastActions } from "@/lib/actions";
+import {
+  buildManualSyncFailureToast,
+  createFetchErrorsToastAction,
+  createSyncFeedbackToastActions,
+} from "@/lib/actions";
 import i18n from "@/lib/i18n";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -189,6 +193,17 @@ describe("sidebar-sync-feedback", () => {
       );
       const action = actions.find((candidate) => candidate.label === "History and logs");
 
+      action?.onClick();
+
+      expect(useUiStore.getState().settingsOpen).toBe(true);
+      expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
+    });
+
+    it("adds the History and logs action to manual sync failure toasts", () => {
+      const toast = buildManualSyncFailureToast("boom");
+      const action = toast.actions?.find((candidate) => candidate.label === "History and logs");
+
+      expect(action).toBeDefined();
       action?.onClick();
 
       expect(useUiStore.getState().settingsOpen).toBe(true);

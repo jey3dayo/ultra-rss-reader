@@ -212,7 +212,10 @@ describe("resolveSidebarLastSyncedLabel", () => {
       severity: "error",
       persistent: true,
       variant: "sync-recovery",
-      actions: [{ label: i18n.t("sidebar:account_settings"), onClick: expect.any(Function) }],
+      actions: [
+        { label: i18n.t("sidebar:account_settings"), onClick: expect.any(Function) },
+        { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+      ],
     });
   });
 

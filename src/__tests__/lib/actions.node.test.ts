@@ -633,7 +633,10 @@ describe("executeAction node contracts", () => {
           severity: "error",
           persistent: true,
           variant: "sync-recovery",
-          actions: [{ label: "translated:sidebar:account_settings", onClick: expect.any(Function) }],
+          actions: [
+            { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
+            { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+          ],
         });
       });
 
@@ -667,7 +670,10 @@ describe("executeAction node contracts", () => {
         severity: "error",
         persistent: true,
         variant: "sync-recovery",
-        actions: [{ label: "translated:sidebar:account_settings", onClick: expect.any(Function) }],
+        actions: [
+          { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
+          { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+        ],
       });
     });
   });

@@ -3,6 +3,8 @@ import { parse } from "valibot";
 import { create } from "zustand";
 import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import type { FocusedPane } from "@/lib/layout/layout-state.types";
+import { queryClient } from "@/lib/query/query-client";
+import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { createSelectionHistory } from "@/lib/reader/selection-history";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
@@ -68,6 +70,9 @@ const recordFailureToast: UiStoreDialogToastRuntime["recordFailureToast"] = (toa
         ? { accountName: truncateForNotificationHistory(toast.context.accountName, 200) }
         : {}),
       ...(toast.context?.feedTitle ? { feedTitle: truncateForNotificationHistory(toast.context.feedTitle, 200) } : {}),
+    }),
+    Result.inspect(() => {
+      void invalidateQueryKeysLogOnly(queryClient, [queryKeys.notificationHistory.root]);
     }),
     Result.inspectError((error) => console.error("Failed to record notification history:", error)),
   );
