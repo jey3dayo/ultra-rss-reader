@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
@@ -106,7 +107,10 @@ vi.mock("@/hooks/use-mark-same-site-feeds-read", () => ({
 let sameSiteFeedIndex = new Map<string, SameSiteFeedStats>();
 
 function renderFeedMenu(feed: FeedDto) {
-  return render(<FeedContextMenuContent feed={feed} allFeeds={sampleFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />);
+  const { wrapper } = createQueryWrapper();
+  return render(<FeedContextMenuContent feed={feed} allFeeds={sampleFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />, {
+    wrapper,
+  });
 }
 
 describe("FeedContextMenuContent", () => {
@@ -231,6 +235,7 @@ describe("FeedContextMenuContent", () => {
     const onEditTags = vi.fn();
     setupTauriMocks((command) => (command === "close_browser_webview" ? close.promise : undefined));
     useUiStore.getState().openBrowser("https://example.com/article");
+    const { wrapper } = createQueryWrapper();
     render(
       <FeedContextMenuContent
         feed={sampleFeeds[0]}
@@ -238,6 +243,7 @@ describe("FeedContextMenuContent", () => {
         sameSiteFeedIndex={sameSiteFeedIndex}
         onEditTags={onEditTags}
       />,
+      { wrapper },
     );
 
     fireEvent.click(screen.getByRole("button", { name: label }));
