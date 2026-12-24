@@ -68,10 +68,6 @@ export function useDatabaseInfoSync({
     let previousLifecycle = getDataSettingsActionLifecycle();
     const unsubscribeFromActionLifecycle = subscribeToDataSettingsActionLifecycle((lifecycle) => {
       dispatch({ type: "set-vacuuming", value: lifecycle.vacuuming });
-      dispatch({
-        type: "set-opening-log-dir",
-        value: lifecycle.openingLogDir,
-      });
       if (
         previousLifecycle.vacuuming &&
         !lifecycle.vacuuming &&

@@ -18,6 +18,11 @@ type ToastCoalesce = {
 
 export type ShowToastOptions = { keepVisibleDuringSyncRecovery?: boolean; replaceCurrent?: ToastData };
 
+export type ToastContext = {
+  accountName?: string;
+  feedTitle?: string;
+};
+
 export type ToastData = {
   message: string;
   completionMessage?: string;
@@ -28,4 +33,5 @@ export type ToastData = {
   variant?: "update" | "sync-recovery" | "feed-added" | "opml-export";
   severity?: ToastSeverity;
   coalesce?: ToastCoalesce;
+  context?: ToastContext;
 };

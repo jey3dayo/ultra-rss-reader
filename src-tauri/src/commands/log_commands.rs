@@ -5,9 +5,12 @@ use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::commands::dto::{
-    is_valid_read_diagnostic_request_id, AppError, ReadDiagnosticCancelReasonArg,
-    ReadDiagnosticErrorClassArg, ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg,
-    ReadDiagnosticSkipReasonArg, READ_DIAGNOSTICS_BATCH_MAX_BYTES,
+    is_valid_read_diagnostic_request_id, AppError, NotificationHistoryEntryDto,
+    NotificationHistorySeverity, ReadDiagnosticCancelReasonArg, ReadDiagnosticErrorClassArg,
+    ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg, ReadDiagnosticSkipReasonArg,
+    NOTIFICATION_HISTORY_CONTEXT_MAX_CHARS, NOTIFICATION_HISTORY_FILE_NAME,
+    NOTIFICATION_HISTORY_LIST_MAX_ENTRIES, NOTIFICATION_HISTORY_MAX_BYTES,
+    NOTIFICATION_HISTORY_MESSAGE_MAX_CHARS, READ_DIAGNOSTICS_BATCH_MAX_BYTES,
     READ_DIAGNOSTICS_BATCH_MAX_EVENTS, READ_DIAGNOSTICS_SESSION_MAX_BYTES,
 };
 
@@ -356,6 +359,164 @@ pub fn record_read_diagnostics_batch(
     }
 
     Ok(())
+}
+
+fn notification_history_file_path(log_dir: &std::path::Path) -> std::path::PathBuf {
+    log_dir.join(NOTIFICATION_HISTORY_FILE_NAME)
+}
+
+fn truncate_chars(value: &str, max_chars: usize) -> String {
+    value.chars().take(max_chars).collect()
+}
+
+fn normalize_notification_history_context(value: Option<&str>) -> Option<String> {
+    let trimmed = value?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(truncate_chars(
+        trimmed,
+        NOTIFICATION_HISTORY_CONTEXT_MAX_CHARS,
+    ))
+}
+
+fn build_notification_history_entry(
+    severity: NotificationHistorySeverity,
+    message: &str,
+    account_name: Option<&str>,
+    feed_title: Option<&str>,
+) -> Option<NotificationHistoryEntryDto> {
+    let message = message.trim();
+    if message.is_empty() {
+        return None;
+    }
+    Some(NotificationHistoryEntryDto {
+        recorded_at: chrono::Utc::now().to_rfc3339(),
+        severity,
+        message: truncate_chars(message, NOTIFICATION_HISTORY_MESSAGE_MAX_CHARS),
+        account_name: normalize_notification_history_context(account_name),
+        feed_title: normalize_notification_history_context(feed_title),
+    })
+}
+
+fn serialize_notification_history_entry(entry: &NotificationHistoryEntryDto) -> Option<String> {
+    serde_json::to_string(entry)
+        .ok()
+        .map(|line| format!("{line}\n"))
+}
+
+/// Drops oldest lines until the joined history fits `max_bytes`, always keeping
+/// at least the newest line. Lines are expected to include their trailing newline.
+fn rotate_notification_history_lines(lines: Vec<String>, max_bytes: u64) -> Vec<String> {
+    let mut kept = lines;
+    let mut total: u64 = kept.iter().map(|line| line.len() as u64).sum();
+    while kept.len() > 1 && total > max_bytes {
+        let removed = kept.remove(0);
+        total = total.saturating_sub(removed.len() as u64);
+    }
+    kept
+}
+
+fn append_notification_history_entry(
+    log_dir: &std::path::Path,
+    entry: &NotificationHistoryEntryDto,
+) -> Result<(), AppError> {
+    let line =
+        serialize_notification_history_entry(entry).ok_or_else(|| AppError::UserVisible {
+            message: log_dir_error_message(
+                "record",
+                "notification history entry serialization failed",
+            ),
+        })?;
+    ensure_log_dir(log_dir)?;
+    let path = notification_history_file_path(log_dir);
+    let current_size = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+    if current_size + line.len() as u64 <= NOTIFICATION_HISTORY_MAX_BYTES {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(|e| AppError::UserVisible {
+                message: log_dir_error_message("record", e),
+            })?;
+        return file
+            .write_all(line.as_bytes())
+            .map_err(|e| AppError::UserVisible {
+                message: log_dir_error_message("record", e),
+            });
+    }
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<String> = existing.lines().map(|line| format!("{line}\n")).collect();
+    lines.push(line);
+    let rotated = rotate_notification_history_lines(lines, NOTIFICATION_HISTORY_MAX_BYTES);
+    std::fs::write(&path, rotated.concat()).map_err(|e| AppError::UserVisible {
+        message: log_dir_error_message("record", e),
+    })
+}
+
+fn read_notification_history_entries(
+    log_dir: &std::path::Path,
+) -> Vec<NotificationHistoryEntryDto> {
+    let content = match std::fs::read_to_string(notification_history_file_path(log_dir)) {
+        Ok(content) => content,
+        Err(_) => return Vec::new(),
+    };
+    let mut entries: Vec<NotificationHistoryEntryDto> = content
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    entries.reverse();
+    entries.truncate(NOTIFICATION_HISTORY_LIST_MAX_ENTRIES);
+    entries
+}
+
+/// Records one warning/error toast in the local notification history. The
+/// frontend calls this fire-and-forget from the toast funnel; recording never
+/// surfaces to the user and never changes the toast itself.
+#[tauri::command]
+pub fn record_notification_history_entry(
+    app: tauri::AppHandle,
+    severity: String,
+    message: String,
+    account_name: Option<String>,
+    feed_title: Option<String>,
+) -> Result<(), AppError> {
+    let Some(severity) = NotificationHistorySeverity::parse(&severity) else {
+        return Err(AppError::UserVisible {
+            message: "Notification history only accepts warning or error.".to_string(),
+        });
+    };
+    let Some(entry) = build_notification_history_entry(
+        severity,
+        &message,
+        account_name.as_deref(),
+        feed_title.as_deref(),
+    ) else {
+        return Err(AppError::UserVisible {
+            message: "Notification history entry requires a message.".to_string(),
+        });
+    };
+    let log_dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| AppError::UserVisible {
+            message: log_dir_error_message("resolve", e),
+        })?;
+    append_notification_history_entry(&log_dir, &entry)
+}
+
+#[tauri::command]
+pub fn list_notification_history(
+    app: tauri::AppHandle,
+) -> Result<Vec<NotificationHistoryEntryDto>, AppError> {
+    let log_dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| AppError::UserVisible {
+            message: log_dir_error_message("resolve", e),
+        })?;
+    Ok(read_notification_history_entries(&log_dir))
 }
 
 #[cfg(test)]

@@ -9,8 +9,19 @@ import { createSchemaParseAppError } from "@/lib/ui-errors";
 import { useUiStore } from "@/stores/ui-store";
 import menuSource from "../../../src-tauri/src/menu.rs?raw";
 
-const { triggerSyncMock, i18nTMock, isWindowFullscreenMock, setWindowFullscreenMock } = vi.hoisted(() => ({
+const {
+  triggerSyncMock,
+  i18nTMock,
+  isWindowFullscreenMock,
+  setWindowFullscreenMock,
+  restartAppMock,
+  runManualUpdateCheckMock,
+  performUpdateCheckMock,
+  reloadBrowserWebviewMock,
+  recordNotificationHistoryEntryMock,
+} = vi.hoisted(() => ({
   triggerSyncMock: vi.fn(),
+  recordNotificationHistoryEntryMock: vi.fn(),
   i18nTMock: vi.fn((key: string, options?: Record<string, string>) => {
     if (options?.accounts) {
       return `translated:${key}:${options.accounts}`;
@@ -22,20 +33,19 @@ const { triggerSyncMock, i18nTMock, isWindowFullscreenMock, setWindowFullscreenM
   }),
   isWindowFullscreenMock: vi.fn(),
   setWindowFullscreenMock: vi.fn(),
+  restartAppMock: vi.fn<() => Promise<Result.Result<null, { message: string }>>>(async () => Result.succeed(null)),
+  runManualUpdateCheckMock: vi.fn(),
+  performUpdateCheckMock: vi.fn(),
+  reloadBrowserWebviewMock: vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
+    Result.succeed({
+      url: "https://example.com/article",
+      can_go_back: false,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 1,
+    }),
+  ),
 }));
-
-const restartAppMock = vi.fn<() => Promise<Result.Result<null, { message: string }>>>(async () => Result.succeed(null));
-const runManualUpdateCheckMock = vi.fn();
-const performUpdateCheckMock = vi.fn();
-const reloadBrowserWebviewMock = vi.fn<() => Promise<Result.Result<BrowserWebviewState, never>>>(async () =>
-  Result.succeed({
-    url: "https://example.com/article",
-    can_go_back: false,
-    can_go_forward: false,
-    is_loading: false,
-    load_generation: 1,
-  }),
-);
 
 function createActionIdMap(actions: readonly AppAction[]): ReadonlyMap<string, AppAction> {
   return new Map(actions.map((action) => [action, action]));
@@ -132,6 +142,7 @@ vi.mock("@/api/tauri-commands", () => ({
   reloadBrowserWebview: reloadBrowserWebviewMock,
   restartApp: restartAppMock,
   triggerSync: triggerSyncMock,
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   listAccounts: vi.fn(async () => Result.succeed([])),
 }));
 
@@ -189,6 +200,8 @@ beforeEach(async () => {
   setWindowFullscreenMock.mockReset();
   setWindowFullscreenMock.mockResolvedValue(Result.succeed(undefined));
   reloadBrowserWebviewMock.mockClear();
+  recordNotificationHistoryEntryMock.mockReset();
+  recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
   const { resetManualSyncCooldownForTests } = await import("@/lib/sync/manual-sync");
   resetManualSyncCooldownForTests();
   const mod = await import("@/lib/actions");
@@ -493,7 +506,7 @@ describe("executeAction node contracts", () => {
           synced: true,
           total: 2,
           succeeded: 1,
-          failed: [{ account_name: "Local" }],
+          failed: [{ account_id: "acc-local", account_name: "Local", message: "Sync failed." }],
           warnings: [],
         }),
       );
@@ -506,7 +519,11 @@ describe("executeAction node contracts", () => {
           severity: "error",
           persistent: true,
           variant: "sync-recovery",
-          actions: [{ label: "translated:sidebar:account_settings", onClick: expect.any(Function) }],
+          context: { accountName: "Local" },
+          actions: [
+            { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
+            { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+          ],
         });
       });
 
@@ -560,6 +577,8 @@ describe("executeAction node contracts", () => {
         expect(useUiStore.getState().toastMessage).toEqual({
           message: "translated:sidebar:sync_completed_with_warnings:FreshRSS",
           severity: "warning",
+          context: { accountName: "FreshRSS" },
+          actions: [{ label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) }],
         });
       });
 
@@ -592,6 +611,8 @@ describe("executeAction node contracts", () => {
         expect(useUiStore.getState().toastMessage).toEqual({
           message: "translated:sidebar:sync_completed_with_retry_pending:FreshRSS",
           severity: "warning",
+          context: { accountName: "FreshRSS" },
+          actions: [{ label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) }],
         });
       });
 

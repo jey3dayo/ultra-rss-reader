@@ -19,14 +19,18 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 import { createSettingsDirtyStateRegistry } from "@/lib/settings/settings-dirty-state-registry";
 import { useUiStore } from "@/stores/ui-store";
 
-const { listAccountsMock, syncAccountMock, updateAccountSyncMock } = vi.hoisted(() => ({
-  listAccountsMock: vi.fn(),
-  syncAccountMock: vi.fn(),
-  updateAccountSyncMock: vi.fn(),
-}));
+const { listAccountsMock, recordNotificationHistoryEntryMock, syncAccountMock, updateAccountSyncMock } = vi.hoisted(
+  () => ({
+    listAccountsMock: vi.fn(),
+    recordNotificationHistoryEntryMock: vi.fn(),
+    syncAccountMock: vi.fn(),
+    updateAccountSyncMock: vi.fn(),
+  }),
+);
 
 vi.mock("@/api/tauri-commands", () => ({
   listAccounts: listAccountsMock,
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   syncAccount: syncAccountMock,
   updateAccountSync: updateAccountSyncMock,
 }));
@@ -76,6 +80,8 @@ describe("useAccountDetailSyncControls", () => {
   const t = i18n.getFixedT("en", "settings");
 
   beforeEach(() => {
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     listAccountsMock.mockReset();
     syncAccountMock.mockReset();
     updateAccountSyncMock.mockReset();

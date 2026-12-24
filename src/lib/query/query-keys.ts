@@ -49,6 +49,7 @@ export const QUERY_KEY_ROOTS = {
   feedArticleSummaries: createSchemaVersionedQueryKey("feedArticleSummaries"),
   localFeedSyncStatuses: createSchemaVersionedQueryKey("localFeedSyncStatuses"),
   remoteFeedSyncStatuses: createSchemaVersionedQueryKey("remoteFeedSyncStatuses"),
+  notificationHistory: createSchemaVersionedQueryKey("notificationHistory"),
 } as const satisfies Record<string, QueryInvalidationKey>;
 
 export const TAGS_QUERY_KEY = ["tags"] as const;
@@ -189,6 +190,9 @@ export const queryKeys = {
     root: QUERY_KEY_ROOTS.remoteFeedSyncStatuses,
     byAccount: (accountId: string | null) =>
       [...QUERY_KEY_ROOTS.remoteFeedSyncStatuses, normalizeQueryAccountId(accountId)] as const,
+  },
+  notificationHistory: {
+    root: QUERY_KEY_ROOTS.notificationHistory,
   },
 } as const;
 

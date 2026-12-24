@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import type { RefObject } from "react";
-import { backupDatabase, openLogDir, vacuumDatabase } from "@/api/tauri-commands";
+import { backupDatabase, vacuumDatabase } from "@/api/tauri-commands";
 import i18n from "@/lib/i18n";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import type { DataSettingsActionContext } from "./data-settings-action-context";
@@ -151,55 +151,6 @@ export function createBackupDatabaseHandler({
       if (mountedRef.current) {
         dispatch({ type: "set-backing-up", value: false });
       }
-      setSettingsLoading?.(false);
-    }
-  };
-}
-
-export function createOpenLogDirHandler({
-  t,
-  setSettingsLoading,
-  dispatch,
-  mountedRef,
-  state,
-  clearActionFailure,
-  reportActionFailure,
-}: DataSettingsActionContext) {
-  const { backingUp } = state;
-
-  return async () => {
-    if (!mountedRef.current || backingUp || isDataSettingsActionInFlight()) {
-      return;
-    }
-
-    setDataSettingsActionLifecycle("openingLogDir", true);
-    clearActionFailure("openLogDir");
-    setSettingsLoading?.(true);
-    dispatch({ type: "set-opening-log-dir", value: true });
-    try {
-      Result.pipe(
-        await openLogDir(),
-        Result.inspectError((error) => {
-          if (!mountedRef.current) {
-            return;
-          }
-          console.error("Failed to open log directory:", error);
-          reportActionFailure(
-            "openLogDir",
-            t("data.open_log_dir_failed", { message: getUserFacingAppErrorMessage(error) }),
-          );
-        }),
-      );
-    } catch (error) {
-      if (mountedRef.current) {
-        console.error("Failed to open log directory:", error);
-        reportActionFailure(
-          "openLogDir",
-          t("data.open_log_dir_failed", { message: localizeUserVisibleAppErrorMessage(getErrorMessage(error)) }),
-        );
-      }
-    } finally {
-      setDataSettingsActionLifecycle("openingLogDir", false);
       setSettingsLoading?.(false);
     }
   };

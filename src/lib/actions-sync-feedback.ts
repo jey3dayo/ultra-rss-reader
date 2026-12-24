@@ -20,6 +20,18 @@ function createAccountSettingsToastAction(label: string, accountId?: string | nu
   };
 }
 
+function createHistoryAndLogsToastAction(): ToastAction {
+  return {
+    label: i18n.t("settings:nav.history_and_logs"),
+    onClick: () => {
+      const store = useUiStore.getState();
+      const dirtyState = getSettingsDirtyStateSnapshot();
+      if (store.settingsOpen && (dirtyState.dirty || dirtyState.pending)) return;
+      store.openSettings("history_and_logs");
+    },
+  };
+}
+
 export function createSyncFeedbackToastActions(
   feedback: SyncFeedback,
   labels: { accountSettings: string; localFeedErrors: string },
@@ -31,6 +43,14 @@ export function createSyncFeedbackToastActions(
   if (feedback.localFeedSyncFailureAccountId) {
     const action = createFetchErrorsToastAction(feedback.localFeedSyncFailureAccountId, labels.localFeedErrors);
     if (action) actions.push(action);
+  }
+  if (
+    feedback.kind === "partial-failure" ||
+    feedback.kind === "retry-scheduled" ||
+    feedback.kind === "retry-pending" ||
+    feedback.kind === "warnings"
+  ) {
+    actions.push(createHistoryAndLogsToastAction());
   }
   return actions;
 }
