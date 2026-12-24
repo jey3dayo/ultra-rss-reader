@@ -443,7 +443,8 @@ fn add_account_reports_original_db_error_and_recovery_when_keyring_rollback_fail
     .expect_err("DB save failure should remain the returned error");
 
     match error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisible { message }
+        | AppError::UserVisibleCredentialRollback { message, .. } => {
             assert!(message.starts_with("db failed"));
             assert!(message.contains("FreshRSS password: failed"));
             assert!(message.contains("Recovery required"));
@@ -452,7 +453,6 @@ fn add_account_reports_original_db_error_and_recovery_when_keyring_rollback_fail
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::UserVisibleWithKind { message, .. }
         | AppError::UserVisibleDatabaseMigration { message, .. }
-        | AppError::UserVisibleCredentialRollback { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("unexpected retryable error: {message}");
         }

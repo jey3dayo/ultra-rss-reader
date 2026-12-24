@@ -13,6 +13,10 @@ import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/a
 import { isCloudflareAccessRollbackFailure } from "@/lib/account/cloudflare-access-error";
 import { useUiStore } from "@/stores/ui-store";
 
+const passwordRecoveryCopy = {
+  en: "FreshRSS password could not be restored after a failed save. Re-enter your FreshRSS API password before reconnecting.",
+  ja: "保存失敗後に FreshRSS の API パスワードを復元できませんでした。再接続する前に FreshRSS の API パスワードを入力し直してください。",
+};
 const recoveryCopy = {
   en: "Credentials could not be restored after a failed save. Re-enter your FreshRSS API password and Cloudflare Access credentials, or remove Access, before reconnecting.",
   ja: "保存失敗後に認証情報を復元できませんでした。再接続する前に FreshRSS の API パスワードと Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
@@ -60,6 +64,65 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
       i18n.getFixedT("en", "settings")(key),
     );
   });
+
+  it.each([
+    { targets: ["password"], key: "account.password_recovery_required" },
+    { targets: ["cloudflare_access"], key: "account.cloudflare_access_only_recovery_required" },
+    { targets: ["password", "cloudflare_access"], key: "account.cloudflare_access_recovery_required" },
+  ] satisfies Array<{
+    targets: ("password" | "cloudflare_access")[];
+    key:
+      | "account.password_recovery_required"
+      | "account.cloudflare_access_only_recovery_required"
+      | "account.cloudflare_access_recovery_required";
+  }>)("recovers from a non-redacted rollback variant without kind for $targets", ({ targets, key }) => {
+    const error: AppError = {
+      type: "UserVisible",
+      message: "raw backend rollback text",
+      credential_rollback_targets: targets,
+    };
+    expect(isCloudflareAccessRollbackFailure(error)).toBe(true);
+    expect(resolveCredentialSaveFailureMessage(error, true, i18n.getFixedT("en", "settings"))).toBe(
+      i18n.getFixedT("en", "settings")(key),
+    );
+  });
+
+  it.each(["en", "ja"] satisfies Array<keyof typeof passwordRecoveryCopy>)(
+    "shows password-specific recovery in the account editor for a no-kind update_account_credentials failure (%s)",
+    async (language) => {
+      setupTauriMocks((cmd) => {
+        if (cmd === "get_account_cloudflare_access") {
+          return { status: "loaded", client_id: "saved-dummy-id" };
+        }
+        if (cmd === "update_account_credentials") {
+          throw {
+            type: "UserVisible",
+            message: "raw backend rollback text",
+            credential_rollback_targets: ["password"],
+          };
+        }
+        return undefined;
+      });
+      const { queryClient, wrapper } = createQueryWrapper({ includeToastHost: true });
+      const { result } = renderHook(
+        () =>
+          useAccountDetailCredentialsEditor({
+            account: sampleAccounts[1],
+            queryClient,
+            t: i18n.getFixedT(language, "settings"),
+          }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.cloudflareAccessStatus).toBe("ready"));
+      act(() => result.current.setCredPassword("dummy-secret"));
+      await act(async () => {
+        expect(await result.current.commitCredentials()).toBe(false);
+      });
+      expect(useUiStore.getState().toastMessage?.message).toContain(passwordRecoveryCopy[language]);
+      expect(document.body.textContent).toContain(passwordRecoveryCopy[language]);
+      expect(document.body.textContent).not.toContain("raw backend rollback text");
+    },
+  );
 
   it("treats a mismatched present kind as authoritative over targets", () => {
     const error: AppError = {

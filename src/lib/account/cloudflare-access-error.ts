@@ -43,7 +43,7 @@ export function credentialRecoveryMessageKey(error: AppError): CredentialRecover
 
 export function isCloudflareAccessRecoveryRequired(error: AppError): boolean {
   if (error.type !== "UserVisible") return false;
-  return error.kind === undefined
-    ? error.message === CLOUDFLARE_ACCESS_RECOVERY_REQUIRED
-    : error.kind === "credential_rollback_failed";
+  if (error.kind !== undefined) return error.kind === "credential_rollback_failed";
+  // A non-redacted rollback variant carries validated targets but no kind.
+  return error.message === CLOUDFLARE_ACCESS_RECOVERY_REQUIRED || validCredentialRollbackTargets(error) !== undefined;
 }
