@@ -18,7 +18,7 @@ type ToastCoalesce = {
 
 export type ShowToastOptions = { keepVisibleDuringSyncRecovery?: boolean; replaceCurrent?: ToastData };
 
-export type ToastContext = {
+type ToastContext = {
   accountName?: string;
   feedTitle?: string;
 };

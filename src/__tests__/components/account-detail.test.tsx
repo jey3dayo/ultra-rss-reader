@@ -2013,6 +2013,7 @@ describe("AccountDetail", () => {
       expect(useUiStore.getState().toastMessage).toEqual({
         message: "Sync completed with warnings.",
         severity: "warning",
+        context: { accountName: "FreshRSS" },
       });
     });
   });
@@ -2065,6 +2066,7 @@ describe("AccountDetail", () => {
       expect(useUiStore.getState().toastMessage).toEqual({
         message: "Some changes will retry on the next sync.",
         severity: "warning",
+        context: { accountName: "FreshRSS" },
       });
     });
   });
