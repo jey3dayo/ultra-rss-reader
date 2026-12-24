@@ -23,6 +23,17 @@ describe("AppError IPC compatibility", () => {
     expect(parseAppErrorOrNull(error)).toEqual(error);
   });
 
+  it.each([
+    { type: "UserVisible", message: "Clipboard error: Permission denied", kind: "clipboard_write_failed" },
+    {
+      type: "UserVisible",
+      message: "Failed to add to Reading List. Try again from Safari.",
+      kind: "reading_list_command_failed",
+    },
+  ])("retains the share failure kind %s alongside its message", (error) => {
+    expect(parseAppErrorOrNull(error)).toEqual(error);
+  });
+
   describe.each([
     {
       type: "UserVisible",
