@@ -14,11 +14,16 @@ fn sqlite_errors_map_to_persistence_and_user_visible_app_errors() {
     let app_error = AppError::from(DomainError::from(rusqlite::Error::QueryReturnedNoRows));
 
     match app_error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisibleWithKind {
+            message,
+            kind: AppErrorKind::Persistence,
+        } => {
             assert_eq!(message, "Persistence error: Query returned no rows");
         }
         AppError::Retryable { message }
+        | AppError::UserVisible { message }
         | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("sqlite persistence errors must not become retryable: {message}");
@@ -52,11 +57,11 @@ fn provider_boundary_errors_keep_internal_kind_and_user_visible_messages() {
         assert_eq!(domain_error.to_string(), expected_message);
 
         match AppError::from(domain_error) {
-            AppError::UserVisible { message } => {
+            AppError::UserVisible { message } | AppError::UserVisibleWithKind { message, .. } => {
                 assert_eq!(message, expected_message);
             }
             AppError::Retryable { message }
-            | AppError::UserVisibleWithKind { message, .. }
+            | AppError::UserVisibleDatabaseMigration { message, .. }
             | AppError::RetryableWithMetadata { message, .. }
             | AppError::CredentialStore { message, .. } => {
                 panic!("provider boundary errors must not become retryable: {message}");
@@ -149,6 +154,7 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
             (
                 AppError::UserVisible { message }
                 | AppError::UserVisibleWithKind { message, .. }
+                | AppError::UserVisibleDatabaseMigration { message, .. }
                 | AppError::CredentialStore { message, .. },
                 false,
             ) => {
@@ -163,6 +169,7 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
             (
                 AppError::UserVisible { message }
                 | AppError::UserVisibleWithKind { message, .. }
+                | AppError::UserVisibleDatabaseMigration { message, .. }
                 | AppError::CredentialStore { message, .. },
                 true,
             ) => {

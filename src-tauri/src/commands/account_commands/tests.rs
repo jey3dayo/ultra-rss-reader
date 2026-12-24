@@ -451,6 +451,7 @@ fn add_account_reports_original_db_error_and_recovery_when_keyring_rollback_fail
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("unexpected retryable error: {message}");
         }

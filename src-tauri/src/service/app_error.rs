@@ -22,6 +22,11 @@ pub enum AppError {
         message: String,
         kind: AppErrorKind,
     },
+    #[serde(rename = "UserVisible")]
+    UserVisibleDatabaseMigration {
+        message: String,
+        kind: AppErrorKind,
+    },
     Retryable {
         message: String,
     },
@@ -61,6 +66,11 @@ pub enum AppErrorKind {
     CredentialRollbackFailed,
     FreshRssApiProbeAuthRejected,
     FreshRssApiProbeHtmlResponse,
+    Keychain,
+    Auth,
+    Validation,
+    Persistence,
+    Parse,
 }
 
 impl From<DatabaseErrorKind> for AppErrorKind {
@@ -113,8 +123,11 @@ impl From<DomainError> for AppError {
                 message,
                 credential_failure: *failure,
             },
-            DomainError::DatabasePersistence { kind, .. }
-            | DomainError::DatabaseMigration { kind, .. } => AppError::UserVisibleWithKind {
+            DomainError::DatabasePersistence { kind, .. } => AppError::UserVisibleWithKind {
+                message,
+                kind: (*kind).into(),
+            },
+            DomainError::DatabaseMigration { kind, .. } => AppError::UserVisibleDatabaseMigration {
                 message,
                 kind: (*kind).into(),
             },
@@ -133,6 +146,26 @@ impl From<DomainError> for AppError {
             DomainError::Migration(_) => AppError::UserVisibleWithKind {
                 message,
                 kind: AppErrorKind::DatabaseMigrationFailed,
+            },
+            DomainError::Keychain(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::Keychain,
+            },
+            DomainError::Auth(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::Auth,
+            },
+            DomainError::Validation(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::Validation,
+            },
+            DomainError::Persistence(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::Persistence,
+            },
+            DomainError::Parse(_) => AppError::UserVisibleWithKind {
+                message,
+                kind: AppErrorKind::Parse,
             },
             _ => AppError::UserVisible { message },
         }
@@ -163,19 +196,24 @@ impl AppError {
     pub fn diagnostic_kind(&self) -> &'static str {
         match self {
             AppError::CredentialStore { .. } => "keychain",
-            AppError::UserVisible { message } | AppError::UserVisibleWithKind { message, .. } => {
-                const PREFIXED_KINDS: [(&str, &str); 5] = [
-                    ("Keychain error:", "keychain"),
-                    ("Auth error:", "auth"),
-                    ("Validation error:", "validation"),
-                    ("Persistence error:", "persistence"),
-                    ("Parse error:", "parse"),
-                ];
-                PREFIXED_KINDS
-                    .iter()
-                    .find(|(prefix, _)| message.starts_with(prefix))
-                    .map_or("user-visible", |(_, kind)| kind)
+            AppError::UserVisible { .. } | AppError::UserVisibleDatabaseMigration { .. } => {
+                "user-visible"
             }
+            AppError::UserVisibleWithKind { kind, .. } => match kind {
+                AppErrorKind::DatabaseLocked
+                | AppErrorKind::DatabasePermissionDenied
+                | AppErrorKind::DatabaseFileMoved
+                | AppErrorKind::DatabaseDiskFull
+                | AppErrorKind::DatabaseCorrupt
+                | AppErrorKind::Persistence => "persistence",
+                AppErrorKind::FreshRssApiProbeAuthRejected
+                | AppErrorKind::FreshRssApiProbeHtmlResponse
+                | AppErrorKind::Auth => "auth",
+                AppErrorKind::Keychain => "keychain",
+                AppErrorKind::Validation => "validation",
+                AppErrorKind::Parse => "parse",
+                _ => "user-visible",
+            },
             AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => "retryable",
         }
     }
@@ -186,6 +224,7 @@ impl std::fmt::Display for AppError {
         match self {
             AppError::UserVisible { message }
             | AppError::UserVisibleWithKind { message, .. }
+            | AppError::UserVisibleDatabaseMigration { message, .. }
             | AppError::Retryable { message }
             | AppError::RetryableWithMetadata { message, .. }
             | AppError::CredentialStore { message, .. } => {

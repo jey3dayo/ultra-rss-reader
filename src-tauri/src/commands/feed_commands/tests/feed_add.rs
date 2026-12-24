@@ -388,9 +388,11 @@ async fn add_local_feed_returns_unread_count_recalculation_errors() {
         .expect_err("final unread count recalculation failure should be returned");
 
     mock.assert_async().await;
-    assert!(
-        matches!(error, AppError::UserVisible { message } if message.contains("unread recalc failed"))
-    );
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("unread recalc failed")
+    ));
 }
 
 #[tokio::test]
@@ -435,7 +437,8 @@ async fn add_local_feed_rolls_back_persisted_feed_when_initial_sync_fails() {
     mock.assert_async().await;
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.contains("initial sync failed")
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("initial sync failed")
     ));
 
     let saved_feed_count: i64 = {
@@ -680,5 +683,8 @@ fn recalculate_feed_unread_count_command_returns_recalculation_errors() {
     let error = recalculate_feed_unread_count_in_db(&db, &feed_id)
         .expect_err("unread count recalculation failure should be returned");
 
-    assert!(matches!(error, AppError::UserVisible { message } if message.contains("articles")));
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind { message, .. } if message.contains("articles")
+    ));
 }
