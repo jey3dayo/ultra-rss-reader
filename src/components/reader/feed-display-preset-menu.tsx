@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
-import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
+import type { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
 import {
   buildFeedDisplayPresetOptions,
   displayPresetToTriStateModes,
@@ -14,9 +14,16 @@ import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
-export function FeedDisplayPresetMenu({ feed, liveFeed }: { feed: FeedDto; liveFeed?: FeedDto }) {
+export function FeedDisplayPresetMenu({
+  feed,
+  liveFeed,
+  updateDisplaySettings,
+}: {
+  feed: FeedDto;
+  liveFeed?: FeedDto;
+  updateDisplaySettings: ReturnType<typeof useUpdateFeedDisplaySettings>;
+}) {
   const { t } = useTranslation("reader");
-  const updateDisplaySettings = useUpdateFeedDisplaySettings();
   const showToast = useUiStore((state) => state.showToast);
   const inFlightRef = useRef(false);
   const [pending, setPending] = useState(false);

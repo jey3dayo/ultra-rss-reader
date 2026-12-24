@@ -7,6 +7,7 @@ import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeedDisplayPresetMenu } from "@/components/reader/feed-display-preset-menu";
 import { ContextMenu } from "@/design-system/context-menu";
+import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
 import { useUiStore } from "@/stores/ui-store";
 
 function DisplayPresetMenuFixture({
@@ -16,13 +17,14 @@ function DisplayPresetMenuFixture({
   feed: (typeof sampleFeeds)[number];
   liveFeed?: (typeof sampleFeeds)[number];
 }) {
+  const updateDisplaySettings = useUpdateFeedDisplaySettings();
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger render={<button type="button">Feed</button>} />
       <ContextMenu.Portal>
         <ContextMenu.Positioner>
           <ContextMenu.Popup>
-            <FeedDisplayPresetMenu feed={feed} liveFeed={liveFeed} />
+            <FeedDisplayPresetMenu feed={feed} liveFeed={liveFeed} updateDisplaySettings={updateDisplaySettings} />
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
