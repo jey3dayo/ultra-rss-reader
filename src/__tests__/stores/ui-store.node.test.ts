@@ -3,6 +3,8 @@ import { is, safeParse } from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
+import { queryClient } from "@/lib/query/query-client";
+import { queryKeys } from "@/lib/query/query-invalidation";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
@@ -2385,5 +2387,33 @@ describe("useUiStore", () => {
     expect(entry?.message.endsWith("😀")).toBe(true);
     expect(entry?.accountName?.length).toBeLessThanOrEqual(200);
     expect(entry?.accountName?.endsWith("😀")).toBe(true);
+  });
+
+  it("invalidates notification history after recording succeeds", async () => {
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    try {
+      useUiStore.getState().showToast({ message: "Failure", severity: "error" });
+      await vi.waitFor(() =>
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: queryKeys.notificationHistory.root }),
+      );
+    } finally {
+      invalidateSpy.mockRestore();
+    }
+  });
+
+  it("does not invalidate notification history when recording fails", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    vi.mocked(recordNotificationHistoryEntry).mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "record failed" }),
+    );
+    try {
+      useUiStore.getState().showToast({ message: "Failure", severity: "error" });
+      await vi.waitFor(() => expect(consoleErrorSpy).toHaveBeenCalled());
+      expect(invalidateSpy).not.toHaveBeenCalled();
+    } finally {
+      invalidateSpy.mockRestore();
+      consoleErrorSpy.mockRestore();
+    }
   });
 });

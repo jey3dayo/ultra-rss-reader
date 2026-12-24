@@ -396,6 +396,50 @@ describe("useAccountDetailSyncControls", () => {
     expect(result.current.syncSectionErrorMessage).toBe(syncResult.failed.length > 0 ? toast?.message : null);
   });
 
+  it("adds History and Logs action to manual sync warning and error toasts", async () => {
+    const account = sampleAccounts[1];
+    const queryClient = createTestQueryClient();
+    syncAccountMock.mockResolvedValueOnce(
+      Result.succeed({
+        ...successfulSyncResult,
+        warnings: [{ account_id: account.id, account_name: account.name, kind: "generic" as const, message: "Warn" }],
+      }),
+    );
+
+    const { result } = renderHook(() => useAccountDetailSyncControls({ account, queryClient, t }));
+
+    await act(async () => {
+      await result.current.handleSyncNow();
+    });
+
+    const warningToast = useUiStore.getState().toastMessage;
+    expect(warningToast?.actions).toEqual([
+      { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+    ]);
+    act(() => warningToast?.actions?.[0]?.onClick());
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "history_and_logs",
+    });
+    useUiStore.setState(useUiStore.getInitialState());
+
+    syncAccountMock.mockResolvedValueOnce(Result.fail(new Error("sync unavailable")));
+    await act(async () => {
+      await result.current.handleSyncNow();
+    });
+
+    const errorToast = useUiStore.getState().toastMessage;
+    expect(errorToast).toMatchObject({ severity: "error" });
+    expect(errorToast?.actions).toEqual([
+      { label: i18n.t("settings:nav.history_and_logs"), onClick: expect.any(Function) },
+    ]);
+    act(() => errorToast?.actions?.[0]?.onClick());
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "history_and_logs",
+    });
+  });
+
   it("shows the local feed count and opens fetch errors while preserving in-progress review decisions", async () => {
     const account = { ...sampleAccounts[0], id: "local-account", kind: "Local" };
     const queryClient = createTestQueryClient();
@@ -453,7 +497,7 @@ describe("useAccountDetailSyncControls", () => {
     expect(result.current.syncSectionErrorMessage).toBe(toast?.message);
     expect(toast).toMatchObject({
       message: "'News' could not be updated.",
-      actions: [{ label: "View details" }],
+      actions: [{ label: "View details" }, { label: i18n.t("settings:nav.history_and_logs") }],
       severity: "warning",
     });
     listAccountsMock.mockResolvedValue(Result.succeed([account]));
