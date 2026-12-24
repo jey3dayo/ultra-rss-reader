@@ -1,6 +1,6 @@
 import { cva } from "class-variance-authority";
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
@@ -179,6 +179,11 @@ function FeedTagSyncDisclosure({
 }) {
   const { t } = useTranslation("settings");
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const previousState = useRef(state);
+  useEffect(() => {
+    if (state === "attention" && previousState.current !== "attention") setManualOpen(true);
+    previousState.current = state;
+  }, [state]);
   const open = manualOpen ?? state === "attention";
   return (
     <details
