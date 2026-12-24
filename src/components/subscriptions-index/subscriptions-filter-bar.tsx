@@ -56,8 +56,8 @@ function SubscriptionsFilterButton({
 
 export function SubscriptionsFilterBar({ model, loadFailure = null, trailing, onSelect }: SubscriptionsFilterBarProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <TooltipProvider>
           <div role="group" aria-label={model.ariaLabel} className="flex flex-wrap gap-2">
             {model.options.map((option) => (

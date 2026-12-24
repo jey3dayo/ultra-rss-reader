@@ -126,8 +126,8 @@ export function WorkspaceHeader({
   return (
     <div
       className={cn(
-        "relative border-b border-border/70 px-5 backdrop-blur-sm sm:px-6",
-        layout.useCompactDesktopHeader ? "py-1.5 sm:py-1.5" : "py-2 sm:py-2",
+        "relative border-b border-border/70 px-4 backdrop-blur-sm sm:px-5",
+        layout.useCompactDesktopHeader ? "py-1 sm:py-1" : "py-1.5 sm:py-1.5",
       )}
       style={{ backgroundColor: "var(--workspace-header-surface)" }}
     >
@@ -140,7 +140,7 @@ export function WorkspaceHeader({
       ) : null}
       <div
         data-testid="workspace-header-body"
-        className={cn("flex flex-col", layout.useCompactDesktopHeader ? "gap-1" : "gap-1.5")}
+        className={cn("flex flex-col", layout.useCompactDesktopHeader ? "gap-1" : "gap-1")}
       >
         <WorkspaceHeaderTopRow
           actions={actions}
