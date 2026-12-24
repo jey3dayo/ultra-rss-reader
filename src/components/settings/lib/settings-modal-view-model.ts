@@ -24,6 +24,7 @@ export const settingsCategoryByNavId: Record<SettingsNavItemId, SettingsCategory
   actions: "actions",
   sync: "sync",
   data: "data",
+  history_and_logs: "history_and_logs",
   debug: "debug",
   info: "info",
 };
@@ -40,6 +41,7 @@ const settingsNavItemIds: readonly SettingsNavItemId[] = [
   "actions",
   "sync",
   "data",
+  "history_and_logs",
   "debug",
   "info",
 ];

@@ -2,6 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
+import { createSyncFeedbackToastActions } from "@/lib/actions";
+import i18n from "@/lib/i18n";
+import { useUiStore } from "@/stores/ui-store";
 
 describe("AppToastView", () => {
   it.each([
@@ -294,6 +297,37 @@ describe("AppToastView", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onAccountSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("activates the sync warning History and logs action from the keyboard", async () => {
+    await i18n.changeLanguage("en");
+    useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
+    const user = userEvent.setup();
+
+    render(
+      <AppToastView
+        toastMessage={{
+          message: "Sync completed with warnings for FreshRSS.",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: createSyncFeedbackToastActions(
+            { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+            { accountSettings: "Account settings", localFeedErrors: "View details" },
+          ),
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByRole("button", { name: "History and logs" });
+    button.focus();
+    expect(button).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+
+    expect(useUiStore.getState().settingsOpen).toBe(true);
+    expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
+    useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
   });
 
   it.each([APP_TOAST_PLACEMENTS.bottomRight, APP_TOAST_PLACEMENTS.browserRail])(

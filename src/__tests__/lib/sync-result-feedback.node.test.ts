@@ -82,6 +82,7 @@ describe("sync-result-feedback", () => {
     expect(feedback).toEqual({
       kind: "partial-failure",
       accounts: "FreshRSS",
+      accountName: "FreshRSS",
       accountSettingsAccountId: "remote-1",
       localFeedSyncFailureCount: 2,
       localFeedSyncFailureAccountId: "local-1",
@@ -408,6 +409,7 @@ describe("sync-result-feedback", () => {
     ).toEqual({
       kind: "partial-failure",
       accounts: "FreshRSS (feed), FreshRSS (credentials)",
+      accountName: "FreshRSS",
       accountSettingsAccountId: "acc-1",
     });
   });
@@ -516,7 +518,13 @@ describe("sync-result-feedback", () => {
           },
         ],
       }),
-    ).toEqual({ kind: "retry-pending", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 });
+    ).toEqual({
+      kind: "retry-pending",
+      accounts: "FreshRSS",
+      accountName: "FreshRSS",
+      detail: null,
+      remainingWarningCount: 0,
+    });
   });
 
   it("keeps provider remote entry ids out of public warning copy", () => {
@@ -534,6 +542,7 @@ describe("sync-result-feedback", () => {
     ).toEqual({
       kind: "retry-pending",
       accounts: "FreshRSS (feed)",
+      accountName: "FreshRSS",
       detail: null,
       remainingWarningCount: 0,
     });
@@ -1144,5 +1153,91 @@ describe("buildSyncFeedbackToast", () => {
         [action],
       ),
     ).toEqual({ message: "warn", actions: [action], severity: "warning" });
+  });
+
+  it("adds account context for a single-account failure", () => {
+    const feedback = summarizeSyncResult({
+      synced: true,
+      total: 1,
+      succeeded: 0,
+      failed: [{ account_id: "acc-1", account_name: "FreshRSS", message: "boom" }],
+      warnings: [],
+    });
+
+    expect(buildSyncFeedbackToast(feedback, "failed")).toEqual({
+      message: "failed",
+      severity: "error",
+      context: { accountName: "FreshRSS" },
+      persistent: true,
+      variant: "sync-recovery",
+    });
+  });
+
+  it("omits account context when failures span multiple accounts", () => {
+    const feedback = summarizeSyncResult({
+      synced: true,
+      total: 2,
+      succeeded: 0,
+      failed: [
+        { account_id: "acc-1", account_name: "FreshRSS", message: "boom" },
+        { account_id: "acc-2", account_name: "Other Reader", message: "boom" },
+      ],
+      warnings: [],
+    });
+
+    expect(buildSyncFeedbackToast(feedback, "failed")).toEqual({
+      message: "failed",
+      severity: "error",
+      persistent: true,
+      variant: "sync-recovery",
+    });
+  });
+
+  it("omits account context when same-named accounts differ by id", () => {
+    const feedback = summarizeSyncResult({
+      synced: true,
+      total: 2,
+      succeeded: 0,
+      failed: [
+        { account_id: "acc-1", account_name: "FreshRSS", message: "boom" },
+        { account_id: "acc-2", account_name: "FreshRSS", message: "boom again" },
+      ],
+      warnings: [],
+    });
+
+    expect(buildSyncFeedbackToast(feedback, "failed")).toEqual({
+      message: "failed",
+      severity: "error",
+      persistent: true,
+      variant: "sync-recovery",
+    });
+  });
+
+  it("adds the single local feed title to context", () => {
+    const feedback = summarizeSyncWarnings([
+      {
+        account_id: "local-1",
+        account_name: "Local",
+        message: "feed fetch failed",
+        detail: { type: "local_feed_sync_failed", feed_title: "News", message: "feed fetch failed" },
+      },
+    ]);
+
+    expect(buildSyncFeedbackToast(feedback, "warn")).toEqual({
+      message: "warn",
+      severity: "warning",
+      context: { accountName: "Local", feedTitle: "News" },
+      persistent: true,
+      variant: "sync-recovery",
+    });
+  });
+
+  it("omits context when no account or feed is available", () => {
+    expect(
+      buildSyncFeedbackToast(
+        { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+        "warn",
+      ),
+    ).toEqual({ message: "warn", severity: "warning" });
   });
 });

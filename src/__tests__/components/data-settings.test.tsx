@@ -11,7 +11,6 @@ const commands = vi.hoisted(() => ({
   getCredentialStorage: vi.fn(),
   vacuumDatabase: vi.fn(),
   backupDatabase: vi.fn(),
-  openLogDir: vi.fn(),
 }));
 
 vi.mock("@/api/tauri-commands", () => ({
@@ -20,7 +19,6 @@ vi.mock("@/api/tauri-commands", () => ({
   setCredentialStorage: vi.fn(),
   vacuumDatabase: commands.vacuumDatabase,
   backupDatabase: commands.backupDatabase,
-  openLogDir: commands.openLogDir,
 }));
 
 const databaseInfo = Result.succeed({
@@ -63,7 +61,6 @@ describe("DataSettings failures", () => {
     commands.getCredentialStorage.mockResolvedValue(Result.succeed({ storage: "local_file", configurable: false }));
     commands.vacuumDatabase.mockResolvedValue(databaseInfo);
     commands.backupDatabase.mockResolvedValue(Result.succeed(null));
-    commands.openLogDir.mockResolvedValue(Result.succeed(null));
   });
 
   it("calls the guarded sync navigation callback from the moved settings profile notice", async () => {
@@ -156,35 +153,10 @@ describe("DataSettings failures", () => {
     expect(alert).not.toHaveTextContent("Failed to checkpoint WAL");
   });
 
-  it("keeps an open-log-folder failure in the logs section, not only in the toast", async () => {
-    const user = userEvent.setup();
-    commands.openLogDir.mockResolvedValueOnce(userVisibleFailure("Check OS permissions and try again."));
+  it("does not render a logs section or log directory action", async () => {
     await renderDataSettings();
 
-    await user.click(screen.getByRole("button", { name: "Open log directory" }));
-
-    expect(await within(getSection("Logs")).findByRole("alert")).toHaveTextContent(
-      "Failed to open log directory: Check OS permissions and try again.",
-    );
-    expect(showToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: "Failed to open log directory: Check OS permissions and try again.",
-        severity: "error",
-      }),
-    );
-  });
-
-  it("clears the open-log-folder failure when the user tries again", async () => {
-    const user = userEvent.setup();
-    commands.openLogDir.mockResolvedValueOnce(userVisibleFailure("Check OS permissions and try again."));
-    await renderDataSettings();
-    await user.click(screen.getByRole("button", { name: "Open log directory" }));
-    expect(await within(getSection("Logs")).findByRole("alert")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Open log directory" }));
-
-    await waitFor(() => {
-      expect(within(getSection("Logs")).queryByRole("alert")).not.toBeInTheDocument();
-    });
+    expect(screen.queryByRole("heading", { name: "Logs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open log directory" })).not.toBeInTheDocument();
   });
 });

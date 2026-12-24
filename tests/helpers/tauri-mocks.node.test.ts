@@ -181,6 +181,13 @@ describe("setupTauriMocks fixture isolation", () => {
     expect(Result.unwrap(await getLocalFeedSyncStatuses("acc-1"))).toEqual([]);
   });
 
+  it("returns default notification history responses from the default mock", async () => {
+    await expect(
+      invoke("record_notification_history_entry", { severity: "warning", message: "Sync failed" }),
+    ).resolves.toBeNull();
+    await expect(invoke("list_notification_history")).resolves.toEqual([]);
+  });
+
   it("returns fresh article clones from default mocks", async () => {
     const articles = Result.unwrap(await listArticles("feed-1"));
     const article = articles[0];

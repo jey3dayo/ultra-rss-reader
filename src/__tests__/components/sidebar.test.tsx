@@ -2504,7 +2504,9 @@ describe("Sidebar", () => {
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
         message: "Sync completed with warnings for FreshRSS.",
+        actions: [{ label: "History and logs", onClick: expect.any(Function) }],
         severity: "warning",
+        context: { accountName: "FreshRSS" },
       });
     });
   });
@@ -2522,6 +2524,7 @@ describe("Sidebar", () => {
     await waitFor(() => {
       expect(useUiStore.getState().toastMessage).toEqual({
         message: "Sync completed with warnings for FreshRSS, Local.",
+        actions: [{ label: "History and logs", onClick: expect.any(Function) }],
         severity: "warning",
       });
     });
