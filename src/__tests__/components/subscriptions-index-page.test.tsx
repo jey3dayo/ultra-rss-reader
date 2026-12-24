@@ -2324,13 +2324,19 @@ describe("SubscriptionsIndexPage", () => {
     addFeed.focus();
     await user.tab();
     expect(search).toHaveFocus();
-    for (
-      let attempts = 0;
-      attempts < 6 && document.activeElement !== screen.getByRole("button", { name: "まとめて選択" });
-      attempts++
-    ) {
+    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
+    for (const button of within(overview).getAllByRole("button")) {
       await user.tab();
+      expect(button).toHaveFocus();
     }
+    await user.tab();
+    expect(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" })).toHaveFocus();
+    const filterGroup = screen.getByRole("group", { name: "購読の絞り込み" });
+    for (const button of within(filterGroup).getAllByRole("button")) {
+      await user.tab();
+      expect(button).toHaveFocus();
+    }
+    await user.tab();
     expect(screen.getByRole("button", { name: "まとめて選択" })).toHaveFocus();
 
     await user.click(addFeed);
