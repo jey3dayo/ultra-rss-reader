@@ -221,6 +221,14 @@ fn command_db_lock_policy_classifies_command_categories() {
             CommandDbLockPolicy::AsyncCommandBlockingLock,
         ),
         ("get_sync_state", CommandDbLockPolicy::NoDatabaseLock),
+        (
+            "list_notification_history",
+            CommandDbLockPolicy::NoDatabaseLock,
+        ),
+        (
+            "record_notification_history_entry",
+            CommandDbLockPolicy::NoDatabaseLock,
+        ),
         ("open_in_browser", CommandDbLockPolicy::NoDatabaseLock),
         ("discover_feeds", CommandDbLockPolicy::NoDatabaseLock),
         ("check_for_update", CommandDbLockPolicy::TryLockDb),
