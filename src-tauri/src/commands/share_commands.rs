@@ -139,8 +139,24 @@ fn validate_clipboard_text(text: &str) -> Result<(), AppError> {
 
 #[cfg(any(target_os = "macos", test))]
 fn reading_list_command_error() -> AppError {
-    AppError::UserVisible {
+    AppError::UserVisibleWithKind {
         message: READING_LIST_COMMAND_ERROR.to_string(),
+        kind: AppErrorKind::ReadingListCommandFailed,
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn reading_list_launch_error(detail: &str) -> AppError {
+    AppError::UserVisibleWithKind {
+        message: format!("Failed to run osascript: {detail}"),
+        kind: AppErrorKind::ReadingListCommandFailed,
+    }
+}
+
+fn clipboard_write_error(detail: &str) -> AppError {
+    AppError::UserVisibleWithKind {
+        message: format!("Clipboard error: {detail}"),
+        kind: AppErrorKind::ClipboardWriteFailed,
     }
 }
 
@@ -150,9 +166,7 @@ pub async fn copy_to_clipboard(app: tauri::AppHandle, text: String) -> Result<()
     validate_clipboard_text(&text)?;
     app.clipboard()
         .write_text(&text)
-        .map_err(|e| AppError::UserVisible {
-            message: format!("Clipboard error: {e}"),
-        })?;
+        .map_err(|e| clipboard_write_error(&e.to_string()))?;
     Ok(())
 }
 
@@ -164,9 +178,7 @@ pub async fn add_to_reading_list(url: String) -> Result<(), AppError> {
         .arg("-e")
         .arg(&script)
         .output()
-        .map_err(|e| AppError::UserVisible {
-            message: format!("Failed to run osascript: {e}"),
-        })?;
+        .map_err(|e| reading_list_launch_error(&e.to_string()))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stderr = redacted_reading_list_diagnostic_text(&stderr);
@@ -191,10 +203,11 @@ pub async fn add_to_reading_list(_url: String) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        normalize_reading_list_url, reading_list_command_error, reading_list_script,
-        redacted_reading_list_diagnostic_text, validate_clipboard_text, CLIPBOARD_TEXT_ERROR,
-        CLIPBOARD_TEXT_MAX_BYTES, CLIPBOARD_TEXT_MAX_CHARS, READING_LIST_COMMAND_ERROR,
-        READING_LIST_URL_ERROR, READING_LIST_URL_MAX_BYTES,
+        clipboard_write_error, normalize_reading_list_url, reading_list_command_error,
+        reading_list_launch_error, reading_list_script, redacted_reading_list_diagnostic_text,
+        validate_clipboard_text, CLIPBOARD_TEXT_ERROR, CLIPBOARD_TEXT_MAX_BYTES,
+        CLIPBOARD_TEXT_MAX_CHARS, READING_LIST_COMMAND_ERROR, READING_LIST_URL_ERROR,
+        READING_LIST_URL_MAX_BYTES,
     };
 
     #[test]
@@ -387,6 +400,42 @@ mod tests {
         assert_eq!(error.to_string(), READING_LIST_COMMAND_ERROR);
         assert!(!error.to_string().contains("osascript"));
         assert!(!error.to_string().contains("https://example.com/private"));
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({
+                "type": "UserVisible",
+                "message": READING_LIST_COMMAND_ERROR,
+                "kind": "reading_list_command_failed"
+            }),
+        );
+    }
+
+    #[test]
+    fn reading_list_launch_failure_keeps_message_and_kinds_as_command_failed() {
+        let error = reading_list_launch_error("spawn failed");
+
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({
+                "type": "UserVisible",
+                "message": "Failed to run osascript: spawn failed",
+                "kind": "reading_list_command_failed"
+            }),
+        );
+    }
+
+    #[test]
+    fn clipboard_write_failure_keeps_message_and_kinds_as_write_failed() {
+        let error = clipboard_write_error("Permission denied");
+
+        assert_eq!(
+            serde_json::to_value(error).unwrap(),
+            serde_json::json!({
+                "type": "UserVisible",
+                "message": "Clipboard error: Permission denied",
+                "kind": "clipboard_write_failed"
+            }),
+        );
     }
 
     #[test]
