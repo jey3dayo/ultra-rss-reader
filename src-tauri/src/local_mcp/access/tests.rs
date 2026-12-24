@@ -541,6 +541,33 @@ fn list_subscriptions_reports_unread_count_per_subscription() {
 }
 
 #[test]
+fn list_subscriptions_unread_count_excludes_muted_articles() {
+    let db = manager();
+    let grant = enable(db.writer(), "a");
+    let conn = db.writer();
+    SqliteMuteKeywordRepository::new(conn)
+        .create("giveaway", MuteKeywordScope::Title)
+        .unwrap();
+    ArticleFixture::new(&FeedId("a-1".into()), "muted-unread").insert(conn);
+    conn.execute(
+        "UPDATE articles SET title='Giveaway post' WHERE id='muted-unread'",
+        [],
+    )
+    .unwrap();
+    ArticleFixture::new(&FeedId("a-1".into()), "plain-unread").insert(conn);
+
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+    let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    let item = result["subscriptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == json!(ids["a-1"]))
+        .unwrap();
+    assert_eq!(item["unread_count"], json!(1));
+}
+
+#[test]
 fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
     let (db, grant, folder_two, _, _, _) = subscription_filter_fixture();
     let conn = db.writer();

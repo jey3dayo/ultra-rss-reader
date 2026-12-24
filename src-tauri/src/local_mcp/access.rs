@@ -1076,8 +1076,18 @@ fn read(
 fn unread_counts(conn: &Connection, account: &str) -> Result<BTreeMap<String, usize>, Failure> {
     let subscriptions =
         inbox::local_subscription_ids(conn, account).map_err(|_| Failure::Unavailable)?;
+    let mute_filter = if SqliteMuteKeywordRepository::new(conn)
+        .has_any()
+        .map_err(|_| Failure::Unavailable)?
+    {
+        " AND NOT EXISTS (SELECT 1 FROM article_mute_matches WHERE article_id = articles.id)"
+    } else {
+        ""
+    };
     let mut stmt = conn
-        .prepare("SELECT feed_id, COUNT(*) FROM articles WHERE account_id=?1 AND is_read=0 GROUP BY feed_id")
+        .prepare(&format!(
+            "SELECT feed_id, COUNT(*) FROM articles WHERE account_id=?1 AND is_read=0{mute_filter} GROUP BY feed_id"
+        ))
         .map_err(|_| Failure::Unavailable)?;
     let rows = stmt
         .query_map([account], |row| {
