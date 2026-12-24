@@ -1061,6 +1061,7 @@ fn read(
                         "folder_id": folder_id,
                         "label_ids": sub.tag_ids,
                         "unread_count": unread_counts.get(&sub.id).copied().unwrap_or(0),
+                        "site_domain": sub.site_domain,
                     })
                 })
                 .collect::<Vec<_>>();
