@@ -109,6 +109,7 @@ fn import_parser_errors_are_user_visible() {
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("OPML parser errors should not be retryable: {message}");
         }
@@ -127,6 +128,7 @@ fn import_parser_rejects_opml_content_over_large_file_limit() {
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("large OPML policy errors should not be retryable: {message}");
         }
@@ -171,6 +173,7 @@ fn import_parser_malformed_xml_error_matches_toast_surface() {
         AppError::Retryable { message }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("OPML malformed XML errors should not be retryable: {message}");
         }
@@ -1113,7 +1116,8 @@ fn import_rolls_back_created_folders_when_feed_save_fails() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.contains("feed save failed")
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("feed save failed")
     ));
     let folder_count: i64 = db
         .reader()
@@ -1169,7 +1173,8 @@ fn import_rolls_back_new_folder_after_duplicate_skip_when_feed_save_fails() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.contains("feed save failed")
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("feed save failed")
     ));
     let folders = db
         .reader()
@@ -1225,7 +1230,8 @@ fn import_rolls_back_when_folder_save_fails_before_any_feed_is_saved() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.contains("folder save failed")
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("folder save failed")
     ));
     let folder_count: i64 = db
         .reader()

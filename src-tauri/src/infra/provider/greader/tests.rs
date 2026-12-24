@@ -903,13 +903,14 @@ async fn redaction_authenticate_auth_failure_does_not_surface_credentials() {
     assert!(!domain_message.contains(password));
 
     match AppError::from(error) {
-        AppError::UserVisible { message } => {
+        AppError::UserVisibleWithKind { message, .. } => {
             assert_eq!(message, "Auth error: HTTP 401 Unauthorized. Check FreshRSS API credentials and any access gateway settings.");
             assert!(!message.contains(username));
             assert!(!message.contains(password));
         }
-        AppError::Retryable { message }
-        | AppError::UserVisibleWithKind { message, .. }
+        AppError::UserVisible { message }
+        | AppError::Retryable { message }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::RetryableWithMetadata { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("auth failures should remain user visible: {message}");

@@ -10,6 +10,7 @@ pub fn user_facing_error_support_policy(error: &AppError) -> UserFacingErrorSupp
     match error {
         AppError::UserVisible { .. }
         | AppError::UserVisibleWithKind { .. }
+        | AppError::UserVisibleDatabaseMigration { .. }
         | AppError::CredentialStore { .. } => UserFacingErrorSupportPolicy::StableSupportCodeOnly,
         AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => {
             UserFacingErrorSupportPolicy::EphemeralDiagnosticsIdForLogs
@@ -125,6 +126,69 @@ mod tests {
                 "parse",
             ),
             (
+                AppError::UserVisibleWithKind {
+                    message: "Auth error: unrelated text".into(),
+                    kind: AppErrorKind::DatabaseLocked,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Persistence error: unrelated text".into(),
+                    kind: AppErrorKind::DatabasePermissionDenied,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Persistence error: unrelated text".into(),
+                    kind: AppErrorKind::DatabaseFileMoved,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Persistence error: unrelated text".into(),
+                    kind: AppErrorKind::DatabaseDiskFull,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Persistence error: unrelated text".into(),
+                    kind: AppErrorKind::DatabaseCorrupt,
+                },
+                "persistence",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Migration error: unrelated text".into(),
+                    kind: AppErrorKind::DatabaseMigrationFailed,
+                },
+                "user-visible",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::FreshRssApiProbeAuthRejected,
+                },
+                "auth",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "no prefix here".into(),
+                    kind: AppErrorKind::FreshRssApiProbeHtmlResponse,
+                },
+                "auth",
+            ),
+            (
+                AppError::UserVisibleWithKind {
+                    message: "Database maintenance is unavailable".into(),
+                    kind: AppErrorKind::DatabaseMaintenanceBusy,
+                },
+                "user-visible",
+            ),
+            (
                 AppError::UserVisible {
                     message: "Keychain error: locked".into(),
                 },
@@ -134,6 +198,60 @@ mod tests {
 
         for (error, expected) in cases {
             assert_eq!(error.diagnostic_kind(), expected);
+        }
+    }
+
+    #[test]
+    fn converted_domain_errors_keep_existing_diagnostic_categories() {
+        use crate::domain::error::DatabaseErrorKind;
+
+        let cases = [
+            (
+                DomainError::DatabasePersistence {
+                    kind: DatabaseErrorKind::Locked,
+                    message: "busy".into(),
+                },
+                "persistence",
+            ),
+            (
+                DomainError::DatabasePersistence {
+                    kind: DatabaseErrorKind::PermissionDenied,
+                    message: "denied".into(),
+                },
+                "persistence",
+            ),
+            (
+                DomainError::DatabasePersistence {
+                    kind: DatabaseErrorKind::DiskFull,
+                    message: "full".into(),
+                },
+                "persistence",
+            ),
+            (
+                DomainError::DatabasePersistence {
+                    kind: DatabaseErrorKind::Corrupt,
+                    message: "corrupt".into(),
+                },
+                "persistence",
+            ),
+            (
+                DomainError::DatabaseMigration {
+                    kind: DatabaseErrorKind::PermissionDenied,
+                    message: "migration".into(),
+                },
+                "user-visible",
+            ),
+            (
+                DomainError::FreshRssApiProbeAuthRejected {
+                    status: reqwest::StatusCode::UNAUTHORIZED,
+                },
+                "auth",
+            ),
+            (DomainError::FreshRssApiProbeHtmlResponse, "auth"),
+        ];
+
+        for (domain_error, expected) in cases {
+            assert_eq!(AppError::from(domain_error).diagnostic_kind(), expected);
         }
     }
 
@@ -261,6 +379,7 @@ mod tests {
             }
             AppError::UserVisible { message }
             | AppError::UserVisibleWithKind { message, .. }
+            | AppError::UserVisibleDatabaseMigration { message, .. }
             | AppError::CredentialStore { message, .. } => {
                 panic!("network errors should be retryable, got user-visible: {message}");
             }
@@ -284,7 +403,8 @@ mod tests {
 
             match app_error {
                 AppError::UserVisible { message }
-                | AppError::UserVisibleWithKind { message, .. } => {
+                | AppError::UserVisibleWithKind { message, .. }
+                | AppError::UserVisibleDatabaseMigration { message, .. } => {
                     assert_eq!(message, expected_message);
                 }
                 AppError::Retryable { message }
@@ -314,6 +434,7 @@ mod tests {
             let message = match app_error {
                 AppError::UserVisible { message }
                 | AppError::UserVisibleWithKind { message, .. }
+                | AppError::UserVisibleDatabaseMigration { message, .. }
                 | AppError::Retryable { message }
                 | AppError::RetryableWithMetadata { message, .. }
                 | AppError::CredentialStore { message, .. } => message,
