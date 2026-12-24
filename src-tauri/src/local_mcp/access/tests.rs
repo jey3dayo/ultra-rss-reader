@@ -68,6 +68,7 @@ fn subscriptions(after: Option<String>, limit: u16) -> Request {
             after,
             limit: Some(limit),
         },
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     }
 }
@@ -168,6 +169,7 @@ async fn standalone_grant_reads_local_account_without_inbox_and_never_authorizes
         account: Some("local".into()),
         operation,
         page: Page::default(),
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
     let subscriptions = call(local_request(Operation::ListSubscriptions))
@@ -309,6 +311,7 @@ fn authenticated_readers_get_bounded_metadata_without_urls_or_other_accounts() {
             account: Some("a".to_string()),
             operation: Operation::ListLabels,
             page: Page::default(),
+            subscription_filter: None,
             client_id: Uuid::new_v4(),
         },
     )
@@ -330,6 +333,204 @@ fn authenticated_readers_get_bounded_metadata_without_urls_or_other_accounts() {
             assert!(!text.contains(absent));
         }
     }
+}
+
+fn subscription_filter_fixture() -> (DbManager, RouteScope, String, String, String, String) {
+    let db = manager();
+    let conn = db.writer();
+    FeedFixture::new(&AccountId("a".into()), "a-3")
+        .remote_id("feed/9")
+        .insert(conn);
+    conn.execute_batch(
+        "INSERT INTO folders (id, account_id, name, remote_id) VALUES
+            ('folder-1', 'a', 'Folder One', 'remote-1'),
+            ('folder-2', 'a', 'Folder Two', 'remote-2');
+         UPDATE feeds SET folder_id='folder-1' WHERE id='a-1';
+         UPDATE feeds SET folder_id='folder-2' WHERE id IN ('a-2', 'a-3');",
+    )
+    .unwrap();
+    let labels = SqliteFeedTagRepository::new(conn, "a").unwrap();
+    let label_one = labels.create("Filter One").unwrap().id;
+    let label_two = labels.create("Filter Two").unwrap().id;
+    conn.execute(
+        "INSERT INTO feed_tag_links (account_id, feed_id, tag_id) VALUES
+            ('a', 'a-1', ?1), ('a', 'a-2', ?1), ('a', 'a-2', ?2), ('a', 'a-3', ?2)",
+        rusqlite::params![label_one, label_two],
+    )
+    .unwrap();
+    let folders = folders::list(conn, "a").unwrap();
+    let folder_one = folders
+        .iter()
+        .find(|folder| folder.name == "Folder One")
+        .unwrap()
+        .id
+        .clone();
+    let folder_two = folders
+        .iter()
+        .find(|folder| folder.name == "Folder Two")
+        .unwrap()
+        .id
+        .clone();
+    set_read_grant(conn, "a", true).unwrap();
+    let (grant, _) = route_scope(conn, "a").unwrap();
+    (db, grant, folder_one, folder_two, label_one, label_two)
+}
+
+fn filtered_request(
+    after: Option<String>,
+    limit: u16,
+    folder_id: Option<String>,
+    label_id: Option<String>,
+) -> Request {
+    let mut request = subscriptions(after, limit);
+    request.subscription_filter = Some(crate::local_mcp::protocol::SubscriptionFilter {
+        folder_id,
+        label_id,
+    });
+    request
+}
+
+#[test]
+fn subscription_filters_by_folder_label_and_both_with_and() {
+    let (db, grant, folder_one, folder_two, label_one, label_two) = subscription_filter_fixture();
+    let conn = db.writer();
+
+    let by_folder = read(
+        conn,
+        &grant,
+        filtered_request(None, 50, Some(folder_two.clone()), None),
+    )
+    .unwrap();
+    assert_eq!(by_folder["subscriptions"].as_array().unwrap().len(), 2);
+    assert!(by_folder["subscriptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|item| item["folder_id"] == folder_two));
+
+    let by_label = read(
+        conn,
+        &grant,
+        filtered_request(None, 50, None, Some(label_one.clone())),
+    )
+    .unwrap();
+    assert_eq!(by_label["subscriptions"].as_array().unwrap().len(), 2);
+    assert!(by_label["subscriptions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|item| item["label_ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|id| *id == json!(label_one))));
+
+    let both = read(
+        conn,
+        &grant,
+        filtered_request(None, 50, Some(folder_two.clone()), Some(label_one.clone())),
+    )
+    .unwrap();
+    assert_eq!(both["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(both["subscriptions"][0]["folder_id"], folder_two);
+    assert!(both["subscriptions"][0]["label_ids"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|id| *id == json!(label_one)));
+
+    let unfiltered = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    assert_eq!(unfiltered["subscriptions"].as_array().unwrap().len(), 3);
+
+    let empty_filter = read(conn, &grant, filtered_request(None, 50, None, None)).unwrap();
+    assert_eq!(empty_filter["subscriptions"].as_array().unwrap().len(), 3);
+
+    let unknown_folder = read(
+        conn,
+        &grant,
+        filtered_request(None, 50, Some("unknown".into()), None),
+    )
+    .unwrap();
+    assert_eq!(
+        unknown_folder,
+        json!({"subscriptions": [], "next_cursor": null})
+    );
+    let unknown_label = read(
+        conn,
+        &grant,
+        filtered_request(None, 50, None, Some("unknown".into())),
+    )
+    .unwrap();
+    assert_eq!(
+        unknown_label,
+        json!({"subscriptions": [], "next_cursor": null})
+    );
+
+    let text = format!("{by_folder}{by_label}{both}{unfiltered}{empty_filter}");
+    for absent in ["http", "example.test", "synthetic-secret", "feed/"] {
+        assert!(!text.contains(absent), "filtered response leaked {absent}");
+    }
+    let _ = (folder_one, label_two);
+}
+
+#[test]
+fn subscription_filter_applies_before_pagination() {
+    let (db, grant, _, folder_two, _, _) = subscription_filter_fixture();
+    let conn = db.writer();
+
+    let first = read(
+        conn,
+        &grant,
+        filtered_request(None, 1, Some(folder_two.clone()), None),
+    )
+    .unwrap();
+    assert_eq!(first["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(first["subscriptions"][0]["folder_id"], folder_two);
+    let cursor = first["next_cursor"].as_str().unwrap().to_owned();
+    assert_eq!(cursor, first["subscriptions"][0]["id"]);
+
+    let second = read(
+        conn,
+        &grant,
+        filtered_request(Some(cursor), 1, Some(folder_two.clone()), None),
+    )
+    .unwrap();
+    assert_eq!(second["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(second["subscriptions"][0]["folder_id"], folder_two);
+    assert_ne!(
+        second["subscriptions"][0]["id"],
+        first["subscriptions"][0]["id"]
+    );
+    assert_eq!(second["next_cursor"], Value::Null);
+}
+
+#[test]
+fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
+    let (db, grant, folder_two, _, _, _) = subscription_filter_fixture();
+    let conn = db.writer();
+
+    let labels = Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListLabels,
+        page: Page::default(),
+        subscription_filter: Some(crate::local_mcp::protocol::SubscriptionFilter {
+            folder_id: Some(folder_two),
+            label_id: None,
+        }),
+        client_id: Uuid::new_v4(),
+    };
+    assert_eq!(read(conn, &grant, labels), Err(Failure::InvalidInput));
+    let empty = Request {
+        account: Some("a".to_string()),
+        operation: Operation::ListSubscriptions,
+        page: Page::default(),
+        subscription_filter: Some(crate::local_mcp::protocol::SubscriptionFilter {
+            folder_id: Some(String::new()),
+            label_id: None,
+        }),
+        client_id: Uuid::new_v4(),
+    };
+    assert_eq!(read(conn, &grant, empty), Err(Failure::InvalidInput));
 }
 
 #[test]
@@ -384,6 +585,7 @@ fn starred_list_uses_read_grant_and_returns_bounded_article_metadata_with_cursor
             after,
             limit: Some(limit),
         },
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
 
@@ -442,6 +644,7 @@ fn starred_list_requires_device_read_grant_not_organization_or_agent_requests() 
         account: Some("a".to_string()),
         operation: Operation::ListStarred,
         page: Page::default(),
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
     let agent_request = enable(conn, "a");
@@ -478,6 +681,7 @@ fn starred_list_allows_read_grant_combined_with_other_grants() {
         account: Some("a".to_string()),
         operation: Operation::ListStarred,
         page: Page::default(),
+        subscription_filter: None,
         client_id: Uuid::new_v4(),
     };
     conn.execute(
@@ -529,6 +733,7 @@ fn starred_list_excludes_articles_matching_mute_keywords() {
             account: Some("a".to_string()),
             operation: Operation::ListStarred,
             page: Page::default(),
+            subscription_filter: None,
             client_id: Uuid::new_v4(),
         },
     )
@@ -751,6 +956,7 @@ fn create_label(
             change: mcp_control(request_id, preview_id),
         }),
         page: Page::default(),
+        subscription_filter: None,
         client_id,
     }
 }
@@ -772,6 +978,7 @@ fn assign_label(
             change: mcp_control(request_id, preview_id),
         }),
         page: Page::default(),
+        subscription_filter: None,
         client_id,
     }
 }
@@ -1254,6 +1461,7 @@ fn organization_request(account: &str, client_id: Uuid, operation: Operation) ->
         account: Some(account.to_owned()),
         operation,
         page: Page::default(),
+        subscription_filter: None,
         client_id,
     }
 }

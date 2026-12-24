@@ -308,6 +308,99 @@ describe("useUpdateFeedDisplaySettings", () => {
     );
   });
 
+  it("rolls back only the failing feed when a separate feed update succeeds first", async () => {
+    queryClient.setQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"), [
+      {
+        id: "feed-1",
+        account_id: "acc-1",
+        folder_id: null,
+        remote_id: null,
+        title: "Tech Blog",
+        url: "https://example.com/feed.xml",
+        site_url: "https://example.com",
+        icon_url: null,
+        unread_count: 5,
+        reader_mode: "inherit",
+        web_preview_mode: "inherit",
+        created_at: null,
+      },
+      {
+        id: "feed-2",
+        account_id: "acc-1",
+        folder_id: null,
+        remote_id: null,
+        title: "Other Blog",
+        url: "https://other.example/feed.xml",
+        site_url: "https://other.example",
+        icon_url: null,
+        unread_count: 3,
+        reader_mode: "inherit",
+        web_preview_mode: "inherit",
+        created_at: null,
+      },
+    ]);
+    const firstUpdate = createDeferred<Awaited<ReturnType<typeof tauriCommands.updateFeedDisplaySettings>>>();
+    const secondUpdate = createDeferred<Awaited<ReturnType<typeof tauriCommands.updateFeedDisplaySettings>>>();
+    vi.spyOn(tauriCommands, "updateFeedDisplaySettings")
+      .mockReturnValueOnce(firstUpdate.promise)
+      .mockReturnValueOnce(secondUpdate.promise);
+    const firstHook = createHook();
+    const secondHook = createHook();
+
+    const firstPromise = firstHook.result.current("feed-1", "on", "on");
+    await waitFor(() => {
+      expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))?.[0]).toMatchObject({
+        id: "feed-1",
+        reader_mode: "on",
+        web_preview_mode: "on",
+      });
+    });
+
+    const secondPromise = secondHook.result.current("feed-2", "on", "off");
+    await waitFor(() => {
+      expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))?.[1]).toMatchObject({
+        id: "feed-2",
+        reader_mode: "on",
+        web_preview_mode: "off",
+      });
+    });
+
+    secondUpdate.resolve(Result.succeed(null));
+    await expect(secondPromise).resolves.toBe(true);
+
+    firstUpdate.resolve(Result.fail({ type: "UserVisible", message: "boom" }));
+    await expect(firstPromise).resolves.toBe(false);
+
+    const cached = queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"));
+    expect(cached?.[0]).toMatchObject({ id: "feed-1", reader_mode: "inherit", web_preview_mode: "inherit" });
+    expect(cached?.[1]).toMatchObject({ id: "feed-2", reader_mode: "on", web_preview_mode: "off" });
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "failed_to_update_display_settings:boom", severity: "error" }),
+    );
+  });
+
+  it("rolls back without throwing when a feed query cache entry is undefined", async () => {
+    seedFeeds();
+    queryClient.getQueryCache().build(queryClient, {
+      queryKey: queryKeys.feeds.byAccount("unloaded"),
+      queryFn: async () => [],
+    });
+    vi.spyOn(tauriCommands, "updateFeedDisplaySettings").mockResolvedValue(
+      Result.fail({ type: "UserVisible", message: "boom" }),
+    );
+    const { result } = createHook();
+
+    await expect(result.current("feed-1", "on", "on")).resolves.toBe(false);
+
+    expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))).toEqual([
+      expect.objectContaining({ id: "feed-1", reader_mode: "inherit", web_preview_mode: "inherit", created_at: null }),
+    ]);
+    expect(showToastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "failed_to_update_display_settings:boom", severity: "error" }),
+    );
+    expect(queryClient.getQueryData(queryKeys.feeds.byAccount("unloaded"))).toBeUndefined();
+  });
+
   it("does not let an older successful update invalidate feeds or restore the earlier preset", async () => {
     seedFeeds();
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");

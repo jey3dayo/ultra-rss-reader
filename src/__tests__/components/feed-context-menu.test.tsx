@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { sampleFeeds } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
@@ -32,6 +33,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite,
     onMarkSameSiteFeedsRead,
     onUnsubscribe,
+    displayPresetMenu,
     labelsMenu,
   }: {
     openSiteLabel: string;
@@ -41,6 +43,7 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
     onOpenSite: () => void;
     onMarkSameSiteFeedsRead?: () => void;
     onUnsubscribe: () => void;
+    displayPresetMenu?: ReactNode;
     labelsMenu?: ReactNode;
   }) => (
     <>
@@ -55,9 +58,14 @@ vi.mock("@/components/reader/feed-context-menu-view", () => ({
       <button type="button" onClick={onUnsubscribe}>
         Unsubscribe…
       </button>
+      {displayPresetMenu}
       {labelsMenu}
     </>
   ),
+}));
+
+vi.mock("@/components/reader/feed-display-preset-menu", () => ({
+  FeedDisplayPresetMenu: () => <div data-testid="display-preset-menu" />,
 }));
 
 vi.mock("@/components/reader/feed-label-menu", () => ({
@@ -99,7 +107,10 @@ vi.mock("@/hooks/use-mark-same-site-feeds-read", () => ({
 let sameSiteFeedIndex = new Map<string, SameSiteFeedStats>();
 
 function renderFeedMenu(feed: FeedDto) {
-  return render(<FeedContextMenuContent feed={feed} allFeeds={sampleFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />);
+  const { wrapper } = createQueryWrapper();
+  return render(<FeedContextMenuContent feed={feed} allFeeds={sampleFeeds} sameSiteFeedIndex={sameSiteFeedIndex} />, {
+    wrapper,
+  });
 }
 
 describe("FeedContextMenuContent", () => {
@@ -224,6 +235,7 @@ describe("FeedContextMenuContent", () => {
     const onEditTags = vi.fn();
     setupTauriMocks((command) => (command === "close_browser_webview" ? close.promise : undefined));
     useUiStore.getState().openBrowser("https://example.com/article");
+    const { wrapper } = createQueryWrapper();
     render(
       <FeedContextMenuContent
         feed={sampleFeeds[0]}
@@ -231,6 +243,7 @@ describe("FeedContextMenuContent", () => {
         sameSiteFeedIndex={sameSiteFeedIndex}
         onEditTags={onEditTags}
       />,
+      { wrapper },
     );
 
     fireEvent.click(screen.getByRole("button", { name: label }));
@@ -245,6 +258,12 @@ describe("FeedContextMenuContent", () => {
     } else {
       expect(unsubscribeDialogPropsRef.current?.open).toBe(true);
     }
+  });
+
+  it("wires the display preset menu into the feed context menu", () => {
+    renderFeedMenu(sampleFeeds[0]);
+
+    expect(screen.getByTestId("display-preset-menu")).toBeInTheDocument();
   });
 
   it("hides mark same-site feeds item when only one feed exists", () => {

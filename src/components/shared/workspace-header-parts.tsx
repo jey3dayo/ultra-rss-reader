@@ -33,8 +33,8 @@ const workspaceHeaderStackingClassNames = WORKSPACE_HEADER_STACKING_CLASS_NAMES;
 
 const motionTextClassNames: Record<MotionTextVariant, string> = {
   eyebrow: "font-sans system-micro text-foreground-soft",
-  title: "font-sans text-[1.65rem] leading-[0.96] font-normal tracking-[-0.04em] text-foreground",
-  subtitle: `max-w-2xl text-[0.95rem] leading-[1.42] text-foreground-soft ${PHRASE_AWARE_TEXT_CLASS_NAME}`,
+  title: "font-sans text-[1.35rem] leading-[1.15] font-semibold tracking-[-0.03em] text-foreground",
+  subtitle: `max-w-2xl text-[0.85rem] leading-[1.35] text-foreground-soft ${PHRASE_AWARE_TEXT_CLASS_NAME}`,
 };
 
 function MotionText({ as: Component, children, phase, variant, className, testId }: MotionTextProps) {
@@ -94,22 +94,12 @@ export function WorkspaceHeaderTopRow({
   onBack,
   onClose,
 }: WorkspaceHeaderTopRowProps) {
-  const {
-    hasBackAction,
-    isBrowserPreview,
-    isDesktopApp,
-    showEyebrowInTopRow,
-    useCompactDesktopHeader,
-    useDesktopOverlay,
-  } = layout;
+  const { hasBackAction, isBrowserPreview, isDesktopApp, showEyebrowInTopRow, useDesktopOverlay } = layout;
 
   return (
     <div
       data-testid="workspace-header-top-row"
-      className={cn(
-        "relative flex items-center justify-between gap-4",
-        useCompactDesktopHeader ? "min-h-4" : "min-h-5",
-      )}
+      className={cn("relative flex items-center justify-between gap-4", "min-h-4")}
     >
       {useDesktopOverlay ? (
         // Keep one large drag surface across the visible top row and layer

@@ -43,7 +43,7 @@ export function SubscriptionsListPaneHeader({
       </Button>
     ) : null;
   const searchField = (
-    <div className="relative min-w-[min(100%,8rem)] flex-1 sm:max-w-[20rem]">
+    <div className="relative min-w-[min(100%,8rem)] flex-1">
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-soft"
@@ -60,7 +60,10 @@ export function SubscriptionsListPaneHeader({
   );
 
   return (
-    <div className="mb-4 flex flex-col gap-3 border-b border-border/55 pb-4">
+    <div
+      data-testid="subscriptions-list-pane-header"
+      className="mb-3 flex flex-col gap-2 border-b border-border/55 pb-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2
           ref={headingRef}
@@ -72,8 +75,10 @@ export function SubscriptionsListPaneHeader({
         </h2>
         {addFeedButton}
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{searchField}</div>
-      <SubscriptionTagControls />
+      <div className="flex flex-wrap items-center gap-2">
+        {searchField}
+        <SubscriptionTagControls />
+      </div>
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
       {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}

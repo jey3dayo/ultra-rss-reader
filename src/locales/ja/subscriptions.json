@@ -8,6 +8,7 @@
     "filter": "フォルダ・ホスト・$t(common:terms.labels)",
     "folder": "フォルダ",
     "host": "ホスト名",
+    "host_no_match": "一致するホスト名はありません。",
     "any": "$t(common:terms.labels)（いずれかに一致）",
     "untagged": "$t(common:terms.labels)なし",
     "all": "すべて",
@@ -41,7 +42,10 @@
     "removed": "{{count}}件の購読から$t(common:terms.labels)を外しました。",
     "retry": "$t(common:terms.labels)を再読み込み",
     "changed": "対象が変わりました。閉じて選び直してください。",
-    "error": "$t(common:terms.labels)を更新できませんでした。名前の重複や対象の購読を確認してください。"
+    "error": "$t(common:terms.labels)を更新できませんでした。名前の重複や対象の購読を確認してください。",
+    "overview": "$t(common:terms.label)別",
+    "overview_all": "すべての購読",
+    "overview_aria": "{{name}}（{{count}}件）"
   },
   "fetch_error_navigation_blocked_dialog": "フィードのダイアログを閉じてから、もう一度お試しください。",
   "title": "購読一覧",

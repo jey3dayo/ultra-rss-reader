@@ -64,6 +64,13 @@ pub(super) struct Page {
     pub limit: Option<u16>,
 }
 
+#[derive(Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SubscriptionFilter {
+    pub folder_id: Option<String>,
+    pub label_id: Option<String>,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Request {
@@ -71,6 +78,8 @@ pub(super) struct Request {
     pub account: Option<String>,
     pub operation: Operation,
     pub page: Page,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subscription_filter: Option<SubscriptionFilter>,
     pub client_id: Uuid,
 }
 
@@ -94,6 +103,13 @@ impl Request {
             return Err(Failure::InvalidInput);
         }
         if self.page.limit.is_some() && self.operation.is_write() {
+            return Err(Failure::InvalidInput);
+        }
+        if self.subscription_filter.as_ref().is_some_and(|filter| {
+            !matches!(self.operation, Operation::ListSubscriptions)
+                || filter.folder_id.as_deref().is_some_and(str::is_empty)
+                || filter.label_id.as_deref().is_some_and(str::is_empty)
+        }) {
             return Err(Failure::InvalidInput);
         }
         self.operation.validated_write()?;

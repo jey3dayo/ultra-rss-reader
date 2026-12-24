@@ -396,7 +396,7 @@ describe("Design-themed shared components", () => {
     const topRow = screen.getByTestId("workspace-header-top-row");
     const titleGroup = screen.getByTestId("workspace-header-title-group");
 
-    expect(headerRoot).toHaveClass("py-1.5");
+    expect(headerRoot).toHaveClass("py-1");
     expect(screen.queryByTestId("workspace-header-drag-region")).toBeNull();
     expect(screen.getByTestId("workspace-header-navigation-row")).toBeInTheDocument();
     expect(within(topRow).getByText("Workspace")).toBeInTheDocument();

@@ -1025,10 +1025,24 @@ fn read(
     }
     .map_err(|_| Failure::Unavailable)?;
     let after = request.page.after.as_deref();
+    let subscription_filter = request.subscription_filter;
     let result = match request.operation {
         Operation::ListSubscriptions => {
             let folder_ids = folders::subscription_folder_ids(conn, &scope.account)?;
-            let (items, cursor) = page(catalog.subscriptions, |sub| &sub.id, after, limit);
+            let mut subscriptions = catalog.subscriptions;
+            if let Some(filter) = &subscription_filter {
+                subscriptions.retain(|sub| {
+                    filter
+                        .folder_id
+                        .as_ref()
+                        .is_none_or(|folder_id| folder_ids.get(&sub.id) == Some(folder_id))
+                        && filter
+                            .label_id
+                            .as_ref()
+                            .is_none_or(|label_id| sub.tag_ids.contains(label_id))
+                });
+            }
+            let (items, cursor) = page(subscriptions, |sub| &sub.id, after, limit);
             let subscriptions = items
                 .into_iter()
                 .map(|sub| {

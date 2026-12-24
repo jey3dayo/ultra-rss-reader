@@ -43,7 +43,20 @@ export function useUpdateFeedDisplaySettings() {
           return false;
         }
         for (const [queryKey, previousFeeds] of previousFeedsQueries) {
-          queryClient.setQueryData(queryKey, previousFeeds);
+          if (!previousFeeds) {
+            continue;
+          }
+          const previousFeed = previousFeeds.find((candidate) => candidate.id === feedId);
+          if (!previousFeed) {
+            continue;
+          }
+          queryClient.setQueryData<FeedDto[]>(queryKey, (current) =>
+            current?.map((feed) =>
+              feed.id === feedId
+                ? { ...feed, reader_mode: previousFeed.reader_mode, web_preview_mode: previousFeed.web_preview_mode }
+                : feed,
+            ),
+          );
         }
         const error = Result.unwrapError(result);
         if (onError) {

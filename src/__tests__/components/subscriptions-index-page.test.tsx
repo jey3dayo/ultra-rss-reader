@@ -2027,9 +2027,12 @@ describe("SubscriptionsIndexPage", () => {
   });
 
   it("reaches kept feeds hidden by the stale filter and resets every kept decision of the account after confirming", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    // Base UI keeps a closing dialog mounted until one animation frame after
+    // open flips false, so fake the frame clock and let user-event advance it
+    // deterministically instead of depending on the real frame schedule.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
-    const user = userEvent.setup();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     useSubscriptionReviewStore.setState({ kept: new Map([["acc-1", new Set(["feed-1", "feed-3"])]]) });
     const keptFeedIds = () => [...(useSubscriptionReviewStore.getState().kept.get("acc-1") ?? [])].sort();
 
@@ -2053,9 +2056,10 @@ describe("SubscriptionsIndexPage", () => {
     expect(within(dialog).getByText(/検索で非表示になっているフィードも対象です/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+    // The dialog's confirm button shares the top-bar button's name, so wait
+    // until the exiting dialog has unmounted and only the top-bar button remains.
     await waitFor(() => {
-      const closingDialog = screen.queryByRole("dialog", { hidden: true });
-      expect(closingDialog === null || closingDialog.hasAttribute("data-closed")).toBe(true);
+      expect(screen.getAllByRole("button", { name: "見直し対象外をすべて取り消す" })).toHaveLength(1);
     });
     expect(keptFeedIds()).toEqual(["feed-1", "feed-3"]);
     expect(screen.getByRole("button", { name: /Example Feed/ })).toHaveTextContent("見直し対象外");
@@ -2320,13 +2324,19 @@ describe("SubscriptionsIndexPage", () => {
     addFeed.focus();
     await user.tab();
     expect(search).toHaveFocus();
-    for (
-      let attempts = 0;
-      attempts < 6 && document.activeElement !== screen.getByRole("button", { name: "まとめて選択" });
-      attempts++
-    ) {
+    const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
+    for (const button of within(overview).getAllByRole("button")) {
       await user.tab();
+      expect(button).toHaveFocus();
     }
+    await user.tab();
+    expect(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" })).toHaveFocus();
+    const filterGroup = screen.getByRole("group", { name: "購読の絞り込み" });
+    for (const button of within(filterGroup).getAllByRole("button")) {
+      await user.tab();
+      expect(button).toHaveFocus();
+    }
+    await user.tab();
     expect(screen.getByRole("button", { name: "まとめて選択" })).toHaveFocus();
 
     await user.click(addFeed);
