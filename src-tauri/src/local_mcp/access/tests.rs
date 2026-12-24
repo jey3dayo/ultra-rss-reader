@@ -505,6 +505,42 @@ fn subscription_filter_applies_before_pagination() {
 }
 
 #[test]
+fn list_subscriptions_reports_unread_count_per_subscription() {
+    let db = manager();
+    let grant = enable(db.writer(), "a");
+    let conn = db.writer();
+    ArticleFixture::new(&FeedId("a-1".into()), "u-1").insert(conn);
+    ArticleFixture::new(&FeedId("a-1".into()), "u-2").insert(conn);
+    ArticleFixture::new(&FeedId("a-1".into()), "r-1")
+        .read()
+        .insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), "u-3").insert(conn);
+    ArticleFixture::new(&FeedId("b-1".into()), "u-4").insert(conn);
+
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+    let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    let items = result["subscriptions"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    let by_id: std::collections::HashMap<&str, &Value> = items
+        .iter()
+        .map(|item| (item["id"].as_str().unwrap(), item))
+        .collect();
+    assert_eq!(by_id[ids["a-1"].as_str()]["unread_count"], json!(2));
+    assert_eq!(by_id[ids["a-2"].as_str()]["unread_count"], json!(1));
+    assert!(
+        ids.get("b-1").is_none(),
+        "other account feed leaked into account a ids"
+    );
+    assert_eq!(
+        items
+            .iter()
+            .filter(|item| item["unread_count"] == json!(2))
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
     let (db, grant, folder_two, _, _, _) = subscription_filter_fixture();
     let conn = db.writer();
