@@ -24,7 +24,7 @@ fn row_to_mute_keyword(row: &rusqlite::Row) -> rusqlite::Result<MuteKeyword> {
     Ok(MuteKeyword {
         id: row.get(0)?,
         keyword: row.get(1)?,
-        scope: MuteKeywordScope::try_from(scope.as_str()).map_err(|error| {
+        scope: scope.parse::<MuteKeywordScope>().map_err(|error| {
             rusqlite::Error::FromSqlConversionFailure(
                 2,
                 rusqlite::types::Type::Text,

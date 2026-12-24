@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -18,16 +20,24 @@ impl MuteKeywordScope {
     }
 }
 
-impl TryFrom<&str> for MuteKeywordScope {
-    type Error = String;
+impl FromStr for MuteKeywordScope {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "title" => Ok(Self::Title),
             "body" => Ok(Self::Body),
             "title_and_body" => Ok(Self::TitleAndBody),
             other => Err(format!("Unknown mute keyword scope: {other}")),
         }
+    }
+}
+
+impl TryFrom<&str> for MuteKeywordScope {
+    type Error = String;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        value.parse()
     }
 }
 
@@ -38,4 +48,28 @@ pub struct MuteKeyword {
     pub scope: MuteKeywordScope,
     pub created_at: String,
     pub updated_at: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MuteKeywordScope;
+
+    #[test]
+    fn parses_known_scopes() {
+        for (input, expected) in [
+            ("title", MuteKeywordScope::Title),
+            ("body", MuteKeywordScope::Body),
+            ("title_and_body", MuteKeywordScope::TitleAndBody),
+        ] {
+            assert_eq!(input.parse::<MuteKeywordScope>().unwrap(), expected);
+            assert_eq!(MuteKeywordScope::try_from(input).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_scope_with_string_error() {
+        let expected = "Unknown mute keyword scope: unknown";
+        assert_eq!("unknown".parse::<MuteKeywordScope>().unwrap_err(), expected);
+        assert_eq!(MuteKeywordScope::try_from("unknown").unwrap_err(), expected);
+    }
 }
