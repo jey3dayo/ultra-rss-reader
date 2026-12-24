@@ -1030,6 +1030,11 @@ fn read(
         Operation::ListSubscriptions => {
             let folder_ids = folders::subscription_folder_ids(conn, &scope.account)?;
             let unread_counts = unread_counts(conn, &scope.account)?;
+            let feed_ids = inbox::local_subscription_ids(conn, &scope.account)
+                .map_err(|_| Failure::Unavailable)?
+                .into_iter()
+                .map(|(feed_id, subscription_id)| (subscription_id, feed_id))
+                .collect::<BTreeMap<_, _>>();
             let mut subscriptions = catalog.subscriptions;
             if let Some(filter) = &subscription_filter {
                 subscriptions.retain(|sub| {
@@ -1050,6 +1055,7 @@ fn read(
                     let folder_id = folder_ids.get(&sub.id).cloned();
                     json!({
                         "id": sub.id,
+                        "feed_id": feed_ids.get(&sub.id).cloned(),
                         "name": safe_text(sub.name),
                         "folder": sub.folder.map(safe_text),
                         "folder_id": folder_id,
