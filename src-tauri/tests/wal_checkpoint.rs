@@ -29,7 +29,7 @@ fn backup_retries_after_a_reader_releases_the_wal() -> Result<(), Box<dyn Error>
     assert!(
         matches!(
             error,
-            AppError::UserVisibleWithKind {
+            AppError::UserVisibleDatabaseMigration {
                 kind: AppErrorKind::DatabaseLocked,
                 ..
             }

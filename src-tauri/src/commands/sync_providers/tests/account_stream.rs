@@ -63,7 +63,10 @@ async fn greader_password_lookup_preserves_owned_read_timeout_error() {
         .await
         .expect_err("the child owner's deadline should reach the command boundary");
     match error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisibleWithKind {
+            message,
+            kind: crate::commands::dto::AppErrorKind::Keychain,
+        } => {
             assert!(message.contains("Timed out reading password from macOS Keychain CLI"));
         }
         other => panic!("expected user-visible keychain timeout, got {other:?}"),

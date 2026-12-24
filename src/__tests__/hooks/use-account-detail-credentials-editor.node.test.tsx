@@ -22,17 +22,24 @@ import { useLocalMcpAccess } from "@/hooks/use-feed-tag-sync";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 
-const { copyToClipboardMock, getAccountCloudflareAccessMock, testAccountConnectionMock, updateAccountCredentialsMock } =
-  vi.hoisted(() => ({
-    copyToClipboardMock: vi.fn(),
-    getAccountCloudflareAccessMock: vi.fn(),
-    testAccountConnectionMock: vi.fn(),
-    updateAccountCredentialsMock: vi.fn(),
-  }));
+const {
+  copyToClipboardMock,
+  getAccountCloudflareAccessMock,
+  recordNotificationHistoryEntryMock,
+  testAccountConnectionMock,
+  updateAccountCredentialsMock,
+} = vi.hoisted(() => ({
+  copyToClipboardMock: vi.fn(),
+  getAccountCloudflareAccessMock: vi.fn(),
+  recordNotificationHistoryEntryMock: vi.fn(),
+  testAccountConnectionMock: vi.fn(),
+  updateAccountCredentialsMock: vi.fn(),
+}));
 
 vi.mock("@/api/tauri-commands", () => ({
   copyToClipboard: copyToClipboardMock,
   getAccountCloudflareAccess: getAccountCloudflareAccessMock,
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   testAccountConnection: testAccountConnectionMock,
   updateAccountCredentials: updateAccountCredentialsMock,
 }));
@@ -50,6 +57,8 @@ describe("useAccountDetailCredentialsEditor", () => {
 
   beforeEach(() => {
     setTauriRuntimeMissing();
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     copyToClipboardMock.mockReset();
     getAccountCloudflareAccessMock.mockReset();
     getAccountCloudflareAccessMock.mockResolvedValue(Result.succeed({ status: "loaded", client_id: null }));

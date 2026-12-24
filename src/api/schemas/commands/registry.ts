@@ -1,6 +1,7 @@
 import type { BaseIssue, BaseSchema } from "valibot";
 import type { InvokableCommandName } from "@/api/tauri-commands/command-names";
 import { configureFeedTagSyncArgs, getFeedTagSyncArgs, setLocalMcpAccessArgs } from "../feed-tag-sync";
+import { recordNotificationHistoryEntryArgs } from "../notification-history";
 import { downloadUpdateArgs, getReleaseHistoryArgs, getReleaseNotesArgs } from "../update-info";
 import {
   addAccountArgs,
@@ -224,6 +225,7 @@ export const commandArgsSchemas = {
   import_local_account_sync_operations: importLocalAccountSyncOperationsArgs,
   open_sync_folder: openSyncFolderArgs,
   record_read_diagnostics_batch: recordReadDiagnosticsBatchArgs,
+  record_notification_history_entry: recordNotificationHistoryEntryArgs,
 } as const satisfies Partial<Record<InvokableCommandName, CommandArgsSchema>>;
 
 export type CommandArgsSchemaRegistry = typeof commandArgsSchemas;

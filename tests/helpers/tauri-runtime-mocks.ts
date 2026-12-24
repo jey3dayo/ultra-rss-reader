@@ -30,9 +30,12 @@ export function mockTauriRuntimeCommand(cmd: InvokableCommandName, args: Validat
     case "plugin:opener|open_url":
     case "open_log_dir":
     case "open_sync_folder":
+    case "record_notification_history_entry":
     case "record_read_diagnostics_batch":
     case "backup_database":
       return null;
+    case "list_notification_history":
+      return [];
     case "reset_oversized_dev_credentials_store":
       return false;
     case "get_credential_storage":

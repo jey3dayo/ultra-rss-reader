@@ -30,6 +30,7 @@
     "actions": "アクションと共有",
     "sync": "同期",
     "data": "データ",
+    "history_and_logs": "履歴とログ",
     "debug": "開発",
     "info": "情報"
   },
@@ -292,10 +293,10 @@
     "create_shared": "共有の$t(common:terms.labels)を作成する"
   },
   "tag_sync": {
-    "reconnect_required": "アカウント情報が変わりました。「設定 → 同期」で同期を解除してから、現在のアカウント用のフォルダを選び直してください。",
+    "reconnect_required": "アカウント情報が変わりました。同期を解除してから、現在のアカウント用のフォルダを選び直してください。",
     "inbox_failed": "エージェントの$t(common:terms.labels)依頼を処理できませんでした。受付フォルダの読み書き権限を確認し、もう一度同期してください。",
     "inbox_held": "端末内だけに残した$t(common:terms.labels)の変更があります。エージェントの依頼は適用されません。手動編集と通常の同期は引き続き利用できます。",
-    "inbox_note": "取り込みを担当する端末1台だけで有効にしてください。エージェントに共有するのは、一覧と結果の読み取りと、受付フォルダへの書き込みだけです。同期を一時停止すると受付も止まります。同期フォルダの変更や同期の解除で受付はオフになります。",
+    "inbox_note": "取り込みを担当する端末1台だけで有効にしてください。エージェントに共有するのは、一覧と結果の読み取りと、受付フォルダへの書き込みだけです。同期を一時停止すると受付も一時停止します。同期フォルダの変更や同期の解除で受付はオフになります。",
     "inbox_path": "同期フォルダ内の受付場所：",
     "heading": "$t(common:terms.labels)の同期",
     "open_settings": "同期設定を開く",
@@ -342,7 +343,7 @@
   },
   "feed_tag_file": {
     "heading": "$t(common:terms.labels)を移す",
-    "note": "フォルダ同期とは別の、1回限りの手動移行用です。未使用の$t(common:terms.labels)も JSON に含めます。$t(common:terms.labels)名はそのまま読め、照合用のハッシュ値から既知の URL やアカウントを確認できます。ファイルは非公開で保管してください。",
+    "note": "フォルダ同期とは別の、1回限りの手動移行用です。購読が付いていない$t(common:terms.labels)も JSON に含めます。$t(common:terms.labels)名はそのまま読め、照合用のハッシュ値から既知の URL やアカウントを確認できます。ファイルは非公開で保管してください。",
     "select": "JSON を読み込む…",
     "checking": "内容を確認中…",
     "export": "JSON を書き出す…",
@@ -696,11 +697,6 @@
     "vacuuming": "最適化中…",
     "vacuum_success": "データベースを最適化しました ({{saved}})",
     "vacuum_failed": "最適化に失敗しました: {{message}}",
-    "logs": "ログ",
-    "open_log_dir": "ログフォルダを開く",
-    "opening_log_dir": "開いています…",
-    "open_log_dir_description": "問題の調査に使うログを確認します。",
-    "open_log_dir_failed": "ログフォルダを開けませんでした: {{message}}",
     "credential_storage_heading": "認証情報",
     "credential_storage_label": "認証情報の保存先",
     "credential_storage_os_keychain": "OS標準のキーチェーン（推奨）",
@@ -712,6 +708,24 @@
     "credential_storage_cleanup_incomplete": "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
     "credential_storage_failed": "認証情報の保存先を変更できませんでした: {{message}}",
     "credential_storage_load_failed": "認証情報の保存先を読み込めませんでした。保存済みの認証情報と保存先は変わっていません。データ設定を開き直すと、もう一度読み込みます。"
+  },
+  "history_and_logs": {
+    "heading": "履歴とログ",
+    "failures_heading": "失敗した通知",
+    "description": "警告とエラーの通知を、発生した順に新しいものから表示します。成功や情報の通知は記録しません。",
+    "loading": "失敗した通知を読み込んでいます…",
+    "empty": "記録された失敗通知はありません。",
+    "error": "失敗した通知を読み込めませんでした。",
+    "reload": "再読み込み",
+    "severity_warning": "警告",
+    "severity_error": "エラー",
+    "account": "アカウント",
+    "feed": "フィード",
+    "logs": "ログ",
+    "open_log_dir": "ログフォルダを開く",
+    "opening_log_dir": "開いています…",
+    "open_log_dir_description": "問題の調査に使うログを確認します。",
+    "open_log_dir_failed": "ログフォルダを開けませんでした: {{message}}"
   },
   "debug": {
     "heading": "開発",

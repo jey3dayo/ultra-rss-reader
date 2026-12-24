@@ -20,6 +20,7 @@ const {
   exportOpmlToFileMock,
   getPreferencesMock,
   importOpmlMock,
+  recordNotificationHistoryEntryMock,
   revealExportedOpmlMock,
   setPreferenceMock,
 } = vi.hoisted(() => ({
@@ -27,6 +28,7 @@ const {
   exportOpmlToFileMock: vi.fn(),
   getPreferencesMock: vi.fn(),
   importOpmlMock: vi.fn(),
+  recordNotificationHistoryEntryMock: vi.fn(),
   revealExportedOpmlMock: vi.fn(),
   setPreferenceMock: vi.fn(),
 }));
@@ -38,6 +40,7 @@ vi.mock("@/api/tauri-commands", () => ({
   exportOpmlToFile: exportOpmlToFileMock,
   getPreferences: getPreferencesMock,
   importOpml: importOpmlMock,
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   revealExportedOpml: revealExportedOpmlMock,
   setPreference: setPreferenceMock,
 }));
@@ -52,6 +55,8 @@ describe("useAccountDetailDangerZone", () => {
   const t = i18n.getFixedT("en", "settings");
 
   beforeEach(() => {
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     exportOpmlToFileMock.mockReset();
     exportOpmlToFileMock.mockResolvedValue(Result.succeed(savedOpml));
     revealExportedOpmlMock.mockReset();

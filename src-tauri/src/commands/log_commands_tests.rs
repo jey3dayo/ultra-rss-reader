@@ -1,11 +1,17 @@
 use std::path::Path;
 
 use super::{
-    diagnostics_size_policy, ensure_log_dir, log_dir_error_message, log_dir_opener_app_arg,
-    log_dir_opener_arg, log_dir_privacy_checklist, read_diagnostics_batch_is_valid,
-    record_read_diagnostics_batch, reserve_diagnostics_budget, ReadDiagnosticsBatchSizeCalc,
+    append_notification_history_entry, build_notification_history_entry, diagnostics_size_policy,
+    ensure_log_dir, log_dir_error_message, log_dir_opener_app_arg, log_dir_opener_arg,
+    log_dir_privacy_checklist, normalize_notification_history_context,
+    read_diagnostics_batch_is_valid, read_notification_history_entries,
+    record_read_diagnostics_batch, reserve_diagnostics_budget, rotate_notification_history_lines,
+    ReadDiagnosticsBatchSizeCalc,
 };
-use crate::commands::dto::{ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg};
+use crate::commands::dto::{
+    NotificationHistorySeverity, ReadDiagnosticEventArg, ReadDiagnosticOutcomeArg,
+    NOTIFICATION_HISTORY_LIST_MAX_ENTRIES, NOTIFICATION_HISTORY_MAX_BYTES,
+};
 use crate::tests::collapse_whitespace;
 use std::sync::atomic::AtomicU64;
 
@@ -397,4 +403,205 @@ fn assert_user_visible_recovery_message_with(
         }
         other => panic!("expected user-visible error, got {other:?}"),
     }
+}
+
+fn test_history_entry(
+    severity: NotificationHistorySeverity,
+    message: &str,
+) -> super::NotificationHistoryEntryDto {
+    build_notification_history_entry(severity, message, None, None)
+        .expect("test entry should build")
+}
+
+#[test]
+fn notification_history_severity_parse_accepts_only_warning_and_error() {
+    assert_eq!(
+        NotificationHistorySeverity::parse("warning"),
+        Some(NotificationHistorySeverity::Warning)
+    );
+    assert_eq!(
+        NotificationHistorySeverity::parse("error"),
+        Some(NotificationHistorySeverity::Error)
+    );
+    assert_eq!(NotificationHistorySeverity::parse("info"), None);
+    assert_eq!(NotificationHistorySeverity::parse("success"), None);
+    assert_eq!(NotificationHistorySeverity::parse(""), None);
+    assert_eq!(NotificationHistorySeverity::parse("ERROR"), None);
+}
+
+#[test]
+fn notification_history_entry_trims_and_caps_message_and_context() {
+    let entry = build_notification_history_entry(
+        NotificationHistorySeverity::Error,
+        "  sync failed  ",
+        Some("  My Account  "),
+        Some("   "),
+    )
+    .expect("entry should build");
+    assert_eq!(entry.message, "sync failed");
+    assert_eq!(entry.account_name.as_deref(), Some("My Account"));
+    assert_eq!(entry.feed_title, None);
+    assert!(!entry.recorded_at.is_empty());
+
+    assert_eq!(normalize_notification_history_context(None), None);
+    assert_eq!(normalize_notification_history_context(Some("")), None);
+    assert_eq!(normalize_notification_history_context(Some("  ")), None);
+    assert_eq!(
+        normalize_notification_history_context(Some("feed")),
+        Some("feed".to_string())
+    );
+}
+
+#[test]
+fn notification_history_entry_rejects_blank_message() {
+    assert!(build_notification_history_entry(
+        NotificationHistorySeverity::Warning,
+        "   ",
+        None,
+        None,
+    )
+    .is_none());
+}
+
+#[test]
+fn notification_history_append_and_read_roundtrip_newest_first() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Warning, "first"),
+    )
+    .expect("append should succeed");
+    append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Error, "second"),
+    )
+    .expect("append should succeed");
+
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].message, "second");
+    assert_eq!(entries[0].severity, NotificationHistorySeverity::Error);
+    assert_eq!(entries[1].message, "first");
+}
+
+#[test]
+fn notification_history_read_returns_empty_when_file_is_missing() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    assert!(read_notification_history_entries(dir.path())
+        .expect("missing file should read as empty")
+        .is_empty());
+}
+
+#[test]
+fn notification_history_read_skips_malformed_lines() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    let path = dir.path().join("notification-history.jsonl");
+    std::fs::write(
+        &path,
+        "not json\n{\"recorded_at\":\"2026-01-01T00:00:00+00:00\",\"severity\":\"error\",\"message\":\"kept\",\"account_name\":null,\"feed_title\":null}\n{\"severity\":\"info\",\"message\":\"dropped\"}\n",
+    )
+    .expect("fixture write should succeed");
+
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].message, "kept");
+}
+
+#[test]
+fn notification_history_read_caps_to_latest_entries() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    let mut content = String::new();
+    for index in 0..(NOTIFICATION_HISTORY_LIST_MAX_ENTRIES + 5) {
+        let entry = test_history_entry(
+            NotificationHistorySeverity::Error,
+            &format!("entry-{index}"),
+        );
+        content.push_str(&serde_json::to_string(&entry).expect("entry should serialize"));
+        content.push('\n');
+    }
+    std::fs::write(dir.path().join("notification-history.jsonl"), content)
+        .expect("fixture write should succeed");
+
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
+    assert_eq!(entries.len(), NOTIFICATION_HISTORY_LIST_MAX_ENTRIES);
+    assert_eq!(
+        entries[0].message,
+        format!("entry-{}", NOTIFICATION_HISTORY_LIST_MAX_ENTRIES + 4)
+    );
+}
+
+#[test]
+fn notification_history_rotation_drops_oldest_lines_until_under_cap() {
+    let lines: Vec<String> = (0..10).map(|index| format!("line-{index}\n")).collect();
+    let rotated = rotate_notification_history_lines(lines, 25);
+    // Each line is 8 bytes; 25 bytes keeps at most 3 lines, newest order preserved.
+    assert_eq!(rotated, vec!["line-7\n", "line-8\n", "line-9\n"]);
+}
+
+#[test]
+fn notification_history_rotation_keeps_single_line_over_cap() {
+    let rotated = rotate_notification_history_lines(vec!["only\n".to_string()], 1);
+    assert_eq!(rotated, vec!["only\n"]);
+}
+
+#[test]
+fn notification_history_append_rotates_when_over_cap() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    let path = dir.path().join("notification-history.jsonl");
+    let filler = "x".repeat((NOTIFICATION_HISTORY_MAX_BYTES - 100) as usize);
+    std::fs::write(&path, format!("{filler}\n")).expect("fixture write should succeed");
+
+    append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Error, "fresh"),
+    )
+    .expect("append should rotate and succeed");
+
+    let entries = read_notification_history_entries(dir.path()).expect("read should succeed");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].message, "fresh");
+    assert!(
+        std::fs::metadata(&path)
+            .expect("metadata should be readable")
+            .len()
+            <= NOTIFICATION_HISTORY_MAX_BYTES
+    );
+}
+
+#[test]
+fn notification_history_read_returns_error_for_invalid_utf8() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    std::fs::write(
+        dir.path().join("notification-history.jsonl"),
+        [0xFF, 0xFE, 0xFD],
+    )
+    .expect("fixture write should succeed");
+
+    let result = read_notification_history_entries(dir.path());
+    assert!(
+        result.is_err(),
+        "non-missing read failure should propagate instead of reporting an empty history"
+    );
+}
+
+#[test]
+fn notification_history_append_preserves_existing_bytes_when_rotation_read_fails() {
+    let dir = tempfile::tempdir().expect("tempdir should be created");
+    let path = dir.path().join("notification-history.jsonl");
+    let original: Vec<u8> = vec![0xFF; (NOTIFICATION_HISTORY_MAX_BYTES + 1) as usize];
+    std::fs::write(&path, &original).expect("fixture write should succeed");
+
+    let result = append_notification_history_entry(
+        dir.path(),
+        &test_history_entry(NotificationHistorySeverity::Error, "fresh"),
+    );
+    assert!(
+        result.is_err(),
+        "rotation must not proceed when the existing history cannot be read"
+    );
+    assert_eq!(
+        std::fs::read(&path).expect("original bytes should still be readable"),
+        original,
+        "failed rotation must leave the existing history file untouched"
+    );
 }

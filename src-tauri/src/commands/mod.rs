@@ -85,6 +85,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "get_release_history"
         | "get_release_notes"
         | "open_log_dir"
+        | "list_notification_history"
+        | "record_notification_history_entry"
         | "reveal_exported_opml"
         | "get_sync_state"
         | "record_read_diagnostics_batch" => CommandDbLockPolicy::NoDatabaseLock,

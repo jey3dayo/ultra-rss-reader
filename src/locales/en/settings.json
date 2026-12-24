@@ -30,6 +30,7 @@
     "actions": "Actions and sharing",
     "sync": "Sync",
     "data": "Data",
+    "history_and_logs": "History and logs",
     "debug": "Development",
     "info": "Information"
   },
@@ -292,7 +293,7 @@
     "create_shared": "Create shared $t(common:terms.label_plural)"
   },
   "tag_sync": {
-    "reconnect_required": "This account has changed. In Settings → Sync, disconnect sync, then choose a folder for the current account again.",
+    "reconnect_required": "This account has changed. Disconnect sync, then choose a folder for the current account again.",
     "inbox_failed": "Could not process agent $t(common:terms.label) requests. Check read and write access to the intake folder and sync again.",
     "inbox_held": "This device has unshared $t(common:terms.label) changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
     "inbox_note": "Enable this on only one receiving device. Only share read access to the catalog and results and write access to the inbox. Pausing sync also pauses intake. Changing or disconnecting the sync folder turns intake off.",
@@ -342,7 +343,7 @@
   },
   "feed_tag_file": {
     "heading": "Transfer $t(common:terms.label_plural)",
-    "note": "Use this JSON file for one-off manual transfers separate from folder sync. It includes unused $t(common:terms.label_plural). $t(common:terms.label_title) names are in plain text, and hashes can be checked against known URLs and account details. Keep the file private.",
+    "note": "Use this JSON file for one-off manual transfers separate from folder sync. It also includes $t(common:terms.label_plural) with no subscriptions. $t(common:terms.label_title) names are in plain text, and hashes can be checked against known URLs and account details. Keep the file private.",
     "select": "Import JSON…",
     "checking": "Checking file…",
     "export": "Export JSON…",
@@ -696,11 +697,6 @@
     "vacuuming": "Optimizing…",
     "vacuum_success": "Database optimized ({{saved}})",
     "vacuum_failed": "Optimization failed: {{message}}",
-    "logs": "Logs",
-    "open_log_dir": "Open log directory",
-    "opening_log_dir": "Opening…",
-    "open_log_dir_description": "View application log files for troubleshooting.",
-    "open_log_dir_failed": "Failed to open log directory: {{message}}",
     "credential_storage_heading": "Credentials",
     "credential_storage_label": "Credential storage",
     "credential_storage_os_keychain": "OS keychain (recommended)",
@@ -712,6 +708,24 @@
     "credential_storage_cleanup_incomplete": "Credential storage changed, but credentials could not be removed from the previous store. Switch again or remove them manually",
     "credential_storage_failed": "Could not change credential storage: {{message}}",
     "credential_storage_load_failed": "Couldn't load the credential storage setting. Saved credentials and the storage location are unchanged. Reopen Data settings to try loading again."
+  },
+  "history_and_logs": {
+    "heading": "History and logs",
+    "failures_heading": "Failed notifications",
+    "description": "Shows warning and error notifications, newest first. Successful and informational notifications are not recorded.",
+    "loading": "Loading failed notifications…",
+    "empty": "No failed notifications have been recorded.",
+    "error": "Failed notifications could not be loaded.",
+    "reload": "Reload",
+    "severity_warning": "Warning",
+    "severity_error": "Error",
+    "account": "Account",
+    "feed": "Feed",
+    "logs": "Logs",
+    "open_log_dir": "Open log directory",
+    "opening_log_dir": "Opening…",
+    "open_log_dir_description": "View application log files for troubleshooting.",
+    "open_log_dir_failed": "Failed to open log directory: {{message}}"
   },
   "debug": {
     "heading": "Development",

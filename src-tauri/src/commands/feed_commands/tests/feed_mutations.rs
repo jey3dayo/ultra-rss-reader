@@ -10,7 +10,8 @@ fn delete_feed_command_rejects_missing_feed() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == "Validation error: feed not found"
+        AppError::UserVisibleWithKind { message, .. }
+            if message == "Validation error: feed not found"
     ));
 }
 
@@ -227,7 +228,8 @@ fn rename_feed_command_rejects_missing_feed() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == "Validation error: feed not found"
+        AppError::UserVisibleWithKind { message, .. }
+            if message == "Validation error: feed not found"
     ));
 }
 
@@ -436,7 +438,11 @@ async fn rename_feed_command_access_errors_fail_closed_before_http() {
         .await
         .expect_err("Access lookup or origin errors should reject rename before HTTP");
 
-        let (AppError::UserVisible { message } | AppError::CredentialStore { message, .. }) = error
+        let (
+            AppError::UserVisible { message }
+            | AppError::UserVisibleWithKind { message, .. }
+            | AppError::CredentialStore { message, .. }
+        ) = error
         else {
             panic!("Access lookup or origin errors should stay user-visible");
         };
@@ -821,7 +827,8 @@ fn update_feed_url_command_rejects_invalid_url() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.contains("http:// and https://")
+        AppError::UserVisibleWithKind { message, .. }
+            if message.contains("http:// and https://")
     ));
 }
 
@@ -839,7 +846,8 @@ fn update_feed_display_settings_command_rejects_missing_feed() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message == "Validation error: feed not found"
+        AppError::UserVisibleWithKind { message, .. }
+            if message == "Validation error: feed not found"
     ));
 }
 
