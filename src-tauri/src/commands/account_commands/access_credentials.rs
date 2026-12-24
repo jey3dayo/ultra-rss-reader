@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use crate::commands::dto::{AppError, AppErrorKind};
+use crate::commands::dto::{AppError, CredentialRollbackTarget};
 use crate::domain::account::Account;
 use crate::domain::error::{CredentialFailureCause, DomainError};
 use crate::domain::provider::ProviderKind;
@@ -259,13 +259,19 @@ fn rollback_error(
         if password_failed { "failed" } else { "restored" },
         if access_failed { "failed" } else { "restored" },
     );
-    if access_rollback_failed.is_some() {
-        AppError::UserVisibleWithKind {
-            message,
-            kind: AppErrorKind::CredentialRollbackFailed,
-        }
-    } else {
-        AppError::UserVisible { message }
+    let mut credential_rollback_targets = Vec::new();
+    if password_failed {
+        credential_rollback_targets.push(CredentialRollbackTarget::Password);
+    }
+    if access_failed {
+        credential_rollback_targets.push(CredentialRollbackTarget::CloudflareAccess);
+    }
+    if credential_rollback_targets.is_empty() {
+        return AppError::UserVisible { message };
+    }
+    AppError::UserVisibleCredentialRollback {
+        message,
+        credential_rollback_targets,
     }
 }
 

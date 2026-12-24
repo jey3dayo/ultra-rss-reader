@@ -16,7 +16,10 @@ import {
   matchAddAccountPayload,
 } from "@/lib/account/add-account-form";
 import { matchCloudflareAccessUpdate } from "@/lib/account/cloudflare-access";
-import { isCloudflareAccessRecoveryRequired } from "@/lib/account/cloudflare-access-error";
+import {
+  credentialRecoveryMessageKey,
+  isCloudflareAccessRecoveryRequired,
+} from "@/lib/account/cloudflare-access-error";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 import { useUiStore } from "@/stores/ui-store";
@@ -282,7 +285,7 @@ export function AccountConfigForm({ kind, onBack, debugState }: AccountConfigFor
 
           let message: string;
           if (isCloudflareAccessRecoveryRequired(e)) {
-            message = t("account.cloudflare_access_recovery_required");
+            message = t(credentialRecoveryMessageKey(e) ?? "account.cloudflare_access_recovery_required");
           } else if (e.type === "Retryable") {
             message = t("account.error_network");
           } else if (e.message.toLowerCase().includes("auth")) {

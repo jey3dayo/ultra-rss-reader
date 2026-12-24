@@ -625,7 +625,9 @@
     },
     "credential_saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした。",
     "credential_save_failed": "認証情報を保存できませんでした: {{message}}",
-    "saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした: {{message}}"
+    "saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした: {{message}}",
+    "password_recovery_required": "保存失敗後に FreshRSS の API パスワードを復元できませんでした。再接続する前に FreshRSS の API パスワードを入力し直してください。",
+    "cloudflare_access_only_recovery_required": "保存失敗後に Cloudflare Access の認証情報を復元できませんでした。再接続する前に Cloudflare Access の認証情報を入力し直すか、Access を削除してください。"
   },
   "sync": {
     "heading": "同期",

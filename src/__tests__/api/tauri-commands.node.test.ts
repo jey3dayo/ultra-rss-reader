@@ -1552,6 +1552,30 @@ describe("safeInvoke args validation", () => {
     },
   );
 
+  it("preserves structured rollback targets while redacting secret values", async () => {
+    const consoleError = suppressConsoleError();
+    setupTauriMocks(() => {
+      throw {
+        type: "UserVisible",
+        kind: "credential_rollback_failed",
+        message: "Write reflected current-dummy-secret previous-dummy-secret",
+        credential_rollback_targets: ["password"],
+      };
+    });
+    const result = await updateAccountCredentials("acc-2", "https://reader.example.com", "alice", undefined, {
+      action: "replace",
+      clientId: "dummy-id",
+      clientSecret: "current-dummy-secret",
+    });
+    expect(Result.unwrapError(result)).toEqual({
+      type: "UserVisible",
+      kind: "credential_rollback_failed",
+      message: "Cloudflare Access credential recovery required.",
+      credential_rollback_targets: ["password"],
+    });
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   it.each([
     {
       label: "raw rollback text",

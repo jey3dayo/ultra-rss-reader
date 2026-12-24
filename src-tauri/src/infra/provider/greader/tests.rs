@@ -912,6 +912,7 @@ async fn redaction_authenticate_auth_failure_does_not_surface_credentials() {
         | AppError::Retryable { message }
         | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleCredentialRollback { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("auth failures should remain user visible: {message}");
         }

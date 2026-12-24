@@ -6,9 +6,11 @@ import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppError } from "@/api/schemas";
 import { AccountConfigForm } from "@/components/settings/add-account/account-config-form";
 import { resolveCredentialSaveFailureMessage } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
 import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/account-detail/use-account-detail-credentials-editor";
+import { isCloudflareAccessRollbackFailure } from "@/lib/account/cloudflare-access-error";
 import { useUiStore } from "@/stores/ui-store";
 
 const recoveryCopy = {
@@ -33,6 +35,41 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
     vi.restoreAllMocks();
     resetTauriRuntimeFlags();
     useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  it.each([
+    { targets: ["password"], key: "account.password_recovery_required" },
+    { targets: ["cloudflare_access"], key: "account.cloudflare_access_only_recovery_required" },
+    { targets: ["password", "cloudflare_access"], key: "account.cloudflare_access_recovery_required" },
+    { targets: [], key: "account.cloudflare_access_recovery_required" },
+    { targets: ["unknown"], key: "account.cloudflare_access_recovery_required" },
+  ] satisfies Array<{
+    targets: ("password" | "cloudflare_access" | "unknown")[];
+    key:
+      | "account.password_recovery_required"
+      | "account.cloudflare_access_only_recovery_required"
+      | "account.cloudflare_access_recovery_required";
+  }>)("shows target-specific recovery for $targets", ({ targets, key }) => {
+    const error: AppError = {
+      type: "UserVisible",
+      kind: "credential_rollback_failed",
+      message: "redacted",
+      credential_rollback_targets: targets as ("password" | "cloudflare_access")[],
+    };
+    expect(resolveCredentialSaveFailureMessage(error, true, i18n.getFixedT("en", "settings"))).toBe(
+      i18n.getFixedT("en", "settings")(key),
+    );
+  });
+
+  it("treats a mismatched present kind as authoritative over targets", () => {
+    const error: AppError = {
+      type: "UserVisible",
+      kind: "validation",
+      message: "redacted",
+      credential_rollback_targets: ["password"],
+    };
+    expect(isCloudflareAccessRollbackFailure(error)).toBe(false);
+    expect(resolveCredentialSaveFailureMessage(error, false, i18n.getFixedT("en", "settings"))).toBe("redacted");
   });
 
   it("shows recovery even if the redacted message changes", () => {
