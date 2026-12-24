@@ -1,7 +1,7 @@
 import type { FeedTagDto } from "@/api/tauri-commands";
 
 /** Feed ids a tag overview entry claims, intersected with the current account's feeds. */
-export type FeedTagOverviewEntry = {
+type FeedTagOverviewEntry = {
   kind: "tag" | "untagged";
   tagId: string | null;
   name: string;

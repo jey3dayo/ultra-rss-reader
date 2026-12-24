@@ -589,7 +589,7 @@ export function SubscriptionTagControls() {
   );
 }
 
-export function SubscriptionsTagOverview() {
+function SubscriptionsTagOverview() {
   const controls = use(TagContext);
   const { t } = useTranslation("subscriptions");
   if (!controls || controls.unavailable) return null;
