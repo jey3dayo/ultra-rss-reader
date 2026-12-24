@@ -34,6 +34,7 @@ export type UiStoreDialogToastRuntime = {
   clearToastDismissTimer: (slot?: ToastSlot) => void;
   nextToastAnnouncementId: () => number;
   scheduleToastDismiss: (data: ToastData, set: UiStoreSet, slot?: ToastSlot) => void;
+  recordFailureToast: (toast: ToastData) => void;
 };
 
 function mergeCoalescedToast(current: ToastData | null, incoming: ToastData): ToastData {
@@ -108,6 +109,9 @@ export function createUiStoreDialogActions(
         };
       });
       if (!replacementMatched) return;
+      if (canReplace && (data.severity === "warning" || data.severity === "error")) {
+        toastRuntime.recordFailureToast(data);
+      }
       if (moveOperation) toastRuntime.moveToastDismissTimer(moveOperation);
       else toastRuntime.clearToastDismissTimer(slot);
       if (clearMatchingOperation) {

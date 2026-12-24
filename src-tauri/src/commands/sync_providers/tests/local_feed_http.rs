@@ -163,12 +163,13 @@ async fn sync_local_feed_returns_post_write_integrity_error() {
     )
     .is_ok());
     match error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisibleWithKind { message, .. } => {
             assert!(message.contains("no such table: preferences"));
         }
         AppError::Retryable { message }
+        | AppError::UserVisible { message }
         | AppError::RetryableWithMetadata { message, .. }
-        | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("post-write DB failures should not be retryable: {message}");
         }
@@ -232,12 +233,13 @@ async fn sync_local_feed_rolls_back_articles_when_sync_state_save_fails() {
     assert_eq!(article_count, 0);
     assert_eq!(sync_state_count, 0);
     match error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisibleWithKind { message, .. } => {
             assert!(message.contains("forced sync_state failure"));
         }
         AppError::Retryable { message }
+        | AppError::UserVisible { message }
         | AppError::RetryableWithMetadata { message, .. }
-        | AppError::UserVisibleWithKind { message, .. }
+        | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("sync_state DB failures should not be retryable: {message}");
         }

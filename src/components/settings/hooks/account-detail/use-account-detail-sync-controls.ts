@@ -6,6 +6,7 @@ import { resetOversizedDevCredentialsStore, syncAccount, updateAccountSync } fro
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import type { AccountSetupSessionOwner, AccountSetupSessionState } from "@/lib/account/account-setup-session.types";
 import { createFetchErrorsToastAction } from "@/lib/actions";
+import { createHistoryAndLogsToastAction, createSyncFeedbackHistoryToastAction } from "@/lib/actions-sync-feedback";
 import {
   invalidateAccountSetupQueries,
   invalidateAccountSyncNowQueries,
@@ -21,10 +22,11 @@ import {
 } from "@/lib/sync/sync-result-feedback";
 import { getErrorMessage } from "@/lib/ui/errors";
 import type { OptionWithLabel } from "@/lib/ui/options";
+import type { ToastAction } from "@/lib/ui/toast.types";
 import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
 import { useUiStore } from "@/stores/ui-store";
 import { updateCachedAccount } from "../../account-detail/query-cache";
-import { createAccountDetailErrorToast, formatAccountDetailErrorMessage } from "../../account-detail/toast";
+import { formatAccountDetailErrorMessage } from "../../account-detail/toast";
 import type { AccountDetailAccount } from "../../account-detail/types";
 
 export type UpdateAccountSyncParams = {
@@ -222,9 +224,15 @@ export function useAccountDetailSyncControls({
   accountSetupState,
 }: AccountDetailSyncControlsParams): AccountDetailSyncControlsResult {
   const [syncSectionErrorMessage, setSyncSectionErrorMessage] = useState<string | null>(null);
-  const showSyncError = createAccountDetailErrorToast(t, "account.sync_failed", {
-    persistMessage: setSyncSectionErrorMessage,
-  });
+  const showSyncError = (error: Parameters<typeof formatAccountDetailErrorMessage>[2]) => {
+    const message = formatAccountDetailErrorMessage(t, "account.sync_failed", error);
+    useUiStore.getState().showToast({
+      message,
+      severity: "error",
+      actions: [createHistoryAndLogsToastAction()],
+    });
+    setSyncSectionErrorMessage(message);
+  };
   const syncActionInFlightRef = useRef(false);
   const accountSyncWritePending = useAccountSyncWriteStore((s) => s.pendingAccountIds.has(account.id));
   const [syncSaveStatus, setSyncSaveStatus] = useState<AccountDetailSyncControlsResult["syncSaveStatus"]>(null);
@@ -342,15 +350,19 @@ export function useAccountDetailSyncControls({
           if (feedback.kind !== "already-in-progress") {
             setSyncSectionErrorMessage(isActionableSyncFeedback(feedback) ? message : null);
           }
-          const action = feedback.localFeedSyncFailureAccountId
+          const actions: ToastAction[] = [];
+          const fetchErrorsAction = feedback.localFeedSyncFailureAccountId
             ? createFetchErrorsToastAction(
                 feedback.localFeedSyncFailureAccountId,
                 t("account.sync_local_feed_failures_details"),
               )
             : null;
+          if (fetchErrorsAction) actions.push(fetchErrorsAction);
+          const historyAction = createSyncFeedbackHistoryToastAction(feedback);
+          if (historyAction) actions.push(historyAction);
           useUiStore
             .getState()
-            .showToast(buildSyncFeedbackToast(feedback, message, action ? [action] : [], { hasInlineMessage: true }));
+            .showToast(buildSyncFeedbackToast(feedback, message, actions, { hasInlineMessage: true }));
         }),
         Result.inspectError(showSyncError),
       );

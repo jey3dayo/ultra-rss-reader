@@ -66,8 +66,7 @@ export function DataSettings({
       />
     </div>
   );
-  const dataActionPending =
-    controller.vacuuming || controller.backingUp || controller.openingLogDir || credentialStorage.saving;
+  const dataActionPending = controller.vacuuming || controller.backingUp || credentialStorage.saving;
   const safetyChecklist = t("data.safety_checklist", {
     returnObjects: true,
   }) as string[];
@@ -110,15 +109,9 @@ export function DataSettings({
       vacuumLabel={t("data.vacuum")}
       vacuumActionLabel={controller.vacuuming ? t("data.vacuuming") : t("data.vacuum")}
       vacuuming={controller.vacuuming}
-      logsHeading={t("data.logs")}
-      openLogDirDescription={t("data.open_log_dir_description")}
-      openLogDirLabel={t("data.open_log_dir")}
-      openLogDirActionLabel={controller.openingLogDir ? t("data.opening_log_dir") : t("data.open_log_dir")}
-      openingLogDir={controller.openingLogDir}
       actionFailures={controller.actionFailures}
       onVacuum={() => void controller.handleVacuum()}
       onBackupDatabase={() => void controller.handleBackupDatabase()}
-      onOpenLogDir={() => void controller.handleOpenLogDir()}
       onOpenSync={onOpenSync}
     />
   );

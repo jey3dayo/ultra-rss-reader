@@ -194,7 +194,11 @@ mod tests {
 
         let result = read_release_response(response).await;
         assert!(
-            matches!(result, Err(AppError::UserVisible { message }) if message.contains("too large")),
+            matches!(
+                result,
+                Err(AppError::UserVisible { message } | AppError::UserVisibleWithKind { message, .. })
+                    if message.contains("too large")
+            ),
             "an oversized GitHub response should fail with a size error before JSON parsing"
         );
     }

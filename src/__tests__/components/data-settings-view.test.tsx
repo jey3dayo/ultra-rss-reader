@@ -33,13 +33,8 @@ const baseProps: ViewProps = {
   vacuumInfoAriaLabel: "Show optimization details",
   vacuumLabel: "Optimize now",
   vacuuming: false,
-  logsHeading: "Logs",
-  openLogDirDescription: "Open the log directory.",
-  openLogDirLabel: "Open log directory",
-  openingLogDir: false,
   onVacuum: vi.fn(),
   onBackupDatabase: vi.fn(),
-  onOpenLogDir: vi.fn(),
   onOpenSync: vi.fn(),
 };
 
@@ -53,9 +48,8 @@ describe("DataSettingsView", () => {
   it("renders the current database size and delegates actions", async () => {
     const user = userEvent.setup();
     const onVacuum = vi.fn();
-    const onOpenLogDir = vi.fn();
 
-    render(<DataSettingsView {...baseProps} onVacuum={onVacuum} onOpenLogDir={onOpenLogDir} />);
+    render(<DataSettingsView {...baseProps} onVacuum={onVacuum} />);
 
     expect(screen.getByRole("heading", { name: "Data" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Optimization" })).not.toBeInTheDocument();
@@ -67,23 +61,18 @@ describe("DataSettingsView", () => {
     expect(screen.queryByText("Use OPML export.")).not.toBeInTheDocument();
     expect(screen.queryByText("Recovery action criteria")).not.toBeInTheDocument();
     expect(screen.getByText("Reclaims unused space.")).toHaveClass("font-sans", "text-foreground-soft");
-    expect(screen.getByText("Open the log directory.")).toHaveClass("font-sans", "text-foreground-soft");
+    expect(screen.queryByRole("heading", { name: "Logs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open log directory" })).not.toBeInTheDocument();
 
     const optimizeButton = screen.getByRole("button", { name: "Optimize now" });
-    const openLogDirectoryButton = screen.getByRole("button", {
-      name: "Open log directory",
-    });
     expect(optimizeButton.closest("section")).toBe(
       screen.getByRole("heading", { name: "Database" }).closest("section"),
     );
     expectStandardSettingsActionButton(optimizeButton);
-    expectStandardSettingsActionButton(openLogDirectoryButton);
 
     await user.click(optimizeButton);
-    await user.click(openLogDirectoryButton);
 
     expect(onVacuum).toHaveBeenCalledTimes(1);
-    expect(onOpenLogDir).toHaveBeenCalledTimes(1);
   });
 
   it("keeps backup guidance concise and opens full details without running data actions", async () => {
@@ -161,18 +150,6 @@ describe("DataSettingsView", () => {
     expect(onVacuum).not.toHaveBeenCalled();
   });
 
-  it("keeps open-log recovery reachable from the keyboard", async () => {
-    const user = userEvent.setup();
-    const onOpenLogDir = vi.fn();
-
-    render(<DataSettingsView {...baseProps} onOpenLogDir={onOpenLogDir} />);
-
-    screen.getByRole("button", { name: "Open log directory" }).focus();
-    await user.keyboard("{Enter}");
-
-    expect(onOpenLogDir).toHaveBeenCalledTimes(1);
-  });
-
   it("shows the moved settings profile notice and opens sync without running data actions", async () => {
     const user = userEvent.setup();
     const onOpenSync = vi.fn();
@@ -221,37 +198,6 @@ describe("DataSettingsView", () => {
 
     await user.click(vacuumButton);
 
-    expect(onVacuum).not.toHaveBeenCalled();
-  });
-
-  it("shows pending state for log directory opening and disables shared data actions", async () => {
-    const user = userEvent.setup();
-    const onOpenLogDir = vi.fn();
-    const onVacuum = vi.fn();
-
-    render(
-      <DataSettingsView
-        {...baseProps}
-        openLogDirLabel="Opening..."
-        openingLogDir={true}
-        onVacuum={onVacuum}
-        onOpenLogDir={onOpenLogDir}
-      />,
-    );
-
-    const openLogDirectoryButton = screen.getByRole("button", {
-      name: "Opening...",
-    });
-    const optimizeButton = screen.getByRole("button", { name: "Optimize now" });
-
-    expect(openLogDirectoryButton).toBeDisabled();
-    expect(openLogDirectoryButton).toHaveAttribute("aria-busy", "true");
-    expect(optimizeButton).toBeDisabled();
-
-    await user.click(openLogDirectoryButton);
-    await user.click(optimizeButton);
-
-    expect(onOpenLogDir).not.toHaveBeenCalled();
     expect(onVacuum).not.toHaveBeenCalled();
   });
 

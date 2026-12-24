@@ -20,6 +20,30 @@ function createAccountSettingsToastAction(label: string, accountId?: string | nu
   };
 }
 
+export function createHistoryAndLogsToastAction(): ToastAction {
+  return {
+    label: i18n.t("settings:nav.history_and_logs"),
+    onClick: () => {
+      const store = useUiStore.getState();
+      const dirtyState = getSettingsDirtyStateSnapshot();
+      if (store.settingsOpen && (dirtyState.dirty || dirtyState.pending)) return;
+      store.openSettings("history_and_logs");
+    },
+  };
+}
+
+export function createSyncFeedbackHistoryToastAction(feedback: SyncFeedback): ToastAction | null {
+  if (
+    feedback.kind === "partial-failure" ||
+    feedback.kind === "retry-scheduled" ||
+    feedback.kind === "retry-pending" ||
+    feedback.kind === "warnings"
+  ) {
+    return createHistoryAndLogsToastAction();
+  }
+  return null;
+}
+
 export function createSyncFeedbackToastActions(
   feedback: SyncFeedback,
   labels: { accountSettings: string; localFeedErrors: string },
@@ -32,6 +56,8 @@ export function createSyncFeedbackToastActions(
     const action = createFetchErrorsToastAction(feedback.localFeedSyncFailureAccountId, labels.localFeedErrors);
     if (action) actions.push(action);
   }
+  const historyAction = createSyncFeedbackHistoryToastAction(feedback);
+  if (historyAction) actions.push(historyAction);
   return actions;
 }
 
@@ -46,6 +72,9 @@ export function buildManualSyncFailureToast(
     severity: "error",
     persistent: true,
     variant: "sync-recovery",
-    actions: [createAccountSettingsToastAction(i18n.t("sidebar:account_settings"), accountId)],
+    actions: [
+      createAccountSettingsToastAction(i18n.t("sidebar:account_settings"), accountId),
+      createHistoryAndLogsToastAction(),
+    ],
   };
 }

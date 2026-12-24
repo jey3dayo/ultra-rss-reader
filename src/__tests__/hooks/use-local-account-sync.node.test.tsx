@@ -22,12 +22,14 @@ const {
   getLocalAccountSyncSettingsMock,
   importLocalAccountSyncOperationsMock,
   listenMock,
+  recordNotificationHistoryEntryMock,
   setLocalAccountSyncSettingsMock,
 } = vi.hoisted(() => ({
   exportLocalAccountSyncOperationsMock: vi.fn(),
   getLocalAccountSyncSettingsMock: vi.fn(),
   importLocalAccountSyncOperationsMock: vi.fn(),
   listenMock: vi.fn<(eventName: string, callback: EventCallback) => Promise<ListenerCleanup>>(),
+  recordNotificationHistoryEntryMock: vi.fn(),
   setLocalAccountSyncSettingsMock: vi.fn(),
 }));
 
@@ -39,6 +41,7 @@ vi.mock("@/api/tauri-commands", () => ({
   exportLocalAccountSyncOperations: exportLocalAccountSyncOperationsMock,
   getLocalAccountSyncSettings: getLocalAccountSyncSettingsMock,
   importLocalAccountSyncOperations: importLocalAccountSyncOperationsMock,
+  recordNotificationHistoryEntry: recordNotificationHistoryEntryMock,
   setLocalAccountSyncSettings: setLocalAccountSyncSettingsMock,
 }));
 
@@ -50,6 +53,8 @@ describe("useLocalAccountSync", () => {
   const t = i18n.getFixedT("en", "settings");
 
   beforeEach(() => {
+    recordNotificationHistoryEntryMock.mockReset();
+    recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     exportLocalAccountSyncOperationsMock.mockReset();
     getLocalAccountSyncSettingsMock.mockReset();
     importLocalAccountSyncOperationsMock.mockReset();

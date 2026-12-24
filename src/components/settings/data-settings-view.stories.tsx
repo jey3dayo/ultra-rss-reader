@@ -38,12 +38,7 @@ const meta = {
     vacuumInfoAriaLabel: "Show optimization details",
     vacuumLabel: "Optimize database",
     vacuuming: false,
-    logsHeading: "Logs",
-    openLogDirDescription: "Open the folder that contains application logs.",
-    openLogDirLabel: "Open log folder",
-    openingLogDir: false,
     onVacuum: fn(),
-    onOpenLogDir: fn(),
     onOpenSync: fn(),
   },
   decorators: [
@@ -71,7 +66,6 @@ export const WithActionFailures: Story = {
     actionFailures: {
       vacuum: "Failed to optimize: database is locked",
       backup: "Backup failed: no space left on device",
-      openLogDir: "Failed to open log directory: Check OS permissions and try again.",
     },
   },
 };

@@ -10,6 +10,7 @@ import { DataSettings } from "@/components/settings/data-settings";
 import { DebugSettings } from "@/components/settings/debug-settings";
 import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";
 import { GeneralSettings } from "@/components/settings/general-settings";
+import { HistoryAndLogsSettings } from "@/components/settings/history-and-logs-settings";
 import { useAccountDetailController } from "@/components/settings/hooks/account-detail/use-account-detail-controller";
 import { useAccountDetailSyncStatusRows } from "@/components/settings/hooks/account-detail/use-account-detail-sync-status-rows";
 import { useAccountDetailViewProps } from "@/components/settings/hooks/account-detail/use-account-detail-view-props";
@@ -227,6 +228,8 @@ function SettingsCategoryContent({
           onOpenSync={() => onOpenSyncSettings()}
         />
       );
+    case "history_and_logs":
+      return <HistoryAndLogsSettings />;
     case "debug":
       return <DebugSettings />;
     case "info":

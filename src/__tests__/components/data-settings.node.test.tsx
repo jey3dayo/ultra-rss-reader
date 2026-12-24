@@ -10,10 +10,8 @@ const mocks = vi.hoisted(() => ({
     databaseSizeValue: "1.0 KB",
     vacuuming: false,
     backingUp: false,
-    openingLogDir: false,
     handleVacuum: vi.fn(),
     handleBackupDatabase: vi.fn(),
-    handleOpenLogDir: vi.fn(),
   })),
   showToast: vi.fn(),
   setSettingsLoading: vi.fn(),
@@ -100,18 +98,15 @@ describe("DataSettings", () => {
     const actionFailures = {
       vacuum: "vacuum failed",
       backup: null,
-      openLogDir: null,
     };
     const controller = {
       databaseSizeStatus: "ready",
       databaseSizeValue: "1.0 KB",
       vacuuming: false,
       backingUp: false,
-      openingLogDir: false,
       actionFailures,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
-      handleOpenLogDir: vi.fn(),
     };
     mocks.useDataSettingsController.mockReturnValueOnce(controller);
 
@@ -126,10 +121,8 @@ describe("DataSettings", () => {
       databaseSizeValue: "1.0 KB",
       vacuuming: true,
       backingUp: false,
-      openingLogDir: false,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
-      handleOpenLogDir: vi.fn(),
     });
 
     render(<DataSettings onOpenSync={vi.fn()} />);
@@ -158,10 +151,8 @@ describe("DataSettings", () => {
       databaseSizeValue: "1.0 KB",
       vacuuming: true,
       backingUp: false,
-      openingLogDir: true,
       handleVacuum: vi.fn(),
       handleBackupDatabase: vi.fn(),
-      handleOpenLogDir: vi.fn(),
     });
 
     render(<DataSettings onOpenSync={vi.fn()} />);
@@ -170,8 +161,6 @@ describe("DataSettings", () => {
       expect.objectContaining({
         vacuumLabel: "data.vacuum",
         vacuumActionLabel: "data.vacuuming",
-        openLogDirLabel: "data.open_log_dir",
-        openLogDirActionLabel: "data.opening_log_dir",
         settingsProfileHeading: "data.settings_profile",
         settingsProfileMovedNotice: "data.settings_profile_moved",
         openSyncLabel: "data.open_sync",

@@ -20,7 +20,7 @@ use super::{
     MAX_ARTICLE_COMMAND_LIST_LIMIT, MAX_ARTICLE_COMMAND_LIST_OFFSET,
 };
 use super::{cleanup_feed_integrity_orphans_inner, get_feed_integrity_report_inner};
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, AppErrorKind};
 use crate::commands::DATABASE_MAINTENANCE_BUSY_ERROR;
 use crate::domain::constants::ARTICLE_MUTATION_TRANSACTION_CHUNK_SIZE;
 use crate::domain::error::DomainError;
@@ -1127,7 +1127,7 @@ fn article_mutation_missing_id_contract_is_command_error() {
     .expect_err("missing article read mutation should be returned as a command error");
     assert!(matches!(
         read_error,
-        AppError::UserVisible { message }
+        AppError::UserVisibleWithKind { message, kind: AppErrorKind::Validation }
             if message == "Validation error: Article not found: missing-read"
     ));
 
@@ -1145,7 +1145,7 @@ fn article_mutation_missing_id_contract_is_command_error() {
             .expect_err("missing article star mutation should be returned as a command error");
     assert!(matches!(
         star_error,
-        AppError::UserVisible { message }
+        AppError::UserVisibleWithKind { message, kind: AppErrorKind::Validation }
             if message == "Validation error: Article not found: missing-star"
     ));
 
@@ -1313,7 +1313,8 @@ fn article_mutation_transaction_policy_bulk_article_read_rolls_back_on_mid_batch
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message } if message.contains("forced bulk read failure")
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
+            if message.contains("forced bulk read failure")
     ));
     assert!(!article_is_read(&db, "article-a"));
     assert!(!article_is_read(&db, "article-b"));
@@ -1359,7 +1360,7 @@ fn record_article_view_persistence_failure_is_user_visible_not_retryable() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message }
+        AppError::UserVisibleWithKind { message, kind: AppErrorKind::Persistence }
             if message.contains("Persistence error:")
                 && message.contains("article_view_history")
     ));
@@ -1399,7 +1400,13 @@ fn article_pending_mutation_query_errors_roll_back_read_state() {
         &failure_stage,
     )
     .expect_err("pending queue query failure should reject the read change");
-    assert!(matches!(error, AppError::UserVisible { .. }));
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind {
+            kind: AppErrorKind::Persistence,
+            ..
+        }
+    ));
     assert_eq!(
         failure_stage.get(),
         Some((MarkArticleReadStage::QueueMutation, ReadDbErrorClass::Other))
@@ -1895,9 +1902,11 @@ fn article_changes_restore_replaced_pending_intent_when_queue_insert_fails() {
         };
         let error =
             result.expect_err("failed replacement should roll back the whole article change");
-        assert!(
-            matches!(error, AppError::UserVisible { message } if message.contains("pending mutation insert failed"))
-        );
+        assert!(matches!(
+            error,
+            AppError::UserVisibleWithKind { message, kind: AppErrorKind::Persistence }
+                if message.contains("pending mutation insert failed")
+        ));
         let pending = SqlitePendingMutationRepository::new(db.reader())
             .find_by_account(&AccountId("acc-a".into()))
             .expect("pending mutations should remain readable");
@@ -1949,9 +1958,11 @@ fn article_changes_with_blank_remote_entry_ids_roll_back_local_state() {
         };
         let error =
             result.expect_err("blank remote entry IDs must reject the complete article change");
-        assert!(
-            matches!(error, AppError::UserVisible { message } if message == "Validation error: pending mutation remote_entry_id cannot be blank")
-        );
+        assert!(matches!(
+            error,
+            AppError::UserVisibleWithKind { message, kind: AppErrorKind::Validation }
+                if message == "Validation error: pending mutation remote_entry_id cannot be blank"
+        ));
         assert!(!article_is_read(&db, "article-a"), "{operation}");
         assert!(!article_is_starred(&db, "article-a"), "{operation}");
         assert_eq!(feed_unread_count(&db, "feed-a"), 1, "{operation}");
@@ -1990,9 +2001,11 @@ fn article_read_commit_failure_rolls_back_all_changes_and_preserves_diagnostics(
         &failure_stage,
     )
     .expect_err("deferred foreign-key failure should reject commit");
-    assert!(
-        matches!(error, AppError::UserVisible { message } if message.contains("FOREIGN KEY constraint failed"))
-    );
+    assert!(matches!(
+        error,
+        AppError::UserVisibleWithKind { message, kind: AppErrorKind::Persistence }
+            if message.contains("FOREIGN KEY constraint failed")
+    ));
     assert_eq!(
         failure_stage.get(),
         Some((MarkArticleReadStage::Commit, ReadDbErrorClass::Constraint))
@@ -2060,7 +2073,7 @@ fn mark_article_read_rolls_back_local_state_when_pending_mutation_queue_fails() 
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("pending mutation insert failed")
     ));
     assert!(!article_is_read(&db, "article-a"));
@@ -2136,7 +2149,7 @@ fn mark_articles_read_rolls_back_local_state_when_pending_mutation_queue_fails()
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("pending mutation insert failed")
     ));
     assert!(!article_is_read(&db, "article-a"));
@@ -2169,7 +2182,7 @@ fn mark_feed_read_rolls_back_local_state_when_pending_mutation_queue_fails() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("pending mutation insert failed")
     ));
     assert!(!article_is_read(&db, "article-a"));
@@ -2312,7 +2325,7 @@ fn mark_folder_read_rolls_back_local_state_when_pending_mutation_queue_fails() {
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("pending mutation insert failed")
     ));
     assert!(!article_is_read(&db, "article-a"));
@@ -2372,7 +2385,7 @@ fn bulk_account_and_old_unread_operations_roll_back_when_pending_mutation_queue_
 
         assert!(matches!(
             error,
-            AppError::UserVisible { ref message }
+            AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
                 if message.contains("pending mutation insert failed")
         ));
         assert!(!article_is_read(&db, "article-a"), "{name}");
@@ -2424,7 +2437,7 @@ fn article_mutation_transaction_policy_bulk_unstar_rolls_back_on_mid_batch_updat
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("forced bulk unstar failure")
     ));
     assert!(article_is_starred(&db, "article-a"));
@@ -2454,7 +2467,7 @@ fn toggle_article_star_rolls_back_local_state_when_pending_mutation_queue_fails(
 
     assert!(matches!(
         error,
-        AppError::UserVisible { ref message }
+        AppError::UserVisibleWithKind { ref message, kind: AppErrorKind::Persistence }
             if message.contains("pending mutation insert failed")
     ));
     assert!(!article_is_starred(&db, "article-a"));
