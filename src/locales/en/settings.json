@@ -342,7 +342,7 @@
   },
   "feed_tag_file": {
     "heading": "Transfer $t(common:terms.label_plural)",
-    "note": "Use this JSON file for one-off manual transfers separate from folder sync. It includes unused $t(common:terms.label_plural). $t(common:terms.label_title) names are in plain text, and hashes can be checked against known URLs and account details. Keep the file private.",
+    "note": "Use this JSON file for one-off manual transfers separate from folder sync. It also includes $t(common:terms.label_plural) with no subscriptions. $t(common:terms.label_title) names are in plain text, and hashes can be checked against known URLs and account details. Keep the file private.",
     "select": "Import JSON…",
     "checking": "Checking file…",
     "export": "Export JSON…",
