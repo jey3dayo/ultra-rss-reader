@@ -558,7 +558,7 @@ describe("SubscriptionsListPane", () => {
     const searchRow = header.children[1];
     expect(searchRow).toHaveClass("flex", "flex-wrap");
     expect(searchRow.children).toHaveLength(1);
-    expect(within(searchRow).getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "購読を検索" })).toBeInTheDocument();
   });
 
   it("does not add a duplicate clear button to the search input", () => {

@@ -169,7 +169,7 @@ describe("Labels", () => {
     expect(controls).not.toBeNull();
     expect(controls).toHaveClass("min-w-0", "max-w-full");
     const header = screen.getByTestId("subscriptions-list-pane-header");
-    expect(header).toContainElement(controls);
+    expect(header.contains(controls)).toBe(true);
   });
 
   it("opens label settings from a feed’s label editor", async () => {
