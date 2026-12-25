@@ -637,6 +637,46 @@ html.vertical-wipe-transition::view-transition-new(root) {
     scale(var(--motion-popup-scale-closed));
 }
 
+.article-image-preview-dialog {
+  transition: opacity var(--motion-duration-popup-enter) var(--motion-ease-standard);
+}
+
+.article-image-preview-dialog[data-open] {
+  opacity: 1;
+}
+
+.article-image-preview-dialog[data-closed],
+.article-image-preview-dialog[data-starting-style],
+.article-image-preview-dialog[data-ending-style] {
+  opacity: 0;
+}
+
+.article-image-preview-dialog[data-ending-style] {
+  transition-duration: var(--motion-duration-popup-exit);
+}
+
+.article-image-preview-media {
+  transform: translate3d(var(--article-image-preview-dx, 0px), var(--article-image-preview-dy, 0px), 0)
+    scale(var(--article-image-preview-scale, 1)) rotate(var(--article-image-preview-rotate, 0deg));
+  transform-origin: center;
+  transition: transform var(--motion-duration-popup-enter) var(--motion-ease-emphasized);
+}
+
+.article-image-preview-dialog[data-open] .article-image-preview-media {
+  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+}
+
+.article-image-preview-dialog[data-closed] .article-image-preview-media,
+.article-image-preview-dialog[data-starting-style] .article-image-preview-media,
+.article-image-preview-dialog[data-ending-style] .article-image-preview-media {
+  transform: translate3d(var(--article-image-preview-dx, 0px), var(--article-image-preview-dy, 0px), 0)
+    scale(var(--article-image-preview-scale, 1)) rotate(var(--article-image-preview-rotate, 0deg));
+}
+
+.article-image-preview-dialog[data-ending-style] .article-image-preview-media {
+  transition-duration: var(--motion-duration-popup-exit);
+}
+
 .motion-browser-overlay-panel {
   transform: translateY(var(--panel-translate-y));
   opacity: 0;
@@ -824,6 +864,21 @@ html.vertical-wipe-transition::view-transition-new(root) {
   .motion-popup-surface[data-starting-style],
   .motion-popup-surface[data-ending-style] {
     transform: translate(0, 0) scale(1);
+  }
+
+  /* Article image preview keeps only the popup opacity cross-fade. */
+  .article-image-preview-dialog,
+  .article-image-preview-dialog[data-ending-style] {
+    transition: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);
+  }
+
+  .article-image-preview-dialog .article-image-preview-media,
+  .article-image-preview-dialog[data-open] .article-image-preview-media,
+  .article-image-preview-dialog[data-closed] .article-image-preview-media,
+  .article-image-preview-dialog[data-starting-style] .article-image-preview-media,
+  .article-image-preview-dialog[data-ending-style] .article-image-preview-media {
+    transform: none;
+    transition: none;
   }
 
   .motion-browser-overlay-panel,

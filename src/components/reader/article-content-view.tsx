@@ -6,12 +6,15 @@ import {
   normalizeReaderContentImageUrl,
   type SanitizedArticleHtml,
 } from "@/lib/content/html";
+import { ArticleImagePreviewDialog } from "./article-image-preview-dialog";
+import { useArticleBodyImagePreview } from "./hooks/article/use-article-body-image-preview";
 
 type ArticleContentViewProps = {
   thumbnailUrl?: string | null;
   contentHtml: SanitizedArticleHtml;
   feedName?: string | null;
   confirmPrivateLinks?: boolean;
+  onOpenImageLink?: (href: string) => void;
 };
 
 export function ArticleContentView({
@@ -19,6 +22,7 @@ export function ArticleContentView({
   contentHtml,
   feedName,
   confirmPrivateLinks = false,
+  onOpenImageLink,
 }: ArticleContentViewProps) {
   // React 19 resets innerHTML whenever the dangerouslySetInnerHTML object identity
   // changes, even for equal markup, which reloads every <img> on unrelated re-renders.
@@ -30,6 +34,8 @@ export function ArticleContentView({
     [contentHtml, feedName, confirmPrivateLinks],
   );
   const contentRef = useRef<HTMLDivElement>(null);
+  const imagePreview = useArticleBodyImagePreview({ contentRef, htmlProp: displayHtmlProp, onOpenImageLink });
+
   useEffect(() => {
     const content = contentRef.current;
     if (!content || !displayHtmlProp.__html) return;
@@ -96,9 +102,19 @@ export function ArticleContentView({
         data-reader-search-highlight-contract="browser-find-no-inline-marks"
         data-reader-scroll-anchor="article-content"
         data-reader-image-loading-contract="lazy-native"
-        className="prose prose-stone dark:prose-invert min-w-0 max-w-none font-sans text-[1.02rem] leading-8 text-foreground prose-headings:font-sans prose-headings:font-normal prose-h1:tracking-[-0.02em] prose-h2:tracking-[-0.02em] prose-h3:tracking-[-0.02em] prose-code:break-words hover:prose-a:text-link-hover prose-img:h-auto prose-img:max-w-full prose-img:rounded-lg prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:focus-visible:outline-2 prose-pre:focus-visible:outline-focus-ring prose-table:block prose-table:max-w-full prose-table:overflow-x-auto prose-table:focus-visible:outline-2 prose-table:focus-visible:outline-focus-ring [&_:where(blockquote,h1,h2,h3,h4,h5,h6,li,p,td,th):not([dir]):not([dir]_*)]:[unicode-bidi:plaintext] [&_:where(blockquote,h2,h3,h4,h5,h6,ol,ul)]:max-w-[72ch] [&_:where(figure,p:has(img))]:w-full [&_:where(figure,p:has(img))]:max-w-[min(100%,56rem)] [&_:where(blockquote,p,li)]:[overflow-wrap:anywhere] [&_p:not(:has(img))]:max-w-[72ch]"
+        className="prose prose-stone dark:prose-invert min-w-0 max-w-none font-sans text-[1.02rem] leading-8 text-foreground prose-headings:font-sans prose-headings:font-normal prose-h1:tracking-[-0.02em] prose-h2:tracking-[-0.02em] prose-h3:tracking-[-0.02em] prose-code:break-words hover:prose-a:text-link-hover prose-img:h-auto prose-img:max-w-full prose-img:rounded-lg prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:focus-visible:outline-2 prose-pre:focus-visible:outline-focus-ring prose-table:block prose-table:max-w-full prose-table:overflow-x-auto prose-table:focus-visible:outline-2 prose-table:focus-visible:outline-focus-ring [&_:where(blockquote,h1,h2,h3,h4,h5,h6,li,p,td,th):not([dir]):not([dir]_*)]:[unicode-bidi:plaintext] [&_:where(blockquote,h2,h3,h4,h5,h6,ol,ul)]:max-w-[72ch] [&_:where(figure,p:has(img))]:w-full [&_:where(figure,p:has(img))]:max-w-[min(100%,56rem)] [&_:where(blockquote,p,li)]:[overflow-wrap:anywhere] [&_p:not(:has(img))]:max-w-[72ch] [&_img[data-reader-image-preview-trigger]]:cursor-zoom-in [&_img[data-reader-image-preview-trigger]:focus-visible]:outline-2 [&_img[data-reader-image-preview-trigger]:focus-visible]:outline-offset-2 [&_img[data-reader-image-preview-trigger]:focus-visible]:outline-focus-ring"
+        onClickCapture={imagePreview.handleContentClickCapture}
+        onKeyDownCapture={imagePreview.handleContentKeyDownCapture}
         // react-doctor-disable-next-line react/no-danger -- contentHtml is SanitizedArticleHtml from the Rust sanitizer boundary.
         dangerouslySetInnerHTML={displayHtmlProp}
+      />
+      <ArticleImagePreviewDialog
+        open={imagePreview.previewOpen}
+        preview={imagePreview.preview}
+        onOpenChange={imagePreview.handlePreviewOpenChange}
+        onOpenChangeComplete={imagePreview.handlePreviewOpenChangeComplete}
+        onOpenLink={imagePreview.handlePreviewOpenLink}
+        getFinalFocusTarget={imagePreview.getPreviewFinalFocusTarget}
       />
     </>
   );
