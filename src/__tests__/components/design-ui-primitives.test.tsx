@@ -76,11 +76,18 @@ const expectGlobalCssToContainMotionContract = () => {
 };
 
 describe("Design-themed UI primitives", () => {
-  it("uses the shared theme duration for both theme wipes and keeps reduced motion immediate", () => {
+  it("uses the shared theme duration for theme wipes and fallback paint transitions and keeps reduced motion immediate", () => {
     expectGlobalCssToContain("--motion-duration-theme: 180ms;");
     expectMotionCssToContain("animation: vertical-wipe var(--motion-duration-theme) ease-in-out forwards;");
     expectMotionCssToContain(
       "html.vertical-wipe-transition::view-transition-new(root),\n  .motion-browser-theme-wipe-overlay {\n    animation: none;",
+    );
+    expectMotionCssToContain(
+      ":root.theme-transitioning body,",
+      "transition-property: background-color, border-color, color, fill, stroke, text-decoration-color, outline-color;",
+      "transition-duration: var(--motion-duration-theme);",
+      "transition-timing-function: var(--motion-ease-standard);",
+      "transition-duration: 0ms;",
     );
   });
 
@@ -162,7 +169,7 @@ describe("Design-themed UI primitives", () => {
       "box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-border-strong) 28%, transparent);",
     );
     expect(globalCss).not.toContain(":root.theme-transitioning body");
-    expect(motionCss).not.toContain(":root.theme-transitioning body");
+    expect(motionCss).toContain(":root.theme-transitioning body");
     expect(globalCss).not.toContain(
       "background-color, border-color, color, fill, stroke, box-shadow, text-decoration-color, outline-color",
     );

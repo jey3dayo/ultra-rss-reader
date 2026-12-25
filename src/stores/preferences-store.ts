@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import i18n from "i18next";
 import { create } from "zustand";
 import { getPreferences, setPreference } from "@/api/tauri-commands";
+import { getThemeTransitionDurationMs } from "@/lib/dom/theme-transition-duration";
 import { subscribeMatchMediaChange } from "@/lib/runtime/match-media-listener";
 import {
   applyFontSize,
@@ -35,12 +36,14 @@ import type { PreferencesActions, PreferencesState } from "@/stores/preferences-
 import { useUiStore } from "@/stores/ui-store";
 
 const THEME_VIEW_TRANSITION_CLASS = "vertical-wipe-transition";
+const THEME_FALLBACK_TRANSITION_CLASS = "theme-transitioning";
 
 export type { AfterReadingPreference, SortSubscriptions, Theme };
 export { preferenceDefaults, resolvePreferenceValue };
 
 let systemThemeCleanup: (() => void) | null = null;
-let themeViewTransitionId = 0;
+let themeTransitionId = 0;
+let themeFallbackCleanupTimeout: number | null = null;
 let preferencesLoadPromise: Promise<void> | null = null;
 let preferencesMutationGeneration = 0;
 let languageApplyRequestId = 0;
@@ -79,7 +82,10 @@ function warnUnknownPreferenceKeys(prefs: Record<string, string>): void {
 export function resetPreferencesStoreRuntimeForTests(): void {
   systemThemeCleanup?.();
   systemThemeCleanup = null;
-  themeViewTransitionId = 0;
+  clearThemeFallbackCleanupTimeout();
+  themeTransitionId += 1;
+  const root = getDocumentRoot();
+  root?.classList.remove(THEME_VIEW_TRANSITION_CLASS, THEME_FALLBACK_TRANSITION_CLASS);
   preferencesLoadPromise = null;
   preferencesMutationGeneration = 0;
   languageApplyRequestId = 0;
@@ -110,25 +116,66 @@ function notifyPreferencePersistFailure(key: string, error: unknown): void {
   useUiStore.getState().showToast(i18n.t("failed_to_save_setting", { message }));
 }
 
+function clearThemeFallbackCleanupTimeout(): void {
+  if (themeFallbackCleanupTimeout === null) {
+    return;
+  }
+
+  const timeoutId = themeFallbackCleanupTimeout;
+  themeFallbackCleanupTimeout = null;
+  if (typeof window !== "undefined") {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+function prepareThemeTransition(root: HTMLElement): number {
+  clearThemeFallbackCleanupTimeout();
+  const transitionId = themeTransitionId + 1;
+  themeTransitionId = transitionId;
+  root.classList.remove(THEME_VIEW_TRANSITION_CLASS, THEME_FALLBACK_TRANSITION_CLASS);
+  return transitionId;
+}
+
+function applyImmediateTheme(root: HTMLElement, resolvedTheme: "light" | "dark"): void {
+  prepareThemeTransition(root);
+  updateResolvedTheme(root, resolvedTheme);
+}
+
+function applyFallbackTheme(root: HTMLElement, resolvedTheme: "light" | "dark"): void {
+  const transitionId = prepareThemeTransition(root);
+  root.classList.add(THEME_FALLBACK_TRANSITION_CLASS);
+  updateResolvedTheme(root, resolvedTheme);
+  themeFallbackCleanupTimeout = window.setTimeout(() => {
+    if (transitionId !== themeTransitionId) {
+      return;
+    }
+    themeFallbackCleanupTimeout = null;
+    root.classList.remove(THEME_FALLBACK_TRANSITION_CLASS);
+  }, getThemeTransitionDurationMs(root));
+}
+
 function applyResolvedTheme(root: HTMLElement, resolvedTheme: "light" | "dark", withTransition: boolean): void {
   const startViewTransition =
     typeof document === "undefined" || typeof document.startViewTransition !== "function"
       ? null
       : document.startViewTransition.bind(document);
 
-  if (!withTransition || startViewTransition === null || getPrefersReducedMotion()) {
-    root.classList.remove(THEME_VIEW_TRANSITION_CLASS);
-    updateResolvedTheme(root, resolvedTheme);
+  if (!withTransition || getPrefersReducedMotion()) {
+    applyImmediateTheme(root, resolvedTheme);
     return;
   }
 
+  if (startViewTransition === null) {
+    applyFallbackTheme(root, resolvedTheme);
+    return;
+  }
+
+  const transitionId = prepareThemeTransition(root);
   root.classList.add(THEME_VIEW_TRANSITION_CLASS);
-  const transitionId = themeViewTransitionId + 1;
-  themeViewTransitionId = transitionId;
   // Tauri shell boundary: theme updates mutate documentElement outside React's tree.
   // react-doctor-disable-next-line react-doctor/no-document-start-view-transition -- React 19 ViewTransition cannot wrap document root class/color-scheme sync.
   const cleanupTransitionClass = () => {
-    if (transitionId === themeViewTransitionId) {
+    if (transitionId === themeTransitionId) {
       root.classList.remove(THEME_VIEW_TRANSITION_CLASS);
     }
   };
@@ -138,9 +185,8 @@ function applyResolvedTheme(root: HTMLElement, resolvedTheme: "light" | "dark", 
       updateResolvedTheme(root, resolvedTheme);
     });
   } catch (error) {
-    cleanupTransitionClass();
-    updateResolvedTheme(root, resolvedTheme);
     logPreferenceRuntimeFailure("Failed to start theme view transition:", error);
+    applyFallbackTheme(root, resolvedTheme);
     return;
   }
 

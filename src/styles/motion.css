@@ -726,7 +726,23 @@ html.vertical-wipe-transition::view-transition-new(root) {
     filter var(--panel-open-dur) var(--panel-ease);
 }
 
+:root.theme-transitioning body,
+:root.theme-transitioning body *,
+:root.theme-transitioning body *::before,
+:root.theme-transitioning body *::after {
+  transition-property: background-color, border-color, color, fill, stroke, text-decoration-color, outline-color;
+  transition-duration: var(--motion-duration-theme);
+  transition-timing-function: var(--motion-ease-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root.theme-transitioning body,
+  :root.theme-transitioning body *,
+  :root.theme-transitioning body *::before,
+  :root.theme-transitioning body *::after {
+    transition-duration: 0ms;
+  }
+
   .motion-disclosure-panel,
   .motion-disclosure-body,
   .motion-disclosure-trigger,

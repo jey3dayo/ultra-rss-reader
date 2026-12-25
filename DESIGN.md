@@ -428,13 +428,14 @@ Manual/a11y smoke:
 ### Theme Transition
 
 - Theme changes should feel soft and atmospheric rather than flashy or theatrical.
+- Manual theme changes from the sidebar footer toggle, Settings > Appearance, and the command palette theme actions (`set-theme-light`, `set-theme-dark`, `set-theme-system`) all use the same app-shell-level theme transition, in both light-to-dark and dark-to-light directions.
 - Treat theme switching as one consistent, app-shell-level tonal shift across surfaces.
-- Prefer app-wide paint transitions on `color`, `background-color`, `border-color`, and `box-shadow` only when switching between light and dark themes.
-- Keep theme transition duration short, typically in the 150-200ms range.
-- Use smooth easing that feels editorial and restrained rather than playful or bouncy.
-- A short vertical wipe may mask the theme change across app and browser surfaces. Keep it restrained and use the shared theme duration, typically 180ms.
-- Avoid layout shifts, content movement, large transforms, blurs, zooms, or multi-stage reveals during theme switching.
-- Respect `prefers-reduced-motion` by switching immediately or reducing theme transition animation to the minimum paint change needed.
+- Keep the theme duration at the shared `--motion-duration-theme` value (180ms) with `--motion-ease-standard`; use smooth easing that feels editorial and restrained rather than playful or bouncy.
+- When `document.startViewTransition` is available, mask the change with the restrained short vertical wipe (`vertical-wipe-transition` and the `vertical-wipe` keyframes) across the app. The built-in browser overlay keeps its separate theme-wipe behavior.
+- When the View Transition API is unavailable or `startViewTransition` throws, fall back to a paint transition (`theme-transitioning`) for the shared `--motion-duration-theme` duration (180ms) on `color`, `background-color`, `border-color`, `fill`, `stroke`, `text-decoration-color`, and `outline-color` (not `box-shadow`). The fallback must not leave transition classes or timers behind.
+- Switch immediately with no transition class or timer when `prefers-reduced-motion: reduce` is active, and when applying the persisted theme during initial load (startup or load fallback). Reduced motion applies even when the View Transition API is available.
+- Rapid theme toggles resolve to the last selected theme; cleanup must not remove the class of a newer transition or leave a stale wipe/overlay.
+- Avoid layout shifts, content movement, large transforms, blurs, zooms, or multi-stage reveals during theme switching; article and list scroll position and keyboard focus must stay unchanged.
 
 ## Responsive Behavior
 

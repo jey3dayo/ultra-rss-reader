@@ -173,6 +173,7 @@ describe("usePreferencesStore preferences", () => {
     useUiStore.setState({ toastMessage: null });
     document.documentElement.classList.remove("dark", "theme-transitioning", "vertical-wipe-transition");
     document.documentElement.style.colorScheme = "";
+    document.documentElement.style.setProperty("--motion-duration-theme", "180ms");
     Object.defineProperty(document, "startViewTransition", {
       configurable: true,
       value: undefined,
@@ -186,6 +187,7 @@ describe("usePreferencesStore preferences", () => {
     resetPreferencesStoreRuntimeForTests();
     document.documentElement.classList.remove("dark", "theme-transitioning", "vertical-wipe-transition");
     document.documentElement.style.colorScheme = "";
+    document.documentElement.style.removeProperty("--motion-duration-theme");
     Object.defineProperty(document, "startViewTransition", {
       configurable: true,
       value: undefined,
@@ -243,15 +245,49 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
   });
 
-  it("switches themes immediately when view transitions are unsupported", () => {
+  it("falls back to a 180ms paint transition when view transitions are unsupported", () => {
+    vi.useFakeTimers();
+
     usePreferencesStore.getState().setPref("theme", "dark");
 
     expect(document.documentElement).toHaveClass("dark");
-    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(179);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("light");
   });
 
-  it("falls back immediately and cleans up when starting a view transition throws", () => {
+  it("waits for the CSS theme duration token before removing the fallback transition class", () => {
+    vi.useFakeTimers();
+    document.documentElement.style.setProperty("--motion-duration-theme", "420ms");
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(419);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("falls back to a paint transition and cleans up when starting a view transition throws", () => {
+    vi.useFakeTimers();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const startViewTransition = vi.fn(() => {
       throw new Error("view transition unavailable");
@@ -266,10 +302,106 @@ describe("usePreferencesStore preferences", () => {
 
       expect(startViewTransition).toHaveBeenCalledTimes(1);
       expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("theme-transitioning");
       expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
       expect(consoleError).toHaveBeenCalledWith("Failed to start theme view transition:", expect.any(Error));
+
+      vi.advanceTimersByTime(180);
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
     } finally {
       consoleError.mockRestore();
+    }
+  });
+
+  it("keeps the last selected theme and resets the fallback timer on rapid toggles", () => {
+    vi.useFakeTimers();
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    vi.advanceTimersByTime(100);
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(179);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    usePreferencesStore.getState().setPref("theme", "light");
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("cleans up a pending view transition when a later fallback theme change occurs", async () => {
+    vi.useFakeTimers();
+    const transitionDone = createTestDeferred<void>();
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return createViewTransition(transitionDone.promise);
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: undefined,
+    });
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("preserves focus, DOM identity, and scroll position across fallback theme transitions", () => {
+    vi.useFakeTimers();
+    const container = document.createElement("div");
+    container.tabIndex = 0;
+    container.scrollTop = 120;
+    const content = document.createElement("p");
+    content.textContent = "Article";
+    container.appendChild(content);
+    document.body.appendChild(container);
+    container.focus();
+    expect(document.activeElement).toBe(container);
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+
+      expect(document.activeElement).toBe(container);
+      expect(container.isConnected).toBe(true);
+      expect(container.scrollTop).toBe(120);
+      expect(document.documentElement).toHaveClass("theme-transitioning");
+
+      vi.advanceTimersByTime(180);
+
+      expect(document.activeElement).toBe(container);
+      expect(container.scrollTop).toBe(120);
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    } finally {
+      container.remove();
     }
   });
 
@@ -351,6 +483,20 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).not.toHaveClass("theme-transitioning");
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+  });
+
+  it("switches themes immediately under reduced motion even without the View Transition API", () => {
+    vi.useFakeTimers();
+    mockReducedMotion(true);
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
   });
 
   it.each(["light", "dark"] as const)("removes the system theme listener when switching from system to %s", (theme) => {
