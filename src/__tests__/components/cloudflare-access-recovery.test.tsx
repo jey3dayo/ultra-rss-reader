@@ -7,6 +7,7 @@ import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { resetTauriRuntimeFlags, setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppError } from "@/api/schemas";
+import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { AccountConfigForm } from "@/components/settings/add-account/account-config-form";
 import { resolveCredentialSaveFailureMessage } from "@/components/settings/hooks/account-detail/account-detail-credentials-editor-state";
 import { useAccountDetailCredentialsEditor } from "@/components/settings/hooks/account-detail/use-account-detail-credentials-editor";
@@ -46,9 +47,8 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
     { targets: ["cloudflare_access"], key: "account.cloudflare_access_only_recovery_required" },
     { targets: ["password", "cloudflare_access"], key: "account.cloudflare_access_recovery_required" },
     { targets: [], key: "account.cloudflare_access_recovery_required" },
-    { targets: ["unknown"], key: "account.cloudflare_access_recovery_required" },
   ] satisfies Array<{
-    targets: ("password" | "cloudflare_access" | "unknown")[];
+    targets: ("password" | "cloudflare_access")[];
     key:
       | "account.password_recovery_required"
       | "account.cloudflare_access_only_recovery_required"
@@ -58,11 +58,29 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
       type: "UserVisible",
       kind: "credential_rollback_failed",
       message: "redacted",
-      credential_rollback_targets: targets as ("password" | "cloudflare_access")[],
+      credential_rollback_targets: targets,
     };
     expect(resolveCredentialSaveFailureMessage(error, true, i18n.getFixedT("en", "settings"))).toBe(
       i18n.getFixedT("en", "settings")(key),
     );
+  });
+
+  it("rejects an unknown rollback target at the AppError schema boundary", () => {
+    const raw: unknown = {
+      type: "UserVisible",
+      kind: "credential_rollback_failed",
+      message: "redacted",
+      credential_rollback_targets: ["unknown"],
+    };
+    expect(parseAppErrorOrNull(raw)).toBeNull();
+    expect(
+      parseAppErrorOrNull({
+        type: "UserVisible",
+        kind: "credential_rollback_failed",
+        message: "redacted",
+        credential_rollback_targets: ["password"],
+      }),
+    ).toMatchObject({ credential_rollback_targets: ["password"] });
   });
 
   it.each([
