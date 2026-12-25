@@ -13,9 +13,9 @@ import type { ArticleImagePreviewData } from "../../article-image-preview-dialog
 import {
   ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR,
   ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR,
+  cloneArticleBodyImagePreviewSource,
   hasArticleBodyImagePreviewSource,
   isArticleBodyImagePreviewOnlyLink,
-  resolveArticleBodyImagePreviewSrc,
 } from "../../lib/article-body-image-preview";
 
 type PreviewRestoreSnapshot = {
@@ -58,8 +58,9 @@ export function useArticleBodyImagePreview({
   const pendingOpenLinkRef = useRef<string | null>(null);
 
   const openImagePreview = useCallback((image: HTMLImageElement) => {
-    const src = resolveArticleBodyImagePreviewSrc(image);
-    if (!src) {
+    const src = image.currentSrc || image.getAttribute("src") || null;
+    const responsiveSource = src ? null : cloneArticleBodyImagePreviewSource(image);
+    if (!src && !responsiveSource) {
       return;
     }
 
@@ -80,6 +81,7 @@ export function useArticleBodyImagePreview({
     const aspectRatio = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : 16 / 9;
     setPreview({
       src,
+      responsiveSource,
       alt: image.getAttribute("alt") ?? "",
       href: anchor?.getAttribute("href") ?? null,
       sourceRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },

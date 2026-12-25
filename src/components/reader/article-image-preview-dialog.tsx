@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_POPUP_OVERLAY_CLASS_NAME } from "@/constants";
 import { Button, Dialog, DialogContent, DialogTitle } from "@/design-system";
@@ -10,7 +10,8 @@ import {
 } from "./lib/article-body-image-preview";
 
 export type ArticleImagePreviewData = {
-  src: string;
+  src: string | null;
+  responsiveSource: Element | null;
   alt: string;
   href: string | null;
   sourceRect: ArticleImagePreviewRect;
@@ -59,6 +60,123 @@ function formatCssPx(value: number) {
   return `${formatCssNumber(value)}px`;
 }
 
+type ArticleImagePreviewResponsiveMediaProps = {
+  source: Element;
+  style: ArticleImagePreviewMediaStyle | undefined;
+  onLoad: (naturalWidth: number, naturalHeight: number) => void;
+};
+
+function ArticleImagePreviewResponsiveMedia({ source, style, onLoad }: ArticleImagePreviewResponsiveMediaProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const mediaImage = source instanceof HTMLImageElement ? source : source.querySelector("img");
+    if (source !== mediaImage && source instanceof HTMLElement) {
+      source.style.display = "block";
+      source.style.width = "100%";
+      source.style.height = "100%";
+    }
+    if (!mediaImage) {
+      container.replaceChildren(source);
+      return () => {
+        if (source.parentElement === container) {
+          container.removeChild(source);
+        }
+      };
+    }
+    mediaImage.className = "h-full w-full object-contain";
+    mediaImage.style.display = "block";
+    mediaImage.style.width = "100%";
+    mediaImage.style.height = "100%";
+    const handleLoad = () => {
+      if (mediaImage.naturalWidth > 0 && mediaImage.naturalHeight > 0) {
+        onLoad(mediaImage.naturalWidth, mediaImage.naturalHeight);
+      }
+    };
+    mediaImage.addEventListener("load", handleLoad);
+    if (mediaImage.complete && mediaImage.naturalWidth > 0) {
+      handleLoad();
+    }
+    container.replaceChildren(source);
+    return () => {
+      mediaImage.removeEventListener("load", handleLoad);
+      if (source.parentElement === container) {
+        container.removeChild(source);
+      }
+    };
+  }, [source, onLoad]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="article-image-preview-media pointer-events-auto overflow-hidden rounded-lg shadow-elevation-3"
+      style={style}
+    />
+  );
+}
+
+type ArticleImagePreviewMediaProps = {
+  preview: ArticleImagePreviewData;
+  style: ArticleImagePreviewMediaStyle | undefined;
+  onLoad: (naturalWidth: number, naturalHeight: number) => void;
+};
+
+function ArticleImagePreviewMedia({ preview, style, onLoad }: ArticleImagePreviewMediaProps) {
+  if (preview.src) {
+    return (
+      <img
+        src={preview.src}
+        alt={preview.alt}
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+        className="article-image-preview-media pointer-events-auto max-w-none rounded-lg object-contain shadow-elevation-3"
+        style={style}
+        onLoad={(event) => {
+          const { naturalWidth, naturalHeight } = event.currentTarget;
+          if (naturalWidth > 0 && naturalHeight > 0) {
+            onLoad(naturalWidth, naturalHeight);
+          }
+        }}
+      />
+    );
+  }
+  if (preview.responsiveSource) {
+    return <ArticleImagePreviewResponsiveMedia source={preview.responsiveSource} style={style} onLoad={onLoad} />;
+  }
+  return null;
+}
+
+function resolveArticleImagePreviewMediaStyle(
+  preview: ArticleImagePreviewData | null,
+  viewport: { width: number; height: number },
+  loadedAspectRatio: { preview: ArticleImagePreviewData; ratio: number } | null,
+): ArticleImagePreviewMediaStyle | undefined {
+  if (!preview) {
+    return undefined;
+  }
+  const aspectRatio = loadedAspectRatio?.preview === preview ? loadedAspectRatio.ratio : preview.aspectRatio;
+  const fit = fitArticleImagePreview(aspectRatio, viewport.width, viewport.height);
+  const transform = computeArticleImagePreviewTransform({
+    sourceRect: preview.sourceRect,
+    fit,
+    viewportWidth: viewport.width,
+    viewportHeight: viewport.height,
+  });
+  return {
+    width: formatCssPx(fit.width),
+    height: formatCssPx(fit.height),
+    "--article-image-preview-dx": formatCssPx(transform.dx),
+    "--article-image-preview-dy": formatCssPx(transform.dy),
+    "--article-image-preview-scale": formatCssNumber(transform.scale),
+    "--article-image-preview-rotate": `${formatCssNumber(transform.rotate)}deg`,
+  };
+}
+
 export function ArticleImagePreviewDialog({
   open,
   preview,
@@ -69,34 +187,20 @@ export function ArticleImagePreviewDialog({
 }: ArticleImagePreviewDialogProps) {
   const { t } = useTranslation("reader");
   const viewport = useViewportSize();
-  const [loadedAspectRatio, setLoadedAspectRatio] = useState<{ src: string; ratio: number } | null>(null);
-  const effectiveAspectRatio = preview
-    ? loadedAspectRatio?.src === preview.src
-      ? loadedAspectRatio.ratio
-      : preview.aspectRatio
-    : 16 / 9;
-  const fit = preview ? fitArticleImagePreview(effectiveAspectRatio, viewport.width, viewport.height) : null;
-  const transform =
-    preview && fit
-      ? computeArticleImagePreviewTransform({
-          sourceRect: preview.sourceRect,
-          fit,
-          viewportWidth: viewport.width,
-          viewportHeight: viewport.height,
-        })
-      : null;
-  const mediaStyle: ArticleImagePreviewMediaStyle | undefined =
-    preview && fit && transform
-      ? {
-          width: formatCssPx(fit.width),
-          height: formatCssPx(fit.height),
-          "--article-image-preview-dx": formatCssPx(transform.dx),
-          "--article-image-preview-dy": formatCssPx(transform.dy),
-          "--article-image-preview-scale": formatCssNumber(transform.scale),
-          "--article-image-preview-rotate": `${formatCssNumber(transform.rotate)}deg`,
-        }
-      : undefined;
+  const [loadedAspectRatio, setLoadedAspectRatio] = useState<{
+    preview: ArticleImagePreviewData;
+    ratio: number;
+  } | null>(null);
+  const mediaStyle = resolveArticleImagePreviewMediaStyle(preview, viewport, loadedAspectRatio);
   const previewHref = preview?.href ?? null;
+  const handleMediaLoad = useCallback(
+    (naturalWidth: number, naturalHeight: number) => {
+      if (preview) {
+        setLoadedAspectRatio({ preview, ratio: naturalWidth / naturalHeight });
+      }
+    },
+    [preview],
+  );
 
   return (
     <Dialog open={open && preview !== null} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
@@ -112,21 +216,7 @@ export function ArticleImagePreviewDialog({
         {preview ? (
           <>
             <DialogTitle className="sr-only">{preview.alt || t("image_preview_title")}</DialogTitle>
-            <img
-              src={preview.src}
-              alt={preview.alt}
-              referrerPolicy="no-referrer"
-              loading="lazy"
-              decoding="async"
-              className="article-image-preview-media pointer-events-auto max-w-none rounded-lg object-contain shadow-elevation-3"
-              style={mediaStyle}
-              onLoad={(event) => {
-                const { naturalWidth, naturalHeight } = event.currentTarget;
-                if (naturalWidth > 0 && naturalHeight > 0) {
-                  setLoadedAspectRatio({ src: preview.src, ratio: naturalWidth / naturalHeight });
-                }
-              }}
-            />
+            <ArticleImagePreviewMedia preview={preview} style={mediaStyle} onLoad={handleMediaLoad} />
             {previewHref ? (
               <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
                 <Button

@@ -571,18 +571,21 @@ describe("ArticleContentView", () => {
 
     fireEvent.click(pictureSourceImage);
     const pictureDialog = await screen.findByRole("dialog", { name: "Picture source image" });
-    expect(within(pictureDialog).getByRole("img", { name: "Picture source image" })).toHaveAttribute(
-      "src",
+    const picturePreviewImage = within(pictureDialog).getByRole("img", { name: "Picture source image" });
+    expect(picturePreviewImage.closest("picture")).not.toBeNull();
+    expect(picturePreviewImage.closest("picture")?.querySelector("source")?.getAttribute("srcset")).toContain(
       "https://cdn.example.com/picture-source.jpg",
     );
+    expect(picturePreviewImage).not.toHaveAttribute("data-reader-image-preview-trigger");
+    expect(picturePreviewImage).not.toHaveAttribute("tabindex");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     fireEvent.click(linkedImage);
     const linkedDialog = await screen.findByRole("dialog", { name: "Linked responsive image" });
     expect(within(linkedDialog).getByRole("img", { name: "Linked responsive image" })).toHaveAttribute(
-      "src",
-      "https://cdn.example.com/linked-responsive.jpg",
+      "srcset",
+      "https://cdn.example.com/linked-responsive.jpg 1x",
     );
     fireEvent.click(within(linkedDialog).getByRole("button", { name: "Open original link" }));
     await waitFor(() => expect(onOpenImageLink).toHaveBeenCalledWith("https://example.com/original"));
@@ -610,22 +613,27 @@ describe("ArticleContentView", () => {
     expect(previewImage.style.height).toBe("640px");
   });
 
-  it("skips clearly non-image picture source types without a static format allowlist", async () => {
+  it("lets the browser evaluate picture source types when previewing", async () => {
     render(
       <ArticleContentView
         contentHtml={fromSanitizedArticleHtmlDto({
           content_sanitized:
-            "<picture><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><source type='image/jxl' srcset='https://cdn.example.com/image-candidate.jxl'><img alt='Typed responsive image'></picture><picture><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><img src='https://cdn.example.com/fallback.jpg' alt='Typed fallback image'></picture>",
+            "<picture><source type='image/jxl' srcset='https://cdn.example.com/unsupported.jxl'><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><img alt='Typed responsive image'></picture><p><img src='https://cdn.example.com/fallback.jpg' alt='Typed fallback image'></p>",
         })}
       />,
     );
 
     fireEvent.click(screen.getByRole("img", { name: "Typed responsive image" }));
     const typedDialog = await screen.findByRole("dialog", { name: "Typed responsive image" });
-    expect(within(typedDialog).getByRole("img", { name: "Typed responsive image" })).toHaveAttribute(
-      "src",
-      "https://cdn.example.com/image-candidate.jxl",
-    );
+    const typedPreviewImage = within(typedDialog).getByRole("img", { name: "Typed responsive image" });
+    const clonedPicture = typedPreviewImage.closest("picture");
+    expect(clonedPicture).not.toBeNull();
+    const clonedSources = Array.from(clonedPicture?.querySelectorAll("source") ?? []);
+    expect(clonedSources).toHaveLength(2);
+    expect(clonedSources[0]).toHaveAttribute("type", "image/jxl");
+    expect(clonedSources[0]).toHaveAttribute("srcset", "https://cdn.example.com/unsupported.jxl");
+    expect(clonedSources[1]).toHaveAttribute("type", "text/html");
+    expect(clonedSources[1]).toHaveAttribute("srcset", "https://cdn.example.com/not-an-image.html");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
@@ -662,10 +670,10 @@ describe("ArticleContentView", () => {
 
     fireEvent.click(image);
     const dialog = await screen.findByRole("dialog", { name: "Media source image" });
-    expect(within(dialog).getByRole("img", { name: "Media source image" })).toHaveAttribute(
-      "src",
-      "https://cdn.example.com/wide.jpg",
-    );
+    const previewImage = within(dialog).getByRole("img", { name: "Media source image" });
+    const clonedSource = previewImage.closest("picture")?.querySelector("source");
+    expect(clonedSource).toHaveAttribute("media", "(min-width: 1000px)");
+    expect(clonedSource).toHaveAttribute("srcset", "https://cdn.example.com/wide.jpg");
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 

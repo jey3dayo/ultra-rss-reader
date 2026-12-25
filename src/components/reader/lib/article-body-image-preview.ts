@@ -67,15 +67,11 @@ export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boole
   }
   return Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]")).some(
     (source) =>
-      sourceMatchesEnvironment(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
+      sourceMatchesMedia(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
   );
 }
 
-function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
-  const type = source.type.split(";")[0]?.trim().toLowerCase();
-  if (type && !type.startsWith("image/")) {
-    return false;
-  }
+function sourceMatchesMedia(source: HTMLSourceElement): boolean {
   if (!source.media) {
     return true;
   }
@@ -83,27 +79,23 @@ function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
   return mediaQuery === null || mediaQuery.matches;
 }
 
-// currentSrc is the browser-selected source and is authoritative; the picture
-// fallback below approximates selection from media and image MIME type only.
-export function resolveArticleBodyImagePreviewSrc(image: HTMLImageElement): string {
-  if (image.currentSrc) {
-    return image.currentSrc;
+export function cloneArticleBodyImagePreviewSource(image: HTMLImageElement): Element | null {
+  if (image.currentSrc || image.getAttribute("src")) {
+    return null;
   }
-
-  const picture = image.closest("picture");
-  if (picture) {
-    for (const source of Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]"))) {
-      if (!sourceMatchesEnvironment(source)) {
-        continue;
-      }
-      const candidate = resolveReaderContentImageCandidateUrl(source.getAttribute("srcset"));
-      if (candidate) {
-        return candidate;
-      }
-    }
+  const source = image.closest("picture") ?? image;
+  const clone = source.cloneNode(true);
+  if (!(clone instanceof Element)) {
+    return null;
   }
-
-  return resolveReaderContentImageCandidateUrl(image.getAttribute("srcset")) ?? image.getAttribute("src") ?? "";
+  for (const element of [clone, ...Array.from(clone.querySelectorAll("*"))]) {
+    element.removeAttribute("data-reader-image-preview-trigger");
+    element.removeAttribute("tabindex");
+    element.removeAttribute("aria-haspopup");
+    element.removeAttribute("aria-label");
+    element.removeAttribute("id");
+  }
+  return clone;
 }
 
 export function fitArticleImagePreview(
