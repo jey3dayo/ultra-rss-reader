@@ -375,6 +375,83 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).not.toHaveClass("theme-transitioning");
   });
 
+  it("ignores a delayed view transition update when a later reduced-motion theme change supersedes it", () => {
+    let delayedCallback: ViewTransitionUpdateCallback | undefined;
+    const transition = createViewTransition(createTestDeferred<void>().promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      delayedCallback = callback;
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("dark");
+
+    mockReducedMotion(true);
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+
+    delayedCallback?.();
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+  });
+
+  it("ignores a delayed view transition update when a later fallback paint transition supersedes it", async () => {
+    vi.useFakeTimers();
+    const transitionDone = createTestDeferred<void>();
+    let delayedCallback: ViewTransitionUpdateCallback | undefined;
+    const transition = createViewTransition(transitionDone.promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      delayedCallback = callback;
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("dark");
+
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: undefined,
+    });
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+
+    delayedCallback?.();
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
   it("preserves focus, DOM identity, and scroll position across fallback theme transitions", () => {
     vi.useFakeTimers();
     const container = document.createElement("div");

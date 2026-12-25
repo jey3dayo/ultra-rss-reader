@@ -43,6 +43,7 @@ export { preferenceDefaults, resolvePreferenceValue };
 
 let systemThemeCleanup: (() => void) | null = null;
 let themeTransitionId = 0;
+let activeThemeViewTransition: ViewTransition | null = null;
 let themeFallbackCleanupTimeout: number | null = null;
 let preferencesLoadPromise: Promise<void> | null = null;
 let preferencesMutationGeneration = 0;
@@ -84,6 +85,7 @@ export function resetPreferencesStoreRuntimeForTests(): void {
   systemThemeCleanup = null;
   clearThemeFallbackCleanupTimeout();
   themeTransitionId += 1;
+  skipActiveThemeViewTransition();
   const root = getDocumentRoot();
   root?.classList.remove(THEME_VIEW_TRANSITION_CLASS, THEME_FALLBACK_TRANSITION_CLASS);
   preferencesLoadPromise = null;
@@ -128,11 +130,26 @@ function clearThemeFallbackCleanupTimeout(): void {
   }
 }
 
+function skipActiveThemeViewTransition(): void {
+  const transition = activeThemeViewTransition;
+  activeThemeViewTransition = null;
+  if (transition === null) {
+    return;
+  }
+
+  try {
+    transition.skipTransition();
+  } catch (error) {
+    logPreferenceRuntimeFailure("Failed to cancel theme view transition:", error);
+  }
+}
+
 function prepareThemeTransition(root: HTMLElement): number {
   clearThemeFallbackCleanupTimeout();
   const transitionId = themeTransitionId + 1;
   themeTransitionId = transitionId;
   root.classList.remove(THEME_VIEW_TRANSITION_CLASS, THEME_FALLBACK_TRANSITION_CLASS);
+  skipActiveThemeViewTransition();
   return transitionId;
 }
 
@@ -182,6 +199,9 @@ function applyResolvedTheme(root: HTMLElement, resolvedTheme: "light" | "dark", 
   let transition: ViewTransition;
   try {
     transition = startViewTransition(() => {
+      if (transitionId !== themeTransitionId) {
+        return;
+      }
       updateResolvedTheme(root, resolvedTheme);
     });
   } catch (error) {
@@ -190,10 +210,18 @@ function applyResolvedTheme(root: HTMLElement, resolvedTheme: "light" | "dark", 
     return;
   }
 
-  try {
-    void transition.finished.then(cleanupTransitionClass, cleanupTransitionClass);
-  } catch (error) {
+  activeThemeViewTransition = transition;
+  const finishTransition = () => {
+    if (activeThemeViewTransition === transition) {
+      activeThemeViewTransition = null;
+    }
     cleanupTransitionClass();
+  };
+
+  try {
+    void transition.finished.then(finishTransition, finishTransition);
+  } catch (error) {
+    finishTransition();
     logPreferenceRuntimeFailure("Failed to observe theme view transition completion:", error);
   }
 }

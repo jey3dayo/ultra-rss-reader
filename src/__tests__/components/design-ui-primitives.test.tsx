@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { extractSortedUniqueRegistryMatches, sortedRegistryValues } from "@tests/helpers/design-registry";
+import { compile } from "tailwindcss";
 import { describe, expect, it, vi } from "vitest";
 import { CommandDialog } from "@/components/ui/command";
 import {
@@ -47,6 +48,96 @@ const expectMotionCssToContain = (...snippets: readonly string[]) => {
   }
 };
 
+const themeTransitionCandidates = [
+  "transition-transform",
+  "transition-colors",
+  "transition-[transform,width,height]",
+  "duration-200",
+  "duration-150",
+  "duration-(--motion-duration-contextual)",
+  "ease-standard",
+  "before:transition-opacity",
+  "before:duration-150",
+  "motion-reduce:transition-none",
+] as const;
+
+let compiledTransitionUtilitiesCss: string | null = null;
+
+async function getCompiledTransitionUtilitiesCss(): Promise<string> {
+  if (compiledTransitionUtilitiesCss !== null) {
+    return compiledTransitionUtilitiesCss;
+  }
+
+  const tailwindDir = join(process.cwd(), "node_modules/tailwindcss");
+  const compiler = await compile(
+    `@import "tailwindcss";
+@theme inline {
+  --ease-standard: var(--motion-ease-standard);
+  --ease-emphasized: var(--motion-ease-emphasized);
+}`,
+    {
+      base: tailwindDir,
+      loadStylesheet: async (id, base) => {
+        const filePath =
+          id === "tailwindcss"
+            ? join(tailwindDir, "index.css")
+            : id.startsWith("tailwindcss/")
+              ? join(tailwindDir, id.slice("tailwindcss/".length))
+              : join(base, id);
+        const content = readFileSync(filePath, "utf8");
+        return { path: filePath, base: dirname(filePath), content };
+      },
+    },
+  );
+  compiledTransitionUtilitiesCss = compiler.build([...themeTransitionCandidates]);
+  return compiledTransitionUtilitiesCss;
+}
+
+function inlineReducedMotionMedia(css: string): string {
+  const marker = "@media (prefers-reduced-motion: reduce)";
+  let output = "";
+  let cursor = 0;
+
+  while (true) {
+    const index = css.indexOf(marker, cursor);
+    if (index === -1) {
+      output += css.slice(cursor);
+      return output;
+    }
+    output += css.slice(cursor, index);
+    const open = css.indexOf("{", index + marker.length);
+    let depth = 1;
+    let end = open + 1;
+    while (end < css.length && depth > 0) {
+      if (css[end] === "{") {
+        depth += 1;
+      } else if (css[end] === "}") {
+        depth -= 1;
+      }
+      end += 1;
+    }
+    output += css.slice(open + 1, end - 1);
+    cursor = end;
+  }
+}
+
+const motionTokenDeclarations = Array.from(
+  globalCss.matchAll(/--motion-(?:duration|ease)-[a-z-]+:\s*[^;]+;/g),
+  (match) => match[0],
+).join("\n");
+
+async function appendThemeTransitionStyles(options?: { reducedMotion?: boolean }) {
+  const utilitiesCss = await getCompiledTransitionUtilitiesCss();
+  const tokenStyle = document.createElement("style");
+  tokenStyle.textContent = `:root { ${motionTokenDeclarations} }`;
+  const utilityStyle = document.createElement("style");
+  utilityStyle.textContent = options?.reducedMotion ? inlineReducedMotionMedia(utilitiesCss) : utilitiesCss;
+  const motionStyle = document.createElement("style");
+  motionStyle.textContent = options?.reducedMotion ? inlineReducedMotionMedia(motionCss) : motionCss;
+  document.head.append(tokenStyle, utilityStyle, motionStyle);
+  return [tokenStyle, utilityStyle, motionStyle] as const;
+}
+
 const expectGlobalCssToContainMotionContract = () => {
   expect(extractSortedUniqueRegistryMatches(motionCss, /\.((?:motion|t)-[A-Za-z0-9_-]+|is-animating)\b/g)).toEqual(
     sortedRegistryValues(MOTION_CLASS_NAMES),
@@ -84,11 +175,143 @@ describe("Design-themed UI primitives", () => {
     );
     expectMotionCssToContain(
       ":root.theme-transitioning body,",
-      "transition-property: background-color, border-color, color, fill, stroke, text-decoration-color, outline-color;",
-      "transition-duration: var(--motion-duration-theme);",
-      "transition-timing-function: var(--motion-ease-standard);",
+      ":root.theme-transitioning body *,",
+      "background-color var(--motion-duration-theme) var(--motion-ease-standard),",
+      "border-color var(--motion-duration-theme) var(--motion-ease-standard),",
+      "color var(--motion-duration-theme) var(--motion-ease-standard),",
+      "fill var(--motion-duration-theme) var(--motion-ease-standard),",
+      "stroke var(--motion-duration-theme) var(--motion-ease-standard),",
+      "text-decoration-color var(--motion-duration-theme) var(--motion-ease-standard),",
+      "outline-color var(--motion-duration-theme) var(--motion-ease-standard),",
+      "var(--motion-theme-extra-transitions, --motion-theme-noop 0s linear);",
       "transition-duration: 0ms;",
     );
+    expect(motionCss).not.toContain(':not([class*="transition"])');
+    expect(reducedMotionCss).toContain(":root.theme-transitioning body *,");
+    expect(reducedMotionCss).toContain("transition-duration: 0ms;");
+  });
+
+  it("computes normal-mode theme colors at 180ms while keeping component transitions and isolating descendants", async () => {
+    const themeColorProperties =
+      "background-color, border-color, color, fill, stroke, text-decoration-color, outline-color";
+    const standardEase = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const emphasizedEase = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+    const tailwindDefaultEase = "cubic-bezier(0.4, 0, 0.2, 1)";
+    const themeDurations = Array.from({ length: 7 }, () => "0.18s");
+    const themeEases = Array.from({ length: 7 }, () => standardEase);
+    const styles = await appendThemeTransitionStyles();
+    document.documentElement.classList.add("theme-transitioning");
+    const popup = document.createElement("div");
+    popup.className = "motion-popup-surface";
+    const popupChild = document.createElement("span");
+    popup.append(popupChild);
+    const indicator = document.createElement("div");
+    indicator.className =
+      "transition-[transform,width,height] duration-(--motion-duration-contextual) ease-standard motion-reduce:transition-none";
+    const indicatorChild = document.createElement("span");
+    indicator.append(indicatorChild);
+    const toast = document.createElement("div");
+    toast.className = "transition-transform duration-200 motion-reduce:transition-none";
+    const toastChild = document.createElement("span");
+    toast.append(toastChild);
+    const colors = document.createElement("div");
+    colors.className = "transition-colors duration-150";
+    const beforePseudoOwner = document.createElement("div");
+    beforePseudoOwner.className = "transition-transform duration-200 before:transition-opacity before:duration-150";
+    document.body.append(popup, indicator, toast, colors, beforePseudoOwner);
+
+    try {
+      const popupStyle = getComputedStyle(popup);
+      expect(popupStyle.transitionProperty).toBe(`${themeColorProperties}, opacity, transform`);
+      expect(popupStyle.transitionDuration).toBe([...themeDurations, "0.2s", "0.2s"].join(", "));
+      expect(popupStyle.transitionTimingFunction).toBe([...themeEases, standardEase, emphasizedEase].join(", "));
+
+      const indicatorStyle = getComputedStyle(indicator);
+      expect(indicatorStyle.transitionProperty).toBe(`${themeColorProperties}, transform, width, height`);
+      expect(indicatorStyle.transitionDuration).toBe([...themeDurations, "0.18s", "0.18s", "0.18s"].join(", "));
+      expect(indicatorStyle.transitionTimingFunction).toBe(Array.from({ length: 10 }, () => standardEase).join(", "));
+
+      const toastStyle = getComputedStyle(toast);
+      expect(toastStyle.transitionProperty).toBe(`${themeColorProperties}, transform, translate, scale, rotate`);
+      expect(toastStyle.transitionDuration).toBe([...themeDurations, "0.2s", "0.2s", "0.2s", "0.2s"].join(", "));
+      expect(toastStyle.transitionTimingFunction).toBe(
+        [...themeEases, ...Array.from({ length: 4 }, () => tailwindDefaultEase)].join(", "),
+      );
+
+      const colorsStyle = getComputedStyle(colors);
+      expect(colorsStyle.transitionProperty).toBe(`${themeColorProperties}, --motion-theme-noop`);
+      expect(colorsStyle.transitionDuration).toBe([...themeDurations, "0s"].join(", "));
+      expect(colorsStyle.transitionTimingFunction).toBe([...themeEases, "linear"].join(", "));
+
+      for (const child of [popupChild, indicatorChild, toastChild]) {
+        const childStyle = getComputedStyle(child);
+        expect(childStyle.transitionProperty).toBe(`${themeColorProperties}, --motion-theme-noop`);
+        expect(childStyle.transitionDuration).toBe([...themeDurations, "0s"].join(", "));
+        expect(childStyle.transitionTimingFunction).toBe([...themeEases, "linear"].join(", "));
+      }
+
+      for (const pseudo of ["::before", "::after"] as const) {
+        const pseudoStyle = getComputedStyle(toast, pseudo);
+        expect(pseudoStyle.transitionProperty).toBe(`${themeColorProperties}, --motion-theme-noop`);
+        expect(pseudoStyle.transitionDuration).toBe([...themeDurations, "0s"].join(", "));
+        expect(pseudoStyle.transitionTimingFunction).toBe([...themeEases, "linear"].join(", "));
+      }
+
+      const beforePseudoStyle = getComputedStyle(beforePseudoOwner, "::before");
+      expect(beforePseudoStyle.transitionProperty).toBe(`${themeColorProperties}, opacity`);
+      expect(beforePseudoStyle.transitionDuration).toBe([...themeDurations, "0.15s"].join(", "));
+      expect(beforePseudoStyle.transitionTimingFunction).toBe([...themeEases, tailwindDefaultEase].join(", "));
+    } finally {
+      popup.remove();
+      indicator.remove();
+      toast.remove();
+      colors.remove();
+      beforePseudoOwner.remove();
+      document.documentElement.classList.remove("theme-transitioning");
+      for (const style of styles) {
+        style.remove();
+      }
+    }
+  });
+
+  it("computes reduced-motion theme fallback as 0ms without inheriting extra transitions", async () => {
+    const themeColorProperties =
+      "background-color, border-color, color, fill, stroke, text-decoration-color, outline-color";
+    const styles = await appendThemeTransitionStyles({ reducedMotion: true });
+    document.documentElement.classList.add("theme-transitioning");
+    const popup = document.createElement("div");
+    popup.className = "motion-popup-surface";
+    const popupChild = document.createElement("span");
+    popup.append(popupChild);
+    const toast = document.createElement("div");
+    toast.className = "transition-transform duration-200 motion-reduce:transition-none";
+    const toastChild = document.createElement("span");
+    toast.append(toastChild);
+    document.body.append(popup, toast);
+
+    try {
+      expect(getComputedStyle(popup).transitionProperty).toBe(`${themeColorProperties}, opacity, transform`);
+      expect(getComputedStyle(toast).transitionProperty).toBe(
+        `${themeColorProperties}, transform, translate, scale, rotate`,
+      );
+      for (const element of [popup, popupChild, toast, toastChild]) {
+        expect(getComputedStyle(element).transitionDuration).toBe("0s");
+      }
+      for (const child of [popupChild, toastChild]) {
+        expect(getComputedStyle(child).transitionProperty).toBe(`${themeColorProperties}, --motion-theme-noop`);
+      }
+      for (const pseudo of ["::before", "::after"] as const) {
+        expect(getComputedStyle(toast, pseudo).transitionProperty).toBe(`${themeColorProperties}, --motion-theme-noop`);
+        expect(getComputedStyle(toast, pseudo).transitionDuration).toBe("0s");
+      }
+    } finally {
+      popup.remove();
+      toast.remove();
+      document.documentElement.classList.remove("theme-transitioning");
+      for (const style of styles) {
+        style.remove();
+      }
+    }
   });
 
   it("uses warm surface styling for shared button variants", () => {
