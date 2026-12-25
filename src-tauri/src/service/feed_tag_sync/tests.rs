@@ -71,6 +71,37 @@ fn operations(root: &Path, ch: &daily::Channel) -> std::path::PathBuf {
         .join(&ch.device)
 }
 
+const OLD_SYNC: &str = "2000-01-01T00:00:00.000Z";
+
+fn set_last_sync_at(db: &Mutex<DbManager>, value: &str) {
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "UPDATE feed_tag_sync SET last_sync_at=?1 WHERE account_id='a'",
+            [value],
+        )
+        .unwrap();
+}
+
+fn last_sync_at(db: &Mutex<DbManager>) -> Option<String> {
+    daily::last_sync_at(db.lock().unwrap().reader(), "a").unwrap()
+}
+
+fn assert_last_sync_unchanged(db: &Mutex<DbManager>) {
+    assert_eq!(last_sync_at(db).as_deref(), Some(OLD_SYNC));
+}
+
+fn assert_last_sync_advanced(db: &Mutex<DbManager>) {
+    let value = last_sync_at(db).expect("last_sync_at should be set");
+    assert_ne!(value, OLD_SYNC);
+    assert!(value.as_str() > OLD_SYNC);
+    assert!(
+        chrono::DateTime::parse_from_rfc3339(&value).is_ok(),
+        "{value}"
+    );
+}
+
 #[test]
 fn stale_account_identity_suspends_inbox_until_label_sync_is_reconfigured() {
     let root = tempfile::tempdir().unwrap();
@@ -172,22 +203,20 @@ fn restoring_an_old_database_rekeys_and_publishes_both_generations() {
 }
 
 #[test]
-fn idle_exchange_does_not_acquire_the_database_writer() {
+fn idle_exchange_marks_last_sync_time_without_changing_data() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("test.db");
     let db = member(&path, root.path());
     tags(&db, |repo| repo.create("Local").unwrap());
     sync(&db);
-    db.lock()
-        .unwrap()
-        .writer()
-        .busy_timeout(std::time::Duration::ZERO)
-        .unwrap();
-    let mut other = rusqlite::Connection::open(&path).unwrap();
-    let _lock = other
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .unwrap();
-    assert!(!sync(&db));
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(!outcome.failed, "{:?}", outcome.reason);
+    assert!(!outcome.changed);
+    assert!(!outcome.inbox_failed);
+    assert_eq!(outcome.rejected, 0);
+    assert_last_sync_advanced(&db);
 }
 
 #[test]
@@ -814,4 +843,126 @@ fn a_restore_only_failure_reports_a_folder_issue_without_queued_operations() {
     assert_eq!(outcome.rejected, 0);
     assert!(!op.exists());
     assert_eq!(names(&db), ["Shared"]);
+}
+
+#[test]
+fn successful_exchange_with_changes_advances_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let a = member(&root.path().join("a.db"), root.path());
+    let b = member(&root.path().join("b.db"), root.path());
+    tags(&a, |repo| repo.create("Remote").unwrap());
+    sync(&a);
+    set_last_sync_at(&b, OLD_SYNC);
+
+    let outcome = run(&b).unwrap().remove(0);
+    assert!(!outcome.failed, "{:?}", outcome.reason);
+    assert!(outcome.changed);
+    assert_last_sync_advanced(&b);
+}
+
+#[test]
+fn outbox_failure_after_receiving_incoming_does_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let a = member(&root.path().join("a.db"), root.path());
+    let b = member(&root.path().join("b.db"), root.path());
+    tags(&a, |repo| repo.create("Remote").unwrap());
+    sync(&a);
+    tags(&b, |repo| repo.create("Local").unwrap());
+    let blocked = operations(root.path(), &channel(&b)).join("00000001.json");
+    std::fs::create_dir_all(&blocked).unwrap();
+    set_last_sync_at(&b, OLD_SYNC);
+
+    let outcome = run(&b).unwrap().remove(0);
+    assert!(outcome.changed);
+    assert!(outcome.failed);
+    assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
+    assert_eq!(names(&b), ["Local", "Remote"]);
+    assert_last_sync_unchanged(&b);
+}
+
+fn submit_inbox_request(root: &Path, db: &Mutex<DbManager>, id: &str, name: &str) {
+    let folder = root.join(status(db, "a").unwrap().inbox_folder.unwrap());
+    let request = serde_json::json!({
+        "version": 1,
+        "receiver_id": folder.file_name().unwrap().to_str().unwrap(),
+        "request_id": id,
+        "mode": "apply",
+        "tags": [{"id": uuid::Uuid::new_v4().to_string(), "name": name}],
+        "assignments": [],
+    });
+    std::fs::write(
+        folder.join("inbox").join(format!("{id}.json")),
+        request.to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn publish_failure_after_inbox_change_does_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    configure(&db, "a", Setting::EnableInbox, None).unwrap();
+    let enabled = run(&db).unwrap().remove(0);
+    assert!(!enabled.failed && !enabled.inbox_failed);
+    let blocked = operations(root.path(), &channel(&db)).join("00000001.json");
+    std::fs::create_dir_all(&blocked).unwrap();
+    let id = uuid::Uuid::new_v4().to_string();
+    submit_inbox_request(root.path(), &db, &id, "Comic");
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(outcome.changed);
+    assert!(outcome.failed);
+    assert!(!outcome.inbox_failed);
+    assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
+    assert_eq!(names(&db), ["Comic"]);
+    assert_last_sync_unchanged(&db);
+}
+
+#[test]
+fn rejected_scan_entries_do_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    tags(&db, |repo| repo.create("Shared").unwrap());
+    sync(&db);
+    let damaged = operations(root.path(), &channel(&db)).join("00000001.json");
+    std::fs::write(&damaged, "[").unwrap();
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert_eq!(outcome.rejected, 1);
+    assert_eq!(std::fs::read(&damaged).unwrap(), b"[");
+    assert_last_sync_unchanged(&db);
+}
+
+#[test]
+fn restore_failure_after_outbox_acknowledge_does_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    tags(&db, |repo| repo.create("Shared").unwrap());
+    sync(&db);
+    let ch = channel(&db);
+    let op = operations(root.path(), &ch).join("00000001.json");
+    std::fs::remove_file(&op).unwrap();
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "UPDATE feed_tag_sync_events SET payload=json_set(payload,'$.group',?1)
+             WHERE account_id=?2 AND state='shared'",
+            rusqlite::params!["0".repeat(64), ch.account],
+        )
+        .unwrap();
+    tags(&db, |repo| repo.create("Local").unwrap());
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(outcome.failed);
+    assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
+    assert!(daily::outbox(db.lock().unwrap().reader(), &ch)
+        .unwrap()
+        .is_empty());
+    assert!(operations(root.path(), &ch).join("00000002.json").is_file());
+    assert_last_sync_unchanged(&db);
 }
