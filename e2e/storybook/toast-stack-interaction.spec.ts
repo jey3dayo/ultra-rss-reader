@@ -118,6 +118,35 @@ test("short viewport bounds the dock inset and keeps protected notices reachable
   await expect(page.getByText("Rail latest", { exact: true })).toHaveCount(0);
 });
 
+test("short docked rail keeps the primary recovery toast visible initially and older protected cards scroll-reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail-recovery-short"));
+
+  const group = page.getByTestId("browser-rail-toasts");
+  await expect(group).toHaveAttribute("data-docked");
+  const primary = page.getByTestId("primary-recovery-toast");
+  await expect(primary).toBeVisible();
+  const primaryBox = await primary.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(primaryBox).not.toBeNull();
+  expect(groupBox).not.toBeNull();
+  if (primaryBox && groupBox) {
+    expect(primaryBox.y).toBeGreaterThanOrEqual(groupBox.y);
+    expect(primaryBox.y + primaryBox.height).toBeLessThanOrEqual(groupBox.y + groupBox.height);
+  }
+  const retry = page.getByRole("button", { name: "Retry recovery" });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(page.getByTestId("rail-log")).toContainText("recovery");
+
+  const lastProtectedAction = page.getByRole("button", { name: "Protected rail 4 action" });
+  await lastProtectedAction.scrollIntoViewIfNeeded();
+  await lastProtectedAction.click();
+  await expect(page.getByTestId("rail-log")).toContainText("protected 4");
+});
+
 test("non-rail protected notices are bounded by the viewport and stay reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-protected-viewport"));

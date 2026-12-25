@@ -7,7 +7,7 @@ import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/li
 import type { ToastData } from "@/lib/ui/toast.types";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
 import { AppToastProtectedGroup } from "./app-toast-protected-group";
-import { AppToastRailLayout } from "./app-toast-rail-layout";
+import { AppToastRailLayout, orderToastRailNodes } from "./app-toast-rail-layout";
 import { AppToastStack } from "./app-toast-stack";
 import { AppToastView } from "./app-toast-view";
 
@@ -712,6 +712,121 @@ export const ToastStackDockedRailShort: Story = {
   args: { toastMessage: { message: "比較" } },
   parameters: { layout: "fullscreen" },
   render: () => <ToastStackRailFixture withProtected />,
+};
+
+function ToastStackRailRecoveryShortFixture() {
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const trailingRef = useRef<HTMLDivElement>(null);
+  const [railBounds, setRailBounds] = useState<BrowserRailToastBounds | null>(null);
+  const [log, setLog] = useState("none");
+  const primary = (
+    <div key="primary" className="pointer-events-auto">
+      <AppToastView
+        toastMessage={{
+          message: "Recover rail account",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry recovery", onClick: () => setLog("recovery") }],
+        }}
+        onClose={fn()}
+        position="static"
+        placement={APP_TOAST_PLACEMENTS.browserRail}
+        testId="primary-recovery-toast"
+      />
+    </div>
+  );
+  const protectedCards = (
+    <div key="protected" className="contents">
+      {[1, 2, 3, 4].map((number) => (
+        <div key={number} className="pointer-events-auto">
+          <AppToastView
+            toastMessage={{
+              message: `Protected rail ${number}`,
+              persistent: true,
+              actions: [{ label: `Protected rail ${number} action`, onClick: () => setLog(`protected ${number}`) }],
+            }}
+            onClose={fn()}
+            position="static"
+            placement={APP_TOAST_PLACEMENTS.browserRail}
+            testId={`protected-rail-${number}`}
+          />
+        </div>
+      ))}
+    </div>
+  );
+
+  useLayoutEffect(() => {
+    const publish = () => {
+      const leading = leadingRef.current;
+      const trailing = trailingRef.current;
+      if (!leading || !trailing) return;
+      setRailBounds(
+        resolveBrowserRailToastBounds(
+          leading.getBoundingClientRect(),
+          trailing.getBoundingClientRect(),
+          document.documentElement.clientWidth,
+        ),
+      );
+    };
+    publish();
+    window.addEventListener("resize", publish);
+    return () => window.removeEventListener("resize", publish);
+  }, []);
+
+  return (
+    <div
+      lang="ja"
+      className="relative h-screen w-full overflow-hidden bg-background text-foreground"
+      style={{ transform: "translateZ(0)" }}
+    >
+      <div
+        data-testid="story-rail"
+        className="absolute inset-x-0 top-0 border-b border-border bg-card"
+        style={{ height: READER_CHROME_HEIGHT_PX }}
+      >
+        <div ref={leadingRef} className="absolute left-3 top-0.5 flex h-11 gap-0">
+          {railGlyphs.map((glyph) => (
+            <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
+              {glyph}
+            </span>
+          ))}
+        </div>
+        <div ref={trailingRef} className="absolute right-3 top-0.5 flex h-11 gap-2">
+          {railTrailingGlyphs.map((glyph) => (
+            <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
+              {glyph}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div
+        data-testid="story-webview"
+        className="absolute inset-x-0 bottom-0 top-12 grid place-items-center bg-surface-1 text-xs text-foreground-soft"
+        style={{ marginBottom: "var(--browser-toast-inset, 0px)" }}
+      >
+        WebView
+      </div>
+      <div data-testid="rail-log" className="absolute bottom-3 left-3 z-[1] text-xs">
+        {log}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastRailLayout grouped railBounds={railBounds}>
+          {orderToastRailNodes(true, {
+            primary,
+            protectedCards,
+            secondaryStack: null,
+            followups: [],
+          })}
+        </AppToastRailLayout>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackDockedRailRecoveryShort: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackRailRecoveryShortFixture />,
 };
 
 function ToastStackProtectedViewportFixture() {

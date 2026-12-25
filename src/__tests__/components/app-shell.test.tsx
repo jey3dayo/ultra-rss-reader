@@ -1241,6 +1241,29 @@ describe("AppShell", () => {
     }
   });
 
+  it("places the primary recovery toast before protected cards in the browser rail order", () => {
+    const store = useUiStore.getState();
+    useUiStore.setState({ browserUrl: "https://example.com/article" });
+    store.showToast({
+      message: "Recover rail",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast({
+      message: "Protected notice",
+      persistent: true,
+      actions: [{ label: "Run protected", onClick: vi.fn() }],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const group = screen.getByTestId("browser-rail-toasts");
+    const primary = within(group).getByTestId("app-toast");
+    const protectedCard = within(group).getByTestId("app-toast-protected-0");
+    expect(primary).toHaveTextContent("Recover rail");
+    expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("renders multiple recovery and protected action notices alongside ordinary stack cards", () => {
     const store = useUiStore.getState();
     const recoveryA = {

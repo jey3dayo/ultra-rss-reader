@@ -73,6 +73,7 @@ const requiredSharedStoryExportsByFilePath = {
     "SingleActionInformational",
     "ToastStackComparison",
     "ToastStackDockedRail",
+    "ToastStackDockedRailRecoveryShort",
     "ToastStackDockedRailShort",
     "ToastStackInteraction",
     "ToastStackKeyboard",

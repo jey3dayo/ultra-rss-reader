@@ -13,6 +13,20 @@ export type AppToastRailLayoutProps = {
   children: ReactNode;
 };
 
+export function orderToastRailNodes<T>(
+  inRail: boolean,
+  nodes: {
+    primary: T;
+    protectedCards: T;
+    secondaryStack: T | null;
+    followups: readonly (T | null)[];
+  },
+): (T | null)[] {
+  return inRail
+    ? [nodes.primary, nodes.protectedCards, nodes.secondaryStack, ...nodes.followups]
+    : [...nodes.followups, nodes.protectedCards, nodes.secondaryStack, nodes.primary];
+}
+
 export function AppToastRailLayout({ grouped, railBounds, children }: AppToastRailLayoutProps) {
   const groupRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

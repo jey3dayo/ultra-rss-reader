@@ -28,6 +28,7 @@ import {
   AppToastRailLayout,
   AppToastStack,
   AppToastView,
+  orderToastRailNodes,
 } from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import {
@@ -195,7 +196,7 @@ function NotificationToasts() {
   const renderedToast = useExitingToast(toastMessage);
   const operationToast = useExitingToast(currentOperation);
   const companion = useExitingToast(currentCompanion);
-  const { visibleOrdinaryStack, protectedStack, usesPrimaryStack, usesSecondaryStack, inRail, paired, fitActions } =
+  const { visibleOrdinaryStack, protectedStack, usesPrimaryStack, usesSecondaryStack, inRail, fitActions } =
     resolveToastStackPresentation({
       toastMessage,
       renderedToast,
@@ -258,11 +259,16 @@ function NotificationToasts() {
     />
   ));
 
+  const toastNodes = orderToastRailNodes(inRail, {
+    primary,
+    protectedCards,
+    secondaryStack,
+    followups,
+  });
+
   return (
     <AppToastRailLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {paired
-        ? [primary, protectedCards, secondaryStack, ...followups]
-        : [...followups, protectedCards, secondaryStack, primary]}
+      {toastNodes}
     </AppToastRailLayout>
   );
 }
