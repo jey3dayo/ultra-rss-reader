@@ -407,10 +407,10 @@ it("keeps a reorder failure banner across retry failure and clears it after retr
     reorderFailures: ["Feed tag list is out of date. Try again.", "Database is busy"],
   });
   await screen.findByTestId("tags-settings-row-work");
-  const handle = screen.getByRole("button", { name: "Drag Art" });
+  const handle = screen.getByRole("button", { name: "Drag Work" });
   handle.focus();
 
-  await user.keyboard("{ArrowUp}");
+  await user.keyboard("{ArrowDown}");
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("Failed to save the order: Feed tag list is out of date. Try again.");
@@ -423,7 +423,7 @@ it("keeps a reorder failure banner across retry failure and clears it after retr
   await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus());
   await user.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Art" })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Work" })).toHaveFocus());
   expect(calls.filter(({ cmd }) => cmd === "reorder_feed_tags").map(({ args }) => args.orderedTagIds)).toEqual([
     ["art", "work"],
     ["art", "work"],

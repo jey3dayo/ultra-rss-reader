@@ -16,7 +16,7 @@ const tagHooks = vi.hoisted(() => ({
   reorderMutate: vi.fn<(input: { orderedIds: string[] }) => void>(),
   reorderClearFailure: vi.fn(),
   reorderIsPending: false,
-  reorderFailure: null as { message: string; orderedIds: string[] } | null,
+  reorderFailure: null as { message: string; orderedIds: string[]; version: number } | null,
   useRegisterSettingsDirtyState: vi.fn(),
 }));
 
@@ -108,6 +108,7 @@ describe("TagsSettings", () => {
     tagHooks.reorderFailure = {
       message: "Tag list is out of date. Try again.",
       orderedIds: ["tag-2", "tag-1"],
+      version: 1,
     };
     const { rerender } = render(<TagsSettings />);
 
@@ -130,6 +131,7 @@ describe("TagsSettings", () => {
     tagHooks.reorderFailure = {
       message: "Tag list is out of date. Try again.",
       orderedIds: ["tag-2", "tag-1"],
+      version: 1,
     };
     const { rerender } = render(<TagsSettings />);
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -144,7 +146,7 @@ describe("TagsSettings", () => {
     expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     await user.click(within(alert).getByRole("button", { name: "Reload" }));
     expect(tagHooks.tagsRefetch).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(tagHooks.reorderClearFailure).toHaveBeenCalled());
+    await waitFor(() => expect(tagHooks.reorderClearFailure).toHaveBeenCalledWith(1));
   });
 
   it("does not mark settings dirty when the article tag page opens", () => {

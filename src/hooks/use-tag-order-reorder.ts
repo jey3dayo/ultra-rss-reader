@@ -9,6 +9,7 @@ type TagOrderReorderVariables = {
 export type TagOrderReorderFailure = {
   message: string;
   orderedIds: string[];
+  version: number;
 };
 
 type TagOrderReorderContext<TItem> = {
@@ -57,11 +58,18 @@ export function useTagOrderReorder<TItem extends { id: string }>({
       setFailure({
         message: localizeUserVisibleAppErrorMessage(error.message),
         orderedIds: [...variables.orderedIds],
+        version: requestVersionRef.current,
       });
     },
   });
 
-  const clearFailure = useCallback(() => setFailure(null), []);
+  const clearFailure = useCallback((version?: number) => {
+    setFailure((current) => {
+      if (!current) return current;
+      if (version !== undefined && current.version !== version) return current;
+      return null;
+    });
+  }, []);
 
   return {
     ...mutation,

@@ -76,9 +76,9 @@ export function TagsSettingsView({
   const ready = !loadPending && !loadFailureState;
   const [liveRegionMessage, setLiveRegionMessage] = useState<string | null>(null);
   const pendingFocusTagIdRef = useRef<string | null>(null);
+  const lastReorderTagIdRef = useRef<string | null>(null);
   const retryButtonRef = useRef<HTMLButtonElement | null>(null);
   const pendingRetryFocusRef = useRef(false);
-  const pendingRefreshFocusRef = useRef(false);
   const tagIds = tags.map((tag) => tag.id);
   const canReorder = Boolean(onReorder) && !actionsDisabled && !reordering && tags.length > 1;
   const canRetryReorder = reorderFailure !== null && hasMatchingTagIds(reorderFailure.orderedIds, tagIds);
@@ -92,6 +92,7 @@ export function TagsSettingsView({
       if (!result) return;
       const movedTag = tags.find((tag) => tag.id === tagId);
       pendingFocusTagIdRef.current = tagId;
+      lastReorderTagIdRef.current = tagId;
       void onReorder(result.orderedIds).then((saved) => {
         if (!saved || !movedTag) return;
         setLiveRegionMessage(
@@ -131,18 +132,14 @@ export function TagsSettingsView({
         }
       } else {
         pendingRetryFocusRef.current = false;
-        const nextHandle = Array.from(
+        const handles = Array.from(
           listRef.current?.querySelectorAll<HTMLButtonElement>("[data-tag-reorder-handle]") ?? [],
-        ).find((handle) => !handle.disabled);
-        nextHandle?.focus({ preventScroll: true });
+        );
+        const movedHandle = handles.find(
+          (handle) => handle.dataset.tagReorderHandle === lastReorderTagIdRef.current && !handle.disabled,
+        );
+        (movedHandle ?? handles.find((handle) => !handle.disabled))?.focus({ preventScroll: true });
       }
-    }
-    if (pendingRefreshFocusRef.current && !reorderFailure) {
-      pendingRefreshFocusRef.current = false;
-      const nextHandle = Array.from(
-        listRef.current?.querySelectorAll<HTMLButtonElement>("[data-tag-reorder-handle]") ?? [],
-      ).find((handle) => !handle.disabled);
-      nextHandle?.focus({ preventScroll: true });
     }
   }, [listRef, reorderFailure, reordering]);
 
@@ -153,9 +150,7 @@ export function TagsSettingsView({
   };
 
   const handleRefreshReorder = () => {
-    if (!retryLoad) return;
-    pendingRefreshFocusRef.current = true;
-    retryLoad();
+    retryLoad?.();
   };
 
   const handleReorderKeyDown = (tag: TagsSettingsListItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -167,6 +162,7 @@ export function TagsSettingsView({
     event.preventDefault();
     event.stopPropagation();
     pendingFocusTagIdRef.current = tag.id;
+    lastReorderTagIdRef.current = tag.id;
     void onReorder(result.orderedIds).then((saved) => {
       if (!saved) return;
       setLiveRegionMessage(

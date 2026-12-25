@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -114,6 +114,7 @@ describe("tag order reorder hooks", () => {
       expect(result.current.failure).toEqual({
         message: "Tag list is out of date. Try again.",
         orderedIds: failedIds,
+        version: 1,
       }),
     );
     expect(queryClient.getQueryData<TagDto[]>(tagQueryKeys.tags.root)).toEqual(tags);
@@ -124,14 +125,22 @@ describe("tag order reorder hooks", () => {
       expect(result.current.failure).toEqual({
         message: "Database is busy",
         orderedIds: failedIds,
+        version: 2,
       }),
     );
+    act(() => result.current.clearFailure(1));
+    expect(result.current.failure).toEqual({
+      message: "Database is busy",
+      orderedIds: failedIds,
+      version: 2,
+    });
 
     const retry = result.current.mutateAsync({ orderedIds: failedIds });
     await waitFor(() => expect(result.current.isPending).toBe(true));
     expect(result.current.failure).toEqual({
       message: "Database is busy",
       orderedIds: failedIds,
+      version: 2,
     });
     retryGate.resolve([tags[1], tags[0]]);
     await retry;

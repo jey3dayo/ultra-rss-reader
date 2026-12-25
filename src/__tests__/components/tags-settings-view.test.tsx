@@ -392,6 +392,8 @@ describe("TagsSettingsView reordering", () => {
 
     rerender(renderView(true));
     rerender(renderView(false));
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-row-tag-1")).not.toHaveClass("opacity-60");
     fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
 
     expect(onReorder).not.toHaveBeenCalled();
@@ -417,6 +419,8 @@ describe("TagsSettingsView reordering", () => {
 
     rerender(renderView(orderedTags.slice(1)));
     rerender(renderView(orderedTags));
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+    expect(screen.getByTestId("tags-settings-row-tag-1")).not.toHaveClass("opacity-60");
     fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
 
     expect(onReorder).not.toHaveBeenCalled();

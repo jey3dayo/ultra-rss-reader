@@ -190,7 +190,9 @@ export function useTagListDrag({
     [clearPointerTracking, enabled],
   );
 
-  const draggedId = enabled && state.draggedId !== null && itemIds.includes(state.draggedId) ? state.draggedId : null;
+  const cancelled = pointerDragRef.current?.cancelled ?? false;
+  const draggedId =
+    enabled && !cancelled && state.draggedId !== null && itemIds.includes(state.draggedId) ? state.draggedId : null;
 
   return {
     listRef,

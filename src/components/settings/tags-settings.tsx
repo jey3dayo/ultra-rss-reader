@@ -475,8 +475,9 @@ export function TagsSettings() {
       loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("tags.load_failed") : null}
       retryLoad={() => {
+        const failedVersion = reorder.failure?.version;
         void tags.refetch().then((result) => {
-          if (!result.isError) reorder.clearFailure();
+          if (!result.isError && failedVersion !== undefined) reorder.clearFailure(failedVersion);
         });
       }}
       creating={create.isPending}
