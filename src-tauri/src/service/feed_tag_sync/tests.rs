@@ -210,7 +210,7 @@ fn status_exposes_only_the_saved_folder_name_while_configured() {
 }
 
 #[test]
-fn status_warns_only_when_the_folder_has_history_from_another_group() {
+fn status_warns_when_the_folder_has_history_from_another_group() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("shared");
     std::fs::create_dir(&folder).unwrap();
@@ -238,6 +238,11 @@ fn status_warns_only_when_the_folder_has_history_from_another_group() {
 
     tags(&second, |repo| repo.create("Archive").unwrap());
     sync(&second);
+    assert!(status(&second, "a").unwrap().other_group_history_only);
+    let foreign = operations(&folder, &channel(&first));
+    for entry in std::fs::read_dir(&foreign).unwrap() {
+        std::fs::remove_file(entry.unwrap().path()).unwrap();
+    }
     assert!(!status(&second, "a").unwrap().other_group_history_only);
 }
 

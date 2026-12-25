@@ -67,9 +67,6 @@ pub(crate) fn other_group_history_only(root: &Path, group: &str) -> bool {
         return false;
     }
     let mut remaining = MAX_ENTRIES;
-    if has_operation_history(&base.join(group), &mut remaining) || remaining == 0 {
-        return false;
-    }
     let Ok(entries) = fs::read_dir(&base) else {
         return false;
     };
@@ -113,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_another_group_history_only_when_the_current_group_has_none() {
+    fn reports_other_group_history_regardless_of_current_group_history() {
         let root = tempfile::tempdir().unwrap();
         assert!(!other_group_history_only(root.path(), CURRENT));
         write_operation(root.path(), OTHER, "00000001.json");
@@ -127,6 +124,16 @@ mod tests {
         .unwrap();
         assert!(other_group_history_only(root.path(), CURRENT));
         write_operation(root.path(), CURRENT, "00000001.json");
+        assert!(other_group_history_only(root.path(), CURRENT));
+        fs::remove_file(
+            root.path()
+                .join("urr-feed-tags-v1")
+                .join(OTHER)
+                .join("ops")
+                .join(DEVICE)
+                .join("00000001.json"),
+        )
+        .unwrap();
         assert!(!other_group_history_only(root.path(), CURRENT));
     }
 
@@ -148,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn other_group_history_only_stops_at_the_entry_limit() {
+    fn own_group_entries_do_not_mask_other_group_history() {
         let root = tempfile::tempdir().unwrap();
         let device_dir = root
             .path()
@@ -161,7 +168,7 @@ mod tests {
             fs::write(device_dir.join(format!("{index:08}.tmp")), "").unwrap();
         }
         write_operation(root.path(), OTHER, "00000001.json");
-        assert!(!other_group_history_only(root.path(), CURRENT));
+        assert!(other_group_history_only(root.path(), CURRENT));
     }
 
     #[test]
