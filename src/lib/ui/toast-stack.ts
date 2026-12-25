@@ -120,8 +120,9 @@ export function orderToastRailNodes<T>(
     secondaryStack: T | null;
     followups: readonly (T | null)[];
   },
+  topAnchored = false,
 ): (T | null)[] {
-  return inRail
+  return inRail || topAnchored
     ? [nodes.primary, nodes.protectedCards, nodes.secondaryStack, ...nodes.followups]
     : [...nodes.followups, nodes.protectedCards, nodes.secondaryStack, nodes.primary];
 }
@@ -158,8 +159,7 @@ export function resolveToastStackPresentation(input: {
   );
   const paired = Boolean(inRail && input.renderedToast && hasOperation);
   const fitActions =
-    Boolean(input.browserUrl && hasOperation) ||
-    Boolean(input.browserUrl && inRail && rendersToastStack) ||
+    Boolean(input.browserUrl && inRail && (hasOperation || rendersToastStack)) ||
     (inRail &&
       (isBrowserRailActionToast(input.renderedToast) ||
         (input.railBounds !== null && input.railBounds.maxWidthPx < 192)));

@@ -181,7 +181,7 @@ function useExitingToast(toast: ToastData | null) {
   return toast ?? lastToast;
 }
 
-function NotificationToasts() {
+function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
   const toastMessage = useUiStore((state) => state.toastMessage);
   const toastStack = useUiStore((state) => state.toastStack);
   const toastStackExpanded = useUiStore((state) => state.toastStackExpanded);
@@ -232,6 +232,7 @@ function NotificationToasts() {
   );
   const protectedCards = (
     <NotificationProtectedToasts
+      key="protected"
       toasts={protectedStack}
       browserRail={inRail}
       grouped={fitActions || !inRail}
@@ -259,17 +260,27 @@ function NotificationToasts() {
     />
   ));
 
-  const toastNodes = orderToastRailNodes(inRail, {
-    primary,
-    protectedCards,
-    secondaryStack,
-    followups,
-  });
-
-  return (
-    <AppToastRailLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
+  const toastNodes = orderToastRailNodes(
+    inRail,
+    {
+      primary,
+      protectedCards,
+      secondaryStack,
+      followups,
+    },
+    topAnchored,
+  );
+  const updaterPending = <UpdaterPendingView key="updater-pending" />;
+  const toastRail = (
+    <AppToastRailLayout key="toast-rail" grouped={fitActions} railBounds={inRail ? railBounds : null}>
       {toastNodes}
     </AppToastRailLayout>
+  );
+
+  return (
+    <AppToastBottomStack bounded={!inRail} topAnchored={topAnchored}>
+      {topAnchored ? [toastRail, updaterPending] : [updaterPending, toastRail]}
+    </AppToastBottomStack>
   );
 }
 
@@ -425,7 +436,6 @@ function AppShellContent() {
   const closeShortcutsHelp = useUiStore((state) => state.closeShortcutsHelp);
   const settingsOpen = useUiStore((state) => state.settingsOpen);
   const aboveAccountActions = useUiStore((state) => state.settingsOpen && state.settingsCategory === "accounts");
-  const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
   const toastVisible = useUiStore(
@@ -524,10 +534,7 @@ function AppShellContent() {
         ref={notificationStackRef}
         className={cn(notificationStack({ aboveAccountActions }), APP_STACKING_CLASS_NAMES.toast)}
       >
-        <AppToastBottomStack bounded={browserUrl === null}>
-          <UpdaterPendingView />
-          <NotificationToasts />
-        </AppToastBottomStack>
+        <NotificationToasts topAnchored={aboveAccountActions} />
       </div>
       <ReleaseNotesDialog
         getFallbackFocus={() =>

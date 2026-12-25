@@ -319,6 +319,275 @@ test("expanded toast stack scrolls itself in a short viewport and keeps close co
   await expect(page.getByTestId("expanded-log")).toContainText("closed:Expanded card 1");
 });
 
+test("browser-open update primary and protected notices stay in a bounded non-rail stack", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-update-viewport"));
+
+  const bottomStack = page.locator("[data-toast-bottom-stack]");
+  await expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+  const metrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(metrics.maxHeight).toBe("208px");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.top).toBeGreaterThanOrEqual(0);
+  expect(metrics.bottom).toBeLessThanOrEqual(240);
+
+  const updateToast = page.getByTestId("browser-update-toast");
+  await expect(updateToast).toContainText("Update ready in browser");
+  const updateBox = await updateToast.boundingBox();
+  const stackBox = await bottomStack.boundingBox();
+  expect(updateBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (updateBox && stackBox) {
+    expect(updateBox.y).toBeGreaterThanOrEqual(stackBox.y);
+    expect(updateBox.y + updateBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height);
+  }
+  await page.getByRole("button", { name: "Restart update" }).click();
+  await expect(page.getByTestId("browser-update-log")).toContainText("restart");
+  await updateToast.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("browser-update-log")).toContainText("update closed");
+
+  const firstAction = page.getByRole("button", { name: "Protected browser 1 action" });
+  await firstAction.scrollIntoViewIfNeeded();
+  await expect(firstAction).toBeVisible();
+  const firstActionBox = await firstAction.boundingBox();
+  const currentStackBox = await bottomStack.boundingBox();
+  expect(firstActionBox).not.toBeNull();
+  expect(currentStackBox).not.toBeNull();
+  if (firstActionBox && currentStackBox) {
+    expect(firstActionBox.y).toBeGreaterThanOrEqual(currentStackBox.y - 0.5);
+    expect(firstActionBox.y + firstActionBox.height).toBeLessThanOrEqual(
+      currentStackBox.y + currentStackBox.height + 0.5,
+    );
+  }
+  await firstAction.click();
+  await expect(page.getByTestId("browser-update-log")).toContainText("protected browser 1");
+
+  const firstClose = page.getByTestId("protected-browser-1").getByRole("button", { name: "Close" });
+  await firstClose.scrollIntoViewIfNeeded();
+  await expect(firstClose).toBeVisible();
+  const firstCloseBox = await firstClose.boundingBox();
+  const closeStackBox = await bottomStack.boundingBox();
+  expect(firstCloseBox).not.toBeNull();
+  expect(closeStackBox).not.toBeNull();
+  if (firstCloseBox && closeStackBox) {
+    expect(firstCloseBox.x).toBeGreaterThanOrEqual(closeStackBox.x - 0.5);
+    expect(firstCloseBox.x + firstCloseBox.width).toBeLessThanOrEqual(closeStackBox.x + closeStackBox.width + 0.5);
+  }
+  await firstClose.click();
+  await expect(page.getByTestId("browser-update-log")).toContainText("closed:1");
+
+  const lastAction = page.getByRole("button", { name: "Protected browser 5 action" });
+  await lastAction.scrollIntoViewIfNeeded();
+  await expect(lastAction).toBeVisible();
+  await lastAction.click();
+  await expect(page.getByTestId("browser-update-log")).toContainText("protected browser 5");
+});
+
+test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-top-anchored-viewport"));
+
+  const bottomStack = page.locator("[data-toast-bottom-stack]");
+  await expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+  const metrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    scrollTop: element.scrollTop,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(metrics.maxHeight).toBe("144px");
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(144);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.scrollTop).toBe(0);
+  expect(metrics.top).toBeGreaterThanOrEqual(0);
+  expect(metrics.bottom).toBeLessThanOrEqual(240);
+
+  const latest = page.getByTestId("app-toast");
+  await expect(latest).toContainText("Top latest");
+  const latestBox = await latest.boundingBox();
+  const stackBox = await bottomStack.boundingBox();
+  expect(latestBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (latestBox && stackBox) {
+    expect(latestBox.y).toBeGreaterThanOrEqual(stackBox.y);
+    expect(latestBox.y + latestBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height);
+  }
+
+  const toastStack = page.getByTestId("app-toast-stack");
+  await expect(toastStack).toHaveAttribute("data-expanded", "false");
+  const frontBox = await page.getByTestId("app-toast").boundingBox();
+  const backBox1 = await toastStack.locator('[data-toast-stack-index="1"]').boundingBox();
+  const backBox2 = await toastStack.locator('[data-toast-stack-index="2"]').boundingBox();
+  expect(frontBox).not.toBeNull();
+  expect(backBox1).not.toBeNull();
+  expect(backBox2).not.toBeNull();
+  if (stackBox && frontBox && backBox1 && backBox2) {
+    expect(backBox1.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(backBox1.y).toBeLessThan(frontBox.y);
+    expect(backBox2.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(backBox2.y).toBeLessThan(backBox1.y);
+  }
+
+  await page.getByText("Top latest", { exact: true }).click();
+  await expect(toastStack).toHaveAttribute("data-expanded", "true");
+  await page.getByRole("button", { name: "Act top latest" }).click();
+  await expect(page.getByTestId("top-anchor-log")).toContainText("top latest");
+  const stackMetrics = await toastStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(stackMetrics.maxHeight).toBe("none");
+  expect(stackMetrics.overflowY).toBe("visible");
+  expect(stackMetrics.scrollHeight).toBeLessThanOrEqual(stackMetrics.clientHeight + 1);
+  const expandedMetrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    scrollTop: element.scrollTop,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(expandedMetrics.scrollHeight).toBeGreaterThan(expandedMetrics.clientHeight);
+  expect(expandedMetrics.scrollTop).toBe(0);
+  expect(expandedMetrics.top).toBeGreaterThanOrEqual(0);
+  expect(expandedMetrics.bottom).toBeLessThanOrEqual(240);
+
+  for (let number = 1; number <= 5; number += 1) {
+    const action = page.getByRole("button", { name: `Protected top ${number} action` });
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeVisible();
+    const actionBox = await action.boundingBox();
+    const currentStackBox = await bottomStack.boundingBox();
+    expect(actionBox).not.toBeNull();
+    expect(currentStackBox).not.toBeNull();
+    if (actionBox && currentStackBox) {
+      expect(actionBox.y).toBeGreaterThanOrEqual(currentStackBox.y - 0.5);
+      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(currentStackBox.y + currentStackBox.height + 0.5);
+    }
+    expect(await bottomStack.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await action.click();
+    await expect(page.getByTestId("top-anchor-log")).toContainText(`protected top ${number}`);
+
+    const card = page.getByTestId(`protected-top-${number}`);
+    const close = card.getByRole("button", { name: "Close" });
+    await close.scrollIntoViewIfNeeded();
+    await expect(close).toBeVisible();
+    const closeBox = await close.boundingBox();
+    const closeStackBox = await bottomStack.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(closeStackBox).not.toBeNull();
+    if (closeBox && closeStackBox) {
+      expect(closeBox.y).toBeGreaterThanOrEqual(closeStackBox.y - 0.5);
+      expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(closeStackBox.y + closeStackBox.height + 0.5);
+      expect(closeBox.x).toBeGreaterThanOrEqual(closeStackBox.x - 0.5);
+      expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(closeStackBox.x + closeStackBox.width + 0.5);
+    }
+    await close.click();
+    await expect(card).toHaveCount(0);
+  }
+  await expect(page.getByTestId("top-anchor-log")).toContainText("closed:5");
+
+  const followupAction = page.getByRole("button", { name: "Act top followup" });
+  await followupAction.scrollIntoViewIfNeeded();
+  await expect(followupAction).toBeVisible();
+  await followupAction.click();
+  await expect(page.getByTestId("top-anchor-log")).toContainText("top followup");
+});
+
+test("collapsed ordinary stack cue stays visible in the non-rail bottom stack", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-bottom-collapsed-cue"));
+
+  const bottomStack = page.locator("[data-toast-bottom-stack]");
+  const stack = page.getByTestId("app-toast-stack");
+  await expect(stack).toHaveAttribute("data-expanded", "false");
+  const stackBox = await bottomStack.boundingBox();
+  const frontBox = await page.getByTestId("app-toast").boundingBox();
+  const backBox1 = await stack.locator('[data-toast-stack-index="1"]').boundingBox();
+  const backBox2 = await stack.locator('[data-toast-stack-index="2"]').boundingBox();
+  expect(stackBox).not.toBeNull();
+  expect(frontBox).not.toBeNull();
+  expect(backBox1).not.toBeNull();
+  expect(backBox2).not.toBeNull();
+  if (stackBox && frontBox && backBox1 && backBox2) {
+    expect(frontBox.y).toBeGreaterThanOrEqual(stackBox.y);
+    expect(frontBox.y + frontBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height);
+    expect(backBox1.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(backBox1.y).toBeLessThan(frontBox.y);
+    expect(backBox2.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(backBox2.y).toBeLessThan(backBox1.y);
+  }
+  await expect(page.getByRole("button", { name: "Act cue latest" })).toBeVisible();
+});
+
+test("docked rail expanded stack chains scrolling to protected notices without nested scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail-long"));
+
+  const group = page.getByTestId("browser-rail-toasts");
+  const stack = page.getByTestId("app-toast-stack");
+  await expect(group).toHaveAttribute("data-docked");
+  await expect(stack).toHaveAttribute("data-expanded", "false");
+  await page.getByText(/^Long ordinary latest:/).click();
+  await expect(stack).toHaveAttribute("data-expanded", "true");
+
+  const stackMetrics = await stack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    scrollTop: element.scrollTop,
+  }));
+  expect(stackMetrics.maxHeight).toBe("none");
+  expect(stackMetrics.overflowY).toBe("visible");
+  expect(stackMetrics.scrollHeight).toBeLessThanOrEqual(stackMetrics.clientHeight + 1);
+  expect(stackMetrics.scrollTop).toBe(0);
+
+  const groupMetrics = await group.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(groupMetrics.maxHeight).toBe("208px");
+  expect(groupMetrics.overflowY).toBe("auto");
+  expect(groupMetrics.scrollHeight).toBeGreaterThan(groupMetrics.clientHeight);
+
+  await group.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  const stackBox = await stack.boundingBox();
+  expect(stackBox).not.toBeNull();
+  if (stackBox) {
+    const x = stackBox.x + stackBox.width / 2;
+    const y = Math.max(20, Math.min(220, stackBox.y + 20));
+    await page.mouse.move(x, y);
+  }
+  const beforeWheel = await group.evaluate((element) => element.scrollTop);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => group.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeWheel);
+
+  const protectedAction = page.getByRole("button", { name: "Protected long 3 action" });
+  await protectedAction.scrollIntoViewIfNeeded();
+  await expect(protectedAction).toBeVisible();
+  await protectedAction.click();
+  await expect(page.getByTestId("rail-long-log")).toContainText("protected long 3");
+});
+
 test("non-rail protected notices are bounded by the viewport and stay reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-protected-viewport"));

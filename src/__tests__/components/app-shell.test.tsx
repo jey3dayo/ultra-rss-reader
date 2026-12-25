@@ -6,7 +6,7 @@ import { stubNavigatorPlatform } from "@tests/helpers/navigator-platform";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { flushTestResizeObservers } from "@tests/setup";
-import { StrictMode } from "react";
+import { type ReactNode, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -70,12 +70,17 @@ vi.mock("@/components/app-confirm-dialog", () => ({
 }));
 
 vi.mock("@/components/settings/settings-modal", () => ({
-  SettingsModal: () => {
+  SettingsModal: ({ notifications }: { notifications?: ReactNode }) => {
     if (settingsModalState.shouldThrow) {
       throw new Error("settings modal render failed");
     }
 
-    return <div>Settings Modal</div>;
+    return (
+      <div>
+        Settings Modal
+        {notifications}
+      </div>
+    );
   },
 }));
 
@@ -1370,6 +1375,98 @@ describe("AppShell", () => {
     expect(stack).toHaveClass("toast-stack--expanded");
     expect(bottomStack).toContainElement(stack);
     expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
+  });
+
+  it("bounds browser-open update primary, protected notices, and operation followup in the non-rail stack", () => {
+    const restartUpdate = vi.fn();
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready in browser",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart update", onClick: restartUpdate }],
+      },
+      toastStack: Array.from({ length: 6 }, (_, index) => ({
+        message: `Protected ${index + 1}`,
+        persistent: true,
+        actions: [{ label: `Protected ${index + 1} action`, onClick: vi.fn() }],
+      })),
+      operationToast: {
+        message: "Feed added",
+        variant: "feed-added",
+        actions: [{ label: "Open feed", onClick: vi.fn() }],
+      },
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto", "overscroll-contain");
+    expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+    const updateToast = screen.getByTestId("app-toast");
+    const followup = screen.getByTestId("feed-added-toast");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    expect(bottomStack).toContainElement(updateToast);
+    expect(bottomStack).toContainElement(followup);
+    for (const card of protectedCards) {
+      expect(bottomStack).toContainElement(card);
+    }
+    expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
+    fireEvent.click(within(updateToast).getByRole("button", { name: "Restart update" }));
+    expect(restartUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("switches account settings to a top-anchored bounded stack without remounting toasts", () => {
+    useUiStore.setState({
+      settingsOpen: true,
+      settingsCategory: "general",
+      toastMessage: { message: "Ordinary latest" },
+      toastStack: [
+        {
+          message: "Protected notice",
+          persistent: true,
+          actions: [{ label: "Protected action", onClick: vi.fn() }],
+        },
+        {
+          message: "Recover sync",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry", onClick: vi.fn() }],
+        },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const toast = screen.getByTestId("app-toast");
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack).not.toHaveClass("toast-bottom-stack--top");
+
+    act(() => useUiStore.setState({ settingsCategory: "accounts" }));
+    expect(screen.getByTestId("app-toast")).toBe(toast);
+    expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+    expect(bottomStack).toHaveClass(
+      "toast-bottom-stack--top",
+      "max-h-[calc(100dvh-6rem)]",
+      "sm:max-h-[calc(100dvh-2rem)]",
+    );
+    expect(bottomStack).not.toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack?.parentElement).toHaveClass("top-20", "sm:top-4");
+    const primary = screen.getByTestId("app-toast");
+    const protectedCard = screen.getByTestId("app-toast-protected-0");
+    expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Retry" })[0]).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Protected action" })[0]).toBeVisible();
+
+    act(() => useUiStore.setState({ settingsCategory: "general" }));
+    expect(screen.getByTestId("app-toast")).toBe(toast);
+    expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack).not.toHaveClass("toast-bottom-stack--top");
   });
 
   it("restores focus to the intended survivor when a stacked toast closes with operation and protected notices", async () => {
