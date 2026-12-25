@@ -71,6 +71,8 @@ export function useSidebarControllerSections({
   handleOpenAccountSettings,
   tags,
   tagArticleCounts,
+  isTagArticleCountsError,
+  isTagArticleCountsFetching,
   moveFeedToFolder,
   moveFeedToUnfoldered,
 }: SidebarControllerSectionsParams): SidebarSectionPropsResult {
@@ -205,6 +207,8 @@ export function useSidebarControllerSections({
     feedTreeProps,
     tags,
     tagArticleCounts,
+    isTagArticleCountsError,
+    isTagArticleCountsFetching,
     selection,
     selectTag: handleSelectTag,
     renderTagSectionContextMenu,

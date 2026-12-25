@@ -1,17 +1,51 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
+import { sampleAccounts } from "@tests/helpers/fixtures";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSidebarTagItems } from "@/components/reader/hooks/sidebar/use-sidebar-tag-items";
 import { SidebarFeedTags } from "@/components/reader/reader-feed-tags";
+import { Sidebar } from "@/components/reader/sidebar";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
 
 const fullTag = { id: "full", name: "Full", color: null };
 const emptyTag = { id: "empty", name: "Empty", color: null };
 const feedTag = { id: "linked", account_id: "acc-1", name: "Linked", feed_ids: ["feed-1"] };
 const emptyFeedTag = { id: "unlinked", account_id: "acc-1", name: "Unlinked", feed_ids: [] };
+
+function setupSidebarArticleTagMocks({
+  tags = [fullTag, emptyTag],
+  counts,
+}: {
+  tags?: (typeof fullTag)[];
+  counts: () => unknown;
+}) {
+  setupTauriMocks((cmd) => {
+    switch (cmd) {
+      case "list_accounts":
+        return sampleAccounts;
+      case "list_feeds":
+      case "list_folders":
+      case "list_account_articles":
+      case "list_feed_tags":
+        return [];
+      case "list_tags":
+        return tags;
+      case "get_tag_article_counts":
+        return counts();
+      default:
+        return undefined;
+    }
+  });
+}
 
 describe("hide empty article tags", () => {
   it("hides zero-count tags only when enabled and counts are loaded", () => {
@@ -66,6 +100,79 @@ describe("hide empty article tags", () => {
       }),
     );
     expect(navigated.current.map((item) => item.id)).toEqual(["full"]);
+  });
+});
+
+describe("hide empty article tags in sidebar", () => {
+  beforeEach(() => {
+    useUiStore.setState(useUiStore.getInitialState());
+    useUiStore.getState().selectAccount("acc-1");
+    usePreferencesStore.setState({ prefs: { hide_empty_article_tags: "true" }, loaded: true });
+  });
+
+  it("keeps zero-count article tags visible when a cached count refetch fails", async () => {
+    let failing = false;
+    setupSidebarArticleTagMocks({
+      counts: () => {
+        if (failing) throw new Error("Article count refresh failed");
+        return { full: 2, empty: 0 };
+      },
+    });
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<Sidebar />, { wrapper });
+
+    expect(await screen.findByRole("button", { name: /Full/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument());
+
+    failing = true;
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tagArticleCounts.byAccount("acc-1") });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Empty/ })).toBeInTheDocument());
+  });
+
+  it("keeps zero-count article tags visible while cached counts are refetching", async () => {
+    const pending = createDeferred<Record<string, number>>();
+    let refetching = false;
+    setupSidebarArticleTagMocks({
+      counts: () => (refetching ? pending.promise : { full: 2, empty: 0 }),
+    });
+    const { wrapper, queryClient } = createQueryWrapper();
+    render(<Sidebar />, { wrapper });
+
+    expect(await screen.findByRole("button", { name: /Full/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument());
+
+    refetching = true;
+    let invalidation: Promise<void> | undefined;
+    act(() => {
+      invalidation = queryClient.invalidateQueries({ queryKey: queryKeys.tagArticleCounts.byAccount("acc-1") });
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /Empty/ })).toBeInTheDocument());
+    pending.resolve({ full: 2, empty: 0 });
+    await act(async () => {
+      await invalidation;
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument());
+  });
+
+  it("does not show the no-tags empty label when all article tags are hidden by the filter", async () => {
+    setupSidebarArticleTagMocks({ counts: () => ({ full: 0, empty: 0 }) });
+    const { wrapper } = createQueryWrapper();
+    render(<Sidebar />, { wrapper });
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Full/ })).not.toBeInTheDocument());
+    expect(screen.queryByText("No tags.")).not.toBeInTheDocument();
+  });
+
+  it("shows the no-tags empty label when there are no article tags", async () => {
+    setupSidebarArticleTagMocks({ tags: [], counts: () => ({}) });
+    const { wrapper } = createQueryWrapper();
+    render(<Sidebar />, { wrapper });
+
+    expect(await screen.findByText("No tags.")).toBeInTheDocument();
   });
 });
 
@@ -129,5 +236,27 @@ describe("hide empty feed tags", () => {
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
     await screen.findByRole("button", { name: "Linked" });
     expect(screen.getByRole("button", { name: "Unlinked" })).toBeInTheDocument();
+  });
+
+  it("keeps an open rename dialog and its draft when the row becomes hidden", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [feedTag, emptyFeedTag];
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+
+    fireEvent.contextMenu(await screen.findByRole("button", { name: "Unlinked" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename…" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const name = dialog.getByRole("textbox");
+    await user.type(name, " draft");
+
+    act(() => usePreferencesStore.setState({ prefs: { hide_empty_feed_tags: "true" }, loaded: true }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Unlinked" })).not.toBeInTheDocument());
+
+    expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("Unlinked draft");
   });
 });
