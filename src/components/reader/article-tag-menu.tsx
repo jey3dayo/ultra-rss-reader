@@ -1,14 +1,19 @@
-import { Check, ChevronRight } from "lucide-react";
+import { cn } from "cn";
+import { Check, ChevronRight, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ArticleDto } from "@/api/tauri-commands";
+import { controlChipVariants } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
+import { Menu } from "@/design-system/menu";
 import { useArticleTags, useTagArticle, useTags, useUntagArticle } from "@/hooks/use-tags";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
-export function ArticleTagMenu({ article, onCreateNew }: { article: ArticleDto; onCreateNew: () => void }) {
+type ArticleTagMenuProps = { article: ArticleDto; onCreateNew: () => void };
+
+function ArticleTagMenuPopup({ article, onCreateNew }: ArticleTagMenuProps) {
   const { t } = useTranslation("reader");
   const { data: tags, isError: tagsError, isPending: tagsPending } = useTags();
   const { data: articleTags, isError: articleTagsError, isPending: articleTagsPending } = useArticleTags(article.id);
@@ -44,6 +49,50 @@ export function ArticleTagMenu({ article, onCreateNew }: { article: ArticleDto; 
     )();
 
   return (
+    <ContextMenu.Popup
+      className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
+    >
+      {isPending || isError || !tags?.length ? (
+        <ContextMenu.Item disabled className={contextMenuStyles.item}>
+          {t(isPending ? "article_tags.loading" : isError ? "article_tags.unavailable" : "article_tags.empty")}
+        </ContextMenu.Item>
+      ) : (
+        tags.map((tag) => (
+          <ContextMenu.CheckboxItem
+            key={tag.id}
+            className={`${contextMenuStyles.item} gap-2`}
+            label={tag.name}
+            checked={assignedTagIds.has(tag.id)}
+            disabled={pending.has(tag.id)}
+            onCheckedChange={(checked) => setTag(tag.id, checked)}
+          >
+            <span className="flex size-4 shrink-0 items-center justify-center">
+              <ContextMenu.CheckboxItemIndicator>
+                <Check aria-hidden="true" className="size-4" />
+              </ContextMenu.CheckboxItemIndicator>
+            </span>
+            <span className="truncate" dir="auto" title={tag.name}>
+              {tag.name}
+            </span>
+          </ContextMenu.CheckboxItem>
+        ))
+      )}
+      <ContextMenu.Separator className={contextMenuStyles.separator} />
+      <ContextMenu.Item
+        data-action-id={CONTEXT_MENU_ACTION_IDS.articleCreateTag}
+        className={contextMenuStyles.item}
+        onClick={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCreateTag, onCreateNew, { showToast })}
+      >
+        {t("article_tags.create_new")}
+      </ContextMenu.Item>
+    </ContextMenu.Popup>
+  );
+}
+
+export function ArticleTagMenu({ article, onCreateNew }: ArticleTagMenuProps) {
+  const { t } = useTranslation("reader");
+
+  return (
     <ContextMenu.SubmenuRoot>
       <ContextMenu.SubmenuTrigger className={contextMenuStyles.item}>
         <span className="min-w-0 flex-1">{t("article_tags.title")}</span>
@@ -51,45 +100,43 @@ export function ArticleTagMenu({ article, onCreateNew }: { article: ArticleDto; 
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-          <ContextMenu.Popup
-            className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
-          >
-            {isPending || isError || !tags?.length ? (
-              <ContextMenu.Item disabled className={contextMenuStyles.item}>
-                {t(isPending ? "article_tags.loading" : isError ? "article_tags.unavailable" : "article_tags.empty")}
-              </ContextMenu.Item>
-            ) : (
-              tags.map((tag) => (
-                <ContextMenu.CheckboxItem
-                  key={tag.id}
-                  className={`${contextMenuStyles.item} gap-2`}
-                  label={tag.name}
-                  checked={assignedTagIds.has(tag.id)}
-                  disabled={pending.has(tag.id)}
-                  onCheckedChange={(checked) => setTag(tag.id, checked)}
-                >
-                  <span className="flex size-4 shrink-0 items-center justify-center">
-                    <ContextMenu.CheckboxItemIndicator>
-                      <Check aria-hidden="true" className="size-4" />
-                    </ContextMenu.CheckboxItemIndicator>
-                  </span>
-                  <span className="truncate" dir="auto" title={tag.name}>
-                    {tag.name}
-                  </span>
-                </ContextMenu.CheckboxItem>
-              ))
-            )}
-            <ContextMenu.Separator className={contextMenuStyles.separator} />
-            <ContextMenu.Item
-              data-action-id={CONTEXT_MENU_ACTION_IDS.articleCreateTag}
-              className={contextMenuStyles.item}
-              onClick={createMenuActionHandler(CONTEXT_MENU_ACTION_IDS.articleCreateTag, onCreateNew, { showToast })}
-            >
-              {t("article_tags.create_new")}
-            </ContextMenu.Item>
-          </ContextMenu.Popup>
+          <ArticleTagMenuPopup article={article} onCreateNew={onCreateNew} />
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
+  );
+}
+
+type ArticleTagPickerMenuProps = ArticleTagMenuProps & {
+  triggerLabel: string;
+  compact?: boolean;
+};
+
+export function ArticleTagPickerMenu({
+  article,
+  onCreateNew,
+  triggerLabel,
+  compact = false,
+}: ArticleTagPickerMenuProps) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        type="button"
+        aria-label={triggerLabel}
+        className={cn(
+          controlChipVariants({ size: compact ? "pickerCompact" : "picker", interaction: "action" }),
+          "justify-center rounded-md border text-foreground-soft select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+          "border-border/45 bg-background/12 hover:border-border/60 hover:bg-surface-1/72 hover:text-foreground focus-visible:border-border/60 focus-visible:bg-surface-1/72 focus-visible:text-foreground data-popup-open:border-border/60 data-popup-open:bg-surface-1/72 data-popup-open:text-foreground",
+        )}
+      >
+        <Plus aria-hidden="true" className="size-3" />
+        {compact ? null : <span className="truncate">{triggerLabel}</span>}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={4} align="start" className={contextMenuStyles.positioner}>
+          <ArticleTagMenuPopup article={article} onCreateNew={onCreateNew} />
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }

@@ -1,13 +1,15 @@
+import type { ReactNode } from "react";
 import { FeedTagIcon, TagChip } from "@/design-system";
 import type { TagViewItem } from "@/lib/tags.types";
 
 type ArticleTagChipListProps = {
   label: string;
   assignedTags: readonly TagViewItem[];
+  action?: ReactNode;
 };
 
-export function ArticleTagChipList({ label, assignedTags }: ArticleTagChipListProps) {
-  if (assignedTags.length === 0) return null;
+export function ArticleTagChipList({ label, assignedTags, action }: ArticleTagChipListProps) {
+  if (assignedTags.length === 0 && !action) return null;
 
   return (
     <section
@@ -18,13 +20,16 @@ export function ArticleTagChipList({ label, assignedTags }: ArticleTagChipListPr
         <FeedTagIcon className="size-3.5" />
         {label}
       </h2>
-      <ul className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
-        {assignedTags.map((tag) => (
-          <li key={tag.id} className="min-w-0 max-w-full">
-            <TagChip label={tag.name} color={tag.color} className="max-w-full bg-background/10 pr-2.5" />
-          </li>
-        ))}
-      </ul>
+      {assignedTags.length > 0 ? (
+        <ul className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
+          {assignedTags.map((tag) => (
+            <li key={tag.id} className="min-w-0 max-w-full">
+              <TagChip label={tag.name} color={tag.color} className="max-w-full bg-background/10 pr-2.5" />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {action}
     </section>
   );
 }
