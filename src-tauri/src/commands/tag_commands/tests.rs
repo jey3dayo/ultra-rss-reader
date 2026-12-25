@@ -483,3 +483,82 @@ fn untag_article_missing_link_is_successful_noop_when_targets_exist() {
 
     untag_article_impl(&db, article_id.0, tag_id.0).unwrap();
 }
+
+#[test]
+fn reorder_tags_impl_returns_manual_order_and_rejects_stale_permutations() {
+    let db = test_db();
+    let zulu = create_tag_impl(&db, "Zulu".to_string(), None).unwrap();
+    let alpha = create_tag_impl(&db, "Alpha".to_string(), None).unwrap();
+    let mike = create_tag_impl(&db, "Mike".to_string(), None).unwrap();
+
+    let reordered = reorder_tags_impl(
+        &db,
+        vec![zulu.id.clone(), mike.id.clone(), alpha.id.clone()],
+    )
+    .unwrap();
+
+    assert_eq!(
+        reordered
+            .iter()
+            .map(|tag| tag.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Zulu", "Mike", "Alpha"]
+    );
+
+    for ordered in [
+        vec![zulu.id.clone()],
+        vec![zulu.id.clone(), zulu.id.clone()],
+        vec![zulu.id.clone(), "missing".into()],
+        vec![],
+    ] {
+        let error = reorder_tags_impl(&db, ordered)
+            .expect_err("invalid article tag permutation should be rejected");
+        assert!(matches!(
+            error,
+            AppError::UserVisible { message }
+                if message == "Tag list is out of date. Try again."
+        ));
+    }
+    let guard = db.lock().unwrap();
+    let tags = SqliteTagRepository::new(guard.reader())
+        .find_all_ordered()
+        .unwrap();
+    assert_eq!(
+        tags.iter().map(|tag| tag.name.as_str()).collect::<Vec<_>>(),
+        ["Zulu", "Mike", "Alpha"]
+    );
+}
+
+#[test]
+fn reorder_tags_impl_does_not_change_feed_tag_order() {
+    let db = test_db();
+    {
+        let guard = db.lock().unwrap();
+        guard
+            .writer()
+            .execute_batch(
+                "INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Account');
+                 INSERT INTO feed_tags (account_id, id, name) VALUES
+                   ('a', 'feed-zulu', 'Zulu'), ('a', 'feed-alpha', 'Alpha');",
+            )
+            .unwrap();
+    }
+    let zulu = create_tag_impl(&db, "Zulu".to_string(), None).unwrap();
+    let alpha = create_tag_impl(&db, "Alpha".to_string(), None).unwrap();
+
+    reorder_tags_impl(&db, vec![zulu.id, alpha.id]).unwrap();
+
+    let guard = db.lock().unwrap();
+    let feed_tags =
+        crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository::new(guard.reader(), "a")
+            .unwrap()
+            .list_ordered()
+            .unwrap();
+    assert_eq!(
+        feed_tags
+            .iter()
+            .map(|tag| tag.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Alpha", "Zulu"]
+    );
+}

@@ -385,6 +385,8 @@ export function setupDevMocks(
         throw desktopOnlyTagFiles();
       case "list_feed_tags":
         return feedTagMockCommands.listMockFeedTags(parseBrowserMockArgs("list_feed_tags", rawIpcPayload));
+      case "reorder_feed_tags":
+        return feedTagMockCommands.reorderMockFeedTags(parseBrowserMockArgs("reorder_feed_tags", rawIpcPayload));
       case "create_feed_tag":
         return feedTagMockCommands.createMockFeedTag(parseBrowserMockArgs("create_feed_tag", rawIpcPayload));
       case "rename_feed_tag":
@@ -403,6 +405,8 @@ export function setupDevMocks(
         );
       case "list_tags":
         return tagMockCommands.listMockTags();
+      case "reorder_tags":
+        return tagMockCommands.reorderMockTags(parseBrowserMockArgs("reorder_tags", rawIpcPayload));
       case "create_tag":
         return tagMockCommands.createMockTag(parseBrowserMockArgs("create_tag", rawIpcPayload));
       case "create_tag_and_assign_article":

@@ -7,7 +7,7 @@ import { RenameTagDialogView } from "@/components/reader/rename-tag-dialog-view"
 import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import { TAG_COLOR_PRESETS } from "@/design-system";
-import { useCreateTag, useDeleteTag, useRenameTag, useTags } from "@/hooks/use-tags";
+import { useCreateTag, useDeleteTag, useRenameTag, useReorderTags, useTags } from "@/hooks/use-tags";
 import { hasDuplicateTagName } from "@/lib/tag/tag-name";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { useUiStore } from "@/stores/ui-store";
@@ -136,6 +136,8 @@ type NamedTagSettingsProps = {
   before?: (disabled: boolean) => ReactNode;
   onOpenSubscriptions?: (tagId: string) => void;
   subscriptionCountAriaLabel?: (tag: ManagedTag) => string;
+  onReorder?: (orderedIds: readonly string[]) => Promise<boolean>;
+  reordering?: boolean;
 };
 
 export function NamedTagSettings({
@@ -157,6 +159,8 @@ export function NamedTagSettings({
   before,
   onOpenSubscriptions,
   subscriptionCountAriaLabel,
+  onReorder,
+  reordering = false,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -178,7 +182,7 @@ export function NamedTagSettings({
   });
   const { editingTag, editRevision, deletingTag, renameColor } = state;
   const { trimmed, nameChanged, editDirty, editDisabled } = getTagEditState(state, article, writable);
-  const tagPending = creating || renaming || deleting;
+  const tagPending = creating || renaming || deleting || reordering;
 
   useLayoutEffect(() => {
     if (deletingTag || tagPending || returnAfterDelete.current === null) return;
@@ -342,6 +346,8 @@ export function NamedTagSettings({
         }
         onOpenSubscriptions={onOpenSubscriptions}
         subscriptionCountAriaLabel={subscriptionCountAriaLabel}
+        onReorder={onReorder}
+        reordering={reordering}
       />
       <ManagedTagDialogs
         state={state}
@@ -454,6 +460,7 @@ export function TagsSettings() {
   const create = useCreateTag();
   const rename = useRenameTag();
   const remove = useDeleteTag();
+  const reorder = useReorderTags();
   return (
     <NamedTagSettings
       kind="tag"
@@ -465,9 +472,18 @@ export function TagsSettings() {
       creating={create.isPending}
       renaming={rename.isPending}
       deleting={remove.isPending}
+      reordering={reorder.isPending}
       create={(name) => create.mutateAsync({ name })}
       rename={(tagId, name, color) => rename.mutateAsync({ tagId, name, color })}
       remove={(tagId) => remove.mutateAsync({ tagId })}
+      onReorder={async (orderedIds) => {
+        try {
+          await reorder.mutateAsync({ orderedIds: [...orderedIds] });
+          return true;
+        } catch {
+          return false;
+        }
+      }}
     />
   );
 }

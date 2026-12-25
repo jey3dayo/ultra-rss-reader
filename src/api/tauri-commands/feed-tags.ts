@@ -14,11 +14,19 @@ import {
   previewFeedTagImportArgs,
   removeFeedTagLinksArgs,
   renameFeedTagArgs,
+  reorderFeedTagsArgs,
 } from "@/api/schemas";
 import { safeInvoke } from "./runtime";
 
 export const listFeedTags = (accountId: string) =>
   safeInvoke("list_feed_tags", { response: FeedTagDtoListSchema, args: listFeedTagsArgs }, { accountId });
+
+export const reorderFeedTags = (accountId: string, orderedTagIds: readonly string[]) =>
+  safeInvoke(
+    "reorder_feed_tags",
+    { response: FeedTagDtoListSchema, args: reorderFeedTagsArgs },
+    { accountId, orderedTagIds: [...orderedTagIds] },
+  );
 
 export const createFeedTag = (accountId: string, name: string) =>
   safeInvoke("create_feed_tag", { response: FeedTagDtoSchema, args: createFeedTagArgs }, { accountId, name });

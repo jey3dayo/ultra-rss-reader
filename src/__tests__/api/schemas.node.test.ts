@@ -78,6 +78,8 @@ import {
   recordArticleViewArgs,
   renameFeedArgs,
   renameTagArgs,
+  reorderFeedTagsArgs,
+  reorderTagsArgs,
   SCHEMA_PARSE_FAILURE_ACTION_STATE,
   SettingsProfileImportResultSchema,
   SettingsProfileSchema,
@@ -3003,6 +3005,24 @@ describe("command args schemas", () => {
     ).toThrow();
   });
 
+  it("parses tag reorder args as ordered id lists and rejects invalid ids", () => {
+    expect(parse(reorderTagsArgs, { orderedTagIds: [" tag-2 ", "tag-1"] })).toEqual({
+      orderedTagIds: ["tag-2", "tag-1"],
+    });
+    expect(parse(reorderTagsArgs, { orderedTagIds: [] })).toEqual({ orderedTagIds: [] });
+    expect(() => parse(reorderTagsArgs, { orderedTagIds: ["tag-1", ""] })).toThrow("Command id must not be blank");
+    expect(() => parse(reorderTagsArgs, { orderedTagIds: ["tag-1", "   "] })).toThrow("Command id must not be blank");
+    expect(parse(reorderFeedTagsArgs, { accountId: "acc-1", orderedTagIds: ["work", "art"] })).toEqual({
+      accountId: "acc-1",
+      orderedTagIds: ["work", "art"],
+    });
+    expect(parse(reorderFeedTagsArgs, { accountId: "acc-1", orderedTagIds: [] })).toEqual({
+      accountId: "acc-1",
+      orderedTagIds: [],
+    });
+    expect(() => parse(reorderFeedTagsArgs, { accountId: "acc-1", orderedTagIds: ["work", " art "] })).toThrow();
+    expect(() => parse(reorderFeedTagsArgs, { accountId: "acc-1", orderedTagIds: ["work", ""] })).toThrow();
+  });
   it("types command args schema lookup by known command names", () => {
     const knownCommand = "list_articles" satisfies CommandWithArgs;
     const unknownCommand = "list_accounts";

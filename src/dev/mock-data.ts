@@ -818,6 +818,7 @@ export const mockAccounts: AccountDto[] = mockRuntimeState.accounts;
 export const mockFolders: FolderDto[] = mockRuntimeState.folders;
 export const mockFeeds: FeedDto[] = mockRuntimeState.feeds;
 export const mockFeedTags: FeedTagDto[] = [];
+export const mockFeedTagOrder = new Map<string, string[]>();
 export const mockTags: TagDto[] = mockRuntimeState.tags;
 export const mockArticleTags: MockArticleTag[] = mockRuntimeState.articleTags;
 export const mockArticles: ArticleDto[] = mockRuntimeState.articles;
@@ -833,6 +834,7 @@ export function resetMockDataForDevMocks() {
   resetMockItems(mockFolders, nextRuntimeState.folders);
   resetMockItems(mockFeeds, nextRuntimeState.feeds);
   mockFeedTags.length = 0;
+  mockFeedTagOrder.clear();
   resetMockItems(mockTags, nextRuntimeState.tags);
   resetMockItems(mockArticleTags, nextRuntimeState.articleTags);
   resetMockItems(mockArticles, nextRuntimeState.articles);

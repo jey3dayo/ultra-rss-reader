@@ -51,6 +51,16 @@ function setup(
       case "list_feed_tags":
         if (renamed && failRefresh) throw { type: "UserVisible", message: "Refresh failed" };
         return labels.filter(({ account_id }) => account_id === args.accountId);
+      case "reorder_feed_tags": {
+        const accountTags = labels.filter(({ account_id }) => account_id === args.accountId);
+        const byId = new Map(accountTags.map((tag) => [tag.id, tag]));
+        const ordered = (Array.isArray(args.orderedTagIds) ? args.orderedTagIds : []).flatMap((id) => {
+          const tag = typeof id === "string" ? byId.get(id) : undefined;
+          return tag ? [tag] : [];
+        });
+        labels = [...labels.filter(({ account_id }) => account_id !== args.accountId), ...ordered];
+        return ordered;
+      }
       case "create_feed_tag": {
         const entry = { id: "new", account_id: args.accountId, name: args.name, feed_ids: [] };
         labels = [...labels, entry];
@@ -330,4 +340,28 @@ it("allows a local color retry but not a second name change when the post-rename
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit feed tag" })).toBeNull());
   expect(localStorage.getItem(STORAGE_KEYS.feedTagColors)).toContain("#6f8eb8");
   expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag")).toHaveLength(1);
+});
+
+it("reorders feed tags for the selected account through the full ordered id list", async () => {
+  const user = userEvent.setup();
+  const calls = setup();
+  await screen.findByTestId("tags-settings-row-work");
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+
+  await user.keyboard("{ArrowUp}");
+
+  await waitFor(() =>
+    expect(calls).toContainEqual({
+      cmd: "reorder_feed_tags",
+      args: { accountId: "account-1", orderedTagIds: ["art", "work"] },
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByTestId(/^tags-settings-row-/).map((row) => row.dataset.testid)).toEqual([
+      "tags-settings-row-art",
+      "tags-settings-row-work",
+    ]),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Moved “Art” to position 1 of 2");
 });

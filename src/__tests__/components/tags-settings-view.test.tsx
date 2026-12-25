@@ -1,7 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
+import i18n from "@/lib/i18n";
 
 const labels = {
   title: "Tags",
@@ -90,5 +91,151 @@ describe("TagsSettingsView", () => {
     expect(unsetMarker).toHaveClass("mt-1", "size-4", "shrink-0", "rounded-full");
     expect(unsetMarker).toHaveClass("border", "border-foreground-muted", "bg-transparent");
     expect(unsetMarker.nextElementSibling?.contains(screen.getByText("Later"))).toBe(true);
+  });
+});
+
+describe("TagsSettingsView reordering", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  const orderedTags = [
+    { id: "tag-1", name: "Later", color: "#cf7868" },
+    { id: "tag-2", name: "Reference", color: null },
+    { id: "tag-3", name: "Tech", color: null },
+  ];
+
+  function mockRowRects() {
+    for (const [index, tag] of orderedTags.entries()) {
+      const row = screen.getByTestId(`tags-settings-row-${tag.id}`);
+      row.getBoundingClientRect = vi.fn(() => new DOMRect(0, index * 40, 400, 40));
+    }
+  }
+
+  it("moves rows with arrow keys, keeps focus, and announces the new position", async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn(async () => true);
+    const { rerender } = render(
+      <TagsSettingsView {...labels} tags={orderedTags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />,
+    );
+    const handle = screen.getByRole("button", { name: "Drag Later" });
+    handle.focus();
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(onReorder).toHaveBeenCalledWith(["tag-2", "tag-1", "tag-3"]));
+    expect(screen.getByRole("status")).toHaveTextContent("Moved “Later” to position 2 of 3");
+    rerender(
+      <TagsSettingsView
+        {...labels}
+        tags={[orderedTags[1], orderedTags[0], orderedTags[2]]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onReorder={onReorder}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Drag Later" })).toHaveFocus();
+
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() => expect(onReorder).toHaveBeenLastCalledWith(["tag-1", "tag-2", "tag-3"]));
+    expect(screen.getByRole("status")).toHaveTextContent("Moved “Later” to position 1 of 3");
+  });
+
+  it("keeps keyboard reorder and its order announcement under reduced motion", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        media: "(prefers-reduced-motion: reduce)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    try {
+      const onReorder = vi.fn(async () => true);
+      render(
+        <TagsSettingsView {...labels} tags={orderedTags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />,
+      );
+      const handle = screen.getByRole("button", { name: "Drag Reference" });
+      handle.focus();
+
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(onReorder).toHaveBeenCalledWith(["tag-1", "tag-3", "tag-2"]));
+      expect(screen.getByRole("status")).toHaveTextContent("Moved “Reference” to position 3 of 3");
+      expect(handle).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows an insertion line while dragging and persists only on drop", async () => {
+    const onReorder = vi.fn(async () => true);
+    render(
+      <TagsSettingsView {...labels} tags={orderedTags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />,
+    );
+    mockRowRects();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Drag Later" }), {
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 70, pointerId: 1 });
+
+    expect(screen.getByTestId("tags-settings-insertion-line")).toBeInTheDocument();
+    expect(onReorder).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
+
+    await waitFor(() => expect(onReorder).toHaveBeenCalledTimes(1));
+    expect(onReorder).toHaveBeenCalledWith(["tag-2", "tag-1", "tag-3"]);
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+  });
+
+  it("cancels a pointer drag with Escape without saving or changing the order", () => {
+    const onReorder = vi.fn(async () => true);
+    render(
+      <TagsSettingsView {...labels} tags={orderedTags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />,
+    );
+    mockRowRects();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Drag Later" }), {
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 70, pointerId: 1 });
+    expect(screen.getByTestId("tags-settings-insertion-line")).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(screen.getByTestId("tags-settings-row-tag-1")).toBeInTheDocument();
+  });
+
+  it("cancels a pointer drag with pointercancel without saving", () => {
+    const onReorder = vi.fn(async () => true);
+    render(
+      <TagsSettingsView {...labels} tags={orderedTags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />,
+    );
+    mockRowRects();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Drag Later" }), {
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 70, pointerId: 1 });
+    expect(screen.getByTestId("tags-settings-insertion-line")).toBeInTheDocument();
+
+    fireEvent.pointerCancel(window, { clientX: 20, clientY: 70, pointerId: 1 });
+
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+    expect(onReorder).not.toHaveBeenCalled();
   });
 });

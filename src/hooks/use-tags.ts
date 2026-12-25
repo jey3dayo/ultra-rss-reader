@@ -1,3 +1,4 @@
+import { Result } from "@praha/byethrow";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -9,12 +10,15 @@ import {
   listArticlesByTag,
   listTags,
   renameTag,
+  reorderTags,
+  type TagDto,
   tagArticle,
   untagArticle,
 } from "@/api/tauri-commands";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery, unwrapReadQueryResult } from "@/hooks/create-query";
 import { articleQueryOptions, READER_ARTICLE_PAGE_SIZE, useInfiniteArticleQuery } from "@/hooks/use-articles";
+import { useTagOrderReorder } from "@/hooks/use-tag-order-reorder";
 import {
   invalidateArticleMutationQueries,
   invalidateQueryKeysLogOnly,
@@ -108,6 +112,13 @@ export function useTags() {
   return useQuery({
     queryKey: tagQueryKeys.tags.root,
     queryFn: () => listTags().then(unwrapReadQueryResult),
+  });
+}
+
+export function useReorderTags() {
+  return useTagOrderReorder<TagDto>({
+    queryKey: tagQueryKeys.tags.root,
+    reorder: async (orderedIds) => Result.unwrap(await reorderTags(orderedIds)),
   });
 }
 

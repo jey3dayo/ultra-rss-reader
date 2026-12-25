@@ -263,3 +263,71 @@ describe("hide empty feed tags", () => {
     expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("Unlinked draft");
   });
 });
+
+describe("manual tag order with hidden sidebar tags", () => {
+  it("keeps feed tag manual order when a hidden tag is selected and shown again", async () => {
+    useUiStore.setState(useUiStore.getInitialState());
+    useUiStore.getState().selectAccount("acc-1");
+    usePreferencesStore.setState({ prefs: { hide_empty_feed_tags: "true" }, loaded: true });
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") {
+        return [
+          { id: "work", account_id: "acc-1", name: "Work", feed_ids: ["feed-1"] },
+          { id: "hidden", account_id: "acc-1", name: "Hidden", feed_ids: [] },
+          { id: "art", account_id: "acc-1", name: "Art", feed_ids: ["feed-2"] },
+        ];
+      }
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+
+    const visibleOrder = () =>
+      screen
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"))
+        .filter((name): name is string => name === "Work" || name === "Hidden" || name === "Art");
+    await screen.findByRole("button", { name: "Work" });
+    expect(visibleOrder()).toEqual(["Work", "Art"]);
+
+    act(() => useUiStore.getState().selectFeedTag("acc-1", "hidden"));
+    await waitFor(() => expect(visibleOrder()).toEqual(["Work", "Hidden", "Art"]));
+
+    act(() => useUiStore.getState().selectAll());
+    await waitFor(() => expect(visibleOrder()).toEqual(["Work", "Art"]));
+
+    act(() => usePreferencesStore.setState({ prefs: { hide_empty_feed_tags: "false" }, loaded: true }));
+    await waitFor(() => expect(visibleOrder()).toEqual(["Work", "Hidden", "Art"]));
+  });
+
+  it("keeps article tag manual order when a hidden tag is selected and shown again", () => {
+    const { result } = renderHook(() =>
+      useSidebarTagItems({
+        tags: [
+          { id: "work", name: "Work", color: null },
+          { id: "hidden", name: "Hidden", color: null },
+          { id: "art", name: "Art", color: null },
+        ],
+        tagArticleCounts: { work: 1, hidden: 0, art: 1 },
+        selection: { type: "tag", tagId: "hidden" },
+        hideEmpty: true,
+      }),
+    );
+    expect(result.current.map((item) => item.id)).toEqual(["work", "hidden", "art"]);
+
+    const { result: hiddenAgain } = renderHook(() =>
+      useSidebarTagItems({
+        tags: [
+          { id: "work", name: "Work", color: null },
+          { id: "hidden", name: "Hidden", color: null },
+          { id: "art", name: "Art", color: null },
+        ],
+        tagArticleCounts: { work: 1, hidden: 0, art: 1 },
+        selection: { type: "all" },
+        hideEmpty: false,
+      }),
+    );
+    expect(hiddenAgain.current.map((item) => item.id)).toEqual(["work", "hidden", "art"]);
+  });
+});

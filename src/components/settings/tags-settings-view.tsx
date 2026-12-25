@@ -1,7 +1,9 @@
 import { cn } from "cn";
-import { ChevronRight, Pencil, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRight, GripVertical, Pencil, Trash2 } from "lucide-react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useTagListDrag } from "@/components/settings/hooks/use-tag-list-drag";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
@@ -11,6 +13,7 @@ import {
   SETTINGS_LIST_ROW_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
+import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
 import type { TagViewItem } from "@/lib/tags.types";
 
 type TagsSettingsListItem = TagViewItem & { countLabel?: string };
@@ -33,6 +36,8 @@ type TagsSettingsViewProps = {
   onDelete: (tagId: string) => void;
   onOpenSubscriptions?: (tagId: string) => void;
   subscriptionCountAriaLabel?: (tag: TagsSettingsListItem) => string;
+  onReorder?: (orderedIds: readonly string[]) => Promise<boolean>;
+  reordering?: boolean;
 };
 
 export function TagsSettingsView({
@@ -53,10 +58,78 @@ export function TagsSettingsView({
   onDelete,
   onOpenSubscriptions,
   subscriptionCountAriaLabel,
+  onReorder,
+  reordering = false,
 }: TagsSettingsViewProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
   const ready = !loadPending && !loadFailureState;
+  const [liveRegionMessage, setLiveRegionMessage] = useState<string | null>(null);
+  const pendingFocusTagIdRef = useRef<string | null>(null);
+  const tagIds = tags.map((tag) => tag.id);
+  const canReorder = Boolean(onReorder) && !actionsDisabled && !reordering && tags.length > 1;
+
+  const { listRef, draggedId, insertionIndex, handlePointerDown } = useTagListDrag({
+    enabled: canReorder,
+    itemIds: tagIds,
+    onDrop: (tagId, targetIndex) => {
+      if (!onReorder) return;
+      const result = buildTagOrderAfterDrop(tagIds, tagId, targetIndex);
+      if (!result) return;
+      const movedTag = tags.find((tag) => tag.id === tagId);
+      pendingFocusTagIdRef.current = tagId;
+      void onReorder(result.orderedIds).then((saved) => {
+        if (!saved) {
+          if (pendingFocusTagIdRef.current === tagId) pendingFocusTagIdRef.current = null;
+          return;
+        }
+        if (movedTag) {
+          setLiveRegionMessage(
+            t("tag_manage.reorder_moved", {
+              name: movedTag.name,
+              position: result.position,
+              total: tags.length,
+            }),
+          );
+        }
+      });
+    },
+  });
+
+  useLayoutEffect(() => {
+    const tagId = pendingFocusTagIdRef.current;
+    if (!tagId || !tags.some((tag) => tag.id === tagId)) return;
+    const handle = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-tag-reorder-handle]") ?? []).find(
+      (item) => item.dataset.tagReorderHandle === tagId,
+    );
+    if (!handle) return;
+    pendingFocusTagIdRef.current = null;
+    handle.focus({ preventScroll: true });
+  }, [listRef, tags]);
+
+  const handleReorderKeyDown = (tag: TagsSettingsListItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!canReorder || !onReorder || draggedId !== null) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const direction = event.key === "ArrowUp" ? "up" : "down";
+    const result = buildTagOrderAfterMove(tagIds, tag.id, direction);
+    if (!result) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pendingFocusTagIdRef.current = tag.id;
+    void onReorder(result.orderedIds).then((saved) => {
+      if (!saved) {
+        if (pendingFocusTagIdRef.current === tag.id) pendingFocusTagIdRef.current = null;
+        return;
+      }
+      setLiveRegionMessage(
+        t("tag_manage.reorder_moved", {
+          name: tag.name,
+          position: result.position,
+          total: tags.length,
+        }),
+      );
+    });
+  };
 
   return (
     <SettingsContentLayout
@@ -65,6 +138,9 @@ export function TagsSettingsView({
       titleLayout="stacked-left"
       outerTestId="tags-settings-root"
     >
+      <div role="status" aria-live="polite" className="sr-only">
+        {liveRegionMessage}
+      </div>
       <div className="space-y-5">
         {before}
         {createForm}
@@ -96,17 +172,35 @@ export function TagsSettingsView({
           ) : tags.length === 0 ? (
             <p className="text-sm text-foreground-soft">{emptyState}</p>
           ) : (
-            <ul className="@container/managed-tags m-0 list-none p-0">
-              {tags.map((tag) => (
+            <ul ref={listRef} className="@container/managed-tags m-0 list-none p-0">
+              {tags.map((tag, index) => (
                 <li
                   key={tag.id}
                   data-testid={`tags-settings-row-${tag.id}`}
+                  data-tag-reorder-target="true"
+                  data-tag-reorder-row={tag.id}
                   className={cn(
-                    "motion-contextual-surface flex items-center justify-between gap-2 border-b last:border-b-0",
+                    "relative motion-contextual-surface flex items-center justify-between gap-2 border-b last:border-b-0",
                     SETTINGS_LIST_ROW_CLASS,
                     SETTINGS_DIVIDER_CLASS,
+                    draggedId === tag.id && "opacity-60",
                   )}
                 >
+                  <TagReorderInsertionLine visible={draggedId !== null && insertionIndex === index} />
+                  <SettingsActionButton
+                    type="button"
+                    size="icon"
+                    tone="subtle"
+                    disabled={!canReorder}
+                    aria-label={t("tag_manage.drag_handle", { name: tag.name })}
+                    aria-keyshortcuts="ArrowUp ArrowDown"
+                    data-tag-reorder-handle={tag.id}
+                    onPointerDown={(event) => handlePointerDown(tag.id, event)}
+                    onKeyDown={(event) => handleReorderKeyDown(tag, event)}
+                    className="cursor-grab touch-none select-none active:cursor-grabbing"
+                  >
+                    <GripVertical className="size-3.5" aria-hidden="true" />
+                  </SettingsActionButton>
                   <div className="flex min-w-0 flex-1 items-start gap-2.5">
                     <span
                       aria-hidden="true"
@@ -170,6 +264,10 @@ export function TagsSettingsView({
                       <Trash2 className="size-3.5" />
                     </SettingsActionButton>
                   </div>
+                  <TagReorderInsertionLine
+                    visible={draggedId !== null && insertionIndex === tags.length && index === tags.length - 1}
+                    className="-bottom-px top-auto"
+                  />
                 </li>
               ))}
             </ul>
@@ -177,5 +275,19 @@ export function TagsSettingsView({
         </SettingsSection>
       </div>
     </SettingsContentLayout>
+  );
+}
+
+function TagReorderInsertionLine({ visible, className }: { visible: boolean; className?: string }) {
+  if (!visible) return null;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="tags-settings-insertion-line"
+      className={cn(
+        "pointer-events-none absolute right-0 left-0 z-20 h-0.5 rounded-full bg-primary/85 -top-px",
+        className,
+      )}
+    />
   );
 }

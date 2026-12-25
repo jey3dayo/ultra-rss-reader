@@ -11,6 +11,7 @@ const tagHooks = vi.hoisted(() => ({
   createTagMutateAsync: vi.fn<(input: { name: string; color?: string | null }) => Promise<unknown>>(),
   renameTagMutateAsync: vi.fn<(input: { tagId: string; name: string; color?: string | null }) => Promise<unknown>>(),
   deleteTagMutateAsync: vi.fn<(input: { tagId: string }) => Promise<unknown>>(),
+  reorderTagMutateAsync: vi.fn<(input: { orderedIds: string[] }) => Promise<unknown>>(),
   useRegisterSettingsDirtyState: vi.fn(),
 }));
 
@@ -25,6 +26,10 @@ vi.mock("@/hooks/use-tags", () => ({
     isPending: false,
     mutateAsync: tagHooks.deleteTagMutateAsync,
   }),
+  useReorderTags: () => ({
+    isPending: false,
+    mutateAsync: tagHooks.reorderTagMutateAsync,
+  }),
 }));
 
 vi.mock("@/components/settings/hooks/use-settings-dirty-state-registry", () => ({
@@ -38,6 +43,7 @@ describe("TagsSettings", () => {
     tagHooks.createTagMutateAsync.mockReset();
     tagHooks.renameTagMutateAsync.mockReset();
     tagHooks.deleteTagMutateAsync.mockReset();
+    tagHooks.reorderTagMutateAsync.mockReset();
     tagHooks.useRegisterSettingsDirtyState.mockReset();
     useUiStore.setState(useUiStore.getInitialState());
   });
