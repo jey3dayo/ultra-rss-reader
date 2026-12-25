@@ -11,7 +11,10 @@ pub fn user_facing_error_support_policy(error: &AppError) -> UserFacingErrorSupp
         AppError::UserVisible { .. }
         | AppError::UserVisibleWithKind { .. }
         | AppError::UserVisibleDatabaseMigration { .. }
-        | AppError::CredentialStore { .. } => UserFacingErrorSupportPolicy::StableSupportCodeOnly,
+        | AppError::CredentialStore { .. }
+        | AppError::UserVisibleCredentialRollback { .. } => {
+            UserFacingErrorSupportPolicy::StableSupportCodeOnly
+        }
         AppError::Retryable { .. } | AppError::RetryableWithMetadata { .. } => {
             UserFacingErrorSupportPolicy::EphemeralDiagnosticsIdForLogs
         }
@@ -380,7 +383,8 @@ mod tests {
             AppError::UserVisible { message }
             | AppError::UserVisibleWithKind { message, .. }
             | AppError::UserVisibleDatabaseMigration { message, .. }
-            | AppError::CredentialStore { message, .. } => {
+            | AppError::CredentialStore { message, .. }
+            | AppError::UserVisibleCredentialRollback { message, .. } => {
                 panic!("network errors should be retryable, got user-visible: {message}");
             }
         }
@@ -409,7 +413,8 @@ mod tests {
                 }
                 AppError::Retryable { message }
                 | AppError::RetryableWithMetadata { message, .. }
-                | AppError::CredentialStore { message, .. } => {
+                | AppError::CredentialStore { message, .. }
+                | AppError::UserVisibleCredentialRollback { message, .. } => {
                     panic!("non-network errors should be user-visible, got retryable: {message}");
                 }
             }
@@ -437,7 +442,8 @@ mod tests {
                 | AppError::UserVisibleDatabaseMigration { message, .. }
                 | AppError::Retryable { message }
                 | AppError::RetryableWithMetadata { message, .. }
-                | AppError::CredentialStore { message, .. } => message,
+                | AppError::CredentialStore { message, .. }
+                | AppError::UserVisibleCredentialRollback { message, .. } => message,
             };
 
             assert!(

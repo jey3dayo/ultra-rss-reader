@@ -25,6 +25,7 @@ fn sqlite_errors_map_to_persistence_and_user_visible_app_errors() {
         | AppError::UserVisibleWithKind { message, .. }
         | AppError::UserVisibleDatabaseMigration { message, .. }
         | AppError::RetryableWithMetadata { message, .. }
+        | AppError::UserVisibleCredentialRollback { message, .. }
         | AppError::CredentialStore { message, .. } => {
             panic!("sqlite persistence errors must not become retryable: {message}");
         }
@@ -63,6 +64,7 @@ fn provider_boundary_errors_keep_internal_kind_and_user_visible_messages() {
             AppError::Retryable { message }
             | AppError::UserVisibleDatabaseMigration { message, .. }
             | AppError::RetryableWithMetadata { message, .. }
+            | AppError::UserVisibleCredentialRollback { message, .. }
             | AppError::CredentialStore { message, .. } => {
                 panic!("provider boundary errors must not become retryable: {message}");
             }
@@ -155,6 +157,7 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
                 AppError::UserVisible { message }
                 | AppError::UserVisibleWithKind { message, .. }
                 | AppError::UserVisibleDatabaseMigration { message, .. }
+                | AppError::UserVisibleCredentialRollback { message, .. }
                 | AppError::CredentialStore { message, .. },
                 false,
             ) => {
@@ -170,6 +173,7 @@ fn provider_boundary_errors_keep_category_and_recovery_surface() {
                 AppError::UserVisible { message }
                 | AppError::UserVisibleWithKind { message, .. }
                 | AppError::UserVisibleDatabaseMigration { message, .. }
+                | AppError::UserVisibleCredentialRollback { message, .. }
                 | AppError::CredentialStore { message, .. },
                 true,
             ) => {

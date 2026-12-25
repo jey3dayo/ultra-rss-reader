@@ -7,6 +7,7 @@ import { getUrlValidationKind } from "@/api/schemas/commands/url";
 import {
   CLOUDFLARE_ACCESS_RECOVERY_REQUIRED,
   isCloudflareAccessRollbackFailure,
+  validCredentialRollbackTargets,
 } from "@/lib/account/cloudflare-access-error";
 import { redactRuntimeDiagnosticText } from "@/lib/runtime/diagnostics";
 import { createSchemaParseAppError, RESPONSE_VALIDATION_MESSAGE } from "@/lib/ui-errors";
@@ -133,7 +134,13 @@ function toRedactedCommandError(error: unknown): AppError {
   if (parsed.success) {
     const appError = parsed.output;
     if (isCloudflareAccessRollbackFailure(appError)) {
-      return { type: "UserVisible", kind: appError.kind, message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED };
+      const targets = validCredentialRollbackTargets(appError);
+      return {
+        type: "UserVisible",
+        kind: appError.kind,
+        message: CLOUDFLARE_ACCESS_RECOVERY_REQUIRED,
+        ...(targets === undefined ? {} : { credential_rollback_targets: [...targets] }),
+      };
     }
     if (appError.type !== "Diagnostics") {
       return { ...appError, message: REDACTED_CREDENTIAL_OPERATION_MESSAGE };

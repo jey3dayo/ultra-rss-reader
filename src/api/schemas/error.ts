@@ -83,6 +83,7 @@ export const AppErrorSchema = v.variant("type", [
       message: appErrorMessageSchema,
       kind: appErrorKindSchema,
       credential_failure: v.optional(CredentialFailureSchema),
+      credential_rollback_targets: v.optional(v.array(v.picklist(CREDENTIAL_FAILURE_TARGETS))),
     }),
   ),
   unwrapStrictObjectSchema(

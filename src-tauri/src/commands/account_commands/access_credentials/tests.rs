@@ -573,18 +573,81 @@ fn cloudflare_access_rollback_failure_explicitly_requires_recovery() {
         || Ok(()),
     )
     .unwrap_err();
-    assert!(matches!(
-        error,
-        AppError::UserVisibleWithKind {
-            kind: AppErrorKind::CredentialRollbackFailed,
-            ..
-        }
-    ));
+    if let AppError::UserVisibleCredentialRollback {
+        credential_rollback_targets,
+        ..
+    } = &error
+    {
+        assert_eq!(
+            credential_rollback_targets,
+            &vec![CredentialRollbackTarget::CloudflareAccess]
+        );
+    } else {
+        panic!("expected credential rollback failure");
+    }
     assert!(!error.to_string().contains("new-dummy-secret"));
     assert_eq!(
         store.password.borrow().as_deref(),
         Some("old-dummy-password")
     );
+}
+
+#[test]
+fn credential_rollback_targets_both_when_password_and_access_restores_fail() {
+    let store = configured();
+    *store.failures.borrow_mut() = vec!["verify", "save", "password_save"];
+    let error = persist_account_credentials(
+        &account(),
+        Some("new-password"),
+        &replace(),
+        false,
+        &store,
+        || Ok(()),
+    )
+    .unwrap_err();
+    if let AppError::UserVisibleCredentialRollback {
+        credential_rollback_targets,
+        ..
+    } = &error
+    {
+        assert_eq!(
+            credential_rollback_targets,
+            &vec![
+                CredentialRollbackTarget::Password,
+                CredentialRollbackTarget::CloudflareAccess
+            ]
+        );
+    } else {
+        panic!("expected credential rollback failure");
+    }
+    assert!(!error.to_string().contains("new-dummy-secret"));
+}
+
+#[test]
+fn credential_rollback_targets_password_only_when_keeping_access() {
+    let store = configured();
+    *store.failures.borrow_mut() = vec!["password_verify", "password_verify"];
+    let error = persist_account_credentials(
+        &account(),
+        Some("new-password"),
+        &CloudflareAccessArg::Keep {},
+        false,
+        &store,
+        || Ok(()),
+    )
+    .unwrap_err();
+    if let AppError::UserVisibleCredentialRollback {
+        credential_rollback_targets,
+        ..
+    } = &error
+    {
+        assert_eq!(
+            credential_rollback_targets,
+            &vec![CredentialRollbackTarget::Password]
+        );
+    } else {
+        panic!("expected credential rollback failure");
+    }
 }
 
 #[test]

@@ -40,6 +40,18 @@ pub enum AppError {
         message: String,
         credential_failure: CredentialFailure,
     },
+    #[serde(rename = "UserVisible")]
+    UserVisibleCredentialRollback {
+        message: String,
+        credential_rollback_targets: Vec<CredentialRollbackTarget>,
+    },
+}
+
+#[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CredentialRollbackTarget {
+    Password,
+    CloudflareAccess,
 }
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]
@@ -198,9 +210,9 @@ impl AppError {
     pub fn diagnostic_kind(&self) -> &'static str {
         match self {
             AppError::CredentialStore { .. } => "keychain",
-            AppError::UserVisible { .. } | AppError::UserVisibleDatabaseMigration { .. } => {
-                "user-visible"
-            }
+            AppError::UserVisible { .. }
+            | AppError::UserVisibleDatabaseMigration { .. }
+            | AppError::UserVisibleCredentialRollback { .. } => "user-visible",
             AppError::UserVisibleWithKind { kind, .. } => match kind {
                 AppErrorKind::DatabaseLocked
                 | AppErrorKind::DatabasePermissionDenied
@@ -229,7 +241,8 @@ impl std::fmt::Display for AppError {
             | AppError::UserVisibleDatabaseMigration { message, .. }
             | AppError::Retryable { message }
             | AppError::RetryableWithMetadata { message, .. }
-            | AppError::CredentialStore { message, .. } => {
+            | AppError::CredentialStore { message, .. }
+            | AppError::UserVisibleCredentialRollback { message, .. } => {
                 write!(f, "{}", message)
             }
         }

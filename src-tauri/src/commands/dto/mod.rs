@@ -5,7 +5,9 @@ mod platform;
 mod read_diagnostics;
 mod sync;
 
-pub use crate::service::app_error::{AppError, AppErrorKind, APP_ERROR_MESSAGE_MAX_CHARS};
+pub use crate::service::app_error::{
+    AppError, AppErrorKind, CredentialRollbackTarget, APP_ERROR_MESSAGE_MAX_CHARS,
+};
 pub use crate::service::sync::account_failure::{
     sync_issue_owner_for_app_error, AccountSyncError, AccountSyncFailureReason, SyncIssueOwner,
 };

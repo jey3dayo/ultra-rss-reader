@@ -5,7 +5,10 @@ import {
   type CloudflareAccessStatus,
   getHttpsOrigin,
 } from "@/lib/account/cloudflare-access";
-import { isCloudflareAccessRecoveryRequired } from "@/lib/account/cloudflare-access-error";
+import {
+  credentialRecoveryMessageKey,
+  isCloudflareAccessRecoveryRequired,
+} from "@/lib/account/cloudflare-access-error";
 import type { CredentialFailureNotice } from "@/lib/account/credential-failure";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import type { AccountDetailEditorContext } from "../../account-detail/types";
@@ -331,7 +334,7 @@ export function resolveCredentialSaveFailureMessage(
   t: TFunction<"settings">,
 ): string {
   if (isCloudflareAccessRecoveryRequired(error)) {
-    return t("account.cloudflare_access_recovery_required");
+    return t(credentialRecoveryMessageKey(error) ?? "account.cloudflare_access_recovery_required");
   }
   if (accessOperationPending) {
     return t("account.cloudflare_access_save_failed");

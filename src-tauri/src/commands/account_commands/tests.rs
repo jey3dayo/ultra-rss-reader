@@ -443,7 +443,8 @@ fn add_account_reports_original_db_error_and_recovery_when_keyring_rollback_fail
     .expect_err("DB save failure should remain the returned error");
 
     match error {
-        AppError::UserVisible { message } => {
+        AppError::UserVisible { message }
+        | AppError::UserVisibleCredentialRollback { message, .. } => {
             assert!(message.starts_with("db failed"));
             assert!(message.contains("FreshRSS password: failed"));
             assert!(message.contains("Recovery required"));
@@ -794,7 +795,11 @@ fn update_account_credentials_reports_db_error_and_recovery_when_password_restor
 
     assert!(matches!(
         error,
-        AppError::UserVisible { message } if message.starts_with("db failed") && message.contains("Recovery required") && message.contains("FreshRSS password: failed")
+        AppError::UserVisible { message }
+            | AppError::UserVisibleCredentialRollback { message, .. }
+            if message.starts_with("db failed")
+                && message.contains("Recovery required")
+                && message.contains("FreshRSS password: failed")
     ));
     assert_eq!(
         saved_passwords.borrow().as_slice(),

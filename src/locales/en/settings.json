@@ -625,7 +625,9 @@
     },
     "credential_saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed.",
     "credential_save_failed": "Couldn’t save credentials: {{message}}",
-    "saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed: {{message}}"
+    "saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed: {{message}}",
+    "password_recovery_required": "FreshRSS password could not be restored after a failed save. Re-enter your FreshRSS API password before reconnecting.",
+    "cloudflare_access_only_recovery_required": "Cloudflare Access credentials could not be restored after a failed save. Re-enter your Cloudflare Access credentials, or remove Access, before reconnecting."
   },
   "sync": {
     "heading": "Sync",
