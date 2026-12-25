@@ -54,7 +54,6 @@ export type SidebarContentSectionsProps = {
     tags: SidebarTagItemsParams["tags"];
     tagArticleCounts: SidebarTagItemsParams["tagArticleCounts"];
     isTagArticleCountsError: boolean;
-    isTagArticleCountsFetching: boolean;
     selection: SidebarTagItemsParams["selection"];
     onSelectTag: SidebarTagListProps["onSelectTag"];
     renderContextMenu: NonNullable<SidebarTagListProps["renderContextMenu"]>;
@@ -82,7 +81,6 @@ export function SidebarContentSections({
     tags: tagSectionProps.tags,
     tagArticleCounts: tagSectionProps.tagArticleCounts,
     isTagArticleCountsError: tagSectionProps.isTagArticleCountsError,
-    isTagArticleCountsFetching: tagSectionProps.isTagArticleCountsFetching,
     selection: tagSectionProps.selection,
     hideEmpty: hideEmptyArticleTags,
   });

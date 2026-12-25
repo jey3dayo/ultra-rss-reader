@@ -72,7 +72,6 @@ export function useSidebarControllerSections({
   tags,
   tagArticleCounts,
   isTagArticleCountsError,
-  isTagArticleCountsFetching,
   moveFeedToFolder,
   moveFeedToUnfoldered,
 }: SidebarControllerSectionsParams): SidebarSectionPropsResult {
@@ -208,7 +207,6 @@ export function useSidebarControllerSections({
     tags,
     tagArticleCounts,
     isTagArticleCountsError,
-    isTagArticleCountsFetching,
     selection,
     selectTag: handleSelectTag,
     renderTagSectionContextMenu,

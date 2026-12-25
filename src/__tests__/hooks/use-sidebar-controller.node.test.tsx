@@ -175,7 +175,6 @@ function createRuntime(overrides: Partial<SidebarRuntimeResult> = {}): SidebarRu
     tags: [],
     tagArticleCounts: {},
     isTagArticleCountsError: false,
-    isTagArticleCountsFetching: false,
     totalUnread: 0,
     starredCount: 0,
     feedViewportRef: createRef<HTMLDivElement | null>(),

@@ -36,7 +36,6 @@ vi.mock("@/components/reader/hooks/sidebar/use-sidebar-sources", () => ({
     tags: [],
     tagArticleCounts: {},
     isTagArticleCountsError: false,
-    isTagArticleCountsFetching: false,
     totalUnread: 0,
     starredCount: 0,
   }),

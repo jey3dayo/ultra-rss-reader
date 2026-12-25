@@ -132,11 +132,14 @@ describe("hide empty article tags in sidebar", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /Empty/ })).toBeInTheDocument());
   });
 
-  it("keeps zero-count article tags visible while cached counts are refetching", async () => {
+  it("keeps zero-count article tags hidden while cached counts are refetching", async () => {
     const pending = createDeferred<Record<string, number>>();
-    let refetching = false;
+    let calls = 0;
     setupSidebarArticleTagMocks({
-      counts: () => (refetching ? pending.promise : { full: 2, empty: 0 }),
+      counts: () => {
+        calls += 1;
+        return calls === 1 ? { full: 2, empty: 0 } : pending.promise;
+      },
     });
     const { wrapper, queryClient } = createQueryWrapper();
     render(<Sidebar />, { wrapper });
@@ -144,18 +147,18 @@ describe("hide empty article tags in sidebar", () => {
     expect(await screen.findByRole("button", { name: /Full/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument());
 
-    refetching = true;
     let invalidation: Promise<void> | undefined;
     act(() => {
       invalidation = queryClient.invalidateQueries({ queryKey: queryKeys.tagArticleCounts.byAccount("acc-1") });
     });
+    await waitFor(() => expect(calls).toBe(2));
+    expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /Empty/ })).toBeInTheDocument());
     pending.resolve({ full: 2, empty: 0 });
     await act(async () => {
       await invalidation;
     });
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /Empty/ })).not.toBeInTheDocument();
   });
 
   it("does not show the no-tags empty label when all article tags are hidden by the filter", async () => {
