@@ -93,3 +93,18 @@ export function UpdaterPendingView() {
     </div>
   );
 }
+
+export function UpdaterPendingBoundView() {
+  const pending = useUpdaterPendingStore((state) => state.pending);
+  if (pending.status === "idle" || (pending.status === "attempting" && pending.kind === "download")) {
+    return null;
+  }
+  return (
+    <div
+      data-toast-pending-stack=""
+      className="toast-pending-stack pointer-events-none flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain p-1 pr-2 [&>*]:shrink-0"
+    >
+      <UpdaterPendingView />
+    </div>
+  );
+}

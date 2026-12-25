@@ -1565,6 +1565,46 @@ describe("AppShell", () => {
     }
   });
 
+  it("keeps an ungrouped fixed browser-rail toast outside the bounded pending stack", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Link copied",
+          actions: [{ label: "Copy link", onClick: vi.fn() }],
+        },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const toast = screen.getByTestId("app-toast");
+      expect(toast).toHaveClass("fixed", "top-1", "right-32");
+      expect(toast.closest("[data-toast-bottom-stack]")).toBeNull();
+      expect(toast.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      const pendingStack = document.querySelector("[data-toast-pending-stack]");
+      expect(pendingStack).toHaveClass(
+        "max-h-[calc(100dvh-2rem)]",
+        "max-w-[calc(100vw-2rem)]",
+        "overflow-y-auto",
+        "overscroll-contain",
+      );
+      const pending = screen.getByTestId("updater-pending");
+      expect(pendingStack).toContainElement(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBeVisible();
+      expect(within(pending).getByRole("button", { name: "Later" })).toBeVisible();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
   it("preserves the focused protected action while rail grouping and order change", async () => {
     vi.useFakeTimers();
     try {

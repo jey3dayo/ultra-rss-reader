@@ -528,6 +528,78 @@ test("browser-open update operation followup stays inside the bounded browser ra
   await expect(pending).toHaveCount(0);
 });
 
+test("ungrouped browser-rail toast stays fixed outside the bounded pending stack", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-rail-ungrouped"));
+
+  const toast = page.getByTestId("ungrouped-rail-toast");
+  await expect(toast).toBeVisible();
+  await toast.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  const toastMetrics = await toast.evaluate((element) => ({
+    position: getComputedStyle(element).position,
+    top: element.getBoundingClientRect().top,
+    right: window.innerWidth - element.getBoundingClientRect().right,
+    inBottomStack: element.closest("[data-toast-bottom-stack]") !== null,
+    inPendingStack: element.closest("[data-toast-pending-stack]") !== null,
+  }));
+  expect(toastMetrics.position).toBe("fixed");
+  expect(toastMetrics.top).toBeGreaterThanOrEqual(0);
+  expect(toastMetrics.right).toBeGreaterThan(0);
+  expect(toastMetrics.inBottomStack).toBe(false);
+  expect(toastMetrics.inPendingStack).toBe(false);
+  const toastBox = await toast.boundingBox();
+  expect(toastBox).not.toBeNull();
+  if (toastBox) {
+    expect(toastBox.x).toBeGreaterThanOrEqual(0);
+    expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(390);
+    expect(toastBox.y).toBeGreaterThanOrEqual(0);
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(240);
+  }
+  await page.getByRole("button", { name: "Act ungrouped rail" }).click();
+  await expect(page.getByTestId("ungrouped-rail-log")).toContainText("rail action");
+
+  const pendingStack = page.locator("[data-toast-pending-stack]");
+  await expect(pendingStack).toBeVisible();
+  const pendingStackMetrics = await pendingStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(pendingStackMetrics.maxHeight).toBe("208px");
+  expect(pendingStackMetrics.overflowY).toBe("auto");
+  expect(pendingStackMetrics.clientHeight).toBeLessThanOrEqual(208);
+  const pending = page.getByTestId("updater-pending");
+  await expect(pending).toBeVisible();
+  const pendingBox = await pending.boundingBox();
+  const pendingStackBox = await pendingStack.boundingBox();
+  expect(pendingBox).not.toBeNull();
+  expect(pendingStackBox).not.toBeNull();
+  if (pendingBox && pendingStackBox) {
+    expect(pendingBox.y).toBeGreaterThanOrEqual(pendingStackBox.y - 0.5);
+    expect(pendingBox.y + pendingBox.height).toBeLessThanOrEqual(pendingStackBox.y + pendingStackBox.height + 0.5);
+  }
+  const restartAgain = pending.getByRole("button", { name: "Restart again" });
+  const later = pending.getByRole("button", { name: "Later" });
+  await expect(restartAgain).toBeVisible();
+  await expect(later).toBeVisible();
+  await restartAgain.click();
+  await expect(restartAgain).toBeVisible();
+  await later.click();
+  await expect(pending).toHaveCount(0);
+
+  const toastAfterPending = await toast.evaluate((element) => ({
+    position: getComputedStyle(element).position,
+    top: element.getBoundingClientRect().top,
+    right: window.innerWidth - element.getBoundingClientRect().right,
+  }));
+  expect(toastAfterPending.position).toBe("fixed");
+  expect(Math.abs(toastAfterPending.top - toastMetrics.top)).toBeLessThan(0.5);
+  expect(Math.abs(toastAfterPending.right - toastMetrics.right)).toBeLessThan(0.5);
+});
+
 test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-top-anchored-viewport"));

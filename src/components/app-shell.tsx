@@ -17,7 +17,11 @@ import {
   resetSettingsModalPreloadSession,
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
-import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import {
+  UpdaterPendingBoundView,
+  UpdaterPendingLiveRegion,
+  UpdaterPendingView,
+} from "@/components/app-shell/updater-pending-view";
 import { useToastFocusRestoration } from "@/components/app-shell/use-toast-focus-restoration";
 import { isAddedFeedActionBlocked } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
@@ -270,8 +274,38 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
     },
     topAnchored,
   );
+  return (
+    <NotificationRailStack
+      topAnchored={topAnchored}
+      fitActions={fitActions}
+      inRail={inRail}
+      railBounds={railBounds}
+      toastNodes={toastNodes}
+    />
+  );
+}
+
+function NotificationRailStack({
+  topAnchored,
+  fitActions,
+  inRail,
+  railBounds,
+  toastNodes,
+}: {
+  topAnchored: boolean;
+  fitActions: boolean;
+  inRail: boolean;
+  railBounds: BrowserRailToastBounds | null;
+  toastNodes: readonly ReactNode[];
+}) {
+  const standalonePending = !fitActions && inRail;
   const updaterPending = <UpdaterPendingView key="updater-pending" />;
-  const railChildren = topAnchored || fitActions ? [...toastNodes, updaterPending] : [updaterPending, ...toastNodes];
+  const railChildren =
+    topAnchored || fitActions
+      ? [...toastNodes, updaterPending]
+      : standalonePending
+        ? [...toastNodes]
+        : [updaterPending, ...toastNodes];
   const toastRail = (
     <AppToastRailLayout key="toast-rail" grouped={fitActions} railBounds={inRail ? railBounds : null}>
       {railChildren}
@@ -279,8 +313,15 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
   );
 
   return (
-    <AppToastBottomStack bounded={!fitActions} topAnchored={topAnchored}>
-      {toastRail}
+    <AppToastBottomStack bounded={!inRail && !fitActions} topAnchored={topAnchored}>
+      {standalonePending ? (
+        <>
+          <UpdaterPendingBoundView />
+          {toastRail}
+        </>
+      ) : (
+        toastRail
+      )}
     </AppToastBottomStack>
   );
 }

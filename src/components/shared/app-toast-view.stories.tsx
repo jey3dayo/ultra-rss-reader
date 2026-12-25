@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, within } from "storybook/test";
-import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { UpdaterPendingBoundView, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
@@ -1197,6 +1197,55 @@ export const ToastStackBrowserUpdateOperation: Story = {
   args: { toastMessage: { message: "比較" } },
   parameters: { layout: "fullscreen" },
   render: () => <ToastStackBrowserUpdateOperationFixture />,
+};
+
+function ToastStackBrowserRailUngroupedFixture() {
+  const [log, setLog] = useState("none");
+  useLayoutEffect(() => {
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    return () => {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    };
+  }, []);
+
+  return (
+    <div
+      lang="ja"
+      className="relative h-screen w-full overflow-hidden bg-background text-foreground"
+      style={{ transform: "translateZ(0)" }}
+    >
+      <div data-testid="ungrouped-rail-log" className="absolute left-3 top-3 z-[1] text-xs">
+        {log}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastBottomStack bounded={false}>
+          <UpdaterPendingBoundView />
+          <AppToastRailLayout grouped={false} railBounds={null}>
+            <div className="pointer-events-auto shrink-0">
+              <AppToastView
+                toastMessage={{
+                  message: "Link copied",
+                  actions: [{ label: "Act ungrouped rail", onClick: () => setLog("rail action") }],
+                }}
+                onClose={() => setLog("rail closed")}
+                position="fixed"
+                placement={APP_TOAST_PLACEMENTS.browserRail}
+                testId="ungrouped-rail-toast"
+              />
+            </div>
+          </AppToastRailLayout>
+        </AppToastBottomStack>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackBrowserRailUngrouped: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackBrowserRailUngroupedFixture />,
 };
 
 function ToastStackTopAnchoredViewportFixture() {
