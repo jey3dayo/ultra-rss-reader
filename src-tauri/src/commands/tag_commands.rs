@@ -17,8 +17,29 @@ use crate::repository::tag::TagRepository;
 pub fn list_tags(state: State<'_, AppState>) -> Result<Vec<TagDto>, AppError> {
     let db = lock_db(&state.db)?;
     let repo = SqliteTagRepository::new(db.reader());
-    let tags = repo.find_all()?;
+    let tags = repo.find_all_ordered()?;
     Ok(tags.into_iter().map(TagDto::from).collect())
+}
+
+#[tauri::command]
+pub fn reorder_tags(
+    state: State<'_, AppState>,
+    ordered_tag_ids: Vec<String>,
+) -> Result<Vec<TagDto>, AppError> {
+    reorder_tags_impl(&state.db, ordered_tag_ids)
+}
+
+fn reorder_tags_impl(
+    db: &std::sync::Mutex<crate::infra::db::connection::DbManager>,
+    ordered_tag_ids: Vec<String>,
+) -> Result<Vec<TagDto>, AppError> {
+    let db = lock_db(db)?;
+    let repo = SqliteTagRepository::new(db.writer());
+    match repo.reorder(&ordered_tag_ids) {
+        Ok(tags) => Ok(tags.into_iter().map(TagDto::from).collect()),
+        Err(DomainError::Validation(message)) => Err(AppError::UserVisible { message }),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn normalize_article_tag_name(name: &str) -> Result<String, AppError> {

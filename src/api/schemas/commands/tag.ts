@@ -41,6 +41,7 @@ export const renameTagArgs = s.object({
 });
 
 export const deleteTagArgs = s.object({ tagId: nonBlankTrimmedIdSchema });
+export const reorderTagsArgs = s.object({ orderedTagIds: v.array(nonBlankTrimmedIdSchema) });
 export const tagArticleArgs = s.object({
   articleId: nonBlankTrimmedIdSchema,
   tagId: nonBlankTrimmedIdSchema,

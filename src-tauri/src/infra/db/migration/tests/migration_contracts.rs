@@ -1,6 +1,8 @@
 use super::super::consts::*;
 use super::super::*;
-use super::{migrate_to_v28, migrate_to_v29, migrate_to_v32, normalize_sql, open_in_memory};
+use super::{
+    migrate_to_v28, migrate_to_v29, migrate_to_v32, migrate_to_v43, normalize_sql, open_in_memory,
+};
 
 #[test]
 fn fresh_db_migrates_to_latest() {
@@ -1023,4 +1025,97 @@ fn schema_snapshot(conn: &rusqlite::Connection) -> Vec<(String, String, String, 
     .unwrap()
     .collect::<Result<Vec<_>, _>>()
     .unwrap()
+}
+
+fn insert_legacy_tag_order_fixture(conn: &Connection) {
+    conn.execute_batch(
+        "INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds (id, account_id, title, url)
+         VALUES ('f', 'a', 'Feed', 'https://example.test/feed.xml');
+         INSERT INTO tags (id, name) VALUES
+           ('t-zulu', 'Zulu'), ('t-alpha', 'Alpha'), ('t-mike', 'Mike');
+         INSERT INTO feed_tags (account_id, id, name) VALUES
+           ('a', 'ft-zulu', 'Zulu'), ('a', 'ft-alpha', 'Alpha'), ('a', 'ft-mike', 'Mike');",
+    )
+    .unwrap();
+}
+
+#[test]
+fn v44_adds_nullable_tag_order_columns_and_preserves_legacy_name_order() {
+    use crate::infra::db::sqlite_feed_tag::SqliteFeedTagRepository;
+    use crate::infra::db::sqlite_tag::SqliteTagRepository;
+
+    let mut conn = open_in_memory();
+    migrate_to_v43(&conn);
+    insert_legacy_tag_order_fixture(&conn);
+    assert_eq!(get_schema_version(&conn), 43);
+    assert!(!table_has_column(&conn, "feed_tags", "sort_order").unwrap());
+    assert!(!table_has_column(&conn, "tags", "sort_order").unwrap());
+
+    let result = run_migrations(&mut conn).unwrap();
+
+    assert_eq!((result.from_version, result.to_version), (43, 44));
+    assert!(table_has_column(&conn, "feed_tags", "sort_order").unwrap());
+    assert!(table_has_column(&conn, "tags", "sort_order").unwrap());
+    let null_orders: (i64, i64) = conn
+        .query_row(
+            "SELECT
+               (SELECT COUNT(*) FROM feed_tags WHERE sort_order IS NULL),
+               (SELECT COUNT(*) FROM tags WHERE sort_order IS NULL)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(null_orders, (3, 3));
+
+    let article_tags = SqliteTagRepository::new(&conn).find_all_ordered().unwrap();
+    assert_eq!(
+        article_tags
+            .iter()
+            .map(|tag| tag.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Alpha", "Mike", "Zulu"]
+    );
+    let feed_tags = SqliteFeedTagRepository::new(&conn, "a")
+        .unwrap()
+        .list_ordered()
+        .unwrap();
+    assert_eq!(
+        feed_tags
+            .iter()
+            .map(|tag| tag.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Alpha", "Mike", "Zulu"]
+    );
+}
+
+#[test]
+fn v44_failure_rolls_back_added_column_and_preserves_version_and_data() {
+    let mut conn = open_in_memory();
+    migrate_to_v43(&conn);
+    insert_legacy_tag_order_fixture(&conn);
+    conn.execute_batch("ALTER TABLE tags ADD COLUMN sort_order INTEGER;")
+        .unwrap();
+
+    let error = run_migrations(&mut conn).unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("duplicate column name: sort_order"),
+        "migration should fail on the conflicting second column: {error}"
+    );
+    assert_eq!(get_schema_version(&conn), 43);
+    assert!(
+        !table_has_column(&conn, "feed_tags", "sort_order").unwrap(),
+        "transactional DDL must roll back the first added column"
+    );
+    let counts: (i64, i64) = conn
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM tags), (SELECT COUNT(*) FROM feed_tags)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(counts, (3, 3));
 }

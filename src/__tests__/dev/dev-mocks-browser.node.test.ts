@@ -95,6 +95,8 @@ import {
   reloadBrowserWebview,
   removeFeedTagLinks,
   renameFeedTag,
+  reorderFeedTags,
+  reorderTags,
   revealExportedOpml,
   searchArticles,
   searchFeedTaggedArticles,
@@ -502,6 +504,9 @@ describe("setupDevMocks", () => {
 
     const tags = Result.unwrap(await listTags());
     expect(parse(TagDtoListSchema, tags)).toEqual(tags);
+    const reorderedTagIds = tags.map((tag) => tag.id).toReversed();
+    expect(Result.unwrap(await reorderTags(reorderedTagIds)).map((tag) => tag.id)).toEqual(reorderedTagIds);
+    expect(Result.unwrap(await listTags()).map((tag) => tag.id)).toEqual(reorderedTagIds);
     expect(parse(TagDtoSchema, Result.unwrap(await createTag("schema")))).toBeDefined();
     expect(parse(TagDtoListSchema, Result.unwrap(await getArticleTags("art-1")))).toBeDefined();
     const tagCounts = Result.unwrap(await getTagArticleCounts("acc-freshrss"));
@@ -1253,5 +1258,29 @@ describe("setupDevMocks", () => {
       message: "Browser-only dev mocks do not import OPML because it would create feeds.",
     });
     expect(Result.unwrap(await listFeeds("acc-freshrss"))).toEqual(feedsBeforeImport);
+  });
+});
+
+describe("browser-only mock tag reorder", () => {
+  it("keeps feed tag order per account and article tags independent", async () => {
+    setupDevMocks();
+    const articleTags = Result.unwrap(await listTags());
+    const first = Result.unwrap(await createFeedTag("acc-freshrss", "Zulu"));
+    const second = Result.unwrap(await createFeedTag("acc-freshrss", "Alpha"));
+    const other = Result.unwrap(await createFeedTag("acc-local", "Solo"));
+
+    expect(Result.unwrap(await reorderFeedTags("acc-freshrss", [first.id, second.id])).map((tag) => tag.name)).toEqual([
+      "Zulu",
+      "Alpha",
+    ]);
+    expect(Result.unwrap(await listFeedTags("acc-freshrss")).map((tag) => tag.name)).toEqual(["Zulu", "Alpha"]);
+    expect(Result.unwrap(await listFeedTags("acc-local")).map((tag) => tag.name)).toEqual(["Solo"]);
+    expect(Result.unwrap(await listTags()).map((tag) => tag.id)).toEqual(articleTags.map((tag) => tag.id));
+
+    const reversedTagIds = articleTags.map((tag) => tag.id).toReversed();
+    Result.unwrap(await reorderTags(reversedTagIds));
+    expect(Result.unwrap(await listTags()).map((tag) => tag.id)).toEqual(reversedTagIds);
+    expect(Result.unwrap(await listFeedTags("acc-freshrss")).map((tag) => tag.name)).toEqual(["Zulu", "Alpha"]);
+    expect(other.name).toBe("Solo");
   });
 });

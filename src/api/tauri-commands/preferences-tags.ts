@@ -12,6 +12,7 @@ import {
   NullResponseSchema,
   PreferencesDtoSchema,
   renameTagArgs,
+  reorderTagsArgs,
   SettingsProfileImportResultSchema,
   StringResponseSchema,
   setPreferenceArgs,
@@ -68,6 +69,13 @@ export const renameTag = (tagId: string, name: string, color?: string | null) =>
 
 export const deleteTag = (tagId: string) =>
   safeInvoke("delete_tag", { response: NullResponseSchema, args: deleteTagArgs }, { tagId });
+
+export const reorderTags = (orderedTagIds: readonly string[]) =>
+  safeInvoke(
+    "reorder_tags",
+    { response: TagDtoListSchema, args: reorderTagsArgs },
+    { orderedTagIds: [...orderedTagIds] },
+  );
 
 export const tagArticle = (articleId: string, tagId: string) =>
   safeInvoke("tag_article", { response: NullResponseSchema, args: tagArticleArgs }, { articleId, tagId });

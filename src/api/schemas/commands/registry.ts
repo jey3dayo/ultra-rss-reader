@@ -78,6 +78,7 @@ import {
   previewFeedTagImportArgs,
   removeFeedTagLinksArgs,
   renameFeedTagArgs,
+  reorderFeedTagsArgs,
 } from "./feed-tag";
 import {
   addToReadingListArgs,
@@ -112,6 +113,7 @@ import {
   getTagArticleCountsArgs,
   listArticlesByTagArgs,
   renameTagArgs,
+  reorderTagsArgs,
   tagArticleArgs,
   untagArticleArgs,
 } from "./tag";
@@ -201,6 +203,7 @@ export const commandArgsSchemas = {
   import_feed_tags: importFeedTagsArgs,
   preview_feed_tag_import: previewFeedTagImportArgs,
   list_feed_tags: listFeedTagsArgs,
+  reorder_feed_tags: reorderFeedTagsArgs,
   create_feed_tag: createFeedTagArgs,
   rename_feed_tag: renameFeedTagArgs,
   delete_feed_tag: deleteFeedTagArgs,
@@ -210,6 +213,7 @@ export const commandArgsSchemas = {
   create_tag_and_assign_article: createTagAndAssignArticleArgs,
   rename_tag: renameTagArgs,
   delete_tag: deleteTagArgs,
+  reorder_tags: reorderTagsArgs,
   tag_article: tagArticleArgs,
   untag_article: untagArticleArgs,
   get_article_tags: getArticleTagsArgs,

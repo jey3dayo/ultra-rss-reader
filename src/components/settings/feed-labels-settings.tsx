@@ -13,7 +13,7 @@ import { FeedTagIcon, LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { saveFeedTagColor, useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
-import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
+import { useChangeFeedTags, useFeedTags, useReorderFeedTags } from "@/hooks/use-feed-tags";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { useUiStore } from "@/stores/ui-store";
 import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
@@ -129,6 +129,7 @@ function AccountLabels({
   const tags = useFeedTags(account.id);
   const colors = useFeedTagColors(account.id);
   const mutation = useChangeFeedTags();
+  const reorder = useReorderFeedTags(account.id);
   const reducedMotion = useReducedMotionPreference();
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
   const [routeDirection, setRouteDirection] = useState<"forward" | "back" | null>(null);
@@ -201,14 +202,31 @@ function AccountLabels({
             writable={tags.data !== undefined && !tags.isError}
             loadPending={tags.isPending}
             loadFailureState={tags.isError ? t("labels.load_failed") : null}
-            retryLoad={() => void tags.refetch()}
+            retryLoad={async () => {
+              const failedVersion = reorder.failure?.version;
+              const result = await tags.refetch();
+              if (result.isError) return false;
+              if (failedVersion !== undefined) reorder.clearFailure(failedVersion);
+              return true;
+            }}
             creating={pending === "create"}
             renaming={pending === "rename"}
             deleting={pending === "delete"}
+            reordering={reorder.isPending}
+            reorderFailure={reorder.failure}
+            onRetryReorder={(orderedIds) => reorder.mutate({ orderedIds: [...orderedIds] })}
             create={(name) => mutation.mutateAsync({ kind: "create", accountId: account.id, name })}
             rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
             saveLocalColor={(tagId, color) => saveFeedTagColor(account.id, tagId, color)}
             remove={(tagId) => mutation.mutateAsync({ kind: "delete", accountId: account.id, tagId })}
+            onReorder={async (orderedIds) => {
+              try {
+                await reorder.mutateAsync({ orderedIds: [...orderedIds] });
+                return true;
+              } catch {
+                return false;
+              }
+            }}
             onOpenSubscriptions={openSubscriptions}
             subscriptionCountAriaLabel={(tag) =>
               t("labels.open_subscriptions_aria", {

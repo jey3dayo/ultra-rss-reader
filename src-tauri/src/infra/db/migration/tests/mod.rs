@@ -82,6 +82,26 @@ fn migrate_to_v32(conn: &Connection) {
     conn.execute_batch(MIGRATION_V32).unwrap();
 }
 
+fn migrate_to_v43(conn: &Connection) {
+    use super::consts::*;
+
+    migrate_to_v32(conn);
+    for sql in [
+        MIGRATION_V33,
+        MIGRATION_V34,
+        MIGRATION_V35,
+        MIGRATION_V36,
+        MIGRATION_V37,
+        MIGRATION_V38,
+        MIGRATION_V39,
+        MIGRATION_V41,
+        MIGRATION_V42,
+        MIGRATION_V43,
+    ] {
+        conn.execute_batch(sql).unwrap();
+    }
+}
+
 fn normalize_sql(sql: &str) -> String {
     sql.split_whitespace().collect::<Vec<_>>().join(" ")
 }

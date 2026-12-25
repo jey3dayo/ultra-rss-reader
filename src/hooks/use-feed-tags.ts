@@ -10,14 +10,23 @@ import {
   listFeedTags,
   removeFeedTagLinks,
   renameFeedTag,
+  reorderFeedTags,
 } from "@/api/tauri-commands";
 import { createMutation } from "@/hooks/create-mutation";
 import { createQuery } from "@/hooks/create-query";
 import { saveFeedTagColor } from "@/hooks/use-feed-tag-colors";
 import { feedTagEdited } from "@/hooks/use-feed-tag-sync";
+import { useTagOrderReorder } from "@/hooks/use-tag-order-reorder";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
 export const useFeedTags = createQuery(queryKeys.feedTags.root, (accountId) => listFeedTags(accountId));
+
+export function useReorderFeedTags(accountId: string) {
+  return useTagOrderReorder<FeedTagDto>({
+    queryKey: queryKeys.feedTags.byAccount(accountId),
+    reorder: async (orderedIds) => Result.unwrap(await reorderFeedTags(accountId, orderedIds)),
+  });
+}
 
 export function useFeedTaggedUnreadCount(scope: FeedTaggedArticleScope, enabled = true) {
   return useQuery({

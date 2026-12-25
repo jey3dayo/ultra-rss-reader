@@ -1048,3 +1048,111 @@ fn find_articles_by_tag_applies_account_mode_and_mute_filters_before_pagination(
         ["Visible first unread", "Visible second unread"]
     );
 }
+
+#[test]
+fn reorder_persists_manual_order_while_name_order_and_change_time_remain_for_internal_reads() {
+    let db = test_db();
+    let repo = SqliteTagRepository::new(db.writer());
+    let mut ids = Vec::new();
+    for name in ["Zulu", "Alpha", "Mike"] {
+        let tag = Tag {
+            id: TagId::new(),
+            name: name.to_string(),
+            color: None,
+        };
+        repo.save(&tag).unwrap();
+        ids.push(tag.id.0);
+    }
+    let names = |tags: Vec<Tag>| tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>();
+    assert_eq!(
+        names(repo.find_all_ordered().unwrap()),
+        ["Alpha", "Mike", "Zulu"]
+    );
+    assert_eq!(names(repo.find_all().unwrap()), ["Alpha", "Mike", "Zulu"]);
+    let changed_at_before: Option<String> = db
+        .writer()
+        .query_row(
+            "SELECT changed_at FROM tags WHERE id = ?1",
+            params![ids[0]],
+            |row| row.get(0),
+        )
+        .unwrap();
+
+    let reordered = repo
+        .reorder(&[ids[0].clone(), ids[2].clone(), ids[1].clone()])
+        .unwrap();
+    assert_eq!(names(reordered), ["Zulu", "Mike", "Alpha"]);
+    assert_eq!(
+        names(repo.find_all_ordered().unwrap()),
+        ["Zulu", "Mike", "Alpha"]
+    );
+    assert_eq!(names(repo.find_all().unwrap()), ["Alpha", "Mike", "Zulu"]);
+    let changed_at_after: Option<String> = db
+        .writer()
+        .query_row(
+            "SELECT changed_at FROM tags WHERE id = ?1",
+            params![ids[0]],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(changed_at_after, changed_at_before);
+
+    repo.save(&Tag {
+        id: TagId::new(),
+        name: "Beta".to_string(),
+        color: None,
+    })
+    .unwrap();
+    assert_eq!(
+        names(repo.find_all_ordered().unwrap()),
+        ["Zulu", "Mike", "Alpha", "Beta"]
+    );
+    repo.save(&Tag {
+        id: TagId(ids[0].clone()),
+        name: "Aardvark".to_string(),
+        color: None,
+    })
+    .unwrap();
+    assert_eq!(
+        names(repo.find_all_ordered().unwrap()),
+        ["Aardvark", "Mike", "Alpha", "Beta"]
+    );
+}
+
+#[test]
+fn reorder_rejects_non_permutations_without_changing_order() {
+    let db = test_db();
+    let repo = SqliteTagRepository::new(db.writer());
+    let mut ids = Vec::new();
+    for name in ["Zulu", "Alpha"] {
+        let tag = Tag {
+            id: TagId::new(),
+            name: name.to_string(),
+            color: None,
+        };
+        repo.save(&tag).unwrap();
+        ids.push(tag.id.0);
+    }
+    for ordered in [
+        vec![ids[0].clone()],
+        vec![ids[0].clone(), ids[0].clone()],
+        vec![ids[0].clone(), "missing".into()],
+        vec![],
+    ] {
+        let error = repo
+            .reorder(&ordered)
+            .expect_err("invalid tag permutation should be rejected");
+        assert!(matches!(
+            error,
+            DomainError::Validation(message)
+                if message == "Tag list is out of date. Try again."
+        ));
+    }
+    let tags = repo
+        .find_all_ordered()
+        .unwrap()
+        .into_iter()
+        .map(|tag| tag.name)
+        .collect::<Vec<_>>();
+    assert_eq!(tags, ["Alpha", "Zulu"]);
+}

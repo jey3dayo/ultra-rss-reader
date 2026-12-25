@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import type { FeedTagSyncStatus } from "@/api/schemas";
@@ -18,6 +19,8 @@ function setup(
   freshRssServerUrl: string | null = "https://reader.example.test",
   {
     failRefresh = false,
+    reorderFailures = [],
+    reorderGate,
     syncStatus = {
       configured: false,
       enabled: false,
@@ -26,6 +29,8 @@ function setup(
     },
   }: {
     failRefresh?: boolean;
+    reorderFailures?: string[];
+    reorderGate?: Promise<unknown>;
     syncStatus?: FeedTagSyncStatus | (() => FeedTagSyncStatus);
   } = {},
 ) {
@@ -44,6 +49,7 @@ function setup(
     { id: "work", account_id: "account-2", name: "News", feed_ids: ["feed-3"] },
   ];
   let renamed = false;
+  const pendingReorderFailures = [...reorderFailures];
   const recorder = createTauriMockCallRecorder((command, args) => {
     switch (command) {
       case "list_accounts":
@@ -51,6 +57,21 @@ function setup(
       case "list_feed_tags":
         if (renamed && failRefresh) throw { type: "UserVisible", message: "Refresh failed" };
         return labels.filter(({ account_id }) => account_id === args.accountId);
+      case "reorder_feed_tags": {
+        const apply = () => {
+          const failure = pendingReorderFailures.shift();
+          if (failure) throw { type: "UserVisible", message: failure };
+          const accountTags = labels.filter(({ account_id }) => account_id === args.accountId);
+          const byId = new Map(accountTags.map((tag) => [tag.id, tag]));
+          const ordered = (Array.isArray(args.orderedTagIds) ? args.orderedTagIds : []).flatMap((id) => {
+            const tag = typeof id === "string" ? byId.get(id) : undefined;
+            return tag ? [tag] : [];
+          });
+          labels = [...labels.filter(({ account_id }) => account_id !== args.accountId), ...ordered];
+          return ordered;
+        };
+        return reorderGate ? reorderGate.then(apply) : apply();
+      }
       case "create_feed_tag": {
         const entry = { id: "new", account_id: args.accountId, name: args.name, feed_ids: [] };
         labels = [...labels, entry];
@@ -330,4 +351,107 @@ it("allows a local color retry but not a second name change when the post-rename
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit feed tag" })).toBeNull());
   expect(localStorage.getItem(STORAGE_KEYS.feedTagColors)).toContain("#6f8eb8");
   expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag")).toHaveLength(1);
+});
+
+it("reorders feed tags for the selected account through the full ordered id list", async () => {
+  const user = userEvent.setup();
+  const calls = setup();
+  await screen.findByTestId("tags-settings-row-work");
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+
+  await user.keyboard("{ArrowUp}");
+
+  await waitFor(() =>
+    expect(calls).toContainEqual({
+      cmd: "reorder_feed_tags",
+      args: { accountId: "account-1", orderedTagIds: ["art", "work"] },
+    }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByTestId(/^tags-settings-row-/).map((row) => row.dataset.testid)).toEqual([
+      "tags-settings-row-art",
+      "tags-settings-row-work",
+    ]),
+  );
+  expect(screen.getByRole("status")).toHaveTextContent("Moved “Art” to position 1 of 2");
+});
+
+it("disables the create form while a feed tag order save is pending", async () => {
+  const user = userEvent.setup();
+  const gate = createDeferred<unknown>();
+  setup(undefined, { reorderGate: gate.promise });
+  const input = await screen.findByRole("textbox", { name: "New feed tag" });
+  const add = screen.getByRole("button", { name: "Add" });
+  expect(input).toBeEnabled();
+  expect(add).toBeEnabled();
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+
+  await user.keyboard("{ArrowUp}");
+
+  await waitFor(() => expect(input).toBeDisabled());
+  expect(add).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Drag Art" })).toBeDisabled();
+  await act(async () => {
+    gate.resolve(undefined);
+    await gate.promise;
+  });
+  await waitFor(() => expect(input).toBeEnabled());
+  expect(add).toBeEnabled();
+});
+
+it("keeps a reorder failure banner across retry failure and clears it after retry succeeds", async () => {
+  const user = userEvent.setup();
+  const calls = setup(undefined, {
+    reorderFailures: ["Feed tag list is out of date. Try again.", "Database is busy"],
+  });
+  await screen.findByTestId("tags-settings-row-work");
+  const handle = screen.getByRole("button", { name: "Drag Work" });
+  handle.focus();
+
+  await user.keyboard("{ArrowDown}");
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Failed to save the order: Feed tag list is out of date. Try again.");
+  const firstRetry = within(alert).getByRole("button", { name: "Retry" });
+  firstRetry.focus();
+  await user.click(firstRetry);
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent("Failed to save the order: Database is busy"),
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus());
+  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Work" })).toHaveFocus());
+  expect(calls.filter(({ cmd }) => cmd === "reorder_feed_tags").map(({ args }) => args.orderedTagIds)).toEqual([
+    ["art", "work"],
+    ["art", "work"],
+    ["art", "work"],
+  ]);
+});
+
+it("keeps a stale reorder failure visible after a tag change and reloads the list to clear it", async () => {
+  const user = userEvent.setup();
+  const calls = setup(undefined, { reorderFailures: ["Feed tag list is out of date. Try again."] });
+  await screen.findByTestId("tags-settings-row-work");
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+  await user.keyboard("{ArrowUp}");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Failed to save the order: Feed tag list is out of date. Try again.",
+  );
+
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "New");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await screen.findByText("New");
+
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Couldn't verify whether the order was saved. Reload the list and reorder again.");
+  expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  const listCallsBeforeReload = calls.filter(({ cmd }) => cmd === "list_feed_tags").length;
+  await user.click(within(alert).getByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Art" })).toHaveFocus());
+  expect(calls.filter(({ cmd }) => cmd === "list_feed_tags").length).toBeGreaterThan(listCallsBeforeReload);
 });

@@ -2,7 +2,7 @@ pub(crate) mod daily;
 pub(crate) mod inbox;
 pub(crate) mod transfer;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
@@ -29,12 +29,23 @@ impl<'a> SqliteFeedTagRepository<'a> {
     }
 
     pub fn list(&self) -> DomainResult<Vec<FeedTag>> {
-        let mut stmt = self.conn.prepare(
+        self.list_with_order("t.normalized_name, l.feed_id")
+    }
+
+    pub fn list_ordered(&self) -> DomainResult<Vec<FeedTag>> {
+        self.list_with_order(
+            "t.sort_order IS NULL, t.sort_order, t.normalized_name, t.id, l.feed_id",
+        )
+    }
+
+    fn list_with_order(&self, order_by: &str) -> DomainResult<Vec<FeedTag>> {
+        let sql = format!(
             "SELECT t.id, t.name, l.feed_id
              FROM feed_tags t
              LEFT JOIN feed_tag_links l ON l.account_id = t.account_id AND l.tag_id = t.id
-             WHERE t.account_id = ?1 ORDER BY t.normalized_name, l.feed_id",
-        )?;
+             WHERE t.account_id = ?1 ORDER BY {order_by}"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let mut rows = stmt.query([self.account_id])?;
         let mut tags: Vec<FeedTag> = Vec::new();
         while let Some(row) = rows.next()? {
@@ -53,6 +64,42 @@ impl<'a> SqliteFeedTagRepository<'a> {
             }
         }
         Ok(tags)
+    }
+
+    pub fn reorder(&self, ordered_tag_ids: &[String]) -> DomainResult<Vec<FeedTag>> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let account_exists: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ?1)",
+            [self.account_id],
+            |row| row.get(0),
+        )?;
+        if !account_exists {
+            return Err(DomainError::Validation("Account not found".into()));
+        }
+        let existing_ids: HashSet<String> = tx
+            .prepare("SELECT id FROM feed_tags WHERE account_id = ?1")?
+            .query_map([self.account_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut seen_ids = HashSet::with_capacity(ordered_tag_ids.len());
+        let is_exact_set = existing_ids.len() == ordered_tag_ids.len()
+            && ordered_tag_ids
+                .iter()
+                .all(|tag_id| existing_ids.contains(tag_id) && seen_ids.insert(tag_id.as_str()));
+        if !is_exact_set {
+            return Err(DomainError::Validation(
+                "Feed tag list is out of date. Try again.".into(),
+            ));
+        }
+        {
+            let mut stmt = tx.prepare(
+                "UPDATE feed_tags SET sort_order = ?3 WHERE account_id = ?1 AND id = ?2",
+            )?;
+            for (index, tag_id) in ordered_tag_ids.iter().enumerate() {
+                stmt.execute(params![self.account_id, tag_id, index as i64])?;
+            }
+        }
+        tx.commit()?;
+        self.list_ordered()
     }
 
     pub fn create(&self, name: &str) -> DomainResult<FeedTag> {

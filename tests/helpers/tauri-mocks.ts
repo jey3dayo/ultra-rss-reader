@@ -383,8 +383,36 @@ function createDefaultHandler(): MockHandler {
         return [];
       case "list_feed_tags":
         return [];
+      case "reorder_feed_tags": {
+        const rawIds = args.orderedTagIds;
+        if (Array.isArray(rawIds) && rawIds.length === 0) return [];
+        throw { type: "UserVisible", message: "Feed tag list is out of date. Try again." };
+      }
       case "list_tags":
         return structuredClone(mockTags);
+      case "reorder_tags": {
+        const rawIds = args.orderedTagIds;
+        if (!Array.isArray(rawIds)) {
+          throw { type: "UserVisible", message: "Tag list is out of date. Try again." };
+        }
+        const orderedTagIds = rawIds.filter((id: unknown): id is string => typeof id === "string");
+        const byId = new Map(mockTags.map((tag) => [tag.id, tag]));
+        if (
+          orderedTagIds.length !== rawIds.length ||
+          new Set(orderedTagIds).size !== orderedTagIds.length ||
+          orderedTagIds.length !== mockTags.length ||
+          orderedTagIds.some((id) => !byId.has(id))
+        ) {
+          throw { type: "UserVisible", message: "Tag list is out of date. Try again." };
+        }
+        const reordered: TagDto[] = [];
+        for (const id of orderedTagIds) {
+          const tag = byId.get(id);
+          if (tag) reordered.push(tag);
+        }
+        mockTags = reordered;
+        return structuredClone(mockTags);
+      }
       case "create_tag": {
         const nextTag: TagDto = {
           id: `tag-${mockTags.length + 1}`,

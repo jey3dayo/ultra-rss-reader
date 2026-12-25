@@ -7,7 +7,7 @@ import { RenameTagDialogView } from "@/components/reader/rename-tag-dialog-view"
 import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import { TAG_COLOR_PRESETS } from "@/design-system";
-import { useCreateTag, useDeleteTag, useRenameTag, useTags } from "@/hooks/use-tags";
+import { useCreateTag, useDeleteTag, useRenameTag, useReorderTags, useTags } from "@/hooks/use-tags";
 import { hasDuplicateTagName } from "@/lib/tag/tag-name";
 import { getErrorMessage } from "@/lib/ui/errors";
 import { useUiStore } from "@/stores/ui-store";
@@ -123,7 +123,7 @@ type NamedTagSettingsProps = {
   writable: boolean;
   loadPending?: boolean;
   loadFailureState?: string | null;
-  retryLoad?: () => void;
+  retryLoad?: () => Promise<boolean> | undefined;
   draft?: { name: string; setName: (name: string) => void };
   labelAccount?: { name: string; canSync: boolean };
   creating: boolean;
@@ -136,6 +136,10 @@ type NamedTagSettingsProps = {
   before?: (disabled: boolean) => ReactNode;
   onOpenSubscriptions?: (tagId: string) => void;
   subscriptionCountAriaLabel?: (tag: ManagedTag) => string;
+  onReorder?: (orderedIds: readonly string[]) => Promise<boolean>;
+  reordering?: boolean;
+  reorderFailure?: { message: string; orderedIds: readonly string[] } | null;
+  onRetryReorder?: (orderedIds: readonly string[]) => void;
 };
 
 export function NamedTagSettings({
@@ -157,6 +161,10 @@ export function NamedTagSettings({
   before,
   onOpenSubscriptions,
   subscriptionCountAriaLabel,
+  onReorder,
+  reordering = false,
+  reorderFailure = null,
+  onRetryReorder,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -178,7 +186,7 @@ export function NamedTagSettings({
   });
   const { editingTag, editRevision, deletingTag, renameColor } = state;
   const { trimmed, nameChanged, editDirty, editDisabled } = getTagEditState(state, article, writable);
-  const tagPending = creating || renaming || deleting;
+  const tagPending = creating || renaming || deleting || reordering;
 
   useLayoutEffect(() => {
     if (deletingTag || tagPending || returnAfterDelete.current === null) return;
@@ -319,7 +327,7 @@ export function NamedTagSettings({
           <TagNameCreateForm
             label={t(`${section}.new_name`)}
             pending={creating}
-            disabled={!writable || renaming || deleting}
+            disabled={!writable || renaming || deleting || reordering}
             validate={(name) => (!name ? nameRequired : hasDuplicateTagName(tagsRef.current, name) ? duplicate : null)}
             onCreate={create}
             draft={draft}
@@ -342,6 +350,10 @@ export function NamedTagSettings({
         }
         onOpenSubscriptions={onOpenSubscriptions}
         subscriptionCountAriaLabel={subscriptionCountAriaLabel}
+        onReorder={onReorder}
+        reordering={reordering}
+        reorderFailure={reorderFailure}
+        onRetryReorder={onRetryReorder}
       />
       <ManagedTagDialogs
         state={state}
@@ -454,6 +466,7 @@ export function TagsSettings() {
   const create = useCreateTag();
   const rename = useRenameTag();
   const remove = useDeleteTag();
+  const reorder = useReorderTags();
   return (
     <NamedTagSettings
       kind="tag"
@@ -461,13 +474,30 @@ export function TagsSettings() {
       writable={tags.data !== undefined && !tags.isError}
       loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("tags.load_failed") : null}
-      retryLoad={() => void tags.refetch()}
+      retryLoad={async () => {
+        const failedVersion = reorder.failure?.version;
+        const result = await tags.refetch();
+        if (result.isError) return false;
+        if (failedVersion !== undefined) reorder.clearFailure(failedVersion);
+        return true;
+      }}
       creating={create.isPending}
       renaming={rename.isPending}
       deleting={remove.isPending}
+      reordering={reorder.isPending}
+      reorderFailure={reorder.failure}
+      onRetryReorder={(orderedIds) => reorder.mutate({ orderedIds: [...orderedIds] })}
       create={(name) => create.mutateAsync({ name })}
       rename={(tagId, name, color) => rename.mutateAsync({ tagId, name, color })}
       remove={(tagId) => remove.mutateAsync({ tagId })}
+      onReorder={async (orderedIds) => {
+        try {
+          await reorder.mutateAsync({ orderedIds: [...orderedIds] });
+          return true;
+        } catch {
+          return false;
+        }
+      }}
     />
   );
 }

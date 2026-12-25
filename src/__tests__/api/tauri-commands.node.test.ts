@@ -70,6 +70,7 @@ import {
   renameFeed,
   renameFolder,
   renameTag,
+  reorderTags,
   type restartApp,
   searchArticles,
   setPreference,
@@ -1090,11 +1091,12 @@ describe("safeInvoke response validation", () => {
       ["list_tags", () => listTags()],
       ["create_tag", () => createTag("Research", "#123456")],
       ["rename_tag", () => renameTag("tag-1", "Research", "#123456")],
+      ["reorder_tags", () => reorderTags(["tag-1"])],
       ["get_article_tags", () => getArticleTags("article-1")],
     ] as const;
 
     setupTauriMocks((cmd) => {
-      if (cmd === "list_tags" || cmd === "get_article_tags") {
+      if (cmd === "list_tags" || cmd === "get_article_tags" || cmd === "reorder_tags") {
         return [invalidTagDto];
       }
       if (cmd === "create_tag" || cmd === "rename_tag") {

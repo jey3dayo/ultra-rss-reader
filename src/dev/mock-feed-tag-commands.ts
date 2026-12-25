@@ -1,6 +1,6 @@
 import type { FeedTagDto } from "@/api/tauri-commands";
 import type { ParsedBrowserMockArgs } from "@/dev/mock-command-types";
-import { mockAccounts, mockFeeds, mockFeedTags } from "@/dev/mock-data";
+import { mockAccounts, mockFeeds, mockFeedTagOrder, mockFeedTags } from "@/dev/mock-data";
 import { cloneMockResponse } from "@/dev/mock-response";
 import i18n from "@/lib/i18n";
 
@@ -24,12 +24,40 @@ function checkName(accountId: string, name: string, except?: string) {
   }
 }
 
+function sortedAccountFeedTags(accountId: string) {
+  const tags = mockFeedTags.filter((tag) => tag.account_id === accountId);
+  const order = mockFeedTagOrder.get(accountId);
+  if (!order) {
+    return tags.toSorted((a, b) => normalized(a.name).localeCompare(normalized(b.name)));
+  }
+  const position = new Map(order.map((id, index) => [id, index]));
+  return tags.toSorted((a, b) => {
+    const left = position.get(a.id);
+    const right = position.get(b.id);
+    if (left !== undefined && right !== undefined) return left - right;
+    if (left !== undefined) return -1;
+    if (right !== undefined) return 1;
+    return normalized(a.name).localeCompare(normalized(b.name));
+  });
+}
+
 export function listMockFeedTags({ accountId }: ParsedBrowserMockArgs<"list_feed_tags">) {
-  return cloneMockResponse(
-    mockFeedTags
-      .filter((tag) => tag.account_id === accountId)
-      .toSorted((a, b) => normalized(a.name).localeCompare(normalized(b.name))),
-  );
+  return cloneMockResponse(sortedAccountFeedTags(accountId));
+}
+
+export function reorderMockFeedTags({ accountId, orderedTagIds }: ParsedBrowserMockArgs<"reorder_feed_tags">) {
+  const accountTags = mockFeedTags.filter((tag) => tag.account_id === accountId);
+  const accountIds = new Set(accountTags.map((tag) => tag.id));
+  const uniqueOrderedIds = new Set(orderedTagIds);
+  if (
+    uniqueOrderedIds.size !== orderedTagIds.length ||
+    orderedTagIds.length !== accountIds.size ||
+    orderedTagIds.some((id) => !accountIds.has(id))
+  ) {
+    throw { type: "UserVisible", message: "Feed tag list is out of date. Try again." };
+  }
+  mockFeedTagOrder.set(accountId, [...orderedTagIds]);
+  return cloneMockResponse(sortedAccountFeedTags(accountId));
 }
 
 export function createMockFeedTag({ accountId, name }: ParsedBrowserMockArgs<"create_feed_tag">) {

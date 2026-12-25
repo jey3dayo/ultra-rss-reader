@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use rusqlite::types::Type;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction, TransactionBehavior};
 
 use crate::domain::article::{Article, ArticleListItem};
 use crate::domain::error::{DomainError, DomainResult};
@@ -25,6 +27,43 @@ pub struct OrphanedArticleTag {
 impl<'a> SqliteTagRepository<'a> {
     pub fn new(conn: &'a Connection) -> Self {
         Self { conn }
+    }
+
+    pub fn find_all_ordered(&self) -> DomainResult<Vec<Tag>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, name, color FROM tags
+             ORDER BY sort_order IS NULL, sort_order, name COLLATE NOCASE, id",
+        )?;
+        let tags = stmt
+            .query_map([], row_to_tag)?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(tags)
+    }
+
+    pub fn reorder(&self, ordered_tag_ids: &[String]) -> DomainResult<Vec<Tag>> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let existing_ids: HashSet<String> = tx
+            .prepare("SELECT id FROM tags")?
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut seen_ids = HashSet::with_capacity(ordered_tag_ids.len());
+        let is_exact_set = existing_ids.len() == ordered_tag_ids.len()
+            && ordered_tag_ids
+                .iter()
+                .all(|tag_id| existing_ids.contains(tag_id) && seen_ids.insert(tag_id.as_str()));
+        if !is_exact_set {
+            return Err(DomainError::Validation(
+                "Tag list is out of date. Try again.".into(),
+            ));
+        }
+        {
+            let mut stmt = tx.prepare("UPDATE tags SET sort_order = ?2 WHERE id = ?1")?;
+            for (index, tag_id) in ordered_tag_ids.iter().enumerate() {
+                stmt.execute(params![tag_id, index as i64])?;
+            }
+        }
+        tx.commit()?;
+        self.find_all_ordered()
     }
 
     pub fn list_orphaned_article_tags(&self) -> DomainResult<Vec<OrphanedArticleTag>> {

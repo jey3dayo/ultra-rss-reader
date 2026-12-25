@@ -132,3 +132,108 @@ fn composite_foreign_keys_reject_cross_account_links_and_cascade_deletions() {
         .exists([])
         .unwrap());
 }
+
+#[test]
+fn reorder_persists_manual_order_while_legacy_name_order_remains_for_internal_reads() {
+    let conn = fixture();
+    let a = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let zulu = a.create("Zulu").unwrap();
+    let alpha = a.create("Alpha").unwrap();
+    let mike = a.create("Mike").unwrap();
+    a.change_links(
+        FeedTagChange::Add,
+        std::slice::from_ref(&zulu.id),
+        &["f".into(), "g".into()],
+    )
+    .unwrap();
+
+    let names = |tags: Vec<crate::domain::feed_tag::FeedTag>| {
+        tags.into_iter().map(|tag| tag.name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(a.list_ordered().unwrap()), ["Alpha", "Mike", "Zulu"]);
+    assert_eq!(names(a.list().unwrap()), ["Alpha", "Mike", "Zulu"]);
+
+    let reordered = a
+        .reorder(&[zulu.id.clone(), mike.id.clone(), alpha.id.clone()])
+        .unwrap();
+    assert_eq!(reordered[0].feed_ids, ["f", "g"]);
+    assert_eq!(names(reordered), ["Zulu", "Mike", "Alpha"]);
+    assert_eq!(names(a.list_ordered().unwrap()), ["Zulu", "Mike", "Alpha"]);
+    assert_eq!(names(a.list().unwrap()), ["Alpha", "Mike", "Zulu"]);
+
+    let beta = a.create("Beta").unwrap();
+    assert_eq!(
+        names(a.list_ordered().unwrap()),
+        ["Zulu", "Mike", "Alpha", "Beta"]
+    );
+    a.rename(&zulu.id, "Aardvark").unwrap();
+    assert_eq!(
+        names(a.list_ordered().unwrap()),
+        ["Aardvark", "Mike", "Alpha", "Beta"]
+    );
+    a.delete(&mike.id).unwrap();
+    assert_eq!(
+        names(a.list_ordered().unwrap()),
+        ["Aardvark", "Alpha", "Beta"]
+    );
+    assert!(a.delete(&beta.id).is_ok());
+}
+
+#[test]
+fn reorder_rejects_non_permutations_and_keeps_accounts_separate() {
+    let conn = fixture();
+    let a = SqliteFeedTagRepository::new(&conn, "a").unwrap();
+    let b = SqliteFeedTagRepository::new(&conn, "b").unwrap();
+    let zulu = a.create("Zulu").unwrap();
+    let alpha = a.create("Alpha").unwrap();
+    let other = b.create("Zulu").unwrap();
+
+    for ordered in [
+        vec![zulu.id.clone()],
+        vec![zulu.id.clone(), zulu.id.clone()],
+        vec![zulu.id.clone(), "missing".into()],
+        vec![zulu.id.clone(), other.id.clone()],
+        vec![],
+    ] {
+        let error = a
+            .reorder(&ordered)
+            .expect_err("invalid feed tag permutation should be rejected");
+        assert!(matches!(
+            error,
+            DomainError::Validation(message)
+                if message == "Feed tag list is out of date. Try again."
+        ));
+    }
+    assert_eq!(
+        a.list_ordered()
+            .unwrap()
+            .into_iter()
+            .map(|tag| tag.name)
+            .collect::<Vec<_>>(),
+        ["Alpha", "Zulu"]
+    );
+
+    a.reorder(&[zulu.id, alpha.id]).unwrap();
+    assert_eq!(
+        a.list_ordered()
+            .unwrap()
+            .into_iter()
+            .map(|tag| tag.name)
+            .collect::<Vec<_>>(),
+        ["Zulu", "Alpha"]
+    );
+    assert_eq!(
+        b.list_ordered()
+            .unwrap()
+            .into_iter()
+            .map(|tag| tag.name)
+            .collect::<Vec<_>>(),
+        ["Zulu"]
+    );
+    assert!(matches!(
+        SqliteFeedTagRepository::new(&conn, "missing")
+            .unwrap()
+            .reorder(&[]),
+        Err(DomainError::Validation(message)) if message == "Account not found"
+    ));
+}

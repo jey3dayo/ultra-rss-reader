@@ -8,6 +8,25 @@ export function listMockTags() {
   return cloneMockResponse(mockTags);
 }
 
+export function reorderMockTags({ orderedTagIds }: ParsedBrowserMockArgs<"reorder_tags">) {
+  const byId = new Map(mockTags.map((tag) => [tag.id, tag]));
+  const uniqueOrderedIds = new Set(orderedTagIds);
+  if (
+    uniqueOrderedIds.size !== orderedTagIds.length ||
+    orderedTagIds.length !== mockTags.length ||
+    orderedTagIds.some((id) => !byId.has(id))
+  ) {
+    throw { type: "UserVisible", message: "Tag list is out of date. Try again." };
+  }
+  const reordered: TagDto[] = [];
+  for (const id of orderedTagIds) {
+    const tag = byId.get(id);
+    if (tag) reordered.push(tag);
+  }
+  mockTags.splice(0, mockTags.length, ...reordered);
+  return cloneMockResponse(mockTags);
+}
+
 export function createMockTag({ name, color }: ParsedBrowserMockArgs<"create_tag">) {
   const tag: TagDto = {
     id: `dev-tag-${takeNextDevMockTagId()}`,

@@ -10,6 +10,7 @@ const name = feedTagNameSchema;
 const linkFields = { accountId, tagIds: ids, feedIds: ids };
 
 export const listFeedTagsArgs = s.object({ accountId });
+export const reorderFeedTagsArgs = s.object({ accountId, orderedTagIds: v.array(feedTagIdSchema) });
 export const createFeedTagArgs = s.object({ accountId, name });
 export const renameFeedTagArgs = s.object({ accountId, tagId, name });
 export const deleteFeedTagArgs = s.object({ accountId, tagId });

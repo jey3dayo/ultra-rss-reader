@@ -1438,3 +1438,65 @@ fn startup_reconcile_derives_legitimately_empty_content_text_only_once() {
         super::super::sqlite_article::CONTENT_TEXT_VERSION as i32
     );
 }
+
+#[test]
+fn tag_order_migration_failure_restores_v43_backup_with_existing_tags() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("tag-order-restore.db");
+
+    {
+        let db = DbManager::new(&db_path).unwrap();
+        db.writer()
+            .execute_batch(
+                "ALTER TABLE feed_tags DROP COLUMN sort_order;
+                 ALTER TABLE tags DROP COLUMN sort_order;
+                 DELETE FROM schema_version;
+                 INSERT INTO schema_version (version) VALUES (43);
+                 INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Test');
+                 INSERT INTO feeds (id, account_id, title, url)
+                 VALUES ('f', 'a', 'Feed', 'https://example.test/feed.xml');
+                 INSERT INTO tags (id, name) VALUES ('t-zulu', 'Zulu'), ('t-alpha', 'Alpha');
+                 INSERT INTO feed_tags (account_id, id, name) VALUES
+                   ('a', 'ft-zulu', 'Zulu'), ('a', 'ft-alpha', 'Alpha');
+                 ALTER TABLE tags ADD COLUMN sort_order INTEGER;",
+            )
+            .unwrap();
+    }
+
+    let Err(error) = DbManager::new(&db_path) else {
+        panic!("v44 migration should fail on the conflicting column");
+    };
+    let message = error.to_string();
+    assert!(
+        message.contains("restored to v43"),
+        "migration failure should restore the v43 backup: {message}"
+    );
+
+    let conn = rusqlite::Connection::open(&db_path).unwrap();
+    assert_eq!(
+        super::super::migration::get_schema_version(&conn),
+        43,
+        "restored backup should keep the pre-migration schema version"
+    );
+    assert!(
+        conn.prepare("SELECT sort_order FROM feed_tags LIMIT 0")
+            .is_err(),
+        "restored backup must not keep the partially applied feed_tags column"
+    );
+    let tag_names: Vec<String> = conn
+        .prepare("SELECT name FROM tags ORDER BY name")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(tag_names, ["Alpha", "Zulu"]);
+    let feed_tag_names: Vec<String> = conn
+        .prepare("SELECT name FROM feed_tags ORDER BY name")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(feed_tag_names, ["Alpha", "Zulu"]);
+}

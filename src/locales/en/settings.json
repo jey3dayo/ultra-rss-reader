@@ -198,7 +198,12 @@
     "create_failed": "Could not add it. Try again.",
     "count_one": "{{count}} item",
     "count_other": "{{count}} items",
-    "reload": "Reload"
+    "reload": "Reload",
+    "drag_handle": "Drag {{name}}",
+    "reorder_failed": "Failed to save the order: {{message}}",
+    "reorder_stale": "Couldn't verify whether the order was saved. Reload the list and reorder again.",
+    "reorder_moved": "Moved “{{name}}” to position {{position}} of {{total}}",
+    "retry": "Retry"
   },
   "labels": {
     "heading": "$t(common:terms.labels)",
