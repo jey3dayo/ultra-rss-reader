@@ -2,17 +2,6 @@ import { resolveReaderContentImageCandidateUrl } from "@/lib/content/html";
 import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 
 export const ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR = 'img[data-reader-image-preview-trigger="true"]';
-
-const SUPPORTED_IMAGE_SOURCE_TYPES = new Set([
-  "image/apng",
-  "image/avif",
-  "image/gif",
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/svg+xml",
-  "image/webp",
-]);
 export const ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR = '[data-slot="scroll-area-viewport"]';
 
 const ARTICLE_IMAGE_PREVIEW_HORIZONTAL_MARGIN_PX = 48;
@@ -66,7 +55,7 @@ export function isArticleBodyImagePreviewOnlyLink(anchor: HTMLAnchorElement): bo
 }
 
 export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boolean {
-  if (image.getAttribute("src")) {
+  if (image.currentSrc || image.getAttribute("src")) {
     return true;
   }
   if (resolveReaderContentImageCandidateUrl(image.getAttribute("srcset")) !== null) {
@@ -84,7 +73,7 @@ export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boole
 
 function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
   const type = source.type.split(";")[0]?.trim().toLowerCase();
-  if (type && !SUPPORTED_IMAGE_SOURCE_TYPES.has(type)) {
+  if (type && !type.startsWith("image/")) {
     return false;
   }
   if (!source.media) {
@@ -94,6 +83,8 @@ function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
   return mediaQuery === null || mediaQuery.matches;
 }
 
+// currentSrc is the browser-selected source and is authoritative; the picture
+// fallback below approximates selection from media and image MIME type only.
 export function resolveArticleBodyImagePreviewSrc(image: HTMLImageElement): string {
   if (image.currentSrc) {
     return image.currentSrc;

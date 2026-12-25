@@ -610,12 +610,12 @@ describe("ArticleContentView", () => {
     expect(previewImage.style.height).toBe("640px");
   });
 
-  it("skips unsupported picture source types when resolving a preview source", async () => {
+  it("skips clearly non-image picture source types without a static format allowlist", async () => {
     render(
       <ArticleContentView
         contentHtml={fromSanitizedArticleHtmlDto({
           content_sanitized:
-            "<picture><source type='image/jxl' srcset='https://cdn.example.com/unsupported.jxl'><source type='image/webp' srcset='https://cdn.example.com/supported.webp'><img alt='Typed responsive image'></picture><picture><source type='image/jxl' srcset='https://cdn.example.com/unsupported-only.jxl'><img src='https://cdn.example.com/fallback.jpg' alt='Typed fallback image'></picture>",
+            "<picture><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><source type='image/jxl' srcset='https://cdn.example.com/image-candidate.jxl'><img alt='Typed responsive image'></picture><picture><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><img src='https://cdn.example.com/fallback.jpg' alt='Typed fallback image'></picture>",
         })}
       />,
     );
@@ -624,7 +624,7 @@ describe("ArticleContentView", () => {
     const typedDialog = await screen.findByRole("dialog", { name: "Typed responsive image" });
     expect(within(typedDialog).getByRole("img", { name: "Typed responsive image" })).toHaveAttribute(
       "src",
-      "https://cdn.example.com/supported.webp",
+      "https://cdn.example.com/image-candidate.jxl",
     );
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
