@@ -19,7 +19,7 @@ import type { SettingsCategory } from "@/lib/settings/settings-category.types";
 import type { SettingsControlFocusRequest, SettingsSearchTarget } from "@/lib/settings/settings-search-catalog";
 import type { SmartViewKind } from "@/lib/sidebar/smart-view.types";
 import type { SubscriptionSummaryFilterKey } from "@/lib/subscriptions/subscriptions-index.types";
-import type { ShowToastOptions, ToastData } from "@/lib/ui/toast.types";
+import type { ShowToastOptions, ToastAction, ToastData } from "@/lib/ui/toast.types";
 import type { ReadingPosition } from "@/schemas/reading-position";
 import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-workspace";
 
@@ -116,6 +116,8 @@ export type UiState = {
   toastMessage: ToastData | null;
   operationToast: ToastData | null;
   companionToast: ToastData | null;
+  toastStack: ToastData[];
+  toastStackExpanded: boolean;
   toastAnnouncements: ToastAnnouncement[];
   recentlyReadIds: Set<string>;
   retainedArticleIds: Set<string>;
@@ -222,9 +224,11 @@ export type UiActions = {
   openShortcutsHelp: () => void;
   closeShortcutsHelp: () => void;
   showToast: (message: string | ToastData, options?: ShowToastOptions) => void;
-  clearToast: () => void;
+  clearToast: (toast?: ToastData) => void;
+  clearToastForAction: (action: ToastAction) => void;
   clearOperationToast: (slot?: OperationToastSlot) => void;
   clearToastAnnouncement: (id: number) => void;
+  setToastStackExpanded: (expanded: boolean) => void;
   addRecentlyRead: (id: string) => void;
   removeRecentlyRead: (id: string) => void;
   clearRecentlyRead: () => void;
@@ -351,7 +355,12 @@ export type UiStoreSettingsActions = Pick<
 
 export type UiStoreToastActions = Pick<
   UiStoreState,
-  "showToast" | "clearToast" | "clearOperationToast" | "clearToastAnnouncement"
+  | "showToast"
+  | "clearToast"
+  | "clearToastForAction"
+  | "clearOperationToast"
+  | "clearToastAnnouncement"
+  | "setToastStackExpanded"
 >;
 
 export type UiStoreSyncProgressActions = Pick<UiStoreState, "applySyncProgress" | "clearSyncProgress">;

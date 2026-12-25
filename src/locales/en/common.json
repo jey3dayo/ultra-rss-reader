@@ -17,6 +17,7 @@
   "edit": "Edit",
   "add": "Add",
   "close": "Close",
+  "notifications_stack_label": "Notifications ({{count}})",
   "dialog_close": "Close dialog",
   "loading": "Loading…",
   "confirm": "Confirm",

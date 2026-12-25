@@ -54,7 +54,7 @@ export function createAddedFeedToast({
         if (!run(store, workspace)) return;
         const current = useUiStore.getState();
         const slot = visibleToastSlot(current, toast);
-        if (slot === "toastMessage") current.clearToast();
+        if (slot === "toastMessage") current.clearToast(toast);
         else if (slot) current.clearOperationToast(slot);
       },
     };

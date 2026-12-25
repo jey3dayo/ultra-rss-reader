@@ -1174,6 +1174,206 @@ describe("AppShell", () => {
     }
   });
 
+  it("shows recovery alongside a stacked ordinary notice and keeps both actions reachable", () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast("Saved");
+    store.showToast({ message: "Retry failed", severity: "error" });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const recovery = screen.getByTestId("app-toast");
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(recovery).toHaveTextContent("Reconnect this account");
+    expect(stack).toHaveTextContent("Retry failed");
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    expect(within(stack).getByText("Saved")).toBeVisible();
+    fireEvent.click(within(recovery).getByRole("button", { name: "Retry sync" }));
+    expect(retrySync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a stacked ordinary notification usable in the docked browser rail", async () => {
+    const user = userEvent.setup();
+    const undoFirst = vi.fn();
+    const store = useUiStore.getState();
+    useUiStore.setState({ browserUrl: "https://example.com/article" });
+    store.showToast({ message: "First notice", actions: [{ label: "Undo first", onClick: undoFirst }] });
+    store.showToast({ message: "Second notice", actions: [{ label: "Undo second", onClick: vi.fn() }] });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    try {
+      const group = screen.getByTestId("browser-rail-toasts");
+      const stack = screen.getByTestId("app-toast-stack");
+      expect(group).toContainElement(stack);
+      expect(group).toHaveClass("fixed", "top-1");
+      const bounds = vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 510, 38));
+      act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+      expect(group).toHaveAttribute("data-docked");
+
+      fireEvent.pointerEnter(stack);
+      expect(stack).toHaveAttribute("data-expanded", "false");
+      act(() =>
+        within(stack)
+          .getByRole("button", { name: /close|閉じる/i })
+          .focus(),
+      );
+      expect(stack).toHaveAttribute("data-expanded", "true");
+      bounds.mockReturnValue(new DOMRect(0, document.documentElement.clientHeight - 120, 240, 120));
+      act(() => flushTestResizeObservers());
+      expect(group).toHaveAttribute("data-docked");
+      expect(document.documentElement.style.getPropertyValue("--browser-toast-inset")).toBe("120px");
+
+      const olderUndo = screen.getByRole("button", { name: "Undo first" });
+      expect(olderUndo).toBeVisible();
+      await user.click(olderUndo);
+      expect(undoFirst).toHaveBeenCalledOnce();
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+    }
+  });
+
+  it("renders multiple recovery and protected action notices alongside ordinary stack cards", () => {
+    const store = useUiStore.getState();
+    const recoveryA = {
+      message: "Recover A",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry A", onClick: vi.fn() }],
+    };
+    const recoveryB = {
+      message: "Recover B",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry B", onClick: vi.fn() }],
+    };
+    const protectedAction = {
+      message: "Protected action",
+      persistent: true,
+      actions: [{ label: "Run protected", onClick: vi.fn() }],
+    };
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    store.showToast(recoveryA);
+    store.showToast(recoveryB);
+    store.showToast(protectedAction);
+    store.showToast(update);
+    store.showToast("New ordinary");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId("app-toast")).toHaveTextContent("Recover B");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    expect(protectedCards).toHaveLength(3);
+    const protectedText = protectedCards.map((card) => card.textContent ?? "").join(" ");
+    expect(protectedText).toContain("Recover A");
+    expect(protectedText).toContain("Protected action");
+    expect(protectedText).toContain("Downloading 10%");
+    expect(screen.getByRole("button", { name: "Retry A" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run protected" })).toBeVisible();
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(stack).toHaveTextContent("New ordinary");
+    expect(stack).toHaveClass("pointer-events-auto");
+  });
+
+  it("restores focus to the remaining toast after dismissing a focused back card", async () => {
+    const user = userEvent.setup();
+    const store = useUiStore.getState();
+    store.showToast("First");
+    store.showToast("Second");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const stack = screen.getByTestId("app-toast-stack");
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    const olderItem = stack.querySelector<HTMLElement>('[data-toast-stack-index="1"]');
+    if (!olderItem) throw new Error("Expected a second stacked toast");
+    const olderClose = within(olderItem).getByRole("button", { name: /close|閉じる/i });
+    act(() => olderClose.focus());
+    expect(olderClose).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(screen.queryByTestId("app-toast-stack")).not.toBeInTheDocument();
+    const remainingClose = within(screen.getByTestId("app-toast")).getByRole("button", {
+      name: /close|閉じる/i,
+    });
+    expect(remainingClose).toHaveFocus();
+  });
+
+  it("preserves focus when update progress is replaced inside the protected stack", () => {
+    const store = useUiStore.getState();
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    store.showToast(update);
+    store.showToast(recovery);
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const button = screen.getByRole("button", { name: "View changes" });
+    act(() => button.focus());
+    expect(button).toHaveFocus();
+    act(() => useUiStore.getState().showToast({ ...update, message: "Downloading 20%", progress: 20 }));
+    expect(screen.getByRole("button", { name: "View changes" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId("app-toast-protected-0")).toHaveTextContent(/Downloading 20%/);
+  });
+
+  it("bounds the docked inset and constrains the docked stack at a short viewport", () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 320 });
+    try {
+      const store = useUiStore.getState();
+      useUiStore.setState({ browserUrl: "https://example.com/article" });
+      store.showToast("First");
+      store.showToast("Second");
+      store.showToast("Third");
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const group = screen.getByTestId("browser-rail-toasts");
+      expect(group).toHaveClass(
+        "pointer-events-auto",
+        "data-docked:max-h-[calc(100dvh-2rem)]",
+        "data-docked:overflow-y-auto",
+        "data-docked:overscroll-contain",
+      );
+      vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -100, 240, 500));
+      act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+      expect(group).toHaveAttribute("data-docked");
+      expect(document.documentElement.style.getPropertyValue("--browser-toast-inset")).toBe("304px");
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+      if (originalDescriptor) {
+        Object.defineProperty(document.documentElement, "clientHeight", originalDescriptor);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientHeight");
+      }
+    }
+  });
+
   it("moves the bottom-right debug HUD away while an undo toast is visible", async () => {
     enableDebugHud();
     setDebugHudUiState({

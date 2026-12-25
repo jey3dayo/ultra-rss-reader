@@ -1253,6 +1253,28 @@ describe("use-updater background download flow", () => {
       deferredDownload.resolve(Result.succeed(true));
     });
 
+    it("keeps update toast actions usable when recovery pushes it into the protected stack", async () => {
+      const { useUiStore } = await getUpdaterModuleAndUiStore();
+      const { showRestartToast } = await import("@/hooks/updater/updater-toasts");
+      useUiStore.setState(useUiStore.getInitialState());
+      showRestartToast("1.2.3");
+      const updateToast = useUiStore.getState().toastMessage;
+      if (!updateToast) throw new Error("Expected update toast");
+      const recovery = {
+        message: "Reconnect",
+        persistent: true,
+        variant: "sync-recovery" as const,
+        actions: [{ label: "Retry", onClick: vi.fn() }],
+      };
+      useUiStore.getState().showToast(recovery);
+      expect(useUiStore.getState().toastMessage).toBe(recovery);
+      expect(useUiStore.getState().toastStack).toContainEqual(updateToast);
+
+      updateToast.actions?.[1]?.onClick();
+      expect(useUiStore.getState().toastMessage).toBe(recovery);
+      expect(useUiStore.getState().toastStack).not.toContainEqual(updateToast);
+    });
+
     it("restores the restart action after Later without downloading the prepared package again", async () => {
       const { updaterModule, useUiStore } = await getUpdaterModuleAndUiStore();
       useUiStore.setState(useUiStore.getInitialState());

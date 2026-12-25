@@ -7,7 +7,6 @@ import {
   type ReactNode,
   Suspense,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -19,11 +18,11 @@ import {
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
 import { UpdaterPendingLiveRegion, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { useToastFocusRestoration } from "@/components/app-shell/use-toast-focus-restoration";
 import { isAddedFeedActionBlocked } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
-import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
-import { APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME, APP_TOAST_PLACEMENTS, AppToastView } from "@/design-system";
+import { APP_TOAST_PLACEMENTS, AppToastRailLayout, AppToastStack, AppToastView } from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import {
   type BrowserRailToastBounds,
@@ -35,6 +34,7 @@ import { getDefaultDocument } from "@/lib/dom/document";
 import i18n from "@/lib/i18n";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import type { ToastData } from "@/lib/ui/toast.types";
+import { getToastIdentityId, resolveToastStackPresentation } from "@/lib/ui/toast-stack";
 import {
   APP_STACKING_CLASS_NAMES,
   hasTauriRuntime,
@@ -65,7 +65,6 @@ import { AppConfirmDialog } from "./app-confirm-dialog";
 import { AppLayout } from "./app-layout";
 
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
-const browserRailActionToastVariants = new Set<ToastData["variant"]>(["sync-recovery", "feed-added", "opml-export"]);
 const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
   variants: {
     aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
@@ -177,36 +176,65 @@ function useExitingToast(toast: ToastData | null) {
 
 function NotificationToasts() {
   const toastMessage = useUiStore((state) => state.toastMessage);
+  const toastStack = useUiStore((state) => state.toastStack);
+  const toastStackExpanded = useUiStore((state) => state.toastStackExpanded);
+  const setToastStackExpanded = useUiStore((state) => state.setToastStackExpanded);
   const clearToast = useUiStore((state) => state.clearToast);
   const currentOperation = useUiStore((state) => state.operationToast);
   const currentCompanion = useUiStore((state) => state.companionToast);
   const clearOperationToast = useUiStore((state) => state.clearOperationToast);
   const browserUrl = useUiStore((state) => (state.settingsOpen ? null : state.browserUrl));
   const railBounds = useSyncExternalStore(subscribeBrowserRailToastBounds, getBrowserRailToastBounds, () => null);
+  useToastFocusRestoration();
   const renderedToast = useExitingToast(toastMessage);
   const operationToast = useExitingToast(currentOperation);
   const companion = useExitingToast(currentCompanion);
-  const hasOperation = Boolean(operationToast || companion);
-
-  const inRail = Boolean(browserUrl && renderedToast?.variant !== "update" && (renderedToast || hasOperation));
-  const paired = Boolean(inRail && renderedToast && hasOperation);
-  const fitActions =
-    Boolean(browserUrl && hasOperation) ||
-    (inRail &&
-      Boolean(
-        browserRailActionToastVariants.has(renderedToast?.variant) || (railBounds && railBounds.maxWidthPx < 192),
-      ));
-  const primary = (
+  const { visibleOrdinaryStack, protectedStack, usesPrimaryStack, usesSecondaryStack, inRail, paired, fitActions } =
+    resolveToastStackPresentation({
+      toastMessage,
+      renderedToast,
+      toastStack,
+      operationToast,
+      companionToast: companion,
+      browserUrl,
+      railBounds,
+    });
+  const toastPlacement = inRail ? APP_TOAST_PLACEMENTS.browserRail : APP_TOAST_PLACEMENTS.bottomRight;
+  const stackClassName = fitActions ? "min-w-0 max-w-full" : undefined;
+  const stackProps = {
+    onClose: (toast: ToastData) => clearToast(toast),
+    expanded: toastStackExpanded,
+    onExpandedChange: setToastStackExpanded,
+    placement: toastPlacement,
+    railBounds: inRail ? railBounds : null,
+    expandOnHover: !inRail,
+    className: stackClassName,
+  };
+  const primary = usesPrimaryStack ? (
+    <AppToastStack key="primary" toasts={visibleOrdinaryStack} testId="app-toast" {...stackProps} />
+  ) : (
     <NotificationToastSlot
       key="primary"
       toastMessage={renderedToast}
-      onClose={clearToast}
+      onClose={() => clearToast()}
       browserRail={inRail}
       grouped={fitActions}
       railBounds={railBounds}
       ending={!toastMessage}
     />
   );
+  const protectedCards = (
+    <NotificationProtectedToasts
+      toasts={protectedStack}
+      browserRail={inRail}
+      grouped={fitActions}
+      railBounds={railBounds}
+      onClose={(toast) => clearToast(toast)}
+    />
+  );
+  const secondaryStack = usesSecondaryStack ? (
+    <AppToastStack key="secondary-stack" toasts={visibleOrdinaryStack} {...stackProps} />
+  ) : null;
   const operations = [
     { slot: "operationToast", toast: operationToast, current: currentOperation },
     { slot: "companionToast", toast: companion, current: currentCompanion },
@@ -225,9 +253,42 @@ function NotificationToasts() {
   ));
 
   return (
-    <NotificationToastLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {paired ? [primary, ...followups] : [...followups, primary]}
-    </NotificationToastLayout>
+    <AppToastRailLayout grouped={fitActions} railBounds={inRail ? railBounds : null}>
+      {paired
+        ? [primary, protectedCards, secondaryStack, ...followups]
+        : [...followups, protectedCards, secondaryStack, primary]}
+    </AppToastRailLayout>
+  );
+}
+
+function NotificationProtectedToasts({
+  toasts,
+  browserRail,
+  grouped,
+  railBounds,
+  onClose,
+}: {
+  toasts: readonly ToastData[];
+  browserRail: boolean;
+  grouped: boolean;
+  railBounds: BrowserRailToastBounds | null;
+  onClose: (toast: ToastData) => void;
+}) {
+  if (toasts.length === 0) return null;
+  return (
+    <>
+      {toasts.map((toast, index) => (
+        <NotificationToastSlot
+          key={`protected-${getToastIdentityId(toast)}`}
+          toastMessage={toast}
+          onClose={() => onClose(toast)}
+          browserRail={browserRail}
+          grouped={grouped}
+          railBounds={railBounds}
+          testId={`app-toast-protected-${index}`}
+        />
+      ))}
+    </>
   );
 }
 
@@ -267,63 +328,6 @@ function NotificationToastSlot({
         ending={ending}
         testId={testId}
       />
-    </div>
-  );
-}
-
-function NotificationToastLayout({
-  grouped,
-  railBounds,
-  children,
-}: {
-  grouped: boolean;
-  railBounds: BrowserRailToastBounds | null;
-  children: ReactNode;
-}) {
-  const groupRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const group = groupRef.current;
-    if (!grouped || !group) return;
-    const root = group.ownerDocument.documentElement;
-    const placeToasts = () => {
-      const { width, height } = group.getBoundingClientRect();
-      const dock = !railBounds || width > railBounds.maxWidthPx || height > READER_CHROME_HEIGHT_PX - 8;
-      group.toggleAttribute("data-docked", dock);
-      if (dock) {
-        const inset = `${Math.ceil(root.clientHeight - group.getBoundingClientRect().top)}px`;
-        if (root.style.getPropertyValue("--browser-toast-inset") !== inset) {
-          root.style.setProperty("--browser-toast-inset", inset);
-        }
-      } else {
-        root.style.removeProperty("--browser-toast-inset");
-      }
-    };
-    placeToasts();
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(placeToasts) : null;
-    observer?.observe(group);
-    return () => {
-      observer?.disconnect();
-      group.removeAttribute("data-docked");
-      root.style.removeProperty("--browser-toast-inset");
-    };
-  }, [grouped, railBounds]);
-
-  return (
-    <div
-      ref={groupRef}
-      data-testid={grouped ? "browser-rail-toasts" : undefined}
-      style={grouped && railBounds ? { right: railBounds.rightInsetPx } : undefined}
-      className={
-        grouped
-          ? cn(
-              APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
-              APP_STACKING_CLASS_NAMES.toast,
-              "flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 data-docked:static touch:gap-y-3.5",
-            )
-          : "contents"
-      }
-    >
-      {children}
     </div>
   );
 }
@@ -412,7 +416,11 @@ function AppShellContent() {
   const confirmDialogOpen = useUiStore((state) => state.confirmDialog.open);
   const closeSettings = useUiStore((state) => state.closeSettings);
   const toastVisible = useUiStore(
-    (state) => state.toastMessage !== null || state.operationToast !== null || state.companionToast !== null,
+    (state) =>
+      state.toastMessage !== null ||
+      state.operationToast !== null ||
+      state.companionToast !== null ||
+      state.toastStack.length > 0,
   );
   const prefs = usePreferencesStore((state) => state.prefs);
   const settingsPreloadSessionOpenedRef = useRef(false);

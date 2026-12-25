@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ConfirmDialogView } from "@/design-system";
+import type { ToastAction } from "@/lib/ui/toast.types";
 import { useSubscriptionReviewStore } from "@/stores/subscription-review-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -23,7 +24,6 @@ export function ResetKeptDialog({
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
   const showToast = useUiStore((state) => state.showToast);
-  const clearToast = useUiStore((state) => state.clearToast);
 
   const confirmReset = () => {
     onOpenChange(false);
@@ -32,17 +32,16 @@ export function ResetKeptDialog({
     }
     const snapshot = useSubscriptionReviewStore.getState().clear(accountId);
     onReset();
+    const action: ToastAction = {
+      label: t("decision_undo_keep"),
+      onClick: () => {
+        useSubscriptionReviewStore.getState().restore(accountId, snapshot);
+        useUiStore.getState().clearToastForAction(action);
+      },
+    };
     showToast({
       message: t("kept_reset_done", { count: keptCount }),
-      actions: [
-        {
-          label: t("decision_undo_keep"),
-          onClick: () => {
-            useSubscriptionReviewStore.getState().restore(accountId, snapshot);
-            clearToast();
-          },
-        },
-      ],
+      actions: [action],
     });
   };
 

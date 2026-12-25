@@ -10,11 +10,12 @@ import {
   localizeUserVisibleAppErrorMessage,
 } from "@/lib/ui/localize-app-error-message";
 import type { ToastAction, ToastData } from "@/lib/ui/toast.types";
+import { isToastInState } from "@/lib/ui/toast-stack";
 import { openReleaseNotes } from "@/stores/release-notes-store";
 import { useUiStore } from "@/stores/ui-store";
 
 function isCurrentToast(toast: ToastData): boolean {
-  return useUiStore.getState().toastMessage === toast;
+  return isToastInState(useUiStore.getState(), toast);
 }
 
 function clearToastIfCurrent(toast: ToastData): void {
@@ -22,7 +23,7 @@ function clearToastIfCurrent(toast: ToastData): void {
     return;
   }
 
-  useUiStore.getState().clearToast();
+  useUiStore.getState().clearToast(toast);
 }
 
 function getUpdateFailureToastMessage(message: string): string {
@@ -116,7 +117,7 @@ function showBlockedRestartToast(version: string, showReleaseNotes: boolean): vo
       {
         label: i18n.t("updater.restart"),
         onClick: () => {
-          requestPreparedUpdateRestart(version, showReleaseNotes);
+          requestPreparedUpdateRestart(version, showReleaseNotes, blockedToast);
         },
       },
       {
@@ -130,13 +131,14 @@ function showBlockedRestartToast(version: string, showReleaseNotes: boolean): vo
   useUiStore.getState().showToast(blockedToast);
 }
 
-function requestPreparedUpdateRestart(version: string, showReleaseNotes: boolean): void {
+function requestPreparedUpdateRestart(version: string, showReleaseNotes: boolean, toast?: ToastData): void {
   if (isUpdatePending()) return;
   if (isPreparedUpdateRestartBlocked()) {
     showBlockedRestartToast(version, showReleaseNotes);
     return;
   }
-  useUiStore.getState().clearToast();
+  if (toast) clearToastIfCurrent(toast);
+  else useUiStore.getState().clearToast();
   restartPreparedUpdate(version, showReleaseNotes);
 }
 
@@ -154,7 +156,7 @@ export function showRestartToast(version: string, showReleaseNotes = false): voi
             return;
           }
 
-          requestPreparedUpdateRestart(version, showReleaseNotes);
+          requestPreparedUpdateRestart(version, showReleaseNotes, toast);
         },
       },
       {

@@ -29,7 +29,7 @@ const allowedAssertionCounts: Readonly<Record<string, number>> = {
   "src/lib/settings/preference-value-parsing.ts": 6,
   "src/schemas/parse.ts": 1,
   "src/schemas/preference-values.ts": 2,
-  "src/stores/ui-store.ts": 3,
+  "src/stores/ui-store.ts": 2,
 };
 
 function isConstAssertion(node: AstRecord): boolean {

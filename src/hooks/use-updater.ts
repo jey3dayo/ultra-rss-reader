@@ -120,8 +120,12 @@ async function startDownload(
   if (options.silent) {
     console.warn("Silent update download failed:", failure.message);
   } else if (isDatabaseMaintenanceBusyError(failure)) {
-    const toast = useUiStore.getState().toastMessage;
-    if (toast?.variant === "update" && toast.progress !== undefined) useUiStore.getState().clearToast();
+    const store = useUiStore.getState();
+    const updateToast =
+      store.toastMessage?.variant === "update"
+        ? store.toastMessage
+        : store.toastStack.find((toast) => toast.variant === "update");
+    if (updateToast?.progress !== undefined) store.clearToast(updateToast);
     if (!options.isPending) {
       startPendingUpdate(
         {

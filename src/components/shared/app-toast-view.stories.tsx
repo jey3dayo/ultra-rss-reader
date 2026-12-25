@@ -4,7 +4,10 @@ import { expect, fn, within } from "storybook/test";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
+import type { ToastData } from "@/lib/ui/toast.types";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
+import { AppToastRailLayout } from "./app-toast-rail-layout";
+import { AppToastStack } from "./app-toast-stack";
 import { AppToastView } from "./app-toast-view";
 
 function ThemeRoot({ dark, children }: { dark: boolean; children: ReactNode }) {
@@ -411,6 +414,303 @@ export const BrowserRailScenarios: Story = {
       ))}
     </div>
   ),
+};
+
+const comparisonToasts: readonly ToastData[] = [
+  { message: "同期が完了しました" },
+  { message: "保存しました" },
+  { message: "リンクをコピーしました" },
+];
+
+const comparisonRecoveryToast: ToastData = {
+  message: "同期に失敗しました。アカウント設定を確認してください",
+  severity: "error",
+  persistent: true,
+  variant: "sync-recovery",
+  actions: [{ label: "アカウント設定", onClick: fn() }],
+};
+
+const comparisonLongToasts: readonly ToastData[] = [
+  {
+    message:
+      "実行中の処理が終わったら、アップデートを適用して再起動します https://example.com/averylongunbrokenpaththatmustremainreadable",
+    actions: [{ label: "キャンセル", onClick: fn() }],
+  },
+  {
+    message: "「とても長い名前のテクノロジーニュースまとめフィード」を更新できませんでした",
+    severity: "warning",
+    actions: [{ label: "詳細を見る", onClick: fn() }],
+  },
+];
+
+const comparisonInteractiveToasts: readonly ToastData[] = [
+  {
+    message: "すべての記事を既読にしました",
+    actions: [
+      { label: "元に戻す", onClick: fn() },
+      { label: "閉じる", onClick: fn() },
+    ],
+  },
+  {
+    message: "フィードを追加しました",
+    actions: [{ label: "開く", onClick: fn() }],
+  },
+  { message: "リンクをコピーしました" },
+];
+
+function ComparisonPanel({ title, caption, children }: { title: string; caption: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="min-w-0 rounded-md border border-border bg-background p-4">
+      <h2 className="text-sm font-medium">{title}</h2>
+      <p className="mt-1 mb-4 text-xs text-foreground-soft">{caption}</p>
+      <div className="flex min-h-48 items-end justify-center">{children}</div>
+    </section>
+  );
+}
+
+function CurrentLatestToast({ toasts }: { toasts: readonly ToastData[] }) {
+  const latest = toasts[0];
+  if (!latest) return null;
+  return <AppToastView toastMessage={latest} onClose={fn()} position="static" />;
+}
+
+function StackedComparisonToasts({ toasts, testId }: { toasts: readonly ToastData[]; testId?: string }) {
+  return <AppToastStack toasts={toasts} onClose={fn()} testId={testId} className="w-full max-w-[22rem]" />;
+}
+
+export const ToastStackComparison: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <ComparisonPanel title="通常通知の連続到着 · 現行" caption="現行は最新の1件だけを表示する">
+          <CurrentLatestToast toasts={comparisonToasts} />
+        </ComparisonPanel>
+        <ComparisonPanel title="通常通知の連続到着 · スタック案" caption="最新を手前に、最大3枚を重ねて表示する">
+          <StackedComparisonToasts toasts={comparisonToasts} testId="stack-comparison-toast" />
+        </ComparisonPanel>
+        <ComparisonPanel title="操作が必要な通知との同時表示 · 現行" caption="現行は復旧通知を表示する">
+          <AppToastView toastMessage={comparisonRecoveryToast} onClose={fn()} position="static" />
+        </ComparisonPanel>
+        <ComparisonPanel
+          title="操作が必要な通知との同時表示 · スタック案"
+          caption="復旧通知を隠さず、通常通知を別スタックで表示する"
+        >
+          <div className="flex w-full flex-col items-end gap-2">
+            <AppToastView toastMessage={comparisonRecoveryToast} onClose={fn()} position="static" />
+            <StackedComparisonToasts toasts={comparisonToasts} testId="stack-recovery-toast" />
+          </div>
+        </ComparisonPanel>
+        <ComparisonPanel title="長文・狭い表示領域 · 現行" caption="幅288pxの領域で最新1件を表示する">
+          <div className="w-[min(100%,288px)] [&>div]:max-w-full">
+            <CurrentLatestToast toasts={comparisonLongToasts} />
+          </div>
+        </ComparisonPanel>
+        <ComparisonPanel title="長文・狭い表示領域 · スタック案" caption="同じ長文データを重ね、展開すると全件を読める">
+          <div className="w-[min(100%,288px)] [&>div]:max-w-full">
+            <StackedComparisonToasts toasts={comparisonLongToasts} testId="stack-narrow-toast" />
+          </div>
+        </ComparisonPanel>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const recoverySection = canvas.getByRole("region", { name: "操作が必要な通知との同時表示 · スタック案" });
+    await expect(
+      within(recoverySection).getByText("同期に失敗しました。アカウント設定を確認してください"),
+    ).toBeVisible();
+    await expect(within(recoverySection).getByTestId("stack-recovery-toast")).toHaveTextContent("同期が完了しました");
+
+    const narrowSection = canvas.getByRole("region", { name: "長文・狭い表示領域 · スタック案" });
+    const stack = within(narrowSection).getByTestId("app-toast-stack");
+    const sectionBounds = narrowSection.getBoundingClientRect();
+    const stackBounds = stack.getBoundingClientRect();
+    await expect(stackBounds.width).toBeLessThanOrEqual(288);
+    await expect(stackBounds.right).toBeLessThanOrEqual(sectionBounds.right);
+    const front = within(narrowSection).getByTestId("stack-narrow-toast");
+    within(front)
+      .getByRole("button", { name: /close|閉じる/i })
+      .focus();
+    await expect(stack).toHaveAttribute("data-expanded", "true");
+    const olderAction = within(narrowSection).getByRole("button", { name: "詳細を見る" });
+    await expect(olderAction).toBeVisible();
+    await expect(olderAction.getBoundingClientRect().right).toBeLessThanOrEqual(sectionBounds.right);
+  },
+};
+
+export const ToastStackKeyboard: Story = {
+  args: { toastMessage: { message: "比較" } },
+  render: () => (
+    <div lang="ja" className="flex min-h-96 items-end justify-center bg-background p-6 text-foreground">
+      <AppToastStack
+        toasts={comparisonInteractiveToasts}
+        onClose={fn()}
+        testId="stack-keyboard-toast"
+        className="w-full max-w-[22rem]"
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const stack = canvas.getByTestId("app-toast-stack");
+    await expect(stack).toHaveAttribute("data-expanded", "false");
+    const front = canvas.getByTestId("stack-keyboard-toast");
+    const frontButton = within(front).getByRole("button", { name: "元に戻す" });
+    frontButton.focus();
+    await expect(stack).toHaveAttribute("data-expanded", "true");
+    await expect(canvas.getByText("リンクをコピーしました")).toBeVisible();
+    await expect(within(stack).getByRole("button", { name: "開く" })).toBeVisible();
+  },
+};
+
+function ToastStackPointerFixture() {
+  const [log, setLog] = useState("none");
+  const [closed, setClosed] = useState(0);
+  const [toasts, setToasts] = useState<ToastData[]>([
+    { message: "Latest action", actions: [{ label: "Act latest", onClick: () => setLog("latest") }] },
+    { message: "Older action", actions: [{ label: "Act older", onClick: () => setLog("older") }] },
+    { message: "Oldest action", actions: [{ label: "Act oldest", onClick: () => setLog("oldest") }] },
+  ]);
+  return (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div data-testid="pointer-log" className="text-xs">
+        {log}|closed:{closed}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastStack
+          toasts={toasts}
+          onClose={(toast) => {
+            setClosed((count) => count + 1);
+            setToasts((current) => current.filter((candidate) => candidate !== toast));
+          }}
+          testId="pointer-stack-toast"
+        />
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackInteraction: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackPointerFixture />,
+};
+
+const railGlyphs = ["×", "‹", "›", "↻"] as const;
+const railTrailingGlyphs = ["↗", "⧉"] as const;
+
+function ToastStackRailFixture({ withProtected = false }: { withProtected?: boolean }) {
+  const leadingRef = useRef<HTMLDivElement>(null);
+  const trailingRef = useRef<HTMLDivElement>(null);
+  const [railBounds, setRailBounds] = useState<BrowserRailToastBounds | null>(null);
+  const [log, setLog] = useState("none");
+  const [ordinaryToasts, setOrdinaryToasts] = useState<ToastData[]>([
+    { message: "Rail latest", actions: [{ label: "Act rail latest", onClick: () => setLog("rail latest") }] },
+    { message: "Rail older", actions: [{ label: "Act rail older", onClick: () => setLog("rail older") }] },
+    { message: "Rail oldest", actions: [{ label: "Act rail oldest", onClick: () => setLog("rail oldest") }] },
+  ]);
+  const [protectedToasts] = useState<ToastData[]>(() =>
+    withProtected
+      ? [1, 2, 3].map((index) => ({
+          message: `Protected ${index}`,
+          persistent: true,
+          actions: [{ label: `Protected ${index} action`, onClick: () => setLog(`protected ${index}`) }],
+        }))
+      : [],
+  );
+
+  useLayoutEffect(() => {
+    const publish = () => {
+      const leading = leadingRef.current;
+      const trailing = trailingRef.current;
+      if (!leading || !trailing) return;
+      setRailBounds(
+        resolveBrowserRailToastBounds(
+          leading.getBoundingClientRect(),
+          trailing.getBoundingClientRect(),
+          document.documentElement.clientWidth,
+        ),
+      );
+    };
+    publish();
+    window.addEventListener("resize", publish);
+    return () => window.removeEventListener("resize", publish);
+  }, []);
+
+  return (
+    <div
+      lang="ja"
+      className="relative h-screen w-full overflow-hidden bg-background text-foreground"
+      style={{ transform: "translateZ(0)" }}
+    >
+      <div
+        data-testid="story-rail"
+        className="absolute inset-x-0 top-0 border-b border-border bg-card"
+        style={{ height: READER_CHROME_HEIGHT_PX }}
+      >
+        <div ref={leadingRef} className="absolute left-3 top-0.5 flex h-11 gap-0">
+          {railGlyphs.map((glyph) => (
+            <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
+              {glyph}
+            </span>
+          ))}
+        </div>
+        <div ref={trailingRef} className="absolute right-3 top-0.5 flex h-11 gap-2">
+          {railTrailingGlyphs.map((glyph) => (
+            <span key={glyph} className="grid size-11 place-items-center rounded-md text-foreground-soft">
+              {glyph}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div
+        data-testid="story-webview"
+        className="absolute inset-x-0 bottom-0 top-12 grid place-items-center bg-surface-1 text-xs text-foreground-soft"
+        style={{ marginBottom: "var(--browser-toast-inset, 0px)" }}
+      >
+        WebView
+      </div>
+      <div data-testid="rail-log" className="absolute bottom-3 left-3 z-[1] text-xs">
+        {log}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastRailLayout grouped railBounds={railBounds}>
+          <AppToastStack
+            toasts={ordinaryToasts}
+            onClose={(toast) => setOrdinaryToasts((current) => current.filter((candidate) => candidate !== toast))}
+            placement={APP_TOAST_PLACEMENTS.browserRail}
+            expandOnHover={false}
+            testId="stack-docked-toast"
+          />
+          {protectedToasts.map((toast, index) => (
+            <div key={toast.message} className="pointer-events-auto">
+              <AppToastView
+                toastMessage={toast}
+                onClose={fn()}
+                position="static"
+                placement={APP_TOAST_PLACEMENTS.browserRail}
+                testId={`protected-dock-toast-${index + 1}`}
+              />
+            </div>
+          ))}
+        </AppToastRailLayout>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackDockedRail: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackRailFixture />,
+};
+
+export const ToastStackDockedRailShort: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackRailFixture withProtected />,
 };
 
 export const SeveritySingleAction: Story = {
