@@ -1,8 +1,10 @@
-import { KeyRound } from "lucide-react";
+import { KeyRound, TriangleAlert } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { NavRowButton } from "@/design-system";
 import { useAccountSyncStatuses } from "@/hooks/use-account-sync-statuses";
+import { useFeedTagSyncWarningAccountIds } from "@/stores/feed-tag-sync-warning-store";
+import { useUiStore } from "@/stores/ui-store";
 import { type AccountSwitcherProps, AccountSwitcherView } from "./account-switcher-view";
 import { useAccountCredentialAccessCheck } from "./hooks/sidebar/use-account-credential-access-check";
 
@@ -29,6 +31,7 @@ export function SidebarAccountSection({
 }: SidebarAccountSectionProps) {
   const { t } = useTranslation("sidebar");
   const statuses = useAccountSyncStatuses(accounts);
+  const warningAccountIds = useFeedTagSyncWarningAccountIds();
   const { checkConnection, isChecking } = useAccountCredentialAccessCheck();
   return (
     <div ref={containerRef}>
@@ -64,6 +67,25 @@ export function SidebarAccountSection({
                 onClick={() => void checkConnection(account)}
                 disabled={checking}
                 aria-busy={checking}
+                aria-label={`${title} — ${description}`}
+                className="min-h-11 items-center gap-2 text-sm"
+              />
+            </div>
+          );
+        })}
+      {accounts
+        .filter((account) => warningAccountIds.has(account.id))
+        .map((account) => {
+          const title = t("feed_tag_sync_warning_title", { account: account.name });
+          const description = t("feed_tag_sync_warning_description");
+          return (
+            <div className="px-3 pb-2" key={`feed-tag-sync-warning-${account.id}`}>
+              <NavRowButton
+                tone="sidebar"
+                title={title}
+                description={description}
+                leading={<TriangleAlert aria-hidden="true" className="size-4 text-state-warning-foreground" />}
+                onClick={() => useUiStore.getState().openSettings("sync", account.id)}
                 aria-label={`${title} — ${description}`}
                 className="min-h-11 items-center gap-2 text-sm"
               />

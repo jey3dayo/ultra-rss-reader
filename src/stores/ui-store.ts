@@ -6,6 +6,7 @@ import type { FocusedPane } from "@/lib/layout/layout-state.types";
 import { queryClient } from "@/lib/query/query-client";
 import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalidation";
 import { createSelectionHistory } from "@/lib/reader/selection-history";
+import { truncateNotificationHistoryText } from "@/lib/ui/notification-history";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiActions, UiState, UiStoreState } from "@/stores/ui-store.types";
@@ -51,25 +52,16 @@ function nextToastAnnouncementId(): number {
   return toastAnnouncementId;
 }
 
-function truncateForNotificationHistory(value: string, maxChars: number): string {
-  let result = "";
-  for (const char of value) {
-    if (result.length + char.length > maxChars) break;
-    result += char;
-  }
-  return result;
-}
-
 const recordFailureToast: UiStoreDialogToastRuntime["recordFailureToast"] = (toast: ToastData) => {
   if (toast.severity !== "warning" && toast.severity !== "error") return;
   void Result.pipe(
     recordNotificationHistoryEntry({
       severity: toast.severity,
-      message: truncateForNotificationHistory(toast.message, 2000),
+      message: truncateNotificationHistoryText(toast.message, 2000),
       ...(toast.context?.accountName
-        ? { accountName: truncateForNotificationHistory(toast.context.accountName, 200) }
+        ? { accountName: truncateNotificationHistoryText(toast.context.accountName, 200) }
         : {}),
-      ...(toast.context?.feedTitle ? { feedTitle: truncateForNotificationHistory(toast.context.feedTitle, 200) } : {}),
+      ...(toast.context?.feedTitle ? { feedTitle: truncateNotificationHistoryText(toast.context.feedTitle, 200) } : {}),
     }),
     Result.inspect(() => {
       void invalidateQueryKeysLogOnly(queryClient, [queryKeys.notificationHistory.root]);
