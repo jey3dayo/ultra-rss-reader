@@ -781,7 +781,7 @@ describe("ArticleContentView", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("opens caption and multi-image links from each image via Enter and restores focus to that image", async () => {
+  it("opens caption and multi-image links from each image via Enter and restores focus to the image or containing link", async () => {
     render(
       <ArticleContentView
         contentHtml={fromSanitizedArticleHtmlDto({
@@ -818,7 +818,35 @@ describe("ArticleContentView", () => {
     );
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(gallerySecond).toHaveFocus());
+    const galleryLink = gallerySecond.closest("a");
+    expect(galleryLink).not.toBeNull();
+    await waitFor(() => expect(galleryLink).toHaveFocus());
+    expect(galleryFirst).not.toHaveFocus();
+    expect(gallerySecond).not.toHaveFocus();
+  });
+
+  it("restores focus to the containing textless link when closing a preview opened from a non-first gallery image", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><a href='https://example.com/gallery'><img src='https://cdn.example.com/gallery-1.jpg' alt='Gallery first'><img src='https://cdn.example.com/gallery-2.jpg' alt='Gallery second'></a></p>",
+        })}
+      />,
+    );
+
+    const galleryFirst = screen.getByRole("img", { name: "Gallery first" });
+    const gallerySecond = screen.getByRole("img", { name: "Gallery second" });
+    const galleryLink = gallerySecond.closest("a");
+    if (!galleryLink) throw new Error("Expected the gallery images to be inside a link");
+
+    fireEvent.click(gallerySecond);
+    await screen.findByRole("dialog", { name: "Gallery second" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(galleryLink).toHaveFocus());
+    expect(galleryFirst).not.toHaveFocus();
+    expect(gallerySecond).not.toHaveFocus();
   });
 
   it("keeps reduced motion on the image preview to an opacity cross-fade without spatial movement", () => {

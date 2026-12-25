@@ -69,7 +69,12 @@ export function useArticleBodyImagePreview({
 
     pendingOpenLinkRef.current = null;
     const anchor = image.closest<HTMLAnchorElement>("a[href]");
-    const sourceFocusTarget = image.hasAttribute("tabindex") ? image : (anchor ?? image);
+    const sourceFocusTarget =
+      anchor && isArticleBodyImagePreviewOnlyLink(anchor)
+        ? anchor
+        : image.hasAttribute("tabindex")
+          ? image
+          : (anchor ?? image);
     const viewport = image.closest<HTMLElement>(ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR);
     sourceFocusTarget.focus({ preventScroll: true });
     previewRestoreRef.current = {
