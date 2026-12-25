@@ -145,15 +145,22 @@ export function TagsSettingsView({
 
   const handleRefreshReorder = async () => {
     if (!retryLoad) return;
+    const reloadButton = retryButtonRef.current;
     const outcome = retryLoad();
     if (!(outcome instanceof Promise)) return;
     const succeeded = await outcome;
+    const canRestoreFocus = () => {
+      const active = document.activeElement;
+      return active === reloadButton || active === document.body || active === null;
+    };
     if (!succeeded) {
       const button = retryButtonRef.current;
-      if (button && !button.disabled) button.focus({ preventScroll: true });
+      if (button && !button.disabled && canRestoreFocus()) button.focus({ preventScroll: true });
       return;
     }
-    requestAnimationFrame(() => focusTagReorderHandle(listRef, lastReorderTagIdRef.current));
+    requestAnimationFrame(() => {
+      if (canRestoreFocus()) focusTagReorderHandle(listRef, lastReorderTagIdRef.current);
+    });
   };
 
   const handleReorderKeyDown = (tag: TagsSettingsListItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {

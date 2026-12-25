@@ -291,6 +291,34 @@ describe("TagsSettingsView reordering", () => {
     expect(onRetryReorder).not.toHaveBeenCalled();
   });
 
+  it("does not steal focus when the user moves elsewhere during a stale reload", async () => {
+    const user = userEvent.setup();
+    const pending = createDeferred<boolean>();
+    const retryLoad = vi.fn(() => pending.promise);
+    render(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onReorder={vi.fn(async () => true)}
+        reorderFailure={{ message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] }}
+        onRetryReorder={vi.fn()}
+        retryLoad={retryLoad}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    const otherHandle = screen.getByRole("button", { name: "Drag Tech" });
+    otherHandle.focus();
+    await act(async () => {
+      pending.resolve(true);
+      await pending.promise;
+    });
+
+    await waitFor(() => expect(otherHandle).toHaveFocus());
+  });
+
   it("returns focus to the reload action after a failed reload without stealing it later", async () => {
     const user = userEvent.setup();
     const retryLoad = vi.fn(async () => false);
