@@ -1,9 +1,11 @@
 import { Result } from "@praha/byethrow";
 import { type QueryClient, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import i18n from "i18next";
 import { useEffect } from "react";
 import type { FeedTagSyncSetting } from "@/api/schemas";
 import { parseAppErrorOrNull } from "@/api/schemas/error";
 import { createSchemaVersionedQueryKey } from "@/api/schemas/runtime-contracts";
+import { type AccountDto, recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import {
   configureFeedTagSync,
   getFeedTagSync,
@@ -21,6 +23,8 @@ import {
   queryKeys,
 } from "@/lib/query/query-invalidation";
 import { attachTauriListeners, listenTauriEvent } from "@/lib/runtime/tauri-event-listeners";
+import { truncateNotificationHistoryText } from "@/lib/ui/notification-history";
+import { useFeedTagSyncWarningStore } from "@/stores/feed-tag-sync-warning-store";
 
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
@@ -56,6 +60,41 @@ type Notice =
   | "incomplete_history"
   | null;
 
+function recordFeedTagSyncWarningHistory(client: QueryClient, accountId: string) {
+  const accountName =
+    client.getQueryData<AccountDto[]>(queryKeys.accounts.root)?.find((account) => account.id === accountId)?.name ??
+    null;
+  const message = accountName
+    ? i18n.t("sidebar:feed_tag_sync_warning_title", { account: accountName })
+    : i18n.t("sidebar:feed_tag_sync_warning_history");
+  void recordNotificationHistoryEntry({
+    severity: "warning",
+    message: truncateNotificationHistoryText(message, 2000),
+    ...(accountName ? { accountName: truncateNotificationHistoryText(accountName, 200) } : {}),
+  })
+    .then((result) => {
+      if (Result.isFailure(result)) {
+        console.error("Failed to record feed tag sync notification history:", Result.unwrapError(result));
+        return;
+      }
+      void invalidateQueryKeysLogOnly(client, [queryKeys.notificationHistory.root]);
+    })
+    .catch((error: unknown) => {
+      console.error("Failed to record feed tag sync notification history:", error);
+    });
+}
+
+function applyFeedTagSyncWarning(client: QueryClient, accountId: string, failed: boolean) {
+  const warnings = useFeedTagSyncWarningStore.getState();
+  if (!failed) {
+    warnings.resolve(accountId);
+    return;
+  }
+  if (warnings.markUnresolved(accountId)) {
+    recordFeedTagSyncWarningHistory(client, accountId);
+  }
+}
+
 function folderNotice(error: unknown): Notice {
   switch (parseAppErrorOrNull(error)?.kind) {
     case "feed_tag_sync_limit":
@@ -87,6 +126,7 @@ async function exchange(client: QueryClient) {
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, inbox_failed, reason, rejected, changed }) => {
+      applyFeedTagSyncWarning(client, id, failed || Boolean(inbox_failed) || rejected > 0);
       client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) => {
         if (isInboxConfigurationAction(previous?.action)) return previous;
         return previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null;
@@ -238,6 +278,9 @@ export function useFeedTagSync(accountId: string) {
         ok || previous?.action === setting.action ? null : previous,
       );
       if (!ok) return;
+      if (setting.action === "pause" || setting.action === "disconnect") {
+        useFeedTagSyncWarningStore.getState().resolve(accountId);
+      }
       client.setQueryData<Notice>(noticeKey(accountId), null);
       if (isInboxConfigurationAction(setting.action)) {
         client.setQueryData(inboxNoticeKey(accountId), false);

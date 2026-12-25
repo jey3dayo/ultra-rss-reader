@@ -13,6 +13,7 @@ import {
   removeSelectionsFromHistory,
 } from "@/lib/reader/selection-history";
 import type { ViewMode } from "@/lib/reader/view-mode.types";
+import { useFeedTagSyncWarningStore } from "@/stores/feed-tag-sync-warning-store";
 import type { UiState, UiStoreReaderActions, UiStoreReaderSelection, UiStoreState } from "@/stores/ui-store.types";
 import { createUiStoreReaderBrowserActions, getResetBrowserState } from "@/stores/ui-store-reader-browser-actions";
 import type { UiStoreReaderSubscriptionsRuntime as UiStoreReaderRuntime } from "@/stores/ui-store-reader-subscriptions-actions";
@@ -174,6 +175,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       ),
     handleAccountDeleted: (deletedAccountId, remainingAccountIds) => {
       clearReadingPosition(deletedAccountId);
+      useFeedTagSyncWarningStore.getState().resolve(deletedAccountId);
       set((state) => {
         const fallbackAccountCandidates: Array<{ id: string }> = [];
         for (const accountId of remainingAccountIds) {
