@@ -138,6 +138,8 @@ type NamedTagSettingsProps = {
   subscriptionCountAriaLabel?: (tag: ManagedTag) => string;
   onReorder?: (orderedIds: readonly string[]) => Promise<boolean>;
   reordering?: boolean;
+  reorderFailure?: { message: string; orderedIds: readonly string[] } | null;
+  onRetryReorder?: (orderedIds: readonly string[]) => void;
 };
 
 export function NamedTagSettings({
@@ -161,6 +163,8 @@ export function NamedTagSettings({
   subscriptionCountAriaLabel,
   onReorder,
   reordering = false,
+  reorderFailure = null,
+  onRetryReorder,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -348,6 +352,8 @@ export function NamedTagSettings({
         subscriptionCountAriaLabel={subscriptionCountAriaLabel}
         onReorder={onReorder}
         reordering={reordering}
+        reorderFailure={reorderFailure}
+        onRetryReorder={onRetryReorder}
       />
       <ManagedTagDialogs
         state={state}
@@ -473,6 +479,8 @@ export function TagsSettings() {
       renaming={rename.isPending}
       deleting={remove.isPending}
       reordering={reorder.isPending}
+      reorderFailure={reorder.failure}
+      onRetryReorder={(orderedIds) => reorder.mutate({ orderedIds: [...orderedIds] })}
       create={(name) => create.mutateAsync({ name })}
       rename={(tagId, name, color) => rename.mutateAsync({ tagId, name, color })}
       remove={(tagId) => remove.mutateAsync({ tagId })}

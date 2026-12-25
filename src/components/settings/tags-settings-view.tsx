@@ -13,6 +13,7 @@ import {
   SETTINGS_LIST_ROW_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
+import { SurfaceCard } from "@/design-system";
 import { buildTagOrderAfterDrop, buildTagOrderAfterMove } from "@/lib/tag/tag-order";
 import type { TagViewItem } from "@/lib/tags.types";
 
@@ -38,6 +39,8 @@ type TagsSettingsViewProps = {
   subscriptionCountAriaLabel?: (tag: TagsSettingsListItem) => string;
   onReorder?: (orderedIds: readonly string[]) => Promise<boolean>;
   reordering?: boolean;
+  reorderFailure?: { message: string; orderedIds: readonly string[] } | null;
+  onRetryReorder?: (orderedIds: readonly string[]) => void;
 };
 
 export function TagsSettingsView({
@@ -60,6 +63,8 @@ export function TagsSettingsView({
   subscriptionCountAriaLabel,
   onReorder,
   reordering = false,
+  reorderFailure = null,
+  onRetryReorder,
 }: TagsSettingsViewProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -153,6 +158,30 @@ export function TagsSettingsView({
           surface="flat"
           className={SETTINGS_SECTION_PADDING_CLASS}
         >
+          {reorderFailure ? (
+            <SurfaceCard
+              variant="info"
+              tone="danger"
+              padding="compact"
+              role="alert"
+              className="mb-2.5 flex flex-wrap items-center justify-between gap-3"
+            >
+              <p className="min-w-0 flex-1 text-sm leading-[1.5]">
+                {t("tag_manage.reorder_failed", { message: reorderFailure.message })}
+              </p>
+              {onRetryReorder ? (
+                <SettingsActionButton
+                  type="button"
+                  size="compact"
+                  tone="content"
+                  disabled={reordering || reorderFailure.orderedIds.length === 0}
+                  onClick={() => onRetryReorder(reorderFailure.orderedIds)}
+                >
+                  {t("tag_manage.retry")}
+                </SettingsActionButton>
+              ) : null}
+            </SurfaceCard>
+          ) : null}
           {loadFailureState ? (
             <div className="flex flex-wrap items-center gap-2">
               <SettingsErrorCard message={loadFailureState} />

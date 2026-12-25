@@ -219,6 +219,59 @@ describe("TagsSettingsView reordering", () => {
     expect(screen.getByTestId("tags-settings-row-tag-1")).toBeInTheDocument();
   });
 
+  it("shows an inline reorder failure banner near the list and retries the failed order", async () => {
+    const user = userEvent.setup();
+    const onRetryReorder = vi.fn();
+    const failure = { message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1", "tag-3"] };
+    const { rerender } = render(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        reorderFailure={failure}
+        onRetryReorder={onRetryReorder}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Failed to save the order: Tag list is out of date. Try again.");
+    expect(alert.closest("section")).toContainElement(screen.getByTestId("tags-settings-row-tag-1"));
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(onRetryReorder).toHaveBeenCalledWith(failure.orderedIds);
+
+    rerender(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        reorderFailure={failure}
+        onRetryReorder={onRetryReorder}
+        reordering
+      />,
+    );
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" })).toBeDisabled();
+  });
+
+  it("localizes the reorder failure banner in Japanese", async () => {
+    await i18n.changeLanguage("ja");
+    render(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        reorderFailure={{ message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] }}
+        onRetryReorder={vi.fn()}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("並び順を保存できませんでした: Tag list is out of date. Try again.");
+    expect(within(alert).getByRole("button", { name: "再試行" })).toBeInTheDocument();
+  });
+
   it("restores focus to the moved handle after pending save so the next arrow move works", async () => {
     const user = userEvent.setup();
     const pending = createDeferred<boolean>();

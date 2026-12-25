@@ -1,10 +1,13 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useRef, useState } from "react";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
-import { useUiStore } from "@/stores/ui-store";
 
 type TagOrderReorderVariables = {
+  orderedIds: string[];
+};
+
+export type TagOrderReorderFailure = {
+  message: string;
   orderedIds: string[];
 };
 
@@ -21,10 +24,8 @@ export function useTagOrderReorder<TItem extends { id: string }>({
   reorder: (orderedIds: readonly string[]) => Promise<TItem[]>;
 }) {
   const queryClient = useQueryClient();
-  const { t } = useTranslation("settings");
-  const showToast = useUiStore((state) => state.showToast);
-  const retryRef = useRef<(variables: TagOrderReorderVariables) => void>(() => {});
   const requestVersionRef = useRef(0);
+  const [failure, setFailure] = useState<TagOrderReorderFailure | null>(null);
 
   const mutation = useMutation<TItem[], Error, TagOrderReorderVariables, TagOrderReorderContext<TItem>>({
     mutationFn: ({ orderedIds }) => reorder(orderedIds),
@@ -43,9 +44,9 @@ export function useTagOrderReorder<TItem extends { id: string }>({
       return { previous, version };
     },
     onSuccess: (items, _variables, context) => {
-      if (context?.version === requestVersionRef.current) {
-        queryClient.setQueryData<TItem[]>(queryKey, items);
-      }
+      if (context?.version !== requestVersionRef.current) return;
+      queryClient.setQueryData<TItem[]>(queryKey, items);
+      setFailure(null);
     },
     onError: (error, variables, context) => {
       const isCurrent = context?.version === requestVersionRef.current;
@@ -53,29 +54,15 @@ export function useTagOrderReorder<TItem extends { id: string }>({
         queryClient.setQueryData<TItem[]>(queryKey, context.previous);
       }
       if (!isCurrent) return;
-      const failedVersion = requestVersionRef.current;
-      const message = localizeUserVisibleAppErrorMessage(error.message);
-      showToast({
-        message: t("tag_manage.reorder_failed", { message }),
-        severity: "error",
-        actions: [
-          {
-            label: t("tag_manage.retry"),
-            onClick: () => {
-              if (requestVersionRef.current !== failedVersion) return;
-              retryRef.current(variables);
-            },
-          },
-        ],
+      setFailure({
+        message: localizeUserVisibleAppErrorMessage(error.message),
+        orderedIds: [...variables.orderedIds],
       });
     },
   });
 
-  useLayoutEffect(() => {
-    retryRef.current = (variables) => {
-      void mutation.mutate(variables);
-    };
-  });
-
-  return mutation;
+  return {
+    ...mutation,
+    failure,
+  };
 }

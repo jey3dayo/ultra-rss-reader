@@ -12,7 +12,9 @@ const tagHooks = vi.hoisted(() => ({
   renameTagMutateAsync: vi.fn<(input: { tagId: string; name: string; color?: string | null }) => Promise<unknown>>(),
   deleteTagMutateAsync: vi.fn<(input: { tagId: string }) => Promise<unknown>>(),
   reorderTagMutateAsync: vi.fn<(input: { orderedIds: string[] }) => Promise<unknown>>(),
+  reorderMutate: vi.fn<(input: { orderedIds: string[] }) => void>(),
   reorderIsPending: false,
+  reorderFailure: null as { message: string; orderedIds: string[] } | null,
   useRegisterSettingsDirtyState: vi.fn(),
 }));
 
@@ -30,6 +32,8 @@ vi.mock("@/hooks/use-tags", () => ({
   useReorderTags: () => ({
     isPending: tagHooks.reorderIsPending,
     mutateAsync: tagHooks.reorderTagMutateAsync,
+    mutate: tagHooks.reorderMutate,
+    failure: tagHooks.reorderFailure,
   }),
 }));
 
@@ -45,7 +49,9 @@ describe("TagsSettings", () => {
     tagHooks.renameTagMutateAsync.mockReset();
     tagHooks.deleteTagMutateAsync.mockReset();
     tagHooks.reorderTagMutateAsync.mockReset();
+    tagHooks.reorderMutate.mockReset();
     tagHooks.reorderIsPending = false;
+    tagHooks.reorderFailure = null;
     tagHooks.useRegisterSettingsDirtyState.mockReset();
     useUiStore.setState(useUiStore.getInitialState());
   });
@@ -85,6 +91,28 @@ describe("TagsSettings", () => {
     expect(screen.getByRole("button", { name: "Edit Review" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete Review" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Drag Review" })).toBeDisabled();
+  });
+
+  it("shows a reorder failure banner and retries the failed order", async () => {
+    const user = userEvent.setup();
+    tagHooks.tagsData = [
+      { id: "tag-1", name: "Review", color: null },
+      { id: "tag-2", name: "Reading", color: null },
+    ];
+    tagHooks.reorderFailure = {
+      message: "Tag list is out of date. Try again.",
+      orderedIds: ["tag-2", "tag-1"],
+    };
+    const { rerender } = render(<TagsSettings />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Failed to save the order: Tag list is out of date. Try again.");
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(tagHooks.reorderMutate).toHaveBeenCalledWith({ orderedIds: ["tag-2", "tag-1"] });
+
+    tagHooks.reorderFailure = null;
+    rerender(<TagsSettings />);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("does not mark settings dirty when the article tag page opens", () => {

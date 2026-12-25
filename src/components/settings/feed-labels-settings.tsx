@@ -207,6 +207,8 @@ function AccountLabels({
             renaming={pending === "rename"}
             deleting={pending === "delete"}
             reordering={reorder.isPending}
+            reorderFailure={reorder.failure}
+            onRetryReorder={(orderedIds) => reorder.mutate({ orderedIds: [...orderedIds] })}
             create={(name) => mutation.mutateAsync({ kind: "create", accountId: account.id, name })}
             rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
             saveLocalColor={(tagId, color) => saveFeedTagColor(account.id, tagId, color)}

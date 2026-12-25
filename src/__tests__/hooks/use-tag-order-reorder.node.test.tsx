@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { suppressConsoleError } from "@tests/helpers/console-spies";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
@@ -85,9 +85,10 @@ describe("tag order reorder hooks", () => {
     ]);
   });
 
-  it("rolls back a failed reorder and retries the same order from the error toast", async () => {
+  it("keeps the failed order for banner retry and clears it only after a successful retry", async () => {
     suppressConsoleError();
     const tags = createSampleTags();
+    const retryGate = createDeferred<TagDto[]>();
     let attempts = 0;
     const recorder = createTauriMockCallRecorder((cmd) => {
       if (cmd === "reorder_tags") {
@@ -95,42 +96,53 @@ describe("tag order reorder hooks", () => {
         if (attempts === 1) {
           throw { type: "UserVisible", message: "Tag list is out of date. Try again." };
         }
-        return [tags[1], tags[0]];
+        if (attempts === 2) {
+          throw { type: "UserVisible", message: "Database is busy" };
+        }
+        return retryGate.promise;
       }
       return undefined;
     });
     setupTauriMocks(recorder.handler);
     queryClient.setQueryData<TagDto[]>(tagQueryKeys.tags.root, tags);
+    const failedIds = ["tag-2", "tag-1"];
 
     const { result } = renderHook(() => useReorderTags(), { wrapper });
-    await expect(result.current.mutateAsync({ orderedIds: ["tag-2", "tag-1"] })).rejects.toBeDefined();
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(queryClient.getQueryData<TagDto[]>(tagQueryKeys.tags.root)).toEqual(tags);
-    const toast = showToastMock.mock.calls.at(-1)?.[0];
-    expect(toast).toEqual(
-      expect.objectContaining({
-        message: "Failed to save the order: Tag list is out of date. Try again.",
-        severity: "error",
-        actions: [expect.objectContaining({ label: "Retry" })],
-      }),
-    );
-    const retryAction =
-      typeof toast === "object" && toast !== null && "actions" in toast ? toast.actions?.[0] : undefined;
-    expect(retryAction).toBeDefined();
-    await act(async () => {
-      retryAction?.onClick();
-    });
+    await expect(result.current.mutateAsync({ orderedIds: failedIds })).rejects.toBeDefined();
 
     await waitFor(() =>
-      expect(queryClient.getQueryData<TagDto[]>(tagQueryKeys.tags.root)?.map((tag) => tag.id)).toEqual([
-        "tag-2",
-        "tag-1",
-      ]),
+      expect(result.current.failure).toEqual({
+        message: "Tag list is out of date. Try again.",
+        orderedIds: failedIds,
+      }),
     );
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.isPending).toBe(false);
-    expect(recorder.calls.filter(({ cmd }) => cmd === "reorder_tags")).toHaveLength(2);
+    expect(queryClient.getQueryData<TagDto[]>(tagQueryKeys.tags.root)).toEqual(tags);
+    expect(showToastMock).not.toHaveBeenCalled();
+
+    await expect(result.current.mutateAsync({ orderedIds: failedIds })).rejects.toBeDefined();
+    await waitFor(() =>
+      expect(result.current.failure).toEqual({
+        message: "Database is busy",
+        orderedIds: failedIds,
+      }),
+    );
+
+    const retry = result.current.mutateAsync({ orderedIds: failedIds });
+    await waitFor(() => expect(result.current.isPending).toBe(true));
+    expect(result.current.failure).toEqual({
+      message: "Database is busy",
+      orderedIds: failedIds,
+    });
+    retryGate.resolve([tags[1], tags[0]]);
+    await retry;
+
+    await waitFor(() => expect(result.current.failure).toBeNull());
+    expect(result.current.isSuccess).toBe(true);
+    expect(recorder.calls.filter(({ cmd }) => cmd === "reorder_tags").map(({ args }) => args.orderedTagIds)).toEqual([
+      failedIds,
+      failedIds,
+      failedIds,
+    ]);
   });
 
   it("reorders feed tags only in the selected account cache", async () => {
