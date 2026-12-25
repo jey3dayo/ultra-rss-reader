@@ -12,6 +12,7 @@ import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import "@/lib/i18n";
 import { queryKeys, resolveDeleteFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
+import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 
@@ -577,4 +578,72 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
     view.unmount();
     client.clear();
   }
+});
+
+it("collapses again when attention clears without a manual close", async () => {
+  const disclosure = (status: Parameters<typeof FeedTagSyncView>[0]["status"]) => (
+    <FeedTagSyncDisclosureContext.Provider value>
+      <FeedTagSyncView accountId="a" change={vi.fn()} failed={false} pending={false} retry={vi.fn()} status={status} />
+    </FeedTagSyncDisclosureContext.Provider>
+  );
+  const attention = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: [], unmatched: 1 },
+  };
+  const clean = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+  };
+  const view = render(disclosure(clean));
+  const details = () => view.container.querySelector("details");
+  expect(details()?.open).toBe(false);
+  view.rerender(disclosure(attention));
+  await waitFor(() => expect(details()?.open).toBe(true));
+  view.rerender(disclosure(clean));
+  await waitFor(() => expect(details()?.open).toBe(false));
+});
+
+it("re-opens the disclosure when attention returns after a manual collapse", async () => {
+  const disclosure = (status: Parameters<typeof FeedTagSyncView>[0]["status"]) => (
+    <FeedTagSyncDisclosureContext.Provider value>
+      <FeedTagSyncView accountId="a" change={vi.fn()} failed={false} pending={false} retry={vi.fn()} status={status} />
+    </FeedTagSyncDisclosureContext.Provider>
+  );
+  const attention = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: [], unmatched: 1 },
+  };
+  const clean = {
+    configured: true,
+    enabled: true,
+    changes: [],
+    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+  };
+  const view = render(disclosure(attention));
+  const details = () => view.container.querySelector("details");
+  const collapse = () => {
+    const element = details();
+    if (!element) throw new Error("The disclosure element must be rendered");
+    element.open = false;
+    fireEvent(element, new Event("toggle"));
+  };
+  expect(details()?.open).toBe(true);
+  collapse();
+  expect(details()?.open).toBe(false);
+  view.rerender(disclosure(attention));
+  await waitFor(() => expect(details()?.open).toBe(false));
+  view.rerender(disclosure(clean));
+  await waitFor(() => expect(details()?.open).toBe(false));
+  view.rerender(disclosure(attention));
+  await waitFor(() => expect(details()?.open).toBe(true));
+  collapse();
+  expect(details()?.open).toBe(false);
+  view.rerender(disclosure(attention));
+  await waitFor(() => expect(details()?.open).toBe(false));
 });

@@ -179,7 +179,16 @@ function FeedTagSyncDisclosure({
 }) {
   const { t } = useTranslation("settings");
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
-  const open = manualOpen ?? state === "attention";
+  const [prevAttention, setPrevAttention] = useState(state === "attention");
+  const attention = state === "attention";
+  // Reset the manual override when attention-ness changes: entering attention
+  // re-opens by default, leaving it collapses, and neither persists as a
+  // manual choice. Render-phase update, so the reset lands before commit.
+  if (prevAttention !== attention) {
+    setPrevAttention(attention);
+    setManualOpen(null);
+  }
+  const open = manualOpen ?? attention;
   return (
     <details
       open={open}
