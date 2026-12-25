@@ -85,6 +85,8 @@ const picklistPreferenceValues: Record<PicklistPreferenceKey, readonly string[]>
   show_sidebar_starred: booleanStringPreferenceValues,
   show_sidebar_recent_articles: booleanStringPreferenceValues,
   show_sidebar_tags: booleanStringPreferenceValues,
+  hide_empty_feed_tags: booleanStringPreferenceValues,
+  hide_empty_article_tags: booleanStringPreferenceValues,
   startup_folder_expansion: startupFolderExpansionPreferenceValues,
   image_previews: imagePreviewsPreferenceValues,
   display_favicons: booleanStringPreferenceValues,

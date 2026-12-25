@@ -22,6 +22,8 @@ const ALLOWED_KEYS: &[&str] = &[
     "show_sidebar_starred",
     "show_sidebar_recent_articles",
     "show_sidebar_tags",
+    "hide_empty_feed_tags",
+    "hide_empty_article_tags",
     "startup_folder_expansion",
     "image_previews",
     "display_favicons",

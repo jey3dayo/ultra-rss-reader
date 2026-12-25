@@ -10,6 +10,8 @@ import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { formatSidebarUnreadCount } from "@/lib/sidebar/format-sidebar-unread-count";
+import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import { contextMenuStyles } from "./context-menu-styles";
 import type { SidebarDensity } from "./sidebar-density";
@@ -26,8 +28,13 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
   const selectAll = useUiStore((s) => s.selectAll);
   const isSectionOpen = useUiStore((s) => s.isFeedTagsSectionOpen);
   const setIsSectionOpen = useUiStore((s) => s.setIsFeedTagsSectionOpen);
+  const hideEmptyFeedTags = usePreferencesStore(
+    (s) => resolvePreferenceValue(s.prefs, "hide_empty_feed_tags") === "true",
+  );
   const activeTagId =
     selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
+  const visibleTags: readonly FeedTagDto[] | undefined =
+    hideEmptyFeedTags && !isError ? tags?.filter((tag) => tag.feed_ids.length > 0 || tag.id === activeTagId) : tags;
 
   return (
     <section aria-label={t("feed_tags.title")}>
@@ -85,12 +92,12 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
             </SidebarNavButton>
           </>
         )}
-        {tags?.map((tag) => (
+        {visibleTags?.map((tag) => (
           <SidebarFeedTagRow
             key={`${accountId}:${tag.id}`}
             tag={tag}
             color={colors.get(tag.id)}
-            tags={tags}
+            tags={tags ?? []}
             density={density}
             selected={activeTagId === tag.id}
             writable={!isError}

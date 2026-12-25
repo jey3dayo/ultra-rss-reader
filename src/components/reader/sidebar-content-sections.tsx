@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSidebarTagItems } from "@/components/reader/hooks/sidebar/use-sidebar-tag-items";
+import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { AddFeedDialog } from "./add-feed-dialog";
 import type { FeedTreeEmptyState } from "./feed-tree.types";
 import { FeedTreeView } from "./feed-tree-view";
@@ -71,10 +73,14 @@ export function SidebarContentSections({
   onFocusAccountList,
 }: SidebarContentSectionsProps) {
   const { t: commonT } = useTranslation("common");
+  const hideEmptyArticleTags = usePreferencesStore(
+    (s) => resolvePreferenceValue(s.prefs, "hide_empty_article_tags") === "true",
+  );
   const tagItems = useSidebarTagItems({
     tags: tagSectionProps.tags,
     tagArticleCounts: tagSectionProps.tagArticleCounts,
     selection: tagSectionProps.selection,
+    hideEmpty: hideEmptyArticleTags,
   });
   const feedEmptyState: FeedTreeEmptyState = addFeedDialog.accountId
     ? feedTree.isLoading

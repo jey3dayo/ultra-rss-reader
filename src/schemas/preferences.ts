@@ -116,6 +116,8 @@ export const preferenceSchemas = {
   show_sidebar_starred: booleanStringSchema,
   show_sidebar_recent_articles: booleanStringSchema,
   show_sidebar_tags: booleanStringSchema,
+  hide_empty_feed_tags: booleanStringSchema,
+  hide_empty_article_tags: booleanStringSchema,
   startup_folder_expansion: startupFolderExpansionSchema,
   image_previews: imagePreviewsSchema,
   display_favicons: booleanStringSchema,
