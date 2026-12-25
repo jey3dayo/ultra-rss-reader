@@ -28,10 +28,25 @@ function createResultDeferred<T>() {
   return createTestDeferred<T>();
 }
 
-function createViewTransition(finished: Promise<void>): ViewTransition {
+function createUncaughtDeferred() {
+  let resolvePromise: (() => void) | undefined;
+  let rejectPromise: ((reason?: unknown) => void) | undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    resolvePromise = resolve;
+    rejectPromise = reject;
+  });
+
+  return {
+    promise,
+    resolve: () => resolvePromise?.(),
+    reject: (reason: unknown) => rejectPromise?.(reason),
+  };
+}
+
+function createViewTransition(finished: Promise<void>, ready: Promise<void> = Promise.resolve()): ViewTransition {
   return {
     finished,
-    ready: Promise.resolve(),
+    ready,
     types: new Set<string>(),
     updateCallbackDone: Promise.resolve(),
     skipTransition: vi.fn(),
@@ -450,6 +465,98 @@ describe("usePreferencesStore preferences", () => {
 
     vi.advanceTimersByTime(180);
     expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("handles an AbortError from ready when a later theme choice skips a view transition before ready", async () => {
+    const ready = createUncaughtDeferred();
+    const finished = createTestDeferred<void>();
+    const transition = createViewTransition(finished.promise, ready.promise);
+    const abortError = new DOMException("Transition was skipped", "AbortError");
+    transition.skipTransition = vi.fn(() => {
+      ready.reject(abortError);
+    });
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandledRejection);
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+      expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+      mockReducedMotion(true);
+      usePreferencesStore.getState().setPref("theme", "light");
+
+      expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+      expect(document.documentElement).not.toHaveClass("dark");
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+      expect(document.documentElement.style.colorScheme).toBe("light");
+
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(unhandledRejections).toEqual([]);
+
+      finished.resolve();
+      await finished.promise;
+      await Promise.resolve();
+
+      expect(document.documentElement).not.toHaveClass("dark");
+      expect(document.documentElement.style.colorScheme).toBe("light");
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    } finally {
+      process.off("unhandledRejection", onUnhandledRejection);
+    }
+  });
+
+  it("logs unexpected ready failures instead of hiding non-AbortError rejections", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ready = createUncaughtDeferred();
+    const finished = createTestDeferred<void>();
+    const transition = createViewTransition(finished.promise, ready.promise);
+    const readyError = new Error("ready failed");
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+
+      ready.reject(readyError);
+      await ready.promise.catch(() => undefined);
+      await Promise.resolve();
+
+      expect(consoleError).toHaveBeenCalledWith("Failed to wait for theme view transition readiness:", readyError);
+      expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+
+      finished.resolve();
+      await finished.promise;
+      await Promise.resolve();
+
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).toHaveClass("dark");
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("preserves focus, DOM identity, and scroll position across fallback theme transitions", () => {

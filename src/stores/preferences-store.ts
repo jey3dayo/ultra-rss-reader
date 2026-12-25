@@ -130,6 +130,25 @@ function clearThemeFallbackCleanupTimeout(): void {
   }
 }
 
+function isAbortError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "name" in error && error.name === "AbortError";
+}
+
+function observeThemeViewTransitionReady(transition: ViewTransition): void {
+  try {
+    void transition.ready.then(
+      () => undefined,
+      (error: unknown) => {
+        if (!isAbortError(error)) {
+          logPreferenceRuntimeFailure("Failed to wait for theme view transition readiness:", error);
+        }
+      },
+    );
+  } catch (error) {
+    logPreferenceRuntimeFailure("Failed to observe theme view transition readiness:", error);
+  }
+}
+
 function skipActiveThemeViewTransition(): void {
   const transition = activeThemeViewTransition;
   activeThemeViewTransition = null;
@@ -211,6 +230,7 @@ function applyResolvedTheme(root: HTMLElement, resolvedTheme: "light" | "dark", 
   }
 
   activeThemeViewTransition = transition;
+  observeThemeViewTransitionReady(transition);
   const finishTransition = () => {
     if (activeThemeViewTransition === transition) {
       activeThemeViewTransition = null;
