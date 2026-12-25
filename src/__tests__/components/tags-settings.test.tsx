@@ -12,6 +12,7 @@ const tagHooks = vi.hoisted(() => ({
   renameTagMutateAsync: vi.fn<(input: { tagId: string; name: string; color?: string | null }) => Promise<unknown>>(),
   deleteTagMutateAsync: vi.fn<(input: { tagId: string }) => Promise<unknown>>(),
   reorderTagMutateAsync: vi.fn<(input: { orderedIds: string[] }) => Promise<unknown>>(),
+  reorderIsPending: false,
   useRegisterSettingsDirtyState: vi.fn(),
 }));
 
@@ -27,7 +28,7 @@ vi.mock("@/hooks/use-tags", () => ({
     mutateAsync: tagHooks.deleteTagMutateAsync,
   }),
   useReorderTags: () => ({
-    isPending: false,
+    isPending: tagHooks.reorderIsPending,
     mutateAsync: tagHooks.reorderTagMutateAsync,
   }),
 }));
@@ -44,6 +45,7 @@ describe("TagsSettings", () => {
     tagHooks.renameTagMutateAsync.mockReset();
     tagHooks.deleteTagMutateAsync.mockReset();
     tagHooks.reorderTagMutateAsync.mockReset();
+    tagHooks.reorderIsPending = false;
     tagHooks.useRegisterSettingsDirtyState.mockReset();
     useUiStore.setState(useUiStore.getInitialState());
   });
@@ -67,6 +69,22 @@ describe("TagsSettings", () => {
     await user.click(add);
     expect(tagHooks.createTagMutateAsync).toHaveBeenCalledWith({ name: "Reading" });
     expect(input).toHaveValue("");
+  });
+
+  it("disables create and row actions while a tag order save is pending", () => {
+    tagHooks.tagsData = [
+      { id: "tag-1", name: "Review", color: null },
+      { id: "tag-2", name: "Reading", color: null },
+    ];
+    tagHooks.reorderIsPending = true;
+
+    render(<TagsSettings />);
+
+    expect(screen.getByRole("textbox", { name: "New tag" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit Review" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Review" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Drag Review" })).toBeDisabled();
   });
 
   it("does not mark settings dirty when the article tag page opens", () => {

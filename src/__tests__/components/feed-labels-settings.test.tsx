@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred } from "@tests/helpers/deferred";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import type { FeedTagSyncStatus } from "@/api/schemas";
@@ -18,6 +19,7 @@ function setup(
   freshRssServerUrl: string | null = "https://reader.example.test",
   {
     failRefresh = false,
+    reorderGate,
     syncStatus = {
       configured: false,
       enabled: false,
@@ -26,6 +28,7 @@ function setup(
     },
   }: {
     failRefresh?: boolean;
+    reorderGate?: Promise<unknown>;
     syncStatus?: FeedTagSyncStatus | (() => FeedTagSyncStatus);
   } = {},
 ) {
@@ -52,14 +55,17 @@ function setup(
         if (renamed && failRefresh) throw { type: "UserVisible", message: "Refresh failed" };
         return labels.filter(({ account_id }) => account_id === args.accountId);
       case "reorder_feed_tags": {
-        const accountTags = labels.filter(({ account_id }) => account_id === args.accountId);
-        const byId = new Map(accountTags.map((tag) => [tag.id, tag]));
-        const ordered = (Array.isArray(args.orderedTagIds) ? args.orderedTagIds : []).flatMap((id) => {
-          const tag = typeof id === "string" ? byId.get(id) : undefined;
-          return tag ? [tag] : [];
-        });
-        labels = [...labels.filter(({ account_id }) => account_id !== args.accountId), ...ordered];
-        return ordered;
+        const apply = () => {
+          const accountTags = labels.filter(({ account_id }) => account_id === args.accountId);
+          const byId = new Map(accountTags.map((tag) => [tag.id, tag]));
+          const ordered = (Array.isArray(args.orderedTagIds) ? args.orderedTagIds : []).flatMap((id) => {
+            const tag = typeof id === "string" ? byId.get(id) : undefined;
+            return tag ? [tag] : [];
+          });
+          labels = [...labels.filter(({ account_id }) => account_id !== args.accountId), ...ordered];
+          return ordered;
+        };
+        return reorderGate ? reorderGate.then(apply) : apply();
       }
       case "create_feed_tag": {
         const entry = { id: "new", account_id: args.accountId, name: args.name, feed_ids: [] };
@@ -364,4 +370,28 @@ it("reorders feed tags for the selected account through the full ordered id list
     ]),
   );
   expect(screen.getByRole("status")).toHaveTextContent("Moved “Art” to position 1 of 2");
+});
+
+it("disables the create form while a feed tag order save is pending", async () => {
+  const user = userEvent.setup();
+  const gate = createDeferred<unknown>();
+  setup(undefined, { reorderGate: gate.promise });
+  const input = await screen.findByRole("textbox", { name: "New feed tag" });
+  const add = screen.getByRole("button", { name: "Add" });
+  expect(input).toBeEnabled();
+  expect(add).toBeEnabled();
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+
+  await user.keyboard("{ArrowUp}");
+
+  await waitFor(() => expect(input).toBeDisabled());
+  expect(add).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Drag Art" })).toBeDisabled();
+  await act(async () => {
+    gate.resolve(undefined);
+    await gate.promise;
+  });
+  await waitFor(() => expect(input).toBeEnabled());
+  expect(add).toBeEnabled();
 });

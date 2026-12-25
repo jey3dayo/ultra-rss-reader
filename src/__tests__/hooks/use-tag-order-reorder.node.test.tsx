@@ -45,6 +45,8 @@ describe("tag order reorder hooks", () => {
 
   afterEach(async () => {
     cleanup();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    queryClient.clear();
     await new Promise<void>((resolve) => setImmediate(resolve));
     teardownTauriMocks();
     vi.restoreAllMocks();
@@ -126,6 +128,8 @@ describe("tag order reorder hooks", () => {
         "tag-1",
       ]),
     );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.isPending).toBe(false);
     expect(recorder.calls.filter(({ cmd }) => cmd === "reorder_tags")).toHaveLength(2);
   });
 

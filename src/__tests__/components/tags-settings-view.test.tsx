@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createDeferred } from "@tests/helpers/deferred";
+import { type ComponentProps, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TagsSettingsView } from "@/components/settings/tags-settings-view";
 import i18n from "@/lib/i18n";
@@ -215,6 +217,63 @@ describe("TagsSettingsView reordering", () => {
     fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
     expect(onReorder).not.toHaveBeenCalled();
     expect(screen.getByTestId("tags-settings-row-tag-1")).toBeInTheDocument();
+  });
+
+  it("restores focus to the moved handle after pending save so the next arrow move works", async () => {
+    const user = userEvent.setup();
+    const pending = createDeferred<boolean>();
+    const calls: string[][] = [];
+    const byId = new Map(orderedTags.map((tag) => [tag.id, tag]));
+    const props: Omit<ComponentProps<typeof TagsSettingsView>, "tags" | "onReorder" | "reordering"> = {
+      ...labels,
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+    };
+
+    function Harness() {
+      const [tags, setTags] = useState(orderedTags);
+      const [reordering, setReordering] = useState(false);
+      const onReorder = async (orderedIds: readonly string[]) => {
+        calls.push([...orderedIds]);
+        setReordering(true);
+        setTags(
+          orderedIds.flatMap((id) => {
+            const tag = byId.get(id);
+            return tag ? [tag] : [];
+          }),
+        );
+        const saved = await pending.promise;
+        setReordering(false);
+        return saved;
+      };
+      return <TagsSettingsView {...props} tags={tags} onReorder={onReorder} reordering={reordering} />;
+    }
+
+    render(<Harness />);
+    const handle = screen.getByRole("button", { name: "Drag Later" });
+    handle.focus();
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(calls).toEqual([["tag-2", "tag-1", "tag-3"]]));
+    const disabledHandle = screen.getByRole("button", { name: "Drag Later" });
+    expect(disabledHandle).toBeDisabled();
+    if (document.activeElement === disabledHandle) disabledHandle.blur();
+
+    await act(async () => {
+      pending.resolve(true);
+      await pending.promise;
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Drag Later" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Drag Later" })).toHaveFocus());
+
+    await user.keyboard("{ArrowUp}");
+    await waitFor(() =>
+      expect(calls).toEqual([
+        ["tag-2", "tag-1", "tag-3"],
+        ["tag-1", "tag-2", "tag-3"],
+      ]),
+    );
   });
 
   it("cancels a pointer drag with pointercancel without saving", () => {

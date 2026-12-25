@@ -79,33 +79,33 @@ export function TagsSettingsView({
       const movedTag = tags.find((tag) => tag.id === tagId);
       pendingFocusTagIdRef.current = tagId;
       void onReorder(result.orderedIds).then((saved) => {
-        if (!saved) {
-          if (pendingFocusTagIdRef.current === tagId) pendingFocusTagIdRef.current = null;
-          return;
-        }
-        if (movedTag) {
-          setLiveRegionMessage(
-            t("tag_manage.reorder_moved", {
-              name: movedTag.name,
-              position: result.position,
-              total: tags.length,
-            }),
-          );
-        }
+        if (!saved || !movedTag) return;
+        setLiveRegionMessage(
+          t("tag_manage.reorder_moved", {
+            name: movedTag.name,
+            position: result.position,
+            total: tags.length,
+          }),
+        );
       });
     },
   });
 
   useLayoutEffect(() => {
     const tagId = pendingFocusTagIdRef.current;
-    if (!tagId || !tags.some((tag) => tag.id === tagId)) return;
+    if (!tagId) return;
+    if (!tags.some((tag) => tag.id === tagId)) {
+      pendingFocusTagIdRef.current = null;
+      return;
+    }
+    if (!canReorder) return;
     const handle = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-tag-reorder-handle]") ?? []).find(
       (item) => item.dataset.tagReorderHandle === tagId,
     );
     if (!handle) return;
     pendingFocusTagIdRef.current = null;
     handle.focus({ preventScroll: true });
-  }, [listRef, tags]);
+  }, [canReorder, listRef, tags]);
 
   const handleReorderKeyDown = (tag: TagsSettingsListItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (!canReorder || !onReorder || draggedId !== null) return;
@@ -117,10 +117,7 @@ export function TagsSettingsView({
     event.stopPropagation();
     pendingFocusTagIdRef.current = tag.id;
     void onReorder(result.orderedIds).then((saved) => {
-      if (!saved) {
-        if (pendingFocusTagIdRef.current === tag.id) pendingFocusTagIdRef.current = null;
-        return;
-      }
+      if (!saved) return;
       setLiveRegionMessage(
         t("tag_manage.reorder_moved", {
           name: tag.name,

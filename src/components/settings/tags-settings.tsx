@@ -323,7 +323,7 @@ export function NamedTagSettings({
           <TagNameCreateForm
             label={t(`${section}.new_name`)}
             pending={creating}
-            disabled={!writable || renaming || deleting}
+            disabled={!writable || renaming || deleting || reordering}
             validate={(name) => (!name ? nameRequired : hasDuplicateTagName(tagsRef.current, name) ? duplicate : null)}
             onCreate={create}
             draft={draft}
