@@ -816,8 +816,12 @@ describe("ArticleList", () => {
     expect(
       screen.getByRole("button", { name: "Mark all as read is unavailable during account-wide search" }),
     ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ALL" })).toBeDisabled();
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveAttribute("data-selected-mode", "all");
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveClass("opacity-[0.45]");
     await user.clear(input);
     expect(screen.getByRole("button", { name: "UNREAD" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("sliding-selection-indicator")).not.toHaveClass("opacity-[0.45]");
     expect(screen.getByRole("button", { name: "Mark all as read" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Return to the original search scope" })).not.toBeInTheDocument();
     expect(input).toHaveAccessibleDescription(/Search scope:.*Unread/i);
@@ -2168,6 +2172,8 @@ describe("ArticleList", () => {
     expect(screen.getByRole("button", { name: "STARRED" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "ALL" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "STARRED" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveAttribute("data-selected-mode", "unread");
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveClass("opacity-[0.45]");
   });
 
   it("omits smart starred header context and locks all footer controls while starred filter is active", async () => {
@@ -2187,6 +2193,8 @@ describe("ArticleList", () => {
     expect(screen.getByRole("button", { name: "ALL" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "STARRED" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "STARRED" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveAttribute("data-selected-mode", "starred");
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveClass("opacity-[0.45]");
   });
 
   it("shows starred smart-view articles even when the general account query does not include them", async () => {
