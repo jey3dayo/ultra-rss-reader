@@ -1,6 +1,18 @@
 import { resolveReaderContentImageCandidateUrl } from "@/lib/content/html";
+import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 
 export const ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR = 'img[data-reader-image-preview-trigger="true"]';
+
+const SUPPORTED_IMAGE_SOURCE_TYPES = new Set([
+  "image/apng",
+  "image/avif",
+  "image/gif",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/svg+xml",
+  "image/webp",
+]);
 export const ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR = '[data-slot="scroll-area-viewport"]';
 
 const ARTICLE_IMAGE_PREVIEW_HORIZONTAL_MARGIN_PX = 48;
@@ -66,19 +78,20 @@ export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boole
   }
   return Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]")).some(
     (source) =>
-      sourceMatchesViewport(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
+      sourceMatchesEnvironment(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
   );
 }
 
-function sourceMatchesViewport(source: HTMLSourceElement): boolean {
-  if (!source.media || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
+  const type = source.type.split(";")[0]?.trim().toLowerCase();
+  if (type && !SUPPORTED_IMAGE_SOURCE_TYPES.has(type)) {
+    return false;
+  }
+  if (!source.media) {
     return true;
   }
-  try {
-    return window.matchMedia(source.media).matches;
-  } catch {
-    return true;
-  }
+  const mediaQuery = readMatchMedia(source.media);
+  return mediaQuery === null || mediaQuery.matches;
 }
 
 export function resolveArticleBodyImagePreviewSrc(image: HTMLImageElement): string {
@@ -89,7 +102,7 @@ export function resolveArticleBodyImagePreviewSrc(image: HTMLImageElement): stri
   const picture = image.closest("picture");
   if (picture) {
     for (const source of Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]"))) {
-      if (!sourceMatchesViewport(source)) {
+      if (!sourceMatchesEnvironment(source)) {
         continue;
       }
       const candidate = resolveReaderContentImageCandidateUrl(source.getAttribute("srcset"));

@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { readMatchMedia, subscribeMatchMediaChange } from "@/lib/runtime/match-media-listener";
 import type { ArticleImagePreviewData } from "../../article-image-preview-dialog";
 import {
   ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR,
@@ -223,66 +224,115 @@ export function useArticleBodyImagePreview({
     const content = contentRef.current;
     if (!content || !htmlProp.__html) return;
     const images = Array.from(content.querySelectorAll<HTMLImageElement>("img"));
-    const applied: AppliedImagePreviewAttributes[] = [];
+    const appliedImages = new Map<HTMLImageElement, AppliedImagePreviewAttributes>();
     const appliedAnchors = new Map<HTMLAnchorElement, AppliedImagePreviewAnchorAttributes>();
-    for (const image of images) {
-      if (!hasArticleBodyImagePreviewSource(image)) {
+
+    const restoreImage = (record: AppliedImagePreviewAttributes) => {
+      const { image } = record;
+      image.removeAttribute("data-reader-image-preview-trigger");
+      if (record.hadTabIndex) {
+        image.setAttribute("tabindex", record.previousTabIndex ?? "");
+      } else {
+        image.removeAttribute("tabindex");
+      }
+      if (record.hadAriaLabel) {
+        image.setAttribute("aria-label", record.previousAriaLabel ?? "");
+      } else {
+        image.removeAttribute("aria-label");
+      }
+      if (record.hadAriaHasPopup) {
+        image.setAttribute("aria-haspopup", record.previousAriaHasPopup ?? "");
+      } else {
+        image.removeAttribute("aria-haspopup");
+      }
+    };
+
+    const restoreAnchor = (record: AppliedImagePreviewAnchorAttributes) => {
+      if (record.hadAriaHasPopup) {
+        record.anchor.setAttribute("aria-haspopup", record.previousAriaHasPopup ?? "");
+      } else {
+        record.anchor.removeAttribute("aria-haspopup");
+      }
+    };
+
+    const syncTriggers = () => {
+      for (const image of images) {
+        const existing = appliedImages.get(image);
+        if (!hasArticleBodyImagePreviewSource(image)) {
+          if (existing) {
+            restoreImage(existing);
+            appliedImages.delete(image);
+          }
+          continue;
+        }
+        if (existing) {
+          continue;
+        }
+        const anchor = image.closest<HTMLAnchorElement>("a[href]");
+        appliedImages.set(image, {
+          image,
+          hadTabIndex: image.hasAttribute("tabindex"),
+          previousTabIndex: image.getAttribute("tabindex"),
+          hadAriaLabel: image.hasAttribute("aria-label"),
+          previousAriaLabel: image.getAttribute("aria-label"),
+          hadAriaHasPopup: image.hasAttribute("aria-haspopup"),
+          previousAriaHasPopup: image.getAttribute("aria-haspopup"),
+        });
+        image.setAttribute("data-reader-image-preview-trigger", "true");
+        image.setAttribute("aria-haspopup", "dialog");
+        if ((image.getAttribute("alt") ?? "") === "") {
+          image.setAttribute("aria-label", t("image_preview_open"));
+        }
+        if (!anchor) {
+          image.tabIndex = 0;
+        }
+      }
+
+      for (const [anchor, record] of Array.from(appliedAnchors.entries())) {
+        if (!isArticleBodyImagePreviewOnlyLink(anchor)) {
+          restoreAnchor(record);
+          appliedAnchors.delete(anchor);
+        }
+      }
+      for (const image of appliedImages.keys()) {
+        const anchor = image.closest<HTMLAnchorElement>("a[href]");
+        if (!anchor || appliedAnchors.has(anchor) || !isArticleBodyImagePreviewOnlyLink(anchor)) {
+          continue;
+        }
+        appliedAnchors.set(anchor, {
+          anchor,
+          hadAriaHasPopup: anchor.hasAttribute("aria-haspopup"),
+          previousAriaHasPopup: anchor.getAttribute("aria-haspopup"),
+        });
+        anchor.setAttribute("aria-haspopup", "dialog");
+      }
+    };
+
+    const mediaQueryCleanups: Array<() => void> = [];
+    const seenMedia = new Set<string>();
+    for (const source of Array.from(content.querySelectorAll<HTMLSourceElement>("picture source[media]"))) {
+      const media = source.getAttribute("media");
+      if (!media || seenMedia.has(media)) {
         continue;
       }
-      const anchor = image.closest<HTMLAnchorElement>("a[href]");
-      applied.push({
-        image,
-        hadTabIndex: image.hasAttribute("tabindex"),
-        previousTabIndex: image.getAttribute("tabindex"),
-        hadAriaLabel: image.hasAttribute("aria-label"),
-        previousAriaLabel: image.getAttribute("aria-label"),
-        hadAriaHasPopup: image.hasAttribute("aria-haspopup"),
-        previousAriaHasPopup: image.getAttribute("aria-haspopup"),
-      });
-      image.setAttribute("data-reader-image-preview-trigger", "true");
-      image.setAttribute("aria-haspopup", "dialog");
-      if ((image.getAttribute("alt") ?? "") === "") {
-        image.setAttribute("aria-label", t("image_preview_open"));
+      seenMedia.add(media);
+      const mediaQuery = readMatchMedia(media);
+      if (!mediaQuery) {
+        continue;
       }
-      if (anchor) {
-        if (isArticleBodyImagePreviewOnlyLink(anchor) && !appliedAnchors.has(anchor)) {
-          appliedAnchors.set(anchor, {
-            anchor,
-            hadAriaHasPopup: anchor.hasAttribute("aria-haspopup"),
-            previousAriaHasPopup: anchor.getAttribute("aria-haspopup"),
-          });
-          anchor.setAttribute("aria-haspopup", "dialog");
-        }
-      } else {
-        image.tabIndex = 0;
-      }
+      mediaQueryCleanups.push(subscribeMatchMediaChange(mediaQuery, syncTriggers));
     }
+
+    syncTriggers();
     return () => {
-      for (const appliedAnchor of appliedAnchors.values()) {
-        if (appliedAnchor.hadAriaHasPopup) {
-          appliedAnchor.anchor.setAttribute("aria-haspopup", appliedAnchor.previousAriaHasPopup ?? "");
-        } else {
-          appliedAnchor.anchor.removeAttribute("aria-haspopup");
-        }
+      for (const cleanup of mediaQueryCleanups) {
+        cleanup();
       }
-      for (const appliedImage of applied) {
-        const { image } = appliedImage;
-        image.removeAttribute("data-reader-image-preview-trigger");
-        if (appliedImage.hadTabIndex) {
-          image.setAttribute("tabindex", appliedImage.previousTabIndex ?? "");
-        } else {
-          image.removeAttribute("tabindex");
-        }
-        if (appliedImage.hadAriaLabel) {
-          image.setAttribute("aria-label", appliedImage.previousAriaLabel ?? "");
-        } else {
-          image.removeAttribute("aria-label");
-        }
-        if (appliedImage.hadAriaHasPopup) {
-          image.setAttribute("aria-haspopup", appliedImage.previousAriaHasPopup ?? "");
-        } else {
-          image.removeAttribute("aria-haspopup");
-        }
+      for (const record of appliedAnchors.values()) {
+        restoreAnchor(record);
+      }
+      for (const record of appliedImages.values()) {
+        restoreImage(record);
       }
     };
   }, [contentRef, htmlProp, t]);

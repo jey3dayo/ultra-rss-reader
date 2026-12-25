@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createModernMatchMedia } from "@tests/helpers/match-media";
 import { parse } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SanitizedArticleHtmlDtoSchema } from "@/api/schemas/article";
@@ -607,6 +608,70 @@ describe("ArticleContentView", () => {
     fireEvent.load(previewImage);
     await waitFor(() => expect(previewImage.style.width).toBe("320px"));
     expect(previewImage.style.height).toBe("640px");
+  });
+
+  it("skips unsupported picture source types when resolving a preview source", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<picture><source type='image/jxl' srcset='https://cdn.example.com/unsupported.jxl'><source type='image/webp' srcset='https://cdn.example.com/supported.webp'><img alt='Typed responsive image'></picture><picture><source type='image/jxl' srcset='https://cdn.example.com/unsupported-only.jxl'><img src='https://cdn.example.com/fallback.jpg' alt='Typed fallback image'></picture>",
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("img", { name: "Typed responsive image" }));
+    const typedDialog = await screen.findByRole("dialog", { name: "Typed responsive image" });
+    expect(within(typedDialog).getByRole("img", { name: "Typed responsive image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/supported.webp",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("img", { name: "Typed fallback image" }));
+    const fallbackDialog = await screen.findByRole("dialog", { name: "Typed fallback image" });
+    expect(within(fallbackDialog).getByRole("img", { name: "Typed fallback image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/fallback.jpg",
+    );
+  });
+
+  it("updates media-based picture preview triggers when the media query changes", async () => {
+    const mediaQuery = createModernMatchMedia(false, "(min-width: 1000px)");
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => (query === "(min-width: 1000px)" ? mediaQuery : createModernMatchMedia(false, query))),
+    );
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<picture><source media='(min-width: 1000px)' srcset='https://cdn.example.com/wide.jpg'><img alt='Media source image'></picture>",
+        })}
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Media source image" });
+    expect(image).not.toHaveAttribute("data-reader-image-preview-trigger");
+    expect(image).not.toHaveAttribute("tabindex");
+
+    act(() => mediaQuery.dispatch(true));
+    expect(image).toHaveAttribute("data-reader-image-preview-trigger", "true");
+    expect(image).toHaveAttribute("tabindex", "0");
+
+    fireEvent.click(image);
+    const dialog = await screen.findByRole("dialog", { name: "Media source image" });
+    expect(within(dialog).getByRole("img", { name: "Media source image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/wide.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    act(() => mediaQuery.dispatch(false));
+    expect(image).not.toHaveAttribute("data-reader-image-preview-trigger");
+    expect(image).not.toHaveAttribute("tabindex");
   });
 
   it("routes linked body image activation to the preview and exposes the original link action", async () => {
