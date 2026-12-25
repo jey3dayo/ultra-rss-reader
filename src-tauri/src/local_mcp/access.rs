@@ -250,7 +250,7 @@ impl Access {
             Status::Blocked
         };
         let legacy_inbox_only = eligible
-            && !current.enabled()
+            && !(current.standalone.is_some() && current.organization.is_some())
             && inbox::receiver(conn, account)
                 .map_err(|_| Failure::Unavailable)?
                 .is_some();

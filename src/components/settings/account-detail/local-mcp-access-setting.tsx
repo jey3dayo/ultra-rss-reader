@@ -19,7 +19,7 @@ export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = fa
     <div className="min-w-0 space-y-2 text-sm text-foreground-soft">
       {!status && !statusFailed && <p role="status">{t("local_mcp.checking")}</p>}
       {statusFailed && <LocalMcpAccessFailure retrying={statusFetching} retry={retry} />}
-      {access.legacyInboxOnly && <p role="note">{t("local_mcp.legacy_inbox_hint")}</p>}
+      <LegacyInboxHint access={access} />
       {status === "unsupported" ? (
         <p>{t("local_mcp.unsupported")}</p>
       ) : (
@@ -32,6 +32,28 @@ export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = fa
         )
       )}
     </div>
+  );
+}
+
+function LegacyInboxHint({ access }: { access: Access }) {
+  const { t } = useTranslation("settings");
+  if (!access.legacyInboxOnly) return null;
+  const hintKey =
+    !access.readGranted && !access.organizationGranted
+      ? "local_mcp.legacy_inbox_hint"
+      : access.readGranted && !access.organizationGranted
+        ? "local_mcp.legacy_inbox_hint_read_only"
+        : !access.readGranted && access.organizationGranted
+          ? "local_mcp.legacy_inbox_hint_organize_only"
+          : null;
+  if (!hintKey) return null;
+  return (
+    <p role="note">
+      {t(hintKey, {
+        read: t("local_mcp.standalone"),
+        organize: t("local_mcp.organization"),
+      })}
+    </p>
   );
 }
 

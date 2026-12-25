@@ -300,7 +300,9 @@
     "move_requires_url": "Moving subscriptions requires a FreshRSS server URL.",
     "organization_blocked": "Subscription organization is unavailable for this account.",
     "organization_failed": "Could not change permission to organize subscriptions.",
-    "legacy_inbox_hint": "This account used the former agent requests feature. Agent requests have been removed; turn on read access above to read with MCP. Access is not granted automatically. An older version on another device may still process old requests left in the sync folder."
+    "legacy_inbox_hint": "This account used the former agent requests feature. Agent requests have been removed and do not grant MCP access automatically. Turn on “{{read}}” for read operations, and “{{organize}}” for creating labels, adding assignments, or organizing subscriptions. An older version on another device may still process old requests left in the sync folder.",
+    "legacy_inbox_hint_read_only": "This account used the former agent requests feature. Reading now uses local data because read access is on. Creating labels, adding assignments, and organizing subscriptions require “{{organize}}”, which is not granted automatically. An older version on another device may still process old requests left in the sync folder.",
+    "legacy_inbox_hint_organize_only": "This account used the former agent requests feature. Organizing access allows reads and changes, but read-only operations such as starred articles and mute keywords require “{{read}}”, which is not granted automatically. An older version on another device may still process old requests left in the sync folder."
   },
   "tag_sync": {
     "reconnect_required": "This account has changed. Disconnect sync, then choose a folder for the current account again.",

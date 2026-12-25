@@ -1,11 +1,24 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HistoryAndLogsSettings } from "@/components/settings/history-and-logs-settings";
 import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
 } from "@/components/settings/history-and-logs-settings-view";
+
+vi.mock("@/hooks/use-notification-history", () => ({
+  useNotificationHistory: () => ({
+    isPending: false,
+    isError: false,
+    data: [],
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
 
 type ViewProps = ComponentProps<typeof HistoryAndLogsSettingsView>;
 
@@ -25,6 +38,7 @@ const baseProps: ViewProps = {
   accountLabel: "Account",
   feedLabel: "Feed",
   onReload: vi.fn(),
+  logDirectorySection: <p data-testid="log-directory-section">Log directory</p>,
 };
 
 const entries: HistoryAndLogsEntryViewModel[] = [
@@ -97,10 +111,31 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
   });
 
-  it("keeps the log directory action out of notification history", () => {
+  it("renders the shared log directory section alongside notification history", () => {
     render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
 
-    expect(screen.queryByRole("heading", { name: "Logs" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open log directory" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeInTheDocument();
+    expect(screen.getByTestId("log-directory-section")).toBeInTheDocument();
+  });
+});
+
+describe("HistoryAndLogsSettings log directory", () => {
+  afterEach(() => {
+    teardownTauriMocks();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps opening the log directory from History and logs", async () => {
+    const user = userEvent.setup();
+    const recorder = createTauriMockCallRecorder((cmd) => (cmd === "open_log_dir" ? null : undefined));
+    setupTauriMocks(recorder.handler);
+    render(<HistoryAndLogsSettings />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole("heading", { name: "History and logs" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open log directory" }));
+    await waitFor(() => {
+      expect(recorder.calls).toContainEqual({ cmd: "open_log_dir", args: {} });
+    });
   });
 });

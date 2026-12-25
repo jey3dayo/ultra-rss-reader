@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { LogDirectorySection } from "@/components/settings/shared/log-directory-section";
 import { useNotificationHistory } from "@/hooks/use-notification-history";
 import { formatShortDateTime } from "@/lib/datetime";
 import {
@@ -38,6 +39,7 @@ export function HistoryAndLogsSettings() {
       accountLabel={t("history_and_logs.account")}
       feedLabel={t("history_and_logs.feed")}
       onReload={() => void query.refetch()}
+      logDirectorySection={<LogDirectorySection />}
     />
   );
 }

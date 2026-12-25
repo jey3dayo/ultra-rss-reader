@@ -93,13 +93,11 @@ function McpForAccount({ account }: { account: AccountDto }) {
   const accountId = account.id;
   const freshRss = account.kind === "FreshRss";
   const canSync = freshRss && isValidRequiredHttpServerUrl(account.server_url ?? "");
-  const { t } = useTranslation("settings");
   return (
     <>
       {!isMicrosoftStoreBuild() && (
         <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={freshRss} />
       )}
-      {freshRss && !canSync && <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>}
     </>
   );
 }

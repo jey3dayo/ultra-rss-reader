@@ -90,7 +90,7 @@ function setup({
           organization_granted: organizationGranted,
           organization_status: !organizationGranted ? "disabled" : disconnected ? "unavailable" : "enabled",
           status: !hasAccess ? "disabled" : disconnected ? "unavailable" : "enabled",
-          legacy_inbox_only: legacyInboxOnly && !hasAccess,
+          legacy_inbox_only: legacyInboxOnly && !(readGranted && organizationGranted),
           command: missing ? null : command,
           ...(clientArgs.length > 0 ? { client_args: clientArgs } : {}),
         };
@@ -130,13 +130,40 @@ it("preselects the eligible account without rendering agent request controls", a
   expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync" || cmd === "configure_feed_tag_sync")).toBe(false);
 });
 
-it("shows a read-only migration hint to legacy inbox-only users without granting access", async () => {
+it("shows a read-only migration hint to old-intake-only users naming both separate permissions without granting access", async () => {
   const { calls } = setup({ legacyInboxOnly: true });
+  const hint = await screen.findByRole("note");
+  expect(hint).toHaveTextContent(/do not grant MCP access automatically/);
+  expect(hint).toHaveTextContent(/Allow MCP clients on this device to read/);
+  expect(hint).toHaveTextContent(/Allow MCP clients to organize subscriptions/);
+  expect(hint).toHaveTextContent(/older version on another device/);
+  expect(screen.getByRole("switch", { name: "Allow MCP clients on this device to read" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  expect(screen.getByRole("switch", { name: organize })).toHaveAttribute("aria-checked", "false");
   expect(
-    await screen.findByText(
-      /Agent requests have been removed; turn on read access above to read with MCP\. Access is not granted automatically\./,
-    ),
-  ).toBeVisible();
+    calls.some(({ cmd }) => cmd === "set_local_mcp_read_access" || cmd === "set_local_mcp_organization_access"),
+  ).toBe(false);
+});
+
+it("tells explicit-read plus old-intake users that organize permission is still needed for write actions", async () => {
+  const { calls } = setup({ legacyInboxOnly: true, initialReadGranted: true });
+  const hint = await screen.findByRole("note");
+  expect(hint).toHaveTextContent(/Reading now uses local data because read access is on/);
+  expect(hint).toHaveTextContent(/require “Allow MCP clients to organize subscriptions”/);
+  expect(hint).not.toHaveTextContent(/for read operations/);
+  expect(screen.getByRole("switch", { name: organize })).toHaveAttribute("aria-checked", "false");
+  expect(
+    calls.some(({ cmd }) => cmd === "set_local_mcp_read_access" || cmd === "set_local_mcp_organization_access"),
+  ).toBe(false);
+});
+
+it("tells organize-only plus old-intake users that explicit read permission is still needed for read-only operations", async () => {
+  const { calls } = setup({ legacyInboxOnly: true, initialOrganizationGranted: true });
+  const hint = await screen.findByRole("note");
+  expect(hint).toHaveTextContent(/read-only operations such as starred articles and mute keywords require/);
+  expect(hint).toHaveTextContent(/Allow MCP clients on this device to read/);
   expect(screen.getByRole("switch", { name: "Allow MCP clients on this device to read" })).toHaveAttribute(
     "aria-checked",
     "false",
@@ -144,6 +171,12 @@ it("shows a read-only migration hint to legacy inbox-only users without granting
   expect(
     calls.some(({ cmd }) => cmd === "set_local_mcp_read_access" || cmd === "set_local_mcp_organization_access"),
   ).toBe(false);
+});
+
+it("hides the legacy migration hint once both explicit permissions are present", async () => {
+  setup({ legacyInboxOnly: true, initialReadGranted: true, initialOrganizationGranted: true });
+  await screen.findByRole("button", { name: "Copy connection settings" });
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
 });
 
 it("copies the selected account route when more than one account has access", async () => {
@@ -341,4 +374,5 @@ it("offers local tag edits without promising a FreshRSS move when the server URL
   expect(screen.getByText(/Moving subscriptions requires/)).toBeVisible();
   expect(screen.queryByRole("switch", { name: "Agent requests" })).toBeNull();
   expect(screen.queryByText(/JSON file intake/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/To sync feed tags, enter the FreshRSS server URL/)).not.toBeInTheDocument();
 });

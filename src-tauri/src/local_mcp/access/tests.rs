@@ -1173,7 +1173,60 @@ fn explicit_read_only_reads_local_catalog_and_cannot_write_organization() {
     let readiness = Access::default().snapshot(&worker.db, "a").unwrap();
     assert!(readiness.read_granted);
     assert!(!readiness.organization_granted);
-    assert!(!readiness.legacy_inbox_only);
+    assert!(readiness.legacy_inbox_only);
+}
+
+#[test]
+fn legacy_inbox_hint_covers_explicit_read_without_organization_and_never_grants_organization() {
+    let db = Mutex::new(manager());
+    let access = Access::default();
+    {
+        let guard = db.lock().unwrap();
+        let conn = guard.writer();
+        join_inbox(conn, "a");
+        set_read_grant(conn, "a", true).unwrap();
+    }
+    let readiness = access.snapshot(&db, "a").unwrap();
+    assert!(readiness.read_granted);
+    assert!(!readiness.organization_granted);
+    assert!(readiness.legacy_inbox_only);
+    let (read_grant, organization_grant) = grant_ids(&db);
+    assert!(read_grant.is_some());
+    assert!(organization_grant.is_none());
+    let guard = db.lock().unwrap();
+    let conn = guard.reader();
+    let scope = route_scope(conn, "a").unwrap();
+    let labels = read(
+        conn,
+        &scope,
+        Request {
+            account: Some("a".to_string()),
+            operation: Operation::ListLabels,
+            page: Page::default(),
+            subscription_filter: None,
+            client_id: Uuid::new_v4(),
+        },
+    )
+    .unwrap();
+    assert!(labels["labels"].is_array());
+}
+
+#[test]
+fn legacy_inbox_hint_covers_organization_without_read_and_never_grants_read() {
+    let db = Mutex::new(manager());
+    let access = Access::default();
+    {
+        let guard = db.lock().unwrap();
+        join_inbox(guard.writer(), "a");
+    }
+    access.set_organization_grant(&db, "a", true).unwrap();
+    let readiness = access.snapshot(&db, "a").unwrap();
+    assert!(!readiness.read_granted);
+    assert!(readiness.organization_granted);
+    assert!(readiness.legacy_inbox_only);
+    let (read_grant, organization_grant) = grant_ids(&db);
+    assert!(read_grant.is_none());
+    assert!(organization_grant.is_some());
 }
 
 #[test]

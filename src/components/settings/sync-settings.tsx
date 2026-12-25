@@ -8,11 +8,11 @@ import { CredentialStorageSectionView } from "@/components/settings/credential-s
 import { useFeedTagTransfer } from "@/components/settings/hooks/account-detail/use-feed-tag-transfer";
 import { useCredentialStorageSetting } from "@/components/settings/hooks/use-credential-storage-setting";
 import { useDataSettingsController } from "@/components/settings/hooks/use-data-settings-controller";
-import { useOpenLogDir } from "@/components/settings/hooks/use-open-log-dir";
 import { useRegisterSettingsDirtyState } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { useSettingsProfileController } from "@/components/settings/hooks/use-settings-profile-controller";
 import { LocalAccountSyncSection } from "@/components/settings/local-account-sync-section";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
+import { LogDirectorySection } from "@/components/settings/shared/log-directory-section";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
@@ -145,7 +145,6 @@ function BackupAndDataSections({
   const controller = useDataSettingsController({ t, showToast, setSettingsLoading });
   const credentialStorage = useCredentialStorageSetting({ t, showToast });
   const profile = useSettingsProfileController({ t, showToast, setSettingsLoading });
-  const { openingLogDir, openLogDirError, handleOpenLogDir } = useOpenLogDir({ t, showToast, setSettingsLoading });
   const credentialStorageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -199,11 +198,7 @@ function BackupAndDataSections({
         />
       </div>
       <DatabaseSection controller={controller} />
-      <LogDirectorySection
-        openingLogDir={openingLogDir}
-        openLogDirError={openLogDirError}
-        onOpenLogDir={() => void handleOpenLogDir()}
-      />
+      <LogDirectorySection />
     </>
   );
 }
@@ -448,43 +443,6 @@ function DatabaseSection({ controller }: { controller: DataSettingsController })
         )}
       </LabeledControlRow>
       <SettingsErrorAlert message={controller.actionFailures?.vacuum} />
-    </SettingsSection>
-  );
-}
-
-function LogDirectorySection({
-  openingLogDir,
-  openLogDirError,
-  onOpenLogDir,
-}: {
-  openingLogDir: boolean;
-  openLogDirError: string | null;
-  onOpenLogDir: () => void;
-}) {
-  const { t } = useTranslation("settings");
-  const actionLabel = openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir");
-
-  return (
-    <SettingsSection heading={t("history_and_logs.logs")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-      <LabeledControlRow
-        label={t("history_and_logs.open_log_dir")}
-        description={t("history_and_logs.open_log_dir_description")}
-      >
-        <SettingsLoadingActionButton
-          size="standalone"
-          disabled={openingLogDir}
-          loading={openingLogDir}
-          loadingLabel={actionLabel}
-          onClick={onOpenLogDir}
-        >
-          {actionLabel}
-        </SettingsLoadingActionButton>
-      </LabeledControlRow>
-      {openLogDirError ? (
-        <p role="alert" className="mt-2.5 text-sm leading-[1.5] text-state-danger-foreground">
-          {openLogDirError}
-        </p>
-      ) : null}
     </SettingsSection>
   );
 }

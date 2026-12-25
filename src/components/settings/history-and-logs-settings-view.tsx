@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
@@ -32,6 +33,7 @@ type HistoryAndLogsSettingsViewProps = {
   accountLabel: string;
   feedLabel: string;
   onReload: () => void;
+  logDirectorySection: ReactNode;
 };
 
 export function HistoryAndLogsSettingsView({
@@ -50,6 +52,7 @@ export function HistoryAndLogsSettingsView({
   accountLabel,
   feedLabel,
   onReload,
+  logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="history-and-logs-settings-root">
@@ -107,6 +110,7 @@ export function HistoryAndLogsSettingsView({
             </ul>
           )}
         </SettingsSection>
+        {logDirectorySection}
       </div>
     </SettingsContentLayout>
   );
