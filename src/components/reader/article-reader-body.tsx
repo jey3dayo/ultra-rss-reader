@@ -296,6 +296,7 @@ export function ArticleReaderBody({
             contentHtml={articleContentHtml}
             feedName={feedName}
             confirmPrivateLinks
+            onOpenImageLink={(href) => openReaderLink(href, {}, articleUrl)}
           />
         </div>
       </article>

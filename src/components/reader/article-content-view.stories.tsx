@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ScrollArea } from "@/design-system";
 import { fromSanitizedArticleHtml } from "@/lib/content/html";
 import { ArticleContentView } from "./article-content-view";
 
@@ -61,6 +62,20 @@ const largeImagesFitColumnHtml = `<p>An image wider than the column shrinks to f
 <p><img src="${articleImage("dimensions-1200x900.svg")}" width="12000" height="9000" alt="Attribute 12000x9000"></p>
 <p>Responsive picture sources fit the column the same way.</p>
 <p><picture><source srcset="${articleImage("picture-source-1800x600.svg")}" media="(min-width: 1px)"><img src="${articleImage("picture-fallback-600x200.svg")}" alt="Picture 1800x600"></picture></p>`;
+
+const articleBodyImagePreviewHtml = `<p>Scrollable article body with multiple images. Open any image to preview it from its source rectangle.</p>
+<p><img src="${articleImage("inline-1200x675.svg")}" alt="First inline image"></p>
+<p>${"The preview fits within the viewport and returns to this article position. ".repeat(6)}</p>
+<p><a href="https://example.com/original-article"><img src="${articleImage("dimensions-1200x900.svg")}" alt="Linked inline image"></a></p>
+<p>Linked images open the preview on plain click or Enter, and keep modifier-click and middle-click link behavior. The preview exposes an explicit original-link action.</p>
+<p><img src="${articleImage("wide-1600x900.svg")}" alt="Third inline image"></p>
+<p>${"Closing the preview restores focus and the article scroll position. ".repeat(8)}</p>`;
+
+function recordArticleImagePreviewLinkOpen(href: string) {
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.articleImagePreviewOpenedLink = href;
+  }
+}
 
 const meta = {
   title: "Reader/Article/ArticleContentView",
@@ -131,6 +146,28 @@ export const LargeImagesFitColumn: Story = {
     thumbnailUrl: null,
     contentHtml: fromSanitizedArticleHtml(largeImagesFitColumnHtml),
   },
+};
+
+export const ArticleBodyImagePreview: Story = {
+  name: "Article body image preview (multi-image, linked, scrollable)",
+  args: {
+    thumbnailUrl: null,
+    contentHtml: fromSanitizedArticleHtml(articleBodyImagePreviewHtml),
+    onOpenImageLink: recordArticleImagePreviewLinkOpen,
+  },
+  decorators: [
+    (Story) => (
+      <ScrollArea
+        className="mx-auto h-[min(70vh,560px)] w-full max-w-3xl"
+        contentClassName="bg-background p-8"
+        data-testid="article-image-preview-story-scroll"
+      >
+        <article className="text-foreground">
+          <Story />
+        </article>
+      </ScrollArea>
+    ),
+  ],
 };
 
 export const ProsePlaintextBidiContract: Story = {

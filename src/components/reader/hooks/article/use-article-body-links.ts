@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ArticleDto } from "@/api/tauri-commands";
+import { isArticleBodyImagePreviewLinkActivation } from "../../lib/article-body-image-preview";
 import type { useReaderLinkRouting } from "../use-reader-link-routing";
 
 type OpenReaderLink = ReturnType<typeof useReaderLinkRouting>["openReaderLink"];
@@ -31,6 +32,10 @@ export function useArticleBodyLinks(articleUrl: ArticleDto["url"], openReaderLin
 
       const anchor = target.closest<HTMLAnchorElement>("a[href]");
       if (!anchor || !contentContainer.contains(anchor)) {
+        return;
+      }
+
+      if (isArticleBodyImagePreviewLinkActivation(event, anchor, target)) {
         return;
       }
 

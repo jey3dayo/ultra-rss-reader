@@ -28,6 +28,8 @@ export type DialogContentProps = DialogPrimitive.Popup.Props & {
   overlayClassName?: string;
   portalContainer?: DialogPortalProps["container"];
   stackLayer?: DialogStackLayer;
+  disableMotion?: boolean;
+  centered?: boolean;
 };
 export type DialogHeaderProps = React.ComponentProps<"div">;
 export type DialogFooterProps = React.ComponentProps<"div"> & {
@@ -107,6 +109,8 @@ function DialogContent({
   overlayClassName,
   portalContainer,
   stackLayer = "dialog",
+  disableMotion: disableMotionProp,
+  centered = true,
   ...props
 }: DialogContentProps) {
   const { t } = useTranslation();
@@ -117,7 +121,7 @@ function DialogContent({
     .join(" ");
   const resolvedCloseLabel = resolveDialogCloseLabel(closeLabel, t(["dialog_close", "close"]));
   const stackClassName = getDialogStackClass(stackLayer);
-  const disableMotion = stackLayer === "commandPalette";
+  const disableMotion = disableMotionProp ?? stackLayer === "commandPalette";
 
   React.useEffect(() => {
     if (modal !== true || open === false) {
@@ -148,7 +152,7 @@ function DialogContent({
         data-dialog-stack-id={dialogId}
         data-stack-layer={stackLayer}
         className={cn(
-          "popup-dialog-centered",
+          centered && "popup-dialog-centered",
           !disableMotion && MOTION_POPUP_DIALOG_CLASS_NAME,
           "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl border border-border bg-surface-2 p-5 text-sm text-popover-foreground shadow-elevation-3 outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-focus-ring sm:max-w-sm",
           stackClassName,

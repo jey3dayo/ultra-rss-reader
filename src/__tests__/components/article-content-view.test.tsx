@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { parse } from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SanitizedArticleHtmlDtoSchema } from "@/api/schemas/article";
@@ -431,6 +433,148 @@ describe("ArticleContentView", () => {
     expect(screen.getByRole("img", { name: "Body image" })).toHaveAttribute("referrerpolicy", "no-referrer");
     expect(container.querySelector("iframe")).toBeNull();
     expect(container.querySelector("[data-browser-webview-iframe]")).toBeNull();
+  });
+
+  it("opens each body image in a preview from its source rectangle and closes from the close button or Escape", async () => {
+    const firstRect = {
+      left: 100,
+      top: 200,
+      width: 320,
+      height: 180,
+      right: 420,
+      bottom: 380,
+      x: 100,
+      y: 200,
+      toJSON: () => ({}),
+    };
+    const secondRect = {
+      left: 500,
+      top: 100,
+      width: 240,
+      height: 240,
+      right: 740,
+      bottom: 340,
+      x: 500,
+      y: 100,
+      toJSON: () => ({}),
+    };
+
+    render(
+      <ArticleContentView
+        thumbnailUrl="https://cdn.example.com/hero.jpg"
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><img src='https://cdn.example.com/first.jpg' alt='First image'></p><p><img src='https://cdn.example.com/second.jpg' alt='Second image'></p>",
+        })}
+      />,
+    );
+
+    const firstImage = screen.getByRole("img", { name: "First image" });
+    const secondImage = screen.getByRole("img", { name: "Second image" });
+    const thumbnail = screen.getByAltText("");
+    expect(thumbnail).not.toHaveAttribute("data-reader-image-preview-trigger");
+    expect(thumbnail).not.toHaveAttribute("tabindex");
+    expect(firstImage).toHaveAttribute("data-reader-image-preview-trigger", "true");
+    expect(firstImage).toHaveAttribute("aria-haspopup", "dialog");
+    expect(firstImage).toHaveAttribute("tabindex", "0");
+    expect(firstImage).toHaveAttribute("loading", "lazy");
+    expect(firstImage).toHaveAttribute("referrerpolicy", "no-referrer");
+    vi.spyOn(firstImage, "getBoundingClientRect").mockReturnValue(firstRect);
+    vi.spyOn(secondImage, "getBoundingClientRect").mockReturnValue(secondRect);
+
+    fireEvent.click(firstImage);
+    const firstDialog = await screen.findByRole("dialog", { name: "First image" });
+    expect(within(firstDialog).getByRole("img", { name: "First image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/first.jpg",
+    );
+    const firstMedia = firstDialog.querySelector<HTMLImageElement>(".article-image-preview-media");
+    expect(firstMedia).not.toBeNull();
+    expect(firstMedia).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(firstMedia).toHaveAttribute("loading", "lazy");
+    expect(firstMedia?.style.getPropertyValue("--article-image-preview-dx")).toBe("-252px");
+    expect(firstMedia?.style.getPropertyValue("--article-image-preview-dy")).toBe("-94px");
+    expect(firstMedia?.style.getPropertyValue("--article-image-preview-scale")).toBe("0.328");
+    expect(firstMedia?.style.getPropertyValue("--article-image-preview-rotate")).toBe("-0.922deg");
+    expect(firstDialog).not.toHaveClass("motion-popup-dialog");
+    expect(firstDialog).not.toHaveClass("popup-dialog-centered");
+
+    fireEvent.click(within(firstDialog).getByRole("button", { name: "Close image preview" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(secondImage);
+    const secondDialog = await screen.findByRole("dialog", { name: "Second image" });
+    expect(within(secondDialog).getByRole("img", { name: "Second image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/second.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("opens body images from the keyboard and restores source focus", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized: "<p><img src='https://cdn.example.com/keyboard.jpg' alt='Keyboard image'></p>",
+        })}
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Keyboard image" });
+    image.focus();
+    expect(image).toHaveFocus();
+    fireEvent.keyDown(image, { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "Keyboard image" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(image).toHaveFocus());
+  });
+
+  it("routes linked body image activation to the preview and exposes the original link action", async () => {
+    const onOpenImageLink = vi.fn();
+    render(
+      <ArticleContentView
+        onOpenImageLink={onOpenImageLink}
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><a href='https://example.com/original'><img src='https://cdn.example.com/linked.jpg' alt='Linked image'></a></p>",
+        })}
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Linked image" });
+    const anchor = screen.getByRole("link", { name: "Linked image" });
+    expect(image).not.toHaveAttribute("tabindex");
+    expect(anchor).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(image);
+    const dialog = await screen.findByRole("dialog", { name: "Linked image" });
+    expect(onOpenImageLink).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open original link" }));
+    expect(onOpenImageLink).toHaveBeenCalledWith("https://example.com/original");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(anchor).toHaveFocus());
+
+    anchor.focus();
+    fireEvent.keyDown(anchor, { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "Linked image" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps reduced motion on the image preview to an opacity cross-fade without spatial movement", () => {
+    const motionCss = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
+    const reducedMotionCss = motionCss.slice(motionCss.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(reducedMotionCss).toContain(".article-image-preview-dialog");
+    expect(reducedMotionCss).toContain(
+      "transition: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);",
+    );
+    expect(reducedMotionCss).toMatch(
+      /\.article-image-preview-dialog \.article-image-preview-media,[\s\S]*?transform: none;[\s\S]*?transition: none;/,
+    );
+    expect(reducedMotionCss).not.toMatch(/\.article-image-preview-media[^{]*\{[^}]*transform: translate/);
   });
 
   it("uses the reader content privacy policy for body links, images, and title tooltips", () => {
