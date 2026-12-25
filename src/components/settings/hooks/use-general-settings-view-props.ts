@@ -78,6 +78,18 @@ export function useGeneralSettingsViewProps({
             onChange: (checked) => setPref("show_sidebar_tags", String(checked)),
           },
           {
+            ...getSettingControlCopy("hide-empty-feed-tags", t),
+            type: "switch",
+            checked: resolvePreferenceValue(prefs, "hide_empty_feed_tags") === "true",
+            onChange: (checked) => setPref("hide_empty_feed_tags", String(checked)),
+          },
+          {
+            ...getSettingControlCopy("hide-empty-article-tags", t),
+            type: "switch",
+            checked: resolvePreferenceValue(prefs, "hide_empty_article_tags") === "true",
+            onChange: (checked) => setPref("hide_empty_article_tags", String(checked)),
+          },
+          {
             ...getSettingControlCopy("startup-folder-expansion", t),
             type: "select",
             name: "startup_folder_expansion",

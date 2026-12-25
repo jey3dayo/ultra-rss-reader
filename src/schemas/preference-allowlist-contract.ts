@@ -21,6 +21,8 @@ export const preferenceAllowlistContract = [
   { key: "show_sidebar_starred", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "show_sidebar_recent_articles", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "show_sidebar_tags", source: "frontend schema", defaultOwner: "required unless hidden" },
+  { key: "hide_empty_feed_tags", source: "frontend schema", defaultOwner: "required unless hidden" },
+  { key: "hide_empty_article_tags", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "startup_folder_expansion", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "image_previews", source: "frontend schema", defaultOwner: "required unless hidden" },
   { key: "display_favicons", source: "frontend schema", defaultOwner: "required unless hidden" },

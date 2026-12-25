@@ -37,6 +37,8 @@ describe("useGeneralSettingsViewProps", () => {
       "show-sidebar-starred",
       "show-sidebar-recent-articles",
       "show-sidebar-tags",
+      "hide-empty-feed-tags",
+      "hide-empty-article-tags",
       "startup-folder-expansion",
     ]);
   });

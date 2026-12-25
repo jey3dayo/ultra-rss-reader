@@ -42,6 +42,8 @@ export type PreferenceValueMap = {
   show_sidebar_starred: (typeof booleanStringPreferenceValues)[number];
   show_sidebar_recent_articles: (typeof booleanStringPreferenceValues)[number];
   show_sidebar_tags: (typeof booleanStringPreferenceValues)[number];
+  hide_empty_feed_tags: (typeof booleanStringPreferenceValues)[number];
+  hide_empty_article_tags: (typeof booleanStringPreferenceValues)[number];
   startup_folder_expansion: StartupFolderExpansionPreference;
   image_previews: (typeof imagePreviewsPreferenceValues)[number];
   display_favicons: (typeof booleanStringPreferenceValues)[number];

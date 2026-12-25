@@ -38,6 +38,16 @@ const settingsSearchCatalog = {
     labelKey: "general.show_tags",
     synonyms: ["sidebar tags", "タグ"],
   },
+  "hide-empty-feed-tags": {
+    category: "general",
+    labelKey: "general.hide_empty_feed_tags",
+    synonyms: ["hide empty feed tags", "空のフィードタグ"],
+  },
+  "hide-empty-article-tags": {
+    category: "general",
+    labelKey: "general.hide_empty_article_tags",
+    synonyms: ["hide empty article tags", "空の記事タグ"],
+  },
   "mcp-account": {
     category: "mcp",
     labelKey: "nav.mcp",

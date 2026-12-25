@@ -181,6 +181,55 @@ describe("GeneralSettings and InfoSettings", () => {
     expect(usePreferencesStore.getState().prefs.show_sidebar_starred).toBeUndefined();
   });
 
+  it("saves and restores the hide-empty tag switches independently", async () => {
+    const user = userEvent.setup();
+    const stored: Record<string, string> = {};
+    setupTauriMocks((cmd, args) => {
+      if (cmd === "set_preference") {
+        stored[String(args.key)] = String(args.value);
+        return null;
+      }
+      if (cmd === "get_preferences") return { ...stored };
+      return undefined;
+    });
+
+    const { unmount } = render(<GeneralSettings />, { wrapper: createWrapper() });
+    const feedTags = screen.getByRole("switch", { name: "Hide empty feed tags in sidebar" });
+    const articleTags = screen.getByRole("switch", { name: "Hide empty article tags in sidebar" });
+    expect(feedTags).not.toBeChecked();
+    expect(articleTags).not.toBeChecked();
+
+    await user.click(feedTags);
+    await waitFor(() => expect(stored.hide_empty_feed_tags).toBe("true"));
+    expect(feedTags).toBeChecked();
+    expect(articleTags).not.toBeChecked();
+    expect(stored.hide_empty_article_tags).toBeUndefined();
+
+    await user.click(articleTags);
+    await waitFor(() => expect(stored.hide_empty_article_tags).toBe("true"));
+    expect(articleTags).toBeChecked();
+
+    await user.click(feedTags);
+    await waitFor(() => expect(stored.hide_empty_feed_tags).toBe("false"));
+    expect(feedTags).not.toBeChecked();
+    expect(articleTags).toBeChecked();
+
+    unmount();
+    usePreferencesStore.setState({
+      prefs: {},
+      loaded: false,
+      pendingPreferenceSaves: 0,
+      failedPreferenceSaveKeys: [],
+    });
+    await act(async () => {
+      await usePreferencesStore.getState().loadPreferences();
+    });
+    render(<GeneralSettings />, { wrapper: createWrapper() });
+
+    expect(screen.getByRole("switch", { name: "Hide empty feed tags in sidebar" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Hide empty article tags in sidebar" })).toBeChecked();
+  });
+
   it("does not expose the retired global startup sync control even when its value is stored", () => {
     usePreferencesStore.setState({ prefs: { sync_on_startup: "true" } });
     render(<GeneralSettings />, { wrapper: createWrapper() });

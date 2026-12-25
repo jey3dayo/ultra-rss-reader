@@ -2,6 +2,8 @@ import type { ReactNode, RefObject } from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSidebarTagItems } from "@/components/reader/hooks/sidebar/use-sidebar-tag-items";
+import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { AddFeedDialog } from "./add-feed-dialog";
 import type { FeedTreeEmptyState } from "./feed-tree.types";
 import { FeedTreeView } from "./feed-tree-view";
@@ -51,6 +53,7 @@ export type SidebarContentSectionsProps = {
     onToggle: SidebarTagListProps["onToggleOpen"];
     tags: SidebarTagItemsParams["tags"];
     tagArticleCounts: SidebarTagItemsParams["tagArticleCounts"];
+    isTagArticleCountsError: boolean;
     selection: SidebarTagItemsParams["selection"];
     onSelectTag: SidebarTagListProps["onSelectTag"];
     renderContextMenu: NonNullable<SidebarTagListProps["renderContextMenu"]>;
@@ -71,11 +74,17 @@ export function SidebarContentSections({
   onFocusAccountList,
 }: SidebarContentSectionsProps) {
   const { t: commonT } = useTranslation("common");
+  const hideEmptyArticleTags = usePreferencesStore(
+    (s) => resolvePreferenceValue(s.prefs, "hide_empty_article_tags") === "true",
+  );
   const tagItems = useSidebarTagItems({
     tags: tagSectionProps.tags,
     tagArticleCounts: tagSectionProps.tagArticleCounts,
+    isTagArticleCountsError: tagSectionProps.isTagArticleCountsError,
     selection: tagSectionProps.selection,
+    hideEmpty: hideEmptyArticleTags,
   });
+  const isFilteredTagsEmpty = hideEmptyArticleTags && (tagSectionProps.tags?.length ?? 0) > 0 && tagItems.length === 0;
   const feedEmptyState: FeedTreeEmptyState = addFeedDialog.accountId
     ? feedTree.isLoading
       ? { kind: "loading", label: commonT("loading") }
@@ -85,7 +94,7 @@ export function SidebarContentSections({
   const tagSection = tagSectionProps.isVisible ? (
     <SidebarTagSection
       tagsLabel={tagSectionProps.label}
-      emptyLabel={tagSectionProps.emptyLabel}
+      emptyLabel={isFilteredTagsEmpty ? undefined : tagSectionProps.emptyLabel}
       isOpen={tagSectionProps.isOpen}
       onToggleOpen={tagSectionProps.onToggle}
       sidebarDensity={sidebarDensity}
@@ -117,7 +126,7 @@ export function SidebarContentSections({
       viewportRef={viewportRef}
       labelSection={
         addFeedDialog.accountId ? (
-          <SidebarFeedTags accountId={addFeedDialog.accountId} density={sidebarDensity} />
+          <SidebarFeedTags key={addFeedDialog.accountId} accountId={addFeedDialog.accountId} density={sidebarDensity} />
         ) : null
       }
       feedTree={

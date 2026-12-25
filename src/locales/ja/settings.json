@@ -48,6 +48,8 @@
     "show_starred": "スターを表示",
     "show_recent_articles": "最近見た記事を表示",
     "show_tags": "$t(common:terms.tags)を表示",
+    "hide_empty_feed_tags": "空のフィード$t(common:terms.tags)を非表示",
+    "hide_empty_article_tags": "空の記事$t(common:terms.tags)を非表示",
     "startup_folder_expansion": "起動時にフォルダを開く",
     "all_collapsed": "すべて閉じる",
     "unread_folders": "未読のあるフォルダを開く",
