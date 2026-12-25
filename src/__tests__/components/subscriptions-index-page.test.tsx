@@ -10,6 +10,7 @@ import type { SyncResultDto } from "@/api/schemas";
 import type { FeedArticleSummaryDto, FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { createAddedFeedToast } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { BulkUnsubscribeRunner } from "@/components/subscriptions-index/bulk-unsubscribe-runner";
+import { ResetKeptDialog } from "@/components/subscriptions-index/reset-kept-dialog";
 import { SubscriptionsIndexPage } from "@/components/subscriptions-index/subscriptions-index-page";
 import type { SubscriptionsIndexPageView } from "@/components/subscriptions-index/subscriptions-index-page-view";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
@@ -2024,6 +2025,67 @@ describe("SubscriptionsIndexPage", () => {
 
     expect(await screen.findByRole("button", { name: /Example Feed/ })).toBeInTheDocument();
     expect(screen.queryByTestId("test-toast-host")).not.toBeInTheDocument();
+  });
+
+  it("undoes a kept feed from a non-primary stacked toast without clearing the primary toast", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+    await user.click(await screen.findByRole("button", { name: /90日以上未更新/ }));
+    expect(await screen.findByRole("button", { name: /Example Feed/ })).toBeInTheDocument();
+    await user.click(
+      within(screen.getByTestId("subscriptions-detail-pane")).getByRole("button", { name: "見直し対象外にする" }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /Example Feed/ })).not.toBeInTheDocument();
+    });
+    const keepToast = useUiStore.getState().toastMessage;
+    if (!keepToast) throw new Error("Expected keep toast");
+    act(() => useUiStore.getState().showToast("Primary stays"));
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Primary stays" });
+    expect(useUiStore.getState().toastStack).toContainEqual(keepToast);
+    const undo = keepToast.actions?.find((action) => action.label === "元に戻す");
+    if (!undo) throw new Error("Expected undo action");
+
+    act(() => undo.onClick());
+
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Primary stays" });
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(await screen.findByRole("button", { name: /Example Feed/ })).toBeInTheDocument();
+  });
+
+  it("undoes a kept reset from a non-primary stacked toast without clearing the primary toast", async () => {
+    const user = userEvent.setup();
+    useSubscriptionReviewStore.setState({ kept: new Map([["acc-1", new Set(["feed-1"])]]) });
+    render(
+      <ResetKeptDialog
+        open
+        accountId="acc-1"
+        accountName="Local"
+        keptCount={1}
+        onOpenChange={vi.fn()}
+        onReset={vi.fn()}
+      />,
+      { wrapper: createWrapper() },
+    );
+
+    await user.click(screen.getByRole("button", { name: "見直し対象外をすべて取り消す" }));
+    const resetToast = useUiStore.getState().toastMessage;
+    if (!resetToast) throw new Error("Expected reset toast");
+    act(() => useUiStore.getState().showToast("Primary stays"));
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Primary stays" });
+    expect(useUiStore.getState().toastStack).toContainEqual(resetToast);
+    const undo = resetToast.actions?.[0];
+    if (!undo) throw new Error("Expected undo action");
+
+    act(() => undo.onClick());
+
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Primary stays" });
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect([...(useSubscriptionReviewStore.getState().kept.get("acc-1") ?? [])]).toEqual(["feed-1"]);
   });
 
   it("reaches kept feeds hidden by the stale filter and resets every kept decision of the account after confirming", async () => {

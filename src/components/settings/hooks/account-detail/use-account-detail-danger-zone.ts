@@ -194,7 +194,13 @@ export function useAccountDetailDangerZone({
           setDataSectionErrorMessage(null);
           const summary = t("account.import_opml_summary", counts);
           const { dirty, pending } = getSettingsDirtyStateSnapshot();
-          if (dirty || pending || ui.confirmDialog.open || ui.toastMessage?.variant === "sync-recovery") {
+          if (
+            dirty ||
+            pending ||
+            ui.confirmDialog.open ||
+            ui.toastMessage?.variant === "sync-recovery" ||
+            ui.toastStack.some((toast) => toast.variant === "sync-recovery")
+          ) {
             setOpmlImportSummary(summary);
             return;
           }

@@ -15,7 +15,7 @@ export function TestToastHost() {
           {action.label}
         </button>
       ))}
-      <button type="button" onClick={clearToast}>
+      <button type="button" onClick={() => clearToast()}>
         dismiss
       </button>
     </div>

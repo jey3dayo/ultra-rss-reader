@@ -6,6 +6,7 @@ import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
+import { getToastIdentityId } from "@/lib/ui/toast-stack";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
 import { useUiStore } from "../../stores/ui-store";
@@ -1928,7 +1929,7 @@ describe("useUiStore", () => {
     expect(useUiStore.getState()).toBe(before);
   });
 
-  it("preserves actionable sync feedback through routine toasts and displays a newer error", () => {
+  it("keeps actionable sync recovery visible while stacking a newer error notice", () => {
     vi.useFakeTimers();
 
     const failure = { message: "Account A needs access", persistent: true, variant: "sync-recovery" } as const;
@@ -1938,7 +1939,465 @@ describe("useUiStore", () => {
 
     expect(useUiStore.getState().toastMessage).toBe(failure);
     useUiStore.getState().showToast({ message: "Retry failed", severity: "error" });
-    expect(useUiStore.getState().toastMessage?.message).toBe("Retry failed");
+    expect(useUiStore.getState().toastMessage).toBe(failure);
+    expect(useUiStore.getState().toastStack).toEqual([
+      expect.objectContaining({ message: "Retry failed", severity: "error" }),
+    ]);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(useUiStore.getState().toastMessage).toBe(failure);
+  });
+
+  it("stacks transient ordinary toasts newest-first and caps the visible stack at three", () => {
+    useUiStore.getState().showToast("First");
+    useUiStore.getState().showToast("Second");
+    useUiStore.getState().showToast("Third");
+    useUiStore.getState().showToast("Fourth");
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toEqual({ message: "Fourth" });
+    expect(state.toastStack).toEqual([{ message: "Third" }, { message: "Second" }]);
+  });
+
+  it("keeps recovery visible and reachable while ordinary and error notices keep arriving", () => {
+    const failure = { message: "Account A needs access", persistent: true, variant: "sync-recovery" } as const;
+    useUiStore.getState().showToast(failure);
+    useUiStore.getState().showToast("One");
+    useUiStore.getState().showToast("Two");
+    useUiStore.getState().showToast({ message: "Retry failed", severity: "error" });
+    useUiStore.getState().showToast("Four");
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toBe(failure);
+    expect(state.toastStack.map((toast) => toast.message)).toEqual(["Four", "Retry failed", "Two"]);
+  });
+
+  it("does not evict persistent actionable notices from the stack display cap", () => {
+    const failure = { message: "Reconnect", persistent: true, variant: "sync-recovery" } as const;
+    const actionable = {
+      message: "Open feed errors",
+      severity: "warning" as const,
+      persistent: true,
+      actions: [{ label: "Open", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(failure);
+    useUiStore.getState().showToast(actionable);
+    useUiStore.getState().showToast("One");
+    useUiStore.getState().showToast("Two");
+    useUiStore.getState().showToast("Three");
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toBe(failure);
+    expect(state.toastStack).toContainEqual(actionable);
+    expect(state.toastStack.map((toast) => toast.message)).toEqual(["Three", "Two", "One", "Open feed errors"]);
+  });
+
+  it("retains an ordinary persistent error when newer notices arrive and after timers expire", () => {
+    vi.useFakeTimers();
+    const error: ToastData = { message: "Persistent failure", severity: "error", persistent: true };
+    useUiStore.getState().showToast(error);
+    useUiStore.getState().showToast("Saved");
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toEqual({ message: "Saved" });
+    expect(state.toastStack).toEqual([error]);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(error);
+    expect(state.toastStack).toEqual([]);
+
+    useUiStore.getState().clearToast(error);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("keeps a stacked persistent error through ordinary cap saturation and timer expiry", () => {
+    vi.useFakeTimers();
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    const error: ToastData = { message: "Persistent failure", severity: "error", persistent: true };
+    useUiStore.getState().showToast(recovery);
+    useUiStore.getState().showToast(error);
+    for (const notice of ["One", "Two", "Three", "Four", "Five"]) {
+      useUiStore.getState().showToast(notice);
+    }
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toContainEqual(error);
+    expect(state.toastStack.filter((toast) => !toast.persistent).map((toast) => toast.message)).toEqual([
+      "Five",
+      "Four",
+      "Three",
+    ]);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toEqual([error]);
+
+    useUiStore.getState().clearToast(error);
+    expect(useUiStore.getState().toastStack).toEqual([]);
+  });
+
+  it("replaces progress updates in place while recovery remains visible", () => {
+    const failure = { message: "Reconnect", persistent: true, variant: "sync-recovery" } as const;
+    useUiStore.getState().showToast(failure);
+    useUiStore.getState().showToast({ message: "Downloading 10%", persistent: true, variant: "update", progress: 10 });
+    useUiStore.getState().showToast({ message: "Downloading 20%", persistent: true, variant: "update", progress: 20 });
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toBe(failure);
+    expect(state.toastStack).toHaveLength(1);
+    expect(state.toastStack[0]).toMatchObject({ message: "Downloading 20%", progress: 20, variant: "update" });
+  });
+
+  it("caps only ordinary stack cards and keeps protected actions with a new ordinary notice", () => {
+    vi.useFakeTimers();
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    const protectedCards = [1, 2, 3].map((index) => ({
+      message: `Action ${index}`,
+      persistent: true,
+      actions: [{ label: `Run ${index}`, onClick: vi.fn() }],
+    }));
+    useUiStore.getState().showToast(recovery);
+    for (const card of protectedCards) useUiStore.getState().showToast(card);
+    useUiStore.getState().showToast("New ordinary");
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toContainEqual(expect.objectContaining({ message: "New ordinary" }));
+    for (const card of protectedCards) expect(state.toastStack).toContainEqual(card);
+    expect(vi.getTimerCount()).toBe(1);
+
+    useUiStore.getState().showToast("Second ordinary");
+    useUiStore.getState().showToast("Third ordinary");
+    useUiStore.getState().showToast("Fourth ordinary");
+    state = useUiStore.getState();
+    expect(state.toastStack.map((toast) => toast.message)).toEqual([
+      "Fourth ordinary",
+      "Third ordinary",
+      "Second ordinary",
+      "Action 3",
+      "Action 2",
+      "Action 1",
+    ]);
+    expect(vi.getTimerCount()).toBe(3);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    for (const card of protectedCards) expect(state.toastStack).toContainEqual(card);
+    expect(state.toastStack.filter((toast) => !toast.persistent)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("retains multiple recovery notices and update progress without overwriting either", () => {
+    const recoveryA = {
+      message: "Recover A",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry A", onClick: vi.fn() }],
+    };
+    const recoveryB = {
+      message: "Recover B",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry B", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(recoveryA);
+    useUiStore.getState().showToast(recoveryB);
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recoveryB);
+    expect(state.toastStack).toContainEqual(recoveryA);
+
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(update);
+    const nextUpdate = { ...update, message: "Downloading 20%", progress: 20 };
+    useUiStore.getState().showToast(nextUpdate);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recoveryB);
+    expect(state.toastStack).toContainEqual(recoveryA);
+    expect(state.toastStack).toContainEqual(nextUpdate);
+    expect(state.toastStack.filter((toast) => toast.variant === "update")).toHaveLength(1);
+
+    useUiStore.getState().clearToast(recoveryA);
+    state = useUiStore.getState();
+    expect(state.toastStack).not.toContainEqual(recoveryA);
+    expect(state.toastStack).toContainEqual(nextUpdate);
+    expect(state.toastMessage).toBe(recoveryB);
+  });
+
+  it("retains update progress when a recovery arrives after it", () => {
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(update);
+    useUiStore.getState().showToast(recovery);
+    useUiStore.getState().showToast({ ...update, message: "Downloading 30%", progress: 30 });
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toContainEqual(
+      expect.objectContaining({ message: "Downloading 30%", progress: 30, variant: "update" }),
+    );
+  });
+
+  it("updates progress in place when it is already retained in the stack behind an ordinary notice", () => {
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(update);
+    useUiStore.getState().showToast("Copied");
+    useUiStore.getState().showToast({ ...update, message: "Downloading 40%", progress: 40 });
+
+    const state = useUiStore.getState();
+    expect(state.toastMessage).toEqual({ message: "Copied" });
+    expect(state.toastStack.filter((toast) => toast.variant === "update")).toHaveLength(1);
+    expect(state.toastStack.find((toast) => toast.variant === "update")).toMatchObject({
+      message: "Downloading 40%",
+      progress: 40,
+    });
+  });
+
+  it("preserves toast identity across coalescing, replacement, and progress updates", () => {
+    const keepToast = (id: string): ToastData => {
+      const compose = (items: ToastCoalesceItem[]) => ({
+        message: `Kept ${items.map((item) => item.label).join("/")}`,
+        actions: [{ label: "Undo", onClick: vi.fn() }],
+      });
+      const items = [{ id, label: id.toUpperCase() }];
+      return { ...compose(items), coalesce: { key: "keep", items, compose } };
+    };
+    useUiStore.getState().showToast(keepToast("a"));
+    const first = useUiStore.getState().toastMessage;
+    if (!first) throw new Error("Expected a toast");
+    const firstId = getToastIdentityId(first);
+    useUiStore.getState().showToast(keepToast("b"));
+    const merged = useUiStore.getState().toastMessage;
+    if (!merged) throw new Error("Expected a merged toast");
+    expect(merged).not.toBe(first);
+    expect(getToastIdentityId(merged)).toBe(firstId);
+
+    const replacementTarget: ToastData = { message: "Replace me" };
+    useUiStore.getState().showToast(replacementTarget);
+    const targetId = getToastIdentityId(replacementTarget);
+    const replacement: ToastData = { message: "Replaced" };
+    useUiStore.getState().showToast(replacement, { replaceCurrent: replacementTarget });
+    expect(useUiStore.getState().toastMessage).toBe(replacement);
+    expect(getToastIdentityId(replacement)).toBe(targetId);
+
+    const update: ToastData = { message: "Downloading 10%", persistent: true, variant: "update", progress: 10 };
+    useUiStore.getState().showToast(update);
+    const updateId = getToastIdentityId(update);
+    const nextUpdate: ToastData = { ...update, message: "Downloading 20%", progress: 20 };
+    useUiStore.getState().showToast(nextUpdate);
+    expect(useUiStore.getState().toastMessage).toBe(nextUpdate);
+    expect(getToastIdentityId(nextUpdate)).toBe(updateId);
+  });
+
+  it("clears timers for trimmed and replaced toasts without scheduling orphan timers", () => {
+    vi.useFakeTimers();
+    useUiStore.getState().showToast("First");
+    useUiStore.getState().showToast("Second");
+    useUiStore.getState().showToast("Third");
+    expect(vi.getTimerCount()).toBe(3);
+    const fourth = { message: "Fourth" };
+    useUiStore.getState().showToast(fourth);
+    expect(useUiStore.getState().toastMessage).toEqual(fourth);
+    expect(vi.getTimerCount()).toBe(3);
+
+    const replacement = { message: "Replacement" };
+    useUiStore.getState().showToast(replacement, { replaceCurrent: fourth });
+    expect(useUiStore.getState().toastMessage).toEqual(replacement);
+    expect(vi.getTimerCount()).toBe(3);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("auto-dismisses transient informational update notices while retaining persistent update progress", () => {
+    vi.useFakeTimers();
+    const upToDate: ToastData = {
+      message: "You're up to date",
+      variant: "update",
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(upToDate);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+
+    const updatedTo: ToastData = {
+      message: "Updated to v1.2.3",
+      variant: "update",
+      linkAction: { label: "View release notes", onClick: vi.fn() },
+    };
+    useUiStore.getState().showToast(updatedTo);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+
+    const progress: ToastData = {
+      message: "Downloading 40%",
+      persistent: true,
+      variant: "update",
+      progress: 40,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(progress);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS * 2);
+    expect(useUiStore.getState().toastMessage).toBe(progress);
+  });
+
+  it("never auto-dismisses sync-recovery even when persistent is omitted", () => {
+    vi.useFakeTimers();
+    const recovery: ToastData = {
+      message: "Recover without persistent",
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    useUiStore.getState().showToast(recovery);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS * 2);
+    expect(useUiStore.getState().toastMessage).toBe(recovery);
+  });
+
+  it("pauses all toast auto-dismiss timers while expanded and resumes their remaining time", () => {
+    vi.useFakeTimers();
+
+    useUiStore.getState().showToast("First");
+    vi.advanceTimersByTime(1000);
+    useUiStore.getState().showToast("Second");
+    vi.advanceTimersByTime(1000);
+    useUiStore.getState().setToastStackExpanded(true);
+    expect(useUiStore.getState().toastStackExpanded).toBe(true);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS * 3);
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Second" });
+    expect(useUiStore.getState().toastStack).toEqual([{ message: "First" }]);
+
+    useUiStore.getState().setToastStackExpanded(false);
+    vi.advanceTimersByTime(1999);
+    expect(useUiStore.getState().toastStack).toEqual([{ message: "First" }]);
+    vi.advanceTimersByTime(1);
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Second" });
+    vi.advanceTimersByTime(999);
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Second" });
+    vi.advanceTimersByTime(1);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("keeps newly arriving toasts paused while expanded and resumes after collapse", () => {
+    vi.useFakeTimers();
+
+    useUiStore.getState().showToast("First");
+    useUiStore.getState().showToast("Second");
+    useUiStore.getState().setToastStackExpanded(true);
+    useUiStore.getState().showToast("Third");
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS * 2);
+
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Third" });
+    expect(useUiStore.getState().toastStack).toEqual([{ message: "Second" }, { message: "First" }]);
+
+    useUiStore.getState().setToastStackExpanded(false);
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+    expect(useUiStore.getState().toastStack).toEqual([]);
+  });
+
+  it("collapses and resumes remaining timers when an expanded stack shrinks to one card", () => {
+    vi.useFakeTimers();
+
+    useUiStore.getState().showToast("First");
+    useUiStore.getState().showToast("Second");
+    useUiStore.getState().setToastStackExpanded(true);
+    const first = useUiStore.getState().toastStack[0];
+    if (!first) throw new Error("Expected a stacked toast");
+    useUiStore.getState().clearToast(first);
+
+    expect(useUiStore.getState().toastStackExpanded).toBe(false);
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Second" });
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("clears only the toast that owns an invoked action and leaves other stack entries intact", () => {
+    const actionA = { label: "Undo A", onClick: vi.fn() };
+    const actionB = { label: "Undo B", onClick: vi.fn() };
+    const actionC = { label: "Undo C", onClick: vi.fn() };
+    const toastA: ToastData = { message: "A", actions: [actionA] };
+    const toastB: ToastData = { message: "B", actions: [actionB] };
+    const toastC: ToastData = { message: "C", actions: [actionC] };
+    useUiStore.getState().showToast(toastA);
+    useUiStore.getState().showToast(toastB);
+    useUiStore.getState().showToast(toastC);
+
+    useUiStore.getState().clearToastForAction(actionB);
+    expect(useUiStore.getState().toastMessage).toBe(toastC);
+    expect(useUiStore.getState().toastStack).toEqual([toastA]);
+
+    useUiStore.getState().clearToastForAction(actionC);
+    expect(useUiStore.getState().toastMessage).toBe(toastA);
+    expect(useUiStore.getState().toastStack).toEqual([]);
+
+    useUiStore.getState().clearToastForAction({ label: "Unknown", onClick: vi.fn() });
+    expect(useUiStore.getState().toastMessage).toBe(toastA);
+
+    useUiStore.getState().clearToastForAction(actionA);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("dismisses a specific stacked toast and promotes the next card when the front closes", () => {
+    useUiStore.getState().showToast("First");
+    useUiStore.getState().showToast("Second");
+    useUiStore.getState().showToast("Third");
+    const state = useUiStore.getState();
+    const second = state.toastStack[0];
+    if (!second) throw new Error("Expected a stacked toast");
+
+    useUiStore.getState().clearToast(second);
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "Third" });
+    expect(useUiStore.getState().toastStack).toEqual([{ message: "First" }]);
+
+    useUiStore.getState().clearToast();
+    expect(useUiStore.getState().toastMessage).toEqual({ message: "First" });
+    expect(useUiStore.getState().toastStack).toEqual([]);
   });
 
   it.each(["import", "feed"])("keeps both results during sync recovery when %s finishes first", (first) => {

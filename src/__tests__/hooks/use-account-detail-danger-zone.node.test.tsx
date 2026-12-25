@@ -510,7 +510,10 @@ describe("useAccountDetailDangerZone", () => {
       });
       expect(useUiStore.getState()[slot]).toBeNull();
       if (kind !== "primary") {
-        expect(useUiStore.getState().toastMessage).toBe(kind === "recovery" ? recovery : anotherToast);
+        expect(useUiStore.getState().toastMessage).toBe(recovery);
+        if (kind === "new primary") {
+          expect(useUiStore.getState().toastStack).toContainEqual(anotherToast);
+        }
       }
     },
   );
