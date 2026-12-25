@@ -110,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn reports_another_group_history_only_when_the_current_group_has_none() {
+    fn reports_other_group_history_regardless_of_current_group_history() {
         let root = tempfile::tempdir().unwrap();
         assert!(!other_group_history_only(root.path(), CURRENT));
         write_operation(root.path(), OTHER, "00000001.json");

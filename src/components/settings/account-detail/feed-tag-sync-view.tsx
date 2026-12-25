@@ -257,7 +257,7 @@ export function FeedTagSyncView({
       )}
       {status?.other_group_history_only && (
         <p role="status" className="break-words text-sm text-foreground-soft">
-          {t("tag_sync.other_group_history_only")}
+          {t("tag_sync.other_group_history_present")}
         </p>
       )}
       {status?.enabled && (

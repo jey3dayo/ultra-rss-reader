@@ -122,7 +122,7 @@ it("keeps only reviewed IDs still present after paused edits refresh", () => {
   expect(change).toHaveBeenCalledWith({ action: "resume", reviewed: ["2", "3"], selected: ["2"] });
 });
 
-it("warns when the folder has only another group's history", () => {
+it("warns when the folder has history from another group", () => {
   const view = render(
     <FeedTagSyncView
       accountId="a"
@@ -139,7 +139,10 @@ it("warns when the folder has only another group's history", () => {
       }}
     />,
   );
-  expect(view.getByText(/another sync group|別の同期グループ/u)).toBeDefined();
+  expect(
+    view.getByText(/contains history from another sync group|別の同期グループの履歴が含まれています/u),
+  ).toBeDefined();
+  expect(view.queryByText(/history only from another sync group|別の同期グループの履歴だけ/u)).toBeNull();
   view.rerender(
     <FeedTagSyncView
       accountId="a"
