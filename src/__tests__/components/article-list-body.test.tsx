@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { sampleArticles } from "@tests/helpers/fixtures";
-import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
+import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { MockTauriCommandCall } from "@tests/helpers/tauri-types";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -208,6 +208,62 @@ describe("ArticleListBody", () => {
       args: { text: sampleArticles[0]?.url },
     });
     expect(onSelectArticle).not.toHaveBeenCalled();
+  });
+
+  it("toggles article tags from the list row context menu", async () => {
+    const later = { id: "tag-later", name: "Later", color: null };
+    const save = { id: "tag-save", name: "Save", color: null };
+    const tags = [later, save];
+    let assigned = [later];
+    const recorder = createTauriMockCallRecorder((cmd, args) => {
+      switch (cmd) {
+        case "list_tags":
+          return tags;
+        case "get_article_tags":
+          return assigned;
+        case "tag_article": {
+          const tag = tags.find((candidate) => candidate.id === args.tagId);
+          if (tag) assigned = [...assigned, tag];
+          return null;
+        }
+        case "untag_article":
+          assigned = assigned.filter((tag) => tag.id !== args.tagId);
+          return null;
+        default:
+          return undefined;
+      }
+    });
+    setupTauriMocks(recorder.handler);
+    const user = userEvent.setup();
+    renderArticleListBody();
+
+    const row = screen.getByRole("option", { name: /First Article/ });
+    fireEvent.contextMenu(row);
+    const trigger = await screen.findByRole("menuitem", { name: "Tags" });
+    trigger.focus();
+    await user.keyboard("{ArrowRight}");
+    const laterItem = await screen.findByRole("menuitemcheckbox", { name: "Later" });
+    const saveItem = await screen.findByRole("menuitemcheckbox", { name: "Save" });
+    expect(laterItem).toBeChecked();
+    expect(saveItem).not.toBeChecked();
+
+    await user.click(saveItem);
+    await waitFor(() =>
+      expect(recorder.calls).toContainEqual({
+        cmd: "tag_article",
+        args: { articleId: sampleArticles[0].id, tagId: save.id },
+      }),
+    );
+    await waitFor(() => expect(saveItem).toBeChecked());
+
+    await user.click(laterItem);
+    await waitFor(() =>
+      expect(recorder.calls).toContainEqual({
+        cmd: "untag_article",
+        args: { articleId: sampleArticles[0].id, tagId: later.id },
+      }),
+    );
+    await waitFor(() => expect(laterItem).not.toBeChecked());
   });
 
   it("keeps the list background context trigger separate from article row actions", async () => {

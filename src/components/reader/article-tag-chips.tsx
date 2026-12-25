@@ -1,17 +1,24 @@
 import { useTranslation } from "react-i18next";
+import type { ArticleDto } from "@/api/tauri-commands";
 import { useArticleTags, useTags } from "@/hooks/use-tags";
 import { ArticleTagChipList } from "./article-tag-chip-list";
 import { resolveLegacyArticleTags } from "./article-tag-chips-model";
+import { ArticleTagPickerMenuTrigger } from "./article-tag-menu";
 
 type ArticleTagChipsProps = {
-  articleId: string;
+  article: ArticleDto;
 };
 
-export function ArticleTagChips({ articleId }: ArticleTagChipsProps) {
+export function ArticleTagChips({ article }: ArticleTagChipsProps) {
   const { t } = useTranslation("reader");
-  const { data: articleTags } = useArticleTags(articleId);
+  const { data: articleTags } = useArticleTags(article.id);
   const { data: allTags } = useTags();
+  const assignedTags = resolveLegacyArticleTags(articleTags, allTags);
   return (
-    <ArticleTagChipList label={t("tags_section_title")} assignedTags={resolveLegacyArticleTags(articleTags, allTags)} />
+    <ArticleTagChipList
+      label={t("tags_section_title")}
+      assignedTags={assignedTags}
+      action={<ArticleTagPickerMenuTrigger compact={assignedTags.length > 0} triggerLabel={t("article_tags.add")} />}
+    />
   );
 }

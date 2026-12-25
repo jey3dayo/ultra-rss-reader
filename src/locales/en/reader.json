@@ -24,6 +24,7 @@
   },
   "article_tags": {
     "title": "$t(common:terms.tags)",
+    "add": "Add tag",
     "loading": "Loading…",
     "unavailable": "Couldn’t load $t(common:terms.tag_plural).",
     "empty": "No $t(common:terms.tag_plural) yet",

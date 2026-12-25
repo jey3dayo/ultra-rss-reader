@@ -24,6 +24,7 @@
   },
   "article_tags": {
     "title": "$t(common:terms.tags)",
+    "add": "タグを追加",
     "loading": "読み込み中…",
     "unavailable": "$t(common:terms.tags)を読み込めませんでした。",
     "empty": "$t(common:terms.tags)はまだありません",

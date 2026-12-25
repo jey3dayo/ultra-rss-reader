@@ -288,7 +288,7 @@ export function ArticleReaderBody({
           }
         />
 
-        <ArticleTagChips articleId={article.id} />
+        <ArticleTagChips article={article} />
 
         <div className="mt-7" data-article-content-container="true" ref={setContentContainerElement}>
           <ArticleContentView

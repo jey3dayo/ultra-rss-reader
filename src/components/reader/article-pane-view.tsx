@@ -5,6 +5,7 @@ import { useArticleToolbarControls } from "@/components/reader/hooks/article/use
 import { useUiStore } from "@/stores/ui-store";
 import { ArticleContextMenu } from "./article-context-menu";
 import { ArticleReaderBody } from "./article-reader-body";
+import { ArticleTagMenuProvider } from "./article-tag-menu";
 import { ArticleToolbarView } from "./article-toolbar-view";
 import { BrowserOverlaySurface } from "./article-view-state";
 import { useReaderPassiveLayoutBodyRef } from "./hooks/use-reader-passive-layout-context";
@@ -88,26 +89,28 @@ export function ArticlePane({ article, feed, feedName, hasNextArticle = true }: 
           </div>
         ) : null}
         {showReaderBody ? (
-          <ArticleContextMenu
-            article={article}
-            sourceFeed={feed}
-            triggerClassName="h-full min-h-0 flex-1 overflow-hidden"
-          >
-            <div
-              ref={bodyRef}
-              {...readerBodyStateProps}
-              className="h-full min-h-0 flex-1 overflow-hidden"
-              data-testid="article-reader-body"
+          <ArticleTagMenuProvider article={article}>
+            <ArticleContextMenu
+              article={article}
+              sourceFeed={feed}
+              triggerClassName="h-full min-h-0 flex-1 overflow-hidden"
             >
-              <ArticleReaderBody
-                article={article}
-                feed={feed}
-                feedName={feedName}
-                onOpenArticleTitleInWebPreview={onOpenArticleTitleInWebPreview}
-                hasNextArticle={hasNextArticle}
-              />
-            </div>
-          </ArticleContextMenu>
+              <div
+                ref={bodyRef}
+                {...readerBodyStateProps}
+                className="h-full min-h-0 flex-1 overflow-hidden"
+                data-testid="article-reader-body"
+              >
+                <ArticleReaderBody
+                  article={article}
+                  feed={feed}
+                  feedName={feedName}
+                  onOpenArticleTitleInWebPreview={onOpenArticleTitleInWebPreview}
+                  hasNextArticle={hasNextArticle}
+                />
+              </div>
+            </ArticleContextMenu>
+          </ArticleTagMenuProvider>
         ) : (
           <div className="h-full bg-background" />
         )}
