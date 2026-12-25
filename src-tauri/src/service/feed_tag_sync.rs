@@ -277,7 +277,6 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
             let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
                 .map_err(DomainError::from)?;
             let (ch, changed) = daily::receive_batch(&tx, &original, &delta.incoming)?;
-            daily::mark_synced(&tx, account)?;
             tx.commit().map_err(DomainError::from)?;
             outcome.changed = changed;
             ch
@@ -293,9 +292,6 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
     let (changed, failed) = inbox::run(db, &ch);
     outcome.changed |= changed;
     outcome.inbox_failed = failed;
-    if changed {
-        mark_synced(db, account)?;
-    }
     let published = if changed {
         flush_outbox(db, &ch, root)
     } else {
@@ -307,7 +303,7 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         restore_missing(root, &ch.group, &missing)
     };
     published.and(restored)?;
-    if !missing.is_empty() {
+    if outcome.rejected == 0 && !outcome.inbox_failed {
         mark_synced(db, account)?;
     }
     Ok(())
@@ -339,7 +335,6 @@ fn flush_outbox(
     let tx = Transaction::new_unchecked(guard.writer(), TransactionBehavior::Immediate)
         .map_err(DomainError::from)?;
     daily::acknowledge(&tx, ch, &pending)?;
-    daily::mark_synced(&tx, ch.account.as_str())?;
     tx.commit().map_err(DomainError::from)?;
     Ok(())
 }
