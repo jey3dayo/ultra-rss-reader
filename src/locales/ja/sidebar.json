@@ -43,7 +43,7 @@
     "other": "認証情報を読み込めませんでした。アカウント設定で確認してください。"
   },
   "feed_tag_sync_warning_title": "「{{account}}」のフィードタグの同期に失敗しました",
-  "feed_tag_sync_warning_description": "同期設定を開いて、同期フォルダを確認してください",
+  "feed_tag_sync_warning_description": "同期とデータを開いて、同期フォルダを確認してください",
   "feed_tag_sync_warning_history": "フィードタグの同期に失敗しました",
   "checking_sync_status": "同期履歴を確認中…",
   "not_synced_yet": "未同期",

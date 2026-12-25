@@ -1,4 +1,9 @@
 pub(crate) mod daily;
+#[cfg(any(
+    all(debug_assertions, feature = "local-mcp-preview"),
+    feature = "local-mcp-direct",
+    test
+))]
 pub(crate) mod inbox;
 pub(crate) mod transfer;
 

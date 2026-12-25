@@ -55,8 +55,10 @@ const settingsSearchCatalog = {
   },
   "sync-folder": {
     category: "sync",
-    labelKey: "sync.folder_heading",
+    labelKey: "sync.sync_heading",
     synonyms: [
+      "sync and data",
+      "同期とデータ",
       "sync folder",
       "同期フォルダ",
       "フォルダ同期",
@@ -68,11 +70,6 @@ const settingsSearchCatalog = {
       "dropbox",
       "onedrive",
     ],
-  },
-  "agent-inbox": {
-    category: "sync",
-    labelKey: "tag_sync.inbox_heading",
-    synonyms: ["agent inbox", "json intake", "エージェント受付", "JSON受付", "inbox"],
   },
   "settings-profile": {
     category: "sync",
@@ -89,7 +86,7 @@ const settingsSearchCatalog = {
   },
   "feed-tag-transfer": {
     category: "sync",
-    labelKey: "feed_tag_file.heading",
+    labelKey: "data.feed_tag_transfer_target",
     synonyms: ["feed tag json", "export feed tags", "import feed tags", "フィードタグを移す", "JSON移行"],
   },
   "manage-labels": {

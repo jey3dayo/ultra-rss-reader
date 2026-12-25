@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { useOpenLogDir } from "@/components/settings/hooks/use-open-log-dir";
 import { useNotificationHistory } from "@/hooks/use-notification-history";
 import { formatShortDateTime } from "@/lib/datetime";
-import { useUiStore } from "@/stores/ui-store";
 import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
@@ -11,10 +9,7 @@ import {
 
 export function HistoryAndLogsSettings() {
   const { t, i18n } = useTranslation("settings");
-  const showToast = useUiStore((s) => s.showToast);
-  const setSettingsLoading = useUiStore((s) => s.setSettingsLoading);
   const query = useNotificationHistory();
-  const { openingLogDir, openLogDirError, handleOpenLogDir } = useOpenLogDir({ t, showToast, setSettingsLoading });
   const status: HistoryAndLogsStatus = query.isPending ? "loading" : query.isError ? "error" : "ready";
   const entries: HistoryAndLogsEntryViewModel[] = (query.data ?? []).map((entry, index) => ({
     key: `${entry.recorded_at}-${index}`,
@@ -43,13 +38,6 @@ export function HistoryAndLogsSettings() {
       accountLabel={t("history_and_logs.account")}
       feedLabel={t("history_and_logs.feed")}
       onReload={() => void query.refetch()}
-      logsHeading={t("history_and_logs.logs")}
-      openLogDirDescription={t("history_and_logs.open_log_dir_description")}
-      openLogDirLabel={t("history_and_logs.open_log_dir")}
-      openLogDirActionLabel={openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir")}
-      openingLogDir={openingLogDir}
-      openLogDirError={openLogDirError}
-      onOpenLogDir={() => void handleOpenLogDir()}
     />
   );
 }

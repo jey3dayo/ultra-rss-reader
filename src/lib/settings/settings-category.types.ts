@@ -6,7 +6,6 @@ export type SettingsCategory =
   | "shortcuts"
   | "actions"
   | "sync"
-  | "data"
   | "history_and_logs"
   | "debug"
   | "info"

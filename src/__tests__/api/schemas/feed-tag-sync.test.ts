@@ -15,14 +15,15 @@ it.each(["0", "01"])("rejects change ID %s when resuming sync", (id) => {
 it("allows a missing local MCP command as null but rejects an empty string", () => {
   const access = {
     status: "disabled",
-    write_status: "blocked",
     read_granted: false,
     organization_status: "disabled",
     organization_granted: false,
+    legacy_inbox_only: false,
     command: null,
   };
   expect(parse(LocalMcpAccessInfoSchema, access)).toEqual(access);
   expect(() => parse(LocalMcpAccessInfoSchema, { ...access, command: "" })).toThrow();
+  expect(() => parse(LocalMcpAccessInfoSchema, { ...access, write_status: "disabled" })).toThrow();
 });
 
 it("accepts reviewed selection but does not accept a folder path through IPC", () => {
@@ -36,15 +37,18 @@ it("accepts reviewed selection but does not accept a folder path through IPC", (
   ).toThrow();
 });
 
-it("rejects a settings response that exposes the chosen private path", () => {
+it("accepts the settings-only sync folder path and rejects unknown folder fields", () => {
   const response = {
     configured: true,
     enabled: true,
+    sync_folder_path: "/tmp/test",
     changes: [],
     report: { conflicts: [], local_conflicts: [], unmatched: 0 },
   };
   expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, folder: "/tmp/test" })).toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_path: "" })).toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, inbox_folder: "fixture/inbox" })).toThrow();
 });
 
 it("accepts a valid last sync time and outbox count and rejects invalid values", () => {
@@ -121,15 +125,17 @@ it("accepts an other-group-only history warning and rejects non-booleans", () =>
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, other_group_history_only: "true" })).toThrow();
 });
 
-it("exposes only a nonblank folder name for the chosen sync folder", () => {
+it("exposes nonblank folder name and path for the chosen sync folder", () => {
   const response = {
     configured: true,
     enabled: true,
     sync_folder_name: "Sync Folder",
+    sync_folder_path: "/Users/alice/Sync Folder",
     changes: [],
     report: { conflicts: [], local_conflicts: [], unmatched: 0 },
   };
   expect(parse(FeedTagSyncStatusSchema, response)).toEqual(response);
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_name: "" })).toThrow();
   expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_name: null })).not.toThrow();
+  expect(() => parse(FeedTagSyncStatusSchema, { ...response, sync_folder_path: null })).not.toThrow();
 });

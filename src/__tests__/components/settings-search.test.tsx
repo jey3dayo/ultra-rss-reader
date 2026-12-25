@@ -93,11 +93,10 @@ describe("Settings search from the command palette", () => {
   });
 
   it.each([
-    { query: "icloud", label: "同期フォルダ", heading: "同期フォルダ" },
-    { query: "JSON受付", label: "エージェント受付", heading: "エージェント受付" },
-    { query: "設定の書き出し", label: "設定プロファイル", heading: "設定プロファイル" },
-    { query: "JSON移行", label: "フィードタグを移す", heading: "フィードタグを移す" },
-  ])("focuses the $heading section from the sync search catalog without an unavailable warning", async (fixture) => {
+    { query: "icloud", label: "同期", control: "sync-folder" },
+    { query: "設定の書き出し", label: "設定プロファイル（JSON）", control: "settings-profile" },
+    { query: "JSON移行", label: "フィードタグ（JSON）", control: "feed-tag-transfer" },
+  ])("focuses the $control target from the sync search catalog without an unavailable warning", async (fixture) => {
     await i18n.changeLanguage("ja");
     const user = userEvent.setup();
     const account = {
@@ -109,6 +108,10 @@ describe("Settings search from the command palette", () => {
     };
     setupTauriMocks((cmd) => {
       if (cmd === "list_accounts") return [account];
+      if (cmd === "get_database_info") {
+        return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+      }
+      if (cmd === "get_credential_storage") return { storage: "os_keychain", configurable: true };
       return undefined;
     });
     const { queryClient, wrapper } = createQueryWrapper();
@@ -118,8 +121,8 @@ describe("Settings search from the command palette", () => {
     await user.type(screen.getByRole("combobox"), `>${fixture.query}`);
     await user.click(await screen.findByRole("option", { name: fixture.label }));
 
-    const settings = await screen.findByRole("dialog", { name: "環境設定" });
-    await waitFor(() => expect(within(settings).getByRole("heading", { name: fixture.heading })).toHaveFocus());
+    await screen.findByRole("dialog", { name: "環境設定" });
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-settings-control", fixture.control));
     expect(useUiStore.getState().settingsCategory).toBe("sync");
     expect(useUiStore.getState().toastMessage).toBeNull();
   });

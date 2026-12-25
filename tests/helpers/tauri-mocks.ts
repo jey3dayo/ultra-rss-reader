@@ -364,10 +364,10 @@ function createDefaultHandler(): MockHandler {
       case "get_local_mcp_access":
         return {
           status: "unsupported",
-          write_status: "unsupported",
           read_granted: false,
           organization_status: "unsupported",
           organization_granted: false,
+          legacy_inbox_only: false,
           command: null,
         };
       case "get_feed_tag_sync":

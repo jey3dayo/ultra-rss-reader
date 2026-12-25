@@ -162,9 +162,10 @@ it("warns when the folder has history from another group", () => {
   expect(view.queryByText(/another sync group|別の同期グループ/u)).toBeNull();
 });
 
-it("shows the saved folder name and opens it for the account", async () => {
+it("shows the saved folder full path and opens it for the account", async () => {
   vi.clearAllMocks();
   vi.mocked(openSyncFolder).mockResolvedValueOnce(Result.succeed(null));
+  const fullPath = "/Users/alice/Sync/Shared Sync";
   const view = render(
     <FeedTagSyncView
       accountId="a"
@@ -174,14 +175,16 @@ it("shows the saved folder name and opens it for the account", async () => {
       retry={vi.fn()}
       status={{
         configured: true,
-        enabled: true,
+        enabled: false,
         sync_folder_name: "Shared Sync",
+        sync_folder_path: fullPath,
         report: { conflicts: [], local_conflicts: [], unmatched: 0 },
         changes: [],
       }}
     />,
   );
-  expect(view.getByText("Shared Sync")).toBeDefined();
+  const path = view.getByText(fullPath);
+  expect(path.className).toContain("select-text");
   fireEvent.click(view.getByRole("button", { name: /sync\.open_folder|Open folder|フォルダを開く/u }));
   await waitFor(() => expect(openSyncFolder).toHaveBeenCalledWith("a"));
 });

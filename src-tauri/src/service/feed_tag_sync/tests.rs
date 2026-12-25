@@ -103,13 +103,12 @@ fn assert_last_sync_advanced(db: &Mutex<DbManager>) {
 }
 
 #[test]
-fn stale_account_identity_suspends_inbox_until_label_sync_is_reconfigured() {
+fn stale_account_identity_requires_label_sync_to_be_reconfigured() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("sync");
     std::fs::create_dir(&folder).unwrap();
     let db = member(&root.path().join("member.db"), &folder);
-    configure(&db, "a", Setting::EnableInbox, None).unwrap();
-    assert!(status(&db, "a").unwrap().inbox_folder.is_some());
+    assert!(status(&db, "a").unwrap().enabled);
 
     db.lock()
         .unwrap()
@@ -119,7 +118,6 @@ fn stale_account_identity_suspends_inbox_until_label_sync_is_reconfigured() {
     let stale = status(&db, "a").unwrap();
     assert!(stale.reconnect_required);
     assert!(!stale.enabled);
-    assert!(stale.inbox_folder.is_none());
 
     configure(&db, "a", Setting::Disconnect, None).unwrap();
     configure(
@@ -214,28 +212,34 @@ fn idle_exchange_marks_last_sync_time_without_changing_data() {
     let outcome = run(&db).unwrap().remove(0);
     assert!(!outcome.failed, "{:?}", outcome.reason);
     assert!(!outcome.changed);
-    assert!(!outcome.inbox_failed);
     assert_eq!(outcome.rejected, 0);
     assert_last_sync_advanced(&db);
 }
 
 #[test]
-fn status_exposes_only_the_saved_folder_name_while_configured() {
+fn status_exposes_the_saved_folder_path_while_configured_and_paused() {
     let root = tempfile::tempdir().unwrap();
     let folder = root.path().join("Shared Sync");
     std::fs::create_dir(&folder).unwrap();
     let db = member(&root.path().join("member.db"), &folder);
+    let configured = status(&db, "a").unwrap();
+    assert_eq!(configured.sync_folder_name.as_deref(), Some("Shared Sync"));
     assert_eq!(
-        status(&db, "a").unwrap().sync_folder_name.as_deref(),
-        Some("Shared Sync")
+        configured.sync_folder_path.as_deref(),
+        Some(folder.to_str().unwrap())
     );
     configure(&db, "a", Setting::Pause, None).unwrap();
     let paused = status(&db, "a").unwrap();
     assert!(!paused.enabled);
     assert_eq!(paused.sync_folder_name.as_deref(), Some("Shared Sync"));
+    assert_eq!(
+        paused.sync_folder_path.as_deref(),
+        Some(folder.to_str().unwrap())
+    );
     configure(&db, "a", Setting::Disconnect, None).unwrap();
     let disconnected = status(&db, "a").unwrap();
     assert!(disconnected.sync_folder_name.is_none());
+    assert!(disconnected.sync_folder_path.is_none());
 }
 
 #[test]
@@ -880,45 +884,6 @@ fn outbox_failure_after_receiving_incoming_does_not_advance_last_sync_time() {
     assert_last_sync_unchanged(&b);
 }
 
-fn submit_inbox_request(root: &Path, db: &Mutex<DbManager>, id: &str, name: &str) {
-    let folder = root.join(status(db, "a").unwrap().inbox_folder.unwrap());
-    let request = serde_json::json!({
-        "version": 1,
-        "receiver_id": folder.file_name().unwrap().to_str().unwrap(),
-        "request_id": id,
-        "mode": "apply",
-        "tags": [{"id": uuid::Uuid::new_v4().to_string(), "name": name}],
-        "assignments": [],
-    });
-    std::fs::write(
-        folder.join("inbox").join(format!("{id}.json")),
-        request.to_string(),
-    )
-    .unwrap();
-}
-
-#[test]
-fn publish_failure_after_inbox_change_does_not_advance_last_sync_time() {
-    let root = tempfile::tempdir().unwrap();
-    let db = member(&root.path().join("test.db"), root.path());
-    configure(&db, "a", Setting::EnableInbox, None).unwrap();
-    let enabled = run(&db).unwrap().remove(0);
-    assert!(!enabled.failed && !enabled.inbox_failed);
-    let blocked = operations(root.path(), &channel(&db)).join("00000001.json");
-    std::fs::create_dir_all(&blocked).unwrap();
-    let id = uuid::Uuid::new_v4().to_string();
-    submit_inbox_request(root.path(), &db, &id, "Comic");
-    set_last_sync_at(&db, OLD_SYNC);
-
-    let outcome = run(&db).unwrap().remove(0);
-    assert!(outcome.changed);
-    assert!(outcome.failed);
-    assert!(!outcome.inbox_failed);
-    assert!(matches!(outcome.reason, Some(FolderIssue::Unavailable)));
-    assert_eq!(names(&db), ["Comic"]);
-    assert_last_sync_unchanged(&db);
-}
-
 #[test]
 fn rejected_scan_entries_do_not_advance_last_sync_time() {
     let root = tempfile::tempdir().unwrap();
@@ -954,28 +919,6 @@ fn scan_error_does_not_advance_last_sync_time() {
 }
 
 #[test]
-fn inbox_failure_does_not_advance_last_sync_time() {
-    let root = tempfile::tempdir().unwrap();
-    let db = member(&root.path().join("test.db"), root.path());
-    configure(&db, "a", Setting::EnableInbox, None).unwrap();
-    let enabled = run(&db).unwrap().remove(0);
-    assert!(!enabled.failed && !enabled.inbox_failed);
-    let folder = root
-        .path()
-        .join(status(&db, "a").unwrap().inbox_folder.unwrap());
-    submit_inbox_request(root.path(), &db, &uuid::Uuid::new_v4().to_string(), "Comic");
-    std::fs::rename(folder.join("results"), folder.join("previous")).unwrap();
-    std::fs::write(folder.join("results"), b"not a directory").unwrap();
-    set_last_sync_at(&db, OLD_SYNC);
-
-    let outcome = run(&db).unwrap().remove(0);
-    assert!(!outcome.failed);
-    assert!(outcome.inbox_failed);
-    assert!(!outcome.changed);
-    assert_last_sync_unchanged(&db);
-}
-
-#[test]
 fn restore_failure_after_outbox_acknowledge_does_not_advance_last_sync_time() {
     let root = tempfile::tempdir().unwrap();
     let db = member(&root.path().join("test.db"), root.path());
@@ -1004,4 +947,87 @@ fn restore_failure_after_outbox_acknowledge_does_not_advance_last_sync_time() {
         .is_empty());
     assert!(operations(root.path(), &ch).join("00000002.json").is_file());
     assert_last_sync_unchanged(&db);
+}
+
+#[test]
+fn legacy_inbox_files_and_requests_are_left_untouched_and_not_consumed() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("sync");
+    std::fs::create_dir(&folder).unwrap();
+    let db = member(&root.path().join("member.db"), &folder);
+    let receiver = uuid::Uuid::new_v4().to_string();
+    db.lock()
+        .unwrap()
+        .writer()
+        .execute(
+            "INSERT INTO feed_tag_inbox(account_id,receiver_id) VALUES('a',?1)",
+            [&receiver],
+        )
+        .unwrap();
+    let ch = channel(&db);
+    let group_dir = folder
+        .join("urr-feed-tags-v1")
+        .join(&ch.group)
+        .join("agents")
+        .join(&receiver);
+    let inbox = group_dir.join("inbox");
+    let results = group_dir.join("results");
+    std::fs::create_dir_all(&inbox).unwrap();
+    std::fs::create_dir_all(&results).unwrap();
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let payload = serde_json::json!({
+        "version": 1,
+        "receiver_id": receiver,
+        "request_id": request_id,
+        "mode": "apply",
+        "tags": [{"id": uuid::Uuid::new_v4().to_string(), "name": "Legacy"}],
+        "assignments": [],
+    })
+    .to_string();
+    let request_path = inbox.join(format!("{request_id}.json"));
+    std::fs::write(&request_path, &payload).unwrap();
+    let existing_result = results.join("existing.json");
+    std::fs::write(&existing_result, b"{}").unwrap();
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert!(!outcome.changed);
+    assert_eq!(outcome.rejected, 0);
+    assert!(names(&db).is_empty());
+    assert_eq!(std::fs::read(&request_path).unwrap(), payload.as_bytes());
+    assert!(!results.join(format!("{request_id}.json")).exists());
+    assert_eq!(std::fs::read(&existing_result).unwrap(), b"{}");
+    assert!(!group_dir.join("catalog.json").exists());
+    let stored: i64 = db
+        .lock()
+        .unwrap()
+        .reader()
+        .query_row("SELECT COUNT(*) FROM feed_tag_inbox_requests", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(stored, 0);
+}
+
+#[test]
+fn outcome_and_errors_do_not_expose_the_saved_folder_path() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("private-sync-location");
+    std::fs::create_dir(&folder).unwrap();
+    let db = member(&root.path().join("member.db"), &folder);
+    let outcome = run(&db).unwrap().remove(0);
+    let serialized = serde_json::to_string(&outcome).unwrap();
+    assert!(!serialized.contains(folder.to_str().unwrap()));
+    assert!(!serialized.contains("private-sync-location"));
+
+    let missing = root.path().join("missing-private-location");
+    let error = configure(
+        &db,
+        "a",
+        Setting::ChangeFolder,
+        Some(missing.to_str().unwrap().into()),
+    )
+    .unwrap_err();
+    let message = format!("{error:?}");
+    assert!(!message.contains("missing-private-location"));
 }

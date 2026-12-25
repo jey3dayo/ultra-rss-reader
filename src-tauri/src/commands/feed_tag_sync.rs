@@ -45,8 +45,6 @@ pub async fn configure_feed_tag_sync(
                 | Setting::Pause
                 | Setting::Disconnect
                 | Setting::ChangeFolder
-                | Setting::DisableInbox
-                | Setting::EnableInbox
         );
         configure(&db, &account_id, setting, path)?;
         #[cfg(any(

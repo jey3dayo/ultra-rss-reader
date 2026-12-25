@@ -155,20 +155,11 @@ describe("SettingsModal", () => {
     expect(screen.getByRole("heading", { level: 2, name: "FreshRSS" })).toBeInTheDocument();
   });
 
-  it("blocks the data settings sync link while settings actions are pending", async () => {
-    const user = userEvent.setup();
-    usePreferencesStore.setState({ pendingPreferenceSaves: 1 });
-    useUiStore.setState(useUiStore.getInitialState());
-    useUiStore.getState().openSettings("data");
-
+  it("shows one Sync and data navigation entry instead of a separate Data entry", () => {
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Open Sync" }));
-
-    expect(useUiStore.getState().settingsCategory).toBe("data");
-    expect(useUiStore.getState().toastMessage?.message).toBe(
-      "Wait for the current operation to finish before opening another setting.",
-    );
+    expect(screen.getByRole("button", { name: "Sync and data" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Data" })).not.toBeInTheDocument();
   });
 
   describe("with unsaved account edits", () => {
@@ -272,7 +263,7 @@ describe("SettingsModal", () => {
 
       render(<SettingsModal />, { wrapper: createWrapper() });
       await openFreshRssAccountDetail(user);
-      await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+      await user.click(screen.getByRole("button", { name: "Open Sync and data settings" }));
 
       const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
       expect(useUiStore.getState().settingsCategory).toBe("accounts");
@@ -421,7 +412,7 @@ describe("SettingsModal", () => {
       expect(selector.scrollIntoView).toHaveBeenCalled();
     });
 
-    it("does not retain a storage focus request after loading fails and Data is reopened", async () => {
+    it("does not retain a storage focus request after loading fails and Sync and data is reopened", async () => {
       Element.prototype.scrollIntoView = vi.fn();
       let failStorageLoad = false;
       setupTauriMocks((cmd) => {
@@ -442,13 +433,13 @@ describe("SettingsModal", () => {
       await screen.findByText(/Couldn't load the credential storage setting/);
       await user.click(screen.getByRole("button", { name: "General" }));
       failStorageLoad = false;
-      await user.click(screen.getByRole("button", { name: "Data" }));
+      await user.click(screen.getByRole("button", { name: "Sync and data" }));
       const selector = await screen.findByRole("combobox", { name: "Credential storage" });
       expect(selector).not.toHaveFocus();
       expect(selector.scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it("drops the focus request when leaving Data before storage finishes loading", async () => {
+    it("drops the focus request when leaving Sync and data before storage finishes loading", async () => {
       Element.prototype.scrollIntoView = vi.fn();
       const storageLoad = createDeferred<unknown>();
       let delayStorageLoad = false;
@@ -466,7 +457,7 @@ describe("SettingsModal", () => {
       await user.click(await screen.findByRole("button", { name: "General" }));
       await act(async () => storageLoad.resolve({ storage: "os_keychain", configurable: true }));
       delayStorageLoad = false;
-      await user.click(screen.getByRole("button", { name: "Data" }));
+      await user.click(screen.getByRole("button", { name: "Sync and data" }));
       const selector = await screen.findByRole("combobox", { name: "Credential storage" });
       expect(selector).not.toHaveFocus();
       expect(selector.scrollIntoView).not.toHaveBeenCalled();

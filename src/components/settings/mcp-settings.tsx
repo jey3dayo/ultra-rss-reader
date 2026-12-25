@@ -9,7 +9,6 @@ import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { isMicrosoftStoreBuild } from "@/lib/release-notes";
 import { useUiStore } from "@/stores/ui-store";
 import { LocalMcpAccessSetting } from "./account-detail/local-mcp-access-setting";
-import { AgentInboxSummary } from "./agent-inbox";
 
 export function McpSettings() {
   const { t } = useTranslation("settings");
@@ -100,7 +99,6 @@ function McpForAccount({ account }: { account: AccountDto }) {
       {!isMicrosoftStoreBuild() && (
         <LocalMcpAccessSetting accountId={accountId} canSync={canSync} freshRss={freshRss} />
       )}
-      {freshRss && <AgentInboxSummary accountId={accountId} />}
       {freshRss && !canSync && <p className="text-sm text-foreground-soft">{t("tag_sync.server_url_required")}</p>}
     </>
   );

@@ -289,9 +289,9 @@ owner: project-maintainers
 - 場所: `use-account-detail-danger-zone.ts:264-306`
 - 符号化: `exportingOpml + exportInFlightRef` のみ。「保存先選択中」と「書き出し中」が同じ true に潰れている（フラグを立ててから `showSaveDialog` を await）。キャンセル（path=null）は無言で終了、成功時もトーストなし。**成功したのかキャンセルしたのか画面で判別できない。**
 
-### 5.4 データ設定の各アクション
+### 5.4 同期とデータ設定の各アクション
 
-- 場所: `hooks/use-data-settings-controller.ts`、状態 `hooks/reducer.ts:16,24-35,57-74`
+- 場所: `components/settings/sync-settings.tsx`、`hooks/use-data-settings-controller.ts`、状態 `hooks/reducer.ts:16,24-35,57-74`
 - 符号化: reducer だが段階 enum なし。5つの独立 boolean（`backingUp/exportingSettingsProfile/importingSettingsProfile/vacuuming/openingLogDir`）＋ `actionFailures: Record<操作,string|null>`。相互排他は各ハンドラ冒頭 guard と view 側の合成条件で、ハンドラごとに条件が微妙に違う。DB サイズだけ明示 union `"loading"|"ready"|"error"`。
 - 弱点: 共有 lifecycle に載るのは vacuum/logdir の2つだけ。backup/export/import はローカル reducer のみで、パネルを開き直すと初期値に戻り、実行中だった処理の成否トーストも `mountedRef` で消える。二重実行防止は「同一マウント中＋view の disabled 合成」が前提でインスタンスを跨ぐと防げない。プロファイル取り込みはプレビュー（件数）→ 確認ダイアログ → 実行。
 - DB復元: アプリ内に復元の実行フロー自体がない（復元は「アプリを終了して手作業」が前提の案内のみ）。

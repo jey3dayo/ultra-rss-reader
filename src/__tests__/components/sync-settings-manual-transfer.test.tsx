@@ -78,12 +78,16 @@ function setupSync({
       case "get_local_mcp_access":
         return {
           status: "disabled",
-          write_status: "disabled",
           read_granted: false,
           organization_granted: false,
           organization_status: "disabled",
+          legacy_inbox_only: false,
           command: null,
         };
+      case "get_database_info":
+        return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+      case "get_credential_storage":
+        return { storage: "os_keychain", configurable: true };
       case "preview_feed_tag_import":
         return previewImport(args.accountId);
       case "import_feed_tags":
@@ -115,17 +119,12 @@ afterEach(() => {
 });
 
 describe("SyncSettings manual JSON transfer", () => {
-  it("shows the manual transfer lead and lists Local and FreshRSS accounts as transfer targets", async () => {
+  it("shows the backup and restore rows and lists Local and FreshRSS accounts as transfer targets", async () => {
     setupSync();
 
-    expect(await screen.findByRole("heading", { name: "Manual file transfer (JSON)" })).toBeVisible();
-    expect(
-      screen.getByText(
-        "Use the sync folder above for everyday sync between devices. Use the JSON files below to move to another account or for one-off backups.",
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Settings profile" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Transfer feed tags" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Backup and restore" })).toBeVisible();
+    expect(screen.getByText("Settings profile (JSON)")).toBeVisible();
+    expect(screen.getByText("Feed tags (JSON)")).toBeVisible();
 
     const picker = await screen.findByRole("combobox", { name: "Target account" });
     await userEvent.setup().click(picker);
@@ -145,9 +144,9 @@ describe("SyncSettings manual JSON transfer", () => {
       type: "application/json",
     });
 
-    await screen.findByRole("heading", { name: "Transfer feed tags" });
+    await screen.findByText("Feed tags (JSON)");
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Transfer feed tags");
+    const section = getSection("Backup and restore");
     await user.upload(within(section).getByLabelText("Import JSON…"), file);
 
     expect(await within(section).findByText("Review additions")).toBeVisible();
@@ -243,7 +242,7 @@ describe("SyncSettings manual JSON transfer", () => {
     });
     setupSync({ settingsSyncAccountId: "remote-a" });
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Transfer feed tags");
+    const section = getSection("Backup and restore");
 
     expect(within(section).getByRole("button", { name: "Import JSON…" })).toHaveAttribute("aria-disabled", "true");
     expect(within(section).getByRole("button", { name: "Export JSON…" })).toHaveAttribute("aria-disabled", "true");
@@ -254,7 +253,7 @@ describe("SyncSettings manual JSON transfer", () => {
     await user.click(await screen.findByRole("option", { name: "Local fixture" }));
 
     expect(
-      await within(getSection("Transfer feed tags")).findByRole("button", { name: "Import JSON…" }),
+      await within(getSection("Backup and restore")).findByRole("button", { name: "Import JSON…" }),
     ).not.toHaveAttribute("aria-disabled", "true");
   });
 
@@ -265,9 +264,9 @@ describe("SyncSettings manual JSON transfer", () => {
     });
     setupSync({ listAccounts: () => pending });
 
-    expect(screen.getByRole("heading", { name: "Transfer feed tags" })).toBeVisible();
-    expect(within(getSection("Transfer feed tags")).getByRole("status")).toHaveTextContent("Loading…");
-    expect(within(getSection("Transfer feed tags")).queryByText(/Add an account/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
+    expect(within(getSection("Backup and restore")).getByRole("status")).toHaveTextContent("Loading…");
+    expect(within(getSection("Backup and restore")).queryByText(/Add an account/)).not.toBeInTheDocument();
 
     resolveAccounts(createAccountsData(accountsFixture));
     expect(await screen.findByRole("combobox", { name: "Target account" })).toBeVisible();
@@ -279,20 +278,20 @@ describe("SyncSettings manual JSON transfer", () => {
       listAccounts: () => Promise.reject(new Error("accounts unavailable")),
     });
 
-    expect(screen.getByRole("heading", { name: "Transfer feed tags" })).toBeVisible();
-    expect(await within(getSection("Transfer feed tags")).findByText("Could not load accounts.")).toBeVisible();
-    expect(within(getSection("Transfer feed tags")).queryByText(/Add an account/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
+    expect(await within(getSection("Backup and restore")).findByText("Could not load accounts.")).toBeVisible();
+    expect(within(getSection("Backup and restore")).queryByText(/Add an account/)).not.toBeInTheDocument();
     expect(
-      within(getSection("Transfer feed tags")).queryByRole("button", { name: "Import JSON…" }),
+      within(getSection("Backup and restore")).queryByRole("button", { name: "Import JSON…" }),
     ).not.toBeInTheDocument();
   });
 
   it("shows guidance when no Local or FreshRSS account exists for transfer", async () => {
     setupSync({ accounts: [{ id: "other", name: "Other fixture", kind: "Other", serverUrl: null }] });
 
-    expect(screen.getByRole("heading", { name: "Transfer feed tags" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
     expect(
-      await within(getSection("Transfer feed tags")).findByText("Add an account to manage its feed tags."),
+      await within(getSection("Backup and restore")).findByText("Add an account to manage its feed tags."),
     ).toBeVisible();
   });
 });

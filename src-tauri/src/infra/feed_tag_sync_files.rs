@@ -123,10 +123,6 @@ fn channel_directory(
     Ok(Some(path))
 }
 
-pub(crate) fn group_directory(root: &Path, group: &str) -> DomainResult<PathBuf> {
-    channel_directory(root, group, &[], true)?.ok_or_else(unavailable)
-}
-
 fn operations(root: &Path, group: &str, create: bool) -> DomainResult<Option<PathBuf>> {
     channel_directory(root, group, &["ops"], create)
 }

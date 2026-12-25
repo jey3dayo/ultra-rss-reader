@@ -25,12 +25,6 @@ const baseProps: ViewProps = {
   accountLabel: "Account",
   feedLabel: "Feed",
   onReload: vi.fn(),
-  logsHeading: "Logs",
-  openLogDirDescription: "View application log files for troubleshooting.",
-  openLogDirLabel: "Open log directory",
-  openingLogDir: false,
-  openLogDirError: null,
-  onOpenLogDir: vi.fn(),
 };
 
 const entries: HistoryAndLogsEntryViewModel[] = [
@@ -103,56 +97,10 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
   });
 
-  it.each(["loading", "ready", "error"] as const)(
-    "keeps the log directory action available while history is %s",
-    async (status) => {
-      const user = userEvent.setup();
-      const onOpenLogDir = vi.fn();
+  it("keeps the log directory action out of notification history", () => {
+    render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
 
-      render(<HistoryAndLogsSettingsView {...baseProps} status={status} onOpenLogDir={onOpenLogDir} />);
-
-      const button = screen.getByRole("button", { name: "Open log directory" });
-      expect(button).toBeEnabled();
-
-      await user.click(button);
-
-      expect(onOpenLogDir).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it("shows a pending state and disables the log directory action while opening", async () => {
-    const user = userEvent.setup();
-    const onOpenLogDir = vi.fn();
-
-    render(
-      <HistoryAndLogsSettingsView
-        {...baseProps}
-        openLogDirLabel="Opening…"
-        openLogDirActionLabel="Opening…"
-        openingLogDir
-        onOpenLogDir={onOpenLogDir}
-      />,
-    );
-
-    const button = screen.getByRole("button", { name: "Opening…" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("aria-busy", "true");
-
-    await user.click(button);
-
-    expect(onOpenLogDir).not.toHaveBeenCalled();
-  });
-
-  it("shows an inline alert when opening the log directory fails", () => {
-    render(
-      <HistoryAndLogsSettingsView
-        {...baseProps}
-        openLogDirError="Failed to open log directory: Check OS permissions and try again."
-      />,
-    );
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Failed to open log directory: Check OS permissions and try again.",
-    );
+    expect(screen.queryByRole("heading", { name: "Logs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open log directory" })).not.toBeInTheDocument();
   });
 });

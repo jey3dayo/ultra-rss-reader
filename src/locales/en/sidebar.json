@@ -43,7 +43,7 @@
     "other": "Couldn’t read credentials. Check Account settings."
   },
   "feed_tag_sync_warning_title": "Feed tags failed to sync for {{account}}",
-  "feed_tag_sync_warning_description": "Open Sync settings to check the folder and try again.",
+  "feed_tag_sync_warning_description": "Open Sync and data to check the folder and try again.",
   "feed_tag_sync_warning_history": "Feed tags failed to sync",
   "checking_sync_status": "Checking sync history…",
   "not_synced_yet": "Not synced yet",

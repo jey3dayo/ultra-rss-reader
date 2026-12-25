@@ -83,13 +83,13 @@ describe("feed tag sync warnings", () => {
     client.clear();
   });
 
-  it("warns for rejected and inbox failures and clears warnings on fully successful sync", async () => {
+  it("warns for rejected and failed accounts and clears warnings on fully successful sync", async () => {
     const client = createClientWithAccounts();
     vi.mocked(runFeedTagSync).mockResolvedValueOnce(
       Result.succeed([
         { account_id: "acc-1", failed: false, rejected: 0, changed: false },
-        { account_id: "acc-2", failed: false, inbox_failed: false, rejected: 1, changed: false },
-        { account_id: "acc-3", failed: false, inbox_failed: true, rejected: 0, changed: false },
+        { account_id: "acc-2", failed: false, rejected: 1, changed: false },
+        { account_id: "acc-3", failed: true, rejected: 0, changed: false },
       ]),
     );
 
@@ -110,8 +110,8 @@ describe("feed tag sync warnings", () => {
 
     vi.mocked(runFeedTagSync).mockResolvedValueOnce(
       Result.succeed([
-        { account_id: "acc-2", failed: false, inbox_failed: false, rejected: 0, changed: false },
-        { account_id: "acc-3", failed: false, inbox_failed: false, rejected: 0, changed: false },
+        { account_id: "acc-2", failed: false, rejected: 0, changed: false },
+        { account_id: "acc-3", failed: false, rejected: 0, changed: false },
       ]),
     );
     await syncFeedTags(client);

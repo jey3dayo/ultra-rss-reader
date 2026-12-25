@@ -19,6 +19,7 @@ export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = fa
     <div className="min-w-0 space-y-2 text-sm text-foreground-soft">
       {!status && !statusFailed && <p role="status">{t("local_mcp.checking")}</p>}
       {statusFailed && <LocalMcpAccessFailure retrying={statusFetching} retry={retry} />}
+      {access.legacyInboxOnly && <p role="note">{t("local_mcp.legacy_inbox_hint")}</p>}
       {status === "unsupported" ? (
         <p>{t("local_mcp.unsupported")}</p>
       ) : (
@@ -36,8 +37,7 @@ export function LocalMcpAccessSetting({ accountId, canSync = true, freshRss = fa
 
 function ReadPermission({ access }: { access: Access }) {
   const { t } = useTranslation("settings");
-  const { status, writeStatus, command, readGranted, grant, statusFailed } = access;
-  const sharedScope = !access.organizationGranted && (writeStatus === "enabled" || writeStatus === "unavailable");
+  const { status, command, readGranted, grant, statusFailed } = access;
   return (
     <>
       <LabeledSwitchRow
@@ -48,8 +48,8 @@ function ReadPermission({ access }: { access: Access }) {
         onChange={(enabled) => grant.mutate({ permission: "read", enabled })}
       />
       <ul className="list-disc space-y-1 ps-5">
-        <li>{t(sharedScope ? "local_mcp.read_shared_tools" : "local_mcp.read_tools")}</li>
-        <li>{t(sharedScope ? "local_mcp.read_shared_labels" : "local_mcp.read_labels")}</li>
+        <li>{t("local_mcp.read_tools")}</li>
+        <li>{t("local_mcp.read_labels")}</li>
       </ul>
       {grant.isError && grant.variables.permission === "read" && (
         <SettingsErrorCard message={t("local_mcp.change_failed")} />
@@ -106,16 +106,15 @@ function OrganizationPermission({
 
 function McpConnection({ accountId, access }: { accountId: string; access: Access }) {
   const { t } = useTranslation("settings");
-  const { status, writeStatus, command, readGranted, organizationGranted, grant } = access;
+  const { status, command, readGranted, organizationGranted, grant } = access;
   if (status === "blocked") return <p>{t("local_mcp.blocked")}</p>;
   return (
     <>
-      {writeStatus === "enabled" && !readGranted && !organizationGranted && <p>{t("local_mcp.inbox_active")}</p>}
       {!command && <p>{t("local_mcp.missing")}</p>}
       {status === "unavailable" && (
         <>
           <SettingsErrorCard message={t("local_mcp.unavailable")} />
-          {(readGranted || organizationGranted) && writeStatus !== "unavailable" && (
+          {(readGranted || organizationGranted) && (
             <SettingsActionButton
               disabled={grant.isPending}
               onClick={() => grant.mutate({ permission: organizationGranted ? "organization" : "read", enabled: true })}

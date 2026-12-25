@@ -21,7 +21,7 @@ impl WorkerState {
         let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
         let tx = Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
             .map_err(|_| Failure::Unavailable)?;
-        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
             return Err(Failure::AccessDenied);
         }
         let (result, _) = plan.apply(&tx, account, grant, control, digest)?;

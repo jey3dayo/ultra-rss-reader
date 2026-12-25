@@ -47,7 +47,7 @@ fn subscription_list_includes_folder_id_matching_listed_folders_across_grants() 
     let org_folder_id = {
         let guard = db.lock().unwrap();
         let conn = guard.reader();
-        let (scope, _) = route_scope(conn, "a").unwrap();
+        let scope = route_scope(conn, "a").unwrap();
         let folders = read(
             conn,
             &scope,
@@ -65,14 +65,14 @@ fn subscription_list_includes_folder_id_matching_listed_folders_across_grants() 
         let guard = db.lock().unwrap();
         let conn = guard.writer();
         set_read_grant(conn, "a", true).unwrap();
-        let (scope, _) = route_scope(conn, "a").unwrap();
+        let scope = route_scope(conn, "a").unwrap();
         let listing = read(conn, &scope, subscriptions(None, 50)).unwrap();
         check_catalog(&listing, &org_folder_id);
         set_read_grant(conn, "a", false).unwrap();
 
-        let inbox_scope = enable(conn, "a");
-        let inbox_listing = read(conn, &inbox_scope, subscriptions(None, 50)).unwrap();
-        check_catalog(&inbox_listing, &org_folder_id);
+        let read_scope = enable(conn, "a");
+        let read_listing = read(conn, &read_scope, subscriptions(None, 50)).unwrap();
+        check_catalog(&read_listing, &org_folder_id);
     }
 }
 
