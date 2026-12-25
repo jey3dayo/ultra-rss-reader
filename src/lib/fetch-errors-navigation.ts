@@ -20,10 +20,7 @@ export function createFetchErrorsToastAction(accountId: string, label: string): 
   const action: ToastAction = {
     label,
     onClick: () => {
-      const store = useUiStore.getState();
-      if (store.toastMessage?.actions?.includes(action)) {
-        store.clearToast();
-      }
+      useUiStore.getState().clearToastForAction(action);
       const generation = ++fetchErrorsNavigationGeneration;
       const screen = createFetchErrorsNavigationScreenGuard();
       void openFetchErrorsWorkspace(accountId, action, generation, screen)

@@ -179,6 +179,7 @@ export function AppToastView({
   return (
     <div
       data-open
+      data-toast-surface=""
       data-ending-style={ending ? "" : undefined}
       data-side={showInBrowserRail ? "bottom" : "top"}
       data-testid={testId}
@@ -255,7 +256,7 @@ function AppToastStackedContent({
           {showClose && (
             <Button
               type="button"
-              onClick={onClose}
+              onClick={() => onClose()}
               aria-label={closeLabel}
               variant="ghost"
               size="icon"

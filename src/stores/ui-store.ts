@@ -1,6 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { parse } from "valibot";
-import { create } from "zustand";
+import { create, type StoreApi } from "zustand";
 import { recordNotificationHistoryEntry } from "@/api/tauri-commands";
 import type { FocusedPane } from "@/lib/layout/layout-state.types";
 import { queryClient } from "@/lib/query/query-client";
@@ -8,13 +8,10 @@ import { invalidateQueryKeysLogOnly, queryKeys } from "@/lib/query/query-invalid
 import { createSelectionHistory } from "@/lib/reader/selection-history";
 import { truncateNotificationHistoryText } from "@/lib/ui/notification-history";
 import type { ToastData } from "@/lib/ui/toast.types";
+import { isProtectedToast, isToastInState } from "@/lib/ui/toast-stack";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiActions, UiState, UiStoreState } from "@/stores/ui-store.types";
-import {
-  createUiStoreDialogActions,
-  type ToastSlot,
-  type UiStoreDialogToastRuntime,
-} from "@/stores/ui-store-dialog-actions";
+import { createUiStoreDialogActions, type UiStoreDialogToastRuntime } from "@/stores/ui-store-dialog-actions";
 import { createUiStoreReaderActions } from "@/stores/ui-store-reader-actions";
 import { createUiStoreSettingsActions } from "@/stores/ui-store-settings-actions";
 import { createUiStoreSyncActions, getIdleSyncProgress } from "@/stores/ui-store-sync-actions";
@@ -27,25 +24,81 @@ export type {
   UiStoreState,
 } from "@/stores/ui-store.types";
 
-const toastTimers: Partial<Record<ToastSlot, ReturnType<typeof setTimeout>>> = {};
+type ToastTimerEntry = {
+  timeoutId: ReturnType<typeof setTimeout> | null;
+  remainingMs: number;
+  startedAt: number | null;
+};
+
+const toastTimers = new Map<ToastData, ToastTimerEntry>();
 let toastAnnouncementId = 0;
+let storeSet: StoreApi<UiStoreState>["setState"] | null = null;
+let storeGet: StoreApi<UiStoreState>["getState"] | null = null;
 
 function getSidebarHiddenFallbackPane(state: Pick<UiState, "contentMode">): FocusedPane {
   return state.contentMode === "empty" ? "list" : "content";
 }
 
-function clearToastDismissTimer(slot: ToastSlot = "toastMessage"): void {
-  clearTimeout(toastTimers[slot]);
-  delete toastTimers[slot];
+function removeToastFromTimerState(state: UiStoreState, toast: ToastData): UiStoreState | Partial<UiStoreState> {
+  if (state.toastMessage === toast) {
+    const [promoted, ...rest] = state.toastStack;
+    return { toastMessage: promoted ?? null, toastStack: rest };
+  }
+  if (state.operationToast === toast) return { operationToast: null };
+  if (state.companionToast === toast) return { companionToast: null };
+  const stackIndex = state.toastStack.indexOf(toast);
+  if (stackIndex >= 0) return { toastStack: state.toastStack.filter((_, index) => index !== stackIndex) };
+  return state;
 }
 
-const moveToastDismissTimer: UiStoreDialogToastRuntime["moveToastDismissTimer"] = (to) => {
-  clearToastDismissTimer(to);
-  if (toastTimers.toastMessage !== undefined) {
-    toastTimers[to] = toastTimers.toastMessage;
-    delete toastTimers.toastMessage;
+function clearToastDismissTimer(toast?: ToastData | null): void {
+  if (!toast) return;
+  const entry = toastTimers.get(toast);
+  if (!entry) return;
+  if (entry.timeoutId !== null) clearTimeout(entry.timeoutId);
+  toastTimers.delete(toast);
+}
+
+function startToastDismissTimer(toast: ToastData, entry: ToastTimerEntry): void {
+  entry.startedAt = Date.now();
+  entry.timeoutId = setTimeout(() => {
+    toastTimers.delete(toast);
+    storeSet?.((state) => removeToastFromTimerState(state, toast));
+  }, entry.remainingMs);
+}
+
+function pauseToastDismissTimers(): void {
+  const now = Date.now();
+  for (const entry of toastTimers.values()) {
+    if (entry.timeoutId === null) continue;
+    clearTimeout(entry.timeoutId);
+    entry.timeoutId = null;
+    if (entry.startedAt !== null) {
+      entry.remainingMs = Math.max(0, entry.remainingMs - (now - entry.startedAt));
+      entry.startedAt = null;
+    }
   }
-};
+}
+
+function resumeToastDismissTimers(): void {
+  for (const [toast, entry] of toastTimers) {
+    if (entry.timeoutId !== null) continue;
+    startToastDismissTimer(toast, entry);
+  }
+}
+
+function reconcileToastTimers(
+  state: Pick<UiStoreState, "toastMessage" | "operationToast" | "companionToast" | "toastStack">,
+): void {
+  const present = new Set<ToastData>();
+  if (state.toastMessage) present.add(state.toastMessage);
+  if (state.operationToast) present.add(state.operationToast);
+  if (state.companionToast) present.add(state.companionToast);
+  for (const toast of state.toastStack) present.add(toast);
+  for (const toast of [...toastTimers.keys()]) {
+    if (!present.has(toast)) clearToastDismissTimer(toast);
+  }
+}
 
 function nextToastAnnouncementId(): number {
   toastAnnouncementId += 1;
@@ -70,23 +123,20 @@ const recordFailureToast: UiStoreDialogToastRuntime["recordFailureToast"] = (toa
   );
 };
 
-const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = (data, set, slot = "toastMessage") => {
-  if (data.persistent) {
-    return;
-  }
+const scheduleToastDismiss: UiStoreDialogToastRuntime["scheduleToastDismiss"] = (data) => {
+  clearToastDismissTimer(data);
+  if (data.persistent || isProtectedToast(data)) return;
+  const state = storeGet?.();
+  if (!state || !isToastInState(state, data)) return;
 
-  const dismissTimer = setTimeout(() => {
-    const activeSlot =
-      toastTimers.operationToast === dismissTimer
-        ? "operationToast"
-        : toastTimers.companionToast === dismissTimer
-          ? "companionToast"
-          : "toastMessage";
-    if (toastTimers[activeSlot] !== dismissTimer) return;
-    delete toastTimers[activeSlot];
-    set((state) => (state[activeSlot] === data ? { [activeSlot]: null } : state));
-  }, TOAST_AUTO_DISMISS_TIMEOUT_MS);
-  toastTimers[slot] = dismissTimer;
+  const entry: ToastTimerEntry = {
+    timeoutId: null,
+    remainingMs: TOAST_AUTO_DISMISS_TIMEOUT_MS,
+    startedAt: null,
+  };
+  toastTimers.set(data, entry);
+  if (state.toastStackExpanded) return;
+  startToastDismissTimer(data, entry);
 };
 
 const initialState: UiState = {
@@ -135,6 +185,8 @@ const initialState: UiState = {
   toastMessage: null,
   operationToast: null,
   companionToast: null,
+  toastStack: [],
+  toastStackExpanded: false,
   toastAnnouncements: [],
   recentlyReadIds: new Set(),
   retainedArticleIds: new Set(),
@@ -151,61 +203,66 @@ const initialState: UiState = {
   },
 };
 
-export const useUiStore = create<UiState & UiActions>()((set) => ({
-  ...initialState,
-  ...createUiStoreDialogActions(set, {
-    clearToastDismissTimer,
-    moveToastDismissTimer,
-    nextToastAnnouncementId,
-    scheduleToastDismiss,
-    recordFailureToast,
-  }),
-  ...createUiStoreSettingsActions(set),
-  ...createUiStoreSyncActions(set),
-  ...createUiStoreReaderActions(set, {
-    parseSubscriptionsWorkspaceReturnState: (returnState) =>
-      parse(SubscriptionsWorkspaceReturnStateSchema, returnState),
-  }),
-  setLayoutMode: (mode) => set({ layoutMode: mode }),
-  setFocusedPane: (pane) => set({ focusedPane: pane }),
-  openSidebar: () => set({ sidebarOpen: true, focusedPane: "sidebar" }),
-  closeSidebar: () =>
-    set((state) => ({
-      sidebarOpen: false,
-      accountPaneOpen: false,
-      focusedPane: state.focusedPane === "sidebar" ? getSidebarHiddenFallbackPane(state) : state.focusedPane,
-    })),
-  toggleSidebar: () =>
-    set((state) =>
-      state.sidebarOpen
-        ? {
-            sidebarOpen: false,
-            accountPaneOpen: false,
-            focusedPane: state.focusedPane === "sidebar" ? getSidebarHiddenFallbackPane(state) : state.focusedPane,
-          }
-        : {
-            sidebarOpen: true,
-            focusedPane: "sidebar",
-          },
-    ),
-  openAccountPane: () => set({ accountPaneOpen: true, sidebarOpen: true, focusedPane: "sidebar" }),
-  closeAccountPane: () => set({ accountPaneOpen: false }),
-  toggleAccountPane: () =>
-    set((state) => ({
-      accountPaneOpen: !state.accountPaneOpen,
-      sidebarOpen: true,
-      focusedPane: "sidebar",
-    })),
-  openCommandPalette: () => set({ commandPaletteOpen: true, shortcutsHelpOpen: false }),
-  closeCommandPalette: () => set({ commandPaletteOpen: false }),
-  toggleCommandPalette: () =>
-    set((s) => ({
-      commandPaletteOpen: !s.commandPaletteOpen,
-      shortcutsHelpOpen: !s.commandPaletteOpen ? false : s.shortcutsHelpOpen,
-    })),
-  openShortcutsHelp: () => set({ shortcutsHelpOpen: true, commandPaletteOpen: false }),
-  closeShortcutsHelp: () => set({ shortcutsHelpOpen: false }),
-}));
+export const useUiStore = create<UiState & UiActions>()((set, get) => {
+  storeSet = set;
+  storeGet = get;
+  return {
+    ...initialState,
+    ...createUiStoreDialogActions(set, {
+      clearToastDismissTimer,
+      nextToastAnnouncementId,
+      scheduleToastDismiss,
+      recordFailureToast,
+      pauseToastDismissTimers,
+      resumeToastDismissTimers,
+    }),
+    ...createUiStoreSettingsActions(set),
+    ...createUiStoreSyncActions(set),
+    ...createUiStoreReaderActions(set, {
+      parseSubscriptionsWorkspaceReturnState: (returnState) =>
+        parse(SubscriptionsWorkspaceReturnStateSchema, returnState),
+    }),
+    setLayoutMode: (mode) => set({ layoutMode: mode }),
+    setFocusedPane: (pane) => set({ focusedPane: pane }),
+    openSidebar: () => set({ sidebarOpen: true, focusedPane: "sidebar" }),
+    closeSidebar: () =>
+      set((state) => ({
+        sidebarOpen: false,
+        accountPaneOpen: false,
+        focusedPane: state.focusedPane === "sidebar" ? getSidebarHiddenFallbackPane(state) : state.focusedPane,
+      })),
+    toggleSidebar: () =>
+      set((state) =>
+        state.sidebarOpen
+          ? {
+              sidebarOpen: false,
+              accountPaneOpen: false,
+              focusedPane: state.focusedPane === "sidebar" ? getSidebarHiddenFallbackPane(state) : state.focusedPane,
+            }
+          : {
+              sidebarOpen: true,
+              focusedPane: "sidebar",
+            },
+      ),
+    openAccountPane: () => set({ accountPaneOpen: true, sidebarOpen: true, focusedPane: "sidebar" }),
+    closeAccountPane: () => set({ accountPaneOpen: false }),
+    toggleAccountPane: () =>
+      set((state) => ({
+        accountPaneOpen: !state.accountPaneOpen,
+        sidebarOpen: true,
+        focusedPane: "sidebar",
+      })),
+    openCommandPalette: () => set({ commandPaletteOpen: true, shortcutsHelpOpen: false }),
+    closeCommandPalette: () => set({ commandPaletteOpen: false }),
+    toggleCommandPalette: () =>
+      set((s) => ({
+        commandPaletteOpen: !s.commandPaletteOpen,
+        shortcutsHelpOpen: !s.commandPaletteOpen ? false : s.shortcutsHelpOpen,
+      })),
+    openShortcutsHelp: () => set({ shortcutsHelpOpen: true, commandPaletteOpen: false }),
+    closeShortcutsHelp: () => set({ shortcutsHelpOpen: false }),
+  };
+});
 
 const setUiStoreState = useUiStore.setState;
 function setUiStoreStateWithToastCleanup(
@@ -220,38 +277,11 @@ function setUiStoreStateWithToastCleanup(
   partial: UiStoreState | Partial<UiStoreState> | ((state: UiStoreState) => UiStoreState | Partial<UiStoreState>),
   replace?: boolean,
 ): void {
-  if (typeof partial === "function") {
-    const partialWithToastCleanup = (state: UiStoreState) => {
-      const nextState = partial(state);
-      if (
-        typeof nextState === "object" &&
-        nextState !== null &&
-        "toastMessage" in nextState &&
-        nextState.toastMessage === null
-      ) {
-        clearToastDismissTimer();
-      }
-      if (nextState.operationToast === null) clearToastDismissTimer("operationToast");
-      if (nextState.companionToast === null) clearToastDismissTimer("companionToast");
-      return nextState;
-    };
-    if (replace === true) {
-      setUiStoreState(partialWithToastCleanup as (state: UiStoreState) => UiStoreState, true);
-      return;
-    }
-    setUiStoreState(partialWithToastCleanup, false);
-    return;
-  }
-
-  if (typeof partial === "object" && partial !== null && "toastMessage" in partial && partial.toastMessage === null) {
-    clearToastDismissTimer();
-  }
-  if (partial.operationToast === null) clearToastDismissTimer("operationToast");
-  if (partial.companionToast === null) clearToastDismissTimer("companionToast");
   if (replace === true) {
     setUiStoreState(partial as UiStoreState | ((state: UiStoreState) => UiStoreState), true);
-    return;
+  } else {
+    setUiStoreState(partial, false);
   }
-  setUiStoreState(partial, false);
+  reconcileToastTimers(useUiStore.getState());
 }
 useUiStore.setState = setUiStoreStateWithToastCleanup as typeof useUiStore.setState;

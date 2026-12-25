@@ -17,6 +17,7 @@
   "edit": "編集",
   "add": "追加",
   "close": "閉じる",
+  "notifications_stack_label": "通知 {{count}}件",
   "dialog_close": "ダイアログを閉じる",
   "loading": "読み込み中…",
   "confirm": "確認",

@@ -6,7 +6,7 @@ import { stubNavigatorPlatform } from "@tests/helpers/navigator-platform";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { setTauriRuntimePresent } from "@tests/helpers/tauri-runtime";
 import { flushTestResizeObservers } from "@tests/setup";
-import { StrictMode } from "react";
+import { type ReactNode, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/app-shell";
 import {
@@ -70,12 +70,17 @@ vi.mock("@/components/app-confirm-dialog", () => ({
 }));
 
 vi.mock("@/components/settings/settings-modal", () => ({
-  SettingsModal: () => {
+  SettingsModal: ({ notifications }: { notifications?: ReactNode }) => {
     if (settingsModalState.shouldThrow) {
       throw new Error("settings modal render failed");
     }
 
-    return <div>Settings Modal</div>;
+    return (
+      <div>
+        Settings Modal
+        {notifications}
+      </div>
+    );
   },
 }));
 
@@ -1171,6 +1176,1020 @@ describe("AppShell", () => {
     } finally {
       act(() => setBrowserRailToastBounds(null));
       vi.useRealTimers();
+    }
+  });
+
+  it("shows recovery alongside a stacked ordinary notice and keeps both actions reachable", () => {
+    const store = useUiStore.getState();
+    const retrySync = vi.fn();
+    store.showToast({
+      message: "Reconnect this account",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry sync", onClick: retrySync }],
+    });
+    store.showToast("Saved");
+    store.showToast({ message: "Retry failed", severity: "error" });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const recovery = screen.getByTestId("app-toast");
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(recovery).toHaveTextContent("Reconnect this account");
+    expect(stack).toHaveTextContent("Retry failed");
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    expect(within(stack).getByText("Saved")).toBeVisible();
+    fireEvent.click(within(recovery).getByRole("button", { name: "Retry sync" }));
+    expect(retrySync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a stacked ordinary notification usable in the docked browser rail", async () => {
+    const user = userEvent.setup();
+    const undoFirst = vi.fn();
+    const store = useUiStore.getState();
+    useUiStore.setState({ browserUrl: "https://example.com/article" });
+    store.showToast({ message: "First notice", actions: [{ label: "Undo first", onClick: undoFirst }] });
+    store.showToast({ message: "Second notice", actions: [{ label: "Undo second", onClick: vi.fn() }] });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    try {
+      const group = screen.getByTestId("browser-rail-toasts");
+      const stack = screen.getByTestId("app-toast-stack");
+      expect(group).toContainElement(stack);
+      expect(group).toHaveClass("fixed", "top-1");
+      const bounds = vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 510, 38));
+      act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+      expect(group).toHaveAttribute("data-docked");
+
+      fireEvent.pointerEnter(stack);
+      expect(stack).toHaveAttribute("data-expanded", "false");
+      act(() =>
+        within(stack)
+          .getByRole("button", { name: /close|閉じる/i })
+          .focus(),
+      );
+      expect(stack).toHaveAttribute("data-expanded", "true");
+      bounds.mockReturnValue(new DOMRect(0, document.documentElement.clientHeight - 120, 240, 120));
+      act(() => flushTestResizeObservers());
+      expect(group).toHaveAttribute("data-docked");
+      expect(document.documentElement.style.getPropertyValue("--browser-toast-inset")).toBe("120px");
+
+      const olderUndo = screen.getByRole("button", { name: "Undo first" });
+      expect(olderUndo).toBeVisible();
+      await user.click(olderUndo);
+      expect(undoFirst).toHaveBeenCalledOnce();
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+    }
+  });
+
+  it("places the primary recovery toast before protected cards in the browser rail order", () => {
+    const store = useUiStore.getState();
+    useUiStore.setState({ browserUrl: "https://example.com/article" });
+    store.showToast({
+      message: "Recover rail",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast({
+      message: "Protected notice",
+      persistent: true,
+      actions: [{ label: "Run protected", onClick: vi.fn() }],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const group = screen.getByTestId("browser-rail-toasts");
+    const primary = within(group).getByTestId("app-toast");
+    const protectedCard = within(group).getByTestId("app-toast-protected-0");
+    expect(primary).toHaveTextContent("Recover rail");
+    expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("renders multiple recovery and protected action notices alongside ordinary stack cards", () => {
+    const store = useUiStore.getState();
+    const recoveryA = {
+      message: "Recover A",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry A", onClick: vi.fn() }],
+    };
+    const recoveryB = {
+      message: "Recover B",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry B", onClick: vi.fn() }],
+    };
+    const protectedAction = {
+      message: "Protected action",
+      persistent: true,
+      actions: [{ label: "Run protected", onClick: vi.fn() }],
+    };
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    store.showToast(recoveryA);
+    store.showToast(recoveryB);
+    store.showToast(protectedAction);
+    store.showToast(update);
+    store.showToast("New ordinary");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    expect(screen.getByTestId("app-toast")).toHaveTextContent("Recover B");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    expect(protectedCards).toHaveLength(3);
+    const protectedText = protectedCards.map((card) => card.textContent ?? "").join(" ");
+    expect(protectedText).toContain("Recover A");
+    expect(protectedText).toContain("Protected action");
+    expect(protectedText).toContain("Downloading 10%");
+    expect(screen.getByRole("button", { name: "Retry A" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run protected" })).toBeVisible();
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(stack).toHaveTextContent("New ordinary");
+    expect(stack).toHaveClass("pointer-events-auto");
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveClass(
+      "max-h-[calc(100dvh-2rem)]",
+      "max-w-[calc(100vw-2rem)]",
+      "overflow-y-auto",
+      "overscroll-contain",
+    );
+    expect(bottomStack).toContainElement(stack);
+    expect(bottomStack).toContainElement(protectedCards[0] ?? null);
+    const protectedGroup = document.querySelector("[data-toast-protected-group]");
+    expect(protectedGroup).toHaveClass("contents");
+    expect(protectedGroup).not.toHaveClass("overflow-y-auto");
+  });
+
+  it("bounds the combined non-rail stack for protected notices, an operation followup, and an expanded ordinary stack", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Recover sync",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    for (let index = 1; index <= 6; index += 1) {
+      store.showToast({
+        message: `Protected ${index}`,
+        persistent: true,
+        actions: [{ label: `Protected ${index} action`, onClick: vi.fn() }],
+      });
+    }
+    store.showToast("Ordinary older");
+    store.showToast("Ordinary newest");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto", "overscroll-contain");
+    const followup = screen.getByTestId("feed-added-toast");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(protectedCards.length).toBeGreaterThanOrEqual(6);
+    expect(bottomStack).toContainElement(followup);
+    for (const card of protectedCards) {
+      expect(bottomStack).toContainElement(card);
+    }
+    expect(bottomStack).toContainElement(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    expect(stack).toHaveClass("toast-stack--expanded");
+    expect(bottomStack).toContainElement(stack);
+    expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
+  });
+
+  it("bounds browser-open update primary and protected notices in the non-rail stack", () => {
+    const restartUpdate = vi.fn();
+    const retryRecovery = vi.fn();
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready in browser",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart update", onClick: restartUpdate }],
+      },
+      toastStack: [
+        {
+          message: "Recover browser account",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry recovery", onClick: retryRecovery }],
+        },
+        ...Array.from({ length: 5 }, (_, index) => ({
+          message: `Protected ${index + 1}`,
+          persistent: true,
+          actions: [{ label: `Protected ${index + 1} action`, onClick: vi.fn() }],
+        })),
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto", "overscroll-contain");
+    expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+    const updateToast = screen.getByTestId("app-toast");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    expect(bottomStack).toContainElement(updateToast);
+    for (const card of protectedCards) {
+      expect(bottomStack).toContainElement(card);
+    }
+    expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
+    fireEvent.click(within(updateToast).getByRole("button", { name: "Restart update" }));
+    expect(restartUpdate).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Retry recovery" }));
+    expect(retryRecovery).toHaveBeenCalledOnce();
+  });
+
+  it("keeps browser-open operation followups in the bounded browser rail with update and recovery notices", () => {
+    const openFeed = vi.fn();
+    const revealExport = vi.fn();
+    const retryRecovery = vi.fn();
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready in browser",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart update", onClick: vi.fn() }],
+      },
+      operationToast: {
+        message: "Feed added",
+        variant: "feed-added",
+        actions: [{ label: "Open feed", onClick: openFeed }],
+      },
+      companionToast: {
+        message: "Export ready",
+        variant: "opml-export",
+        actions: [{ label: "Reveal export", onClick: revealExport }],
+      },
+      toastStack: [
+        {
+          message: "Recover browser account",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry recovery", onClick: retryRecovery }],
+        },
+        {
+          message: "Protected browser notice",
+          persistent: true,
+          actions: [{ label: "Protected browser action", onClick: vi.fn() }],
+        },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const rail = screen.getByTestId("browser-rail-toasts");
+    expect(rail).toHaveAttribute("data-docked");
+    expect(rail).toHaveClass(
+      "fixed",
+      "top-1",
+      "data-docked:max-h-[calc(100dvh-2rem)]",
+      "data-docked:overflow-y-auto",
+      "data-docked:overscroll-contain",
+    );
+    expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+    const updateToast = screen.getByTestId("app-toast");
+    const followup = screen.getByTestId("feed-added-toast");
+    const exportFollowup = screen.getByTestId("opml-export-toast");
+    const recovery = screen.getByRole("button", { name: "Retry recovery" });
+    expect(rail).toContainElement(updateToast);
+    expect(rail).toContainElement(followup);
+    expect(rail).toContainElement(exportFollowup);
+    expect(rail).toContainElement(recovery);
+    expect(updateToast.compareDocumentPosition(followup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(updateToast.compareDocumentPosition(exportFollowup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(updateToast.compareDocumentPosition(recovery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(followup).getByRole("button", { name: "Open feed" }));
+    expect(openFeed).toHaveBeenCalledOnce();
+    fireEvent.click(within(exportFollowup).getByRole("button", { name: "Reveal export" }));
+    expect(revealExport).toHaveBeenCalledOnce();
+    fireEvent.click(recovery);
+    expect(retryRecovery).toHaveBeenCalledOnce();
+  });
+
+  it("disables hover expansion for an ordinary stack grouped in the docked browser rail", () => {
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart", onClick: vi.fn() }],
+      },
+      operationToast: {
+        message: "Feed added",
+        variant: "feed-added",
+        actions: [{ label: "Open feed", onClick: vi.fn() }],
+      },
+      toastStack: [
+        { message: "Ordinary rail latest", actions: [{ label: "Act latest", onClick: vi.fn() }] },
+        { message: "Ordinary rail older", actions: [{ label: "Act older", onClick: vi.fn() }] },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const rail = screen.getByTestId("browser-rail-toasts");
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(rail).toContainElement(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+    fireEvent.pointerEnter(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    fireEvent.keyDown(stack, { key: "Escape" });
+    expect(stack).toHaveAttribute("data-expanded", "false");
+    fireEvent.click(within(stack).getByText("Ordinary rail latest"));
+    expect(stack).toHaveAttribute("data-expanded", "true");
+  });
+
+  it("keeps pending updater controls inside the bounded browser rail group", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart update", onClick: vi.fn() }],
+        },
+        operationToast: {
+          message: "Feed added",
+          variant: "feed-added",
+          actions: [{ label: "Open feed", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected browser notice",
+            persistent: true,
+            actions: [{ label: "Protected browser action", onClick: vi.fn() }],
+          },
+        ],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const rail = screen.getByTestId("browser-rail-toasts");
+      const pending = screen.getByTestId("updater-pending");
+      expect(rail).toContainElement(pending);
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBeVisible();
+      expect(within(pending).getByRole("button", { name: "Later" })).toBeVisible();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("keeps an ungrouped fixed browser-rail toast outside the bounded pending stack", async () => {
+    const user = userEvent.setup();
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Link copied",
+          actions: [{ label: "Copy link", onClick: vi.fn() }],
+        },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const toast = screen.getByTestId("app-toast");
+      expect(toast).toHaveClass("fixed", "top-1", "right-32");
+      expect(toast.closest("[data-toast-bottom-stack]")).toBeNull();
+      expect(toast.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      const pendingStack = document.querySelector("[data-toast-pending-stack]");
+      expect(pendingStack).toHaveClass(
+        "max-h-[calc(100dvh-2rem)]",
+        "max-w-[calc(100vw-2rem)]",
+        "overflow-y-auto",
+        "overscroll-contain",
+      );
+      const pending = screen.getByTestId("updater-pending");
+      expect(pendingStack).toContainElement(pending);
+      expect(toast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const copyLink = within(toast).getByRole("button", { name: "Copy link" });
+      const fixedClose = within(toast).getByRole("button", { name: "Close" });
+      const pendingLater = within(pending).getByRole("button", { name: "Later" });
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      expect(restartAgain).toBeVisible();
+      expect(pendingLater).toBeVisible();
+      act(() => copyLink.focus());
+      expect(copyLink).toHaveFocus();
+      await user.tab();
+      expect(fixedClose).toHaveFocus();
+      await user.tab();
+      expect(pendingLater).toHaveFocus();
+      await user.tab();
+      expect(restartAgain).toHaveFocus();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("preserves focused pending updater controls across ungrouped, grouped, and non-rail states", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Link copied",
+          actions: [{ label: "Copy link", onClick: vi.fn() }],
+        },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const pendingWrapper = pending.closest<HTMLElement>("[data-toast-pending-stack], .toast-pending-slot");
+      const fixedToast = screen.getByTestId("app-toast");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      const later = within(pending).getByRole("button", { name: "Later" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).not.toBeNull();
+      expect(pending.closest("[data-toast-bottom-stack]")).toBeNull();
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      expect(fixedToast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      act(() =>
+        useUiStore.setState({
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      const rail = screen.getByTestId("browser-rail-toasts");
+      expect(rail).toContainElement(pending);
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(
+        screen.getByTestId("app-toast").compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      act(() => useUiStore.setState({ browserUrl: null }));
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toContainElement(pending);
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(pending.compareDocumentPosition(fixedToast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("does not restore pending focus after clicking noninteractive content inside the card", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: null,
+        toastMessage: { message: "Bottom latest" },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      fireEvent.pointerDown(within(pending).getByText(/Restart failed/));
+      restartAgain.blur();
+      expect(document.activeElement).toBe(document.body);
+
+      act(() => useUiStore.setState({ toastMessage: { message: "Bottom updated" } }));
+      expect(document.activeElement).toBe(document.body);
+      expect(restartAgain).not.toHaveFocus();
+
+      act(() =>
+        useUiStore.setState({
+          browserUrl: "https://example.com/article",
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(document.activeElement).toBe(document.body);
+      expect(restartAgain).not.toHaveFocus();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("restores pending focus after an actual rail sibling reorder", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: null,
+        toastMessage: { message: "Bottom latest" },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      act(() => restartAgain.blur());
+      expect(document.activeElement).toBe(document.body);
+
+      act(() =>
+        useUiStore.setState({
+          browserUrl: "https://example.com/article",
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(restartAgain).toHaveFocus();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("preserves focused pending updater controls across the top-anchored settings transition", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        settingsOpen: true,
+        settingsCategory: "general",
+        toastMessage: { message: "Top latest" },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const pendingWrapper = pending.closest<HTMLElement>(".toast-pending-slot");
+      const toast = screen.getByTestId("app-toast");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toContainElement(pending);
+      expect(pending.compareDocumentPosition(toast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      act(() => useUiStore.setState({ settingsCategory: "accounts" }));
+      expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(toast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("matches pending updater DOM and tab order to visual order in the grouped browser rail", async () => {
+    const user = userEvent.setup();
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart update", onClick: vi.fn() }],
+        },
+        operationToast: {
+          message: "Feed added",
+          variant: "feed-added",
+          actions: [{ label: "Open feed", onClick: vi.fn() }],
+        },
+        companionToast: null,
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+        ],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const rail = screen.getByTestId("browser-rail-toasts");
+      const updateToast = screen.getByTestId("app-toast");
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const followup = screen.getByTestId("feed-added-toast");
+      const pending = screen.getByTestId("updater-pending");
+      const pendingSlot = pending.closest(".toast-pending-slot");
+      expect(pendingSlot).not.toBeNull();
+      expect(pendingSlot).not.toHaveClass("order-last");
+      expect(rail.lastElementChild).toBe(pendingSlot);
+      expect(updateToast.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(protectedCard.compareDocumentPosition(followup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(followup.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const updateAction = within(updateToast).getByRole("button", { name: "Restart update" });
+      const pendingAction = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => updateAction.focus());
+      expect(updateAction).toHaveFocus();
+      const focusOrder: string[] = [];
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab();
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) break;
+        focusOrder.push(active.getAttribute("aria-label") ?? active.textContent?.trim() ?? "");
+        if (active === pendingAction) break;
+      }
+      expect(pendingAction).toHaveFocus();
+      expect(focusOrder.indexOf("Open feed")).toBeGreaterThanOrEqual(0);
+      expect(focusOrder.indexOf("Open feed")).toBeLessThan(focusOrder.indexOf("Restart again"));
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("matches pending updater DOM and tab order to visual order in top-anchored account settings", async () => {
+    const user = userEvent.setup();
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        settingsOpen: true,
+        settingsCategory: "accounts",
+        toastMessage: {
+          message: "Top latest",
+          actions: [{ label: "Act top latest", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+        ],
+        operationToast: null,
+        companionToast: null,
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      const primary = screen.getByTestId("app-toast");
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const pending = screen.getByTestId("updater-pending");
+      const pendingSlot = pending.closest<HTMLElement>(".toast-pending-slot");
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+      expect(pendingSlot).not.toBeNull();
+      expect(pendingSlot).not.toHaveClass("order-last");
+      expect(bottomStack).toContainElement(pendingSlot);
+      expect(pendingSlot?.parentElement?.lastElementChild).toBe(pendingSlot);
+      expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(protectedCard.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const primaryAction = within(primary).getByRole("button", { name: "Act top latest" });
+      const pendingAction = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => primaryAction.focus());
+      expect(primaryAction).toHaveFocus();
+      const focusOrder: string[] = [];
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab();
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) break;
+        focusOrder.push(active.getAttribute("aria-label") ?? active.textContent?.trim() ?? "");
+        if (active === pendingAction) break;
+      }
+      expect(pendingAction).toHaveFocus();
+      expect(focusOrder.indexOf("Protected action")).toBeGreaterThanOrEqual(0);
+      expect(focusOrder.indexOf("Protected action")).toBeLessThan(focusOrder.indexOf("Restart again"));
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("preserves the focused protected action while rail grouping and order change", async () => {
+    vi.useFakeTimers();
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+          {
+            message: "Recover sync",
+            persistent: true,
+            variant: "sync-recovery",
+            actions: [{ label: "Retry", onClick: vi.fn() }],
+          },
+        ],
+        operationToast: null,
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const protectedAction = within(protectedCard).getByRole("button", { name: "Protected action" });
+      act(() => protectedAction.focus());
+      expect(protectedAction).toHaveFocus();
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+      expect(bottomStack).toContainElement(protectedCard);
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+
+      act(() =>
+        useUiStore.setState({
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      const rail = screen.getByTestId("browser-rail-toasts");
+      expect(rail).toHaveAttribute("data-docked");
+      expect(rail).toContainElement(screen.getByTestId("feed-added-toast"));
+      expect(rail).toContainElement(protectedCard);
+      expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+      expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+      expect(protectedAction).toHaveFocus();
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+
+      act(() => useUiStore.setState({ operationToast: null }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TOAST_EXIT_DURATION_MS);
+      });
+      const nonRailStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(nonRailStack).toHaveAttribute("data-toast-anchor", "bottom");
+      expect(nonRailStack).toContainElement(protectedCard);
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+      expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+      expect(protectedAction).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("switches account settings to a top-anchored bounded stack without remounting toasts", () => {
+    useUiStore.setState({
+      settingsOpen: true,
+      settingsCategory: "general",
+      toastMessage: { message: "Ordinary latest" },
+      toastStack: [
+        {
+          message: "Protected notice",
+          persistent: true,
+          actions: [{ label: "Protected action", onClick: vi.fn() }],
+        },
+        {
+          message: "Recover sync",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry", onClick: vi.fn() }],
+        },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const toast = screen.getByTestId("app-toast");
+    const protectedCard = screen.getByTestId("app-toast-protected-0");
+    const protectedAction = within(protectedCard).getByRole("button", { name: "Protected action" });
+    act(() => protectedAction.focus());
+    expect(protectedAction).toHaveFocus();
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack).not.toHaveClass("toast-bottom-stack--top");
+
+    act(() => useUiStore.setState({ settingsCategory: "accounts" }));
+    expect(screen.getByTestId("app-toast")).toBe(toast);
+    expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+    expect(bottomStack).toHaveClass(
+      "toast-bottom-stack--top",
+      "max-h-[calc(100dvh-6rem)]",
+      "sm:max-h-[calc(100dvh-2rem)]",
+    );
+    expect(bottomStack).not.toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack?.parentElement).toHaveClass("top-20", "sm:top-4");
+    const primary = screen.getByTestId("app-toast");
+    expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+    expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+    expect(protectedAction).toHaveFocus();
+    expect(screen.getAllByRole("button", { name: "Retry" })[0]).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Protected action" })[0]).toBeVisible();
+
+    act(() => useUiStore.setState({ settingsCategory: "general" }));
+    expect(screen.getByTestId("app-toast")).toBe(toast);
+    expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+    expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+    expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+    expect(protectedAction).toHaveFocus();
+    expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(bottomStack).not.toHaveClass("toast-bottom-stack--top");
+  });
+
+  it("restores focus to the intended survivor when a stacked toast closes with operation and protected notices", async () => {
+    const user = userEvent.setup();
+    const store = useUiStore.getState();
+    store.showToast({
+      message: "Recover sync",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast({ message: "Feed added", variant: "feed-added" });
+    store.clearToast();
+    store.showToast({
+      message: "Protected notice",
+      persistent: true,
+      actions: [{ label: "Protected action", onClick: vi.fn() }],
+    });
+    store.showToast("First ordinary");
+    store.showToast("Second ordinary");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const stack = screen.getByTestId("app-toast-stack");
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    const olderItem = stack.querySelector<HTMLElement>('[data-toast-stack-index="1"]');
+    if (!olderItem) throw new Error("Expected a second stacked toast");
+    const olderClose = within(olderItem).getByRole("button", { name: /close|閉じる/i });
+    act(() => olderClose.focus());
+    expect(olderClose).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(useUiStore.getState().toastStack).not.toContainEqual(expect.objectContaining({ message: "First ordinary" }));
+    expect(screen.queryByTestId("app-toast-stack")).not.toBeInTheDocument();
+    expect(screen.getByTestId("feed-added-toast")).toBeInTheDocument();
+    expect(screen.getByTestId("app-toast-protected-0")).toHaveTextContent("Protected notice");
+    const remainingClose = within(screen.getByTestId("app-toast")).getByRole("button", {
+      name: /close|閉じる/i,
+    });
+    expect(remainingClose).toHaveFocus();
+  });
+
+  it("restores focus to the remaining toast after dismissing a focused back card", async () => {
+    const user = userEvent.setup();
+    const store = useUiStore.getState();
+    store.showToast("First");
+    store.showToast("Second");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const stack = screen.getByTestId("app-toast-stack");
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    const olderItem = stack.querySelector<HTMLElement>('[data-toast-stack-index="1"]');
+    if (!olderItem) throw new Error("Expected a second stacked toast");
+    const olderClose = within(olderItem).getByRole("button", { name: /close|閉じる/i });
+    act(() => olderClose.focus());
+    expect(olderClose).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(useUiStore.getState().toastStack).toEqual([]);
+    expect(screen.queryByTestId("app-toast-stack")).not.toBeInTheDocument();
+    const remainingClose = within(screen.getByTestId("app-toast")).getByRole("button", {
+      name: /close|閉じる/i,
+    });
+    expect(remainingClose).toHaveFocus();
+  });
+
+  it("preserves focus when update progress is replaced inside the protected stack", () => {
+    const store = useUiStore.getState();
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    const update = {
+      message: "Downloading 10%",
+      persistent: true,
+      variant: "update" as const,
+      progress: 10,
+      actions: [{ label: "View changes", onClick: vi.fn() }],
+    };
+    store.showToast(update);
+    store.showToast(recovery);
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const button = screen.getByRole("button", { name: "View changes" });
+    act(() => button.focus());
+    expect(button).toHaveFocus();
+    act(() => useUiStore.getState().showToast({ ...update, message: "Downloading 20%", progress: 20 }));
+    expect(screen.getByRole("button", { name: "View changes" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId("app-toast-protected-0")).toHaveTextContent(/Downloading 20%/);
+  });
+
+  it("bounds the docked inset and constrains the docked stack at a short viewport", () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 320 });
+    try {
+      const store = useUiStore.getState();
+      useUiStore.setState({ browserUrl: "https://example.com/article" });
+      store.showToast("First");
+      store.showToast("Second");
+      store.showToast("Third");
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const group = screen.getByTestId("browser-rail-toasts");
+      expect(group).toHaveClass(
+        "pointer-events-auto",
+        "data-docked:max-h-[calc(100dvh-2rem)]",
+        "data-docked:overflow-y-auto",
+        "data-docked:overscroll-contain",
+      );
+      vi.spyOn(group, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -100, 240, 500));
+      act(() => setBrowserRailToastBounds({ rightInsetPx: 116, maxWidthPx: 308 }));
+      expect(group).toHaveAttribute("data-docked");
+      expect(document.documentElement.style.getPropertyValue("--browser-toast-inset")).toBe("304px");
+    } finally {
+      act(() => setBrowserRailToastBounds(null));
+      if (originalDescriptor) {
+        Object.defineProperty(document.documentElement, "clientHeight", originalDescriptor);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientHeight");
+      }
     }
   });
 
