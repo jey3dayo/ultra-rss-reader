@@ -588,10 +588,28 @@ test("ungrouped browser-rail toast stays fixed outside the bounded pending stack
     expect(pendingBox.y).toBeGreaterThanOrEqual(pendingStackBox.y - 0.5);
     expect(pendingBox.y + pendingBox.height).toBeLessThanOrEqual(pendingStackBox.y + pendingStackBox.height + 0.5);
   }
+  if (toastBox && pendingBox) {
+    expect(toastBox.y).toBeLessThan(pendingBox.y);
+  }
+  expect(
+    await page.evaluate(() => {
+      const fixed = document.querySelector('[data-testid="ungrouped-rail-toast"]');
+      const pendingCard = document.querySelector('[data-testid="updater-pending"]');
+      if (!(fixed instanceof Node) || !(pendingCard instanceof Node)) return false;
+      return Boolean(fixed.compareDocumentPosition(pendingCard) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+  ).toBe(true);
   const restartAgain = pending.getByRole("button", { name: "Restart again" });
   const later = pending.getByRole("button", { name: "Later" });
   await expect(restartAgain).toBeVisible();
   await expect(later).toBeVisible();
+  await page.getByRole("button", { name: "Act ungrouped rail" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(toast.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(later).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(restartAgain).toBeFocused();
   await restartAgain.click();
   await expect(restartAgain).toBeVisible();
   await later.click();

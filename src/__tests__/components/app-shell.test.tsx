@@ -1566,6 +1566,7 @@ describe("AppShell", () => {
   });
 
   it("keeps an ungrouped fixed browser-rail toast outside the bounded pending stack", async () => {
+    const user = userEvent.setup();
     const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
     useUpdaterPendingStore.setState({
       pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
@@ -1598,8 +1599,21 @@ describe("AppShell", () => {
       );
       const pending = screen.getByTestId("updater-pending");
       expect(pendingStack).toContainElement(pending);
-      expect(within(pending).getByRole("button", { name: "Restart again" })).toBeVisible();
-      expect(within(pending).getByRole("button", { name: "Later" })).toBeVisible();
+      expect(toast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const copyLink = within(toast).getByRole("button", { name: "Copy link" });
+      const fixedClose = within(toast).getByRole("button", { name: "Close" });
+      const pendingLater = within(pending).getByRole("button", { name: "Later" });
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      expect(restartAgain).toBeVisible();
+      expect(pendingLater).toBeVisible();
+      act(() => copyLink.focus());
+      expect(copyLink).toHaveFocus();
+      await user.tab();
+      expect(fixedClose).toHaveFocus();
+      await user.tab();
+      expect(pendingLater).toHaveFocus();
+      await user.tab();
+      expect(restartAgain).toHaveFocus();
     } finally {
       useUpdaterPendingStore.setState({ pending: { status: "idle" } });
     }
@@ -1633,7 +1647,7 @@ describe("AppShell", () => {
       expect(pending.closest("[data-toast-pending-stack]")).not.toBeNull();
       expect(pending.closest("[data-toast-bottom-stack]")).toBeNull();
       expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
-      expect(pending.compareDocumentPosition(fixedToast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(fixedToast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       act(() =>
         useUiStore.setState({
@@ -1666,6 +1680,92 @@ describe("AppShell", () => {
       expect(restartAgain).toHaveFocus();
       expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
       expect(pending.compareDocumentPosition(fixedToast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("does not restore pending focus after clicking noninteractive content inside the card", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: null,
+        toastMessage: { message: "Bottom latest" },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      fireEvent.pointerDown(within(pending).getByText(/Restart failed/));
+      restartAgain.blur();
+      expect(document.activeElement).toBe(document.body);
+
+      act(() => useUiStore.setState({ toastMessage: { message: "Bottom updated" } }));
+      expect(document.activeElement).toBe(document.body);
+      expect(restartAgain).not.toHaveFocus();
+
+      act(() =>
+        useUiStore.setState({
+          browserUrl: "https://example.com/article",
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(document.activeElement).toBe(document.body);
+      expect(restartAgain).not.toHaveFocus();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("restores pending focus after an actual rail sibling reorder", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: null,
+        toastMessage: { message: "Bottom latest" },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      act(() => restartAgain.blur());
+      expect(document.activeElement).toBe(document.body);
+
+      act(() =>
+        useUiStore.setState({
+          browserUrl: "https://example.com/article",
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(restartAgain).toHaveFocus();
     } finally {
       useUpdaterPendingStore.setState({ pending: { status: "idle" } });
     }

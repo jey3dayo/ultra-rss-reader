@@ -1186,7 +1186,7 @@ function ToastStackBrowserUpdateOperationFixture() {
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastRailLayout grouped railBounds={null}>
           {orderToastRailNodes(true, { primary, protectedCards, secondaryStack, followups })}
-          <UpdaterPendingSlot standalone={false} />
+          <UpdaterPendingSlot standalone={false} afterToasts />
         </AppToastRailLayout>
       </div>
     </div>
@@ -1222,7 +1222,6 @@ function ToastStackBrowserRailUngroupedFixture() {
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastBottomStack bounded={false}>
           <AppToastRailLayout grouped={false} railBounds={null}>
-            <UpdaterPendingSlot standalone />
             <div className="pointer-events-auto shrink-0">
               <AppToastView
                 toastMessage={{
@@ -1235,6 +1234,7 @@ function ToastStackBrowserRailUngroupedFixture() {
                 testId="ungrouped-rail-toast"
               />
             </div>
+            <UpdaterPendingSlot standalone afterToasts />
           </AppToastRailLayout>
         </AppToastBottomStack>
       </div>
@@ -1340,7 +1340,7 @@ function ToastStackTopAnchoredViewportFixture() {
         <AppToastBottomStack topAnchored>
           <AppToastRailLayout grouped={false} railBounds={null}>
             {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups }, true)}
-            <UpdaterPendingSlot standalone={false} />
+            <UpdaterPendingSlot standalone={false} afterToasts />
           </AppToastRailLayout>
         </AppToastBottomStack>
       </div>
@@ -1410,7 +1410,7 @@ function ToastStackBottomPendingViewportFixture() {
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastBottomStack>
           <AppToastRailLayout grouped={false} railBounds={null}>
-            <UpdaterPendingSlot standalone={false} />
+            <UpdaterPendingSlot standalone={false} afterToasts={false} />
             {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups: [] })}
           </AppToastRailLayout>
         </AppToastBottomStack>

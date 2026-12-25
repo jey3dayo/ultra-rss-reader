@@ -94,10 +94,18 @@ export function UpdaterPendingView() {
   );
 }
 
-export function UpdaterPendingSlot({ standalone }: { standalone: boolean }) {
+function isInteractivePendingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest("button, a, input, textarea, select, [role='button'], [role='menuitem'], [tabindex]") !== null
+  );
+}
+
+export function UpdaterPendingSlot({ standalone, afterToasts }: { standalone: boolean; afterToasts: boolean }) {
   const pending = useUpdaterPendingStore((state) => state.pending);
   const slotRef = useRef<HTMLDivElement>(null);
   const focusedControlRef = useRef<HTMLElement | null>(null);
+  const previousAfterToastsRef = useRef(afterToasts);
 
   useEffect(() => {
     const handleFocusIn = (event: FocusEvent) => {
@@ -110,7 +118,7 @@ export function UpdaterPendingSlot({ standalone }: { standalone: boolean }) {
     };
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
-      if (!(target instanceof Node) || !slotRef.current?.contains(target)) {
+      if (!(target instanceof Node) || !slotRef.current?.contains(target) || !isInteractivePendingTarget(target)) {
         focusedControlRef.current = null;
       }
     };
@@ -123,6 +131,9 @@ export function UpdaterPendingSlot({ standalone }: { standalone: boolean }) {
   }, []);
 
   useLayoutEffect(() => {
+    const placementChanged = previousAfterToastsRef.current !== afterToasts;
+    previousAfterToastsRef.current = afterToasts;
+    if (!placementChanged) return;
     const focused = focusedControlRef.current;
     if (!focused?.isConnected) return;
     if (!slotRef.current?.contains(focused)) return;
