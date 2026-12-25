@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArticleFilterToggleButton, articleFilterSlidingSelectionClassName, ToggleGroup } from "@/design-system";
@@ -75,7 +76,10 @@ export function ArticleListFooter({
       if (container.dataset.selectedMode !== viewMode || container.dataset.visibleModes !== visibleModesKey) return;
       const selectedButton = container.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
       const selectedContent = selectedButton?.querySelector<HTMLElement>('[data-filter-toggle-content="true"]');
-      if (!selectedButton || !selectedContent) return;
+      if (!selectedButton || !selectedContent) {
+        setIndicatorGeometry(null);
+        return;
+      }
       const containerBounds = container.getBoundingClientRect();
       const buttonBounds = selectedButton.getBoundingClientRect();
       const contentBounds = selectedContent.getBoundingClientRect();
@@ -129,6 +133,7 @@ export function ArticleListFooter({
           height: indicatorGeometry.height,
           transform: `translate3d(${indicatorGeometry.left}px, ${indicatorGeometry.top}px, 0)`,
         };
+  const isSelectedModeDisabled = resolvedDisabledModes.includes(viewMode);
 
   return (
     <div className="flex min-h-11 items-center justify-center border-t border-[var(--subscriptions-pane-divider)] bg-[var(--workspace-header-surface)] px-4 backdrop-blur-sm">
@@ -143,7 +148,10 @@ export function ArticleListFooter({
             aria-hidden="true"
             data-testid="sliding-selection-indicator"
             data-selected-mode={viewMode}
-            className="pointer-events-none absolute top-0 left-0 z-0 rounded-md bg-surface-2/72 shadow-active-inset-highlight transition-[transform,width,height] duration-(--motion-duration-contextual) ease-standard motion-safe:-mt-px motion-reduce:transition-none dark:bg-surface-3/72"
+            className={cn(
+              "pointer-events-none absolute top-0 left-0 z-0 rounded-md bg-surface-2/72 shadow-active-inset-highlight transition-[transform,width,height] duration-(--motion-duration-contextual) ease-standard motion-safe:-mt-px motion-reduce:transition-none dark:bg-surface-3/72",
+              isSelectedModeDisabled && "opacity-[0.45]",
+            )}
             style={indicatorStyle}
           />
         ) : null}

@@ -176,6 +176,71 @@ describe("ArticleListFooter", () => {
     expect(observer?.isDisconnected()).toBe(true);
   });
 
+  it("clears stale indicator geometry when the selected mode is removed from modes", () => {
+    mockFooterLayout([96, 76, 112], [72, 52, 88]);
+    const onSetViewMode = vi.fn();
+    const { rerender } = render(
+      <ArticleListFooter viewMode="unread" modes={["unread", "all", "starred"]} onSetViewMode={onSetViewMode} />,
+    );
+
+    expect(screen.getByTestId("sliding-selection-indicator")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /unread/i })).toHaveAttribute("aria-pressed", "true");
+
+    rerender(<ArticleListFooter viewMode="unread" modes={["all", "starred"]} onSetViewMode={onSetViewMode} />);
+    expect(screen.queryByTestId("sliding-selection-indicator")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /unread/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /all/i })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /starred/i })).toHaveAttribute("aria-pressed", "false");
+
+    rerender(<ArticleListFooter viewMode="all" modes={["all", "starred"]} onSetViewMode={onSetViewMode} />);
+    expect(screen.getByTestId("sliding-selection-indicator")).toHaveAttribute("data-selected-mode", "all");
+  });
+
+  it.each(["unread", "starred"] as const)(
+    "dims only the selected indicator when the selected %s mode is disabled",
+    (mode) => {
+      const otherMode = mode === "unread" ? "starred" : "unread";
+      const onSetViewMode = vi.fn();
+      const { rerender } = render(
+        <ArticleListFooter
+          viewMode={mode}
+          disabledModes={["unread", "all", "starred"]}
+          modes={["unread", "all", "starred"]}
+          onSetViewMode={onSetViewMode}
+        />,
+      );
+
+      const indicator = () => screen.getByTestId("sliding-selection-indicator");
+      const selectedButton = screen.getByRole("button", { name: new RegExp(mode, "i") });
+      expect(selectedButton).toBeDisabled();
+      expect(selectedButton).toHaveAttribute("aria-pressed", "true");
+      expect(indicator()).toHaveAttribute("data-selected-mode", mode);
+      expect(indicator()).toHaveClass("opacity-[0.45]");
+
+      rerender(
+        <ArticleListFooter
+          viewMode={mode}
+          disabledModes={[]}
+          modes={["unread", "all", "starred"]}
+          onSetViewMode={onSetViewMode}
+        />,
+      );
+      expect(indicator()).not.toHaveClass("opacity-[0.45]");
+
+      rerender(
+        <ArticleListFooter
+          viewMode={mode}
+          disabledModes={[otherMode]}
+          modes={["unread", "all", "starred"]}
+          onSetViewMode={onSetViewMode}
+        />,
+      );
+      expect(screen.getByRole("button", { name: new RegExp(mode, "i") })).toBeEnabled();
+      expect(screen.getByRole("button", { name: new RegExp(otherMode, "i") })).toBeDisabled();
+      expect(indicator()).not.toHaveClass("opacity-[0.45]");
+    },
+  );
+
   it("supports keyboard selection and keeps the indicator out of the accessibility tree", async () => {
     const user = userEvent.setup();
     const onSetViewMode = vi.fn();
