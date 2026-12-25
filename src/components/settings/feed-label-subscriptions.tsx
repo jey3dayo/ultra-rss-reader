@@ -1,18 +1,11 @@
 import { ChevronLeft, Plus } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
-import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
+import type { FeedTagDto } from "@/api/tauri-commands";
+import { FeedLabelAddSection, FeedLabelAssignedSection } from "@/components/settings/feed-label-subscription-sections";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SettingsSection } from "@/components/settings/shared/settings-section";
-import {
-  SETTINGS_DIVIDER_CLASS,
-  SETTINGS_LIST_ROW_CLASS,
-  SETTINGS_SECTION_PADDING_CLASS,
-} from "@/components/settings/shared/settings-surface";
-import { Checkbox, Input } from "@/design-system";
 import { useChangeFeedTags } from "@/hooks/use-feed-tags";
 import { useFeeds } from "@/hooks/use-feeds";
 import { resolveSiteHostLabel } from "@/lib/feed/feed";
@@ -26,52 +19,11 @@ type FeedLabelSubscriptionsViewProps = {
   onBack: () => void;
 };
 
-type FeedChecklistProps = {
-  feeds: readonly FeedDto[];
-  selected: readonly string[];
-  disabled: boolean;
-  onToggle: (feedId: string, checked: boolean) => void;
-};
-
 function toggleId(ids: readonly string[], id: string, checked: boolean) {
   if (checked) {
     return ids.includes(id) ? [...ids] : [...ids, id];
   }
   return ids.filter((value) => value !== id);
-}
-
-function FeedChecklist({ feeds, selected, disabled, onToggle }: FeedChecklistProps) {
-  const prefix = useId();
-  return (
-    <ul className="m-0 list-none p-0">
-      {feeds.map((feed) => {
-        const id = `${prefix}-${feed.id}`;
-        const host = resolveSiteHostLabel(feed.site_url, feed.url);
-        return (
-          <li key={feed.id} className={`border-b last:border-b-0 ${SETTINGS_DIVIDER_CLASS}`}>
-            <label
-              htmlFor={id}
-              className={`flex min-w-0 cursor-pointer items-center gap-2.5 ${SETTINGS_LIST_ROW_CLASS}`}
-            >
-              <Checkbox
-                id={id}
-                aria-label={feed.title}
-                checked={selected.includes(feed.id)}
-                disabled={disabled}
-                onCheckedChange={(checked) => onToggle(feed.id, checked)}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-foreground" dir="auto">
-                  {feed.title}
-                </span>
-                {host ? <span className="block truncate text-xs text-foreground-soft">{host}</span> : null}
-              </span>
-            </label>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabelSubscriptionsViewProps) {
@@ -132,6 +84,8 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
         .includes(normalizedQuery),
     );
   }, [availableFeeds, normalizedQuery]);
+  const selectedAssignedSet = useMemo(() => new Set(selectedAssigned), [selectedAssigned]);
+  const selectedCandidatesSet = useMemo(() => new Set(selectedCandidates), [selectedCandidates]);
 
   async function removeSelected() {
     if (!selectedAssigned.length || pending) return;
@@ -188,7 +142,10 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
           type="button"
           tone="subtle"
           size="compact"
-          onClick={onBack}
+          disabled={pending}
+          onClick={() => {
+            if (!pending) onBack();
+          }}
           className="gap-0.5 bg-transparent px-2 shadow-none"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
@@ -217,112 +174,37 @@ export function FeedLabelSubscriptionsView({ accountId, tag, onBack }: FeedLabel
 
         {feeds !== undefined ? (
           <>
-            <SettingsSection
-              heading={t("labels.assigned_heading")}
-              headingAccessory={
-                <span className="text-xs tabular-nums text-foreground-muted">{assignedFeeds.length}</span>
-              }
-              surface="flat"
-              className={SETTINGS_SECTION_PADDING_CLASS}
-            >
-              <div className="space-y-3">
-                {assignedFeeds.length === 0 ? (
-                  <p className="text-sm text-foreground-soft">{t("labels.assigned_empty")}</p>
-                ) : (
-                  <FeedChecklist
-                    feeds={assignedFeeds}
-                    selected={selectedAssigned}
-                    disabled={pending}
-                    onToggle={(feedId, checked) => {
-                      setRemoveError(null);
-                      setSelectedAssigned((current) => toggleId(current, feedId, checked));
-                    }}
-                  />
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <SettingsLoadingActionButton
-                    type="button"
-                    size="compact"
-                    loading={pendingKind === "remove"}
-                    loadingLabel={tc("saving")}
-                    disabled={!selectedAssigned.length || pending}
-                    onClick={() => void removeSelected()}
-                  >
-                    {t("labels.remove_action")}
-                  </SettingsLoadingActionButton>
-                  {selectedAssigned.length > 0 ? (
-                    <span role="status" className="text-xs tabular-nums text-foreground-soft">
-                      {t("labels.selected_count", { count: selectedAssigned.length })}
-                    </span>
-                  ) : null}
-                </div>
-                {removeError ? <SettingsErrorCard message={removeError} ariaLive="assertive" /> : null}
-              </div>
-            </SettingsSection>
+            <FeedLabelAssignedSection
+              feeds={assignedFeeds}
+              selected={selectedAssignedSet}
+              pending={pending}
+              pendingKind={pendingKind}
+              error={removeError}
+              onToggle={(feedId, checked) => {
+                setRemoveError(null);
+                setSelectedAssigned((current) => toggleId(current, feedId, checked));
+              }}
+              onRemove={() => void removeSelected()}
+            />
 
             {adding ? (
-              <SettingsSection
-                heading={t("labels.add_trigger")}
-                headingAccessory={
-                  <span className="text-xs tabular-nums text-foreground-muted">{availableFeeds.length}</span>
-                }
-                surface="flat"
-                className={SETTINGS_SECTION_PADDING_CLASS}
-              >
-                <div className="space-y-3">
-                  <Input
-                    ref={searchInputRef}
-                    type="search"
-                    aria-label={t("labels.add_search_label")}
-                    placeholder={t("labels.add_search_placeholder")}
-                    value={query}
-                    disabled={pending}
-                    onChange={(event) => setQuery(event.currentTarget.value)}
-                  />
-                  {filteredCandidates.length === 0 ? (
-                    <p className="text-sm text-foreground-soft">
-                      {availableFeeds.length === 0 ? t("labels.add_empty") : t("labels.add_no_match")}
-                    </p>
-                  ) : (
-                    <FeedChecklist
-                      feeds={filteredCandidates}
-                      selected={selectedCandidates}
-                      disabled={pending}
-                      onToggle={(feedId, checked) => {
-                        setAddError(null);
-                        setSelectedCandidates((current) => toggleId(current, feedId, checked));
-                      }}
-                    />
-                  )}
-                  {addError ? <SettingsErrorCard message={addError} ariaLive="assertive" /> : null}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SettingsLoadingActionButton
-                      type="button"
-                      size="compact"
-                      loading={pendingKind === "add"}
-                      loadingLabel={tc("adding")}
-                      disabled={!selectedCandidates.length || pending}
-                      onClick={() => void addSelected()}
-                    >
-                      {t("labels.add_submit")}
-                    </SettingsLoadingActionButton>
-                    <SettingsActionButton
-                      type="button"
-                      size="compact"
-                      tone="subtle"
-                      disabled={pending}
-                      onClick={closeAddPanel}
-                    >
-                      {tc("cancel")}
-                    </SettingsActionButton>
-                    {selectedCandidates.length > 0 ? (
-                      <span role="status" className="text-xs tabular-nums text-foreground-soft">
-                        {t("labels.selected_count", { count: selectedCandidates.length })}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </SettingsSection>
+              <FeedLabelAddSection
+                feeds={filteredCandidates}
+                availableCount={availableFeeds.length}
+                selected={selectedCandidatesSet}
+                query={query}
+                pending={pending}
+                pendingKind={pendingKind}
+                error={addError}
+                searchInputRef={searchInputRef}
+                onQueryChange={setQuery}
+                onToggle={(feedId, checked) => {
+                  setAddError(null);
+                  setSelectedCandidates((current) => toggleId(current, feedId, checked));
+                }}
+                onAdd={() => void addSelected()}
+                onCancel={closeAddPanel}
+              />
             ) : (
               <SettingsActionButton
                 ref={addTriggerRef}

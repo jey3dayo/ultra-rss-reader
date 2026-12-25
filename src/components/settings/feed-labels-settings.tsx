@@ -60,7 +60,7 @@ export function FeedLabelsSettings() {
   );
 }
 
-function AccountLabelSync({ account }: { account: AccountDto }) {
+function AccountLabelSync({ account, disabled }: { account: AccountDto; disabled: boolean }) {
   const { t } = useTranslation("settings");
   if (account.kind !== "FreshRss") {
     return (
@@ -72,12 +72,12 @@ function AccountLabelSync({ account }: { account: AccountDto }) {
   }
 
   if (isValidRequiredHttpServerUrl(account.server_url ?? "")) {
-    return <FreshRssLabelSync accountId={account.id} />;
+    return <FreshRssLabelSync accountId={account.id} disabled={disabled} />;
   }
-  return <LabelSyncStatus accountId={account.id} state="off" />;
+  return <LabelSyncStatus accountId={account.id} state="off" disabled={disabled} />;
 }
 
-function FreshRssLabelSync({ accountId }: { accountId: string }) {
+function FreshRssLabelSync({ accountId, disabled }: { accountId: string; disabled: boolean }) {
   const sync = useFeedTagSync(accountId);
   const state = feedTagSyncSummary({
     status: sync.status,
@@ -85,17 +85,29 @@ function FreshRssLabelSync({ accountId }: { accountId: string }) {
     inboxFailed: sync.inboxFailed,
     pending: sync.pending,
   });
-  return <LabelSyncStatus accountId={accountId} state={state} />;
+  return <LabelSyncStatus accountId={accountId} state={state} disabled={disabled} />;
 }
 
-function LabelSyncStatus({ accountId, state }: { accountId: string; state: FeedTagSyncSummaryState }) {
+function LabelSyncStatus({
+  accountId,
+  state,
+  disabled,
+}: {
+  accountId: string;
+  state: FeedTagSyncSummaryState;
+  disabled: boolean;
+}) {
   const { t } = useTranslation("settings");
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p role="status" className="text-sm text-foreground-soft">
         {t("tag_sync.heading")}: {t(`tag_sync.summary_${state}`)}
       </p>
-      <SettingsActionButton size="compact" onClick={() => useUiStore.getState().openSettings("sync", accountId)}>
+      <SettingsActionButton
+        size="compact"
+        disabled={disabled}
+        onClick={() => useUiStore.getState().openSettings("sync", accountId)}
+      >
         {t("tag_sync.open_settings")}
       </SettingsActionButton>
     </div>
@@ -147,6 +159,7 @@ function AccountLabels({
   }, [selectedTagId]);
 
   const openSubscriptions = (tagId: string) => {
+    if (mutation.isPending) return;
     const viewport = contentRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
     listScrollTopRef.current = viewport?.scrollTop ?? 0;
     returnFocusTagIdRef.current = tagId;
@@ -214,7 +227,7 @@ function AccountLabels({
                   disabled={disabled}
                   onChange={onAccountChange}
                 />
-                <AccountLabelSync account={account} />
+                <AccountLabelSync account={account} disabled={disabled} />
               </div>
             )}
           />

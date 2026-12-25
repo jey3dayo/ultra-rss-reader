@@ -1,15 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createSampleAccounts } from "@tests/helpers/api-fixtures";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
+import { createDeferred, type Deferred } from "@tests/helpers/deferred";
 import { createModernMatchMedia } from "@tests/helpers/match-media";
 import { createTauriMockCallRecorder, setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, expect, it, vi } from "vitest";
 import { addFeedTagLinksArgs } from "@/api/schemas";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";
+import { getSettingsDirtyStateSnapshot } from "@/components/settings/hooks/settings-dirty-state-registry";
+import { SettingsDirtyStateRegistryProvider } from "@/components/settings/hooks/use-settings-dirty-state-registry";
 import { parseWithSchema } from "@/schemas/parse";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -68,10 +71,15 @@ const baseLabels: FeedTagDto[] = [
   { id: "news", account_id: "account-2", name: "News", feed_ids: ["feed-5"] },
 ];
 
-function setup() {
+function setup({ selectedAccountId = "account-1" }: { selectedAccountId?: string } = {}) {
   const labels = structuredClone(baseLabels);
   const feeds = structuredClone(baseFeeds);
   const failure = { addOnce: false, removeOnce: false };
+  const pending: {
+    create: Deferred<void> | null;
+    add: Deferred<void> | null;
+    remove: Deferred<void> | null;
+  } = { create: null, add: null, remove: null };
   const recorder = createTauriMockCallRecorder((command, args) => {
     switch (command) {
       case "list_accounts":
@@ -80,31 +88,60 @@ function setup() {
         return feeds.filter((item) => item.account_id === args.accountId);
       case "list_feed_tags":
         return labels.filter((tag) => tag.account_id === args.accountId);
+      case "create_feed_tag": {
+        const createEntry = () => {
+          const entry = { id: "new", account_id: args.accountId, name: args.name, feed_ids: [] };
+          labels.push(entry);
+          return entry;
+        };
+        if (pending.create) {
+          const gate = pending.create;
+          pending.create = null;
+          return gate.promise.then(createEntry);
+        }
+        return createEntry();
+      }
       case "add_feed_tag_links": {
-        if (failure.addOnce) {
-          failure.addOnce = false;
-          throw { type: "UserVisible", message: "Add failed" };
-        }
-        const { accountId, tagIds, feedIds } = parseWithSchema(addFeedTagLinksArgs, args);
-        for (const tag of labels) {
-          if (tag.account_id !== accountId || !tagIds.includes(tag.id)) continue;
-          for (const feedId of feedIds) {
-            if (!tag.feed_ids.includes(feedId)) tag.feed_ids.push(feedId);
+        const apply = () => {
+          if (failure.addOnce) {
+            failure.addOnce = false;
+            throw { type: "UserVisible", message: "Add failed" };
           }
+          const { accountId, tagIds, feedIds } = parseWithSchema(addFeedTagLinksArgs, args);
+          for (const tag of labels) {
+            if (tag.account_id !== accountId || !tagIds.includes(tag.id)) continue;
+            for (const feedId of feedIds) {
+              if (!tag.feed_ids.includes(feedId)) tag.feed_ids.push(feedId);
+            }
+          }
+          return null;
+        };
+        if (pending.add) {
+          const gate = pending.add;
+          pending.add = null;
+          return gate.promise.then(apply);
         }
-        return null;
+        return apply();
       }
       case "remove_feed_tag_links": {
-        if (failure.removeOnce) {
-          failure.removeOnce = false;
-          throw { type: "UserVisible", message: "Remove failed" };
+        const apply = () => {
+          if (failure.removeOnce) {
+            failure.removeOnce = false;
+            throw { type: "UserVisible", message: "Remove failed" };
+          }
+          const { accountId, tagIds, feedIds } = parseWithSchema(addFeedTagLinksArgs, args);
+          for (const tag of labels) {
+            if (tag.account_id !== accountId || !tagIds.includes(tag.id)) continue;
+            tag.feed_ids = tag.feed_ids.filter((feedId) => !feedIds.includes(feedId));
+          }
+          return null;
+        };
+        if (pending.remove) {
+          const gate = pending.remove;
+          pending.remove = null;
+          return gate.promise.then(apply);
         }
-        const { accountId, tagIds, feedIds } = parseWithSchema(addFeedTagLinksArgs, args);
-        for (const tag of labels) {
-          if (tag.account_id !== accountId || !tagIds.includes(tag.id)) continue;
-          tag.feed_ids = tag.feed_ids.filter((feedId) => !feedIds.includes(feedId));
-        }
-        return null;
+        return apply();
       }
       case "get_feed_tag_sync":
         return {
@@ -118,10 +155,15 @@ function setup() {
     }
   });
   setupTauriMocks(recorder.handler);
-  useUiStore.setState({ selectedAccountId: "account-1" });
+  useUiStore.setState({ selectedAccountId });
   const { wrapper } = createQueryWrapper();
-  render(<FeedLabelsSettings />, { wrapper });
-  return { calls: recorder.calls, labels, feeds, failure };
+  render(
+    <SettingsDirtyStateRegistryProvider>
+      <FeedLabelsSettings />
+    </SettingsDirtyStateRegistryProvider>,
+    { wrapper },
+  );
+  return { calls: recorder.calls, labels, feeds, failure, pending };
 }
 
 function requireScrollViewport(): HTMLElement {
@@ -207,6 +249,105 @@ it("adds searched subscriptions in bulk and removes only this tag while updating
   await user.click(screen.getByRole("button", { name: "Back" }));
   const workRow = await screen.findByTestId("tags-settings-row-work");
   expect(within(workRow).getByText("1 subscription")).toBeVisible();
+});
+
+it("keeps the detail view and pending lock until an add settles, then retains selection for retry", async () => {
+  const user = userEvent.setup();
+  const { calls, failure, pending } = setup();
+  await openDetail(user, "Work", 1);
+
+  await user.click(screen.getByRole("button", { name: "Add subscriptions" }));
+  await user.click(screen.getByRole("checkbox", { name: "Beta" }));
+  const gate = createDeferred<void>();
+  pending.add = gate;
+  failure.addOnce = true;
+  await user.click(screen.getByRole("button", { name: "Add" }));
+
+  const back = screen.getByRole("button", { name: "Back" });
+  expect(back).toBeDisabled();
+  expect(screen.getByTestId("feed-label-subscriptions-root")).toBeVisible();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({
+    pending: true,
+    blockingReasons: ["tag-save-pending"],
+  });
+
+  await act(async () => {
+    gate.resolve();
+    await gate.promise;
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not add the feed tag: Add failed");
+  expect(screen.getByRole("checkbox", { name: "Beta" })).toBeChecked();
+  expect(back).toBeEnabled();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, blockingReasons: [] });
+
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(calls.filter(({ cmd }) => cmd === "add_feed_tag_links")).toHaveLength(2));
+  await waitFor(() => expect(screen.getByText("2 subscriptions")).toBeVisible());
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, entries: [] });
+});
+
+it("keeps the detail view and pending lock until a remove settles, then retains selection for retry", async () => {
+  const user = userEvent.setup();
+  const { failure, pending } = setup();
+  await openDetail(user, "Work", 1);
+
+  await user.click(screen.getByRole("checkbox", { name: "Alpha" }));
+  const gate = createDeferred<void>();
+  pending.remove = gate;
+  failure.removeOnce = true;
+  await user.click(screen.getByRole("button", { name: "Remove tag" }));
+
+  const back = screen.getByRole("button", { name: "Back" });
+  expect(back).toBeDisabled();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({
+    pending: true,
+    blockingReasons: ["tag-save-pending"],
+  });
+
+  await act(async () => {
+    gate.resolve();
+    await gate.promise;
+  });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not remove the feed tag: Remove failed");
+  expect(screen.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
+  expect(back).toBeEnabled();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, blockingReasons: [] });
+});
+
+it("keeps the list write lock and blocks count, account, and sync navigation until the write settles", async () => {
+  const user = userEvent.setup();
+  const { pending } = setup({ selectedAccountId: "account-2" });
+  await screen.findByText("News");
+
+  const gate = createDeferred<void>();
+  pending.create = gate;
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "Reading");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+
+  const countButton = screen.getByRole("button", { name: "Open 1 subscription for News" });
+  expect(countButton).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Open sync settings" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Account" })).toBeDisabled();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({
+    pending: true,
+    blockingReasons: ["tag-save-pending"],
+  });
+
+  await user.click(countButton);
+  expect(screen.queryByTestId("feed-label-subscriptions-root")).not.toBeInTheDocument();
+  expect(screen.getByTestId("tags-settings-root")).toBeVisible();
+
+  await act(async () => {
+    gate.resolve();
+    await gate.promise;
+  });
+
+  expect(await screen.findByText("Reading")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Open 1 subscription for News" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Open sync settings" })).toBeEnabled();
+  expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, entries: [] });
 });
 
 it("keeps selections and search for retry after add and remove failures", async () => {

@@ -130,6 +130,7 @@ export function TagsSettingsView({
                             type="button"
                             size="compact"
                             tone="subtle"
+                            disabled={actionsDisabled}
                             aria-label={subscriptionCountAriaLabel?.(tag) ?? tag.countLabel}
                             data-feed-label-subscription-count={tag.id}
                             onClick={() => onOpenSubscriptions(tag.id)}
