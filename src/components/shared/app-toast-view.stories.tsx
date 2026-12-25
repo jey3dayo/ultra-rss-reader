@@ -1185,8 +1185,8 @@ function ToastStackBrowserUpdateOperationFixture() {
       </div>
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastRailLayout grouped railBounds={null}>
-          <UpdaterPendingSlot standalone={false} orderLast />
           {orderToastRailNodes(true, { primary, protectedCards, secondaryStack, followups })}
+          <UpdaterPendingSlot standalone={false} />
         </AppToastRailLayout>
       </div>
     </div>
@@ -1222,7 +1222,6 @@ function ToastStackBrowserRailUngroupedFixture() {
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastBottomStack bounded={false}>
           <AppToastRailLayout grouped={false} railBounds={null}>
-            <UpdaterPendingSlot standalone />
             <div className="pointer-events-auto shrink-0">
               <AppToastView
                 toastMessage={{
@@ -1235,6 +1234,7 @@ function ToastStackBrowserRailUngroupedFixture() {
                 testId="ungrouped-rail-toast"
               />
             </div>
+            <UpdaterPendingSlot standalone />
           </AppToastRailLayout>
         </AppToastBottomStack>
       </div>
@@ -1322,6 +1322,14 @@ function ToastStackTopAnchoredViewportFixture() {
       />
     </div>,
   ];
+  useLayoutEffect(() => {
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    return () => {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    };
+  }, []);
 
   return (
     <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
@@ -1332,6 +1340,7 @@ function ToastStackTopAnchoredViewportFixture() {
         <AppToastBottomStack topAnchored>
           <AppToastRailLayout grouped={false} railBounds={null}>
             {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups }, true)}
+            <UpdaterPendingSlot standalone={false} />
           </AppToastRailLayout>
         </AppToastBottomStack>
       </div>

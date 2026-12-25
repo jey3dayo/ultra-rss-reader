@@ -1697,6 +1697,129 @@ describe("AppShell", () => {
     }
   });
 
+  it("matches pending updater DOM and tab order to visual order in the grouped browser rail", async () => {
+    const user = userEvent.setup();
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart update", onClick: vi.fn() }],
+        },
+        operationToast: {
+          message: "Feed added",
+          variant: "feed-added",
+          actions: [{ label: "Open feed", onClick: vi.fn() }],
+        },
+        companionToast: null,
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+        ],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const rail = screen.getByTestId("browser-rail-toasts");
+      const updateToast = screen.getByTestId("app-toast");
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const followup = screen.getByTestId("feed-added-toast");
+      const pending = screen.getByTestId("updater-pending");
+      const pendingSlot = pending.closest(".toast-pending-slot");
+      expect(pendingSlot).not.toBeNull();
+      expect(pendingSlot).not.toHaveClass("order-last");
+      expect(rail.lastElementChild).toBe(pendingSlot);
+      expect(updateToast.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(protectedCard.compareDocumentPosition(followup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(followup.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const updateAction = within(updateToast).getByRole("button", { name: "Restart update" });
+      const pendingAction = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => updateAction.focus());
+      expect(updateAction).toHaveFocus();
+      const focusOrder: string[] = [];
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab();
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) break;
+        focusOrder.push(active.getAttribute("aria-label") ?? active.textContent?.trim() ?? "");
+        if (active === pendingAction) break;
+      }
+      expect(pendingAction).toHaveFocus();
+      expect(focusOrder.indexOf("Open feed")).toBeGreaterThanOrEqual(0);
+      expect(focusOrder.indexOf("Open feed")).toBeLessThan(focusOrder.indexOf("Restart again"));
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("matches pending updater DOM and tab order to visual order in top-anchored account settings", async () => {
+    const user = userEvent.setup();
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        settingsOpen: true,
+        settingsCategory: "accounts",
+        toastMessage: {
+          message: "Top latest",
+          actions: [{ label: "Act top latest", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+        ],
+        operationToast: null,
+        companionToast: null,
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      const primary = screen.getByTestId("app-toast");
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const pending = screen.getByTestId("updater-pending");
+      const pendingSlot = pending.closest<HTMLElement>(".toast-pending-slot");
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+      expect(pendingSlot).not.toBeNull();
+      expect(pendingSlot).not.toHaveClass("order-last");
+      expect(bottomStack).toContainElement(pendingSlot);
+      expect(pendingSlot?.parentElement?.lastElementChild).toBe(pendingSlot);
+      expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(protectedCard.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const primaryAction = within(primary).getByRole("button", { name: "Act top latest" });
+      const pendingAction = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => primaryAction.focus());
+      expect(primaryAction).toHaveFocus();
+      const focusOrder: string[] = [];
+      for (let step = 0; step < 12; step += 1) {
+        await user.tab();
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) break;
+        focusOrder.push(active.getAttribute("aria-label") ?? active.textContent?.trim() ?? "");
+        if (active === pendingAction) break;
+      }
+      expect(pendingAction).toHaveFocus();
+      expect(focusOrder.indexOf("Protected action")).toBeGreaterThanOrEqual(0);
+      expect(focusOrder.indexOf("Protected action")).toBeLessThan(focusOrder.indexOf("Restart again"));
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
   it("preserves the focused protected action while rail grouping and order change", async () => {
     vi.useFakeTimers();
     try {

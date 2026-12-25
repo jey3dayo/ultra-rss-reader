@@ -510,6 +510,13 @@ test("browser-open update operation followup stays inside the bounded browser ra
   const pending = page.getByTestId("updater-pending");
   await pending.scrollIntoViewIfNeeded();
   await expect(pending).toBeVisible();
+  const pendingSlot = page.locator(".toast-pending-slot");
+  await expect(pendingSlot).toHaveCount(1);
+  expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
+  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
+  expect(await group.evaluate((element) => element.lastElementChild?.classList.contains("toast-pending-slot"))).toBe(
+    true,
+  );
   const pendingBox = await pending.boundingBox();
   const pendingGroupBox = await group.boundingBox();
   expect(pendingBox).not.toBeNull();
@@ -716,6 +723,32 @@ test("top-anchored account-settings stack bounds height and keeps latest actions
   await expect(followupAction).toBeVisible();
   await followupAction.click();
   await expect(page.getByTestId("top-anchor-log")).toContainText("top followup");
+
+  const pending = page.getByTestId("updater-pending");
+  await pending.scrollIntoViewIfNeeded();
+  await expect(pending).toBeVisible();
+  const pendingSlot = page.locator(".toast-pending-slot");
+  await expect(pendingSlot).toHaveCount(1);
+  expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
+  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
+  const primaryBox = await page.getByTestId("app-toast").boundingBox();
+  const followupBox = await page.getByTestId("top-followup-toast").boundingBox();
+  const pendingBox = await pending.boundingBox();
+  expect(primaryBox).not.toBeNull();
+  expect(followupBox).not.toBeNull();
+  expect(pendingBox).not.toBeNull();
+  if (primaryBox && followupBox && pendingBox) {
+    expect(primaryBox.y).toBeLessThan(followupBox.y);
+    expect(followupBox.y).toBeLessThan(pendingBox.y);
+  }
+  const restartAgain = pending.getByRole("button", { name: "Restart again" });
+  const later = pending.getByRole("button", { name: "Later" });
+  await expect(restartAgain).toBeVisible();
+  await expect(later).toBeVisible();
+  await restartAgain.click();
+  await expect(restartAgain).toBeVisible();
+  await later.click();
+  await expect(pending).toHaveCount(0);
 });
 
 test("collapsed ordinary stack cue stays visible in the non-rail bottom stack", async ({ page }) => {

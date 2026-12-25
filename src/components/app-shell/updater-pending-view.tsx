@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -95,7 +94,7 @@ export function UpdaterPendingView() {
   );
 }
 
-export function UpdaterPendingSlot({ standalone, orderLast = false }: { standalone: boolean; orderLast?: boolean }) {
+export function UpdaterPendingSlot({ standalone }: { standalone: boolean }) {
   const pending = useUpdaterPendingStore((state) => state.pending);
   if (pending.status === "idle" || (pending.status === "attempting" && pending.kind === "download")) {
     return null;
@@ -106,10 +105,7 @@ export function UpdaterPendingSlot({ standalone, orderLast = false }: { standalo
       className={
         standalone
           ? "toast-pending-stack pointer-events-none flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain p-1 pr-2 [&>*]:shrink-0"
-          : cn(
-              "toast-pending-slot pointer-events-none flex min-w-0 max-w-full shrink-0 flex-col items-end",
-              orderLast && "order-last",
-            )
+          : "toast-pending-slot pointer-events-none flex min-w-0 max-w-full shrink-0 flex-col items-end"
       }
     >
       <UpdaterPendingView />
