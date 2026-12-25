@@ -208,6 +208,7 @@
   --motion-popup-offset: 4px;
   --motion-popup-scale-closed: 0.96;
   --motion-content-swap-offset: 4px;
+  --motion-settings-route-offset: 18px;
   --motion-settings-modal-offset: 10px;
   --motion-settings-modal-scale-closed: 0.985;
   --motion-state-toggle-scale-active: 1.04;

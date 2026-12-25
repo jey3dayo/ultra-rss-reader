@@ -212,6 +212,28 @@ html.vertical-wipe-transition::view-transition-new(root) {
   animation: motion-content-swap-enter var(--motion-duration-content-swap) var(--motion-ease-standard);
 }
 
+@keyframes motion-settings-route-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-settings-route-direction-offset));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.motion-settings-route[data-motion-route-direction="forward"] {
+  --motion-settings-route-direction-offset: calc(var(--motion-settings-route-offset) * 1);
+  animation: motion-settings-route-enter var(--motion-duration-content-swap) var(--motion-ease-standard);
+}
+
+.motion-settings-route[data-motion-route-direction="back"] {
+  --motion-settings-route-direction-offset: calc(var(--motion-settings-route-offset) * -1);
+  animation: motion-settings-route-enter var(--motion-duration-content-swap) var(--motion-ease-standard);
+}
+
 @keyframes motion-list-item-enter {
   from {
     opacity: 0;
@@ -718,6 +740,7 @@ html.vertical-wipe-transition::view-transition-new(root) {
   .motion-static-hover-surface,
   .motion-feed-selection-marker::before,
   .motion-content-swap,
+  .motion-settings-route,
   .motion-resize-surface,
   .motion-browser-overlay-panel,
   .motion-settings-modal,
@@ -802,6 +825,12 @@ html.vertical-wipe-transition::view-transition-new(root) {
     animation: none;
     opacity: 1;
     transform: translateY(0);
+  }
+
+  .motion-settings-route[data-motion-route-direction] {
+    animation: none;
+    opacity: 1;
+    transform: translateX(0);
   }
 
   .motion-state-toggle [data-state-toggle-icon="true"],

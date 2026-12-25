@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { cn } from "cn";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountDto } from "@/api/tauri-commands";
 import {
@@ -7,6 +8,7 @@ import {
 } from "@/components/settings/account-detail/feed-tag-sync-summary";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
+import { MOTION_DATA_ROUTE_DIRECTION_ATTRIBUTE, MOTION_SETTINGS_ROUTE_CLASS_NAME } from "@/constants/motion";
 import { FeedTagIcon, LabeledSelectRow } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { saveFeedTagColor, useFeedTagColors } from "@/hooks/use-feed-tag-colors";
@@ -14,6 +16,8 @@ import { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import { useUiStore } from "@/stores/ui-store";
+import { FeedLabelSubscriptionsView } from "./feed-label-subscriptions";
+import { useReducedMotionPreference } from "./hooks/use-reduced-motion-preference";
 import { NamedTagSettings } from "./tags-settings";
 
 export function FeedLabelsSettings() {
@@ -113,47 +117,109 @@ function AccountLabels({
   const tags = useFeedTags(account.id);
   const colors = useFeedTagColors(account.id);
   const mutation = useChangeFeedTags();
+  const reducedMotion = useReducedMotionPreference();
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [routeDirection, setRouteDirection] = useState<"forward" | "back" | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const listScrollTopRef = useRef(0);
+  const returnFocusTagIdRef = useRef<string | null>(null);
+  const restoreListRef = useRef(false);
   const pending = mutation.isPending ? mutation.variables?.kind : undefined;
+  const selectedTag = selectedTagId === null ? undefined : (tags.data ?? []).find(({ id }) => id === selectedTagId);
+  const showingDetail = selectedTag !== undefined;
+  const routeAnimated = !reducedMotion && routeDirection !== null;
+  const routeDirectionProps = routeAnimated ? { [MOTION_DATA_ROUTE_DIRECTION_ATTRIBUTE]: routeDirection } : {};
+
+  useLayoutEffect(() => {
+    if (selectedTagId !== null || !restoreListRef.current) return;
+    restoreListRef.current = false;
+    const root = contentRef.current;
+    if (!root) return;
+    const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    if (viewport) viewport.scrollTop = listScrollTopRef.current;
+    const tagId = returnFocusTagIdRef.current;
+    if (tagId === null) return;
+    const button = Array.from(root.querySelectorAll<HTMLElement>("[data-feed-label-subscription-count]")).find(
+      (item) => item.dataset.feedLabelSubscriptionCount === tagId,
+    );
+    button?.focus({ preventScroll: true });
+    if (viewport) viewport.scrollTop = listScrollTopRef.current;
+  }, [selectedTagId]);
+
+  const openSubscriptions = (tagId: string) => {
+    const viewport = contentRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    listScrollTopRef.current = viewport?.scrollTop ?? 0;
+    returnFocusTagIdRef.current = tagId;
+    setRouteDirection("forward");
+    setSelectedTagId(tagId);
+  };
+
+  const backToList = () => {
+    setRouteDirection("back");
+    restoreListRef.current = true;
+    setSelectedTagId(null);
+  };
+
   return (
-    <NamedTagSettings
-      kind="label"
-      draft={draft}
-      labelAccount={{
-        name: account.name,
-        canSync: account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? ""),
-      }}
-      tags={(tags.data ?? []).map(({ id, name, feed_ids }) => ({
-        id,
-        name,
-        color: colors.get(id) ?? null,
-        countLabel: t("labels.subscription_count", { count: feed_ids.length }),
-        subscriptionCount: feed_ids.length,
-      }))}
-      writable={tags.data !== undefined && !tags.isError}
-      loadPending={tags.isPending}
-      loadFailureState={tags.isError ? t("labels.load_failed") : null}
-      retryLoad={() => void tags.refetch()}
-      creating={pending === "create"}
-      renaming={pending === "rename"}
-      deleting={pending === "delete"}
-      create={(name) => mutation.mutateAsync({ kind: "create", accountId: account.id, name })}
-      rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
-      saveLocalColor={(tagId, color) => saveFeedTagColor(account.id, tagId, color)}
-      remove={(tagId) => mutation.mutateAsync({ kind: "delete", accountId: account.id, tagId })}
-      before={(disabled) => (
-        <div className="space-y-3">
-          <LabeledSelectRow
-            label={t("labels.account")}
-            name="labels-account"
-            settingsControlId="manage-labels"
-            value={account.id}
-            options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
-            disabled={disabled}
-            onChange={onAccountChange}
+    <div ref={contentRef} className="h-full min-h-0">
+      <div
+        key={showingDetail ? `detail-${selectedTag.id}` : "list"}
+        data-testid="feed-labels-route"
+        {...routeDirectionProps}
+        className={cn("h-full min-h-0", routeAnimated && MOTION_SETTINGS_ROUTE_CLASS_NAME)}
+      >
+        {showingDetail ? (
+          <FeedLabelSubscriptionsView accountId={account.id} tag={selectedTag} onBack={backToList} />
+        ) : (
+          <NamedTagSettings
+            kind="label"
+            draft={draft}
+            labelAccount={{
+              name: account.name,
+              canSync: account.kind === "FreshRss" && isValidRequiredHttpServerUrl(account.server_url ?? ""),
+            }}
+            tags={(tags.data ?? []).map(({ id, name, feed_ids }) => ({
+              id,
+              name,
+              color: colors.get(id) ?? null,
+              countLabel: t("labels.subscription_count", { count: feed_ids.length }),
+              subscriptionCount: feed_ids.length,
+            }))}
+            writable={tags.data !== undefined && !tags.isError}
+            loadPending={tags.isPending}
+            loadFailureState={tags.isError ? t("labels.load_failed") : null}
+            retryLoad={() => void tags.refetch()}
+            creating={pending === "create"}
+            renaming={pending === "rename"}
+            deleting={pending === "delete"}
+            create={(name) => mutation.mutateAsync({ kind: "create", accountId: account.id, name })}
+            rename={(tagId, name) => mutation.mutateAsync({ kind: "rename", accountId: account.id, tagId, name })}
+            saveLocalColor={(tagId, color) => saveFeedTagColor(account.id, tagId, color)}
+            remove={(tagId) => mutation.mutateAsync({ kind: "delete", accountId: account.id, tagId })}
+            onOpenSubscriptions={openSubscriptions}
+            subscriptionCountAriaLabel={(tag) =>
+              t("labels.open_subscriptions_aria", {
+                name: tag.name,
+                countLabel: tag.countLabel ?? "",
+              })
+            }
+            before={(disabled) => (
+              <div className="space-y-3">
+                <LabeledSelectRow
+                  label={t("labels.account")}
+                  name="labels-account"
+                  settingsControlId="manage-labels"
+                  value={account.id}
+                  options={accounts.map(({ id, name }) => ({ value: id, label: name }))}
+                  disabled={disabled}
+                  onChange={onAccountChange}
+                />
+                <AccountLabelSync account={account} />
+              </div>
+            )}
           />
-          <AccountLabelSync account={account} />
-        </div>
-      )}
-    />
+        )}
+      </div>
+    </div>
   );
 }
