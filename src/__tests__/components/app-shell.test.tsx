@@ -1624,6 +1624,8 @@ describe("AppShell", () => {
       render(<AppShell />, { wrapper: createWrapper() });
 
       const pending = screen.getByTestId("updater-pending");
+      const pendingWrapper = pending.closest<HTMLElement>("[data-toast-pending-stack], .toast-pending-slot");
+      const fixedToast = screen.getByTestId("app-toast");
       const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
       const later = within(pending).getByRole("button", { name: "Later" });
       act(() => restartAgain.focus());
@@ -1631,6 +1633,7 @@ describe("AppShell", () => {
       expect(pending.closest("[data-toast-pending-stack]")).not.toBeNull();
       expect(pending.closest("[data-toast-bottom-stack]")).toBeNull();
       expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      expect(pending.compareDocumentPosition(fixedToast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       act(() =>
         useUiStore.setState({
@@ -1644,19 +1647,25 @@ describe("AppShell", () => {
       const rail = screen.getByTestId("browser-rail-toasts");
       expect(rail).toContainElement(pending);
       expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
       expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
       expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
       expect(restartAgain).toHaveFocus();
       expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(
+        screen.getByTestId("app-toast").compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
 
       act(() => useUiStore.setState({ browserUrl: null }));
       const bottomStack = document.querySelector("[data-toast-bottom-stack]");
       expect(bottomStack).toContainElement(pending);
       expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
       expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
       expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
       expect(restartAgain).toHaveFocus();
       expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(pending.compareDocumentPosition(fixedToast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally {
       useUpdaterPendingStore.setState({ pending: { status: "idle" } });
     }
@@ -1671,7 +1680,7 @@ describe("AppShell", () => {
       useUiStore.setState({
         settingsOpen: true,
         settingsCategory: "general",
-        toastMessage: null,
+        toastMessage: { message: "Top latest" },
         operationToast: null,
         companionToast: null,
         toastStack: [],
@@ -1679,19 +1688,24 @@ describe("AppShell", () => {
       render(<AppShell />, { wrapper: createWrapper() });
 
       const pending = screen.getByTestId("updater-pending");
+      const pendingWrapper = pending.closest<HTMLElement>(".toast-pending-slot");
+      const toast = screen.getByTestId("app-toast");
       const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
       act(() => restartAgain.focus());
       expect(restartAgain).toHaveFocus();
       const bottomStack = document.querySelector("[data-toast-bottom-stack]");
       expect(bottomStack).toContainElement(pending);
+      expect(pending.compareDocumentPosition(toast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       act(() => useUiStore.setState({ settingsCategory: "accounts" }));
       expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
       expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
       expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(pending.closest(".toast-pending-slot")).toBe(pendingWrapper);
       expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
       expect(restartAgain).toHaveFocus();
       expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+      expect(toast.compareDocumentPosition(pending) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     } finally {
       useUpdaterPendingStore.setState({ pending: { status: "idle" } });
     }

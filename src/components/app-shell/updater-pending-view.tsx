@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { AppToastView } from "@/design-system";
 import { cancelPendingUpdate, retryPendingUpdate } from "@/hooks/updater/updater-pending-coordinator";
@@ -96,11 +96,49 @@ export function UpdaterPendingView() {
 
 export function UpdaterPendingSlot({ standalone }: { standalone: boolean }) {
   const pending = useUpdaterPendingStore((state) => state.pending);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const focusedControlRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && slotRef.current?.contains(target)) {
+        focusedControlRef.current = target;
+      } else {
+        focusedControlRef.current = null;
+      }
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || !slotRef.current?.contains(target)) {
+        focusedControlRef.current = null;
+      }
+    };
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const focused = focusedControlRef.current;
+    if (!focused?.isConnected) return;
+    if (!slotRef.current?.contains(focused)) return;
+    const active = document.activeElement;
+    if (active === focused) return;
+    if (active === document.body || active === null) {
+      focused.focus({ preventScroll: true });
+    }
+  });
+
   if (pending.status === "idle" || (pending.status === "attempting" && pending.kind === "download")) {
     return null;
   }
   return (
     <div
+      ref={slotRef}
       data-toast-pending-stack={standalone ? "" : undefined}
       className={
         standalone

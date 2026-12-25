@@ -295,7 +295,8 @@ function NotificationRailStack({
   toastNodes: readonly ReactNode[];
 }) {
   const standalonePending = !fitActions && inRail;
-  const railChildren = [...toastNodes, <UpdaterPendingSlot key="updater-pending" standalone={standalonePending} />];
+  const pendingSlot = <UpdaterPendingSlot key="updater-pending" standalone={standalonePending} />;
+  const railChildren = topAnchored || fitActions ? [...toastNodes, pendingSlot] : [pendingSlot, ...toastNodes];
 
   return (
     <AppToastBottomStack bounded={!inRail && !fitActions} topAnchored={topAnchored}>

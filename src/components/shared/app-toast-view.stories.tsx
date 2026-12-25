@@ -1222,6 +1222,7 @@ function ToastStackBrowserRailUngroupedFixture() {
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastBottomStack bounded={false}>
           <AppToastRailLayout grouped={false} railBounds={null}>
+            <UpdaterPendingSlot standalone />
             <div className="pointer-events-auto shrink-0">
               <AppToastView
                 toastMessage={{
@@ -1234,7 +1235,6 @@ function ToastStackBrowserRailUngroupedFixture() {
                 testId="ungrouped-rail-toast"
               />
             </div>
-            <UpdaterPendingSlot standalone />
           </AppToastRailLayout>
         </AppToastBottomStack>
       </div>
@@ -1352,6 +1352,77 @@ export const ToastStackTopAnchoredViewport: Story = {
   args: { toastMessage: { message: "比較" } },
   parameters: { layout: "fullscreen" },
   render: () => <ToastStackTopAnchoredViewportFixture />,
+};
+
+function ToastStackBottomPendingViewportFixture() {
+  const [log, setLog] = useState("none");
+  const [protectedToasts] = useState<ToastData[]>(() =>
+    Array.from({ length: 3 }, (_, index) => {
+      const number = index + 1;
+      return {
+        message: `Protected bottom ${number}`,
+        persistent: true,
+        actions: [{ label: `Protected bottom ${number} action`, onClick: () => setLog(`protected bottom ${number}`) }],
+      };
+    }),
+  );
+  useLayoutEffect(() => {
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    return () => {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    };
+  }, []);
+  const primary = (
+    <div key="primary" className="pointer-events-auto min-w-0 max-w-full shrink-0">
+      <AppToastView
+        toastMessage={{
+          message: "Bottom latest",
+          actions: [{ label: "Act bottom latest", onClick: () => setLog("bottom latest") }],
+        }}
+        onClose={() => setLog("bottom closed")}
+        position="static"
+        testId="bottom-pending-toast"
+      />
+    </div>
+  );
+  const protectedCards = (
+    <AppToastProtectedGroup key="protected" bounded={false}>
+      {protectedToasts.map((toast, index) => (
+        <div key={toast.message} className="pointer-events-auto min-w-0 max-w-full shrink-0">
+          <AppToastView
+            toastMessage={toast}
+            onClose={fn()}
+            position="static"
+            testId={`protected-bottom-${index + 1}`}
+          />
+        </div>
+      ))}
+    </AppToastProtectedGroup>
+  );
+
+  return (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div data-testid="bottom-pending-log" className="text-xs">
+        {log}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastBottomStack>
+          <AppToastRailLayout grouped={false} railBounds={null}>
+            <UpdaterPendingSlot standalone={false} />
+            {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups: [] })}
+          </AppToastRailLayout>
+        </AppToastBottomStack>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackBottomPendingViewport: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackBottomPendingViewportFixture />,
 };
 
 function ToastStackBottomCollapsedCueFixture() {

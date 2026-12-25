@@ -607,6 +607,78 @@ test("ungrouped browser-rail toast stays fixed outside the bounded pending stack
   expect(Math.abs(toastAfterPending.right - toastMetrics.right)).toBeLessThan(0.5);
 });
 
+test("default bottom stack keeps latest toast visible with pending updater", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-bottom-pending-viewport"));
+
+  const bottomStack = page.locator("[data-toast-bottom-stack]");
+  await expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+  const metrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    scrollTop: element.scrollTop,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(metrics.maxHeight).toBe("208px");
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.scrollTop).toBeGreaterThan(0);
+  expect(metrics.top).toBeGreaterThanOrEqual(0);
+  expect(metrics.bottom).toBeLessThanOrEqual(240);
+
+  const latest = page.getByTestId("bottom-pending-toast");
+  await expect(latest).toBeVisible();
+  const latestBox = await latest.boundingBox();
+  const stackBox = await bottomStack.boundingBox();
+  expect(latestBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (latestBox && stackBox) {
+    expect(latestBox.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(latestBox.y + latestBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height + 0.5);
+    expect(latestBox.y + latestBox.height).toBeGreaterThanOrEqual(stackBox.y + stackBox.height - 20);
+  }
+  const pendingSlot = page.locator(".toast-pending-slot");
+  await expect(pendingSlot).toHaveCount(1);
+  expect(await pendingSlot.evaluate((element) => getComputedStyle(element).order)).toBe("0");
+  expect(await pendingSlot.evaluate((element) => element.classList.contains("order-last"))).toBe(false);
+  expect(
+    await bottomStack.evaluate((element) => {
+      const pending = element.querySelector('[data-testid="updater-pending"]');
+      const latestToast = element.querySelector('[data-testid="bottom-pending-toast"]');
+      if (!(pending instanceof Node) || !(latestToast instanceof Node)) return false;
+      return Boolean(pending.compareDocumentPosition(latestToast) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+  ).toBe(true);
+  const latestAction = page.getByRole("button", { name: "Act bottom latest" });
+  await expect(latestAction).toBeVisible();
+  await latestAction.click();
+  await expect(page.getByTestId("bottom-pending-log")).toContainText("bottom latest");
+
+  const pending = page.getByTestId("updater-pending");
+  await pending.scrollIntoViewIfNeeded();
+  await expect(pending).toBeVisible();
+  const pendingBox = await pending.boundingBox();
+  const pendingStackBox = await bottomStack.boundingBox();
+  expect(pendingBox).not.toBeNull();
+  expect(pendingStackBox).not.toBeNull();
+  if (pendingBox && pendingStackBox) {
+    expect(pendingBox.y).toBeGreaterThanOrEqual(pendingStackBox.y - 0.5);
+    expect(pendingBox.y + pendingBox.height).toBeLessThanOrEqual(pendingStackBox.y + pendingStackBox.height + 0.5);
+  }
+  const restartAgain = pending.getByRole("button", { name: "Restart again" });
+  const later = pending.getByRole("button", { name: "Later" });
+  await expect(restartAgain).toBeVisible();
+  await expect(later).toBeVisible();
+  await restartAgain.click();
+  await expect(restartAgain).toBeVisible();
+  await later.click();
+  await expect(pending).toHaveCount(0);
+});
+
 test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-top-anchored-viewport"));
