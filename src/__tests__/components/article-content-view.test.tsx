@@ -532,6 +532,91 @@ describe("ArticleContentView", () => {
     await waitFor(() => expect(image).toHaveFocus());
   });
 
+  it("registers srcset-only and picture-source body images as preview triggers", async () => {
+    const onOpenImageLink = vi.fn();
+    render(
+      <ArticleContentView
+        onOpenImageLink={onOpenImageLink}
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<picture><source srcset='https://cdn.example.com/responsive-large.jpg 2x'><img srcset='https://cdn.example.com/responsive.jpg 1x' alt='Responsive image'></picture><picture><source srcset='https://cdn.example.com/picture-source.jpg 1x'><img alt='Picture source image'></picture><p><a href='https://example.com/original'><img srcset='https://cdn.example.com/linked-responsive.jpg 1x' alt='Linked responsive image'></a></p>",
+        })}
+      />,
+    );
+
+    const responsiveImage = screen.getByRole("img", { name: "Responsive image" });
+    const pictureSourceImage = screen.getByRole("img", { name: "Picture source image" });
+    const linkedImage = screen.getByRole("img", { name: "Linked responsive image" });
+    const linkedAnchor = screen.getByRole("link", { name: "Linked responsive image" });
+    expect(responsiveImage).toHaveAttribute("data-reader-image-preview-trigger", "true");
+    expect(responsiveImage).toHaveAttribute("tabindex", "0");
+    expect(pictureSourceImage).toHaveAttribute("data-reader-image-preview-trigger", "true");
+    expect(pictureSourceImage).toHaveAttribute("tabindex", "0");
+    expect(linkedImage).toHaveAttribute("data-reader-image-preview-trigger", "true");
+    expect(linkedAnchor).toHaveAttribute("aria-haspopup", "dialog");
+    Object.defineProperty(responsiveImage, "currentSrc", {
+      configurable: true,
+      value: "https://cdn.example.com/responsive-large.jpg",
+    });
+    Object.defineProperty(pictureSourceImage, "currentSrc", {
+      configurable: true,
+      value: "https://cdn.example.com/picture-source.jpg",
+    });
+    Object.defineProperty(linkedImage, "currentSrc", {
+      configurable: true,
+      value: "https://cdn.example.com/linked-responsive.jpg",
+    });
+
+    fireEvent.click(responsiveImage);
+    const responsiveDialog = await screen.findByRole("dialog", { name: "Responsive image" });
+    expect(within(responsiveDialog).getByRole("img", { name: "Responsive image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/responsive-large.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(pictureSourceImage);
+    const pictureDialog = await screen.findByRole("dialog", { name: "Picture source image" });
+    expect(within(pictureDialog).getByRole("img", { name: "Picture source image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/picture-source.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(linkedImage);
+    const linkedDialog = await screen.findByRole("dialog", { name: "Linked responsive image" });
+    expect(within(linkedDialog).getByRole("img", { name: "Linked responsive image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/linked-responsive.jpg",
+    );
+    fireEvent.click(within(linkedDialog).getByRole("button", { name: "Open original link" }));
+    await waitFor(() => expect(onOpenImageLink).toHaveBeenCalledWith("https://example.com/original"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("updates the preview aspect ratio when the preview image finishes loading", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized: "<p><img src='https://cdn.example.com/unloaded.jpg' alt='Unloaded image'></p>",
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("img", { name: "Unloaded image" }));
+    const dialog = await screen.findByRole("dialog", { name: "Unloaded image" });
+    const previewImage = within(dialog).getByRole("img", { name: "Unloaded image" });
+    expect(previewImage.style.width).toBe("976px");
+    expect(previewImage.style.height).toBe("549px");
+    Object.defineProperty(previewImage, "naturalWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(previewImage, "naturalHeight", { configurable: true, value: 2000 });
+    fireEvent.load(previewImage);
+    await waitFor(() => expect(previewImage.style.width).toBe("320px"));
+    expect(previewImage.style.height).toBe("640px");
+  });
+
   it("routes linked body image activation to the preview and exposes the original link action", async () => {
     const onOpenImageLink = vi.fn();
     render(
@@ -553,7 +638,7 @@ describe("ArticleContentView", () => {
     expect(onOpenImageLink).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Open original link" }));
-    expect(onOpenImageLink).toHaveBeenCalledWith("https://example.com/original");
+    await waitFor(() => expect(onOpenImageLink).toHaveBeenCalledWith("https://example.com/original"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(anchor).toHaveFocus());
 

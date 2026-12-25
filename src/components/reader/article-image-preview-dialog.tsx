@@ -69,7 +69,13 @@ export function ArticleImagePreviewDialog({
 }: ArticleImagePreviewDialogProps) {
   const { t } = useTranslation("reader");
   const viewport = useViewportSize();
-  const fit = preview ? fitArticleImagePreview(preview.aspectRatio, viewport.width, viewport.height) : null;
+  const [loadedAspectRatio, setLoadedAspectRatio] = useState<{ src: string; ratio: number } | null>(null);
+  const effectiveAspectRatio = preview
+    ? loadedAspectRatio?.src === preview.src
+      ? loadedAspectRatio.ratio
+      : preview.aspectRatio
+    : 16 / 9;
+  const fit = preview ? fitArticleImagePreview(effectiveAspectRatio, viewport.width, viewport.height) : null;
   const transform =
     preview && fit
       ? computeArticleImagePreviewTransform({
@@ -114,6 +120,12 @@ export function ArticleImagePreviewDialog({
               decoding="async"
               className="article-image-preview-media pointer-events-auto max-w-none rounded-lg object-contain shadow-elevation-3"
               style={mediaStyle}
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  setLoadedAspectRatio({ src: preview.src, ratio: naturalWidth / naturalHeight });
+                }
+              }}
             />
             {previewHref ? (
               <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">

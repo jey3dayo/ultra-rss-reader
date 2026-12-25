@@ -223,13 +223,13 @@ export function ArticleReaderBody({
 
   const handleReaderKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      const direction = getReaderScrollDirection(event);
-      if (direction === null) {
+      const viewport = viewportRef.current;
+      if (!viewport || !(event.target instanceof Node) || !viewport.contains(event.target)) {
         return;
       }
 
-      const viewport = viewportRef.current;
-      if (!viewport) {
+      const direction = getReaderScrollDirection(event);
+      if (direction === null) {
         return;
       }
 

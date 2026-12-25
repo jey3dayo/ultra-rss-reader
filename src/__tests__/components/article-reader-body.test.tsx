@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArticleDto, FeedDto } from "@/api/tauri-commands";
@@ -177,7 +177,9 @@ describe("ArticleReaderBody", () => {
     expect(openArticleInExternalBrowserMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Open original link" }));
-    expect(openArticleInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/posts/original");
+    await waitFor(() =>
+      expect(openArticleInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/posts/original"),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     openArticleInExternalBrowserMock.mockClear();
@@ -187,6 +189,27 @@ describe("ArticleReaderBody", () => {
 
     openArticleInExternalBrowserMock.mockClear();
     fireEvent(image, new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }));
+    expect(openArticleInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/posts/original");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("routes plain clicks on linked images without a safe source to the link", () => {
+    usePreferencesStore.setState({ prefs: { open_links: "default_browser" } });
+    render(
+      <ArticleReaderBody
+        article={{
+          ...baseArticle,
+          content_sanitized:
+            "<p><a href='/posts/original'><img src='https://localhost/private.jpg' alt='Broken linked image'></a></p>",
+        }}
+        hasNextArticle={true}
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Broken linked image" });
+    expect(image).not.toHaveAttribute("src");
+    expect(image).not.toHaveAttribute("data-reader-image-preview-trigger");
+    fireEvent.click(image);
     expect(openArticleInExternalBrowserMock).toHaveBeenCalledWith("https://example.com/posts/original");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -212,6 +235,36 @@ describe("ArticleReaderBody", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(anchor).toHaveFocus());
+  });
+
+  it("does not let preview keyboard events scroll the article behind the dialog", async () => {
+    const { container } = render(
+      <ArticleReaderBody
+        article={{
+          ...baseArticle,
+          content_sanitized:
+            "<p><a href='/posts/original'><img src='https://cdn.example.com/body.jpg' alt='Linked body'></a></p>",
+        }}
+        hasNextArticle={true}
+      />,
+    );
+    const viewport = container.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    if (!viewport) throw new Error("Expected the article scroll viewport");
+    viewport.scrollTop = 120;
+
+    fireEvent.click(screen.getByRole("img", { name: "Linked body" }));
+    const dialog = await screen.findByRole("dialog", { name: "Linked body" });
+    const closeButton = within(dialog).getByRole("button", { name: "Close image preview" });
+    const linkButton = within(dialog).getByRole("button", { name: "Open original link" });
+
+    for (const button of [closeButton, linkButton]) {
+      for (const key of [" ", "ArrowDown", "ArrowUp"]) {
+        const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(viewport.scrollTop).toBe(120);
+      }
+    }
   });
 
   it("restores the article scroll position and source focus after closing the image preview", async () => {

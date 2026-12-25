@@ -51,6 +51,14 @@ export function isArticleBodyImagePreviewOnlyLink(anchor: HTMLAnchorElement): bo
   );
 }
 
+export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boolean {
+  if (image.getAttribute("src") || image.getAttribute("srcset")) {
+    return true;
+  }
+  const picture = image.closest("picture");
+  return picture !== null && picture.querySelector("source[srcset]") !== null;
+}
+
 export function fitArticleImagePreview(
   aspectRatio: number,
   viewportWidth: number,
