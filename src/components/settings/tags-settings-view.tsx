@@ -31,7 +31,7 @@ type TagsSettingsViewProps = {
   emptyState: string;
   loadPending?: boolean;
   loadFailureState?: string | null;
-  retryLoad?: () => void;
+  retryLoad?: () => Promise<boolean> | undefined;
   before?: ReactNode;
   createForm?: ReactNode;
   actionsDisabled?: boolean;
@@ -132,13 +132,7 @@ export function TagsSettingsView({
         }
       } else {
         pendingRetryFocusRef.current = false;
-        const handles = Array.from(
-          listRef.current?.querySelectorAll<HTMLButtonElement>("[data-tag-reorder-handle]") ?? [],
-        );
-        const movedHandle = handles.find(
-          (handle) => handle.dataset.tagReorderHandle === lastReorderTagIdRef.current && !handle.disabled,
-        );
-        (movedHandle ?? handles.find((handle) => !handle.disabled))?.focus({ preventScroll: true });
+        focusTagReorderHandle(listRef, lastReorderTagIdRef.current);
       }
     }
   }, [listRef, reorderFailure, reordering]);
@@ -149,8 +143,17 @@ export function TagsSettingsView({
     onRetryReorder(reorderFailure.orderedIds);
   };
 
-  const handleRefreshReorder = () => {
-    retryLoad?.();
+  const handleRefreshReorder = async () => {
+    if (!retryLoad) return;
+    const outcome = retryLoad();
+    if (!(outcome instanceof Promise)) return;
+    const succeeded = await outcome;
+    if (!succeeded) {
+      const button = retryButtonRef.current;
+      if (button && !button.disabled) button.focus({ preventScroll: true });
+      return;
+    }
+    requestAnimationFrame(() => focusTagReorderHandle(listRef, lastReorderTagIdRef.current));
   };
 
   const handleReorderKeyDown = (tag: TagsSettingsListItem, event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -215,7 +218,12 @@ export function TagsSettingsView({
             <div className="flex flex-wrap items-center gap-2">
               <SettingsErrorCard message={loadFailureState} />
               {retryLoad && (
-                <SettingsActionButton onClick={retryLoad} disabled={loadPending}>
+                <SettingsActionButton
+                  onClick={() => {
+                    void retryLoad();
+                  }}
+                  disabled={loadPending}
+                >
                   {t("tag_manage.reload")}
                 </SettingsActionButton>
               )}
@@ -440,6 +448,12 @@ function TagSettingsRow({
       />
     </li>
   );
+}
+
+function focusTagReorderHandle(listRef: RefObject<HTMLUListElement | null>, preferredTagId: string | null) {
+  const handles = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("[data-tag-reorder-handle]") ?? []);
+  const preferred = handles.find((handle) => handle.dataset.tagReorderHandle === preferredTagId && !handle.disabled);
+  (preferred ?? handles.find((handle) => !handle.disabled))?.focus({ preventScroll: true });
 }
 
 function hasMatchingTagIds(orderedIds: readonly string[], tagIds: readonly string[]): boolean {

@@ -291,6 +291,31 @@ describe("TagsSettingsView reordering", () => {
     expect(onRetryReorder).not.toHaveBeenCalled();
   });
 
+  it("returns focus to the reload action after a failed reload without stealing it later", async () => {
+    const user = userEvent.setup();
+    const retryLoad = vi.fn(async () => false);
+    const failure = { message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] };
+    const renderView = (reorderFailure: typeof failure | null) => (
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onReorder={vi.fn(async () => true)}
+        reorderFailure={reorderFailure}
+        onRetryReorder={vi.fn()}
+        retryLoad={retryLoad}
+      />
+    );
+    const { rerender } = render(renderView(failure));
+
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reload" })).toHaveFocus());
+
+    rerender(renderView(null));
+    expect(screen.getByRole("button", { name: "Drag Later" })).not.toHaveFocus();
+  });
+
   it("localizes the reorder failure banner in Japanese", async () => {
     await i18n.changeLanguage("ja");
     render(

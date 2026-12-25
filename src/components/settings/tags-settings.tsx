@@ -123,7 +123,7 @@ type NamedTagSettingsProps = {
   writable: boolean;
   loadPending?: boolean;
   loadFailureState?: string | null;
-  retryLoad?: () => void;
+  retryLoad?: () => Promise<boolean> | undefined;
   draft?: { name: string; setName: (name: string) => void };
   labelAccount?: { name: string; canSync: boolean };
   creating: boolean;
@@ -474,11 +474,12 @@ export function TagsSettings() {
       writable={tags.data !== undefined && !tags.isError}
       loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("tags.load_failed") : null}
-      retryLoad={() => {
+      retryLoad={async () => {
         const failedVersion = reorder.failure?.version;
-        void tags.refetch().then((result) => {
-          if (!result.isError && failedVersion !== undefined) reorder.clearFailure(failedVersion);
-        });
+        const result = await tags.refetch();
+        if (result.isError) return false;
+        if (failedVersion !== undefined) reorder.clearFailure(failedVersion);
+        return true;
       }}
       creating={create.isPending}
       renaming={rename.isPending}

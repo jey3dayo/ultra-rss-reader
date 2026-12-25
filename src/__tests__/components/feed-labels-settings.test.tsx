@@ -452,5 +452,6 @@ it("keeps a stale reorder failure visible after a tag change and reloads the lis
   const listCallsBeforeReload = calls.filter(({ cmd }) => cmd === "list_feed_tags").length;
   await user.click(within(alert).getByRole("button", { name: "Reload" }));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Art" })).toHaveFocus());
   expect(calls.filter(({ cmd }) => cmd === "list_feed_tags").length).toBeGreaterThan(listCallsBeforeReload);
 });
