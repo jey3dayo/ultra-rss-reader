@@ -44,6 +44,7 @@ describe("storage constants", () => {
         STORAGE_KEYS.folderOrderConfirmations,
         STORAGE_KEYS.feedTagColors,
         STORAGE_KEYS.feedTagSyncWarnings,
+        STORAGE_KEYS.feedTagSyncGlobalWarning,
       ],
       privateDataExportKeys: [
         STORAGE_KEYS.theme,

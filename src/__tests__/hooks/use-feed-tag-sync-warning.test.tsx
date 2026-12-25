@@ -33,7 +33,7 @@ const idleStatus = {
 describe("useFeedTagSync warning resolution", () => {
   beforeEach(() => {
     localStorage.clear();
-    useFeedTagSyncWarningStore.setState({ accountIds: new Set() });
+    useFeedTagSyncWarningStore.setState({ accountIds: new Set(), globalWarning: false });
     recordNotificationHistoryEntryMock.mockReset();
     recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
     vi.mocked(getFeedTagSync).mockReset();
