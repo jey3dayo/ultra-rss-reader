@@ -214,7 +214,7 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
     onExpandedChange: setToastStackExpanded,
     placement: toastPlacement,
     railBounds: inRail ? railBounds : null,
-    expandOnHover: !inRail,
+    expandOnHover: !inRail && !fitActions,
     className: stackClassName,
   };
   const primary = usesPrimaryStack ? (
@@ -261,7 +261,7 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
   ));
 
   const toastNodes = orderToastRailNodes(
-    inRail,
+    inRail || fitActions,
     {
       primary,
       protectedCards,
@@ -271,15 +271,16 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
     topAnchored,
   );
   const updaterPending = <UpdaterPendingView key="updater-pending" />;
+  const railChildren = topAnchored || fitActions ? [...toastNodes, updaterPending] : [updaterPending, ...toastNodes];
   const toastRail = (
     <AppToastRailLayout key="toast-rail" grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {toastNodes}
+      {railChildren}
     </AppToastRailLayout>
   );
 
   return (
-    <AppToastBottomStack bounded={!inRail && !fitActions} topAnchored={topAnchored}>
-      {topAnchored ? [toastRail, updaterPending] : [updaterPending, toastRail]}
+    <AppToastBottomStack bounded={!fitActions} topAnchored={topAnchored}>
+      {toastRail}
     </AppToastBottomStack>
   );
 }

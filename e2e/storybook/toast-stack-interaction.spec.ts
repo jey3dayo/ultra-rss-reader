@@ -403,6 +403,7 @@ test("browser-open update operation followup stays inside the bounded browser ra
     scrollHeight: element.scrollHeight,
     maxHeight: getComputedStyle(element).maxHeight,
     overflowY: getComputedStyle(element).overflowY,
+    scrollTop: element.scrollTop,
     top: element.getBoundingClientRect().top,
     bottom: element.getBoundingClientRect().bottom,
   }));
@@ -410,6 +411,7 @@ test("browser-open update operation followup stays inside the bounded browser ra
   expect(metrics.overflowY).toBe("auto");
   expect(metrics.clientHeight).toBeLessThanOrEqual(208);
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.scrollTop).toBe(0);
   expect(metrics.top).toBeGreaterThanOrEqual(0);
   expect(metrics.bottom).toBeLessThanOrEqual(240);
 
@@ -419,22 +421,53 @@ test("browser-open update operation followup stays inside the bounded browser ra
   expect(inset).toBeGreaterThan(0);
   expect(inset).toBeLessThanOrEqual(240 - 16);
 
-  const followup = group.getByTestId("feed-added-toast");
-  await expect(followup).toContainText("Feed added in browser");
-  await expect(group.getByTestId("browser-update-operation-toast")).toHaveCount(1);
-  await expect(group.getByTestId("protected-browser-rail-1")).toHaveCount(1);
-  const operationAction = page.getByRole("button", { name: "Open added feed" });
-  await expect(operationAction).toBeVisible();
-  const actionBox = await operationAction.boundingBox();
-  const groupBox = await group.boundingBox();
-  expect(actionBox).not.toBeNull();
-  expect(groupBox).not.toBeNull();
-  if (actionBox && groupBox) {
-    expect(actionBox.y).toBeGreaterThanOrEqual(groupBox.y - 0.5);
-    expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(groupBox.y + groupBox.height + 0.5);
+  const updateToast = group.getByTestId("browser-update-operation-toast");
+  await expect(updateToast).toContainText("Update ready in browser");
+  const updateAction = page.getByRole("button", { name: "Restart update" });
+  await expect(updateAction).toBeVisible();
+  const updateToastBox = await updateToast.boundingBox();
+  const updateActionBox = await updateAction.boundingBox();
+  const initialGroupBox = await group.boundingBox();
+  expect(updateToastBox).not.toBeNull();
+  expect(updateActionBox).not.toBeNull();
+  expect(initialGroupBox).not.toBeNull();
+  if (updateToastBox && updateActionBox && initialGroupBox) {
+    expect(updateToastBox.y).toBeGreaterThanOrEqual(initialGroupBox.y - 0.5);
+    expect(updateToastBox.y + updateToastBox.height).toBeLessThanOrEqual(
+      initialGroupBox.y + initialGroupBox.height + 0.5,
+    );
+    expect(updateActionBox.y).toBeGreaterThanOrEqual(initialGroupBox.y - 0.5);
+    expect(updateActionBox.y + updateActionBox.height).toBeLessThanOrEqual(
+      initialGroupBox.y + initialGroupBox.height + 0.5,
+    );
   }
-  await operationAction.click();
-  await expect(page.getByTestId("browser-update-operation-log")).toContainText("feed added");
+  await updateAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("restart");
+
+  const stack = page.getByTestId("app-toast-stack");
+  await stack.scrollIntoViewIfNeeded();
+  await expect(stack).toHaveAttribute("data-expanded", "false");
+  const scrollTopBeforeHover = await group.evaluate((element) => element.scrollTop);
+  const boxBeforeHover = await group.boundingBox();
+  await stack.hover();
+  await page.waitForTimeout(150);
+  await expect(stack).toHaveAttribute("data-expanded", "false");
+  expect(await group.evaluate((element) => element.scrollTop)).toBe(scrollTopBeforeHover);
+  const boxAfterHover = await group.boundingBox();
+  expect(boxBeforeHover).not.toBeNull();
+  expect(boxAfterHover).not.toBeNull();
+  if (boxBeforeHover && boxAfterHover) {
+    expect(Math.abs(boxAfterHover.y - boxBeforeHover.y)).toBeLessThan(0.5);
+    expect(Math.abs(boxAfterHover.height - boxBeforeHover.height)).toBeLessThan(0.5);
+  }
+
+  await page.getByText("Ordinary rail latest", { exact: true }).click();
+  await expect(stack).toHaveAttribute("data-expanded", "true");
+  const ordinaryAction = page.getByRole("button", { name: "Act ordinary rail latest" });
+  await ordinaryAction.scrollIntoViewIfNeeded();
+  await expect(ordinaryAction).toBeVisible();
+  await ordinaryAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("ordinary latest");
 
   const recoveryAction = page.getByRole("button", { name: "Retry rail recovery" });
   await recoveryAction.scrollIntoViewIfNeeded();
@@ -456,11 +489,43 @@ test("browser-open update operation followup stays inside the bounded browser ra
   await protectedAction.click();
   await expect(page.getByTestId("browser-update-operation-log")).toContainText("protected rail 3");
 
-  const updateAction = page.getByRole("button", { name: "Restart update" });
-  await updateAction.scrollIntoViewIfNeeded();
-  await expect(updateAction).toBeVisible();
-  await updateAction.click();
-  await expect(page.getByTestId("browser-update-operation-log")).toContainText("restart");
+  const followup = group.getByTestId("feed-added-toast");
+  await expect(followup).toContainText("Feed added in browser");
+  const operationAction = page.getByRole("button", { name: "Open added feed" });
+  await operationAction.scrollIntoViewIfNeeded();
+  await expect(operationAction).toBeVisible();
+  const operationBox = await operationAction.boundingBox();
+  const operationGroupBox = await group.boundingBox();
+  expect(operationBox).not.toBeNull();
+  expect(operationGroupBox).not.toBeNull();
+  if (operationBox && operationGroupBox) {
+    expect(operationBox.y).toBeGreaterThanOrEqual(operationGroupBox.y - 0.5);
+    expect(operationBox.y + operationBox.height).toBeLessThanOrEqual(
+      operationGroupBox.y + operationGroupBox.height + 0.5,
+    );
+  }
+  await operationAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("feed added");
+
+  const pending = page.getByTestId("updater-pending");
+  await pending.scrollIntoViewIfNeeded();
+  await expect(pending).toBeVisible();
+  const pendingBox = await pending.boundingBox();
+  const pendingGroupBox = await group.boundingBox();
+  expect(pendingBox).not.toBeNull();
+  expect(pendingGroupBox).not.toBeNull();
+  if (pendingBox && pendingGroupBox) {
+    expect(pendingBox.y).toBeGreaterThanOrEqual(pendingGroupBox.y - 0.5);
+    expect(pendingBox.y + pendingBox.height).toBeLessThanOrEqual(pendingGroupBox.y + pendingGroupBox.height + 0.5);
+  }
+  const restartAgain = pending.getByRole("button", { name: "Restart again" });
+  const later = pending.getByRole("button", { name: "Later" });
+  await expect(restartAgain).toBeVisible();
+  await expect(later).toBeVisible();
+  await restartAgain.click();
+  await expect(restartAgain).toBeVisible();
+  await later.click();
+  await expect(pending).toHaveCount(0);
 });
 
 test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {

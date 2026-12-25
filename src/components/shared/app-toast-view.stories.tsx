@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, within } from "storybook/test";
+import { UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
+import { useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
 import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { orderToastRailNodes } from "@/lib/ui/toast-stack";
@@ -1078,6 +1080,24 @@ export const ToastStackBrowserUpdateViewport: Story = {
 
 function ToastStackBrowserUpdateOperationFixture() {
   const [log, setLog] = useState("none");
+  const [ordinaryToasts, setOrdinaryToasts] = useState<ToastData[]>([
+    {
+      message: "Ordinary rail latest",
+      actions: [{ label: "Act ordinary rail latest", onClick: () => setLog("ordinary latest") }],
+    },
+    {
+      message: "Ordinary rail older",
+      actions: [{ label: "Act ordinary rail older", onClick: () => setLog("ordinary older") }],
+    },
+  ]);
+  useLayoutEffect(() => {
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    return () => {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    };
+  }, []);
   const protectedToasts: ToastData[] = [
     {
       message: "Recover browser rail",
@@ -1133,6 +1153,19 @@ function ToastStackBrowserUpdateOperationFixture() {
       <AppToastView toastMessage={followup} onClose={fn()} position="static" testId="feed-added-toast" />
     </div>,
   ];
+  const secondaryStack = (
+    <AppToastStack
+      key="secondary-stack"
+      toasts={ordinaryToasts}
+      onClose={(toast) => {
+        setOrdinaryToasts((current) => current.filter((candidate) => candidate !== toast));
+        setLog("ordinary closed");
+      }}
+      placement={APP_TOAST_PLACEMENTS.bottomRight}
+      expandOnHover={false}
+      className="min-w-0 max-w-full"
+    />
+  );
 
   return (
     <div
@@ -1152,7 +1185,8 @@ function ToastStackBrowserUpdateOperationFixture() {
       </div>
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastRailLayout grouped railBounds={null}>
-          {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups })}
+          {orderToastRailNodes(true, { primary, protectedCards, secondaryStack, followups })}
+          <UpdaterPendingView />
         </AppToastRailLayout>
       </div>
     </div>

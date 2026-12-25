@@ -1477,12 +1477,92 @@ describe("AppShell", () => {
     expect(rail).toContainElement(followup);
     expect(rail).toContainElement(exportFollowup);
     expect(rail).toContainElement(recovery);
+    expect(updateToast.compareDocumentPosition(followup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(updateToast.compareDocumentPosition(exportFollowup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(updateToast.compareDocumentPosition(recovery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(followup).getByRole("button", { name: "Open feed" }));
     expect(openFeed).toHaveBeenCalledOnce();
     fireEvent.click(within(exportFollowup).getByRole("button", { name: "Reveal export" }));
     expect(revealExport).toHaveBeenCalledOnce();
     fireEvent.click(recovery);
     expect(retryRecovery).toHaveBeenCalledOnce();
+  });
+
+  it("disables hover expansion for an ordinary stack grouped in the docked browser rail", () => {
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart", onClick: vi.fn() }],
+      },
+      operationToast: {
+        message: "Feed added",
+        variant: "feed-added",
+        actions: [{ label: "Open feed", onClick: vi.fn() }],
+      },
+      toastStack: [
+        { message: "Ordinary rail latest", actions: [{ label: "Act latest", onClick: vi.fn() }] },
+        { message: "Ordinary rail older", actions: [{ label: "Act older", onClick: vi.fn() }] },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const rail = screen.getByTestId("browser-rail-toasts");
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(rail).toContainElement(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+    fireEvent.pointerEnter(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    fireEvent.keyDown(stack, { key: "Escape" });
+    expect(stack).toHaveAttribute("data-expanded", "false");
+    fireEvent.click(within(stack).getByText("Ordinary rail latest"));
+    expect(stack).toHaveAttribute("data-expanded", "true");
+  });
+
+  it("keeps pending updater controls inside the bounded browser rail group", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart update", onClick: vi.fn() }],
+        },
+        operationToast: {
+          message: "Feed added",
+          variant: "feed-added",
+          actions: [{ label: "Open feed", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected browser notice",
+            persistent: true,
+            actions: [{ label: "Protected browser action", onClick: vi.fn() }],
+          },
+        ],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const rail = screen.getByTestId("browser-rail-toasts");
+      const pending = screen.getByTestId("updater-pending");
+      expect(rail).toContainElement(pending);
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBeVisible();
+      expect(within(pending).getByRole("button", { name: "Later" })).toBeVisible();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
   });
 
   it("preserves the focused protected action while rail grouping and order change", async () => {
