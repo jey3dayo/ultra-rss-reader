@@ -134,6 +134,8 @@ type NamedTagSettingsProps = {
   saveLocalColor?: (tagId: string, color: string | null) => boolean;
   remove: (tagId: string) => Promise<unknown>;
   before?: (disabled: boolean) => ReactNode;
+  onOpenSubscriptions?: (tagId: string) => void;
+  subscriptionCountAriaLabel?: (tag: ManagedTag) => string;
 };
 
 export function NamedTagSettings({
@@ -153,6 +155,8 @@ export function NamedTagSettings({
   saveLocalColor,
   remove,
   before,
+  onOpenSubscriptions,
+  subscriptionCountAriaLabel,
 }: NamedTagSettingsProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -336,6 +340,8 @@ export function NamedTagSettings({
             tag: tags.find((tag) => tag.id === tagId) ?? null,
           })
         }
+        onOpenSubscriptions={onOpenSubscriptions}
+        subscriptionCountAriaLabel={subscriptionCountAriaLabel}
       />
       <ManagedTagDialogs
         state={state}

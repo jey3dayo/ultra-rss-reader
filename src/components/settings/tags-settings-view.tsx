@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { Pencil, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
@@ -31,6 +31,8 @@ type TagsSettingsViewProps = {
   deleteAriaLabel: (name: string) => string;
   onEdit: (tagId: string) => void;
   onDelete: (tagId: string) => void;
+  onOpenSubscriptions?: (tagId: string) => void;
+  subscriptionCountAriaLabel?: (tag: TagsSettingsListItem) => string;
 };
 
 export function TagsSettingsView({
@@ -49,6 +51,8 @@ export function TagsSettingsView({
   deleteAriaLabel,
   onEdit,
   onDelete,
+  onOpenSubscriptions,
+  subscriptionCountAriaLabel,
 }: TagsSettingsViewProps) {
   const { t } = useTranslation("settings");
   const { t: tc } = useTranslation("common");
@@ -120,11 +124,26 @@ export function TagsSettingsView({
                       >
                         {tag.name}
                       </span>
-                      {tag.countLabel && (
-                        <span className="block shrink-0 text-xs tabular-nums text-foreground-soft">
-                          {tag.countLabel}
-                        </span>
-                      )}
+                      {tag.countLabel &&
+                        (onOpenSubscriptions ? (
+                          <SettingsActionButton
+                            type="button"
+                            size="compact"
+                            tone="subtle"
+                            disabled={actionsDisabled}
+                            aria-label={subscriptionCountAriaLabel?.(tag) ?? tag.countLabel}
+                            data-feed-label-subscription-count={tag.id}
+                            onClick={() => onOpenSubscriptions(tag.id)}
+                            className="shrink-0 gap-0.5 px-1.5 text-xs font-normal tabular-nums text-foreground-soft"
+                          >
+                            {tag.countLabel}
+                            <ChevronRight aria-hidden="true" className="size-3.5" />
+                          </SettingsActionButton>
+                        ) : (
+                          <span className="block shrink-0 text-xs tabular-nums text-foreground-soft">
+                            {tag.countLabel}
+                          </span>
+                        ))}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
