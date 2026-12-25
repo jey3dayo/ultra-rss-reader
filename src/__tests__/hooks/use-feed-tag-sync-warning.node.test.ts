@@ -33,6 +33,11 @@ function storedWarnings() {
   return raw === null ? null : JSON.parse(raw);
 }
 
+function storedGlobalWarning() {
+  const raw = localStorage.getItem(STORAGE_KEYS.feedTagSyncGlobalWarning);
+  return raw === null ? null : JSON.parse(raw);
+}
+
 async function flushPromises() {
   await new Promise<void>((resolve) => setImmediate(resolve));
 }
@@ -44,7 +49,7 @@ describe("feed tag sync warnings", () => {
 
   beforeEach(() => {
     localStorage.clear();
-    useFeedTagSyncWarningStore.setState({ accountIds: new Set() });
+    useFeedTagSyncWarningStore.setState({ accountIds: new Set(), globalWarning: false });
     vi.mocked(runFeedTagSync).mockReset();
     recordNotificationHistoryEntryMock.mockReset();
     recordNotificationHistoryEntryMock.mockResolvedValue(Result.succeed(null));
@@ -192,7 +197,7 @@ describe("feed tag sync warnings", () => {
     client.clear();
   });
 
-  it("does not mark every account failed when the sync command fails without account results", async () => {
+  it("marks a global warning without changing account warnings when the sync command fails without account results", async () => {
     const client = createClientWithAccounts();
     useFeedTagSyncWarningStore.getState().markUnresolved("acc-1");
     vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "command failed" }));
@@ -201,7 +206,91 @@ describe("feed tag sync warnings", () => {
     await flushPromises();
 
     expect([...useFeedTagSyncWarningStore.getState().accountIds]).toEqual(["acc-1"]);
-    expect(recordNotificationHistoryEntryMock).not.toHaveBeenCalled();
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(true);
+    expect(storedWarnings()).toEqual({ version: 1, accountIds: ["acc-1"] });
+    expect(storedGlobalWarning()).toEqual({ version: 1, unresolved: true });
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(1);
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledWith({
+      severity: "warning",
+      message: expect.any(String),
+    });
+    expect(recordNotificationHistoryEntryMock.mock.calls[0]?.[0]).not.toHaveProperty("accountName");
+    client.clear();
+  });
+
+  it("treats a rejected command call as a global incident without attributing an account", async () => {
+    const client = createClientWithAccounts();
+    vi.mocked(runFeedTagSync).mockRejectedValueOnce(new Error("ipc unavailable"));
+
+    await syncFeedTags(client);
+    await flushPromises();
+
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(true);
+    expect(useFeedTagSyncWarningStore.getState().accountIds.size).toBe(0);
+    expect(storedWarnings()).toBeNull();
+    expect(storedGlobalWarning()).toEqual({ version: 1, unresolved: true });
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(1);
+    expect(recordNotificationHistoryEntryMock.mock.calls[0]?.[0]).not.toHaveProperty("accountName");
+    client.clear();
+  });
+
+  it("records one global history entry per unresolved incident and resolves it on empty success", async () => {
+    const client = createClientWithAccounts();
+    vi.mocked(runFeedTagSync).mockResolvedValue(Result.fail({ type: "UserVisible", message: "command failed" }));
+
+    await syncFeedTags(client);
+    await syncFeedTags(client);
+    await flushPromises();
+
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(true);
+    expect(useFeedTagSyncWarningStore.getState().accountIds.size).toBe(0);
+    expect(storedWarnings()).toBeNull();
+    expect(storedGlobalWarning()).toEqual({ version: 1, unresolved: true });
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(1);
+
+    vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
+    await syncFeedTags(client);
+    await flushPromises();
+
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(false);
+    expect(storedWarnings()).toBeNull();
+    expect(storedGlobalWarning()).toBeNull();
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(1);
+
+    await syncFeedTags(client);
+    await flushPromises();
+
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(true);
+    expect(storedGlobalWarning()).toEqual({ version: 1, unresolved: true });
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(2);
+    client.clear();
+  });
+
+  it("resolves the global warning on a nonempty successful result while keeping account outcomes separate", async () => {
+    const client = createClientWithAccounts();
+    vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "command failed" }));
+
+    await syncFeedTags(client);
+    await flushPromises();
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(true);
+    expect(storedGlobalWarning()).toEqual({ version: 1, unresolved: true });
+
+    vi.mocked(runFeedTagSync).mockResolvedValueOnce(
+      Result.succeed([{ account_id: "acc-1", failed: true, rejected: 0, changed: false }]),
+    );
+    await syncFeedTags(client);
+    await flushPromises();
+
+    expect(useFeedTagSyncWarningStore.getState().globalWarning).toBe(false);
+    expect([...useFeedTagSyncWarningStore.getState().accountIds]).toEqual(["acc-1"]);
+    expect(storedWarnings()).toEqual({ version: 1, accountIds: ["acc-1"] });
+    expect(storedGlobalWarning()).toBeNull();
+    expect(recordNotificationHistoryEntryMock).toHaveBeenCalledTimes(2);
+    expect(recordNotificationHistoryEntryMock.mock.calls[0]?.[0]).not.toHaveProperty("accountName");
+    expect(recordNotificationHistoryEntryMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ severity: "warning", accountName: "Local" }),
+    );
     client.clear();
   });
 });

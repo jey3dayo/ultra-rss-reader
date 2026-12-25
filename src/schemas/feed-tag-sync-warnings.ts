@@ -26,3 +26,16 @@ export function serializeFeedTagSyncWarnings(accountIds: readonly string[]): str
   });
   return result.success ? JSON.stringify(result.output) : null;
 }
+
+export const FeedTagSyncGlobalWarningSchema = s.strictObject({
+  version: v.literal(FEED_TAG_SYNC_WARNINGS_STORAGE_VERSION),
+  unresolved: v.literal(true),
+});
+
+export function serializeFeedTagSyncGlobalWarning(): string | null {
+  const result = v.safeParse(FeedTagSyncGlobalWarningSchema, {
+    version: FEED_TAG_SYNC_WARNINGS_STORAGE_VERSION,
+    unresolved: true,
+  });
+  return result.success ? JSON.stringify(result.output) : null;
+}

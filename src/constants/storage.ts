@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   folderOrderConfirmations: "ultra-rss:folder-order-confirmations",
   feedTagColors: "ultra-rss:feed-tag-colors",
   feedTagSyncWarnings: "ultra-rss:feed-tag-sync-warnings",
+  feedTagSyncGlobalWarning: "ultra-rss:feed-tag-sync-global-warning",
 } as const;
 type StorageKeyName = keyof typeof STORAGE_KEYS;
 export type StorageKey = (typeof STORAGE_KEYS)[StorageKeyName];
@@ -23,7 +24,8 @@ type StorageKeySchemaPolicy =
   | "subscription-review-decisions-json"
   | "folder-order-confirmations-json"
   | "feed-tag-colors-json"
-  | "feed-tag-sync-warnings-json";
+  | "feed-tag-sync-warnings-json"
+  | "feed-tag-sync-global-warning-json";
 export type StorageKeyCleanupPolicy = "device-only" | "mirror-retained" | "user-clearable" | "startup-window-expiring";
 type StorageKeyOwner =
   | "reading-position"
@@ -86,6 +88,11 @@ const STORAGE_KEY_POLICIES = {
   feedTagSyncWarnings: {
     owner: "feed-tag-sync-warnings",
     schema: "feed-tag-sync-warnings-json",
+    cleanup: "device-only",
+  },
+  feedTagSyncGlobalWarning: {
+    owner: "feed-tag-sync-warnings",
+    schema: "feed-tag-sync-global-warning-json",
     cleanup: "device-only",
   },
 } as const satisfies Record<

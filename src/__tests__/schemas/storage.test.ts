@@ -9,6 +9,12 @@ import {
   STORAGE_KEYS,
 } from "@/constants/storage";
 import {
+  FeedTagSyncGlobalWarningSchema,
+  FeedTagSyncWarningsSchema,
+  serializeFeedTagSyncGlobalWarning,
+  serializeFeedTagSyncWarnings,
+} from "@/schemas/feed-tag-sync-warnings";
+import {
   FolderOrderConfirmationsSchema,
   serializeFolderOrderConfirmations,
 } from "@/schemas/folder-order-confirmations";
@@ -209,6 +215,29 @@ describe("storage schemas", () => {
       parseJsonWithSchemaOrNull('{"version":2,"accountIds":["account-1"]}', FolderOrderConfirmationsSchema),
     ).toBeNull();
     expect(serializeFolderOrderConfirmations(["account-1", ""])).toBeNull();
+  });
+
+  it("keeps feed tag sync account warnings in strict v1 and stores the global warning separately", () => {
+    expect(parseJsonWithSchemaOrNull('{"version":1,"accountIds":["account-1"]}', FeedTagSyncWarningsSchema)).toEqual({
+      version: 1,
+      accountIds: ["account-1"],
+    });
+    expect(is(FeedTagSyncWarningsSchema, { version: 1, accountIds: ["account-1"], globalWarning: true })).toBe(false);
+    expect(is(FeedTagSyncWarningsSchema, { version: 1, accountIds: ["account-1", "account-1"] })).toBe(false);
+    expect(is(FeedTagSyncWarningsSchema, { version: 2, accountIds: ["account-1"] })).toBe(false);
+    expect(JSON.parse(serializeFeedTagSyncWarnings(["account-1"]) ?? "{}")).toEqual({
+      version: 1,
+      accountIds: ["account-1"],
+    });
+    expect(serializeFeedTagSyncWarnings(["account-1", ""])).toBeNull();
+    expect(is(FeedTagSyncGlobalWarningSchema, { version: 1, unresolved: true })).toBe(true);
+    expect(is(FeedTagSyncGlobalWarningSchema, { version: 1, unresolved: false })).toBe(false);
+    expect(is(FeedTagSyncGlobalWarningSchema, { version: 2, unresolved: true })).toBe(false);
+    expect(is(FeedTagSyncGlobalWarningSchema, { version: 1, unresolved: true, extra: true })).toBe(false);
+    expect(JSON.parse(serializeFeedTagSyncGlobalWarning() ?? "{}")).toEqual({
+      version: 1,
+      unresolved: true,
+    });
   });
 
   it("validates storage cleanup policy connections for settings reset and private export", () => {

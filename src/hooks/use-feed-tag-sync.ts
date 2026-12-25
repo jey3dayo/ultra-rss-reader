@@ -59,13 +59,7 @@ type Notice =
   | "incomplete_history"
   | null;
 
-function recordFeedTagSyncWarningHistory(client: QueryClient, accountId: string) {
-  const accountName =
-    client.getQueryData<AccountDto[]>(queryKeys.accounts.root)?.find((account) => account.id === accountId)?.name ??
-    null;
-  const message = accountName
-    ? i18n.t("sidebar:feed_tag_sync_warning_title", { account: accountName })
-    : i18n.t("sidebar:feed_tag_sync_warning_history");
+function recordFeedTagSyncWarningHistory(client: QueryClient, message: string, accountName: string | null) {
   void recordNotificationHistoryEntry({
     severity: "warning",
     message: truncateNotificationHistoryText(message, 2000),
@@ -83,6 +77,20 @@ function recordFeedTagSyncWarningHistory(client: QueryClient, accountId: string)
     });
 }
 
+function recordAccountFeedTagSyncWarningHistory(client: QueryClient, accountId: string) {
+  const accountName =
+    client.getQueryData<AccountDto[]>(queryKeys.accounts.root)?.find((account) => account.id === accountId)?.name ??
+    null;
+  const message = accountName
+    ? i18n.t("sidebar:feed_tag_sync_warning_title", { account: accountName })
+    : i18n.t("sidebar:feed_tag_sync_warning_history");
+  recordFeedTagSyncWarningHistory(client, message, accountName);
+}
+
+function recordGlobalFeedTagSyncWarningHistory(client: QueryClient) {
+  recordFeedTagSyncWarningHistory(client, i18n.t("sidebar:feed_tag_sync_warning_history"), null);
+}
+
 function applyFeedTagSyncWarning(client: QueryClient, accountId: string, failed: boolean) {
   const warnings = useFeedTagSyncWarningStore.getState();
   if (!failed) {
@@ -90,7 +98,18 @@ function applyFeedTagSyncWarning(client: QueryClient, accountId: string, failed:
     return;
   }
   if (warnings.markUnresolved(accountId)) {
-    recordFeedTagSyncWarningHistory(client, accountId);
+    recordAccountFeedTagSyncWarningHistory(client, accountId);
+  }
+}
+
+function applyGlobalFeedTagSyncWarning(client: QueryClient, failed: boolean) {
+  const warnings = useFeedTagSyncWarningStore.getState();
+  if (!failed) {
+    warnings.resolveGlobal();
+    return;
+  }
+  if (warnings.markGlobalUnresolved()) {
+    recordGlobalFeedTagSyncWarningHistory(client);
   }
 }
 
@@ -112,7 +131,19 @@ function folderNotice(error: unknown): Notice {
 }
 
 async function exchange(client: QueryClient) {
-  const outcomes = Result.unwrap(await runFeedTagSync());
+  let result: Awaited<ReturnType<typeof runFeedTagSync>>;
+  try {
+    result = await runFeedTagSync();
+  } catch (error) {
+    applyGlobalFeedTagSyncWarning(client, true);
+    throw error;
+  }
+  if (Result.isFailure(result)) {
+    applyGlobalFeedTagSyncWarning(client, true);
+    throw Result.unwrapError(result);
+  }
+  const outcomes = Result.unwrap(result);
+  applyGlobalFeedTagSyncWarning(client, false);
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
     outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {

@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { NavRowButton } from "@/design-system";
 import { useAccountSyncStatuses } from "@/hooks/use-account-sync-statuses";
-import { useFeedTagSyncWarningAccountIds } from "@/stores/feed-tag-sync-warning-store";
+import { useFeedTagSyncGlobalWarning, useFeedTagSyncWarningAccountIds } from "@/stores/feed-tag-sync-warning-store";
 import { useUiStore } from "@/stores/ui-store";
 import { type AccountSwitcherProps, AccountSwitcherView } from "./account-switcher-view";
 import { useAccountCredentialAccessCheck } from "./hooks/sidebar/use-account-credential-access-check";
@@ -32,6 +32,9 @@ export function SidebarAccountSection({
   const { t } = useTranslation("sidebar");
   const statuses = useAccountSyncStatuses(accounts);
   const warningAccountIds = useFeedTagSyncWarningAccountIds();
+  const globalWarning = useFeedTagSyncGlobalWarning();
+  const globalWarningTitle = t("feed_tag_sync_global_warning_title");
+  const globalWarningDescription = t("feed_tag_sync_global_warning_description");
   const { checkConnection, isChecking } = useAccountCredentialAccessCheck();
   return (
     <div ref={containerRef}>
@@ -73,6 +76,19 @@ export function SidebarAccountSection({
             </div>
           );
         })}
+      {globalWarning ? (
+        <div className="px-3 pb-2">
+          <NavRowButton
+            tone="sidebar"
+            title={globalWarningTitle}
+            description={globalWarningDescription}
+            leading={<TriangleAlert aria-hidden="true" className="size-4 text-state-warning-foreground" />}
+            onClick={() => useUiStore.getState().openSettings("sync")}
+            aria-label={`${globalWarningTitle} — ${globalWarningDescription}`}
+            className="min-h-11 items-center gap-2 text-sm"
+          />
+        </div>
+      ) : null}
       {accounts
         .filter((account) => warningAccountIds.has(account.id))
         .map((account) => {

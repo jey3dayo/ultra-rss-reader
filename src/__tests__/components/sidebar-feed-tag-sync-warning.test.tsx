@@ -47,7 +47,7 @@ function renderSection(accounts: ReturnType<typeof createSampleAccounts>, select
 
 describe("SidebarAccountSection feed tag sync warning", () => {
   beforeEach(() => {
-    useFeedTagSyncWarningStore.setState({ accountIds: new Set() });
+    useFeedTagSyncWarningStore.setState({ accountIds: new Set(), globalWarning: false });
     useUiStore.setState(useUiStore.getInitialState());
     setupTauriMocks();
   });
@@ -95,5 +95,71 @@ describe("SidebarAccountSection feed tag sync warning", () => {
 
     expect(useFeedTagSyncWarningStore.getState().accountIds.has("acc-2")).toBe(false);
     expect(localStorage.getItem(STORAGE_KEYS.feedTagSyncWarnings)).toBeNull();
+  });
+
+  it("shows a global warning outside account rows and opens Sync settings without an account", async () => {
+    const user = userEvent.setup();
+    useFeedTagSyncWarningStore.getState().markGlobalUnresolved();
+
+    const first = renderSection(createSampleAccounts(), "acc-1");
+    const warning = screen.getByRole("button", {
+      name: "Feed tags failed to sync — Open Sync and data to check your sync settings and try again.",
+    });
+    expect(warning).toBeVisible();
+    expect(warning.textContent).not.toMatch(/FreshRSS|Local/);
+    expect(screen.queryByRole("button", { name: /Feed tags failed to sync for/i })).not.toBeInTheDocument();
+    first.unmount();
+
+    renderSection(createSampleAccounts(), "acc-1");
+    const remountedWarning = screen.getByRole("button", {
+      name: "Feed tags failed to sync — Open Sync and data to check your sync settings and try again.",
+    });
+    await user.click(remountedWarning);
+
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: null,
+    });
+  });
+
+  it("keeps the global warning separate from per-account warnings", async () => {
+    const user = userEvent.setup();
+    useFeedTagSyncWarningStore.getState().markGlobalUnresolved();
+    useFeedTagSyncWarningStore.getState().markUnresolved("acc-2");
+
+    renderSection(createSampleAccounts(), "acc-1");
+    const globalWarning = screen.getByRole("button", { name: /^Feed tags failed to sync — / });
+    const accountWarning = screen.getByRole("button", { name: /Feed tags failed to sync for FreshRSS/i });
+    expect(globalWarning).toBeVisible();
+    expect(accountWarning).toBeVisible();
+
+    await user.click(accountWarning);
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: "acc-2",
+    });
+
+    useUiStore.setState(useUiStore.getInitialState());
+    await user.click(globalWarning);
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: null,
+    });
+  });
+
+  it("shows the global warning copy in Japanese without account attribution", async () => {
+    await i18n.changeLanguage("ja");
+    useFeedTagSyncWarningStore.getState().markGlobalUnresolved();
+
+    renderSection(createSampleAccounts(), "acc-1");
+
+    expect(
+      screen.getByRole("button", {
+        name: "フィードタグの同期に失敗しました — 同期とデータを開いて、同期設定を確認してください",
+      }),
+    ).toBeVisible();
   });
 });
