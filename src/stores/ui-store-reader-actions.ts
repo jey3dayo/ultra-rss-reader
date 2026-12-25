@@ -163,6 +163,21 @@ function getSmartViewMode(kind: Extract<UiStoreReaderSelection, { type: "smart" 
   return kind === "recent" ? "all" : "unread";
 }
 
+function getRestoredSelectionViewMode(
+  selection: UiStoreReaderSelection,
+  state: Pick<UiState, "selection" | "viewMode">,
+): ViewMode {
+  if (selection.type === "smart") {
+    return getSmartViewMode(selection.kind);
+  }
+
+  if (selection.type === "tag") {
+    return "all";
+  }
+
+  return getContextAwareScopeViewMode(state);
+}
+
 export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreReaderRuntime): UiStoreReaderSliceActions {
   return {
     selectAccount: (id) =>
@@ -339,8 +354,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
         return {
           ...getReaderScopeResetState(state, selection, {
             selectionHistory: { entries: state.selectionHistory.entries, index },
-            viewMode:
-              selection.type === "smart" ? getSmartViewMode(selection.kind) : getContextAwareScopeViewMode(state),
+            viewMode: getRestoredSelectionViewMode(selection, state),
             ...(expandedFolderId ? { expandedFolderIds: new Set(state.expandedFolderIds).add(expandedFolderId) } : {}),
           }),
           ...(selection.type === "feed" ||

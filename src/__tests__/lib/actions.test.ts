@@ -379,6 +379,29 @@ describe("executeAction", () => {
       expect(useUiStore.getState().viewMode).toBe("starred");
     });
 
+    it.each(["unread", "starred"] as const)(
+      "restores tags with all articles when moving back and forward from a %s context",
+      (context) => {
+        queryClient.setQueryData(TAGS_QUERY_KEY, [{ id: "tag-1", name: "Later" }]);
+        startInAccount();
+        useUiStore.getState().selectSmartView(context);
+        useUiStore.getState().selectTagFromCurrentContext("tag-1");
+        useUiStore.getState().selectSmartView(context === "unread" ? "starred" : "unread");
+
+        executeAction("mouse-back");
+        expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "tag-1" });
+        expect(useUiStore.getState().viewMode).toBe("all");
+
+        executeAction("mouse-back");
+        expect(useUiStore.getState().selection).toEqual({ type: "smart", kind: context });
+        expect(useUiStore.getState().viewMode).toBe(context);
+
+        executeAction("mouse-forward");
+        expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "tag-1" });
+        expect(useUiStore.getState().viewMode).toBe("all");
+      },
+    );
+
     it("closes the open article first and keeps the selection history untouched", () => {
       seedFeeds(["feed-a", "feed-b"]);
       startInAccount();

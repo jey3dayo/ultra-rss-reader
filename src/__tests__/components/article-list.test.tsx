@@ -14,6 +14,7 @@ import { Sidebar } from "@/components/reader/sidebar";
 import { APP_EVENTS } from "@/constants/events";
 import * as articleHooks from "@/hooks/use-articles";
 import * as tagHooks from "@/hooks/use-tags";
+import { executeAction } from "@/lib/actions";
 import { keyboardEvents } from "@/lib/keyboard/keyboard-shortcuts";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -451,6 +452,73 @@ describe("ArticleList", () => {
     expect(screen.getByText("Tagged unread article")).toBeInTheDocument();
     expect(screen.getByText("Tagged starred article")).toBeInTheDocument();
   });
+
+  it.each(["unread", "starred"] as const)(
+    "shows a read-only tagged article when mouse back and forward restore the tag from a %s context",
+    async (priorContext) => {
+      const tag = { id: "tag-1", name: "Later", color: "#3b82f6" };
+      const readArticle = {
+        ...sampleArticles[0],
+        id: "tag-read-history",
+        title: "Read-only history tagged article",
+        is_read: true,
+        is_starred: false,
+      };
+      setupTauriMocks((cmd, args) => {
+        switch (cmd) {
+          case "list_accounts":
+            return sampleAccounts;
+          case "list_feeds":
+            return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+          case "list_folders":
+          case "list_feed_tags":
+            return [];
+          case "list_tags":
+            return [tag];
+          case "get_tag_article_counts":
+            return { [tag.id]: 1 };
+          case "list_articles_by_tag":
+            return args.mode === "all" ? [readArticle] : [];
+          case "list_account_articles":
+          case "list_starred_articles":
+          case "list_articles":
+          case "search_articles":
+            return [];
+          default:
+            return undefined;
+        }
+      });
+      useUiStore.getState().selectAccount("acc-1");
+      useUiStore.getState().selectSmartView(priorContext);
+      useUiStore.getState().selectTagFromCurrentContext("tag-1");
+      useUiStore.getState().selectSmartView(priorContext === "unread" ? "starred" : "unread");
+
+      render(<ArticleList />, { wrapper: createWrapper() });
+
+      act(() => executeAction("mouse-back"));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "tag-1" });
+        expect(useUiStore.getState().viewMode).toBe("all");
+      });
+      expect(await screen.findByText("Read-only history tagged article")).toBeInTheDocument();
+
+      act(() => executeAction("mouse-back"));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().selection).toEqual({ type: "smart", kind: priorContext });
+        expect(useUiStore.getState().viewMode).toBe(priorContext);
+      });
+
+      act(() => executeAction("mouse-forward"));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "tag-1" });
+        expect(useUiStore.getState().viewMode).toBe("all");
+      });
+      expect(await screen.findByText("Read-only history tagged article")).toBeInTheDocument();
+    },
+  );
 
   it("keeps the article list pane dark-surface ready in dark mode", () => {
     const { container } = render(<ArticleList />, { wrapper: createWrapper() });

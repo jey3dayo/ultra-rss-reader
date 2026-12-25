@@ -144,6 +144,7 @@ stale content banner のポリシー:
 | フィードキーボード遷移              | サイドバー選択処理に従う                                      | サイドバー選択処理に従う                                       |
 | コマンドパレットのフィード          | context-aware action に従う                                   | context-aware action に従う                                    |
 | コマンドパレットのタグ              | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
+| 履歴のタグ復元                      | `restoreSelectionFromHistory` が `viewMode: all` を設定       | `restoreSelectionFromHistory` が `viewMode: all` を設定        |
 | コマンドパレットの記事              | context-aware feed 遷移後に記事を選択                         | context-aware feed 遷移後に記事を選択                          |
 | 記事本文/記事リストからの feed 遷移 | context-aware action に従う                                   | context-aware action に従う                                    |
 
