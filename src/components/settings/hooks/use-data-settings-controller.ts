@@ -12,9 +12,6 @@ import {
 } from "./reducer";
 import { useDatabaseInfoSync } from "./use-database-info-sync";
 
-export type { DatabaseSizeStatus } from "./recovery";
-export type { DataSettingsActionFailures } from "./reducer";
-
 type UseDataSettingsControllerParams = {
   t: TFunction<"settings">;
   showToast: (message: string | ToastData) => void;

@@ -100,6 +100,31 @@ function LocalAccountSyncAccount({
   );
 }
 
+type LocalSyncSummaryState = "attention" | "working" | "syncing" | "off" | "on" | "paused";
+
+function localSyncSummaryState({
+  loadState,
+  errorMessage,
+  savedFolderName,
+  disabled,
+  busy,
+  enabled,
+}: {
+  loadState: LocalAccountSyncResult["localSyncLoadState"];
+  errorMessage: string | null;
+  savedFolderName: string | null;
+  disabled: boolean;
+  busy: boolean;
+  enabled: boolean;
+}): LocalSyncSummaryState | null {
+  if (loadState === "loading") return null;
+  if (loadState === "error" || errorMessage) return "attention";
+  if (disabled) return "syncing";
+  if (!savedFolderName) return "off";
+  if (busy) return "working";
+  return enabled ? "on" : "paused";
+}
+
 function LocalAccountSyncBody({
   accountId,
   controls,
@@ -119,20 +144,14 @@ function LocalAccountSyncBody({
   const localSyncDisabled = disabled || busy;
   const folderReady = controls.localSyncFolderPath.trim().length > 0;
   const actionDisabled = localSyncDisabled || !folderReady;
-  const localSyncState =
-    controls.localSyncLoadState === "loading"
-      ? null
-      : controls.localSyncLoadState === "error" || controls.localSyncErrorMessage
-        ? "attention"
-        : disabled
-          ? "syncing"
-          : !controls.savedLocalSyncFolderName
-            ? "off"
-            : busy
-              ? "working"
-              : controls.localSyncEnabled
-                ? "on"
-                : "paused";
+  const localSyncState = localSyncSummaryState({
+    loadState: controls.localSyncLoadState,
+    errorMessage: controls.localSyncErrorMessage,
+    savedFolderName: controls.savedLocalSyncFolderName,
+    disabled,
+    busy,
+    enabled: controls.localSyncEnabled,
+  });
 
   return (
     <div className="flex flex-col gap-3">
