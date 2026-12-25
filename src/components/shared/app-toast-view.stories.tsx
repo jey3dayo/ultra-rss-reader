@@ -6,6 +6,7 @@ import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { orderToastRailNodes } from "@/lib/ui/toast-stack";
+import { AppToastBottomStack } from "./app-toast-bottom-stack";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
 import { AppToastProtectedGroup } from "./app-toast-protected-group";
 import { AppToastRailLayout } from "./app-toast-rail-layout";
@@ -868,6 +869,138 @@ export const ToastStackProtectedViewport: Story = {
   args: { toastMessage: { message: "比較" } },
   parameters: { layout: "fullscreen" },
   render: () => <ToastStackProtectedViewportFixture />,
+};
+
+function ToastStackNonRailViewportFixture() {
+  const [log, setLog] = useState("none");
+  const [closed, setClosed] = useState(0);
+  const [protectedToasts, setProtectedToasts] = useState<ToastData[]>(() =>
+    Array.from({ length: 6 }, (_, index) => {
+      const number = index + 1;
+      return {
+        message: `Protected ${number}`,
+        persistent: true,
+        actions: [{ label: `Protected ${number} action`, onClick: () => setLog(`protected ${number}`) }],
+      };
+    }),
+  );
+  const [ordinaryToasts, setOrdinaryToasts] = useState<ToastData[]>([
+    {
+      message: "Ordinary latest",
+      actions: [{ label: "Act ordinary latest", onClick: () => setLog("ordinary latest") }],
+    },
+    {
+      message: "Ordinary older",
+      actions: [{ label: "Act ordinary older", onClick: () => setLog("ordinary older") }],
+    },
+  ]);
+  const followup: ToastData = {
+    message: "Feed added followup",
+    variant: "feed-added",
+    actions: [{ label: "Act followup", onClick: () => setLog("followup") }],
+  };
+  const primary = (
+    <AppToastStack
+      key="primary"
+      toasts={ordinaryToasts}
+      onClose={(toast) => {
+        setOrdinaryToasts((current) => current.filter((candidate) => candidate !== toast));
+        setLog("ordinary closed");
+      }}
+      testId="app-toast"
+    />
+  );
+  const protectedCards = (
+    <AppToastProtectedGroup key="protected" bounded={false}>
+      {protectedToasts.map((toast) => {
+        const number = toast.message.replace("Protected ", "");
+        return (
+          <div key={toast.message} className="pointer-events-auto min-w-0 max-w-full shrink-0">
+            <AppToastView
+              toastMessage={toast}
+              onClose={() => {
+                setProtectedToasts((current) => current.filter((candidate) => candidate !== toast));
+                setClosed((count) => count + 1);
+              }}
+              position="static"
+              testId={`protected-viewport-${number}`}
+            />
+          </div>
+        );
+      })}
+    </AppToastProtectedGroup>
+  );
+  const followups = [
+    <div key="followup" className="pointer-events-auto min-w-0 max-w-full shrink-0">
+      <AppToastView
+        toastMessage={followup}
+        onClose={() => setLog("followup closed")}
+        position="static"
+        testId="feed-added-toast"
+      />
+    </div>,
+  ];
+
+  return (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div data-testid="non-rail-log" className="text-xs">
+        {log}|closed:{closed}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastBottomStack>
+          <AppToastRailLayout grouped={false} railBounds={null}>
+            {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups })}
+          </AppToastRailLayout>
+        </AppToastBottomStack>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackNonRailViewport: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackNonRailViewportFixture />,
+};
+
+function ToastStackExpandedScrollFixture() {
+  const [log, setLog] = useState("none");
+  const [toasts, setToasts] = useState<ToastData[]>(() =>
+    Array.from({ length: 4 }, (_, index) => {
+      const number = index + 1;
+      return {
+        message: `Expanded card ${number}: This intentionally long notification message keeps the expanded stack taller than a short viewport so its own vertical scrolling is exercised.`,
+        actions: [{ label: `Act expanded ${number}`, onClick: () => setLog(`action ${number}`) }],
+      };
+    }),
+  );
+  return (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div data-testid="expanded-log" className="text-xs">
+        {log}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastStack
+          toasts={toasts}
+          expanded
+          onExpandedChange={fn()}
+          onClose={(toast) => {
+            setToasts((current) => current.filter((candidate) => candidate !== toast));
+            setLog(`closed:${toast.message.split(":")[0]}`);
+          }}
+          placement={APP_TOAST_PLACEMENTS.bottomRight}
+          expandOnHover={false}
+          testId="expanded-toast"
+        />
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackExpandedScroll: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackExpandedScrollFixture />,
 };
 
 export const SeveritySingleAction: Story = {

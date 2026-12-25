@@ -1309,13 +1309,67 @@ describe("AppShell", () => {
     const stack = screen.getByTestId("app-toast-stack");
     expect(stack).toHaveTextContent("New ordinary");
     expect(stack).toHaveClass("pointer-events-auto");
-    const protectedGroup = document.querySelector("[data-toast-protected-group]");
-    expect(protectedGroup).toHaveClass(
-      "pointer-events-auto",
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveClass(
       "max-h-[calc(100dvh-2rem)]",
       "max-w-[calc(100vw-2rem)]",
       "overflow-y-auto",
+      "overscroll-contain",
     );
+    expect(bottomStack).toContainElement(stack);
+    expect(bottomStack).toContainElement(protectedCards[0] ?? null);
+    const protectedGroup = document.querySelector("[data-toast-protected-group]");
+    expect(protectedGroup).toHaveClass("contents");
+    expect(protectedGroup).not.toHaveClass("overflow-y-auto");
+  });
+
+  it("bounds the combined non-rail stack for protected notices, an operation followup, and an expanded ordinary stack", () => {
+    const store = useUiStore.getState();
+    store.selectAccount("acc-1");
+    store.showToast({
+      message: "Recover sync",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast(
+      createAddedFeedToast({
+        accountId: "acc-1",
+        feedId: "feed-new",
+        folderWarning: null,
+        t: i18n.getFixedT("en", "reader"),
+      }),
+    );
+    for (let index = 1; index <= 6; index += 1) {
+      store.showToast({
+        message: `Protected ${index}`,
+        persistent: true,
+        actions: [{ label: `Protected ${index} action`, onClick: vi.fn() }],
+      });
+    }
+    store.showToast("Ordinary older");
+    store.showToast("Ordinary newest");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+    expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto", "overscroll-contain");
+    const followup = screen.getByTestId("feed-added-toast");
+    const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
+    const stack = screen.getByTestId("app-toast-stack");
+    expect(protectedCards.length).toBeGreaterThanOrEqual(6);
+    expect(bottomStack).toContainElement(followup);
+    for (const card of protectedCards) {
+      expect(bottomStack).toContainElement(card);
+    }
+    expect(bottomStack).toContainElement(stack);
+    expect(stack).toHaveAttribute("data-expanded", "false");
+
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    expect(stack).toHaveClass("toast-stack--expanded");
+    expect(bottomStack).toContainElement(stack);
+    expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
   });
 
   it("restores focus to the intended survivor when a stacked toast closes with operation and protected notices", async () => {

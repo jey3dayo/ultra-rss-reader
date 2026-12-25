@@ -285,6 +285,9 @@ describe("AppToastStack", () => {
     expect(motionCss).toMatch(
       /\.toast-stack--expanded\s*\{[^}]*max-height:\s*calc\(100dvh - 2rem\);[^}]*overflow-y:\s*auto;/,
     );
+    expect(motionCss).toMatch(
+      /\.toast-bottom-stack \.toast-stack--expanded\s*\{[^}]*max-height:\s*none;[^}]*overflow:\s*visible;/,
+    );
     expect(reducedMotionCss).toMatch(/\.toast-stack-item\s*\{\s*transition-duration:\s*0ms;/);
   });
 });

@@ -190,7 +190,7 @@ export function AppToastStack({
       data-expanded={expanded ? "true" : "false"}
       data-count={toasts.length}
       className={cn(
-        "toast-stack pointer-events-auto m-0 min-w-0 border-0 p-0",
+        "toast-stack pointer-events-auto m-0 min-w-0 shrink-0 border-0 p-0",
         toasts.length > 1 && !expanded && "toast-stack--collapsed-stack",
         expanded && "toast-stack--expanded",
         className,

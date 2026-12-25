@@ -166,6 +166,159 @@ test("short docked rail keeps the primary recovery toast visible initially and o
   await expect(page.getByTestId("rail-log")).toContainText("protected 4");
 });
 
+test("non-rail bottom stack bounds protected notices with operation and expanded ordinary siblings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-non-rail-viewport"));
+
+  const bottomStack = page.locator("[data-toast-bottom-stack]");
+  await expect(bottomStack).toBeVisible();
+  const initialMetrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(initialMetrics.maxHeight).toBe("208px");
+  expect(initialMetrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(initialMetrics.overflowY).toBe("auto");
+  expect(initialMetrics.scrollHeight).toBeGreaterThan(initialMetrics.clientHeight);
+  expect(initialMetrics.top).toBeGreaterThanOrEqual(0);
+  expect(initialMetrics.bottom).toBeLessThanOrEqual(240);
+
+  const primary = page.getByTestId("app-toast");
+  await expect(primary).toContainText("Ordinary latest");
+  const primaryBox = await primary.boundingBox();
+  const stackBox = await bottomStack.boundingBox();
+  expect(primaryBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (primaryBox && stackBox) {
+    expect(primaryBox.y).toBeGreaterThanOrEqual(stackBox.y);
+    expect(primaryBox.y + primaryBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height);
+  }
+
+  await page.getByText("Ordinary latest", { exact: true }).click();
+  const toastStack = page.getByTestId("app-toast-stack");
+  await expect(toastStack).toHaveAttribute("data-expanded", "true");
+  const stackMetrics = await toastStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(stackMetrics.maxHeight).toBe("none");
+  expect(stackMetrics.overflowY).toBe("visible");
+  expect(stackMetrics.scrollHeight).toBeLessThanOrEqual(stackMetrics.clientHeight + 1);
+
+  const expandedMetrics = await bottomStack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(expandedMetrics.scrollHeight).toBeGreaterThan(expandedMetrics.clientHeight);
+  expect(expandedMetrics.top).toBeGreaterThanOrEqual(0);
+  expect(expandedMetrics.bottom).toBeLessThanOrEqual(240);
+
+  const followupAction = page.getByRole("button", { name: "Act followup" });
+  await followupAction.scrollIntoViewIfNeeded();
+  await expect(followupAction).toBeVisible();
+  await followupAction.click();
+  await expect(page.getByTestId("non-rail-log")).toContainText("followup");
+
+  for (let number = 1; number <= 6; number += 1) {
+    const action = page.getByRole("button", { name: `Protected ${number} action` });
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeVisible();
+    const actionBox = await action.boundingBox();
+    const currentStackBox = await bottomStack.boundingBox();
+    expect(actionBox).not.toBeNull();
+    expect(currentStackBox).not.toBeNull();
+    if (actionBox && currentStackBox) {
+      expect(actionBox.y).toBeGreaterThanOrEqual(currentStackBox.y - 0.5);
+      expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(currentStackBox.y + currentStackBox.height + 0.5);
+      expect(actionBox.x).toBeGreaterThanOrEqual(currentStackBox.x - 0.5);
+      expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(currentStackBox.x + currentStackBox.width + 0.5);
+    }
+    await action.click();
+    await expect(page.getByTestId("non-rail-log")).toContainText(`protected ${number}`);
+
+    const card = page.getByTestId(`protected-viewport-${number}`);
+    const close = card.getByRole("button", { name: "Close" });
+    await close.scrollIntoViewIfNeeded();
+    await expect(close).toBeVisible();
+    const closeBox = await close.boundingBox();
+    const closeStackBox = await bottomStack.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(closeStackBox).not.toBeNull();
+    if (closeBox && closeStackBox) {
+      expect(closeBox.y).toBeGreaterThanOrEqual(closeStackBox.y - 0.5);
+      expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(closeStackBox.y + closeStackBox.height + 0.5);
+      expect(closeBox.x).toBeGreaterThanOrEqual(closeStackBox.x - 0.5);
+      expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(closeStackBox.x + closeStackBox.width + 0.5);
+    }
+    await close.click();
+    await expect(card).toHaveCount(0);
+  }
+  await expect(page.getByTestId("non-rail-log")).toContainText("closed:6");
+});
+
+test("expanded toast stack scrolls itself in a short viewport and keeps close controls reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-expanded-scroll"));
+
+  const stack = page.getByTestId("app-toast-stack");
+  await expect(stack).toHaveAttribute("data-expanded", "true");
+  const metrics = await stack.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(metrics.maxHeight).toBe("208px");
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+  const lastCard = page.getByTestId("app-toast-stack-item-3");
+  const lastClose = lastCard.getByRole("button", { name: "Close" });
+  await lastClose.scrollIntoViewIfNeeded();
+  expect(await stack.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(lastClose).toBeVisible();
+  const lastCloseBox = await lastClose.boundingBox();
+  const stackBox = await stack.boundingBox();
+  expect(lastCloseBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (lastCloseBox && stackBox) {
+    expect(lastCloseBox.y).toBeGreaterThanOrEqual(stackBox.y - 0.5);
+    expect(lastCloseBox.y + lastCloseBox.height).toBeLessThanOrEqual(stackBox.y + stackBox.height + 0.5);
+    expect(lastCloseBox.x).toBeGreaterThanOrEqual(stackBox.x - 0.5);
+    expect(lastCloseBox.x + lastCloseBox.width).toBeLessThanOrEqual(stackBox.x + stackBox.width + 0.5);
+  }
+  await lastClose.click();
+  await expect(page.getByTestId("expanded-log")).toContainText("closed:Expanded card 4");
+  await expect(lastCard).toHaveCount(0);
+
+  const firstClose = page.getByTestId("expanded-toast").getByRole("button", { name: "Close" });
+  await firstClose.scrollIntoViewIfNeeded();
+  await expect(firstClose).toBeVisible();
+  const firstCloseBox = await firstClose.boundingBox();
+  const firstStackBox = await stack.boundingBox();
+  expect(firstCloseBox).not.toBeNull();
+  expect(firstStackBox).not.toBeNull();
+  if (firstCloseBox && firstStackBox) {
+    expect(firstCloseBox.y).toBeGreaterThanOrEqual(firstStackBox.y - 0.5);
+    expect(firstCloseBox.y + firstCloseBox.height).toBeLessThanOrEqual(firstStackBox.y + firstStackBox.height + 0.5);
+    expect(firstCloseBox.x).toBeGreaterThanOrEqual(firstStackBox.x - 0.5);
+    expect(firstCloseBox.x + firstCloseBox.width).toBeLessThanOrEqual(firstStackBox.x + firstStackBox.width + 0.5);
+  }
+  await firstClose.click();
+  await expect(page.getByTestId("expanded-log")).toContainText("closed:Expanded card 1");
+});
+
 test("non-rail protected notices are bounded by the viewport and stay reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-protected-viewport"));

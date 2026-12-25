@@ -754,6 +754,12 @@ html.vertical-wipe-transition::view-transition-new(root) {
   margin-top: 0.75rem;
 }
 
+.toast-bottom-stack .toast-stack--expanded {
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
 .motion-browser-overlay-panel {
   transform: translateY(var(--panel-translate-y));
   opacity: 0;

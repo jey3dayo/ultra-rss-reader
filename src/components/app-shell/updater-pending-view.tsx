@@ -82,7 +82,7 @@ export function UpdaterPendingView() {
       : [];
   const linkAction = pending.kind === "download" ? releaseNotesToastAction(pending.version) : undefined;
   return (
-    <div className="pointer-events-auto">
+    <div className="pointer-events-auto shrink-0">
       <AppToastView
         position="static"
         testId="updater-pending"
