@@ -11,7 +11,6 @@ import {
   SETTINGS_LIST_ROW_CLASS,
   SETTINGS_SECTION_PADDING_CLASS,
 } from "@/components/settings/shared/settings-surface";
-import { FeedTagIcon } from "@/design-system";
 import type { TagViewItem } from "@/lib/tags.types";
 
 type TagsSettingsListItem = TagViewItem & { countLabel?: string };
@@ -105,10 +104,14 @@ export function TagsSettingsView({
                   )}
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                    <FeedTagIcon
-                      color={tag.color}
+                    <span
+                      aria-hidden="true"
                       data-testid={`tags-settings-icon-${tag.id}`}
-                      className="mt-1 size-4"
+                      className={cn(
+                        "mt-1 size-4 shrink-0 rounded-full",
+                        tag.color ? undefined : "border border-foreground-muted bg-transparent",
+                      )}
+                      {...(tag.color ? { style: { backgroundColor: tag.color } } : {})}
                     />
                     <div className="min-w-0 flex-1 @sm/managed-tags:flex @sm/managed-tags:items-center @sm/managed-tags:gap-3">
                       <span
