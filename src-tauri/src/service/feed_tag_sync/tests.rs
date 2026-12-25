@@ -937,6 +937,45 @@ fn rejected_scan_entries_do_not_advance_last_sync_time() {
 }
 
 #[test]
+fn scan_error_does_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    tags(&db, |repo| repo.create("Shared").unwrap());
+    sync(&db);
+    let op = operations(root.path(), &channel(&db)).join("00000001.json");
+    std::fs::rename(&op, op.with_file_name(".00000001.json.icloud")).unwrap();
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(outcome.failed);
+    assert!(matches!(outcome.reason, Some(FolderIssue::DownloadPending)));
+    assert_eq!(outcome.rejected, 0);
+    assert_last_sync_unchanged(&db);
+}
+
+#[test]
+fn inbox_failure_does_not_advance_last_sync_time() {
+    let root = tempfile::tempdir().unwrap();
+    let db = member(&root.path().join("test.db"), root.path());
+    configure(&db, "a", Setting::EnableInbox, None).unwrap();
+    let enabled = run(&db).unwrap().remove(0);
+    assert!(!enabled.failed && !enabled.inbox_failed);
+    let folder = root
+        .path()
+        .join(status(&db, "a").unwrap().inbox_folder.unwrap());
+    submit_inbox_request(root.path(), &db, &uuid::Uuid::new_v4().to_string(), "Comic");
+    std::fs::rename(folder.join("results"), folder.join("previous")).unwrap();
+    std::fs::write(folder.join("results"), b"not a directory").unwrap();
+    set_last_sync_at(&db, OLD_SYNC);
+
+    let outcome = run(&db).unwrap().remove(0);
+    assert!(!outcome.failed);
+    assert!(outcome.inbox_failed);
+    assert!(!outcome.changed);
+    assert_last_sync_unchanged(&db);
+}
+
+#[test]
 fn restore_failure_after_outbox_acknowledge_does_not_advance_last_sync_time() {
     let root = tempfile::tempdir().unwrap();
     let db = member(&root.path().join("test.db"), root.path());
