@@ -246,6 +246,7 @@ const StorageKeySchema = v.picklist([
   STORAGE_KEYS.folderOrderConfirmations,
   STORAGE_KEYS.feedTagColors,
   STORAGE_KEYS.feedTagSyncWarnings,
+  STORAGE_KEYS.feedTagSyncGlobalWarning,
 ]);
 
 export const StorageCleanupPolicyConnectionsSchema = s.strictObject({
