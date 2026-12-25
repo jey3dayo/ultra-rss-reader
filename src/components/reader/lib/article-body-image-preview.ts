@@ -67,11 +67,15 @@ export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boole
   }
   return Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]")).some(
     (source) =>
-      sourceMatchesMedia(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
+      sourceMatchesEnvironment(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
   );
 }
 
-function sourceMatchesMedia(source: HTMLSourceElement): boolean {
+function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
+  const type = source.type.split(";")[0]?.trim().toLowerCase();
+  if (type && !type.startsWith("image/")) {
+    return false;
+  }
   if (!source.media) {
     return true;
   }
@@ -80,7 +84,7 @@ function sourceMatchesMedia(source: HTMLSourceElement): boolean {
 }
 
 export function cloneArticleBodyImagePreviewSource(image: HTMLImageElement): Element | null {
-  if (image.currentSrc || image.getAttribute("src")) {
+  if (image.currentSrc) {
     return null;
   }
   const source = image.closest("picture") ?? image;

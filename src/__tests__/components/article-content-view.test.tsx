@@ -540,7 +540,7 @@ describe("ArticleContentView", () => {
         onOpenImageLink={onOpenImageLink}
         contentHtml={fromSanitizedArticleHtmlDto({
           content_sanitized:
-            "<picture><source srcset='https://cdn.example.com/responsive-large.jpg 2x'><img srcset='https://cdn.example.com/responsive.jpg 1x' alt='Responsive image'></picture><picture><source srcset='https://cdn.example.com/picture-source.jpg 1x'><img alt='Picture source image'></picture><p><a href='https://example.com/original'><img srcset='https://cdn.example.com/linked-responsive.jpg 1x' alt='Linked responsive image'></a></p>",
+            "<picture><source srcset='https://cdn.example.com/responsive-large.jpg 2x'><img srcset='https://cdn.example.com/responsive.jpg 1x' alt='Responsive image'></picture><picture><source srcset='https://cdn.example.com/picture-source.jpg 1x'><img src='https://cdn.example.com/picture-fallback.jpg' alt='Picture source image'></picture><p><a href='https://example.com/original'><img srcset='https://cdn.example.com/linked-responsive.jpg 1x' alt='Linked responsive image'></a></p>",
         })}
       />,
     );
@@ -643,6 +643,39 @@ describe("ArticleContentView", () => {
       "src",
       "https://cdn.example.com/fallback.jpg",
     );
+  });
+
+  it("does not register picture sources with only non-image types as preview triggers", () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<picture><source type='text/html' srcset='https://cdn.example.com/not-an-image.html'><img alt='Non-image picture'></picture>",
+        })}
+      />,
+    );
+
+    const image = screen.getByRole("img", { name: "Non-image picture" });
+    expect(image).not.toHaveAttribute("data-reader-image-preview-trigger");
+    expect(image).not.toHaveAttribute("tabindex");
+  });
+
+  it("clones img srcset sources instead of using the fallback src when currentSrc is empty", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><img src='https://cdn.example.com/srcset-fallback.jpg' srcset='https://cdn.example.com/srcset-large.jpg 2x' alt='Srcset fallback image'></p>",
+        })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("img", { name: "Srcset fallback image" }));
+    const dialog = await screen.findByRole("dialog", { name: "Srcset fallback image" });
+    const previewImage = within(dialog).getByRole("img", { name: "Srcset fallback image" });
+    expect(previewImage).toHaveAttribute("srcset", "https://cdn.example.com/srcset-large.jpg 2x");
+    expect(previewImage).toHaveAttribute("src", "https://cdn.example.com/srcset-fallback.jpg");
+    expect(previewImage).not.toHaveAttribute("data-reader-image-preview-trigger");
   });
 
   it("updates media-based picture preview triggers when the media query changes", async () => {

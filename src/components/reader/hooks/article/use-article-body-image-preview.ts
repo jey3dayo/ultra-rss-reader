@@ -58,7 +58,9 @@ export function useArticleBodyImagePreview({
   const pendingOpenLinkRef = useRef<string | null>(null);
 
   const openImagePreview = useCallback((image: HTMLImageElement) => {
-    const src = image.currentSrc || image.getAttribute("src") || null;
+    const hasResponsiveSources =
+      Boolean(image.getAttribute("srcset")) || Boolean(image.closest("picture")?.querySelector("source[srcset]"));
+    const src = image.currentSrc || (hasResponsiveSources ? null : image.getAttribute("src") || null);
     const responsiveSource = src ? null : cloneArticleBodyImagePreviewSource(image);
     if (!src && !responsiveSource) {
       return;

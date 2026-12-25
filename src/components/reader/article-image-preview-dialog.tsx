@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_POPUP_OVERLAY_CLASS_NAME } from "@/constants";
 import { Button, Dialog, DialogContent, DialogTitle } from "@/design-system";
@@ -69,7 +69,7 @@ type ArticleImagePreviewResponsiveMediaProps = {
 function ArticleImagePreviewResponsiveMedia({ source, style, onLoad }: ArticleImagePreviewResponsiveMediaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return;
