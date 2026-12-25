@@ -193,6 +193,49 @@ describe("Cloudflare Access recovery through native command wrappers", () => {
     },
   );
 
+  it.each(["en", "ja"] satisfies Array<keyof typeof passwordRecoveryCopy>)(
+    "shows password-specific add recovery for a no-kind rollback failure (%s)",
+    async (language) => {
+      await i18n.changeLanguage(language);
+      const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
+      setupTauriMocks((cmd) => {
+        if (cmd === "add_account") {
+          throw {
+            type: "UserVisible",
+            message: "raw backend rollback text",
+            credential_rollback_targets: ["password"],
+          };
+        }
+        return undefined;
+      });
+      const { wrapper } = createQueryWrapper();
+      render(
+        <AccountConfigForm
+          kind="FreshRss"
+          onBack={() => {}}
+          debugState={{
+            serverUrl: "https://reader.example.com",
+            username: "alice",
+            password: "dummy-password",
+            cloudflareAccessEnabled: true,
+            cloudflareAccessClientId: "dummy-id",
+          }}
+        />,
+        { wrapper },
+      );
+      const t = i18n.getFixedT(language, "settings");
+      fireEvent.change(screen.getByLabelText(t("account.cloudflare_access_secret")), {
+        target: { value: "current-dummy-secret" },
+      });
+      await userEvent.setup().click(screen.getByRole("button", { name: i18n.getFixedT(language, "common")("add") }));
+      await waitFor(() => expect(screen.getByText(passwordRecoveryCopy[language])).toBeInTheDocument());
+      expect(useUiStore.getState().toastMessage?.message).toBe(passwordRecoveryCopy[language]);
+      expect(document.body.textContent).not.toContain("raw backend rollback text");
+      expect(document.body.textContent).not.toMatch(/current-dummy-secret|dummy-password/);
+      expect(diagnostics).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(["en", "ja"] satisfies Array<keyof typeof recoveryCopy>)(
     "shows localized add recovery after replacement rollback failure (%s)",
     async (language) => {
