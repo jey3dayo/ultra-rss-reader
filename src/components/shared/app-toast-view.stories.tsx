@@ -5,9 +5,10 @@ import { denseNarrowViewportParameters } from "@/components/storybook/viewport-f
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import type { ToastData } from "@/lib/ui/toast.types";
+import { orderToastRailNodes } from "@/lib/ui/toast-stack";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
 import { AppToastProtectedGroup } from "./app-toast-protected-group";
-import { AppToastRailLayout, orderToastRailNodes } from "./app-toast-rail-layout";
+import { AppToastRailLayout } from "./app-toast-rail-layout";
 import { AppToastStack } from "./app-toast-stack";
 import { AppToastView } from "./app-toast-view";
 

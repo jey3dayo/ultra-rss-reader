@@ -750,6 +750,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
   transform: none;
 }
 
+.toast-rail-layout--docked .toast-stack--collapsed-stack {
+  margin-top: 0.75rem;
+}
+
 .motion-browser-overlay-panel {
   transform: translateY(var(--panel-translate-y));
   opacity: 0;

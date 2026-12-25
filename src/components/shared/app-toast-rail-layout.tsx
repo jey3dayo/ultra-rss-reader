@@ -13,20 +13,6 @@ export type AppToastRailLayoutProps = {
   children: ReactNode;
 };
 
-export function orderToastRailNodes<T>(
-  inRail: boolean,
-  nodes: {
-    primary: T;
-    protectedCards: T;
-    secondaryStack: T | null;
-    followups: readonly (T | null)[];
-  },
-): (T | null)[] {
-  return inRail
-    ? [nodes.primary, nodes.protectedCards, nodes.secondaryStack, ...nodes.followups]
-    : [...nodes.followups, nodes.protectedCards, nodes.secondaryStack, nodes.primary];
-}
-
 export function AppToastRailLayout({ grouped, railBounds, children }: AppToastRailLayoutProps) {
   const groupRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -37,6 +23,7 @@ export function AppToastRailLayout({ grouped, railBounds, children }: AppToastRa
       const { width, height } = group.getBoundingClientRect();
       const dock = !railBounds || width > railBounds.maxWidthPx || height > READER_CHROME_HEIGHT_PX - 8;
       group.toggleAttribute("data-docked", dock);
+      group.classList.toggle("toast-rail-layout--docked", dock);
       if (dock) {
         const dockedRect = group.getBoundingClientRect();
         const rawInset = Math.ceil(root.clientHeight - dockedRect.top);
@@ -56,6 +43,7 @@ export function AppToastRailLayout({ grouped, railBounds, children }: AppToastRa
     return () => {
       observer?.disconnect();
       group.removeAttribute("data-docked");
+      group.classList.remove("toast-rail-layout--docked");
       root.style.removeProperty("--browser-toast-inset");
     };
   }, [grouped, railBounds]);

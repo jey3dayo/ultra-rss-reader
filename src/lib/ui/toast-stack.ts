@@ -112,6 +112,20 @@ export function inheritToastIdentity(target: ToastData, source: ToastData | null
   if (!toastIdentityIds.has(target)) toastIdentityIds.set(target, sourceId);
 }
 
+export function orderToastRailNodes<T>(
+  inRail: boolean,
+  nodes: {
+    primary: T;
+    protectedCards: T;
+    secondaryStack: T | null;
+    followups: readonly (T | null)[];
+  },
+): (T | null)[] {
+  return inRail
+    ? [nodes.primary, nodes.protectedCards, nodes.secondaryStack, ...nodes.followups]
+    : [...nodes.followups, nodes.protectedCards, nodes.secondaryStack, nodes.primary];
+}
+
 function isBrowserRailActionToast(toast: ToastData | null | undefined): boolean {
   return isActionableRecoveryToast(toast) || isOperationToast(toast);
 }

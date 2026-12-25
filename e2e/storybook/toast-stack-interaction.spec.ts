@@ -72,6 +72,25 @@ test("short viewport bounds the dock inset and keeps protected notices reachable
   expect(inset).toBeGreaterThan(0);
   expect(inset).toBeLessThanOrEqual(240 - 16);
 
+  await expect(stack).toHaveAttribute("data-expanded", "false");
+  const initialGroupBox = await group.boundingBox();
+  const frontBox = await page.getByTestId("stack-docked-toast").boundingBox();
+  const backBox1 = await stack.locator('[data-toast-stack-index="1"]').boundingBox();
+  const backBox2 = await stack.locator('[data-toast-stack-index="2"]').boundingBox();
+  expect(initialGroupBox).not.toBeNull();
+  expect(frontBox).not.toBeNull();
+  expect(backBox1).not.toBeNull();
+  expect(backBox2).not.toBeNull();
+  if (initialGroupBox && frontBox && backBox1 && backBox2) {
+    expect(frontBox.y).toBeGreaterThanOrEqual(initialGroupBox.y);
+    expect(frontBox.y + frontBox.height).toBeLessThanOrEqual(initialGroupBox.y + initialGroupBox.height);
+    expect(backBox1.y).toBeGreaterThanOrEqual(initialGroupBox.y - 0.5);
+    expect(backBox1.y).toBeLessThan(frontBox.y);
+    expect(backBox2.y).toBeGreaterThanOrEqual(initialGroupBox.y - 0.5);
+    expect(backBox2.y).toBeLessThan(backBox1.y);
+  }
+  await expect(page.getByRole("button", { name: "Act rail latest" })).toBeVisible();
+
   await page.getByText("Rail latest", { exact: true }).click();
   await expect(stack).toHaveAttribute("data-expanded", "true");
   await expect

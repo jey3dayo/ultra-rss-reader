@@ -28,7 +28,6 @@ import {
   AppToastRailLayout,
   AppToastStack,
   AppToastView,
-  orderToastRailNodes,
 } from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import {
@@ -41,7 +40,7 @@ import { getDefaultDocument } from "@/lib/dom/document";
 import i18n from "@/lib/i18n";
 import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import type { ToastData } from "@/lib/ui/toast.types";
-import { getToastIdentityId, resolveToastStackPresentation } from "@/lib/ui/toast-stack";
+import { getToastIdentityId, orderToastRailNodes, resolveToastStackPresentation } from "@/lib/ui/toast-stack";
 import {
   APP_STACKING_CLASS_NAMES,
   hasTauriRuntime,
