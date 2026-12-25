@@ -915,6 +915,105 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).not.toHaveClass("font-serif");
   });
 
+  it("keeps an in-flight view transition when an older load resolves after a theme mutation", async () => {
+    const deferred = createTestDeferred<void>();
+    vi.mocked(getPreferences).mockReturnValue(
+      deferred.promise.then(() =>
+        Result.succeed({
+          theme: "light",
+          language: "en",
+          font_style: "monospace",
+          font_size: "large",
+        }),
+      ),
+    );
+    const transitionDone = createTestDeferred<void>();
+    const transition = createViewTransition(transitionDone.promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    const load = usePreferencesStore.getState().loadPreferences();
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    deferred.resolve();
+    await load;
+
+    expect(transition.skipTransition).not.toHaveBeenCalled();
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(usePreferencesStore.getState().theme()).toBe("dark");
+    expect(usePreferencesStore.getState().prefs).toMatchObject({
+      theme: "dark",
+      language: "en",
+      font_style: "monospace",
+      font_size: "large",
+    });
+    expect(document.documentElement).toHaveClass("font-mono");
+    expect(document.documentElement).toHaveClass("text-lg");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("dark");
+  });
+
+  it("keeps an in-flight fallback paint transition when an older load resolves after a theme mutation", async () => {
+    vi.useFakeTimers();
+    const deferred = createTestDeferred<void>();
+    vi.mocked(getPreferences).mockReturnValue(
+      deferred.promise.then(() =>
+        Result.succeed({
+          theme: "light",
+          font_style: "monospace",
+        }),
+      ),
+    );
+
+    const load = usePreferencesStore.getState().loadPreferences();
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(100);
+    deferred.resolve();
+    await load;
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(usePreferencesStore.getState().theme()).toBe("dark");
+    expect(usePreferencesStore.getState().prefs).toMatchObject({
+      theme: "dark",
+      font_style: "monospace",
+    });
+    expect(document.documentElement).toHaveClass("font-mono");
+
+    vi.advanceTimersByTime(79);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).toHaveClass("dark");
+  });
+
   it("keeps optimistic preference writes when an older load resolves later", async () => {
     const deferred = createTestDeferred<void>();
     vi.mocked(getPreferences).mockReturnValue(

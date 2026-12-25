@@ -405,7 +405,9 @@ export const usePreferencesStore = create<PreferencesState & PreferencesActions>
             set({ prefs, loaded: true });
 
             const resolvedTheme = resolvePreferenceValue(prefs, "theme");
-            applyTheme(resolvedTheme, { withTransition: false });
+            if (!hasPreferenceMutatedSinceLoad("theme", loadGeneration)) {
+              applyTheme(resolvedTheme, { withTransition: false });
+            }
             mirrorThemePreference(resolvedTheme);
             applyLanguage(resolvePreferenceValue(prefs, "language"));
             applyFontStyle(resolvePreferenceValue(prefs, "font_style"));
