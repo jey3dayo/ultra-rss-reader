@@ -274,6 +274,31 @@ describe("Design-themed UI primitives", () => {
     }
   });
 
+  it("keeps toast-stack-item transform and opacity transitions during theme fallback", async () => {
+    const themeColorProperties =
+      "background-color, border-color, color, fill, stroke, text-decoration-color, outline-color";
+    const standardEase = "cubic-bezier(0.22, 1, 0.36, 1)";
+    const themeDurations = Array.from({ length: 7 }, () => "0.18s");
+    const styles = await appendThemeTransitionStyles();
+    document.documentElement.classList.add("theme-transitioning");
+    const stackItem = document.createElement("div");
+    stackItem.className = "toast-stack-item";
+    document.body.append(stackItem);
+
+    try {
+      const style = getComputedStyle(stackItem);
+      expect(style.transitionProperty).toBe(`${themeColorProperties}, transform, opacity`);
+      expect(style.transitionDuration).toBe([...themeDurations, "0.16s", "0.16s"].join(", "));
+      expect(style.transitionTimingFunction).toBe(Array.from({ length: 9 }, () => standardEase).join(", "));
+    } finally {
+      stackItem.remove();
+      document.documentElement.classList.remove("theme-transitioning");
+      for (const style of styles) {
+        style.remove();
+      }
+    }
+  });
+
   it("computes reduced-motion theme fallback as 0ms without inheriting extra transitions", async () => {
     const themeColorProperties =
       "background-color, border-color, color, fill, stroke, text-decoration-color, outline-color";

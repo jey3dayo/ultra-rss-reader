@@ -927,6 +927,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .toast-stack-item {
+  --motion-theme-extra-transitions:
+    transform var(--motion-duration-popup) var(--motion-ease-standard),
+    opacity var(--motion-duration-popup) var(--motion-ease-standard);
+
   grid-area: 1 / 1;
   min-width: 0;
   width: 100%;
