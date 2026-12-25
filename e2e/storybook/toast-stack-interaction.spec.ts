@@ -392,6 +392,77 @@ test("browser-open update primary and protected notices stay in a bounded non-ra
   await expect(page.getByTestId("browser-update-log")).toContainText("protected browser 5");
 });
 
+test("browser-open update operation followup stays inside the bounded browser rail", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-update-operation"));
+
+  const group = page.getByTestId("browser-rail-toasts");
+  await expect(group).toHaveAttribute("data-docked");
+  const metrics = await group.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+  }));
+  expect(metrics.maxHeight).toBe("208px");
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.top).toBeGreaterThanOrEqual(0);
+  expect(metrics.bottom).toBeLessThanOrEqual(240);
+
+  const inset = await page.evaluate(
+    () => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--browser-toast-inset")) || 0,
+  );
+  expect(inset).toBeGreaterThan(0);
+  expect(inset).toBeLessThanOrEqual(240 - 16);
+
+  const followup = group.getByTestId("feed-added-toast");
+  await expect(followup).toContainText("Feed added in browser");
+  await expect(group.getByTestId("browser-update-operation-toast")).toHaveCount(1);
+  await expect(group.getByTestId("protected-browser-rail-1")).toHaveCount(1);
+  const operationAction = page.getByRole("button", { name: "Open added feed" });
+  await expect(operationAction).toBeVisible();
+  const actionBox = await operationAction.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(actionBox).not.toBeNull();
+  expect(groupBox).not.toBeNull();
+  if (actionBox && groupBox) {
+    expect(actionBox.y).toBeGreaterThanOrEqual(groupBox.y - 0.5);
+    expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(groupBox.y + groupBox.height + 0.5);
+  }
+  await operationAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("feed added");
+
+  const recoveryAction = page.getByRole("button", { name: "Retry rail recovery" });
+  await recoveryAction.scrollIntoViewIfNeeded();
+  await expect(recoveryAction).toBeVisible();
+  const recoveryBox = await recoveryAction.boundingBox();
+  const recoveryGroupBox = await group.boundingBox();
+  expect(recoveryBox).not.toBeNull();
+  expect(recoveryGroupBox).not.toBeNull();
+  if (recoveryBox && recoveryGroupBox) {
+    expect(recoveryBox.y).toBeGreaterThanOrEqual(recoveryGroupBox.y - 0.5);
+    expect(recoveryBox.y + recoveryBox.height).toBeLessThanOrEqual(recoveryGroupBox.y + recoveryGroupBox.height + 0.5);
+  }
+  await recoveryAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("recovery");
+
+  const protectedAction = page.getByRole("button", { name: "Protected rail 3 action" });
+  await protectedAction.scrollIntoViewIfNeeded();
+  await expect(protectedAction).toBeVisible();
+  await protectedAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("protected rail 3");
+
+  const updateAction = page.getByRole("button", { name: "Restart update" });
+  await updateAction.scrollIntoViewIfNeeded();
+  await expect(updateAction).toBeVisible();
+  await updateAction.click();
+  await expect(page.getByTestId("browser-update-operation-log")).toContainText("restart");
+});
+
 test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
   await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-top-anchored-viewport"));
@@ -443,7 +514,9 @@ test("top-anchored account-settings stack bounds height and keeps latest actions
 
   await page.getByText("Top latest", { exact: true }).click();
   await expect(toastStack).toHaveAttribute("data-expanded", "true");
+  expect(await bottomStack.evaluate((element) => element.scrollTop)).toBe(0);
   await page.getByRole("button", { name: "Act top latest" }).click();
+  expect(await bottomStack.evaluate((element) => element.scrollTop)).toBe(0);
   await expect(page.getByTestId("top-anchor-log")).toContainText("top latest");
   const stackMetrics = await toastStack.evaluate((element) => ({
     clientHeight: element.clientHeight,

@@ -750,6 +750,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
   transform: none;
 }
 
+.toast-bottom-stack {
+  overflow-anchor: none;
+}
+
 .toast-rail-layout--docked .toast-stack--collapsed-stack,
 .toast-bottom-stack .toast-stack--collapsed-stack {
   margin-top: 0.75rem;

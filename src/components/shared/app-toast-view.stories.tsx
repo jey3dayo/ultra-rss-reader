@@ -1076,6 +1076,95 @@ export const ToastStackBrowserUpdateViewport: Story = {
   render: () => <ToastStackBrowserUpdateViewportFixture />,
 };
 
+function ToastStackBrowserUpdateOperationFixture() {
+  const [log, setLog] = useState("none");
+  const protectedToasts: ToastData[] = [
+    {
+      message: "Recover browser rail",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry rail recovery", onClick: () => setLog("recovery") }],
+    },
+    ...Array.from({ length: 3 }, (_, index) => {
+      const number = index + 1;
+      return {
+        message: `Protected rail ${number}`,
+        persistent: true,
+        actions: [{ label: `Protected rail ${number} action`, onClick: () => setLog(`protected rail ${number}`) }],
+      };
+    }),
+  ];
+  const followup: ToastData = {
+    message: "Feed added in browser",
+    variant: "feed-added",
+    actions: [{ label: "Open added feed", onClick: () => setLog("feed added") }],
+  };
+  const primary = (
+    <div key="primary" className="pointer-events-auto min-w-0 max-w-full shrink-0">
+      <AppToastView
+        toastMessage={{
+          message: "Update ready in browser",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart update", onClick: () => setLog("restart") }],
+        }}
+        onClose={fn()}
+        position="static"
+        testId="browser-update-operation-toast"
+      />
+    </div>
+  );
+  const protectedCards = (
+    <AppToastProtectedGroup key="protected" bounded={false}>
+      {protectedToasts.map((toast, index) => (
+        <div key={toast.message} className="pointer-events-auto min-w-0 max-w-full shrink-0">
+          <AppToastView
+            toastMessage={toast}
+            onClose={fn()}
+            position="static"
+            testId={`protected-browser-rail-${index + 1}`}
+          />
+        </div>
+      ))}
+    </AppToastProtectedGroup>
+  );
+  const followups = [
+    <div key="followup" className="pointer-events-auto min-w-0 max-w-full shrink-0">
+      <AppToastView toastMessage={followup} onClose={fn()} position="static" testId="feed-added-toast" />
+    </div>,
+  ];
+
+  return (
+    <div
+      lang="ja"
+      className="relative h-screen w-full overflow-hidden bg-background text-foreground"
+      style={{ transform: "translateZ(0)" }}
+    >
+      <div data-testid="browser-update-operation-log" className="absolute left-3 top-3 z-[1] text-xs">
+        {log}
+      </div>
+      <div
+        data-testid="browser-update-operation-webview"
+        className="absolute inset-0 grid place-items-center bg-surface-1 text-xs text-foreground-soft"
+        style={{ marginBottom: "var(--browser-toast-inset, 0px)" }}
+      >
+        WebView
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastRailLayout grouped railBounds={null}>
+          {orderToastRailNodes(false, { primary, protectedCards, secondaryStack: null, followups })}
+        </AppToastRailLayout>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackBrowserUpdateOperation: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackBrowserUpdateOperationFixture />,
+};
+
 function ToastStackTopAnchoredViewportFixture() {
   const [log, setLog] = useState("none");
   const [closed, setClosed] = useState(0);

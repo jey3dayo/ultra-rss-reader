@@ -72,6 +72,7 @@ const requiredSharedStoryExportsByFilePath = {
     "SeveritySingleAction",
     "SingleActionInformational",
     "ToastStackBottomCollapsedCue",
+    "ToastStackBrowserUpdateOperation",
     "ToastStackBrowserUpdateViewport",
     "ToastStackComparison",
     "ToastStackDockedRail",

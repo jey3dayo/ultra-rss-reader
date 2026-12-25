@@ -159,7 +159,8 @@ export function resolveToastStackPresentation(input: {
   );
   const paired = Boolean(inRail && input.renderedToast && hasOperation);
   const fitActions =
-    Boolean(input.browserUrl && inRail && (hasOperation || rendersToastStack)) ||
+    Boolean(input.browserUrl && hasOperation) ||
+    Boolean(input.browserUrl && inRail && rendersToastStack) ||
     (inRail &&
       (isBrowserRailActionToast(input.renderedToast) ||
         (input.railBounds !== null && input.railBounds.maxWidthPx < 192)));

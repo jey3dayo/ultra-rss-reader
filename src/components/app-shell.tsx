@@ -278,7 +278,7 @@ function NotificationToasts({ topAnchored }: { topAnchored: boolean }) {
   );
 
   return (
-    <AppToastBottomStack bounded={!inRail} topAnchored={topAnchored}>
+    <AppToastBottomStack bounded={!inRail && !fitActions} topAnchored={topAnchored}>
       {topAnchored ? [toastRail, updaterPending] : [updaterPending, toastRail]}
     </AppToastBottomStack>
   );

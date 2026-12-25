@@ -1377,8 +1377,9 @@ describe("AppShell", () => {
     expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
   });
 
-  it("bounds browser-open update primary, protected notices, and operation followup in the non-rail stack", () => {
+  it("bounds browser-open update primary and protected notices in the non-rail stack", () => {
     const restartUpdate = vi.fn();
+    const retryRecovery = vi.fn();
     useUiStore.setState({
       browserUrl: "https://example.com/article",
       toastMessage: {
@@ -1387,16 +1388,19 @@ describe("AppShell", () => {
         persistent: true,
         actions: [{ label: "Restart update", onClick: restartUpdate }],
       },
-      toastStack: Array.from({ length: 6 }, (_, index) => ({
-        message: `Protected ${index + 1}`,
-        persistent: true,
-        actions: [{ label: `Protected ${index + 1} action`, onClick: vi.fn() }],
-      })),
-      operationToast: {
-        message: "Feed added",
-        variant: "feed-added",
-        actions: [{ label: "Open feed", onClick: vi.fn() }],
-      },
+      toastStack: [
+        {
+          message: "Recover browser account",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry recovery", onClick: retryRecovery }],
+        },
+        ...Array.from({ length: 5 }, (_, index) => ({
+          message: `Protected ${index + 1}`,
+          persistent: true,
+          actions: [{ label: `Protected ${index + 1} action`, onClick: vi.fn() }],
+        })),
+      ],
     });
     render(<AppShell />, { wrapper: createWrapper() });
 
@@ -1405,16 +1409,151 @@ describe("AppShell", () => {
     expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto", "overscroll-contain");
     expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
     const updateToast = screen.getByTestId("app-toast");
-    const followup = screen.getByTestId("feed-added-toast");
     const protectedCards = screen.getAllByTestId(/^app-toast-protected-/);
     expect(bottomStack).toContainElement(updateToast);
-    expect(bottomStack).toContainElement(followup);
     for (const card of protectedCards) {
       expect(bottomStack).toContainElement(card);
     }
     expect(document.querySelector("[data-toast-protected-group]")).toHaveClass("contents");
     fireEvent.click(within(updateToast).getByRole("button", { name: "Restart update" }));
     expect(restartUpdate).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Retry recovery" }));
+    expect(retryRecovery).toHaveBeenCalledOnce();
+  });
+
+  it("keeps browser-open operation followups in the bounded browser rail with update and recovery notices", () => {
+    const openFeed = vi.fn();
+    const revealExport = vi.fn();
+    const retryRecovery = vi.fn();
+    useUiStore.setState({
+      browserUrl: "https://example.com/article",
+      toastMessage: {
+        message: "Update ready in browser",
+        variant: "update",
+        persistent: true,
+        actions: [{ label: "Restart update", onClick: vi.fn() }],
+      },
+      operationToast: {
+        message: "Feed added",
+        variant: "feed-added",
+        actions: [{ label: "Open feed", onClick: openFeed }],
+      },
+      companionToast: {
+        message: "Export ready",
+        variant: "opml-export",
+        actions: [{ label: "Reveal export", onClick: revealExport }],
+      },
+      toastStack: [
+        {
+          message: "Recover browser account",
+          persistent: true,
+          variant: "sync-recovery",
+          actions: [{ label: "Retry recovery", onClick: retryRecovery }],
+        },
+        {
+          message: "Protected browser notice",
+          persistent: true,
+          actions: [{ label: "Protected browser action", onClick: vi.fn() }],
+        },
+      ],
+    });
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const rail = screen.getByTestId("browser-rail-toasts");
+    expect(rail).toHaveAttribute("data-docked");
+    expect(rail).toHaveClass(
+      "fixed",
+      "top-1",
+      "data-docked:max-h-[calc(100dvh-2rem)]",
+      "data-docked:overflow-y-auto",
+      "data-docked:overscroll-contain",
+    );
+    expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+    const updateToast = screen.getByTestId("app-toast");
+    const followup = screen.getByTestId("feed-added-toast");
+    const exportFollowup = screen.getByTestId("opml-export-toast");
+    const recovery = screen.getByRole("button", { name: "Retry recovery" });
+    expect(rail).toContainElement(updateToast);
+    expect(rail).toContainElement(followup);
+    expect(rail).toContainElement(exportFollowup);
+    expect(rail).toContainElement(recovery);
+    fireEvent.click(within(followup).getByRole("button", { name: "Open feed" }));
+    expect(openFeed).toHaveBeenCalledOnce();
+    fireEvent.click(within(exportFollowup).getByRole("button", { name: "Reveal export" }));
+    expect(revealExport).toHaveBeenCalledOnce();
+    fireEvent.click(recovery);
+    expect(retryRecovery).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the focused protected action while rail grouping and order change", async () => {
+    vi.useFakeTimers();
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Update ready",
+          variant: "update",
+          persistent: true,
+          actions: [{ label: "Restart", onClick: vi.fn() }],
+        },
+        toastStack: [
+          {
+            message: "Protected notice",
+            persistent: true,
+            actions: [{ label: "Protected action", onClick: vi.fn() }],
+          },
+          {
+            message: "Recover sync",
+            persistent: true,
+            variant: "sync-recovery",
+            actions: [{ label: "Retry", onClick: vi.fn() }],
+          },
+        ],
+        operationToast: null,
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const protectedCard = screen.getByTestId("app-toast-protected-0");
+      const protectedAction = within(protectedCard).getByRole("button", { name: "Protected action" });
+      act(() => protectedAction.focus());
+      expect(protectedAction).toHaveFocus();
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
+      expect(bottomStack).toContainElement(protectedCard);
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+
+      act(() =>
+        useUiStore.setState({
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      const rail = screen.getByTestId("browser-rail-toasts");
+      expect(rail).toHaveAttribute("data-docked");
+      expect(rail).toContainElement(screen.getByTestId("feed-added-toast"));
+      expect(rail).toContainElement(protectedCard);
+      expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+      expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+      expect(protectedAction).toHaveFocus();
+      expect(document.querySelector("[data-toast-bottom-stack]")).not.toBeInTheDocument();
+
+      act(() => useUiStore.setState({ operationToast: null }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(TOAST_EXIT_DURATION_MS);
+      });
+      const nonRailStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(nonRailStack).toHaveAttribute("data-toast-anchor", "bottom");
+      expect(nonRailStack).toContainElement(protectedCard);
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+      expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+      expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+      expect(protectedAction).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("switches account settings to a top-anchored bounded stack without remounting toasts", () => {
@@ -1439,6 +1578,10 @@ describe("AppShell", () => {
     render(<AppShell />, { wrapper: createWrapper() });
 
     const toast = screen.getByTestId("app-toast");
+    const protectedCard = screen.getByTestId("app-toast-protected-0");
+    const protectedAction = within(protectedCard).getByRole("button", { name: "Protected action" });
+    act(() => protectedAction.focus());
+    expect(protectedAction).toHaveFocus();
     const bottomStack = document.querySelector("[data-toast-bottom-stack]");
     expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
     expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
@@ -1456,14 +1599,19 @@ describe("AppShell", () => {
     expect(bottomStack).not.toHaveClass("max-h-[calc(100dvh-2rem)]");
     expect(bottomStack?.parentElement).toHaveClass("top-20", "sm:top-4");
     const primary = screen.getByTestId("app-toast");
-    const protectedCard = screen.getByTestId("app-toast-protected-0");
     expect(primary.compareDocumentPosition(protectedCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+    expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+    expect(protectedAction).toHaveFocus();
     expect(screen.getAllByRole("button", { name: "Retry" })[0]).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Protected action" })[0]).toBeVisible();
 
     act(() => useUiStore.setState({ settingsCategory: "general" }));
     expect(screen.getByTestId("app-toast")).toBe(toast);
     expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+    expect(screen.getByTestId("app-toast-protected-0")).toBe(protectedCard);
+    expect(within(protectedCard).getByRole("button", { name: "Protected action" })).toBe(protectedAction);
+    expect(protectedAction).toHaveFocus();
     expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
     expect(bottomStack).toHaveClass("max-h-[calc(100dvh-2rem)]");
     expect(bottomStack).not.toHaveClass("toast-bottom-stack--top");
