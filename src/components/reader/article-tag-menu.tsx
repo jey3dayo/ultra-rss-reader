@@ -1,17 +1,22 @@
 import { cn } from "cn";
 import { Check, ChevronRight, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ArticleDto } from "@/api/tauri-commands";
 import { controlChipVariants } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 import { Menu } from "@/design-system/menu";
 import { useArticleTags, useTagArticle, useTags, useUntagArticle } from "@/hooks/use-tags";
+import { openReaderDialog } from "@/lib/reader/open-reader-dialog";
 import { useUiStore } from "@/stores/ui-store";
+import { ArticleTagCreateDialog } from "./article-tag-create-dialog";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
 
 type ArticleTagMenuProps = { article: ArticleDto; onCreateNew: () => void };
+type ArticleTagMenuHandle = ReturnType<typeof Menu.createHandle>;
+
+const ArticleTagMenuHandleContext = createContext<ArticleTagMenuHandle | null>(null);
 
 function ArticleTagMenuPopup({ article, onCreateNew }: ArticleTagMenuProps) {
   const { t } = useTranslation("reader");
@@ -107,36 +112,54 @@ export function ArticleTagMenu({ article, onCreateNew }: ArticleTagMenuProps) {
   );
 }
 
-type ArticleTagPickerMenuProps = ArticleTagMenuProps & {
+export function ArticleTagMenuProvider({ article, children }: { article: ArticleDto; children: ReactNode }) {
+  const [handle] = useState(() => Menu.createHandle());
+  const [tagCreateTarget, setTagCreateTarget] = useState<ArticleDto | null>(null);
+
+  return (
+    <ArticleTagMenuHandleContext.Provider value={handle}>
+      {children}
+      <Menu.Root handle={handle}>
+        <Menu.Portal>
+          <Menu.Positioner sideOffset={4} align="start" className={contextMenuStyles.positioner}>
+            <ArticleTagMenuPopup
+              article={article}
+              onCreateNew={() => openReaderDialog(() => setTagCreateTarget(article))}
+            />
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      {tagCreateTarget ? (
+        <ArticleTagCreateDialog article={tagCreateTarget} close={() => setTagCreateTarget(null)} />
+      ) : null}
+    </ArticleTagMenuHandleContext.Provider>
+  );
+}
+
+type ArticleTagPickerMenuTriggerProps = {
   triggerLabel: string;
   compact?: boolean;
 };
 
-export function ArticleTagPickerMenu({
-  article,
-  onCreateNew,
-  triggerLabel,
-  compact = false,
-}: ArticleTagPickerMenuProps) {
+export function ArticleTagPickerMenuTrigger({ triggerLabel, compact = false }: ArticleTagPickerMenuTriggerProps) {
+  const handle = useContext(ArticleTagMenuHandleContext);
+  if (!handle) {
+    throw new Error("ArticleTagPickerMenuTrigger must be used within ArticleTagMenuProvider");
+  }
+
   return (
-    <Menu.Root>
-      <Menu.Trigger
-        type="button"
-        aria-label={triggerLabel}
-        className={cn(
-          controlChipVariants({ size: compact ? "pickerCompact" : "picker", interaction: "action" }),
-          "justify-center rounded-md border text-foreground-soft select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-          "border-border/45 bg-background/12 hover:border-border/60 hover:bg-surface-1/72 hover:text-foreground focus-visible:border-border/60 focus-visible:bg-surface-1/72 focus-visible:text-foreground data-popup-open:border-border/60 data-popup-open:bg-surface-1/72 data-popup-open:text-foreground",
-        )}
-      >
-        <Plus aria-hidden="true" className="size-3" />
-        {compact ? null : <span className="truncate">{triggerLabel}</span>}
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner sideOffset={4} align="start" className={contextMenuStyles.positioner}>
-          <ArticleTagMenuPopup article={article} onCreateNew={onCreateNew} />
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <Menu.Trigger
+      handle={handle}
+      type="button"
+      aria-label={triggerLabel}
+      className={cn(
+        controlChipVariants({ size: compact ? "pickerCompact" : "picker", interaction: "action" }),
+        "justify-center rounded-md border text-foreground-soft select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+        "border-border/45 bg-background/12 hover:border-border/60 hover:bg-surface-1/72 hover:text-foreground focus-visible:border-border/60 focus-visible:bg-surface-1/72 focus-visible:text-foreground data-popup-open:border-border/60 data-popup-open:bg-surface-1/72 data-popup-open:text-foreground",
+      )}
+    >
+      <Plus aria-hidden="true" className="size-3" />
+      {compact ? null : <span className="truncate">{triggerLabel}</span>}
+    </Menu.Trigger>
   );
 }
