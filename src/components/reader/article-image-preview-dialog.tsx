@@ -187,6 +187,7 @@ export function ArticleImagePreviewDialog({
 }: ArticleImagePreviewDialogProps) {
   const { t } = useTranslation("reader");
   const viewport = useViewportSize();
+  const popupRef = useRef<HTMLDivElement>(null);
   const [loadedAspectRatio, setLoadedAspectRatio] = useState<{
     preview: ArticleImagePreviewData;
     ratio: number;
@@ -205,6 +206,8 @@ export function ArticleImagePreviewDialog({
   return (
     <Dialog open={open && preview !== null} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
+        ref={popupRef}
+        initialFocus={popupRef}
         showCloseButton
         closeLabel={t("image_preview_close")}
         disableMotion

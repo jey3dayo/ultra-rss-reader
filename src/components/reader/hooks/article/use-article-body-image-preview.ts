@@ -16,6 +16,7 @@ import {
   cloneArticleBodyImagePreviewSource,
   hasArticleBodyImagePreviewSource,
   isArticleBodyImagePreviewOnlyLink,
+  shouldArticleBodyImageOwnFocus,
 } from "../../lib/article-body-image-preview";
 
 type PreviewRestoreSnapshot = {
@@ -68,7 +69,7 @@ export function useArticleBodyImagePreview({
 
     pendingOpenLinkRef.current = null;
     const anchor = image.closest<HTMLAnchorElement>("a[href]");
-    const sourceFocusTarget = anchor ?? image;
+    const sourceFocusTarget = image.hasAttribute("tabindex") ? image : (anchor ?? image);
     const viewport = image.closest<HTMLElement>(ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR);
     sourceFocusTarget.focus({ preventScroll: true });
     previewRestoreRef.current = {
@@ -202,7 +203,7 @@ export function useArticleBodyImagePreview({
       }
 
       if (target instanceof HTMLImageElement && target.matches(ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR)) {
-        if (event.key !== "Enter" && event.key !== " ") {
+        if (event.key !== "Enter") {
           return;
         }
         event.preventDefault();
@@ -287,7 +288,7 @@ export function useArticleBodyImagePreview({
         if ((image.getAttribute("alt") ?? "") === "") {
           image.setAttribute("aria-label", t("image_preview_open"));
         }
-        if (!anchor) {
+        if (!anchor || shouldArticleBodyImageOwnFocus(anchor)) {
           image.tabIndex = 0;
         }
       }

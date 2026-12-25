@@ -330,19 +330,6 @@ function safeSrcsetCandidates(value: string): string {
     .join(", ");
 }
 
-export function resolveReaderContentImageCandidateUrl(srcset: string | null | undefined): string | null {
-  if (!srcset) {
-    return null;
-  }
-  for (const { url } of parseSrcsetCandidates(srcset)) {
-    const normalizedUrl = normalizeReaderContentImageUrl(url);
-    if (normalizedUrl) {
-      return normalizedUrl;
-    }
-  }
-  return null;
-}
-
 function redactTitleAttribute(element: Element, fallbackTitle: string): void {
   const title = element.getAttribute("title");
   if (!title) {

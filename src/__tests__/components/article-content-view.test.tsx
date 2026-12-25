@@ -747,6 +747,80 @@ describe("ArticleContentView", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("focuses the preview popup itself so held Enter does not activate preview actions", async () => {
+    const onOpenImageLink = vi.fn();
+    render(
+      <ArticleContentView
+        onOpenImageLink={onOpenImageLink}
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><a href='https://example.com/original'><img src='https://cdn.example.com/linked.jpg' alt='Linked image'></a></p><p><img src='https://cdn.example.com/plain.jpg' alt='Plain image'></p>",
+        })}
+      />,
+    );
+
+    const anchor = screen.getByRole("link", { name: "Linked image" });
+    anchor.focus();
+    fireEvent.keyDown(anchor, { key: "Enter" });
+    const linkedDialog = await screen.findByRole("dialog", { name: "Linked image" });
+    await waitFor(() => expect(linkedDialog).toHaveFocus());
+    fireEvent.keyDown(linkedDialog, { key: "Enter", repeat: true });
+    expect(onOpenImageLink).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Linked image" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const plainImage = screen.getByRole("img", { name: "Plain image" });
+    plainImage.focus();
+    fireEvent.keyDown(plainImage, { key: "Enter" });
+    const plainDialog = await screen.findByRole("dialog", { name: "Plain image" });
+    await waitFor(() => expect(plainDialog).toHaveFocus());
+    fireEvent.keyDown(plainDialog, { key: "Enter", repeat: true });
+    expect(screen.getByRole("dialog", { name: "Plain image" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("opens caption and multi-image links from each image via Enter and restores focus to that image", async () => {
+    render(
+      <ArticleContentView
+        contentHtml={fromSanitizedArticleHtmlDto({
+          content_sanitized:
+            "<p><a href='https://example.com/caption'><img src='https://cdn.example.com/caption.jpg' alt='Caption image'><span>Caption text</span></a></p><p><a href='https://example.com/gallery'><img src='https://cdn.example.com/gallery-1.jpg' alt='Gallery first'><img src='https://cdn.example.com/gallery-2.jpg' alt='Gallery second'></a></p>",
+        })}
+      />,
+    );
+
+    const captionImage = screen.getByRole("img", { name: "Caption image" });
+    const galleryFirst = screen.getByRole("img", { name: "Gallery first" });
+    const gallerySecond = screen.getByRole("img", { name: "Gallery second" });
+    expect(captionImage).toHaveAttribute("tabindex", "0");
+    expect(galleryFirst).toHaveAttribute("tabindex", "0");
+    expect(gallerySecond).toHaveAttribute("tabindex", "0");
+
+    captionImage.focus();
+    fireEvent.keyDown(captionImage, { key: "Enter" });
+    const captionDialog = await screen.findByRole("dialog", { name: "Caption image" });
+    expect(within(captionDialog).getByRole("img", { name: "Caption image" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/caption.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(captionImage).toHaveFocus());
+
+    gallerySecond.focus();
+    fireEvent.keyDown(gallerySecond, { key: "Enter" });
+    const galleryDialog = await screen.findByRole("dialog", { name: "Gallery second" });
+    expect(within(galleryDialog).getByRole("img", { name: "Gallery second" })).toHaveAttribute(
+      "src",
+      "https://cdn.example.com/gallery-2.jpg",
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(gallerySecond).toHaveFocus());
+  });
+
   it("keeps reduced motion on the image preview to an opacity cross-fade without spatial movement", () => {
     const motionCss = readFileSync(join(process.cwd(), "src/styles/motion.css"), "utf8");
     const reducedMotionCss = motionCss.slice(motionCss.lastIndexOf("@media (prefers-reduced-motion: reduce)"));

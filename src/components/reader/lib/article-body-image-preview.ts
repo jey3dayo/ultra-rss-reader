@@ -1,4 +1,3 @@
-import { resolveReaderContentImageCandidateUrl } from "@/lib/content/html";
 import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 
 export const ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR = 'img[data-reader-image-preview-trigger="true"]';
@@ -55,10 +54,7 @@ export function isArticleBodyImagePreviewOnlyLink(anchor: HTMLAnchorElement): bo
 }
 
 export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boolean {
-  if (image.currentSrc || image.getAttribute("src")) {
-    return true;
-  }
-  if (resolveReaderContentImageCandidateUrl(image.getAttribute("srcset")) !== null) {
+  if (image.currentSrc || image.getAttribute("src") || image.hasAttribute("srcset")) {
     return true;
   }
   const picture = image.closest("picture");
@@ -66,9 +62,12 @@ export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boole
     return false;
   }
   return Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]")).some(
-    (source) =>
-      sourceMatchesEnvironment(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
+    (source) => sourceMatchesEnvironment(source) && source.hasAttribute("srcset"),
   );
+}
+
+export function shouldArticleBodyImageOwnFocus(anchor: HTMLAnchorElement): boolean {
+  return (anchor.textContent ?? "").trim() !== "" || anchor.querySelectorAll("img").length > 1;
 }
 
 function sourceMatchesEnvironment(source: HTMLSourceElement): boolean {
