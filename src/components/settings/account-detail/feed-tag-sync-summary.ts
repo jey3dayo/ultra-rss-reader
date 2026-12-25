@@ -5,7 +5,6 @@ export type FeedTagSyncSummaryState = "attention" | "syncing" | "working" | "che
 type SummaryInput = {
   status?: FeedTagSyncStatus;
   failed: boolean;
-  inboxFailed?: boolean;
   pending: boolean;
   retrying?: boolean;
 };
@@ -13,7 +12,6 @@ type SummaryInput = {
 export function feedTagSyncSummary({
   status,
   failed,
-  inboxFailed,
   pending,
   retrying = false,
 }: SummaryInput): FeedTagSyncSummaryState {
@@ -21,12 +19,8 @@ export function feedTagSyncSummary({
     failed ||
     status?.reconnect_required ||
     status?.other_group_history_only ||
-    inboxFailed ||
     (status?.enabled &&
-      (status.report.unmatched ||
-        status.report.local_conflicts.length ||
-        status.report.conflicts.length ||
-        status.inbox_held))
+      (status.report.unmatched || status.report.local_conflicts.length || status.report.conflicts.length))
   ) {
     return "attention";
   }

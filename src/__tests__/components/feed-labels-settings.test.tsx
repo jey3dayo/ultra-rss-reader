@@ -114,7 +114,7 @@ it("manages labels only in the chosen account and links FreshRSS sync to the syn
   expect(screen.queryByText("Work")).not.toBeInTheDocument();
   expect(await screen.findByText("Feed tag sync: Not set up")).toBeVisible();
   expect(calls).toContainEqual({ cmd: "get_feed_tag_sync", args: { accountId: "account-2" } });
-  await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+  await user.click(screen.getByRole("button", { name: "Open Sync and data settings" }));
   expect(useUiStore.getState()).toMatchObject({
     settingsCategory: "sync",
     settingsSyncAccountId: "account-2",
@@ -177,7 +177,7 @@ it.each([null, "", "   ", "ftp://reader.example.test"])(
     await user.click(await screen.findByRole("option", { name: "FreshRSS fixture" }));
     expect(await screen.findByText("News")).toBeVisible();
     expect(await screen.findByText("Feed tag sync: Not set up")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open sync settings" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open Sync and data settings" })).toBeVisible();
     expect(calls.some(({ cmd }) => cmd === "get_feed_tag_sync")).toBe(false);
   },
 );

@@ -82,7 +82,6 @@ function FreshRssLabelSync({ accountId, disabled }: { accountId: string; disable
   const state = feedTagSyncSummary({
     status: sync.status,
     failed: sync.failed,
-    inboxFailed: sync.inboxFailed,
     pending: sync.pending,
   });
   return <LabelSyncStatus accountId={accountId} state={state} disabled={disabled} />;

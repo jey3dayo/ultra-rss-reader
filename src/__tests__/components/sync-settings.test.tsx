@@ -65,12 +65,22 @@ function setupSync({
       case "get_local_mcp_access":
         return {
           status: "disabled",
-          write_status: "disabled",
           read_granted: false,
           organization_granted: false,
           organization_status: "disabled",
+          legacy_inbox_only: false,
           command: null,
         };
+      case "get_database_info":
+        return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+      case "get_credential_storage":
+        return { storage: "os_keychain", configurable: true };
+      case "backup_database":
+        return null;
+      case "vacuum_database":
+        return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
+      case "open_log_dir":
+        return null;
       default:
         return undefined;
     }
@@ -97,7 +107,7 @@ describe("SyncSettings", () => {
     await i18n.changeLanguage("en");
   });
 
-  it("places 同期 immediately before データ in settings navigation and renders its heading when selected", async () => {
+  it("shows a single 同期とデータ navigation entry and renders the combined page", async () => {
     const user = userEvent.setup();
     useUiStore.getState().openSettings("general");
 
@@ -108,27 +118,20 @@ describe("SyncSettings", () => {
     const labels = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent);
-    const syncIndex = labels.indexOf("同期");
 
-    expect(syncIndex).toBeGreaterThan(-1);
-    expect(labels[syncIndex + 1]).toBe("データ");
+    expect(labels).toContain("同期とデータ");
+    expect(labels).not.toContain("データ");
 
-    await user.click(within(nav).getByRole("button", { name: "同期" }));
+    await user.click(within(nav).getByRole("button", { name: "同期とデータ" }));
 
-    expect(within(dialog).getByRole("heading", { name: "同期" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "同期フォルダ" })).toBeInTheDocument();
-    expect(
-      within(dialog).getByText("同期フォルダとファイルを使った端末間の引き継ぎを管理します。"),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "手動ファイル移行（JSON）" })).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        "普段の端末間の同期は上の「同期フォルダ」を使います。別アカウントへの移行や単発のバックアップには、下の JSON ファイルを使います。",
-      ),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "同期とデータ" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "同期", level: 3 })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "バックアップと復元" })).toBeInTheDocument();
+    expect(within(dialog).getByText("同期フォルダとデータのバックアップ・移行を管理します。")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("heading", { name: "手動ファイル移行（JSON）" })).not.toBeInTheDocument();
   });
 
-  it("renders English Sync heading and subtitle when selected", async () => {
+  it("renders English Sync and data heading and subtitle when selected", async () => {
     await i18n.changeLanguage("en");
     const user = userEvent.setup();
     useUiStore.getState().openSettings("general");
@@ -140,24 +143,17 @@ describe("SyncSettings", () => {
     const labels = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent);
-    const syncIndex = labels.indexOf("Sync");
 
-    expect(syncIndex).toBeGreaterThan(-1);
-    expect(labels[syncIndex + 1]).toBe("Data");
+    expect(labels).toContain("Sync and data");
+    expect(labels).not.toContain("Data");
 
-    await user.click(within(nav).getByRole("button", { name: "Sync" }));
+    await user.click(within(nav).getByRole("button", { name: "Sync and data" }));
 
-    expect(within(dialog).getByRole("heading", { name: "Sync" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Sync folder" })).toBeInTheDocument();
-    expect(
-      within(dialog).getByText("Manage cross-device transfer through sync folders and files."),
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole("heading", { name: "Manual file transfer (JSON)" })).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        "Use the sync folder above for everyday sync between devices. Use the JSON files below to move to another account or for one-off backups.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Sync and data" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Sync", level: 3 })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Backup and restore" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Manage sync folders, backups, and data transfer.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("heading", { name: "Manual file transfer (JSON)" })).not.toBeInTheDocument();
   });
 
   it("retains the target account id on openSettings('sync', accountId) and clears it on category switch or close", () => {
@@ -171,7 +167,7 @@ describe("SyncSettings", () => {
       settingsAccountId: null,
     });
 
-    useUiStore.getState().setSettingsCategory("data");
+    useUiStore.getState().setSettingsCategory("history_and_logs");
     expect(useUiStore.getState().settingsSyncAccountId).toBeNull();
 
     useUiStore.getState().openSettings("sync", "acc-3");
@@ -190,9 +186,10 @@ describe("SyncSettings", () => {
     const items = buildSettingsSearchItems(i18n.getFixedT("ja", "settings"));
     expect(items.find((item) => item.id === "setting:sync-folder")).toEqual({
       id: "setting:sync-folder",
-      label: "同期フォルダ",
+      label: "同期",
       keywords: expect.arrayContaining([
         "sync folder",
+        "同期とデータ",
         "同期フォルダ",
         "feed tag sync",
         "フィードタグの同期",
@@ -201,14 +198,12 @@ describe("SyncSettings", () => {
         "icloud",
       ]),
     });
-    expect(items.find((item) => item.id === "setting:agent-inbox")).toEqual(
-      expect.objectContaining({ label: "エージェント受付" }),
-    );
+    expect(items.map((item) => item.id)).not.toContain("setting:agent-inbox");
     expect(items.find((item) => item.id === "setting:settings-profile")).toEqual(
-      expect.objectContaining({ label: "設定プロファイル" }),
+      expect.objectContaining({ label: "設定プロファイル（JSON）" }),
     );
     expect(items.find((item) => item.id === "setting:feed-tag-transfer")).toEqual(
-      expect.objectContaining({ label: "フィードタグを移す" }),
+      expect.objectContaining({ label: "フィードタグ（JSON）" }),
     );
   });
 
@@ -231,9 +226,9 @@ describe("SyncSettings", () => {
         { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
       ],
     });
-    expect(await screen.findByText("Not set up")).toBeVisible();
-    const folderSection = screen.getByRole("heading", { name: "Sync folder" }).closest("section");
-    if (!folderSection) throw new Error("expected Sync folder section");
+    const folderSection = (await screen.findByRole("heading", { name: "Sync", level: 3 })).closest("section");
+    if (!folderSection) throw new Error("expected Sync section");
+    expect(await within(folderSection).findByText("Not set up")).toBeVisible();
     expect(within(folderSection).queryByRole("combobox", { name: "Account" })).not.toBeInTheDocument();
     expect(within(folderSection).queryByText("Local fixture")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Target account" })).toBeInTheDocument();
@@ -362,25 +357,77 @@ describe("SyncSettings", () => {
     ).toBeVisible();
   });
 
-  it("shows the held-inbox reason in the sync disclosure body when local-only edits pause agent intake", async () => {
+  it("shows the configured sync folder full path while paused and opens it", async () => {
     await i18n.changeLanguage("en");
-    setupSync({
+    const user = userEvent.setup();
+    const fullPath = "/Users/alice/Sync/Ultra RSS Reader/Shared Folder";
+    const { calls } = setupSync({
       syncStatus: () => ({
         configured: true,
-        enabled: true,
-        inbox_folder: "urr-feed-tags-v1/fixture/agents/example-receiver",
-        inbox_held: true,
+        enabled: false,
+        sync_folder_name: "Shared Folder",
+        sync_folder_path: fullPath,
         changes: [],
         report: { conflicts: [], local_conflicts: [], unmatched: 0 },
       }),
     });
-    expect(await screen.findByText("Needs attention")).toBeVisible();
-    const disclosure = screen.getByText("Feed tag sync").closest("details");
-    if (!disclosure) throw new Error("The feed tag sync disclosure must be rendered");
+    expect(await screen.findByText("Paused")).toBeVisible();
+    await user.click(screen.getByText("Feed tag sync"));
+    const path = await screen.findByText(fullPath);
+    expect(path).toBeVisible();
+    expect(path).toHaveClass("select-text");
+    await user.click(screen.getByRole("button", { name: "Open folder" }));
+    await waitFor(() => {
+      expect(calls).toContainEqual({ cmd: "open_sync_folder", args: { accountId: "remote" } });
+    });
+  });
+
+  it("renders one backup and restore section with database, settings profile, and feed tag JSON rows", async () => {
+    await i18n.changeLanguage("en");
+    setupSync();
+    const backup = await screen.findByRole("heading", { name: "Backup and restore" });
+    const section = backup.closest("section");
+    if (!section) throw new Error("expected backup section");
+    expect(within(section).getByText("App database")).toBeVisible();
+    expect(within(section).getByRole("button", { name: "Back up now" })).toBeVisible();
+    expect(within(section).getByText("Settings profile (JSON)")).toBeVisible();
     expect(
-      within(disclosure).getByText(
-        "This device has unshared feed tag changes. Agent requests will not be applied. Manual changes and regular sync remain available.",
+      within(section).getByText(
+        /This is a settings transfer file, not a backup of your article library or credentials/,
       ),
     ).toBeVisible();
+    expect(within(section).getByText("Feed tags (JSON)")).toBeVisible();
+    expect(screen.getAllByRole("heading", { name: "Backup and restore" })).toHaveLength(1);
+  });
+  it("runs database backup and log directory actions from Sync and data", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    const { calls } = setupSync();
+    await screen.findByRole("heading", { name: "Backup and restore" });
+    await user.click(screen.getByRole("button", { name: "Back up now" }));
+    await waitFor(() => expect(calls).toContainEqual({ cmd: "backup_database", args: {} }));
+    await user.click(screen.getByRole("button", { name: "Open log directory" }));
+    await waitFor(() => expect(calls).toContainEqual({ cmd: "open_log_dir", args: {} }));
+    expect(useUiStore.getState().toastMessage?.message).toBe("Database backed up");
+  });
+
+  it("keeps the sync folder full path in the settings status and out of calls and logs", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    const fullPath = "/Users/alice/Private Sync Location";
+    const { calls } = setupSync({
+      syncStatus: () => ({
+        configured: true,
+        enabled: true,
+        sync_folder_name: "Private Sync Location",
+        sync_folder_path: fullPath,
+        changes: [],
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+      }),
+    });
+    expect(await screen.findByText("On")).toBeVisible();
+    expect(JSON.stringify(calls)).not.toContain(fullPath);
+    await user.click(screen.getByText("Feed tag sync"));
+    expect(await screen.findByText(fullPath)).toBeVisible();
   });
 });

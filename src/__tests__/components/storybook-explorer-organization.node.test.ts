@@ -299,7 +299,7 @@ describe("Storybook Explorer organization", () => {
     expect(settingsStories.groups).toEqual(sortedStoryTitles(STORYBOOK_EXPLORER_SUBGROUPS.settings));
     expect(settingsStories.titles.every((title) => title.split("/").length === 3)).toBe(true);
     expect(settingsStories.titles).toContain(
-      storybookExplorerTitle(STORYBOOK_EXPLORER_GROUPS.settings, "Category", "DataSettingsView"),
+      storybookExplorerTitle(STORYBOOK_EXPLORER_GROUPS.settings, "Category", "TagsSettingsView"),
     );
     expect(settingsStories.titles).toContain(
       storybookExplorerTitle(STORYBOOK_EXPLORER_GROUPS.settings, "Category", "MuteSettingsView"),

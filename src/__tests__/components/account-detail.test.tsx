@@ -267,8 +267,8 @@ describe("AccountDetail", () => {
 
     render(<AccountDetail />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("Feed tag JSON transfer is available from Sync.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Open sync settings" }));
+    expect(await screen.findByText("Feed tag JSON transfer is available from Sync and data.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Sync and data settings" }));
 
     expect(useUiStore.getState()).toMatchObject({
       settingsOpen: true,
@@ -288,8 +288,8 @@ describe("AccountDetail", () => {
 
     render(<AccountDetail />, { wrapper: createWrapper() });
 
-    expect(await screen.findByText("The local sync folder can be set up from Sync.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Open Sync" }));
+    expect(await screen.findByText("The local sync folder can be set up from Sync and data.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Sync and data" }));
 
     expect(useUiStore.getState()).toMatchObject({
       settingsOpen: true,

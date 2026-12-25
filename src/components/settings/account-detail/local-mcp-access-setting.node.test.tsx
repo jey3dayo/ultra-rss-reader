@@ -26,13 +26,13 @@ afterEach(async () => {
   await act(async () => cleanup());
 });
 
-function accessInfo(status: "enabled" | "disabled" | "blocked") {
+function accessInfo(status: "enabled" | "disabled" | "blocked", legacyInboxOnly = false) {
   return Result.succeed({
     status,
-    write_status: status,
     read_granted: false,
     organization_status: "disabled",
     organization_granted: false,
+    legacy_inbox_only: legacyInboxOnly,
     command: "/fixture/urr-mcp",
   });
 }
@@ -42,7 +42,6 @@ const mcpSyncStatus = {
   configured: true,
   enabled: true,
   changes: [],
-  inbox_folder: "fixture/inbox",
   report: { conflicts: [], local_conflicts: [], unmatched: 0 },
 };
 
@@ -78,7 +77,7 @@ function renderMcpDuringFolderChange() {
     .mockResolvedValueOnce(Result.succeed(mcpSyncStatus))
     .mockImplementation(async () => {
       await nextSyncStatus.promise;
-      return Result.succeed({ ...mcpSyncStatus, inbox_folder: undefined });
+      return Result.succeed(mcpSyncStatus);
     });
   vi.mocked(configureFeedTagSync).mockResolvedValueOnce(Result.succeed(true));
   vi.mocked(runFeedTagSync).mockResolvedValueOnce(Result.succeed([]));
@@ -147,6 +146,30 @@ it.each(["cancelled", "failed"] as const)("keeps MCP access enabled when a folde
     expect(configureFeedTagSync).toHaveBeenCalledWith("a", { action: "change_folder" });
     expect(getLocalMcpAccess).toHaveBeenCalledTimes(1);
     expect(copy.isConnected).toBe(true);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
+it("shows a read-only migration hint without granting access to legacy inbox-only users", async () => {
+  vi.clearAllMocks();
+  vi.mocked(getLocalMcpAccess).mockResolvedValue(accessInfo("disabled", true));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <LocalMcpAccessSetting accountId="a" />
+    </QueryClientProvider>,
+  );
+  try {
+    expect((await view.findByRole("note")).textContent).toMatch(
+      /local_mcp\.legacy_inbox_hint|Agent requests have been removed/,
+    );
+    expect(
+      view
+        .getByRole("switch", { name: /local_mcp\.standalone|Allow MCP clients on this device to read/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
   } finally {
     view.unmount();
     client.clear();

@@ -116,9 +116,9 @@ fn mute_keyword_list_requires_local_read_grant_without_inbox_route() {
         .create("giveaway", MuteKeywordScope::Title)
         .unwrap();
     join_inbox(conn, "a");
-    let (grant, _) = route_scope(conn, "a").unwrap();
+    let grant = route_scope(conn, "a").unwrap();
     assert!(grant.standalone.is_none());
-    assert!(grant.inbox.is_some());
+    assert!(grant.organization.is_none());
     let request = Request {
         account: Some("a".to_string()),
         operation: Operation::ListMuteKeywords,
@@ -415,7 +415,7 @@ fn mute_keyword_list_uses_read_grant_and_uuid_cursor() {
         .create("spoiler", MuteKeywordScope::TitleAndBody)
         .unwrap();
     set_read_grant(conn, "a", true).unwrap();
-    let (grant, _) = route_scope(conn, "a").unwrap();
+    let grant = route_scope(conn, "a").unwrap();
     let request = |after: Option<String>, limit: u16| Request {
         account: Some("a".to_string()),
         operation: Operation::ListMuteKeywords,

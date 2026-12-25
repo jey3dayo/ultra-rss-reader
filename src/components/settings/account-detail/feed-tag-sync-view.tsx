@@ -68,7 +68,6 @@ type Props = {
   status?: FeedTagSyncStatus;
   pending: boolean;
   failed: boolean;
-  inboxFailed?: boolean;
   reason?: ReturnType<typeof useFeedTagSync>["reason"];
   change: (setting: FeedTagSyncSetting) => void;
   retry: ReturnType<typeof useFeedTagSync>["retry"];
@@ -85,9 +84,10 @@ function FolderActions({
   return (
     <div className="space-y-3">
       <SyncFolderLocation
-        key={status?.sync_folder_name ?? "sync-folder"}
+        key={status?.sync_folder_path ?? status?.sync_folder_name ?? "sync-folder"}
         accountId={accountId}
         folderName={status?.sync_folder_name}
+        folderPath={status?.sync_folder_path}
         disabled={pending}
       />
       <SyncStatusSummary lastSyncAt={status?.last_sync_at} outboxCount={status?.outbox_count} />
@@ -121,11 +121,10 @@ function FolderActions({
   );
 }
 
-function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inboxFailed" | "reason">) {
+function SyncErrors({ failed, reason }: Pick<Props, "failed" | "reason">) {
   const { t } = useTranslation("settings");
   return (
     <>
-      {inboxFailed && <SettingsErrorCard message={t("tag_sync.inbox_failed")} />}
       {failed && (
         <SettingsErrorCard message={t(reason && reason !== "unavailable" ? `tag_sync.${reason}` : "tag_sync.failed")} />
       )}
@@ -133,12 +132,7 @@ function SyncErrors({ failed, inboxFailed, reason }: Pick<Props, "failed" | "inb
   );
 }
 
-function useSyncFeedback({
-  pending: configuring,
-  failed,
-  inboxFailed,
-  retry,
-}: Pick<Props, "pending" | "failed" | "inboxFailed" | "retry">) {
+function useSyncFeedback({ pending: configuring, failed, retry }: Pick<Props, "pending" | "failed" | "retry">) {
   const [feedback, setFeedback] = useState<"idle" | "syncing" | "success" | "failed">("idle");
   const retrying = feedback === "syncing";
   const pending = configuring || retrying;
@@ -154,7 +148,7 @@ function useSyncFeedback({
   return {
     pending,
     retrying,
-    succeeded: feedback === "success" && !failed && !inboxFailed,
+    succeeded: feedback === "success" && !failed,
     hasError: failed || feedback === "failed",
     handleRetry,
     clearFeedback: () => setFeedback("idle"),
@@ -216,7 +210,6 @@ export function FeedTagSyncView({
   accountId,
   status,
   failed,
-  inboxFailed,
   reason,
   pending: configuring,
   change: configure,
@@ -227,17 +220,16 @@ export function FeedTagSyncView({
   const { pending, retrying, succeeded, hasError, handleRetry, clearFeedback } = useSyncFeedback({
     pending: configuring,
     failed,
-    inboxFailed,
     retry,
   });
   const change = (setting: FeedTagSyncSetting) => {
     clearFeedback();
     configure(setting);
   };
-  const state = feedTagSyncSummary({ status, failed: hasError, inboxFailed, pending, retrying });
+  const state = feedTagSyncSummary({ status, failed: hasError, pending, retrying });
   const controls = (
     <>
-      <SyncErrors failed={hasError} inboxFailed={inboxFailed} reason={reason} />
+      <SyncErrors failed={hasError} reason={reason} />
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
           {t("tag_sync.retry_status")}
@@ -277,11 +269,6 @@ export function FeedTagSyncView({
               {t("tag_sync.pause")}
             </SettingsActionButton>
           </div>
-          {status.inbox_held && (
-            <p role="status" className="text-sm text-foreground-soft">
-              {t("tag_sync.inbox_held")}
-            </p>
-          )}
           {status.report.unmatched > 0 && (
             <p role="status" className="text-sm text-foreground-soft">
               {t("tag_sync.unmatched", { total: status.report.unmatched })}

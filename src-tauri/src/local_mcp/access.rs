@@ -20,14 +20,10 @@ use super::{
     starred,
     transport::{Connection as PeerConnection, Listener, MAX_CONNECTIONS},
     write::{Control, Mode, Mutation},
-    write_session::Writes,
 };
 use crate::commands::local_mcp::Status;
 use crate::infra::db::connection::DbManager;
-use crate::infra::db::sqlite_feed_tag::{
-    daily::{self, Channel},
-    inbox,
-};
+use crate::infra::db::sqlite_feed_tag::inbox;
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::repository::mute_keyword::MuteKeywordRepository;
 
@@ -72,51 +68,24 @@ impl Drop for Session {
 }
 
 #[derive(Clone, PartialEq, Eq)]
-struct InboxScope {
-    receiver: String,
-    group: String,
-    folder: String,
-}
-
-fn inbox_scope(conn: &Connection, account: &str) -> Result<(InboxScope, Channel), Failure> {
-    let channel = daily::channel(conn, account)
-        .map_err(|_| Failure::Unavailable)?
-        .ok_or(Failure::AccessDenied)?;
-    let folder = channel.folder.clone().ok_or(Failure::AccessDenied)?;
-    channel.check(conn).map_err(|_| Failure::AccessDenied)?;
-    let receiver = inbox::receiver(conn, account)
-        .map_err(|_| Failure::Unavailable)?
-        .ok_or(Failure::AccessDenied)?;
-    Ok((
-        InboxScope {
-            group: channel.group.clone(),
-            receiver,
-            folder,
-        },
-        channel,
-    ))
-}
-
-#[derive(Clone, PartialEq, Eq)]
 struct RouteScope {
     account: String,
     standalone: Option<String>,
     organization: Option<String>,
-    inbox: Option<InboxScope>,
 }
 
 impl RouteScope {
     fn enabled(&self) -> bool {
-        self.standalone.is_some() || self.inbox.is_some() || self.organization.is_some()
+        self.standalone.is_some() || self.organization.is_some()
     }
 }
 
 pub(crate) struct Readiness {
     pub read: Status,
-    pub write: Status,
     pub read_granted: bool,
     pub organization: Status,
     pub organization_granted: bool,
+    pub legacy_inbox_only: bool,
 }
 
 fn account_exists(conn: &Connection, account: &str) -> Result<bool, Failure> {
@@ -128,7 +97,7 @@ fn account_exists(conn: &Connection, account: &str) -> Result<bool, Failure> {
     .map_err(|_| Failure::Unavailable)
 }
 
-fn route_scope(conn: &Connection, account: &str) -> Result<(RouteScope, Option<Channel>), Failure> {
+fn route_scope(conn: &Connection, account: &str) -> Result<RouteScope, Failure> {
     let standalone = conn
         .query_row(
             "SELECT grant_id FROM local_mcp_read_grants WHERE account_id=?1",
@@ -145,25 +114,16 @@ fn route_scope(conn: &Connection, account: &str) -> Result<(RouteScope, Option<C
         )
         .optional()
         .map_err(|_| Failure::Unavailable)?;
-    let (inbox, channel) = match inbox_scope(conn, account) {
-        Ok((scope, channel)) => (Some(scope), Some(channel)),
-        Err(Failure::AccessDenied) => (None, None),
-        Err(error) => return Err(error),
-    };
-    Ok((
-        RouteScope {
-            account: account.to_owned(),
-            standalone,
-            organization,
-            inbox,
-        },
-        channel,
-    ))
+    Ok(RouteScope {
+        account: account.to_owned(),
+        standalone,
+        organization,
+    })
 }
 
 fn eligible_scopes(conn: &Connection) -> Result<BTreeMap<String, RouteScope>, Failure> {
     let mut accounts = conn
-        .prepare("SELECT account_id FROM feed_tag_inbox UNION SELECT account_id FROM local_mcp_read_grants UNION SELECT account_id FROM local_mcp_organization_grants")
+        .prepare("SELECT account_id FROM local_mcp_read_grants UNION SELECT account_id FROM local_mcp_organization_grants")
         .map_err(|_| Failure::Unavailable)?;
     let rows = accounts
         .query_map([], |row| row.get::<_, String>(0))
@@ -171,7 +131,7 @@ fn eligible_scopes(conn: &Connection) -> Result<BTreeMap<String, RouteScope>, Fa
     let mut scopes = BTreeMap::new();
     for account in rows {
         let account = account.map_err(|_| Failure::Unavailable)?;
-        let (scope, _) = route_scope(conn, &account)?;
+        let scope = route_scope(conn, &account)?;
         if scope.enabled() {
             scopes.insert(account, scope);
         }
@@ -260,7 +220,7 @@ impl Access {
         let active = self.active.lock().map_err(|_| Failure::Unavailable)?;
         let db = db.lock().map_err(|_| Failure::Unavailable)?;
         let conn = db.reader();
-        let (current, _) = route_scope(conn, account)?;
+        let current = route_scope(conn, account)?;
         let route_status = if active.as_ref().is_some_and(|session| {
             !session.worker.is_finished()
                 && session
@@ -289,22 +249,17 @@ impl Access {
         } else {
             Status::Blocked
         };
-        let write = if current.inbox.is_some() {
-            route_status
-        } else if daily::channel(conn, account)
-            .map_err(|_| Failure::Unavailable)?
-            .is_some_and(|channel| channel.folder.is_some() && channel.check(conn).is_ok())
-        {
-            Status::Disabled
-        } else {
-            Status::Blocked
-        };
+        let legacy_inbox_only = eligible
+            && !(current.standalone.is_some() && current.organization.is_some())
+            && inbox::receiver(conn, account)
+                .map_err(|_| Failure::Unavailable)?
+                .is_some();
         Ok(Readiness {
             read,
-            write,
             read_granted: current.standalone.is_some(),
             organization,
             organization_granted,
+            legacy_inbox_only,
         })
     }
 
@@ -376,7 +331,6 @@ fn refresh_routes(
 ) -> Result<BTreeMap<String, WorkerState>, Failure> {
     let mut routes = BTreeMap::new();
     for (account, scope) in scopes {
-        let mut writes = Arc::default();
         let mut organization_writes = Arc::default();
         if let Some(state) = previous.remove(&account) {
             if state.scope == scope {
@@ -386,19 +340,13 @@ fn refresh_routes(
             if scope.organization.is_some() && state.scope.organization == scope.organization {
                 organization_writes = state.organization_writes.clone();
             }
-            if scope.inbox.is_some() && state.scope.inbox == scope.inbox {
-                writes = state.writes.clone();
-                state.disable_replies();
-            } else {
-                state.retire()?;
-            }
+            state.retire()?;
         }
         routes.insert(
             account,
             WorkerState {
                 db: db.clone(),
                 scope,
-                writes,
                 organization_writes,
                 #[cfg(test)]
                 remote_move: None,
@@ -467,7 +415,6 @@ type TestRemoteMove = Arc<
 struct WorkerState {
     db: Arc<Mutex<DbManager>>,
     scope: RouteScope,
-    writes: Arc<Mutex<Writes>>,
     replies_enabled: Arc<RwLock<bool>>,
     on_label_change: ChangeNotifier,
     on_folder_change: ChangeNotifier,
@@ -495,10 +442,6 @@ impl WorkerState {
 
     fn retire(&self) -> Result<(), Failure> {
         self.disable_replies();
-        self.writes
-            .lock()
-            .map_err(|_| Failure::Unavailable)?
-            .revoke();
         Ok(())
     }
 
@@ -511,57 +454,18 @@ impl WorkerState {
                 .map_err(|_| Failure::Unavailable)?;
             return read(&snapshot, &self.scope, request);
         };
-        let legacy = matches!(mutation, Mutation::Create { .. } | Mutation::Assign { .. });
-        let (legacy_receipt, organization_request) = if control.mode == Mode::Apply {
+        if control.mode == Mode::Apply {
             let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
             let conn = manager.reader();
             request_scope(conn, &self.scope, request.account.as_deref())?;
-            let legacy_receipt = inbox::find_request(
+            let legacy_receipt = inbox::request_exists(
                 conn,
                 &self.scope.account,
                 &format!("mcp:{}", control.request_id),
             )
-            .map_err(|_| Failure::Unavailable)?
-            .is_some();
-            let organization_request = match &self.scope.organization {
-                Some(grant) => organization::has_request(conn, grant, control.request_id)?,
-                None => false,
-            };
-            (legacy_receipt, organization_request)
-        } else {
-            (false, false)
-        };
-        if legacy_receipt && (organization_request || !legacy || self.scope.inbox.is_none()) {
-            return Err(Failure::RequestIdConflict);
-        }
-        if legacy && self.scope.inbox.is_some() && !organization_request {
-            let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-            let mut writes = self.writes.lock().map_err(|_| Failure::Unavailable)?;
-            let resume = writes.has_preview(request.client_id, control) || legacy_receipt;
-            if self.scope.organization.is_none() || resume {
-                let tx =
-                    Transaction::new_unchecked(manager.writer(), transaction_behavior(control))
-                        .map_err(|_| Failure::Unavailable)?;
-                let (current, channel) =
-                    request_scope(&tx, &self.scope, request.account.as_deref())?;
-                let (Some(inbox), Some(channel)) = (current.inbox, channel) else {
-                    return Err(Failure::AccessDenied);
-                };
-                let (result, changed) = writes.call(
-                    &tx,
-                    &channel,
-                    &inbox.receiver,
-                    request.client_id,
-                    control,
-                    mutation,
-                )?;
-                tx.commit().map_err(|_| Failure::Unavailable)?;
-                drop(writes);
-                drop(manager);
-                if changed {
-                    (self.on_label_change)(&self.scope.account);
-                }
-                return Ok(result);
+            .map_err(|_| Failure::Unavailable)?;
+            if legacy_receipt {
+                return Err(Failure::RequestIdConflict);
             }
         }
         self.organize(
@@ -642,7 +546,7 @@ impl WorkerState {
                             TransactionBehavior::Immediate,
                         )
                         .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                             return Err(Failure::AccessDenied);
                         }
                         let Prepared::Apply {
@@ -667,7 +571,7 @@ impl WorkerState {
                 let tx =
                     Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
                         .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                     return Err(Failure::AccessDenied);
                 }
                 let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
@@ -688,7 +592,7 @@ impl WorkerState {
                             TransactionBehavior::Immediate,
                         )
                         .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                             return Err(Failure::AccessDenied);
                         }
                         let Prepared::Apply {
@@ -710,7 +614,7 @@ impl WorkerState {
                 let tx =
                     Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
                         .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                     return Err(Failure::AccessDenied);
                 }
                 let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
@@ -731,7 +635,7 @@ impl WorkerState {
                             TransactionBehavior::Immediate,
                         )
                         .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                             return Err(Failure::AccessDenied);
                         }
                         let Prepared::Apply {
@@ -753,7 +657,7 @@ impl WorkerState {
                 let tx =
                     Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
                         .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                     return Err(Failure::AccessDenied);
                 }
                 let (result, _) = if unsubscribe.fresh_rss() {
@@ -774,7 +678,7 @@ impl WorkerState {
                         TransactionBehavior::Immediate,
                     )
                     .map_err(|_| Failure::Unavailable)?;
-                    if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                    if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                         return Err(Failure::AccessDenied);
                     }
                     let Prepared::Apply {
@@ -798,7 +702,7 @@ impl WorkerState {
                 let tx =
                     Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
                         .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.0.organization.as_deref() != Some(grant) {
+                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
                     return Err(Failure::AccessDenied);
                 }
                 let result = plan.apply(&tx, account, grant, control, &digest)?;
@@ -859,15 +763,15 @@ fn request_scope(
     conn: &Connection,
     grant: &RouteScope,
     account: Option<&str>,
-) -> Result<(RouteScope, Option<Channel>), Failure> {
+) -> Result<RouteScope, Failure> {
     if account.is_some_and(|account| account != grant.account)
         || (account.is_none() && eligible_scopes(conn)?.len() != 1)
     {
         return Err(Failure::AccessDenied);
     }
-    let (current, channel) = route_scope(conn, &grant.account)?;
+    let current = route_scope(conn, &grant.account)?;
     if current.enabled() && current == *grant {
-        Ok((current, channel))
+        Ok(current)
     } else {
         Err(Failure::AccessDenied)
     }
@@ -969,7 +873,7 @@ fn read(
     request: Request,
 ) -> Result<serde_json::Value, Failure> {
     let limit = request.limit()?;
-    let (scope, channel) = request_scope(conn, grant, request.account.as_deref())?;
+    let scope = request_scope(conn, grant, request.account.as_deref())?;
     if matches!(request.operation, Operation::ResolveAccount) {
         return Ok(json!(scope.account));
     }
@@ -1019,11 +923,8 @@ fn read(
             .collect::<Vec<_>>();
         return bounded(json!({"mute_keywords": mute_keywords, "next_cursor": cursor}));
     }
-    let catalog = match channel {
-        Some(channel) if scope.organization.is_none() => inbox::catalog_snapshot(conn, &channel),
-        _ => inbox::local_catalog_snapshot(conn, &scope.account),
-    }
-    .map_err(|_| Failure::Unavailable)?;
+    let catalog =
+        inbox::local_catalog_snapshot(conn, &scope.account).map_err(|_| Failure::Unavailable)?;
     let after = request.page.after.as_deref();
     let subscription_filter = request.subscription_filter;
     let result = match request.operation {

@@ -1,10 +1,9 @@
+import type { ReactNode } from "react";
 import type { NotificationHistorySeverity } from "@/api/schemas";
-import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
-import { LabeledControlRow } from "@/design-system";
 
 export type HistoryAndLogsEntryViewModel = {
   key: string;
@@ -34,13 +33,7 @@ type HistoryAndLogsSettingsViewProps = {
   accountLabel: string;
   feedLabel: string;
   onReload: () => void;
-  logsHeading: string;
-  openLogDirDescription: string;
-  openLogDirLabel: string;
-  openLogDirActionLabel?: string;
-  openingLogDir: boolean;
-  openLogDirError: string | null;
-  onOpenLogDir: () => void;
+  logDirectorySection: ReactNode;
 };
 
 export function HistoryAndLogsSettingsView({
@@ -59,13 +52,7 @@ export function HistoryAndLogsSettingsView({
   accountLabel,
   feedLabel,
   onReload,
-  logsHeading,
-  openLogDirDescription,
-  openLogDirLabel,
-  openLogDirActionLabel,
-  openingLogDir,
-  openLogDirError,
-  onOpenLogDir,
+  logDirectorySection,
 }: HistoryAndLogsSettingsViewProps) {
   return (
     <SettingsContentLayout title={title} titleLayout="stacked-left" outerTestId="history-and-logs-settings-root">
@@ -123,25 +110,7 @@ export function HistoryAndLogsSettingsView({
             </ul>
           )}
         </SettingsSection>
-
-        <SettingsSection heading={logsHeading} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
-          <LabeledControlRow label={openLogDirLabel} description={openLogDirDescription}>
-            <SettingsLoadingActionButton
-              size="standalone"
-              disabled={openingLogDir}
-              loading={openingLogDir}
-              loadingLabel={openLogDirActionLabel}
-              onClick={onOpenLogDir}
-            >
-              {openLogDirActionLabel ?? openLogDirLabel}
-            </SettingsLoadingActionButton>
-          </LabeledControlRow>
-          {openLogDirError ? (
-            <p role="alert" className="mt-2.5 text-sm leading-[1.5] text-state-danger-foreground">
-              {openLogDirError}
-            </p>
-          ) : null}
-        </SettingsSection>
+        {logDirectorySection}
       </div>
     </SettingsContentLayout>
   );

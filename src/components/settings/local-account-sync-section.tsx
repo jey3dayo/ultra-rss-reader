@@ -100,6 +100,31 @@ function LocalAccountSyncAccount({
   );
 }
 
+type LocalSyncSummaryState = "attention" | "working" | "syncing" | "off" | "on" | "paused";
+
+function localSyncSummaryState({
+  loadState,
+  errorMessage,
+  savedFolderName,
+  disabled,
+  busy,
+  enabled,
+}: {
+  loadState: LocalAccountSyncResult["localSyncLoadState"];
+  errorMessage: string | null;
+  savedFolderName: string | null;
+  disabled: boolean;
+  busy: boolean;
+  enabled: boolean;
+}): LocalSyncSummaryState | null {
+  if (loadState === "loading") return null;
+  if (loadState === "error" || errorMessage) return "attention";
+  if (disabled) return "syncing";
+  if (!savedFolderName) return "off";
+  if (busy) return "working";
+  return enabled ? "on" : "paused";
+}
+
 function LocalAccountSyncBody({
   accountId,
   controls,
@@ -119,17 +144,37 @@ function LocalAccountSyncBody({
   const localSyncDisabled = disabled || busy;
   const folderReady = controls.localSyncFolderPath.trim().length > 0;
   const actionDisabled = localSyncDisabled || !folderReady;
+  const localSyncState = localSyncSummaryState({
+    loadState: controls.localSyncLoadState,
+    errorMessage: controls.localSyncErrorMessage,
+    savedFolderName: controls.savedLocalSyncFolderName,
+    disabled,
+    busy,
+    enabled: controls.localSyncEnabled,
+  });
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-border p-3">
+    <div className="flex flex-col gap-3">
       <div>
-        <div className="flex items-center gap-1">
-          <h3 className="text-sm font-semibold text-foreground">{t("account.local_sync_heading")}</h3>
-          <SettingsInfoPopover
-            title={t("account.local_sync_heading")}
-            content={t("account.local_sync_description")}
-            ariaLabel={t("account.local_sync_info_aria_label")}
-          />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex items-center gap-1">
+            <h3 className="text-sm font-semibold text-foreground">{t("account.local_sync_heading")}</h3>
+            <SettingsInfoPopover
+              title={t("account.local_sync_heading")}
+              content={t("account.local_sync_description")}
+              ariaLabel={t("account.local_sync_info_aria_label")}
+            />
+          </div>
+          {localSyncState ? (
+            <span
+              role="status"
+              className={
+                localSyncState === "attention" ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"
+              }
+            >
+              {t(`tag_sync.summary_${localSyncState}`)}
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-sm text-foreground-soft">{t("account.local_sync_summary")}</p>
       </div>
@@ -162,9 +207,10 @@ function LocalAccountSyncBody({
             />
           </div>
           <SyncFolderLocation
-            key={controls.savedLocalSyncFolderName ?? "sync-folder"}
+            key={controls.savedLocalSyncFolderPath ?? controls.savedLocalSyncFolderName ?? "sync-folder"}
             accountId={accountId}
             folderName={controls.savedLocalSyncFolderName}
+            folderPath={controls.savedLocalSyncFolderPath}
             disabled={localSyncDisabled}
           />
           {controls.localSyncStatus ? (

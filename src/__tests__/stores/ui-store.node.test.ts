@@ -1652,7 +1652,7 @@ describe("useUiStore", () => {
   });
 
   it("resets settings loading when settings close", () => {
-    useUiStore.getState().openSettings("data");
+    useUiStore.getState().openSettings("sync");
     useUiStore.getState().setSettingsLoading(true);
 
     useUiStore.getState().closeSettings();

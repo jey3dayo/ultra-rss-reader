@@ -88,19 +88,6 @@ pub(super) enum Prepared {
     },
 }
 
-pub(super) fn has_request(conn: &Connection, grant: &str, request: Uuid) -> Result<bool, Failure> {
-    conn.query_row(
-        "SELECT EXISTS(
-            SELECT 1 FROM local_mcp_organization_receipts WHERE grant_id=?1 AND request_id=?2
-            UNION ALL
-            SELECT 1 FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2
-        )",
-        params![grant, request.to_string()],
-        |row| row.get(0),
-    )
-    .map_err(|_| Failure::Unavailable)
-}
-
 pub(super) use super::organization_pending::{clear_pending, record_pending};
 
 impl OrganizationWrites {

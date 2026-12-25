@@ -1,5 +1,4 @@
 pub(crate) mod daily;
-pub(crate) mod inbox;
 pub(crate) mod transfer;
 
 use serde::Serialize;

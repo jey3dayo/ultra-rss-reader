@@ -29,7 +29,6 @@ import { useFeedTagSyncWarningStore } from "@/stores/feed-tag-sync-warning-store
 const root = createSchemaVersionedQueryKey("feedTagSync");
 const statusKey = (accountId: string) => [...root, accountId] as const;
 const configurationFailureKey = (accountId: string) => [...root, "configurationFailure", accountId] as const;
-const inboxNoticeKey = (accountId: string) => [...root, "inboxNotice", accountId] as const;
 const noticeKey = (accountId: string) => [...root, "notice", accountId] as const;
 
 async function refreshTags(client: QueryClient, accountId: string) {
@@ -112,26 +111,15 @@ function folderNotice(error: unknown): Notice {
   }
 }
 
-function isInboxConfigurationAction(action: FeedTagSyncSetting["action"] | undefined) {
-  return action === "enable_inbox" || action === "disable_inbox";
-}
-
-function separateConfigurationFailures(failure: ConfigurationFailure | undefined) {
-  const inboxConfigurationFailed = isInboxConfigurationAction(failure?.action);
-  return { inboxConfigurationFailed, syncFailure: inboxConfigurationFailed ? null : failure };
-}
-
 async function exchange(client: QueryClient) {
   const outcomes = Result.unwrap(await runFeedTagSync());
   client.setQueryData([...root, "unavailable"], false);
   await Promise.all(
-    outcomes.map(async ({ account_id: id, failed, inbox_failed, reason, rejected, changed }) => {
-      applyFeedTagSyncWarning(client, id, failed || Boolean(inbox_failed) || rejected > 0);
-      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) => {
-        if (isInboxConfigurationAction(previous?.action)) return previous;
-        return previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null;
-      });
-      client.setQueryData(inboxNoticeKey(id), Boolean(inbox_failed));
+    outcomes.map(async ({ account_id: id, failed, reason, rejected, changed }) => {
+      applyFeedTagSyncWarning(client, id, failed || rejected > 0);
+      client.setQueryData<ConfigurationFailure>(configurationFailureKey(id), (previous) =>
+        previous?.reason === "incomplete_history" && (failed || rejected > 0) ? previous : null,
+      );
       client.setQueryData<Notice>(noticeKey(id), failed || rejected > 0 ? (reason ?? "unavailable") : null);
       await Promise.all([
         changed ? refreshTags(client, id) : Promise.resolve(),
@@ -241,17 +229,6 @@ export function useAutomaticFeedTagSync(ready: boolean) {
   }, [client, ready]);
 }
 
-function inboxConfigurationRetry(
-  failure: ConfigurationFailure | undefined,
-  syncEnabled: boolean | undefined,
-  retry: (setting: FeedTagSyncSetting) => void,
-) {
-  const action = failure?.action;
-  if (action === "disable_inbox" || (action === "enable_inbox" && syncEnabled)) {
-    return { action, run: () => retry({ action }) };
-  }
-}
-
 export function useFeedTagSync(accountId: string) {
   const client = useQueryClient();
   const status = useQuery({
@@ -262,7 +239,6 @@ export function useFeedTagSync(accountId: string) {
     queryKey: configurationFailureKey(accountId),
     queryFn: skipToken,
   });
-  const inboxNotice = useQuery<boolean>({ queryKey: inboxNoticeKey(accountId), queryFn: skipToken });
   const notice = useQuery<Notice>({ queryKey: noticeKey(accountId), queryFn: skipToken });
   const unavailable = useQuery<boolean>({ queryKey: [...root, "unavailable"], queryFn: skipToken });
   const configure = useMutation({
@@ -282,24 +258,15 @@ export function useFeedTagSync(accountId: string) {
         useFeedTagSyncWarningStore.getState().resolve(accountId);
       }
       client.setQueryData<Notice>(noticeKey(accountId), null);
-      if (isInboxConfigurationAction(setting.action)) {
-        client.setQueryData(inboxNoticeKey(accountId), false);
-        await client.invalidateQueries({ queryKey: statusKey(accountId) });
-        void refreshLocalMcpAccess(client);
-        void syncFeedTags(client);
-        return;
-      }
       await Promise.all([client.invalidateQueries({ queryKey: statusKey(accountId) }), refreshLocalMcpAccess(client)]);
       if (setting.action === "merge") await refreshTags(client, accountId);
       if (setting.action !== "pause" && setting.action !== "disconnect") await syncFeedTags(client);
     },
   });
-  const { syncFailure, inboxConfigurationFailed } = separateConfigurationFailures(configurationFailure.data);
+  const syncFailure = configurationFailure.data;
   return {
     status: status.isError && !status.data?.enabled ? undefined : status.data,
     pending: status.isPending || configure.isPending,
-    inboxFailed: Boolean(status.data?.enabled && status.data.inbox_folder && inboxNotice.data),
-    inboxConfigurationFailed,
     failed: status.isError || Boolean(syncFailure || (status.data?.enabled && (notice.data || unavailable.data))),
     reason: syncFailure
       ? syncFailure.reason
@@ -319,9 +286,8 @@ export function useFeedTagSync(accountId: string) {
         client.setQueryData<Notice>(noticeKey(accountId), "unconfirmed");
         return false;
       }
-      return !outcome.failed && !outcome.inbox_failed && outcome.rejected === 0;
+      return !outcome.failed && outcome.rejected === 0;
     },
-    retryInbox: inboxConfigurationRetry(configurationFailure.data, status.data?.enabled, configure.mutate),
   };
 }
 
@@ -347,10 +313,10 @@ export function useLocalMcpAccess(accountId: string) {
   });
   return {
     status: configuration.data?.status,
-    writeStatus: configuration.data?.write_status,
     readGranted: configuration.data?.read_granted ?? false,
     organizationStatus: configuration.data?.organization_status,
     organizationGranted: configuration.data?.organization_granted ?? false,
+    legacyInboxOnly: configuration.data?.legacy_inbox_only ?? false,
     grant,
     command: configuration.data?.command ?? null,
     clientArgs: configuration.data?.client_args,

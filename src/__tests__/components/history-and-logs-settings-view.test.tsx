@@ -1,11 +1,24 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createWrapper } from "@tests/helpers/create-wrapper";
+import { createTauriMockCallRecorder, setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HistoryAndLogsSettings } from "@/components/settings/history-and-logs-settings";
 import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
 } from "@/components/settings/history-and-logs-settings-view";
+
+vi.mock("@/hooks/use-notification-history", () => ({
+  useNotificationHistory: () => ({
+    isPending: false,
+    isError: false,
+    data: [],
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
 
 type ViewProps = ComponentProps<typeof HistoryAndLogsSettingsView>;
 
@@ -25,12 +38,7 @@ const baseProps: ViewProps = {
   accountLabel: "Account",
   feedLabel: "Feed",
   onReload: vi.fn(),
-  logsHeading: "Logs",
-  openLogDirDescription: "View application log files for troubleshooting.",
-  openLogDirLabel: "Open log directory",
-  openingLogDir: false,
-  openLogDirError: null,
-  onOpenLogDir: vi.fn(),
+  logDirectorySection: <p data-testid="log-directory-section">Log directory</p>,
 };
 
 const entries: HistoryAndLogsEntryViewModel[] = [
@@ -103,56 +111,31 @@ describe("HistoryAndLogsSettingsView", () => {
     expect(screen.getByRole("button", { name: "Reload" })).toBeDisabled();
   });
 
-  it.each(["loading", "ready", "error"] as const)(
-    "keeps the log directory action available while history is %s",
-    async (status) => {
-      const user = userEvent.setup();
-      const onOpenLogDir = vi.fn();
+  it("renders the shared log directory section alongside notification history", () => {
+    render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
 
-      render(<HistoryAndLogsSettingsView {...baseProps} status={status} onOpenLogDir={onOpenLogDir} />);
+    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeInTheDocument();
+    expect(screen.getByTestId("log-directory-section")).toBeInTheDocument();
+  });
+});
 
-      const button = screen.getByRole("button", { name: "Open log directory" });
-      expect(button).toBeEnabled();
-
-      await user.click(button);
-
-      expect(onOpenLogDir).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it("shows a pending state and disables the log directory action while opening", async () => {
-    const user = userEvent.setup();
-    const onOpenLogDir = vi.fn();
-
-    render(
-      <HistoryAndLogsSettingsView
-        {...baseProps}
-        openLogDirLabel="Opening…"
-        openLogDirActionLabel="Opening…"
-        openingLogDir
-        onOpenLogDir={onOpenLogDir}
-      />,
-    );
-
-    const button = screen.getByRole("button", { name: "Opening…" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("aria-busy", "true");
-
-    await user.click(button);
-
-    expect(onOpenLogDir).not.toHaveBeenCalled();
+describe("HistoryAndLogsSettings log directory", () => {
+  afterEach(() => {
+    teardownTauriMocks();
+    vi.restoreAllMocks();
   });
 
-  it("shows an inline alert when opening the log directory fails", () => {
-    render(
-      <HistoryAndLogsSettingsView
-        {...baseProps}
-        openLogDirError="Failed to open log directory: Check OS permissions and try again."
-      />,
-    );
+  it("keeps opening the log directory from History and logs", async () => {
+    const user = userEvent.setup();
+    const recorder = createTauriMockCallRecorder((cmd) => (cmd === "open_log_dir" ? null : undefined));
+    setupTauriMocks(recorder.handler);
+    render(<HistoryAndLogsSettings />, { wrapper: createWrapper() });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Failed to open log directory: Check OS permissions and try again.",
-    );
+    expect(await screen.findByRole("heading", { name: "History and logs" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open log directory" }));
+    await waitFor(() => {
+      expect(recorder.calls).toContainEqual({ cmd: "open_log_dir", args: {} });
+    });
   });
 });

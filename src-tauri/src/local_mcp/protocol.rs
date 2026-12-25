@@ -180,6 +180,8 @@ impl Operation {
         matches!(
             self,
             Self::ListFolders
+                | Self::CreateLabel(_)
+                | Self::AddLabelAssignments(_)
                 | Self::CreateMuteKeyword(_)
                 | Self::UpdateMuteKeyword(_)
                 | Self::DeleteMuteKeyword(_)

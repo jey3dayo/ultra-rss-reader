@@ -41,7 +41,7 @@ export function buildDangerZoneSection({
     dataSectionErrorMessage: controller.dataSectionErrorMessage,
     opmlImportSummary: controller.opmlImportSummary,
     localSyncNotice: isLocalAccount(account) && !isQuarantined ? t("account.local_sync_moved") : undefined,
-    localSyncOpenLabel: isLocalAccount(account) && !isQuarantined ? t("data.open_sync") : undefined,
+    localSyncOpenLabel: isLocalAccount(account) && !isQuarantined ? t("sync.open_settings") : undefined,
     feedTagTransferNotice: isQuarantined ? undefined : t("account.feed_tag_transfer_moved"),
     openSyncLabel: isQuarantined ? undefined : t("tag_sync.open_settings"),
     onOpenSync: isQuarantined ? undefined : onOpenSync,

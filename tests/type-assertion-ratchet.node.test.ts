@@ -15,7 +15,6 @@ const allowedAssertionCounts: Readonly<Record<string, number>> = {
   "src/components/reader/add-feed-dialog-state.ts": 2,
   "src/components/reader/hooks/command-palette/use-command-search.ts": 1,
   "src/components/reader/hooks/use-reader-passive-layout.ts": 2,
-  "src/components/settings/data-settings.tsx": 1,
   "src/components/settings/lib/actions-settings-view-model.ts": 1,
   "src/constants/storage.ts": 1,
   "src/dev/mock-runtime.ts": 2,

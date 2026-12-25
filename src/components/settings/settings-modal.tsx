@@ -6,7 +6,6 @@ import { AccountDetailView } from "@/components/settings/account-detail-view";
 import { ActionsSettings } from "@/components/settings/actions-settings";
 import { AddAccountForm } from "@/components/settings/add-account-form";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
-import { DataSettings } from "@/components/settings/data-settings";
 import { DebugSettings } from "@/components/settings/debug-settings";
 import { FeedLabelsSettings } from "@/components/settings/feed-labels-settings";
 import { GeneralSettings } from "@/components/settings/general-settings";
@@ -187,7 +186,6 @@ function SettingsContent({
       settingsCategory={settingsCategory}
       focusCredentialStorage={focusCredentialStorage}
       onCredentialStorageFocused={onCredentialStorageFocused}
-      onOpenSyncSettings={onOpenSyncSettings}
     />
   );
 }
@@ -196,11 +194,7 @@ function SettingsCategoryContent({
   settingsCategory,
   focusCredentialStorage,
   onCredentialStorageFocused,
-  onOpenSyncSettings,
-}: Pick<
-  SettingsContentProps,
-  "settingsCategory" | "focusCredentialStorage" | "onCredentialStorageFocused" | "onOpenSyncSettings"
->) {
+}: Pick<SettingsContentProps, "settingsCategory" | "focusCredentialStorage" | "onCredentialStorageFocused">) {
   switch (settingsCategory) {
     case "appearance":
       return <AppearanceSettings />;
@@ -219,13 +213,10 @@ function SettingsCategoryContent({
     case "actions":
       return <ActionsSettings />;
     case "sync":
-      return <SyncSettings />;
-    case "data":
       return (
-        <DataSettings
+        <SyncSettings
           focusCredentialStorage={focusCredentialStorage}
           onCredentialStorageFocused={onCredentialStorageFocused}
-          onOpenSync={() => onOpenSyncSettings()}
         />
       );
     case "history_and_logs":
@@ -327,7 +318,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
   const [focusCredentialStorage, setFocusCredentialStorage] = useState(false);
   useEffect(() => {
-    if (!settingsOpen || settingsCategory !== "data") setFocusCredentialStorage(false);
+    if (!settingsOpen || settingsCategory !== "sync") setFocusCredentialStorage(false);
   }, [settingsOpen, settingsCategory]);
   const guardLeave = (leave: () => void) => {
     if (!dirtyStateSnapshot.dirty) {
@@ -462,7 +453,7 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
           if (dirtyStateLockReason || isSetupLocked || settingsLoading) return;
           guardLeave(() => {
             setFocusCredentialStorage(true);
-            setSettingsCategory("data");
+            setSettingsCategory("sync");
           });
         }}
         onOpenSyncSettings={(accountId) => openGuardedSettings("sync", accountId)}

@@ -213,7 +213,7 @@ describe("AccountDangerZoneView", () => {
         onImport={vi.fn()}
         onExport={vi.fn()}
         onRequestDelete={vi.fn()}
-        localSyncNotice="The local sync folder can be set up from Sync."
+        localSyncNotice="The local sync folder can be set up from Sync and data."
         localSyncOpenLabel="Open Sync"
         onOpenSync={onOpenSync}
       />,
@@ -221,9 +221,9 @@ describe("AccountDangerZoneView", () => {
 
     const dataSection = screen.getByRole("heading", { level: 3, name: "Data" }).closest("section");
     if (!dataSection) throw new Error("expected the data section to be rendered");
-    expect(within(dataSection).getByText("The local sync folder can be set up from Sync.")).toBeVisible();
+    expect(within(dataSection).getByText("The local sync folder can be set up from Sync and data.")).toBeVisible();
     const exportOpml = within(dataSection).getByRole("button", { name: "Export OPML" });
-    const guidance = within(dataSection).getByText("The local sync folder can be set up from Sync.");
+    const guidance = within(dataSection).getByText("The local sync folder can be set up from Sync and data.");
     expect(exportOpml.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(within(dataSection).getByRole("button", { name: "Open Sync" }));
@@ -245,20 +245,20 @@ describe("AccountDangerZoneView", () => {
         onImport={vi.fn()}
         onExport={vi.fn()}
         onRequestDelete={vi.fn()}
-        feedTagTransferNotice="Feed tag JSON transfer is available from Sync."
-        openSyncLabel="Open sync settings"
+        feedTagTransferNotice="Feed tag JSON transfer is available from Sync and data."
+        openSyncLabel="Open Sync and data settings"
         onOpenSync={onOpenSync}
       />,
     );
 
     const dataSection = screen.getByRole("heading", { level: 3, name: "Data" }).closest("section");
     if (!dataSection) throw new Error("expected the data section to be rendered");
-    expect(within(dataSection).getByText("Feed tag JSON transfer is available from Sync.")).toBeVisible();
+    expect(within(dataSection).getByText("Feed tag JSON transfer is available from Sync and data.")).toBeVisible();
     const exportOpml = within(dataSection).getByRole("button", { name: "Export OPML" });
-    const guidance = within(dataSection).getByText("Feed tag JSON transfer is available from Sync.");
+    const guidance = within(dataSection).getByText("Feed tag JSON transfer is available from Sync and data.");
     expect(exportOpml.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await user.click(within(dataSection).getByRole("button", { name: "Open sync settings" }));
+    await user.click(within(dataSection).getByRole("button", { name: "Open Sync and data settings" }));
 
     expect(onOpenSync).toHaveBeenCalledTimes(1);
   });

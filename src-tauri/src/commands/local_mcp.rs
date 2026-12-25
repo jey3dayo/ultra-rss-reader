@@ -32,10 +32,10 @@ pub enum Status {
 #[derive(Serialize)]
 pub struct AccessInfo {
     status: Status,
-    write_status: Status,
     read_granted: bool,
     organization_granted: bool,
     organization_status: Status,
+    legacy_inbox_only: bool,
     command: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     client_args: Option<[String; 2]>,
@@ -82,10 +82,10 @@ pub async fn get_local_mcp_access(
             .map_err(|_| unavailable())?;
         Ok(AccessInfo {
             status: readiness.read,
-            write_status: readiness.write,
             read_granted: readiness.read_granted,
             organization_granted: readiness.organization_granted,
             organization_status: readiness.organization,
+            legacy_inbox_only: readiness.legacy_inbox_only,
             command: companion_command(),
             client_args: access.client_args().map_err(|_| unavailable())?,
         })
@@ -101,10 +101,10 @@ pub async fn get_local_mcp_access(
         let _ = (app, account_id);
         Ok(AccessInfo {
             status: Status::Unsupported,
-            write_status: Status::Unsupported,
             read_granted: false,
             organization_granted: false,
             organization_status: Status::Unsupported,
+            legacy_inbox_only: false,
             command: None,
             client_args: None,
         })

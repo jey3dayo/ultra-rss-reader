@@ -41,6 +41,7 @@ type LocalAccountSyncStatus = {
 export type LocalAccountSyncResult = {
   localSyncFolderPath: string;
   savedLocalSyncFolderName: string | null;
+  savedLocalSyncFolderPath: string | null;
   localSyncStatus: LocalAccountSyncStatus | null;
   setLocalSyncFolderPath: (value: string) => void;
   localSyncEnabled: boolean;
@@ -74,6 +75,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     applyLocalSyncDraft({ ...localSyncDraftRef.current, folderPath });
   const [localSyncLoadState, setLocalSyncLoadState] = useState<LocalAccountSyncLoadState>("loading");
   const [savedLocalSyncFolderName, setSavedLocalSyncFolderName] = useState<string | null>(null);
+  const [savedLocalSyncFolderPath, setSavedLocalSyncFolderPath] = useState<string | null>(null);
   const [localSyncStatus, setLocalSyncStatus] = useState<LocalAccountSyncStatus | null>(null);
   const [savingLocalSyncSettings, setSavingLocalSyncSettings] = useState(false);
   const [exportingLocalSyncOperations, setExportingLocalSyncOperations] = useState(false);
@@ -109,6 +111,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
       Result.inspect((settings) => {
         if (!settings) return;
         setSavedLocalSyncFolderName(settings.sync_folder_name);
+        setSavedLocalSyncFolderPath(settings.sync_folder_path);
         setLocalSyncStatus({
           lastSyncAt: settings.last_sync_at ?? null,
           outboxCount: settings.outbox_count ?? null,
@@ -132,6 +135,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
     setLocalSyncErrorMessage(null);
     setLocalSyncLoadState("loading");
     setSavedLocalSyncFolderName(null);
+    setSavedLocalSyncFolderPath(null);
     setLocalSyncStatus(null);
     if (account.kind !== "Local") {
       loadingLocalSyncSettingsRef.current = false;
@@ -160,6 +164,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings?.sync_folder_path ?? "", enabled: settings?.enabled ?? true });
           setSavedLocalSyncFolderName(settings?.sync_folder_name ?? null);
+          setSavedLocalSyncFolderPath(settings?.sync_folder_path ?? null);
           setLocalSyncStatus(
             settings ? { lastSyncAt: settings.last_sync_at ?? null, outboxCount: settings.outbox_count ?? null } : null,
           );
@@ -200,6 +205,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
           setLocalSyncErrorMessage(null);
           applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
           setSavedLocalSyncFolderName(settings.sync_folder_name);
+          setSavedLocalSyncFolderPath(settings.sync_folder_path);
           setLocalSyncStatus({
             lastSyncAt: settings.last_sync_at ?? null,
             outboxCount: settings.outbox_count ?? null,
@@ -236,6 +242,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
             setLocalSyncErrorMessage(null);
             applyLocalSyncDraft({ folderPath: settings.sync_folder_path, enabled: settings.enabled });
             setSavedLocalSyncFolderName(settings.sync_folder_name);
+            setSavedLocalSyncFolderPath(settings.sync_folder_path);
             setLocalSyncStatus({
               lastSyncAt: settings.last_sync_at ?? null,
               outboxCount: settings.outbox_count ?? null,
@@ -316,6 +323,7 @@ export function useLocalAccountSync({ account, queryClient, t }: LocalAccountSyn
   return {
     localSyncFolderPath: localSyncDraft.folderPath,
     savedLocalSyncFolderName,
+    savedLocalSyncFolderPath,
     localSyncStatus,
     setLocalSyncFolderPath,
     localSyncEnabled: localSyncDraft.enabled,

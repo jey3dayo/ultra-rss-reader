@@ -21,6 +21,11 @@ const commands = vi.hoisted(() => ({
   setLocalAccountSyncSettings: vi.fn(),
   exportLocalAccountSyncOperations: vi.fn(),
   importLocalAccountSyncOperations: vi.fn(),
+  getDatabaseInfo: vi.fn(),
+  getCredentialStorage: vi.fn(),
+  vacuumDatabase: vi.fn(),
+  backupDatabase: vi.fn(),
+  openLogDir: vi.fn(),
   showSaveDialog: vi.fn(),
 }));
 
@@ -36,6 +41,11 @@ vi.mock("@/api/tauri-commands", () => ({
   setLocalAccountSyncSettings: commands.setLocalAccountSyncSettings,
   exportLocalAccountSyncOperations: commands.exportLocalAccountSyncOperations,
   importLocalAccountSyncOperations: commands.importLocalAccountSyncOperations,
+  getDatabaseInfo: commands.getDatabaseInfo,
+  getCredentialStorage: commands.getCredentialStorage,
+  vacuumDatabase: commands.vacuumDatabase,
+  backupDatabase: commands.backupDatabase,
+  openLogDir: commands.openLogDir,
 }));
 
 vi.mock("@/lib/platform/save-dialog", () => ({
@@ -103,6 +113,14 @@ describe("SyncSettings settings profile transfer", () => {
     commands.exportLocalAccountSyncOperations.mockResolvedValue(Result.succeed({ operations_written: 0 }));
     commands.importLocalAccountSyncOperations.mockResolvedValue(Result.succeed(null));
     commands.showSaveDialog.mockResolvedValue("/tmp/profile.json");
+    commands.getDatabaseInfo.mockResolvedValue(
+      Result.succeed({ db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 }),
+    );
+    commands.getCredentialStorage.mockResolvedValue(Result.succeed({ storage: "os_keychain", configurable: true }));
+    commands.vacuumDatabase.mockResolvedValue(
+      Result.succeed({ db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 }),
+    );
+    commands.backupDatabase.mockResolvedValue(Result.succeed(null));
   });
 
   it("keeps a settings profile export failure in the settings profile section, not only in the toast", async () => {
@@ -112,7 +130,7 @@ describe("SyncSettings settings profile transfer", () => {
 
     await user.click(screen.getByRole("button", { name: "Export" }));
 
-    expect(await within(getSection("Settings profile")).findByRole("alert")).toHaveTextContent(
+    expect(await within(getSection("Backup and restore")).findByRole("alert")).toHaveTextContent(
       "Failed to export settings profile: permission denied",
     );
     expect(showToast).toHaveBeenCalledWith(
@@ -125,12 +143,12 @@ describe("SyncSettings settings profile transfer", () => {
     commands.exportSettingsProfileToFile.mockResolvedValueOnce(userVisibleFailure("permission denied"));
     await renderSyncSettings();
     await user.click(screen.getByRole("button", { name: "Export" }));
-    expect(await within(getSection("Settings profile")).findByRole("alert")).toBeInTheDocument();
+    expect(await within(getSection("Backup and restore")).findByRole("alert")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Export" }));
 
     await waitFor(() => {
-      expect(within(getSection("Settings profile")).queryByRole("alert")).not.toBeInTheDocument();
+      expect(within(getSection("Backup and restore")).queryByRole("alert")).not.toBeInTheDocument();
     });
   });
 
@@ -161,7 +179,7 @@ describe("SyncSettings settings profile transfer", () => {
       new File(['{"version":99}'], "profile.json", { type: "application/json" }),
     );
 
-    expect(await within(getSection("Settings profile")).findByRole("alert")).toHaveTextContent(
+    expect(await within(getSection("Backup and restore")).findByRole("alert")).toHaveTextContent(
       "Failed to import settings profile: unsupported profile version",
     );
     expect(showToast).toHaveBeenCalledWith(
@@ -178,7 +196,7 @@ describe("SyncSettings settings profile transfer", () => {
     await renderSyncSettings();
     const profile = new File(['{"version":99}'], "profile.json", { type: "application/json" });
     await user.upload(screen.getByLabelText("Choose settings profile JSON"), profile);
-    expect(await within(getSection("Settings profile")).findByRole("alert")).toBeInTheDocument();
+    expect(await within(getSection("Backup and restore")).findByRole("alert")).toBeInTheDocument();
 
     await user.upload(screen.getByLabelText("Choose settings profile JSON"), profile);
 
@@ -194,7 +212,7 @@ describe("SyncSettings settings profile transfer", () => {
     );
 
     await waitFor(() => {
-      expect(within(getSection("Settings profile")).queryByRole("alert")).not.toBeInTheDocument();
+      expect(within(getSection("Backup and restore")).queryByRole("alert")).not.toBeInTheDocument();
     });
     expect(commands.importSettingsProfile).toHaveBeenCalledWith('{"version":99}');
   });
@@ -208,7 +226,7 @@ describe("SyncSettings settings profile transfer", () => {
       new File(["a".repeat(SETTINGS_PROFILE_IMPORT_MAX_BYTES + 1)], "profile.json", { type: "application/json" }),
     );
 
-    const alert = await within(getSection("Settings profile")).findByRole("alert");
+    const alert = await within(getSection("Backup and restore")).findByRole("alert");
     expect(alert).toHaveTextContent(
       "Failed to import settings profile: The file is too large. Choose a settings file of 1.0 MiB or less.",
     );

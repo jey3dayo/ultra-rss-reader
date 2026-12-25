@@ -1,5 +1,3 @@
-mod inbox;
-
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -11,8 +9,6 @@ use super::sync_folder::{other_group_history_only, sync_folder_display_name};
 use crate::domain::error::DomainError;
 use crate::infra::db::connection::DbManager;
 use crate::infra::db::sqlite_feed_tag::daily;
-use crate::infra::db::sqlite_feed_tag::inbox as inbox_db;
-use crate::infra::feed_tag_inbox_files::relative_directory;
 use crate::infra::feed_tag_sync_files::{
     publish_outbox, restore_missing, scan, validate_writable_folder, FolderIssue,
 };
@@ -32,10 +28,9 @@ pub struct Status {
     enabled: bool,
     changes: Vec<daily::PausedChange>,
     sync_folder_name: Option<String>,
+    sync_folder_path: Option<String>,
     last_sync_at: Option<String>,
     outbox_count: usize,
-    inbox_folder: Option<String>,
-    inbox_held: bool,
     other_group_history_only: bool,
     report: daily::Report,
 }
@@ -44,7 +39,6 @@ pub struct Status {
 pub struct Outcome {
     account_id: String,
     failed: bool,
-    inbox_failed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<FolderIssue>,
     rejected: usize,
@@ -58,8 +52,6 @@ pub enum Setting {
     ChangeFolder,
     Disconnect,
     Pause,
-    EnableInbox,
-    DisableInbox,
     Resume {
         reviewed: Vec<String>,
         selected: Vec<String>,
@@ -82,19 +74,13 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
             None => false,
         };
         let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
-        let inbox_folder = match &channel {
-            Some(ch) if !reconnect_required => inbox_db::receiver(conn, account)?
-                .map(|receiver| relative_directory(&ch.group, &receiver)),
-            _ => None,
-        };
-        let inbox_held =
-            enabled && inbox_folder.is_some() && inbox_db::held_for_private(conn, account)?;
         let saved_folder = if configured {
             daily::saved_folder(conn, account)?
         } else {
             None
         };
         let sync_folder_name = saved_folder.as_deref().and_then(sync_folder_display_name);
+        let sync_folder_path = saved_folder.clone();
         let last_sync_at = if configured {
             daily::last_sync_at(conn, account)?
         } else {
@@ -118,10 +104,9 @@ pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, App
             reconnect_required,
             enabled,
             sync_folder_name,
+            sync_folder_path,
             last_sync_at,
             outbox_count,
-            inbox_folder,
-            inbox_held,
             other_group_history_only: false,
             changes: if configured && !enabled && !reconnect_required {
                 daily::paused_changes(conn, account)?
@@ -199,12 +184,7 @@ pub(crate) fn configure(
     setting: Setting,
     path: Option<String>,
 ) -> Result<(), AppError> {
-    let disabling = matches!(setting, Setting::DisableInbox);
-    let _io = if disabling {
-        None
-    } else {
-        Some(IO.lock().map_err(|_| failed())?)
-    };
+    let _io = IO.lock().map_err(|_| failed())?;
     if matches!(setting, Setting::Choose | Setting::ChangeFolder) {
         let folder = path.as_deref().ok_or_else(failed)?;
         validate_writable_folder(Path::new(folder)).map_err(folder_error)?;
@@ -222,10 +202,6 @@ pub(crate) fn configure(
         }
         Setting::Disconnect => daily::disconnect(&tx, account)?,
         Setting::Pause => daily::pause(&tx, account)?,
-        Setting::EnableInbox | Setting::DisableInbox => {
-            let ch = daily::channel(&tx, account)?.ok_or_else(failed)?;
-            inbox_db::configure(&tx, &ch, matches!(setting, Setting::EnableInbox))?;
-        }
         Setting::Resume { reviewed, selected } => {
             daily::resume(&tx, account, &reviewed, &selected)?
         }
@@ -238,10 +214,6 @@ pub(crate) fn configure(
         }
     }
     tx.commit().map_err(DomainError::from)?;
-    drop(guard);
-    if disabling {
-        inbox::finish_delivery(account)?;
-    }
     Ok(())
 }
 
@@ -289,21 +261,12 @@ fn run_one(db: &Mutex<DbManager>, account: &str, outcome: &mut Outcome) -> Resul
         (ch, delta.missing)
     };
     flush_outbox(db, &ch, root)?;
-    let (changed, failed) = inbox::run(db, &ch);
-    outcome.changed |= changed;
-    outcome.inbox_failed = failed;
-    let published = if changed {
-        flush_outbox(db, &ch, root)
-    } else {
-        Ok(())
-    };
-    let restored = if missing.is_empty() {
+    if missing.is_empty() {
         Ok(())
     } else {
         restore_missing(root, &ch.group, &missing)
-    };
-    published.and(restored)?;
-    if outcome.rejected == 0 && !outcome.inbox_failed {
+    }?;
+    if outcome.rejected == 0 {
         mark_synced(db, account)?;
     }
     Ok(())

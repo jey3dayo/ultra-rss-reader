@@ -328,7 +328,7 @@ it("keeps the list write lock and blocks count, account, and sync navigation unt
 
   const countButton = screen.getByRole("button", { name: "Open 1 subscription for News" });
   expect(countButton).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Open sync settings" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Open Sync and data settings" })).toBeDisabled();
   expect(screen.getByRole("combobox", { name: "Account" })).toBeDisabled();
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({
     pending: true,
@@ -346,7 +346,7 @@ it("keeps the list write lock and blocks count, account, and sync navigation unt
 
   expect(await screen.findByText("Reading")).toBeVisible();
   expect(await screen.findByRole("button", { name: "Open 1 subscription for News" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Open sync settings" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Open Sync and data settings" })).toBeEnabled();
   expect(getSettingsDirtyStateSnapshot()).toMatchObject({ pending: false, entries: [] });
 });
 
