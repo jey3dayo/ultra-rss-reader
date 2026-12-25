@@ -289,6 +289,169 @@ describe("ArticleList", () => {
     });
   });
 
+  it.each(["unread", "starred"] as const)(
+    "opens a read-only tagged article from the sidebar with all selected after the %s filter",
+    async (priorFilter) => {
+      const tag = { id: "tag-1", name: "Later", color: "#3b82f6" };
+      const readArticle = {
+        ...sampleArticles[0],
+        id: "tag-read",
+        title: "Read-only tagged article",
+        is_read: true,
+        is_starred: false,
+      };
+      setupTauriMocks((cmd, args) => {
+        switch (cmd) {
+          case "list_accounts":
+            return sampleAccounts;
+          case "list_feeds":
+            return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+          case "list_folders":
+          case "list_feed_tags":
+            return [];
+          case "list_tags":
+            return [tag];
+          case "get_tag_article_counts":
+            return { [tag.id]: 1 };
+          case "list_articles_by_tag":
+            return args.mode === "all" ? [readArticle] : [];
+          case "list_account_articles":
+          case "list_starred_articles":
+          case "list_articles":
+          case "search_articles":
+            return [];
+          default:
+            return undefined;
+        }
+      });
+      const user = userEvent.setup();
+      useUiStore.getState().selectAccount("acc-1");
+      useUiStore.getState().setViewMode(priorFilter);
+
+      render(
+        <>
+          <Sidebar />
+          <ArticleList />
+        </>,
+        { wrapper: createWrapper() },
+      );
+
+      await user.click(await screen.findByRole("button", { name: /Later/ }));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().selection).toEqual({ type: "tag", tagId: "tag-1" });
+        expect(useUiStore.getState().viewMode).toBe("all");
+      });
+      expect(screen.getByRole("button", { name: "ALL" })).toHaveAttribute("aria-pressed", "true");
+      expect(await screen.findByText("Read-only tagged article")).toBeInTheDocument();
+    },
+  );
+
+  it("keeps manual footer filters after tagged article list refreshes", async () => {
+    const tag = { id: "tag-1", name: "Later", color: "#3b82f6" };
+    const readArticle = {
+      ...sampleArticles[0],
+      id: "tag-read",
+      title: "Tagged read article",
+      is_read: true,
+      is_starred: false,
+    };
+    const unreadArticle = {
+      ...sampleArticles[0],
+      id: "tag-unread",
+      title: "Tagged unread article",
+      is_read: false,
+      is_starred: false,
+    };
+    const starredArticle = {
+      ...sampleArticles[1],
+      id: "tag-starred",
+      title: "Tagged starred article",
+      is_read: true,
+      is_starred: true,
+    };
+    setupTauriMocks((cmd, args) => {
+      switch (cmd) {
+        case "list_accounts":
+          return sampleAccounts;
+        case "list_feeds":
+          return sampleFeeds.filter((feed) => feed.account_id === args.accountId);
+        case "list_folders":
+        case "list_feed_tags":
+          return [];
+        case "list_tags":
+          return [tag];
+        case "get_tag_article_counts":
+          return { [tag.id]: 3 };
+        case "list_articles_by_tag": {
+          const mode = args.mode ?? "all";
+          return [readArticle, unreadArticle, starredArticle].filter((article) => {
+            if (mode === "unread") return !article.is_read;
+            if (mode === "starred") return article.is_starred;
+            return true;
+          });
+        }
+        case "list_account_articles":
+        case "list_starred_articles":
+        case "list_articles":
+        case "search_articles":
+          return [];
+        default:
+          return undefined;
+      }
+    });
+    const user = userEvent.setup();
+    const { queryClient, wrapper } = createQueryWrapper();
+    useUiStore.getState().selectAccount("acc-1");
+
+    render(
+      <>
+        <Sidebar />
+        <ArticleList />
+      </>,
+      { wrapper },
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Later/ }));
+    expect(await screen.findByText("Tagged read article")).toBeInTheDocument();
+    expect(screen.getByText("Tagged unread article")).toBeInTheDocument();
+    expect(screen.getByText("Tagged starred article")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "UNREAD" }));
+    await waitFor(() => expect(useUiStore.getState().viewMode).toBe("unread"));
+    expect(await screen.findByText("Tagged unread article")).toBeInTheDocument();
+    expect(screen.queryByText("Tagged read article")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tagged starred article")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.articlesByTag.root });
+    });
+    expect(useUiStore.getState().viewMode).toBe("unread");
+    expect(screen.getByRole("button", { name: "UNREAD" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Tagged unread article")).toBeInTheDocument();
+    expect(screen.queryByText("Tagged read article")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "STARRED" }));
+    await waitFor(() => expect(useUiStore.getState().viewMode).toBe("starred"));
+    expect(await screen.findByText("Tagged starred article")).toBeInTheDocument();
+    expect(screen.queryByText("Tagged read article")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tagged unread article")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: queryKeys.articlesByTag.root });
+    });
+    expect(useUiStore.getState().viewMode).toBe("starred");
+    expect(screen.getByRole("button", { name: "STARRED" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Tagged starred article")).toBeInTheDocument();
+    expect(screen.queryByText("Tagged unread article")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "ALL" }));
+    await waitFor(() => expect(useUiStore.getState().viewMode).toBe("all"));
+    expect(await screen.findByText("Tagged read article")).toBeInTheDocument();
+    expect(screen.getByText("Tagged unread article")).toBeInTheDocument();
+    expect(screen.getByText("Tagged starred article")).toBeInTheDocument();
+  });
+
   it("keeps the article list pane dark-surface ready in dark mode", () => {
     const { container } = render(<ArticleList />, { wrapper: createWrapper() });
 

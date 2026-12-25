@@ -43,10 +43,10 @@ owner: project-maintainers
 | `selection: all`               | `articles + account + viewMode` | 未読 / すべて / スター | 下部フィルターをそのまま使う                      |
 | 通常フォルダクリック           | `articles + folder + unread`    | 未読 / すべて / スター | `all` 表示中でも未読へ戻す                        |
 | 通常フィードクリック           | `articles + feed + unread`      | 未読 / すべて / スター | `all` 表示中でも未読へ戻す                        |
-| 通常タグクリック               | `articles + tag + unread`       | 未読 / すべて / スター | タグにも下部フィルターを適用する                  |
+| 通常タグクリック               | `articles + tag + all`          | 未読 / すべて / スター | タグを開くと「すべて」を選び、既読も表示する      |
 | スター文脈からフォルダクリック | `articles + folder + starred`   | 未読 / すべて / スター | スター絞り込みを維持                              |
 | スター文脈からフィードクリック | `articles + feed + starred`     | 未読 / すべて / スター | スター絞り込みを維持                              |
-| スター文脈からタグクリック     | `articles + tag + starred`      | 未読 / すべて / スター | スター絞り込みを維持                              |
+| スター文脈からタグクリック     | `articles + tag + all`          | 未読 / すべて / スター | スター絞り込みを維持せず「すべて」を選ぶ          |
 
 サイドバーのラベルは、現在のアカウントでそのラベルを付けた全購読の記事をフォルダ横断で表示する。表示条件はフォルダと同じ。中央にラベルの絞り込みは置かない。
 
@@ -140,13 +140,14 @@ stale content banner のポリシー:
 | ----------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
 | サイドバーのフィード                | `selectFeedFromCurrentContext` が `viewMode: unread` を設定   | `selectFeedFromCurrentContext` が `viewMode: starred` を設定   |
 | サイドバーのフォルダ                | `selectFolderFromCurrentContext` が `viewMode: unread` を設定 | `selectFolderFromCurrentContext` が `viewMode: starred` を設定 |
-| サイドバーのタグ                    | `selectTagFromCurrentContext` が `viewMode: unread` を設定    | `selectTagFromCurrentContext` が `viewMode: starred` を設定    |
+| サイドバーのタグ                    | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
 | フィードキーボード遷移              | サイドバー選択処理に従う                                      | サイドバー選択処理に従う                                       |
-| コマンドパレットのフィード/タグ     | context-aware action に従う                                   | context-aware action に従う                                    |
+| コマンドパレットのフィード          | context-aware action に従う                                   | context-aware action に従う                                    |
+| コマンドパレットのタグ              | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
 | コマンドパレットの記事              | context-aware feed 遷移後に記事を選択                         | context-aware feed 遷移後に記事を選択                          |
 | 記事本文/記事リストからの feed 遷移 | context-aware action に従う                                   | context-aware action に従う                                    |
 
-`selectFeed` / `selectFolder` / `selectTag` は互換用の通常選択 action として残す。ユーザー操作で現在文脈を引き継ぐ経路は `selectFeedFromCurrentContext` / `selectFolderFromCurrentContext` / `selectTagFromCurrentContext` を正規ルートにする。
+`selectFeed` / `selectFolder` / `selectTag` は互換用の通常選択 action として残す。ユーザー操作で現在文脈を引き継ぐ経路は `selectFeedFromCurrentContext` / `selectFolderFromCurrentContext` / `selectTagFromCurrentContext` を正規ルートにする。タグを開いた後は下部フィルターを手動で切り替えられ、記事一覧の更新で選択したフィルターを上書きしない。
 
 ## Debugging Checklist
 

@@ -314,9 +314,7 @@ export function createUiStoreReaderActions(set: UiStoreSet, runtime: UiStoreRead
       }),
     selectTag: (tagId) => set((state) => getReaderScopeResetState(state, { type: "tag", tagId })),
     selectTagFromCurrentContext: (tagId) =>
-      set((state) =>
-        getReaderScopeResetState(state, { type: "tag", tagId }, { viewMode: getContextAwareScopeViewMode(state) }),
-      ),
+      set((state) => getReaderScopeResetState(state, { type: "tag", tagId }, { viewMode: "all" })),
     handleTagDeleted: (deletedTagId) =>
       set((state) => {
         const selectionHistory = removeSelectionsFromHistory(

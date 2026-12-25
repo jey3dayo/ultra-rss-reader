@@ -765,10 +765,34 @@ describe("CommandPalette", () => {
         type: "tag",
         tagId: "tag-1",
       });
+      expect(useUiStore.getState().viewMode).toBe("all");
       expect(useUiStore.getState().commandPaletteOpen).toBe(false);
       expectCommandHistory(["tag:tag-1"]);
     });
   });
+
+  it.each(["unread", "starred"] as const)(
+    "opens a tag from the palette with the all filter after the %s smart view",
+    async (smartViewKind) => {
+      const user = userEvent.setup();
+      useUiStore.getState().selectSmartView(smartViewKind);
+
+      render(<CommandPalette />, { wrapper: createWrapper() });
+
+      const input = await screen.findByPlaceholderText("Search commands");
+      await user.type(input, "#lat");
+      await user.click(await screen.findByRole("option", { name: /Later/ }));
+
+      await waitFor(() => {
+        expect(useUiStore.getState().selection).toEqual({
+          type: "tag",
+          tagId: "tag-1",
+        });
+        expect(useUiStore.getState().viewMode).toBe("all");
+        expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+      });
+    },
+  );
 
   it("opens the subscriptions index from the action list and closes the palette", async () => {
     const user = userEvent.setup();

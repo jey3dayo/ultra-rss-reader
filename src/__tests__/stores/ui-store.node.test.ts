@@ -1237,7 +1237,7 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().articleReaderScrollPositions).toEqual(new Map([["article-2", 480]]));
   });
 
-  it("context-aware subscription selection returns to unread outside starred context", () => {
+  it("context-aware selection returns feeds and folders to unread outside starred context and opens tags with all", () => {
     useUiStore.setState({ viewMode: "all", selection: { type: "all" } });
 
     useUiStore.getState().selectFeedFromCurrentContext("feed-1");
@@ -1260,10 +1260,10 @@ describe("useUiStore", () => {
       type: "tag",
       tagId: "tag-1",
     });
-    expect(useUiStore.getState().viewMode).toBe("unread");
+    expect(useUiStore.getState().viewMode).toBe("all");
   });
 
-  it("context-aware subscription selection preserves starred context", () => {
+  it("context-aware selection preserves starred context for feeds and folders and opens tags with all", () => {
     useUiStore.setState({
       selection: { type: "smart", kind: "starred" },
       viewMode: "all",
@@ -1292,7 +1292,7 @@ describe("useUiStore", () => {
       type: "tag",
       tagId: "tag-1",
     });
-    expect(useUiStore.getState().viewMode).toBe("starred");
+    expect(useUiStore.getState().viewMode).toBe("all");
   });
 
   it("keeps the current footer filter when selecting a feed", () => {
