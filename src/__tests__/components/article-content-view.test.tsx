@@ -558,14 +558,6 @@ describe("ArticleContentView", () => {
       configurable: true,
       value: "https://cdn.example.com/responsive-large.jpg",
     });
-    Object.defineProperty(pictureSourceImage, "currentSrc", {
-      configurable: true,
-      value: "https://cdn.example.com/picture-source.jpg",
-    });
-    Object.defineProperty(linkedImage, "currentSrc", {
-      configurable: true,
-      value: "https://cdn.example.com/linked-responsive.jpg",
-    });
 
     fireEvent.click(responsiveImage);
     const responsiveDialog = await screen.findByRole("dialog", { name: "Responsive image" });

@@ -14,6 +14,7 @@ import {
   ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR,
   hasArticleBodyImagePreviewSource,
   isArticleBodyImagePreviewOnlyLink,
+  resolveArticleBodyImagePreviewSrc,
 } from "../../lib/article-body-image-preview";
 
 type PreviewRestoreSnapshot = {
@@ -56,7 +57,7 @@ export function useArticleBodyImagePreview({
   const pendingOpenLinkRef = useRef<string | null>(null);
 
   const openImagePreview = useCallback((image: HTMLImageElement) => {
-    const src = image.currentSrc || image.getAttribute("src") || "";
+    const src = resolveArticleBodyImagePreviewSrc(image);
     if (!src) {
       return;
     }

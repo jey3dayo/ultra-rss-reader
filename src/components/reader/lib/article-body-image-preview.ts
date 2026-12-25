@@ -1,3 +1,5 @@
+import { resolveReaderContentImageCandidateUrl } from "@/lib/content/html";
+
 export const ARTICLE_BODY_IMAGE_PREVIEW_TRIGGER_SELECTOR = 'img[data-reader-image-preview-trigger="true"]';
 export const ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR = '[data-slot="scroll-area-viewport"]';
 
@@ -52,11 +54,52 @@ export function isArticleBodyImagePreviewOnlyLink(anchor: HTMLAnchorElement): bo
 }
 
 export function hasArticleBodyImagePreviewSource(image: HTMLImageElement): boolean {
-  if (image.getAttribute("src") || image.getAttribute("srcset")) {
+  if (image.getAttribute("src")) {
+    return true;
+  }
+  if (resolveReaderContentImageCandidateUrl(image.getAttribute("srcset")) !== null) {
     return true;
   }
   const picture = image.closest("picture");
-  return picture !== null && picture.querySelector("source[srcset]") !== null;
+  if (!picture) {
+    return false;
+  }
+  return Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]")).some(
+    (source) =>
+      sourceMatchesViewport(source) && resolveReaderContentImageCandidateUrl(source.getAttribute("srcset")) !== null,
+  );
+}
+
+function sourceMatchesViewport(source: HTMLSourceElement): boolean {
+  if (!source.media || typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return true;
+  }
+  try {
+    return window.matchMedia(source.media).matches;
+  } catch {
+    return true;
+  }
+}
+
+export function resolveArticleBodyImagePreviewSrc(image: HTMLImageElement): string {
+  if (image.currentSrc) {
+    return image.currentSrc;
+  }
+
+  const picture = image.closest("picture");
+  if (picture) {
+    for (const source of Array.from(picture.querySelectorAll<HTMLSourceElement>("source[srcset]"))) {
+      if (!sourceMatchesViewport(source)) {
+        continue;
+      }
+      const candidate = resolveReaderContentImageCandidateUrl(source.getAttribute("srcset"));
+      if (candidate) {
+        return candidate;
+      }
+    }
+  }
+
+  return resolveReaderContentImageCandidateUrl(image.getAttribute("srcset")) ?? image.getAttribute("src") ?? "";
 }
 
 export function fitArticleImagePreview(
