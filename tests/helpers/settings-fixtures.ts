@@ -34,6 +34,8 @@ export const settingsPreferenceLabelKeys = {
   show_sidebar_starred: "general.show_starred",
   show_sidebar_recent_articles: "general.show_recent_articles",
   show_sidebar_tags: "general.show_tags",
+  hide_empty_feed_tags: "general.hide_empty_feed_tags",
+  hide_empty_article_tags: "general.hide_empty_article_tags",
   startup_folder_expansion: "general.startup_folder_expansion",
   image_previews: "appearance.image_previews",
   display_favicons: "appearance.display_favicons",

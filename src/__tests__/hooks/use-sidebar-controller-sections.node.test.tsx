@@ -78,6 +78,7 @@ function createSectionsParams(
     handleOpenAccountSettings: vi.fn(),
     tags: [],
     tagArticleCounts: {},
+    isTagArticleCountsError: false,
     moveFeedToFolder: vi.fn(async () => undefined),
     moveFeedToUnfoldered: vi.fn(async () => undefined),
     ...overrides,

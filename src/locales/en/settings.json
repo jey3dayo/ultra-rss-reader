@@ -48,6 +48,8 @@
     "show_starred": "Show starred in sidebar",
     "show_recent_articles": "Show recently viewed in sidebar",
     "show_tags": "Show $t(common:terms.tag_plural) in sidebar",
+    "hide_empty_feed_tags": "Hide empty feed $t(common:terms.tag_plural) in sidebar",
+    "hide_empty_article_tags": "Hide empty article $t(common:terms.tag_plural) in sidebar",
     "startup_folder_expansion": "Startup folder expansion",
     "all_collapsed": "All collapsed",
     "unread_folders": "Unread folders",

@@ -18,7 +18,7 @@ export function useSidebarSources({ selectedAccountId }: SidebarSourcesParams): 
   const { data: feeds } = useFeeds(selectedAccountId);
   const { data: folders } = useFolders(selectedAccountId);
   const { data: tags } = useTags();
-  const { data: tagArticleCounts } = useTagArticleCounts(selectedAccountId);
+  const { data: tagArticleCounts, isError: isTagArticleCountsError } = useTagArticleCounts(selectedAccountId);
   const { data: feedStarredCounts } = useFeedStarredCounts(selectedAccountId);
   const { data: accountStarredCount } = useAccountStarredCount(selectedAccountId);
 
@@ -81,6 +81,7 @@ export function useSidebarSources({ selectedAccountId }: SidebarSourcesParams): 
     showFeedTreeSkeleton,
     tags,
     tagArticleCounts: resolvedTagArticleCounts,
+    isTagArticleCountsError,
     starredCountByFeedId,
     feedList,
     folderList,

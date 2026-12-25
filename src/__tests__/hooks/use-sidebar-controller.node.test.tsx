@@ -174,6 +174,7 @@ function createRuntime(overrides: Partial<SidebarRuntimeResult> = {}): SidebarRu
     showFeedTreeSkeleton: false,
     tags: [],
     tagArticleCounts: {},
+    isTagArticleCountsError: false,
     totalUnread: 0,
     starredCount: 0,
     feedViewportRef: createRef<HTMLDivElement | null>(),

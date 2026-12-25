@@ -35,6 +35,7 @@ vi.mock("@/components/reader/hooks/sidebar/use-sidebar-sources", () => ({
     showFeedTreeSkeleton: false,
     tags: [],
     tagArticleCounts: {},
+    isTagArticleCountsError: false,
     totalUnread: 0,
     starredCount: 0,
   }),

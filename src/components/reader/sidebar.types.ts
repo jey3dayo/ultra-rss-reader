@@ -117,6 +117,7 @@ export type SidebarControllerSectionsParams = {
   handleOpenAccountSettings: () => void;
   tags: SidebarTagItems;
   tagArticleCounts: SidebarTagArticleCounts;
+  isTagArticleCountsError: boolean;
   moveFeedToFolder: (feedId: string, folderId: string) => Promise<unknown>;
   moveFeedToUnfoldered: (feedId: string) => Promise<unknown>;
   sidebarDensity: SidebarDensity;
@@ -190,6 +191,7 @@ export type SidebarContentSectionsPropsParams = {
   feedTreeProps: SidebarFeedTreeSectionProps;
   tags: SidebarTagItems;
   tagArticleCounts: SidebarTagArticleCounts;
+  isTagArticleCountsError: boolean;
   selection: SidebarTagSelection;
   selectTag: SidebarTagSelectHandler;
   renderTagContextMenu: SidebarTagContextMenuRenderer;

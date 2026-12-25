@@ -13,7 +13,9 @@ export type SidebarTagItem = {
 export type SidebarTagItemsParams = {
   tags: TagDto[] | undefined;
   tagArticleCounts: Record<string, number> | undefined;
+  isTagArticleCountsError?: boolean;
   selection: SidebarSelection;
+  hideEmpty?: boolean;
 };
 
 export type SidebarTagItemsResult = SidebarTagItem[];
@@ -21,11 +23,15 @@ export type SidebarTagItemsResult = SidebarTagItem[];
 export function useSidebarTagItems({
   tags,
   tagArticleCounts,
+  isTagArticleCountsError,
   selection,
+  hideEmpty,
 }: SidebarTagItemsParams): SidebarTagItemsResult {
-  return useMemo(
-    () =>
-      (tags ?? []).map(
+  return useMemo(() => {
+    const canHideEmpty = hideEmpty === true && tagArticleCounts !== undefined && isTagArticleCountsError !== true;
+
+    return (tags ?? [])
+      .map(
         (tag): SidebarTagItem => ({
           id: tag.id,
           name: tag.name,
@@ -33,7 +39,7 @@ export function useSidebarTagItems({
           articleCount: tagArticleCounts?.[tag.id] ?? 0,
           isSelected: selection.type === "tag" && selection.tagId === tag.id,
         }),
-      ),
-    [selection, tagArticleCounts, tags],
-  );
+      )
+      .filter((item) => !canHideEmpty || item.isSelected || item.articleCount > 0);
+  }, [isTagArticleCountsError, selection, tagArticleCounts, tags, hideEmpty]);
 }

@@ -10,6 +10,8 @@ import { useFeedTagColors } from "@/hooks/use-feed-tag-colors";
 import { useFeedTaggedUnreadCount, useFeedTags } from "@/hooks/use-feed-tags";
 import { SIDEBAR_SELECTED_TARGET_ATTRIBUTE } from "@/lib/reader-focus";
 import { formatSidebarUnreadCount } from "@/lib/sidebar/format-sidebar-unread-count";
+import { resolvePreferenceValue } from "@/schemas/preference-values";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import { contextMenuStyles } from "./context-menu-styles";
 import type { SidebarDensity } from "./sidebar-density";
@@ -26,8 +28,13 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
   const selectAll = useUiStore((s) => s.selectAll);
   const isSectionOpen = useUiStore((s) => s.isFeedTagsSectionOpen);
   const setIsSectionOpen = useUiStore((s) => s.setIsFeedTagsSectionOpen);
+  const hideEmptyFeedTags = usePreferencesStore(
+    (s) => resolvePreferenceValue(s.prefs, "hide_empty_feed_tags") === "true",
+  );
   const activeTagId =
     selection.type === "all" && selection.feedTagIds?.length === 1 ? selection.feedTagIds[0] : undefined;
+  const visibleTags: readonly FeedTagDto[] | undefined =
+    hideEmptyFeedTags && !isError ? tags?.filter((tag) => tag.feed_ids.length > 0 || tag.id === activeTagId) : tags;
 
   return (
     <section aria-label={t("feed_tags.title")}>
@@ -85,17 +92,15 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
             </SidebarNavButton>
           </>
         )}
-        {tags?.map((tag) => (
-          <SidebarFeedTagRow
-            key={`${accountId}:${tag.id}`}
-            tag={tag}
-            color={colors.get(tag.id)}
-            tags={tags}
-            density={density}
-            selected={activeTagId === tag.id}
-            writable={!isError}
-          />
-        ))}
+        <SidebarFeedTagList
+          accountId={accountId}
+          tags={tags}
+          visibleTags={visibleTags}
+          colors={colors}
+          density={density}
+          activeTagId={activeTagId}
+          writable={!isError}
+        />
       </SidebarSectionShell>
     </section>
   );
@@ -111,24 +116,69 @@ function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
   );
 }
 
+function SidebarFeedTagList({
+  accountId,
+  tags,
+  visibleTags,
+  colors,
+  density,
+  activeTagId,
+  writable,
+}: {
+  accountId: string;
+  tags: readonly FeedTagDto[] | undefined;
+  visibleTags: readonly FeedTagDto[] | undefined;
+  colors: ReadonlyMap<string, string>;
+  density: SidebarDensity;
+  activeTagId: string | undefined;
+  writable: boolean;
+}) {
+  const [dialog, setDialog] = useState<{ action: "rename" | "delete"; tagId: string } | null>(null);
+  const dialogTag = dialog ? tags?.find((tag) => tag.id === dialog.tagId) : undefined;
+
+  return (
+    <>
+      {visibleTags?.map((tag) => (
+        <SidebarFeedTagRow
+          key={`${accountId}:${tag.id}`}
+          tag={tag}
+          color={colors.get(tag.id)}
+          density={density}
+          selected={activeTagId === tag.id}
+          writable={writable}
+          onOpenDialog={(action) => setDialog({ action, tagId: tag.id })}
+        />
+      ))}
+      {dialog && dialogTag ? (
+        <SidebarFeedTagDialog
+          action={dialog.action}
+          tag={dialogTag}
+          tags={tags ?? []}
+          writable={writable}
+          close={() => setDialog(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function SidebarFeedTagRow({
   tag,
   color,
-  tags,
   density,
   selected,
   writable,
+  onOpenDialog,
 }: {
   tag: FeedTagDto;
   color?: string;
-  tags: readonly FeedTagDto[];
   density: SidebarDensity;
   selected: boolean;
   writable: boolean;
+  onOpenDialog: (action: "rename" | "delete") => void;
 }) {
   const { t } = useTranslation("reader");
   const selectFeedTag = useUiStore((s) => s.selectFeedTag);
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const menuOpen = useRef(false);
   const hasFeeds = tag.feed_ids.length > 0;
   const scope: FeedTaggedArticleScope = { kind: "account", accountId: tag.account_id, tagIds: [tag.id] };
@@ -163,39 +213,34 @@ function SidebarFeedTagRow({
   );
 
   return (
-    <>
-      <ContextMenu.Root
-        disabled={!writable}
-        onOpenChange={(open) => {
-          menuOpen.current = open;
-        }}
-      >
-        <ContextMenu.Trigger render={button} onKeyDown={openContextMenuFromKeyboard} />
-        <ContextMenu.Portal>
-          <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-            <ContextMenu.Popup className={contextMenuStyles.popup}>
-              <ContextMenu.Item
-                className={contextMenuStyles.item}
-                disabled={!hasFeeds || !unread.data}
-                onClick={handleMarkAllRead}
-              >
-                {t("mark_all_as_read")}
-              </ContextMenu.Item>
-              <ContextMenu.Separator className={contextMenuStyles.separator} />
-              <ContextMenu.Item className={contextMenuStyles.item} onClick={() => setDialog("rename")}>
-                {t("feed_tags.rename_menu")}
-              </ContextMenu.Item>
-              <ContextMenu.Separator className={contextMenuStyles.separator} />
-              <ContextMenu.Item className={contextMenuStyles.destructiveItem} onClick={() => setDialog("delete")}>
-                {t("delete_ellipsis")}
-              </ContextMenu.Item>
-            </ContextMenu.Popup>
-          </ContextMenu.Positioner>
-        </ContextMenu.Portal>
-      </ContextMenu.Root>
-      {dialog && (
-        <SidebarFeedTagDialog action={dialog} tag={tag} tags={tags} writable={writable} close={() => setDialog(null)} />
-      )}
-    </>
+    <ContextMenu.Root
+      disabled={!writable}
+      onOpenChange={(open) => {
+        menuOpen.current = open;
+      }}
+    >
+      <ContextMenu.Trigger render={button} onKeyDown={openContextMenuFromKeyboard} />
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+          <ContextMenu.Popup className={contextMenuStyles.popup}>
+            <ContextMenu.Item
+              className={contextMenuStyles.item}
+              disabled={!hasFeeds || !unread.data}
+              onClick={handleMarkAllRead}
+            >
+              {t("mark_all_as_read")}
+            </ContextMenu.Item>
+            <ContextMenu.Separator className={contextMenuStyles.separator} />
+            <ContextMenu.Item className={contextMenuStyles.item} onClick={() => onOpenDialog("rename")}>
+              {t("feed_tags.rename_menu")}
+            </ContextMenu.Item>
+            <ContextMenu.Separator className={contextMenuStyles.separator} />
+            <ContextMenu.Item className={contextMenuStyles.destructiveItem} onClick={() => onOpenDialog("delete")}>
+              {t("delete_ellipsis")}
+            </ContextMenu.Item>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   );
 }

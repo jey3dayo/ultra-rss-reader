@@ -31,6 +31,7 @@ type SidebarFeedTreeSourceModel = {
 type SidebarTagSourceModel = {
   tags: TagDto[] | undefined;
   tagArticleCounts: Record<string, number> | undefined;
+  isTagArticleCountsError: boolean;
 };
 
 export type SidebarSourcesResult = SidebarAccountSourceModel & SidebarFeedTreeSourceModel & SidebarTagSourceModel;
