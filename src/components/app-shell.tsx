@@ -17,11 +17,7 @@ import {
   resetSettingsModalPreloadSession,
 } from "@/components/app-shell/settings-modal-preload";
 import { shouldStartDesktopTitlebarDrag } from "@/components/app-shell/titlebar-drag";
-import {
-  UpdaterPendingBoundView,
-  UpdaterPendingLiveRegion,
-  UpdaterPendingView,
-} from "@/components/app-shell/updater-pending-view";
+import { UpdaterPendingLiveRegion, UpdaterPendingSlot } from "@/components/app-shell/updater-pending-view";
 import { useToastFocusRestoration } from "@/components/app-shell/use-toast-focus-restoration";
 import { isAddedFeedActionBlocked } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
@@ -299,29 +295,17 @@ function NotificationRailStack({
   toastNodes: readonly ReactNode[];
 }) {
   const standalonePending = !fitActions && inRail;
-  const updaterPending = <UpdaterPendingView key="updater-pending" />;
-  const railChildren =
-    topAnchored || fitActions
-      ? [...toastNodes, updaterPending]
-      : standalonePending
-        ? [...toastNodes]
-        : [updaterPending, ...toastNodes];
-  const toastRail = (
-    <AppToastRailLayout key="toast-rail" grouped={fitActions} railBounds={inRail ? railBounds : null}>
-      {railChildren}
-    </AppToastRailLayout>
-  );
+  const pendingOrderLast = topAnchored || fitActions;
+  const railChildren = [
+    <UpdaterPendingSlot key="updater-pending" standalone={standalonePending} orderLast={pendingOrderLast} />,
+    ...toastNodes,
+  ];
 
   return (
     <AppToastBottomStack bounded={!inRail && !fitActions} topAnchored={topAnchored}>
-      {standalonePending ? (
-        <>
-          <UpdaterPendingBoundView />
-          {toastRail}
-        </>
-      ) : (
-        toastRail
-      )}
+      <AppToastRailLayout key="toast-rail" grouped={fitActions} railBounds={inRail ? railBounds : null}>
+        {railChildren}
+      </AppToastRailLayout>
     </AppToastBottomStack>
   );
 }

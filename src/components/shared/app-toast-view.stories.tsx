@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { expect, fn, within } from "storybook/test";
-import { UpdaterPendingBoundView, UpdaterPendingView } from "@/components/app-shell/updater-pending-view";
+import { UpdaterPendingSlot } from "@/components/app-shell/updater-pending-view";
 import { denseNarrowViewportParameters } from "@/components/storybook/viewport-fixtures";
 import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { useUpdaterPendingStore } from "@/hooks/updater/updater-pending-store";
@@ -1185,8 +1185,8 @@ function ToastStackBrowserUpdateOperationFixture() {
       </div>
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastRailLayout grouped railBounds={null}>
+          <UpdaterPendingSlot standalone={false} orderLast />
           {orderToastRailNodes(true, { primary, protectedCards, secondaryStack, followups })}
-          <UpdaterPendingView />
         </AppToastRailLayout>
       </div>
     </div>
@@ -1221,8 +1221,8 @@ function ToastStackBrowserRailUngroupedFixture() {
       </div>
       <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
         <AppToastBottomStack bounded={false}>
-          <UpdaterPendingBoundView />
           <AppToastRailLayout grouped={false} railBounds={null}>
+            <UpdaterPendingSlot standalone />
             <div className="pointer-events-auto shrink-0">
               <AppToastView
                 toastMessage={{

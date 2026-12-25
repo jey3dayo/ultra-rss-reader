@@ -1605,6 +1605,98 @@ describe("AppShell", () => {
     }
   });
 
+  it("preserves focused pending updater controls across ungrouped, grouped, and non-rail states", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        browserUrl: "https://example.com/article",
+        toastMessage: {
+          message: "Link copied",
+          actions: [{ label: "Copy link", onClick: vi.fn() }],
+        },
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      const later = within(pending).getByRole("button", { name: "Later" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).not.toBeNull();
+      expect(pending.closest("[data-toast-bottom-stack]")).toBeNull();
+      expect(screen.queryByTestId("browser-rail-toasts")).not.toBeInTheDocument();
+
+      act(() =>
+        useUiStore.setState({
+          operationToast: {
+            message: "Feed added",
+            variant: "feed-added",
+            actions: [{ label: "Open feed", onClick: vi.fn() }],
+          },
+        }),
+      );
+      const rail = screen.getByTestId("browser-rail-toasts");
+      expect(rail).toContainElement(pending);
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+
+      act(() => useUiStore.setState({ browserUrl: null }));
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toContainElement(pending);
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(within(pending).getByRole("button", { name: "Later" })).toBe(later);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
+  it("preserves focused pending updater controls across the top-anchored settings transition", async () => {
+    const { useUpdaterPendingStore } = await import("@/hooks/updater/updater-pending-store");
+    useUpdaterPendingStore.setState({
+      pending: { status: "failed", kind: "restart", version: "1.2.3", reason: "restart failed", requestId: 1 },
+    });
+    try {
+      useUiStore.setState({
+        settingsOpen: true,
+        settingsCategory: "general",
+        toastMessage: null,
+        operationToast: null,
+        companionToast: null,
+        toastStack: [],
+      });
+      render(<AppShell />, { wrapper: createWrapper() });
+
+      const pending = screen.getByTestId("updater-pending");
+      const restartAgain = within(pending).getByRole("button", { name: "Restart again" });
+      act(() => restartAgain.focus());
+      expect(restartAgain).toHaveFocus();
+      const bottomStack = document.querySelector("[data-toast-bottom-stack]");
+      expect(bottomStack).toContainElement(pending);
+
+      act(() => useUiStore.setState({ settingsCategory: "accounts" }));
+      expect(document.querySelector("[data-toast-bottom-stack]")).toBe(bottomStack);
+      expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
+      expect(screen.getByTestId("updater-pending")).toBe(pending);
+      expect(within(pending).getByRole("button", { name: "Restart again" })).toBe(restartAgain);
+      expect(restartAgain).toHaveFocus();
+      expect(pending.closest("[data-toast-pending-stack]")).toBeNull();
+    } finally {
+      useUpdaterPendingStore.setState({ pending: { status: "idle" } });
+    }
+  });
+
   it("preserves the focused protected action while rail grouping and order change", async () => {
     vi.useFakeTimers();
     try {
