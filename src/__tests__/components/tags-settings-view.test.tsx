@@ -252,6 +252,43 @@ describe("TagsSettingsView reordering", () => {
       />,
     );
     expect(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" })).toBeDisabled();
+
+    rerender(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        reorderFailure={failure}
+        onRetryReorder={onRetryReorder}
+        actionsDisabled
+      />,
+    );
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" })).toBeDisabled();
+  });
+
+  it("offers a list reload instead of retry when the failed order is stale", async () => {
+    const user = userEvent.setup();
+    const onRetryReorder = vi.fn();
+    const retryLoad = vi.fn();
+    render(
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        reorderFailure={{ message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] }}
+        onRetryReorder={onRetryReorder}
+        retryLoad={retryLoad}
+      />,
+    );
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't verify whether the order was saved. Reload the list and reorder again.");
+    expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    await user.click(within(alert).getByRole("button", { name: "Reload" }));
+    expect(retryLoad).toHaveBeenCalledTimes(1);
+    expect(onRetryReorder).not.toHaveBeenCalled();
   });
 
   it("localizes the reorder failure banner in Japanese", async () => {
@@ -262,7 +299,7 @@ describe("TagsSettingsView reordering", () => {
         tags={orderedTags}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
-        reorderFailure={{ message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1"] }}
+        reorderFailure={{ message: "Tag list is out of date. Try again.", orderedIds: ["tag-2", "tag-1", "tag-3"] }}
         onRetryReorder={vi.fn()}
       />,
     );
@@ -327,6 +364,63 @@ describe("TagsSettingsView reordering", () => {
         ["tag-1", "tag-2", "tag-3"],
       ]),
     );
+  });
+
+  it("latches drag cancellation when reordering is disabled and does not save after re-enable", () => {
+    const onReorder = vi.fn(async () => true);
+    const renderView = (reordering: boolean) => (
+      <TagsSettingsView
+        {...labels}
+        tags={orderedTags}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onReorder={onReorder}
+        reordering={reordering}
+      />
+    );
+    const { rerender } = render(renderView(false));
+    mockRowRects();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Drag Later" }), {
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 70, pointerId: 1 });
+    expect(screen.getByTestId("tags-settings-insertion-line")).toBeInTheDocument();
+
+    rerender(renderView(true));
+    rerender(renderView(false));
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
+
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
+  });
+
+  it("latches drag cancellation when the dragged row disappears and is restored", () => {
+    const onReorder = vi.fn(async () => true);
+    const renderView = (tags: typeof orderedTags) => (
+      <TagsSettingsView {...labels} tags={tags} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={onReorder} />
+    );
+    const { rerender } = render(renderView(orderedTags));
+    mockRowRects();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Drag Later" }), {
+      button: 0,
+      clientX: 20,
+      clientY: 20,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 70, pointerId: 1 });
+    expect(screen.getByTestId("tags-settings-insertion-line")).toBeInTheDocument();
+
+    rerender(renderView(orderedTags.slice(1)));
+    rerender(renderView(orderedTags));
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 70, pointerId: 1 });
+
+    expect(onReorder).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("tags-settings-insertion-line")).not.toBeInTheDocument();
   });
 
   it("cancels a pointer drag with pointercancel without saving", () => {

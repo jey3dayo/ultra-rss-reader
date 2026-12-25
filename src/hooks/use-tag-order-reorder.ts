@@ -1,5 +1,5 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { localizeUserVisibleAppErrorMessage } from "@/lib/ui/localize-app-error-message";
 
 type TagOrderReorderVariables = {
@@ -61,8 +61,11 @@ export function useTagOrderReorder<TItem extends { id: string }>({
     },
   });
 
+  const clearFailure = useCallback(() => setFailure(null), []);
+
   return {
     ...mutation,
     failure,
+    clearFailure,
   };
 }

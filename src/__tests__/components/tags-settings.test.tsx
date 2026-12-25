@@ -8,18 +8,20 @@ import { useUiStore } from "@/stores/ui-store";
 const tagHooks = vi.hoisted(() => ({
   tagsData: [] as Array<{ id: string; name: string; color: string | null }>,
   tagsIsError: false,
+  tagsRefetch: vi.fn<() => Promise<{ isError: boolean }>>(),
   createTagMutateAsync: vi.fn<(input: { name: string; color?: string | null }) => Promise<unknown>>(),
   renameTagMutateAsync: vi.fn<(input: { tagId: string; name: string; color?: string | null }) => Promise<unknown>>(),
   deleteTagMutateAsync: vi.fn<(input: { tagId: string }) => Promise<unknown>>(),
   reorderTagMutateAsync: vi.fn<(input: { orderedIds: string[] }) => Promise<unknown>>(),
   reorderMutate: vi.fn<(input: { orderedIds: string[] }) => void>(),
+  reorderClearFailure: vi.fn(),
   reorderIsPending: false,
   reorderFailure: null as { message: string; orderedIds: string[] } | null,
   useRegisterSettingsDirtyState: vi.fn(),
 }));
 
 vi.mock("@/hooks/use-tags", () => ({
-  useTags: () => ({ data: tagHooks.tagsData, isError: tagHooks.tagsIsError }),
+  useTags: () => ({ data: tagHooks.tagsData, isError: tagHooks.tagsIsError, refetch: tagHooks.tagsRefetch }),
   useCreateTag: () => ({ isPending: false, mutateAsync: tagHooks.createTagMutateAsync }),
   useRenameTag: () => ({
     isPending: false,
@@ -33,6 +35,7 @@ vi.mock("@/hooks/use-tags", () => ({
     isPending: tagHooks.reorderIsPending,
     mutateAsync: tagHooks.reorderTagMutateAsync,
     mutate: tagHooks.reorderMutate,
+    clearFailure: tagHooks.reorderClearFailure,
     failure: tagHooks.reorderFailure,
   }),
 }));
@@ -45,11 +48,14 @@ describe("TagsSettings", () => {
   beforeEach(() => {
     tagHooks.tagsData = [];
     tagHooks.tagsIsError = false;
+    tagHooks.tagsRefetch.mockReset();
+    tagHooks.tagsRefetch.mockResolvedValue({ isError: false });
     tagHooks.createTagMutateAsync.mockReset();
     tagHooks.renameTagMutateAsync.mockReset();
     tagHooks.deleteTagMutateAsync.mockReset();
     tagHooks.reorderTagMutateAsync.mockReset();
     tagHooks.reorderMutate.mockReset();
+    tagHooks.reorderClearFailure.mockReset();
     tagHooks.reorderIsPending = false;
     tagHooks.reorderFailure = null;
     tagHooks.useRegisterSettingsDirtyState.mockReset();
@@ -113,6 +119,32 @@ describe("TagsSettings", () => {
     tagHooks.reorderFailure = null;
     rerender(<TagsSettings />);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps a stale reorder failure visible and offers a list reload instead of retry", async () => {
+    const user = userEvent.setup();
+    tagHooks.tagsData = [
+      { id: "tag-1", name: "Review", color: null },
+      { id: "tag-2", name: "Reading", color: null },
+    ];
+    tagHooks.reorderFailure = {
+      message: "Tag list is out of date. Try again.",
+      orderedIds: ["tag-2", "tag-1"],
+    };
+    const { rerender } = render(<TagsSettings />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Failed to save the order: Tag list is out of date. Try again.",
+    );
+
+    tagHooks.tagsData = [...tagHooks.tagsData, { id: "tag-3", name: "New", color: null }];
+    rerender(<TagsSettings />);
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't verify whether the order was saved. Reload the list and reorder again.");
+    expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    await user.click(within(alert).getByRole("button", { name: "Reload" }));
+    expect(tagHooks.tagsRefetch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(tagHooks.reorderClearFailure).toHaveBeenCalled());
   });
 
   it("does not mark settings dirty when the article tag page opens", () => {

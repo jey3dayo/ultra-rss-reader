@@ -201,6 +201,7 @@
     "reload": "再読み込み",
     "drag_handle": "「{{name}}」をドラッグ",
     "reorder_failed": "並び順を保存できませんでした: {{message}}",
+    "reorder_stale": "並び順が保存されたか確認できませんでした。一覧を再読み込みしてから、もう一度並べ替えてください。",
     "reorder_moved": "「{{name}}」を{{total}}件中{{position}}番目へ移動しました",
     "retry": "再試行"
   },

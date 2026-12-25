@@ -25,6 +25,7 @@ import { bindWindowEvents, createKeyboardEventListener, createPointerEventListen
 type TagListDragSession = TreePointerDragSession & {
   tagId: string;
   dropTarget: VerticalReorderDropTarget;
+  cancelled: boolean;
 };
 
 type TagListDragState = {
@@ -59,6 +60,11 @@ export function useTagListDrag({
 
   useLayoutEffect(() => {
     latestRef.current = { enabled, itemIds, onDrop };
+    const session = pointerDragRef.current;
+    if (session && (!enabled || !itemIds.includes(session.tagId))) {
+      session.cancelled = true;
+      session.dropTarget = null;
+    }
   });
 
   const clearPointerTracking = useCallback(() => {
@@ -87,6 +93,7 @@ export function useTagListDrag({
         tagId,
         ...createTreePointerDragSession(event.pointerId, event.clientX, event.clientY),
         dropTarget: null,
+        cancelled: false,
       };
       setState(initialTagListDragState);
 
@@ -109,6 +116,7 @@ export function useTagListDrag({
         if (
           session.isDragging &&
           !shouldCancel &&
+          !session.cancelled &&
           session.dropTarget &&
           latest.enabled &&
           latest.itemIds.includes(session.tagId)
@@ -122,7 +130,7 @@ export function useTagListDrag({
         const session = getMatchingTreePointerDragSession(pointerDragRef.current, event.pointerId);
         if (!session) return;
         const latest = latestRef.current;
-        if (!latest.enabled || !latest.itemIds.includes(session.tagId)) {
+        if (session.cancelled || !latest.enabled || !latest.itemIds.includes(session.tagId)) {
           finishPointerDrag(true);
           return;
         }

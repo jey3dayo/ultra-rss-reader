@@ -474,7 +474,11 @@ export function TagsSettings() {
       writable={tags.data !== undefined && !tags.isError}
       loadPending={tags.isPending}
       loadFailureState={tags.isError ? t("tags.load_failed") : null}
-      retryLoad={() => void tags.refetch()}
+      retryLoad={() => {
+        void tags.refetch().then((result) => {
+          if (!result.isError) reorder.clearFailure();
+        });
+      }}
       creating={create.isPending}
       renaming={rename.isPending}
       deleting={remove.isPending}

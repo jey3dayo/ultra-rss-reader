@@ -414,15 +414,43 @@ it("keeps a reorder failure banner across retry failure and clears it after retr
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("Failed to save the order: Feed tag list is out of date. Try again.");
-  await user.click(within(alert).getByRole("button", { name: "Retry" }));
+  const firstRetry = within(alert).getByRole("button", { name: "Retry" });
+  firstRetry.focus();
+  await user.click(firstRetry);
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent("Failed to save the order: Database is busy"),
   );
-  await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus());
+  await user.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Drag Art" })).toHaveFocus());
   expect(calls.filter(({ cmd }) => cmd === "reorder_feed_tags").map(({ args }) => args.orderedTagIds)).toEqual([
     ["art", "work"],
     ["art", "work"],
     ["art", "work"],
   ]);
+});
+
+it("keeps a stale reorder failure visible after a tag change and reloads the list to clear it", async () => {
+  const user = userEvent.setup();
+  const calls = setup(undefined, { reorderFailures: ["Feed tag list is out of date. Try again."] });
+  await screen.findByTestId("tags-settings-row-work");
+  const handle = screen.getByRole("button", { name: "Drag Art" });
+  handle.focus();
+  await user.keyboard("{ArrowUp}");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Failed to save the order: Feed tag list is out of date. Try again.",
+  );
+
+  await user.type(screen.getByRole("textbox", { name: "New feed tag" }), "New");
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await screen.findByText("New");
+
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Couldn't verify whether the order was saved. Reload the list and reorder again.");
+  expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  const listCallsBeforeReload = calls.filter(({ cmd }) => cmd === "list_feed_tags").length;
+  await user.click(within(alert).getByRole("button", { name: "Reload" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  expect(calls.filter(({ cmd }) => cmd === "list_feed_tags").length).toBeGreaterThan(listCallsBeforeReload);
 });

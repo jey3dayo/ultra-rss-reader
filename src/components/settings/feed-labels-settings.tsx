@@ -202,7 +202,11 @@ function AccountLabels({
             writable={tags.data !== undefined && !tags.isError}
             loadPending={tags.isPending}
             loadFailureState={tags.isError ? t("labels.load_failed") : null}
-            retryLoad={() => void tags.refetch()}
+            retryLoad={() => {
+              void tags.refetch().then((result) => {
+                if (!result.isError) reorder.clearFailure();
+              });
+            }}
             creating={pending === "create"}
             renaming={pending === "rename"}
             deleting={pending === "delete"}
