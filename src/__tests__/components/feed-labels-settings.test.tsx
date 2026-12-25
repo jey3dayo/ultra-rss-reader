@@ -193,7 +193,7 @@ it("rejects blank or duplicate label names and creates, renames, and deletes thr
   await user.click(editor.getByRole("radio", { name: "Color #6f8eb8" }));
   await user.click(editor.getByRole("button", { name: "Save" }));
   expect(await screen.findByText("Focus")).toBeVisible();
-  expect((await screen.findByTestId("tags-settings-icon-work")).getAttribute("stroke")).toBe("#6f8eb8");
+  expect((await screen.findByTestId("tags-settings-icon-work")).style.backgroundColor).toBe("rgb(111, 142, 184)");
   expect(calls).toContainEqual({
     cmd: "rename_feed_tag",
     args: { accountId: "account-1", tagId: "work", name: "Focus" },
@@ -251,7 +251,7 @@ it("keeps keyboard color edits on this device, scoped by account, without queuin
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("radio", { name: "Color #cf7868" })).toBeChecked();
   await user.click(screen.getByRole("button", { name: "Save" }));
-  expect((await screen.findByTestId("tags-settings-icon-work")).getAttribute("stroke")).toBe("#cf7868");
+  expect((await screen.findByTestId("tags-settings-icon-work")).style.backgroundColor).toBe("rgb(207, 120, 104)");
 
   await chooseAccount("FreshRSS fixture");
   await screen.findByText("News");
@@ -285,7 +285,7 @@ async function failColorSaveAfterRename({ failRefresh = false } = {}) {
 it("keeps a color edit available for retry if storage fails after a successful rename", async () => {
   const { user, calls, dialog } = await failColorSaveAfterRename();
   await user.click(dialog.getByRole("button", { name: "Save" }));
-  expect((await screen.findByTestId("tags-settings-icon-work")).getAttribute("stroke")).toBe("#6f8eb8");
+  expect((await screen.findByTestId("tags-settings-icon-work")).style.backgroundColor).toBe("rgb(111, 142, 184)");
   expect(calls.filter(({ cmd }) => cmd === "rename_feed_tag")).toHaveLength(1);
 });
 
