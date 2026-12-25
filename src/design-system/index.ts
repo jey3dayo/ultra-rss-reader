@@ -4,6 +4,7 @@ export { Toggle } from "@base-ui/react/toggle";
 export { ToggleGroup } from "@base-ui/react/toggle-group";
 export * from "@/components/shared/app-select-popup";
 export * from "@/components/shared/app-toast-placement";
+export * from "@/components/shared/app-toast-protected-group";
 export * from "@/components/shared/app-toast-rail-layout";
 export * from "@/components/shared/app-toast-stack";
 export * from "@/components/shared/app-toast-view";

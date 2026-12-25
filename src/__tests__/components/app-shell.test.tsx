@@ -1286,6 +1286,54 @@ describe("AppShell", () => {
     const stack = screen.getByTestId("app-toast-stack");
     expect(stack).toHaveTextContent("New ordinary");
     expect(stack).toHaveClass("pointer-events-auto");
+    const protectedGroup = document.querySelector("[data-toast-protected-group]");
+    expect(protectedGroup).toHaveClass(
+      "pointer-events-auto",
+      "max-h-[calc(100dvh-2rem)]",
+      "max-w-[calc(100vw-2rem)]",
+      "overflow-y-auto",
+    );
+  });
+
+  it("restores focus to the intended survivor when a stacked toast closes with operation and protected notices", async () => {
+    const user = userEvent.setup();
+    const store = useUiStore.getState();
+    store.showToast({
+      message: "Recover sync",
+      persistent: true,
+      variant: "sync-recovery",
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    });
+    store.showToast({ message: "Feed added", variant: "feed-added" });
+    store.clearToast();
+    store.showToast({
+      message: "Protected notice",
+      persistent: true,
+      actions: [{ label: "Protected action", onClick: vi.fn() }],
+    });
+    store.showToast("First ordinary");
+    store.showToast("Second ordinary");
+    render(<AppShell />, { wrapper: createWrapper() });
+
+    const stack = screen.getByTestId("app-toast-stack");
+    const frontClose = within(stack).getByRole("button", { name: /close|閉じる/i });
+    act(() => frontClose.focus());
+    expect(stack).toHaveAttribute("data-expanded", "true");
+    const olderItem = stack.querySelector<HTMLElement>('[data-toast-stack-index="1"]');
+    if (!olderItem) throw new Error("Expected a second stacked toast");
+    const olderClose = within(olderItem).getByRole("button", { name: /close|閉じる/i });
+    act(() => olderClose.focus());
+    expect(olderClose).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(useUiStore.getState().toastStack).not.toContainEqual(expect.objectContaining({ message: "First ordinary" }));
+    expect(screen.queryByTestId("app-toast-stack")).not.toBeInTheDocument();
+    expect(screen.getByTestId("feed-added-toast")).toBeInTheDocument();
+    expect(screen.getByTestId("app-toast-protected-0")).toHaveTextContent("Protected notice");
+    const remainingClose = within(screen.getByTestId("app-toast")).getByRole("button", {
+      name: /close|閉じる/i,
+    });
+    expect(remainingClose).toHaveFocus();
   });
 
   it("restores focus to the remaining toast after dismissing a focused back card", async () => {

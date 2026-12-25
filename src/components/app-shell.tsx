@@ -22,7 +22,13 @@ import { useToastFocusRestoration } from "@/components/app-shell/use-toast-focus
 import { isAddedFeedActionBlocked } from "@/components/reader/hooks/feed-dialogs/added-feed-toast";
 import { ReleaseNotesDialog } from "@/components/settings/release-notes-dialog";
 import { TOAST_EXIT_DURATION_MS } from "@/constants/ui-runtime";
-import { APP_TOAST_PLACEMENTS, AppToastRailLayout, AppToastStack, AppToastView } from "@/design-system";
+import {
+  APP_TOAST_PLACEMENTS,
+  AppToastProtectedGroup,
+  AppToastRailLayout,
+  AppToastStack,
+  AppToastView,
+} from "@/design-system";
 import { useUpgradeNotice } from "@/hooks/updater/use-upgrade-notice";
 import {
   type BrowserRailToastBounds,
@@ -275,20 +281,21 @@ function NotificationProtectedToasts({
   onClose: (toast: ToastData) => void;
 }) {
   if (toasts.length === 0) return null;
+  const bounded = !grouped;
   return (
-    <>
+    <AppToastProtectedGroup bounded={bounded}>
       {toasts.map((toast, index) => (
         <NotificationToastSlot
           key={`protected-${getToastIdentityId(toast)}`}
           toastMessage={toast}
           onClose={() => onClose(toast)}
           browserRail={browserRail}
-          grouped={grouped}
+          grouped={grouped || bounded}
           railBounds={railBounds}
           testId={`app-toast-protected-${index}`}
         />
       ))}
-    </>
+    </AppToastProtectedGroup>
   );
 }
 

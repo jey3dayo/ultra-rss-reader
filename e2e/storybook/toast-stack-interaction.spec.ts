@@ -98,8 +98,58 @@ test("short viewport bounds the dock inset and keeps protected notices reachable
   expect(metrics.clientHeight).toBeLessThanOrEqual(208);
   expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
 
+  const closeButton = page.getByTestId("stack-docked-toast").getByRole("button", { name: "Close" });
+  const closeBox = await closeButton.boundingBox();
+  const stackBox = await stack.boundingBox();
+  expect(closeBox).not.toBeNull();
+  expect(stackBox).not.toBeNull();
+  if (closeBox && stackBox) {
+    expect(closeBox.x).toBeGreaterThanOrEqual(stackBox.x);
+    expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(stackBox.x + stackBox.width);
+  }
+  await expect(closeButton).toBeVisible();
+
   const protectedAction = page.getByRole("button", { name: "Protected 3 action" });
   await protectedAction.scrollIntoViewIfNeeded();
   await protectedAction.click();
   await expect(page.getByTestId("rail-log")).toContainText("protected 3");
+
+  await closeButton.click();
+  await expect(page.getByText("Rail latest", { exact: true })).toHaveCount(0);
+});
+
+test("non-rail protected notices are bounded by the viewport and stay reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 240 });
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-protected-viewport"));
+
+  const group = page.locator("[data-toast-protected-group]");
+  await expect(group).toBeVisible();
+  const metrics = await group.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    maxHeight: getComputedStyle(element).maxHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(metrics.maxHeight).toBe("208px");
+  expect(metrics.clientHeight).toBeLessThanOrEqual(208);
+  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+  const lastAction = page.getByRole("button", { name: "Protected 6 action" });
+  await lastAction.scrollIntoViewIfNeeded();
+  await lastAction.click();
+  await expect(page.getByTestId("protected-log")).toContainText("protected 6");
+
+  const lastToast = page.getByTestId("protected-viewport-6");
+  const lastClose = lastToast.getByRole("button", { name: "Close" });
+  const closeBox = await lastClose.boundingBox();
+  const groupBox = await group.boundingBox();
+  expect(closeBox).not.toBeNull();
+  expect(groupBox).not.toBeNull();
+  if (closeBox && groupBox) {
+    expect(closeBox.x).toBeGreaterThanOrEqual(groupBox.x);
+    expect(closeBox.x + closeBox.width).toBeLessThanOrEqual(groupBox.x + groupBox.width);
+  }
+  await lastClose.click();
+  await expect(page.getByTestId("protected-log")).toContainText("closed:1");
 });

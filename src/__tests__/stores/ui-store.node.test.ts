@@ -1993,6 +1993,58 @@ describe("useUiStore", () => {
     expect(state.toastStack.map((toast) => toast.message)).toEqual(["Three", "Two", "One", "Open feed errors"]);
   });
 
+  it("retains an ordinary persistent error when newer notices arrive and after timers expire", () => {
+    vi.useFakeTimers();
+    const error: ToastData = { message: "Persistent failure", severity: "error", persistent: true };
+    useUiStore.getState().showToast(error);
+    useUiStore.getState().showToast("Saved");
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toEqual({ message: "Saved" });
+    expect(state.toastStack).toEqual([error]);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(error);
+    expect(state.toastStack).toEqual([]);
+
+    useUiStore.getState().clearToast(error);
+    expect(useUiStore.getState().toastMessage).toBeNull();
+  });
+
+  it("keeps a stacked persistent error through ordinary cap saturation and timer expiry", () => {
+    vi.useFakeTimers();
+    const recovery = {
+      message: "Reconnect",
+      persistent: true,
+      variant: "sync-recovery" as const,
+      actions: [{ label: "Retry", onClick: vi.fn() }],
+    };
+    const error: ToastData = { message: "Persistent failure", severity: "error", persistent: true };
+    useUiStore.getState().showToast(recovery);
+    useUiStore.getState().showToast(error);
+    for (const notice of ["One", "Two", "Three", "Four", "Five"]) {
+      useUiStore.getState().showToast(notice);
+    }
+
+    let state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toContainEqual(error);
+    expect(state.toastStack.filter((toast) => !toast.persistent).map((toast) => toast.message)).toEqual([
+      "Five",
+      "Four",
+      "Three",
+    ]);
+
+    vi.advanceTimersByTime(TOAST_AUTO_DISMISS_TIMEOUT_MS);
+    state = useUiStore.getState();
+    expect(state.toastMessage).toBe(recovery);
+    expect(state.toastStack).toEqual([error]);
+
+    useUiStore.getState().clearToast(error);
+    expect(useUiStore.getState().toastStack).toEqual([]);
+  });
+
   it("replaces progress updates in place while recovery remains visible", () => {
     const failure = { message: "Reconnect", persistent: true, variant: "sync-recovery" } as const;
     useUiStore.getState().showToast(failure);

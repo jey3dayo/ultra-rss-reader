@@ -56,7 +56,7 @@ export function AppToastRailLayout({ grouped, railBounds, children }: AppToastRa
           ? cn(
               APP_TOAST_BROWSER_RAIL_POSITION_CLASS_NAME,
               APP_STACKING_CLASS_NAMES.toast,
-              "pointer-events-auto flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 data-docked:static data-docked:max-h-[calc(100dvh-2rem)] data-docked:flex-col data-docked:flex-nowrap data-docked:items-end data-docked:overflow-y-auto data-docked:overscroll-contain touch:gap-y-3.5",
+              "pointer-events-auto flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2 [&>*]:shrink-0 data-docked:static data-docked:max-h-[calc(100dvh-2rem)] data-docked:flex-col data-docked:flex-nowrap data-docked:items-end data-docked:justify-start data-docked:overflow-y-auto data-docked:overscroll-contain data-docked:p-1 data-docked:pr-2 touch:gap-y-3.5",
             )
           : "contents"
       }

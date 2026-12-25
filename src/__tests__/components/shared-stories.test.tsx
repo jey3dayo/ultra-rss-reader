@@ -76,6 +76,7 @@ const requiredSharedStoryExportsByFilePath = {
     "ToastStackDockedRailShort",
     "ToastStackInteraction",
     "ToastStackKeyboard",
+    "ToastStackProtectedViewport",
     "UpdatePendingWithToast",
     "UpdateReadyDecision",
     "UpdateRestartPendingAfterSync",

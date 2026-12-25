@@ -20,10 +20,13 @@ export function isStackedOrdinaryToast(toast: ToastData): boolean {
 }
 
 export function isProtectedToast(toast: ToastData): boolean {
+  const isPersistentErrorNotice =
+    toast.persistent === true &&
+    ((toast.actions?.length ?? 0) > 0 || toast.severity === "warning" || toast.severity === "error");
   return (
     isActionableRecoveryToast(toast) ||
     (isUpdateToast(toast) && (toast.persistent === true || toast.progress !== undefined)) ||
-    (toast.persistent === true && (toast.actions?.length ?? 0) > 0)
+    isPersistentErrorNotice
   );
 }
 

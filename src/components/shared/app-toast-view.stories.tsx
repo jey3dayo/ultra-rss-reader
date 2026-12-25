@@ -6,6 +6,7 @@ import { READER_CHROME_HEIGHT_PX } from "@/constants/ui-layout";
 import { type BrowserRailToastBounds, resolveBrowserRailToastBounds } from "@/lib/browser/browser-rail-toast-bounds";
 import type { ToastData } from "@/lib/ui/toast.types";
 import { APP_TOAST_PLACEMENTS } from "./app-toast-placement";
+import { AppToastProtectedGroup } from "./app-toast-protected-group";
 import { AppToastRailLayout } from "./app-toast-rail-layout";
 import { AppToastStack } from "./app-toast-stack";
 import { AppToastView } from "./app-toast-view";
@@ -711,6 +712,46 @@ export const ToastStackDockedRailShort: Story = {
   args: { toastMessage: { message: "比較" } },
   parameters: { layout: "fullscreen" },
   render: () => <ToastStackRailFixture withProtected />,
+};
+
+function ToastStackProtectedViewportFixture() {
+  const [log, setLog] = useState("none");
+  const [closed, setClosed] = useState(0);
+  const protectedToasts = Array.from({ length: 6 }, (_, index) => {
+    const number = index + 1;
+    return {
+      message: `Protected ${number}`,
+      persistent: true,
+      actions: [{ label: `Protected ${number} action`, onClick: () => setLog(`protected ${number}`) }],
+    };
+  });
+  return (
+    <div lang="ja" className="min-h-screen bg-background p-6 text-foreground">
+      <div data-testid="protected-log" className="text-xs">
+        {log}|closed:{closed}
+      </div>
+      <div className="pointer-events-none fixed right-4 bottom-4 z-[100] flex flex-col items-end gap-2">
+        <AppToastProtectedGroup bounded>
+          {protectedToasts.map((toast, index) => (
+            <div key={toast.message} className="pointer-events-auto min-w-0 max-w-full">
+              <AppToastView
+                toastMessage={toast}
+                onClose={() => setClosed((count) => count + 1)}
+                position="static"
+                testId={`protected-viewport-${index + 1}`}
+              />
+            </div>
+          ))}
+        </AppToastProtectedGroup>
+      </div>
+    </div>
+  );
+}
+
+export const ToastStackProtectedViewport: Story = {
+  args: { toastMessage: { message: "比較" } },
+  parameters: { layout: "fullscreen" },
+  render: () => <ToastStackProtectedViewportFixture />,
 };
 
 export const SeveritySingleAction: Story = {
