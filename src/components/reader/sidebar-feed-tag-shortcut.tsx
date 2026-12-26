@@ -53,30 +53,56 @@ function findSidebarFallbackFocus(sidebar: HTMLElement | null, state: UiStoreSta
   return selected ?? (fallback && canRestoreFocus(fallback) ? fallback : false);
 }
 
-function returnFocus(
-  { feed, trigger, sidebar, fallbackContainer }: FeedTagShortcutTarget,
+function findContainerFocus(container: HTMLElement, trigger: HTMLElement) {
+  const remaining = Array.from(container.querySelectorAll<HTMLElement>("button, a[href]")).find(
+    (element) => element !== trigger && canRestoreFocus(element),
+  );
+  if (remaining) return remaining;
+  return canRestoreFocus(container) ? container : false;
+}
+
+function findLocalFocus(
+  trigger: HTMLElement,
+  fallbackContainer: HTMLElement | null | undefined,
   canReturnToTrigger: boolean,
 ) {
+  if (canReturnToTrigger && canRestoreFocus(trigger)) return trigger;
+  if (!fallbackContainer?.isConnected) return false;
+  return findContainerFocus(fallbackContainer, trigger);
+}
+
+function returnFocusWithoutSidebar(
+  { trigger, fallbackContainer }: FeedTagShortcutTarget,
+  state: UiStoreState,
+  sameScope: boolean,
+  canReturnToTrigger: boolean,
+) {
+  if (sameScope) {
+    const localFocus = findLocalFocus(trigger, fallbackContainer, canReturnToTrigger);
+    if (localFocus) return localFocus;
+  }
+  const documentSidebar = (fallbackContainer?.ownerDocument ?? trigger.ownerDocument).querySelector<HTMLElement>(
+    '[data-sidebar-pane="true"]',
+  );
+  return findSidebarFallbackFocus(documentSidebar, state, sameScope);
+}
+
+function canReturnToSidebarTrigger(
+  sidebar: HTMLElement,
+  trigger: HTMLElement,
+  sameScope: boolean,
+  canReturnToTrigger: boolean,
+) {
+  return sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger);
+}
+
+function returnFocus(target: FeedTagShortcutTarget, canReturnToTrigger: boolean) {
+  const { feed, trigger, sidebar } = target;
   const state = useUiStore.getState();
   const sameScope = isSidebarScopeActive(state, feed.account_id);
-  if (!sidebar) {
-    if (sameScope) {
-      if (canReturnToTrigger && canRestoreFocus(trigger)) return trigger;
-      if (fallbackContainer?.isConnected) {
-        const remaining = Array.from(fallbackContainer.querySelectorAll<HTMLElement>("button, a[href]")).find(
-          (element) => element !== trigger && canRestoreFocus(element),
-        );
-        if (remaining) return remaining;
-        if (canRestoreFocus(fallbackContainer)) return fallbackContainer;
-      }
-    }
-    const documentSidebar = (fallbackContainer?.ownerDocument ?? trigger.ownerDocument).querySelector<HTMLElement>(
-      '[data-sidebar-pane="true"]',
-    );
-    return findSidebarFallbackFocus(documentSidebar, state, sameScope);
-  }
+  if (!sidebar) return returnFocusWithoutSidebar(target, state, sameScope, canReturnToTrigger);
   if (!sidebar.isConnected || !isSidebarPaneVisible(state)) return false;
-  if (sameScope && canReturnToTrigger && sidebar.contains(trigger) && canRestoreFocus(trigger)) return trigger;
+  if (canReturnToSidebarTrigger(sidebar, trigger, sameScope, canReturnToTrigger)) return trigger;
   return findSidebarFallbackFocus(sidebar, state, sameScope);
 }
 

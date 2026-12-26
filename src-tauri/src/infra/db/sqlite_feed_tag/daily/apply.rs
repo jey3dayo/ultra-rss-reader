@@ -226,6 +226,21 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
         unmatched: 0,
     };
     let pending = held_tags(tx, account, &view, &visible_conflicts)?;
+    let retained = retire_aliases(tx, account, &view, &pending)?;
+    remove_tags(tx, account, &view.removed)?;
+    write_names(tx, account, &view.names, &pending)?;
+    restore_retained(tx, account, &view.names, retained)?;
+    apply_links(tx, account, view.links, &pending, &mut report)?;
+    report.changed = tx.total_changes() != before;
+    Ok(report)
+}
+
+fn retire_aliases(
+    tx: &Transaction<'_>,
+    account: &str,
+    view: &Projection,
+    pending: &BTreeSet<String>,
+) -> DomainResult<Vec<(String, String)>> {
     let mut retained: Vec<(String, String)> = Vec::new();
     for (old, keep) in &view.aliases {
         if !pending.contains(keep) {
@@ -240,13 +255,30 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
             )?;
         }
     }
-    for id in &view.removed {
+    Ok(retained)
+}
+
+fn remove_tags(
+    tx: &Transaction<'_>,
+    account: &str,
+    removed: &BTreeSet<String>,
+) -> DomainResult<()> {
+    for id in removed {
         tx.execute(
             "DELETE FROM feed_tags WHERE account_id=?1 AND id=?2",
             params![account, id],
         )?;
     }
-    for (id, name) in &view.names {
+    Ok(())
+}
+
+fn write_names(
+    tx: &Transaction<'_>,
+    account: &str,
+    names: &BTreeMap<String, String>,
+    pending: &BTreeSet<String>,
+) -> DomainResult<()> {
+    for (id, name) in names {
         if !pending.contains(id) {
             tx.execute(
                 "UPDATE feed_tags SET name=?4 WHERE account_id=?1 AND id=?2 AND name<>?3",
@@ -254,7 +286,7 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
             )?;
         }
     }
-    for (id, name) in &view.names {
+    for (id, name) in names {
         if !pending.contains(id) {
             tx.execute(
                 "INSERT INTO feed_tags (account_id,id,name) VALUES (?1,?2,?3)
@@ -263,16 +295,35 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
             )?;
         }
     }
+    Ok(())
+}
+
+fn restore_retained(
+    tx: &Transaction<'_>,
+    account: &str,
+    names: &BTreeMap<String, String>,
+    retained: Vec<(String, String)>,
+) -> DomainResult<()> {
     for (keep, feed) in retained {
-        if view.names.contains_key(&keep) {
+        if names.contains_key(&keep) {
             assign(tx, account, &keep, &feed, true)?;
         }
     }
+    Ok(())
+}
+
+fn apply_links(
+    tx: &Transaction<'_>,
+    account: &str,
+    links: BTreeMap<(String, String), bool>,
+    pending: &BTreeSet<String>,
+    report: &mut Report,
+) -> DomainResult<()> {
     let by_remote: BTreeMap<_, _> = feed_keys(tx, account)?
         .into_iter()
         .map(|(local, remote)| (remote, local))
         .collect();
-    for ((id, remote), assigned) in view.links {
+    for ((id, remote), assigned) in links {
         if pending.contains(&id) {
             continue;
         }
@@ -282,8 +333,7 @@ fn apply(tx: &Transaction<'_>, account: &str, view: Projection) -> DomainResult<
             report.unmatched += 1;
         }
     }
-    report.changed = tx.total_changes() != before;
-    Ok(report)
+    Ok(())
 }
 
 fn assign(

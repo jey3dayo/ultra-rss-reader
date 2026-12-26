@@ -523,217 +523,181 @@ impl WorkerState {
         } else {
             None
         };
-        let (result, changed) = match plan.remote_moves() {
-            None if plan.deleted_folder().is_some() => {
-                drop(tx);
-                drop(manager);
-                let delete = plan.deleted_folder().ok_or(Failure::InvalidInput)?;
-                (
-                    self.apply_folder_delete(&plan, delete, grant, control, &digest)?,
-                    true,
-                )
-            }
-            None if plan.renamed_folder().is_some() => {
-                drop(tx);
-                drop(manager);
-                let rename = plan.renamed_folder().ok_or(Failure::InvalidInput)?;
-                let changed = rename.changed();
-                if changed {
-                    self.execute_remote_rename(rename, &mut || {
-                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                        let tx = Transaction::new_unchecked(
-                            manager.writer(),
-                            TransactionBehavior::Immediate,
-                        )
-                        .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                            return Err(Failure::AccessDenied);
-                        }
-                        let Prepared::Apply {
-                            plan: current,
-                            pending: still_pending,
-                            ..
-                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
-                        else {
-                            return Err(Failure::RequestIdConflict);
-                        };
-                        if current != plan || pending != still_pending {
-                            return Err(Failure::PreviewChanged);
-                        }
-                        if !pending {
-                            organization::record_pending(&tx, grant, control, &digest, &plan)?;
-                        }
-                        tx.commit().map_err(|_| Failure::Unavailable)?;
-                        Ok(())
-                    })?;
-                }
-                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                let tx =
-                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
-                        .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                    return Err(Failure::AccessDenied);
-                }
-                let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
-                organization::clear_pending(&tx, grant, control.request_id)?;
+        let (result, changed) = match plan_apply_step(&plan) {
+            ApplyStep::Local => {
+                let applied = plan.apply(&tx, account, grant, control, &digest)?;
                 tx.commit().map_err(|_| Failure::Unavailable)?;
-                (result, changed)
+                drop(manager);
+                applied
             }
-            None if plan.renamed_subscription().is_some() => {
+            step => {
                 drop(tx);
                 drop(manager);
-                let rename = plan.renamed_subscription().ok_or(Failure::InvalidInput)?;
-                let changed = rename.changed();
-                if changed && rename.fresh_rss() {
-                    self.execute_remote_subscription_rename(rename, &mut || {
-                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                        let tx = Transaction::new_unchecked(
-                            manager.writer(),
-                            TransactionBehavior::Immediate,
-                        )
-                        .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                            return Err(Failure::AccessDenied);
-                        }
-                        let Prepared::Apply {
-                            plan: current,
-                            pending: still_pending,
-                            ..
-                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
-                        else {
-                            return Err(Failure::RequestIdConflict);
-                        };
-                        if current != plan || pending != still_pending {
-                            return Err(Failure::PreviewChanged);
-                        }
-                        tx.commit().map_err(|_| Failure::Unavailable)?;
-                        Ok(())
-                    })?;
-                }
-                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                let tx =
-                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
-                        .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                    return Err(Failure::AccessDenied);
-                }
-                let (result, _) = plan.apply(&tx, account, grant, control, &digest)?;
-                tx.commit().map_err(|_| Failure::Unavailable)?;
-                (result, changed || settled)
-            }
-            None if plan.unsubscribed_subscription().is_some() => {
-                drop(tx);
-                drop(manager);
-                let unsubscribe = plan
-                    .unsubscribed_subscription()
-                    .ok_or(Failure::InvalidInput)?;
-                if unsubscribe.fresh_rss() {
-                    self.execute_remote_unsubscribe(unsubscribe, preview_matches, &mut || {
-                        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                        let tx = Transaction::new_unchecked(
-                            manager.writer(),
-                            TransactionBehavior::Immediate,
-                        )
-                        .map_err(|_| Failure::Unavailable)?;
-                        if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                            return Err(Failure::AccessDenied);
-                        }
-                        let Prepared::Apply {
-                            plan: current,
-                            pending: still_pending,
-                            ..
-                        } = writes.prepare(&tx, account, grant, client, control, &mutation)?
-                        else {
-                            return Err(Failure::RequestIdConflict);
-                        };
-                        if current != plan || pending != still_pending {
-                            return Err(Failure::PreviewChanged);
-                        }
-                        tx.commit().map_err(|_| Failure::Unavailable)?;
-                        Ok(())
-                    })?;
-                }
-                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                let tx =
-                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
-                        .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                    return Err(Failure::AccessDenied);
-                }
-                let (result, _) = if unsubscribe.fresh_rss() {
-                    plan.apply_after_remote_unsubscribe(&tx, account, grant, control, &digest)?
-                } else {
-                    plan.apply(&tx, account, grant, control, &digest)?
+                let ctx = OrganizeContext {
+                    grant,
+                    client,
+                    control,
+                    mutation: &mutation,
+                    plan: &plan,
+                    digest: &digest,
+                    pending,
+                    settled,
+                    preview_matches,
                 };
-                tx.commit().map_err(|_| Failure::Unavailable)?;
-                (result, true)
-            }
-            Some(remote_moves) => {
-                drop(tx);
-                drop(manager);
-                self.execute_remote_move(remote_moves, pending, &mut || {
-                    let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                    let tx = Transaction::new_unchecked(
-                        manager.writer(),
-                        TransactionBehavior::Immediate,
-                    )
-                    .map_err(|_| Failure::Unavailable)?;
-                    if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                        return Err(Failure::AccessDenied);
-                    }
-                    let Prepared::Apply {
-                        plan: current,
-                        pending: still_pending,
-                        ..
-                    } = writes.prepare(&tx, account, grant, client, control, &mutation)?
-                    else {
-                        return Err(Failure::RequestIdConflict);
-                    };
-                    if current != plan || pending != still_pending {
-                        return Err(Failure::PreviewChanged);
-                    }
-                    if !pending && plan.has_folder_changes() {
-                        organization::record_pending(&tx, grant, control, &digest, &plan)?;
-                    }
-                    tx.commit().map_err(|_| Failure::Unavailable)?;
-                    Ok(())
-                })?;
-                let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
-                let tx =
-                    Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
-                        .map_err(|_| Failure::Unavailable)?;
-                if route_scope(&tx, account)?.organization.as_deref() != Some(grant) {
-                    return Err(Failure::AccessDenied);
-                }
-                let result = plan.apply(&tx, account, grant, control, &digest)?;
-                organization::clear_pending(&tx, grant, control.request_id)?;
-                tx.commit().map_err(|_| Failure::Unavailable)?;
-                result
-            }
-            None => {
-                let result = plan.apply(&tx, account, grant, control, &digest)?;
-                tx.commit().map_err(|_| Failure::Unavailable)?;
-                drop(manager);
-                result
+                self.apply_remote_step(&mut writes, step, &ctx)?
             }
         };
         writes.complete(control);
         if changed {
-            match plan {
-                Plan::Unsubscribe(_) => (self.on_unsubscribe_change)(account),
-                Plan::CreateMuteKeyword { .. }
-                | Plan::UpdateMuteKeyword { .. }
-                | Plan::DeleteMuteKeyword { .. } => (self.on_mute_keyword_change)(account),
-                Plan::CreateFolder(_)
-                | Plan::DeleteFolder(_)
-                | Plan::RenameFolder(_)
-                | Plan::RenameSubscription(_)
-                | Plan::Move(_)
-                | Plan::MoveBatch(_) => (self.on_folder_change)(account),
-                _ => (self.on_label_change)(account),
-            }
+            self.notify_plan_change(&plan, account);
         }
         Ok(result)
+    }
+
+    fn notify_plan_change(&self, plan: &Plan, account: &str) {
+        match plan {
+            Plan::Unsubscribe(_) => (self.on_unsubscribe_change)(account),
+            Plan::CreateMuteKeyword { .. }
+            | Plan::UpdateMuteKeyword { .. }
+            | Plan::DeleteMuteKeyword { .. } => (self.on_mute_keyword_change)(account),
+            Plan::CreateFolder(_)
+            | Plan::DeleteFolder(_)
+            | Plan::RenameFolder(_)
+            | Plan::RenameSubscription(_)
+            | Plan::Move(_)
+            | Plan::MoveBatch(_) => (self.on_folder_change)(account),
+            _ => (self.on_label_change)(account),
+        }
+    }
+
+    fn apply_remote_step(
+        &self,
+        writes: &mut OrganizationWrites,
+        step: ApplyStep<'_>,
+        ctx: &OrganizeContext<'_>,
+    ) -> Result<(serde_json::Value, bool), Failure> {
+        match step {
+            ApplyStep::Delete(delete) => {
+                let result =
+                    self.apply_folder_delete(ctx.plan, delete, ctx.grant, ctx.control, ctx.digest)?;
+                Ok((result, true))
+            }
+            ApplyStep::RenameFolder(rename) => {
+                let changed = rename.changed();
+                if changed {
+                    self.execute_remote_rename(rename, &mut || {
+                        self.revalidate_remote(writes, ctx, RecordPending::Always)
+                    })?;
+                }
+                let (result, _) = self.apply_after_remote(ctx, false, true)?;
+                Ok((result, changed))
+            }
+            ApplyStep::RenameSubscription(rename) => {
+                let changed = rename.changed();
+                if changed && rename.fresh_rss() {
+                    self.execute_remote_subscription_rename(rename, &mut || {
+                        self.revalidate_remote(writes, ctx, RecordPending::Never)
+                    })?;
+                }
+                let (result, _) = self.apply_after_remote(ctx, false, false)?;
+                Ok((result, changed || ctx.settled))
+            }
+            ApplyStep::Unsubscribe(unsubscribe) => {
+                let fresh_rss = unsubscribe.fresh_rss();
+                if fresh_rss {
+                    self.execute_remote_unsubscribe(unsubscribe, ctx.preview_matches, &mut || {
+                        self.revalidate_remote(writes, ctx, RecordPending::Never)
+                    })?;
+                }
+                let (result, _) = self.apply_after_remote(ctx, fresh_rss, false)?;
+                Ok((result, true))
+            }
+            ApplyStep::Move(remote_moves) => {
+                self.execute_remote_move(remote_moves, ctx.pending, &mut || {
+                    self.revalidate_remote(writes, ctx, RecordPending::FolderChanges)
+                })?;
+                self.apply_after_remote(ctx, false, true)
+            }
+            ApplyStep::Local => Err(Failure::InvalidInput),
+        }
+    }
+
+    fn revalidate_remote(
+        &self,
+        writes: &mut OrganizationWrites,
+        ctx: &OrganizeContext<'_>,
+        record: RecordPending,
+    ) -> Result<(), Failure> {
+        let account = &self.scope.account;
+        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+        let tx = Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+            .map_err(|_| Failure::Unavailable)?;
+        self.ensure_organization_grant(&tx, ctx.grant)?;
+        let Prepared::Apply {
+            plan: current,
+            pending: still_pending,
+            ..
+        } = writes.prepare(
+            &tx,
+            account,
+            ctx.grant,
+            ctx.client,
+            ctx.control,
+            ctx.mutation,
+        )?
+        else {
+            return Err(Failure::RequestIdConflict);
+        };
+        if current != *ctx.plan || ctx.pending != still_pending {
+            return Err(Failure::PreviewChanged);
+        }
+        if record.should_record(ctx.plan, ctx.pending) {
+            organization::record_pending(&tx, ctx.grant, ctx.control, ctx.digest, ctx.plan)?;
+        }
+        tx.commit().map_err(|_| Failure::Unavailable)?;
+        Ok(())
+    }
+
+    fn apply_after_remote(
+        &self,
+        ctx: &OrganizeContext<'_>,
+        after_remote_unsubscribe: bool,
+        clear_pending: bool,
+    ) -> Result<(serde_json::Value, bool), Failure> {
+        let account = &self.scope.account;
+        let manager = self.db.lock().map_err(|_| Failure::Unavailable)?;
+        let tx = Transaction::new_unchecked(manager.writer(), TransactionBehavior::Immediate)
+            .map_err(|_| Failure::Unavailable)?;
+        self.ensure_organization_grant(&tx, ctx.grant)?;
+        let applied = if after_remote_unsubscribe {
+            ctx.plan.apply_after_remote_unsubscribe(
+                &tx,
+                account,
+                ctx.grant,
+                ctx.control,
+                ctx.digest,
+            )?
+        } else {
+            ctx.plan
+                .apply(&tx, account, ctx.grant, ctx.control, ctx.digest)?
+        };
+        if clear_pending {
+            organization::clear_pending(&tx, ctx.grant, ctx.control.request_id)?;
+        }
+        tx.commit().map_err(|_| Failure::Unavailable)?;
+        Ok(applied)
+    }
+
+    fn ensure_organization_grant(&self, tx: &Transaction<'_>, grant: &str) -> Result<(), Failure> {
+        if route_scope(tx, &self.scope.account)?
+            .organization
+            .as_deref()
+            == Some(grant)
+        {
+            Ok(())
+        } else {
+            Err(Failure::AccessDenied)
+        }
     }
     fn execute_remote_move(
         &self,
@@ -749,6 +713,66 @@ impl WorkerState {
         let action = runtime.block_on(folders::prepare_remote(plans, pending))?;
         persist()?;
         runtime.block_on(action.send())
+    }
+}
+
+struct OrganizeContext<'a> {
+    grant: &'a str,
+    client: Uuid,
+    control: &'a Control,
+    mutation: &'a Mutation,
+    plan: &'a Plan,
+    digest: &'a str,
+    pending: bool,
+    settled: bool,
+    preview_matches: bool,
+}
+
+enum ApplyStep<'a> {
+    Delete(&'a folders::DeleteFolderPlan),
+    RenameFolder(&'a folders::RenameFolderPlan),
+    RenameSubscription(&'a super::subscription_rename::RenamePlan),
+    Unsubscribe(&'a super::unsubscribe::UnsubscribePlan),
+    Move(&'a [folders::MovePlan]),
+    Local,
+}
+
+fn plan_apply_step(plan: &Plan) -> ApplyStep<'_> {
+    if let Some(remote_moves) = plan.remote_moves() {
+        return ApplyStep::Move(remote_moves);
+    }
+    if let Some(delete) = plan.deleted_folder() {
+        return ApplyStep::Delete(delete);
+    }
+    if let Some(rename) = plan.renamed_folder() {
+        return ApplyStep::RenameFolder(rename);
+    }
+    if let Some(rename) = plan.renamed_subscription() {
+        return ApplyStep::RenameSubscription(rename);
+    }
+    if let Some(unsubscribe) = plan.unsubscribed_subscription() {
+        return ApplyStep::Unsubscribe(unsubscribe);
+    }
+    ApplyStep::Local
+}
+
+#[derive(Clone, Copy)]
+enum RecordPending {
+    Never,
+    Always,
+    FolderChanges,
+}
+
+impl RecordPending {
+    fn should_record(self, plan: &Plan, pending: bool) -> bool {
+        if pending {
+            return false;
+        }
+        match self {
+            Self::Never => false,
+            Self::Always => true,
+            Self::FolderChanges => plan.has_folder_changes(),
+        }
     }
 }
 
