@@ -155,7 +155,9 @@ function ComparisonCanvas({
                   Current
                 </h3>
                 <p className="text-xs leading-relaxed text-foreground-soft">
-                  Production panes inside the rounded inner frame with duplicate headings and the bottom action rail.
+                  {layout === "narrow"
+                    ? "Production narrow panes stacked inside the rounded inner frame, including the visible Back to list action."
+                    : "Production panes inside the rounded inner frame with duplicate headings and the bottom action rail."}
                 </p>
               </div>
               <div
@@ -174,7 +176,6 @@ function ComparisonCanvas({
                   onToggleGroup={handleToggleGroup}
                   refetchingFeedIds={refetchingFeedIds}
                   layout={layout}
-                  onBackToList={() => setNarrowPane("list")}
                   onReloadFeed={handleReloadFeed}
                   onEditFeed={noop}
                   onUnsubscribe={noop}
@@ -284,7 +285,7 @@ function TwoPaneDemoCanvas(props: TwoPaneDemoCanvasProps) {
 }
 
 const meta = {
-  title: "Subscriptions/Review/SubscriptionTwoPaneDemo",
+  title: "Subscriptions/Detail/SubscriptionTwoPaneDemo",
   component: TwoPaneDemoCanvas,
   tags: ["autodocs"],
   parameters: {
@@ -334,6 +335,22 @@ export const NarrowDetailLight: Story = {
 
 export const NarrowDetailDark: Story = {
   args: { ...narrowDetailArgs, theme: "dark" },
+};
+
+const narrowDetailEmptyArgs = {
+  layout: "narrow",
+  initialNarrowPane: "detail",
+  showCurrent: false,
+  selectedFeedId: null,
+  description: "Narrow empty detail: clearing the selection keeps Back to list available so the list can be reopened.",
+} satisfies Partial<TwoPaneDemoCanvasProps>;
+
+export const NarrowDetailEmptyLight: Story = {
+  args: narrowDetailEmptyArgs,
+};
+
+export const NarrowDetailEmptyDark: Story = {
+  args: { ...narrowDetailEmptyArgs, theme: "dark" },
 };
 
 const errorStateArgs = {

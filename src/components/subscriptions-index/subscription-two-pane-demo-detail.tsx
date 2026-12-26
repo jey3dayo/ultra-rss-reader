@@ -133,6 +133,150 @@ function ProposalDetailHeader({
   );
 }
 
+function ProposalFetchErrorContext({
+  fetchError,
+  errorKind,
+}: {
+  fetchError: LocalFeedSyncStatusDto;
+  errorKind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
+}) {
+  const lastAttempt = fetchError.last_attempt_at
+    ? formatShortDateTime(fetchError.last_attempt_at, DEMO_DATE_LOCALE)
+    : null;
+  const lastSuccess = fetchError.last_success_at
+    ? formatShortDateTime(fetchError.last_success_at, DEMO_DATE_LOCALE)
+    : null;
+  const errorCountLabel =
+    fetchError.error_count >= 2 && DEMO_FETCH_ERROR_LABELS.errorCount
+      ? DEMO_FETCH_ERROR_LABELS.errorCount(fetchError.error_count)
+      : null;
+
+  return (
+    <>
+      <p className="mt-1 text-sm leading-relaxed text-foreground">{DEMO_FETCH_ERROR_LABELS.reason(errorKind)}</p>
+      {lastAttempt ? (
+        <p className="mt-1 text-xs text-foreground-soft">
+          {DEMO_FETCH_ERROR_LABELS.lastAttempt}: {lastAttempt}
+        </p>
+      ) : null}
+      {lastSuccess && DEMO_FETCH_ERROR_LABELS.lastSuccess ? (
+        <p className="mt-1 text-xs text-foreground-soft">
+          {DEMO_FETCH_ERROR_LABELS.lastSuccess}: {lastSuccess}
+        </p>
+      ) : null}
+      {errorCountLabel ? <p className="mt-1 text-xs text-foreground-soft">{errorCountLabel}</p> : null}
+      <p className="mt-2 text-xs leading-relaxed text-foreground-soft">
+        {DEMO_FETCH_ERROR_LABELS.recovery.articlesUnchanged}
+      </p>
+    </>
+  );
+}
+
+function ProposalFetchErrorActions({
+  isRefetching,
+  showDetails,
+  detailsId,
+  onRetry,
+  onToggleDetails,
+}: {
+  isRefetching: boolean;
+  showDetails: boolean;
+  detailsId: string;
+  onRetry: () => void;
+  onToggleDetails: () => void;
+}) {
+  const retryLabel = isRefetching ? "Retrying…" : DEMO_FETCH_ERROR_LABELS.retry;
+  const detailsLabel = showDetails
+    ? DEMO_FETCH_ERROR_LABELS.recovery.hideDetails
+    : DEMO_FETCH_ERROR_LABELS.recovery.details;
+
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="default"
+          size="sm"
+          disabled={isRefetching}
+          aria-busy={isRefetching}
+          onClick={onRetry}
+        >
+          <RefreshCw
+            className={cn("size-3.5", isRefetching && "animate-spin motion-reduce:animate-none")}
+            aria-hidden="true"
+          />
+          {retryLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={showDetails}
+          aria-controls={detailsId}
+          onClick={onToggleDetails}
+        >
+          {detailsLabel}
+        </Button>
+      </div>
+      {isRefetching ? (
+        <p role="status" className="mt-2 text-xs text-foreground-soft">
+          Retrying the fetch now…
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function ProposalFetchErrorDetails({
+  detailsId,
+  showDetails,
+  errorKind,
+  diagnosticId,
+}: {
+  detailsId: string;
+  showDetails: boolean;
+  errorKind: NonNullable<LocalFeedSyncStatusDto["error_kind"]>;
+  diagnosticId: string | null;
+}) {
+  const { status: copyStatus, copy } = useCopyFeedback();
+  const copyMessage =
+    copyStatus === "copied"
+      ? "Diagnostic number copied"
+      : copyStatus === "failed"
+        ? "Could not copy diagnostic number"
+        : "";
+
+  return (
+    <div id={detailsId} hidden={!showDetails} className="mt-2 space-y-1">
+      <p className="text-xs text-foreground-soft">
+        {DEMO_FETCH_ERROR_LABELS.recovery.supportCode}:{" "}
+        <code className="font-mono">{DEMO_FETCH_SUPPORT_CODES[errorKind]}</code>
+      </p>
+      {diagnosticId ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={DEMO_FETCH_ERROR_LABELS.copyDiagnosticId}
+            onClick={() => copy(diagnosticId)}
+          >
+            {copyStatus === "copied" ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
+            {DEMO_FETCH_ERROR_LABELS.copyDiagnosticId}
+          </Button>
+          <span role="status" className="text-xs text-foreground-soft">
+            {copyMessage}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ProposalFetchErrorCard({
   demoRow,
   isRefetching,
@@ -147,18 +291,9 @@ function ProposalFetchErrorCard({
   const headingId = useId();
   const detailsId = useId();
   const [showDetails, setShowDetails] = useState(false);
-  const { status: copyStatus, copy } = useCopyFeedback();
   if (!fetchError || errorKind === null) {
     return null;
   }
-
-  const lastAttempt = fetchError.last_attempt_at
-    ? formatShortDateTime(fetchError.last_attempt_at, DEMO_DATE_LOCALE)
-    : null;
-  const lastSuccess = fetchError.last_success_at
-    ? formatShortDateTime(fetchError.last_success_at, DEMO_DATE_LOCALE)
-    : null;
-  const diagnosticId = fetchError.diagnostic_id;
 
   return (
     <section
@@ -169,87 +304,20 @@ function ProposalFetchErrorCard({
       <h3 id={headingId} className="text-sm font-semibold text-state-danger-foreground">
         {DEMO_FETCH_ERROR_LABELS.heading}
       </h3>
-      <p className="mt-1 text-sm leading-relaxed text-foreground">{DEMO_FETCH_ERROR_LABELS.reason(errorKind)}</p>
-      {lastAttempt ? (
-        <p className="mt-1 text-xs text-foreground-soft">
-          {DEMO_FETCH_ERROR_LABELS.lastAttempt}: {lastAttempt}
-        </p>
-      ) : null}
-      {lastSuccess && DEMO_FETCH_ERROR_LABELS.lastSuccess ? (
-        <p className="mt-1 text-xs text-foreground-soft">
-          {DEMO_FETCH_ERROR_LABELS.lastSuccess}: {lastSuccess}
-        </p>
-      ) : null}
-      {fetchError.error_count >= 2 && DEMO_FETCH_ERROR_LABELS.errorCount ? (
-        <p className="mt-1 text-xs text-foreground-soft">
-          {DEMO_FETCH_ERROR_LABELS.errorCount(fetchError.error_count)}
-        </p>
-      ) : null}
-      <p className="mt-2 text-xs leading-relaxed text-foreground-soft">
-        {DEMO_FETCH_ERROR_LABELS.recovery.articlesUnchanged}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          disabled={isRefetching}
-          aria-busy={isRefetching}
-          onClick={onRetry}
-        >
-          <RefreshCw
-            className={cn("size-3.5", isRefetching && "animate-spin motion-reduce:animate-none")}
-            aria-hidden="true"
-          />
-          {isRefetching ? "Retrying…" : DEMO_FETCH_ERROR_LABELS.retry}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={showDetails}
-          aria-controls={detailsId}
-          onClick={() => setShowDetails((current) => !current)}
-        >
-          {showDetails ? DEMO_FETCH_ERROR_LABELS.recovery.hideDetails : DEMO_FETCH_ERROR_LABELS.recovery.details}
-        </Button>
-      </div>
-      {isRefetching ? (
-        <p role="status" className="mt-2 text-xs text-foreground-soft">
-          Retrying the fetch now…
-        </p>
-      ) : null}
-      <div id={detailsId} hidden={!showDetails} className="mt-2 space-y-1">
-        <p className="text-xs text-foreground-soft">
-          {DEMO_FETCH_ERROR_LABELS.recovery.supportCode}:{" "}
-          <code className="font-mono">{DEMO_FETCH_SUPPORT_CODES[errorKind]}</code>
-        </p>
-        {diagnosticId ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={DEMO_FETCH_ERROR_LABELS.copyDiagnosticId}
-              onClick={() => copy(diagnosticId)}
-            >
-              {copyStatus === "copied" ? (
-                <Check className="size-3.5" aria-hidden="true" />
-              ) : (
-                <Copy className="size-3.5" aria-hidden="true" />
-              )}
-              {DEMO_FETCH_ERROR_LABELS.copyDiagnosticId}
-            </Button>
-            <span role="status" className="text-xs text-foreground-soft">
-              {copyStatus === "copied"
-                ? "Diagnostic number copied"
-                : copyStatus === "failed"
-                  ? "Could not copy diagnostic number"
-                  : ""}
-            </span>
-          </div>
-        ) : null}
-      </div>
+      <ProposalFetchErrorContext fetchError={fetchError} errorKind={errorKind} />
+      <ProposalFetchErrorActions
+        isRefetching={isRefetching}
+        showDetails={showDetails}
+        detailsId={detailsId}
+        onRetry={onRetry}
+        onToggleDetails={() => setShowDetails((current) => !current)}
+      />
+      <ProposalFetchErrorDetails
+        detailsId={detailsId}
+        showDetails={showDetails}
+        errorKind={errorKind}
+        diagnosticId={fetchError.diagnostic_id}
+      />
     </section>
   );
 }
@@ -444,17 +512,17 @@ export function SubscriptionTwoPaneProposalDetail({
       )}
       {...(hidden ? { inert: true, "aria-hidden": "true" } : {})}
     >
+      {onBack ? (
+        <div className="shrink-0 px-4 pt-4 sm:px-5">
+          <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onBack}>
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {backLabel}
+          </Button>
+        </div>
+      ) : null}
       {demoRow ? (
         <>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
-            {onBack ? (
-              <div className="mb-3">
-                <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onBack}>
-                  <ArrowLeft className="size-4" aria-hidden="true" />
-                  {backLabel}
-                </Button>
-              </div>
-            ) : null}
             <div className="flex flex-col gap-5 pb-2">
               <ProposalDetailHeader
                 demoRow={demoRow}

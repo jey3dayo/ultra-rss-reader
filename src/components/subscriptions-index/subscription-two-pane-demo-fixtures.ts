@@ -24,14 +24,13 @@ import {
 import type {
   SubscriptionDetailCandidate,
   SubscriptionDetailMetrics,
-  SubscriptionListGroup,
   SubscriptionListRow,
 } from "@/lib/subscriptions/subscriptions-index.types";
 import type { FetchErrorLabels } from "./subscription-detail-fetch-status-card";
 import type { SubscriptionsFilterBarModel } from "./subscriptions-filter-bar";
 import type { SubscriptionsActionableStatusLabels, SubscriptionsLatestArticleLabels } from "./subscriptions-list-row";
 
-export type DemoTag = {
+type DemoTag = {
   id: string;
   name: string;
   color: string;
@@ -57,7 +56,7 @@ export const DEMO_ACCOUNT_DETAIL = "design@example.com";
 export const DEMO_SELECTED_FEED_ID = "long-form-weekly";
 export const DEMO_ERROR_FEED_ID = "network-notes";
 export const DEMO_DATE_LOCALE = "en-US";
-export const DEMO_UPDATE_FREQUENCY_DAYS = 30;
+const DEMO_UPDATE_FREQUENCY_DAYS = 30;
 
 const DEMO_NOW = new Date("2026-12-26T12:00:00Z");
 
@@ -244,17 +243,17 @@ const articlesByFeedId = new Map(
   }),
 );
 
-const feedTagIds = new Map<string, string[]>([
-  [DEMO_SELECTED_FEED_ID, ["tag-design", "tag-accessibility", "tag-typography", "tag-weekly"]],
-  ["automaton", ["tag-games", "tag-tech"]],
-  ["nhk", ["tag-news"]],
-  ["hatena", ["tag-news"]],
-  ["internet-watch", ["tag-tech", "tag-news"]],
-  ["design-systems-weekly", ["tag-design", "tag-weekly"]],
-  [DEMO_ERROR_FEED_ID, ["tag-tech"]],
-  ["quiet-quarterly", ["tag-reading", "tag-weekly"]],
-  ["slow-feed", ["tag-reading", "tag-weekly"]],
-  ["personal-notes", []],
+const feedTagIdSets = new Map<string, ReadonlySet<string>>([
+  [DEMO_SELECTED_FEED_ID, new Set(["tag-design", "tag-accessibility", "tag-typography", "tag-weekly"])],
+  ["automaton", new Set(["tag-games", "tag-tech"])],
+  ["nhk", new Set(["tag-news"])],
+  ["hatena", new Set(["tag-news"])],
+  ["internet-watch", new Set(["tag-tech", "tag-news"])],
+  ["design-systems-weekly", new Set(["tag-design", "tag-weekly"])],
+  [DEMO_ERROR_FEED_ID, new Set(["tag-tech"])],
+  ["quiet-quarterly", new Set(["tag-reading", "tag-weekly"])],
+  ["slow-feed", new Set(["tag-reading", "tag-weekly"])],
+  ["personal-notes", new Set()],
 ]);
 
 const fetchErrorsByFeedId = new Map<string, LocalFeedSyncStatusDto>([
@@ -401,8 +400,8 @@ const rowsWithErrors = builtRows.map((row) => {
 });
 
 function buildDemoRow(row: SubscriptionListRow): DemoRow {
-  const tagIds = feedTagIds.get(row.feed.id) ?? [];
-  const tags = TAG_DEFINITIONS.filter((tag) => tagIds.includes(tag.id));
+  const tagIds = feedTagIdSets.get(row.feed.id);
+  const tags = TAG_DEFINITIONS.filter((tag) => tagIds?.has(tag.id) ?? false);
   const summary = summaryMap.get(row.feed.id) ?? null;
   const metrics = buildSubscriptionDetailMetrics({
     feed: row.feed,
@@ -467,20 +466,25 @@ export const DEMO_GROUPS: DemoGroup[] = [
   },
 ];
 
-export const DEMO_ROWS: DemoRow[] = DEMO_GROUPS.flatMap((group) => group.rows);
+const DEMO_ROWS: DemoRow[] = DEMO_GROUPS.flatMap((group) => group.rows);
 
-export const DEMO_LIST_GROUPS: SubscriptionListGroup[] = DEMO_GROUPS.map((group) => ({
-  key: group.key,
-  label: group.label,
-  folderId: group.folderId,
-  rows: group.rows.map((demoRow) => demoRow.row),
-}));
+const tagFeedIds = new Map<string, string[]>();
+for (const [feedId, tagIds] of feedTagIdSets) {
+  for (const tagId of tagIds) {
+    const feedIds = tagFeedIds.get(tagId);
+    if (feedIds) {
+      feedIds.push(feedId);
+    } else {
+      tagFeedIds.set(tagId, [feedId]);
+    }
+  }
+}
 
 export const DEMO_FEED_TAGS: FeedTagDto[] = TAG_DEFINITIONS.map((tag) => ({
   id: tag.id,
   account_id: DEMO_ACCOUNT_ID,
   name: tag.name,
-  feed_ids: feeds.filter((feed) => (feedTagIds.get(feed.id) ?? []).includes(tag.id)).map((feed) => feed.id),
+  feed_ids: tagFeedIds.get(tag.id) ?? [],
 }));
 
 export const DEMO_FILTER_BAR_MODEL: SubscriptionsFilterBarModel = {
