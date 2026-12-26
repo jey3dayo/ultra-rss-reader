@@ -1,6 +1,7 @@
+import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { Activity, Component, lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
-import { NotificationToasts, notificationStack, ToastLiveRegion } from "@/components/app-shell/notification-layer";
+import { NotificationToasts, ToastLiveRegion } from "@/components/app-shell/notification-layer";
 import {
   preloadSettingsModalModuleForDev,
   resetSettingsModalPreloadSession,
@@ -39,6 +40,12 @@ import { usePreferencesStore } from "../stores/preferences-store";
 import { useUiStore } from "../stores/ui-store";
 import { AppConfirmDialog } from "./app-confirm-dialog";
 import { AppLayout } from "./app-layout";
+
+const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
+  variants: {
+    aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
+  },
+});
 
 const LazyFocusDebugHud = lazy(async () => {
   const mod = await import("./app-shell/focus-debug-hud");

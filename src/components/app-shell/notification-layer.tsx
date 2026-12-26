@@ -1,4 +1,3 @@
-import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -25,11 +24,6 @@ import { getToastIdentityId, orderToastRailNodes, resolveToastStackPresentation 
 import { useUiStore } from "@/stores/ui-store";
 
 const TOAST_ANNOUNCEMENT_CLEAR_DELAY_MS = 1_000;
-export const notificationStack = cva("pointer-events-none fixed right-4 flex flex-col items-end gap-2", {
-  variants: {
-    aboveAccountActions: { true: "top-20 sm:top-4", false: "bottom-4" },
-  },
-});
 
 function useExitingToast(toast: ToastData | null) {
   const [lastToast, setLastToast] = useState(toast);
