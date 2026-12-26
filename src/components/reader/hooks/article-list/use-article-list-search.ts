@@ -43,47 +43,51 @@ type ResolveArticleListSearchScopeParams = {
   selectedArticleId: string | null;
 };
 
-export function resolveArticleListSearchScope({
+function resolveSearchMode(sourceFilter: ViewMode, effectiveViewMode: ViewMode): ArticleSearchMode {
+  if (sourceFilter === "all") {
+    return effectiveViewMode;
+  }
+
+  return effectiveViewMode === "all" || effectiveViewMode === sourceFilter ? sourceFilter : "unreadStarred";
+}
+
+function resolveRetainedSearchFields(
+  mode: ArticleSearchMode,
+  { sourceFilter, effectiveViewMode, retainedArticleIds, selectedArticleId }: ResolveArticleListSearchScopeParams,
+): { retainedArticleIds?: string[] } {
+  if (mode === "all") {
+    return {};
+  }
+
+  const retainedIds = [
+    ...resolveEffectiveRetainedArticleIds({
+      sourceFilter,
+      effectiveViewMode,
+      retainedArticleIds,
+      selectedArticleId,
+    }),
+  ].slice(-MAX_RETAINED_ARTICLE_IDS);
+
+  return retainedIds.length > 0 ? { retainedArticleIds: retainedIds } : {};
+}
+
+function resolveSourceScopedSearch({
   sourceKind,
   feedId,
   folderId,
   tagId,
-  feedTagScope,
-  sourceFilter,
-  effectiveViewMode,
-  retainedArticleIds,
-  selectedArticleId,
-}: ResolveArticleListSearchScopeParams): ReaderSearchScope | null | undefined {
-  if (sourceFilter === null) {
-    return null;
-  }
-
-  const mode: ArticleSearchMode =
-    sourceFilter === "all"
-      ? effectiveViewMode
-      : effectiveViewMode === "all" || effectiveViewMode === sourceFilter
-        ? sourceFilter
-        : "unreadStarred";
+  mode,
+  retainedFields,
+}: Pick<ResolveArticleListSearchScopeParams, "sourceKind" | "feedId" | "folderId" | "tagId"> & {
+  mode: ArticleSearchMode;
+  retainedFields: { retainedArticleIds?: string[] };
+}): ReaderSearchScope | null | undefined {
   const modeFields = mode === "all" ? {} : { mode };
-  const effectiveRetainedIds =
-    mode === "all"
-      ? []
-      : [
-          ...resolveEffectiveRetainedArticleIds({
-            sourceFilter,
-            effectiveViewMode,
-            retainedArticleIds,
-            selectedArticleId,
-          }),
-        ].slice(-MAX_RETAINED_ARTICLE_IDS);
-  const retainedFields = effectiveRetainedIds.length > 0 ? { retainedArticleIds: effectiveRetainedIds } : {};
-
-  if (feedTagScope) return { kind: "feedTagged", scope: feedTagScope, mode, ...retainedFields };
 
   switch (sourceKind) {
     case "account":
     case "recent":
-      return mode === "all" ? undefined : { kind: "account", ...modeFields, ...retainedFields };
+      return mode === "all" ? undefined : { kind: "account", mode, ...retainedFields };
     case "feed":
       return feedId === null ? null : { kind: "feed", id: feedId, ...modeFields, ...retainedFields };
     case "folder":
@@ -93,6 +97,24 @@ export function resolveArticleListSearchScope({
     case "none":
       return null;
   }
+}
+
+export function resolveArticleListSearchScope(
+  params: ResolveArticleListSearchScopeParams,
+): ReaderSearchScope | null | undefined {
+  const { sourceFilter, effectiveViewMode, feedTagScope } = params;
+  if (sourceFilter === null) {
+    return null;
+  }
+
+  const mode = resolveSearchMode(sourceFilter, effectiveViewMode);
+  const retainedFields = resolveRetainedSearchFields(mode, params);
+  if (feedTagScope) {
+    return { kind: "feedTagged", scope: feedTagScope, mode, ...retainedFields };
+  }
+
+  const { sourceKind, feedId, folderId, tagId } = params;
+  return resolveSourceScopedSearch({ sourceKind, feedId, folderId, tagId, mode, retainedFields });
 }
 
 function scheduleSearchFocusRetry(focus: () => void): () => void {

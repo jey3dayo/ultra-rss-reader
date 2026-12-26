@@ -111,42 +111,58 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
  * content on every render: the resulting `PresenceState` is untouched
  * because no metadata is stored in it in the first place.
  */
-export function presenceStatesEquivalent(prev: PresenceState, next: PresenceState): boolean {
-  if (prev.scopeKey !== next.scopeKey) {
+function leavingFeedsEquivalent(prev: PresenceState["leavingFeeds"], next: PresenceState["leavingFeeds"]): boolean {
+  if (prev.size !== next.size) {
     return false;
   }
-  if (!arraysEqual(prev.folderOrder, next.folderOrder)) {
-    return false;
-  }
-  if (!arraysEqual(prev.unfolderedOrder, next.unfolderedOrder)) {
-    return false;
-  }
-  if (prev.leavingFeeds.size !== next.leavingFeeds.size) {
-    return false;
-  }
-  for (const [id, entry] of prev.leavingFeeds) {
-    const nextEntry = next.leavingFeeds.get(id);
+  for (const [id, entry] of prev) {
+    const nextEntry = next.get(id);
     if (!nextEntry || nextEntry.viewModel !== entry.viewModel || nextEntry.parentKey !== entry.parentKey) {
       return false;
     }
   }
-  if (prev.leavingFolders.size !== next.leavingFolders.size) {
+  return true;
+}
+
+function leavingFoldersEquivalent(
+  prev: PresenceState["leavingFolders"],
+  next: PresenceState["leavingFolders"],
+): boolean {
+  if (prev.size !== next.size) {
     return false;
   }
-  for (const [id, entry] of prev.leavingFolders) {
-    const nextEntry = next.leavingFolders.get(id);
+  for (const [id, entry] of prev) {
+    const nextEntry = next.get(id);
     if (!nextEntry || nextEntry.source !== entry.source) {
       return false;
     }
   }
-  if (prev.perFolderFeedOrder.size !== next.perFolderFeedOrder.size) {
+  return true;
+}
+
+function perFolderFeedOrderEquivalent(
+  prev: PresenceState["perFolderFeedOrder"],
+  next: PresenceState["perFolderFeedOrder"],
+): boolean {
+  if (prev.size !== next.size) {
     return false;
   }
-  for (const [folderId, order] of prev.perFolderFeedOrder) {
-    const nextOrder = next.perFolderFeedOrder.get(folderId);
+  for (const [folderId, order] of prev) {
+    const nextOrder = next.get(folderId);
     if (!nextOrder || !arraysEqual(order, nextOrder)) {
       return false;
     }
   }
   return true;
+}
+
+export function presenceStatesEquivalent(prev: PresenceState, next: PresenceState): boolean {
+  return (
+    prev.scopeKey === next.scopeKey &&
+    arraysEqual(prev.folderOrder, next.folderOrder) &&
+    arraysEqual(prev.unfolderedOrder, next.unfolderedOrder) &&
+    leavingFeedsEquivalent(prev.leavingFeeds, next.leavingFeeds) &&
+    leavingFoldersEquivalent(prev.leavingFolders, next.leavingFolders) &&
+    perFolderFeedOrderEquivalent(prev.perFolderFeedOrder, next.perFolderFeedOrder)
+  );
 }

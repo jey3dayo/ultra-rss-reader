@@ -6,7 +6,7 @@ import { TOAST_AUTO_DISMISS_TIMEOUT_MS } from "@/constants/ui-runtime";
 import { queryClient } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
 import type { ToastCoalesceItem, ToastData } from "@/lib/ui/toast.types";
-import { getToastIdentityId } from "@/lib/ui/toast-stack";
+import { getToastIdentityId, resolveToastStackPresentation } from "@/lib/ui/toast-stack";
 import { SubscriptionsWorkspaceReturnStateSchema } from "@/schemas/subscriptions-workspace";
 import type { UiStoreReaderState, UiStoreSettingsState, UiStoreState } from "../../stores/ui-store";
 import { useUiStore } from "../../stores/ui-store";
@@ -2874,5 +2874,127 @@ describe("useUiStore", () => {
       invalidateSpy.mockRestore();
       consoleErrorSpy.mockRestore();
     }
+  });
+});
+
+describe("resolveToastStackPresentation", () => {
+  const ordinary = (message: string): ToastData => ({ message });
+  const operation = (message: string): ToastData => ({ message, variant: "feed-added" });
+  const persistentError = (message: string): ToastData => ({
+    message,
+    persistent: true,
+    severity: "error",
+  });
+
+  it("stacks ordinary primary message above ordinary stack and separates protected toasts", () => {
+    const primary = ordinary("primary");
+    const stacked = ordinary("stacked");
+    const protectedToast = persistentError("protected");
+    const presentation = resolveToastStackPresentation({
+      toastMessage: primary,
+      renderedToast: primary,
+      toastStack: [stacked, protectedToast],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: null,
+      railBounds: null,
+    });
+    expect(presentation.visibleOrdinaryStack).toEqual([primary, stacked]);
+    expect(presentation.protectedStack).toEqual([protectedToast]);
+    expect(presentation.usesPrimaryStack).toBe(true);
+    expect(presentation.usesSecondaryStack).toBe(false);
+    expect(presentation.inRail).toBe(false);
+    expect(presentation.paired).toBe(false);
+    expect(presentation.fitActions).toBe(false);
+  });
+
+  it("keeps an exiting ordinary rendered toast visible after the primary clears", () => {
+    const exiting = ordinary("exiting");
+    const presentation = resolveToastStackPresentation({
+      toastMessage: null,
+      renderedToast: exiting,
+      toastStack: [ordinary("stacked"), persistentError("protected")],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: null,
+      railBounds: null,
+    });
+    expect(presentation.visibleOrdinaryStack).toEqual([exiting]);
+    expect(presentation.protectedStack).toEqual([]);
+    expect(presentation.usesPrimaryStack).toBe(false);
+    expect(presentation.usesSecondaryStack).toBe(false);
+  });
+
+  it("uses the secondary stack when a non-ordinary primary has ordinary stack cards", () => {
+    const primary = operation("primary");
+    const stacked = ordinary("stacked");
+    const presentation = resolveToastStackPresentation({
+      toastMessage: primary,
+      renderedToast: primary,
+      toastStack: [stacked],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: null,
+      railBounds: null,
+    });
+    expect(presentation.visibleOrdinaryStack).toEqual([stacked]);
+    expect(presentation.usesPrimaryStack).toBe(false);
+    expect(presentation.usesSecondaryStack).toBe(true);
+  });
+
+  it("pairs rail operation toast with rendered toast and fits actions", () => {
+    const rendered = ordinary("rendered");
+    const presentation = resolveToastStackPresentation({
+      toastMessage: rendered,
+      renderedToast: rendered,
+      toastStack: [],
+      operationToast: operation("op"),
+      companionToast: null,
+      browserUrl: "https://example.com",
+      railBounds: null,
+    });
+    expect(presentation.inRail).toBe(true);
+    expect(presentation.paired).toBe(true);
+    expect(presentation.fitActions).toBe(true);
+  });
+
+  it("excludes update toasts from the rail and fits actions on narrow rail bounds", () => {
+    const rendered = ordinary("rendered");
+    const updateToast: ToastData = { message: "update", variant: "update" };
+    const updatePresentation = resolveToastStackPresentation({
+      toastMessage: updateToast,
+      renderedToast: updateToast,
+      toastStack: [],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: "https://example.com",
+      railBounds: null,
+    });
+    expect(updatePresentation.inRail).toBe(false);
+    expect(updatePresentation.fitActions).toBe(false);
+
+    const narrowPresentation = resolveToastStackPresentation({
+      toastMessage: rendered,
+      renderedToast: rendered,
+      toastStack: [],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: "https://example.com",
+      railBounds: { rightInsetPx: 0, maxWidthPx: 191 },
+    });
+    expect(narrowPresentation.inRail).toBe(true);
+    expect(narrowPresentation.fitActions).toBe(true);
+
+    const widePresentation = resolveToastStackPresentation({
+      toastMessage: rendered,
+      renderedToast: rendered,
+      toastStack: [],
+      operationToast: null,
+      companionToast: null,
+      browserUrl: "https://example.com",
+      railBounds: { rightInsetPx: 0, maxWidthPx: 192 },
+    });
+    expect(widePresentation.inRail).toBe(true);
+    expect(widePresentation.fitActions).toBe(false);
   });
 });
