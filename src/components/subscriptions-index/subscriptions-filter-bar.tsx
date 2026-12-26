@@ -29,9 +29,10 @@ function SubscriptionsFilterButton({
       size="filter"
       pressed={option.isActive}
       aria-describedby={option.tooltip ? criteriaId : undefined}
+      className="min-w-0 max-w-full"
       onClick={() => onSelect(option.filterKey)}
     >
-      <span>{option.label}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
       {option.count === null ? null : (
         <LabelChip tone="muted" size="compact" className="rounded-sm px-1.5">
           {option.count}
@@ -56,10 +57,15 @@ function SubscriptionsFilterButton({
 
 export function SubscriptionsFilterBar({ model, loadFailure = null, trailing, onSelect }: SubscriptionsFilterBarProps) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
         <TooltipProvider>
-          <div role="group" aria-label={model.ariaLabel} className="flex flex-wrap gap-2">
+          <div
+            role="group"
+            aria-label={model.ariaLabel}
+            data-testid="subscriptions-summary-filter-bar"
+            className="flex min-w-0 max-w-full flex-wrap gap-2"
+          >
             {model.options.map((option) => (
               <SubscriptionsFilterButton key={option.filterKey} option={option} onSelect={onSelect} />
             ))}

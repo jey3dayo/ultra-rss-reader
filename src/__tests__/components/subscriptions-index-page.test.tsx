@@ -2841,13 +2841,14 @@ describe("SubscriptionsIndexPage", () => {
     expect(close).toHaveFocus();
     await user.tab();
     expect(search).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "絞り込み" })).toHaveFocus();
+    expect(screen.queryByRole("group", { name: "適用中の条件" })).not.toBeInTheDocument();
     const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });
     for (const button of within(overview).getAllByRole("button")) {
       await user.tab();
       expect(button).toHaveFocus();
     }
-    await user.tab();
-    expect(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" })).toHaveFocus();
     const filterGroup = screen.getByRole("group", { name: "購読の絞り込み" });
     for (const button of within(filterGroup).getAllByRole("button")) {
       await user.tab();

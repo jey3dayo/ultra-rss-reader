@@ -1,7 +1,12 @@
 import { Plus, Search } from "lucide-react";
 import type { RefObject } from "react";
 import { Button, Input } from "@/design-system";
-import { SubscriptionTagControls } from "./subscription-tags";
+import {
+  SubscriptionActiveFilterConditions,
+  SubscriptionFilterTrigger,
+  SubscriptionTagLoadStatus,
+  SubscriptionTagOverview,
+} from "./subscription-tags";
 import { type SubscriptionsBulkRunStatus, SubscriptionsBulkRunStatusView } from "./subscriptions-bulk-run-status";
 import { SubscriptionsFilterBar, type SubscriptionsFilterBarProps } from "./subscriptions-filter-bar";
 import { type SubscriptionsKeptBanner, SubscriptionsKeptBannerView } from "./subscriptions-kept-banner";
@@ -62,9 +67,9 @@ export function SubscriptionsListPaneHeader({
   return (
     <div
       data-testid="subscriptions-list-pane-header"
-      className="mb-3 flex flex-col gap-2 border-b border-border/55 pb-3"
+      className="mb-3 flex min-w-0 flex-col gap-2 border-b border-border/55 pb-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2
           ref={headingRef}
           tabIndex={-1}
@@ -75,10 +80,13 @@ export function SubscriptionsListPaneHeader({
         </h2>
         {addFeedButton}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-testid="subscriptions-search-row" className="flex min-w-0 flex-wrap items-center gap-2">
         {searchField}
-        <SubscriptionTagControls />
+        <SubscriptionFilterTrigger />
       </div>
+      <SubscriptionActiveFilterConditions />
+      <SubscriptionTagOverview />
+      <SubscriptionTagLoadStatus />
       {bulkRunStatus ? <SubscriptionsBulkRunStatusView status={bulkRunStatus} /> : null}
       {filterBar ? <SubscriptionsFilterBar {...filterBar} /> : null}
       {keptBanner ? <SubscriptionsKeptBannerView banner={keptBanner} /> : null}
