@@ -204,7 +204,7 @@ function SidebarFeedTagRow({
       }}
     >
       <FeedTagIcon color={color} className="size-4" />
-      <span className="truncate" dir="auto" title={tag.name}>
+      <span className="min-w-0 flex-1 truncate" dir="auto" title={tag.name}>
         {tag.name}
       </span>
     </SidebarNavButton>

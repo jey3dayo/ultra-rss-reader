@@ -661,6 +661,26 @@ describe("Sidebar", () => {
     expect(useUiStore.getState().selection).toEqual({ type: "smart", kind: "unread" });
   });
 
+  it("shares one right content endpoint across sidebar sections and reserves the scrollbar lane", async () => {
+    render(<Sidebar />, { wrapper: createWrapper() });
+
+    const smartViewsHeading = screen.getByText("Smart views");
+    expect(smartViewsHeading.parentElement).toHaveClass("py-2", "pl-3", "pr-[calc(0.75rem+6px)]");
+
+    const scrollArea = screen.getByTestId("sidebar-feed-scroll-area");
+    expect(scrollArea).toHaveClass(
+      "[&>[data-slot=scroll-area-viewport]]:overflow-y-scroll",
+      "[&>[data-slot=scroll-area-viewport]]:[scrollbar-gutter:stable]",
+    );
+    const scrollContent = scrollArea.querySelector('[data-slot="scroll-area-content"]');
+    expect(scrollContent).toHaveClass("pb-4");
+    expect(scrollContent).not.toHaveClass("pr-3");
+
+    const feedsButton = screen.getByRole("button", { name: "Subscriptions" });
+    const feedsPanel = document.getElementById(feedsButton.getAttribute("aria-controls") ?? "");
+    await waitFor(() => expect(feedsPanel?.querySelector(".motion-disclosure-body > div")).toHaveClass("pl-3", "pr-3"));
+  });
+
   it("selects starred smart view and the starred footer filter", async () => {
     const user = userEvent.setup();
     useUiStore.setState({

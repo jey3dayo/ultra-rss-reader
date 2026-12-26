@@ -52,4 +52,21 @@ describe("SmartViewsView", () => {
     await user.click(starredButton);
     expect(onSelectSmartView).toHaveBeenCalledWith("starred");
   });
+
+  it("reserves the sidebar scrollbar lane so smart view counts share the row rail", () => {
+    render(
+      <SmartViewsView
+        title="Smart views"
+        views={[{ kind: "unread", label: "Unread", count: 112, showCount: true, isSelected: false }]}
+        onSelectSmartView={vi.fn()}
+      />,
+    );
+
+    const container = screen.getByText("Smart views").parentElement;
+
+    expect(container).toHaveClass("py-2", "pl-3", "pr-[calc(0.75rem+6px)]");
+    expect(container).not.toHaveClass("px-3");
+    expect(screen.getByText("Unread")).toHaveClass("min-w-0", "truncate");
+    expect(screen.getByText("112")).toHaveClass("min-w-8", "shrink-0", "justify-end", "text-right");
+  });
 });

@@ -66,12 +66,15 @@ describe("TagListView", () => {
     );
 
     const tagButton = screen.getByRole("button", { name: /Important/ });
+    const tagRow = tagButton.parentElement;
 
+    expect(tagRow).toHaveClass("pl-3", "pr-3");
     expect(tagButton).toHaveClass("ml-[1.375rem]");
     expect(tagButton).toHaveClass("w-[calc(100%-1.375rem)]");
     expect(tagButton).toHaveClass("rounded-lg");
     expect(tagButton).toHaveClass("pl-0.5");
     expect(tagButton).not.toHaveClass("pr-0.5");
+    expect(screen.getByText("Important")).toHaveClass("min-w-0", "flex-1", "truncate");
     expect(screen.getByText("1")).toHaveClass("min-w-8", "justify-end", "text-right");
     expect(screen.getByText("1")).not.toHaveClass("mr-1");
   });

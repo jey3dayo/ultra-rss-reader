@@ -53,7 +53,9 @@ export function SmartViewsView({
 }: SidebarSmartViewsProps) {
   const tokens = getSidebarDensityTokens(sidebarDensity);
   return (
-    <div className="px-3 py-2">
+    // Adds the 6px scrollbar lane reserved by the sidebar ScrollArea so smart
+    // view counts share the row rail with sections inside the scroll viewport.
+    <div className="py-2 pl-3 pr-[calc(0.75rem+6px)]">
       {title ? <div className={cn("select-none px-1.5 pb-1.5", sidebarSectionLabelClassName)}>{title}</div> : null}
       <div className={tokens.unfolderedGap}>
         {views.map((view) => (
@@ -78,7 +80,7 @@ export function SmartViewsView({
               }
               onClick={() => onSelectSmartView(view.kind)}
             >
-              <span className="font-semibold tracking-[-0.01em]">{view.label}</span>
+              <span className="min-w-0 truncate font-semibold tracking-[-0.01em]">{view.label}</span>
             </ContextMenu.Trigger>
             {renderContextMenu?.(view)}
           </ContextMenu.Root>
