@@ -7,6 +7,7 @@ import {
   formatKeyForDisplay,
   getRenamedShortcutPreferenceKey,
   getShortcutConflict,
+  type KeyToActionMap,
   keyboardEvents,
   normalizeRecordedShortcutKey,
   resolveKeyboardAction,
@@ -89,6 +90,44 @@ describe("keyboard shortcut resolver", () => {
     });
 
     expect(Result.unwrapError(result)).toBe("ignored_input");
+  });
+
+  it("only exempts the platform settings shortcut from conflicts for open_settings", () => {
+    expect(getShortcutConflict("open_settings", "⌘+r", {})).toEqual({ type: "native_menu" });
+    expect(getShortcutConflict("open_settings", "⌘+k", {})).toEqual({
+      type: "duplicate",
+      actionId: "open_command_palette",
+    });
+  });
+
+  it("resolves a custom open_settings key as ignored_input in text inputs and open-settings elsewhere", () => {
+    const keyToAction: KeyToActionMap = new Map([["o", "open_settings"]]);
+
+    const textInputResult = resolveKeyboardAction({
+      key: "o",
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      targetTag: "INPUT",
+      selectedArticleId: null,
+      contentMode: "empty",
+      viewMode: "all",
+      keyToAction,
+    });
+    const nonTextResult = resolveKeyboardAction({
+      key: "o",
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      targetTag: "DIV",
+      selectedArticleId: null,
+      contentMode: "empty",
+      viewMode: "all",
+      keyToAction,
+    });
+
+    expect(Result.unwrapError(textInputResult)).toBe("ignored_input");
+    expect(Result.unwrap(nonTextResult)).toEqual({ type: "open-settings" });
   });
 
   it("uses Cmd as the macOS runtime primary modifier", () => {
@@ -677,6 +716,24 @@ describe("keyboard shortcut resolver", () => {
     ).toBeUndefined();
   });
 
+  it("keeps native menu owned keys as no_action even when a custom keyToAction map binds them", () => {
+    const keyToAction: KeyToActionMap = new Map([["⌘+r", "reload_webview"]]);
+
+    const result = resolveKeyboardAction({
+      key: "r",
+      metaKey: true,
+      ctrlKey: false,
+      shiftKey: false,
+      targetTag: "DIV",
+      selectedArticleId: "art-1",
+      contentMode: "browser",
+      viewMode: "all",
+      keyToAction,
+    });
+
+    expect(Result.unwrapError(result)).toBe("no_action");
+  });
+
   it("reports native menu owned shortcut conflicts", () => {
     expect(getShortcutConflict("reload_webview", "⌘+r", {})).toEqual({
       type: "native_menu",
@@ -907,6 +964,26 @@ describe("keyboard shortcut resolver", () => {
     });
 
     expect(Result.unwrapError(result)).toBe("no_action");
+  });
+
+  it("blocks both scroll directions on native-activation targets without blocking other actions", () => {
+    const baseContext = {
+      metaKey: false,
+      ctrlKey: false,
+      targetTag: "BUTTON",
+      targetIsNativeActivation: true,
+      selectedArticleId: "art-1",
+      contentMode: "reader",
+      viewMode: "all",
+    } as const;
+
+    const nextArticle = resolveKeyboardAction({ ...baseContext, key: "j", shiftKey: false });
+    const scrollDown = resolveKeyboardAction({ ...baseContext, key: " ", shiftKey: false });
+    const scrollUp = resolveKeyboardAction({ ...baseContext, key: " ", shiftKey: true });
+
+    expect(Result.unwrap(nextArticle)).toEqual({ type: "navigate-article", direction: 1 });
+    expect(Result.unwrapError(scrollDown)).toBe("no_action");
+    expect(Result.unwrapError(scrollUp)).toBe("no_action");
   });
 
   it("builds Space and Shift+Space into the key-to-action map by default", () => {
