@@ -49,6 +49,11 @@ function handleSubscriptionListKeyDown(event: ReactKeyboardEvent<HTMLDivElement>
   }
 }
 
+// Reserve the 6px scrollbar lane even when the sidebar does not overflow so the
+// content edge and trailing count rail stay fixed across sections.
+const SIDEBAR_SCROLL_VIEWPORT_LANE_CLASS_NAME =
+  "[&>[data-slot=scroll-area-viewport]]:overflow-y-scroll [&>[data-slot=scroll-area-viewport]]:[scrollbar-gutter:stable]";
+
 export function SidebarContentView({
   subscriptionsLabel,
   isFeedsSectionOpen,
@@ -74,8 +79,8 @@ export function SidebarContentView({
     <>
       <ScrollArea
         data-testid="sidebar-feed-scroll-area"
-        className="flex-1"
-        contentClassName="pb-4 pr-3"
+        className={`flex-1 ${SIDEBAR_SCROLL_VIEWPORT_LANE_CLASS_NAME}`}
+        contentClassName="pb-4"
         viewportRef={viewportRef}
         onKeyDown={(event) => handleSubscriptionListKeyDown(event, onFocusAccountList)}
       >

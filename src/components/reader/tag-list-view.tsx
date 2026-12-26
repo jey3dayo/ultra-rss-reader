@@ -113,7 +113,7 @@ function TagListItem({ tag, sidebarDensity, onSelectTag, renderContextMenu }: Ta
         <span className="flex size-5 shrink-0 items-center justify-center">
           <FeedTagIcon color={tag.color} className="size-4" />
         </span>
-        <span className="max-w-full truncate" dir="auto" title={tag.name}>
+        <span className="min-w-0 flex-1 truncate" dir="auto" title={tag.name}>
           {tag.name}
         </span>
       </ContextMenu.Trigger>

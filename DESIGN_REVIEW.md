@@ -156,6 +156,7 @@ When reviewing settings rows or input-control specimens, check these before sugg
 When reviewing sidebar or navigation-rail rows with section toggles, folder rows, tag rows, or counters, check container alignment before adding icon nudges:
 
 - section headers and row controls share the same outer content endpoints
+- rows inside and outside a scrolling section (for example smart views above the scroll viewport) resolve their counters to the same right content endpoint; the scrollbar lane is reserved rather than shifting the content edge
 - trailing counters use the shared right rail and right-align the final digit
 - disclosure chevrons are compared against the final digit glyph center, not only against the rail box
 - icon-only optical corrections stay on the chevron or icon, while numeric rail width and row container geometry remain shared
