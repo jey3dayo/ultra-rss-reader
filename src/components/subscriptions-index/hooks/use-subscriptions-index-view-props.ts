@@ -48,7 +48,6 @@ type UseSubscriptionsIndexViewPropsParams = {
   reviewClock: Date;
   viewportHeight: number;
   viewportWidth: number;
-  workspaceScrollRef: RefObject<HTMLDivElement | null>;
   scopedIndexReturnState: SubscriptionsWorkspaceReturnState | null;
   selectedAccountId: string | null;
   isLocalAccount: boolean;
@@ -86,7 +85,6 @@ export function useSubscriptionsIndexViewProps({
   reviewClock,
   viewportHeight,
   viewportWidth,
-  workspaceScrollRef,
   scopedIndexReturnState,
   selectedAccountId,
   isLocalAccount,
@@ -210,8 +208,7 @@ export function useSubscriptionsIndexViewProps({
         0,
         preservePendingScroll
           ? state.listScrollState.scrollTop
-          : ((viewportWidth < 1024 ? workspaceScrollRef.current : scrollRegionRef.current)?.scrollTop ??
-              state.listScrollState.scrollTop),
+          : (scrollRegionRef.current?.scrollTop ?? state.listScrollState.scrollTop),
       ),
     },
     searchQuery: state.searchQuery,
@@ -281,7 +278,6 @@ export function useSubscriptionsIndexViewProps({
     onEditFeed,
     isRetryingFeed,
     onCopyDiagnosticId,
-    listHeadingRef,
   });
   const listViewProps = buildSubscriptionsIndexListViewProps({
     filterBar,
@@ -311,7 +307,6 @@ export function useSubscriptionsIndexViewProps({
     listScrollTop: state.listScrollTop,
     feedScrollRequest: state.feedScrollRequest,
     scrollRegionRef,
-    workspaceScrollRef,
     viewportWidth,
     scrollReady: !rowsPending || (!feedLoad.pending && !feedLoad.error && feeds.length === 0),
     kept: { feedIds: state.keptFeedIds, chipLabel: t("kept_chip") },

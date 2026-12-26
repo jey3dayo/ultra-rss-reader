@@ -839,7 +839,8 @@ describe("SubscriptionsListPane", () => {
     const folderButton = screen.getByTestId("subscriptions-folder-row-ungrouped");
     expect(folderButton).toHaveAttribute("aria-expanded", "true");
     expect(folderButton).toHaveAttribute("aria-controls", "subscriptions-group-panel-__ungrouped__");
-    expect(folderButton).toHaveClass("min-h-11");
+    expect(folderButton).toHaveClass("min-h-9");
+    expect(within(folderButton).getByRole("heading", { level: 3, name: "フォルダなし" })).toBeInTheDocument();
     expect(folderButton).toHaveClass("border", "border-transparent");
     expect(folderButton).toHaveTextContent("1");
 

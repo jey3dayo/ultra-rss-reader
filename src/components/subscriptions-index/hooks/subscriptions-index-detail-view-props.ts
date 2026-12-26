@@ -1,9 +1,8 @@
 import type { TFunction } from "i18next";
-import type { ComponentProps, RefObject } from "react";
+import type { ComponentProps } from "react";
 import { useMemo } from "react";
 import type { ArticleDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import type { FeedRetryOutcomeFor, FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
-import { readMatchMedia } from "@/lib/runtime/match-media-listener";
 import {
   resolveSubscriptionReviewReasonFactTranslationKey,
   resolveSubscriptionReviewSummaryTranslationKey,
@@ -76,7 +75,6 @@ type BuildSubscriptionsIndexDetailViewPropsParams = {
   onEditFeed: (feedId: string) => void;
   isRetryingFeed: SubscriptionsIndexPageViewProps["isRetryingFeed"];
   onCopyDiagnosticId: SubscriptionsIndexPageViewProps["onCopyDiagnosticId"];
-  listHeadingRef: RefObject<HTMLHeadingElement | null>;
 };
 
 function resolveReloadFeedLabel(isLocalAccount: boolean, isFreshRssAccount: boolean, t: TFunction<"subscriptions">) {
@@ -96,7 +94,6 @@ export function buildSubscriptionsIndexDetailViewProps({
   onEditFeed,
   isRetryingFeed,
   onCopyDiagnosticId,
-  listHeadingRef,
 }: BuildSubscriptionsIndexDetailViewPropsParams) {
   const selectedDisplayModeLabel = resolveSelectedSubscriptionDisplayModeLabel({
     selectedRow,
@@ -164,17 +161,6 @@ export function buildSubscriptionsIndexDetailViewProps({
     isRetryingFeed,
     onCopyDiagnosticId,
     backToListLabel: t("detail_back_to_list"),
-    onBackToList: () => {
-      const heading = listHeadingRef.current;
-      if (!heading) {
-        return;
-      }
-      if (typeof heading.scrollIntoView === "function") {
-        const reducedMotion = readMatchMedia("(prefers-reduced-motion: reduce)")?.matches ?? false;
-        heading.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
-      }
-      heading.focus({ preventScroll: true });
-    },
     detailEmptyLabel: t("detail_empty"),
     folderLabel: t("folder"),
     folderNoneLabel: t("meta_folder_none"),
@@ -199,6 +185,22 @@ export function buildSubscriptionsIndexDetailViewProps({
     recentArticlesHeading: t("detail_recent_articles"),
     feedUrlLabel: t("detail_feed_url"),
     contentUrlLabel: t("detail_content_url"),
+    activityHeading: t("detail_activity_heading"),
+    settingsHeading: t("detail_settings_heading"),
+    urlLabels: {
+      showFull: (label: string) => t("detail_url_show_full", { label }),
+      showShort: (label: string) => t("detail_url_show_short", { label }),
+      website: {
+        copy: t("detail_content_url_copy"),
+        copied: t("detail_content_url_copied"),
+        copyFailed: t("detail_content_url_copy_failed"),
+      },
+      feed: {
+        copy: t("detail_feed_url_copy"),
+        copied: t("detail_feed_url_copied"),
+        copyFailed: t("detail_feed_url_copy_failed"),
+      },
+    },
     displayModeLabel: tr("display_mode"),
     displayModeValue: selectedDisplayModeLabel,
   } satisfies Partial<SubscriptionsIndexPageViewProps>;

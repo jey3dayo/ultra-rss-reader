@@ -298,7 +298,7 @@ describe("subscription workspace toast actions", () => {
     useUiStore.setState({ selectedArticleId: "article-a" });
     const { pageQueryClient } = await mountSubscriptionsPage();
     await user.type(screen.getByRole("searchbox", { name: "購読を検索" }), "A Error");
-    const scrollRegion = screen.getByTestId("subscriptions-workspace-scroll-region");
+    const scrollRegion = screen.getByTestId("subscriptions-list-scroll-region");
     scrollRegion.scrollTop = 120;
     fireEvent.scroll(scrollRegion);
     await user.click(screen.getByRole("button", { name: "閉じる" }));
@@ -310,7 +310,7 @@ describe("subscription workspace toast actions", () => {
     await user.click(screen.getByRole("button", { name: "閉じる" }));
     act(() => useUiStore.getState().openSubscriptionsIndex(undefined, undefined, "acc-a"));
     expect(await screen.findByRole("searchbox", { name: "購読を検索" })).toHaveValue("A Error");
-    await waitFor(() => expect(screen.getByTestId("subscriptions-workspace-scroll-region").scrollTop).toBe(120));
+    await waitFor(() => expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(120));
     showFetchErrorsAction("acc-b");
     await clickFetchErrorsAction(user);
     expect(await screen.findByRole("heading", { name: "取得エラー", level: 2 })).toBeInTheDocument();
@@ -413,19 +413,19 @@ describe("subscription workspace toast actions", () => {
     pageQueryClient.setQueryData(queryKeys.feeds.byAccount("acc-b"), []);
     render(<SubscriptionsIndexPage />, { wrapper });
     await screen.findByRole("button", { name: /A Error Feed/ });
-    const scrollRegion = screen.getByTestId("subscriptions-workspace-scroll-region");
+    const scrollRegion = screen.getByTestId("subscriptions-list-scroll-region");
     scrollRegion.scrollTop = 120;
     fireEvent.scroll(scrollRegion);
     await user.click(screen.getByRole("button", { name: "閉じる" }));
     act(() => useUiStore.getState().openSubscriptionsIndex(undefined, undefined, "acc-b"));
-    await waitFor(() => expect(screen.getByTestId("subscriptions-workspace-scroll-region").scrollTop).toBe(0));
+    await waitFor(() => expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(0));
     await user.click(screen.getByRole("button", { name: "閉じる" }));
     act(() => useUiStore.getState().openSubscriptionsIndex(undefined, undefined, "acc-a"));
-    await waitFor(() => expect(screen.getByTestId("subscriptions-workspace-scroll-region").scrollTop).toBe(120));
-    screen.getByTestId("subscriptions-workspace-scroll-region").scrollTop = 120;
+    await waitFor(() => expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(120));
+    screen.getByTestId("subscriptions-list-scroll-region").scrollTop = 120;
     showFetchErrorsAction("acc-b");
     await clickFetchErrorsAction(user);
-    await waitFor(() => expect(screen.getByTestId("subscriptions-workspace-scroll-region").scrollTop).toBe(0));
+    await waitFor(() => expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(0));
     expect(useUiStore.getState().subscriptionsWorkspace?.accountId).toBe("acc-b");
   });
 

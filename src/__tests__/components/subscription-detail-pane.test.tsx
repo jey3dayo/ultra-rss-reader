@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FeedDto, LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import type { FetchErrorLabels } from "@/components/subscriptions-index/subscription-detail-fetch-status-card";
@@ -522,19 +522,44 @@ describe("SubscriptionDetailPane", () => {
     expect(outcome).toHaveTextContent(`outcome:${kind}`);
   });
 
-  it("places the RSS and content links between the metrics and recent articles", () => {
-    render(<SubscriptionDetailPane {...baseProps} />);
+  it("orders activity before settings and links, with recent articles last", () => {
+    render(
+      <SubscriptionDetailPane
+        {...baseProps}
+        metrics={{
+          ...metrics,
+          previewArticles: [
+            {
+              id: "art-1",
+              feed_id: "feed-1",
+              title: "Recent article",
+              content_sanitized: "<p>recent</p>",
+              summary: null,
+              url: "https://example.com/recent/1",
+              author: null,
+              published_at: "2026-04-01T10:00:00Z",
+              thumbnail: null,
+              is_read: false,
+              is_starred: false,
+            },
+          ],
+        }}
+      />,
+    );
 
-    const feedLink = screen.getByRole("link", { name: "Open RSS feed: https://example.com/feed.xml" });
-    const contentLink = screen.getByRole("link", { name: "Content URL: https://example.com" });
-    const metricsList = screen.getByText("Folder").closest("dl");
+    const activity = screen.getByTestId("subscriptions-detail-activity");
+    const settings = screen.getByTestId("subscriptions-detail-settings");
+    const recent = screen.getByTestId("feed-detail-recent-articles");
+    expect(activity.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(settings.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const feedLink = within(settings).getByRole("link", { name: "example.com/feed.xml" });
+    const contentLink = within(settings).getByRole("link", { name: "example.com" });
 
     expect(feedLink).toHaveAttribute("href", "https://example.com/feed.xml");
     expect(feedLink).toHaveAttribute("target", "_blank");
     expect(contentLink).toHaveAttribute("href", "https://example.com");
     expect(contentLink).toHaveAttribute("target", "_blank");
-    expect(metricsList?.nextElementSibling).toContainElement(contentLink);
-    expect(metricsList?.nextElementSibling).toContainElement(feedLink);
     expect(contentLink.compareDocumentPosition(feedLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -572,10 +597,10 @@ describe("SubscriptionDetailPane", () => {
     );
   });
 
-  function expectDecisionBeforeManagementActions(rail: HTMLElement, decisionLabel: string) {
-    const buttons = within(rail).getAllByRole("button");
-    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([decisionLabel, "Edit", "Remove"]);
-    expect(buttons[0]).not.toHaveClass("w-full");
+  function railButtonLabels(rail: HTMLElement) {
+    return within(rail)
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
   }
 
   it("keeps the rail and edit button nodes when the decision toggles between keep and unkeep", () => {
@@ -599,8 +624,9 @@ describe("SubscriptionDetailPane", () => {
     const { rerender } = render(<SubscriptionDetailPane {...baseProps} actionRail={keepRail} />);
     const rail = screen.getByTestId("subscriptions-detail-action-rail");
     const editButton = screen.getByRole("button", { name: "Edit" });
+    expect(rail).not.toContainElement(editButton);
     expect(screen.queryByTestId("subscriptions-detail-kept-status")).not.toBeInTheDocument();
-    expectDecisionBeforeManagementActions(rail, "Exclude from review");
+    expect(railButtonLabels(rail)).toEqual(["Exclude from review", "Remove"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Exclude from review" }));
     expect(keepRail.decision.onClick).toHaveBeenCalledOnce();
@@ -610,10 +636,10 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByTestId("subscriptions-detail-action-rail")).toBe(rail);
     expect(screen.getByRole("button", { name: "Edit" })).toBe(editButton);
     expect(screen.getByTestId("subscriptions-detail-kept-status")).toBeInTheDocument();
-    expectDecisionBeforeManagementActions(rail, "Remove review exclusion");
+    expect(railButtonLabels(rail)).toEqual(["Remove review exclusion", "Remove"]);
   });
 
-  it("reaches edit and delete without a decision and keeps delete last", () => {
+  it("places edit beside the name and keeps unsubscribe last without a decision", () => {
     const actionRail = {
       decision: null,
       editLabel: "Edit",
@@ -624,11 +650,15 @@ describe("SubscriptionDetailPane", () => {
 
     render(<SubscriptionDetailPane {...baseProps} actionRail={actionRail} />);
 
-    const buttons = within(screen.getByTestId("subscriptions-detail-action-rail")).getAllByRole("button");
-    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Edit", "Remove"]);
+    const rail = screen.getByTestId("subscriptions-detail-action-rail");
+    const editButton = screen.getByRole("button", { name: "Edit" });
+    const activity = screen.getByTestId("subscriptions-detail-activity");
+    expect(railButtonLabels(rail)).toEqual(["Remove"]);
+    expect(editButton.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rail.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(editButton);
+    fireEvent.click(within(rail).getByRole("button", { name: "Remove" }));
 
     expect(actionRail.onEdit).toHaveBeenCalledOnce();
     expect(actionRail.onDelete).toHaveBeenCalledOnce();
@@ -767,16 +797,80 @@ describe("SubscriptionDetailPane", () => {
     expect(screen.getByText("最終更新から120日です。")).toBeInTheDocument();
   });
 
-  it("shows the feed and website URLs as the link text", () => {
+  it("shows shortened feed and website URLs as link text", () => {
     render(<SubscriptionDetailPane {...baseProps} />);
 
-    const feedLink = screen.getByRole("link", { name: "Open RSS feed: https://example.com/feed.xml" });
+    const feedLink = screen.getByRole("link", { name: "example.com/feed.xml" });
     expect(feedLink).toHaveAttribute("href", "https://example.com/feed.xml");
-    expect(feedLink).toContainElement(screen.getByText("https://example.com/feed.xml"));
+    expect(feedLink).toContainElement(screen.getByText("example.com/feed.xml"));
 
-    const contentLink = screen.getByRole("link", { name: "Content URL: https://example.com" });
+    const contentLink = screen.getByRole("link", { name: "example.com" });
     expect(contentLink).toHaveAttribute("href", "https://example.com");
-    expect(contentLink).toContainElement(screen.getByText("https://example.com"));
+    expect(contentLink).toContainElement(screen.getByText("example.com"));
+  });
+
+  it("reveals the full URL on demand and copies it with feedback", async () => {
+    const longSiteUrl = "https://example.com/category/technology/engineering/editorial-systems/weekly-dispatch";
+    const row = {
+      ...buildRow(),
+      feed: buildFeed({
+        site_url: longSiteUrl,
+        url: "https://example.com/feeds/latest-articles.xml?format=rss&lang=ja",
+      }),
+    };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+
+    try {
+      render(<SubscriptionDetailPane {...baseProps} row={row} />);
+      const settings = screen.getByTestId("subscriptions-detail-settings");
+
+      expect(within(settings).getByRole("link", { name: /^example\.com\/category\/tec/ })).toBeInTheDocument();
+      expect(within(settings).queryByText(longSiteUrl)).not.toBeInTheDocument();
+
+      const showFull = within(settings).getByRole("button", { name: "Show full Content URL" });
+      fireEvent.click(showFull);
+
+      expect(showFull).toHaveAttribute("aria-expanded", "true");
+      expect(within(settings).getByRole("button", { name: "Show shortened Content URL" })).toBe(showFull);
+      expect(within(settings).getByText(longSiteUrl)).toBeVisible();
+
+      fireEvent.click(within(settings).getByRole("button", { name: "Copy website URL" }));
+
+      await waitFor(() => expect(within(settings).getByText("Website URL copied")).toBeInTheDocument());
+      expect(writeText).toHaveBeenCalledWith(longSiteUrl);
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("shows a non-http feed URL as plain shortened text without an external link", () => {
+    const row = {
+      ...buildRow(),
+      feed: buildFeed({ url: "ftp://example.com/feed.xml", site_url: "" }),
+    };
+    render(<SubscriptionDetailPane {...baseProps} row={row} />);
+    const settings = screen.getByTestId("subscriptions-detail-settings");
+
+    expect(within(settings).queryByRole("link")).toBeNull();
+    expect(within(settings).getByText("example.com/feed.xml")).toBeInTheDocument();
+    expect(within(settings).queryByText("Content URL")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed URL copy without changing the row", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+
+    try {
+      render(<SubscriptionDetailPane {...baseProps} />);
+      const settings = screen.getByTestId("subscriptions-detail-settings");
+      fireEvent.click(within(settings).getByRole("button", { name: "Copy feed URL" }));
+
+      await waitFor(() => expect(within(settings).getByText("Could not copy the feed URL")).toBeInTheDocument());
+      expect(writeText).toHaveBeenCalledWith("https://example.com/feed.xml");
+    } finally {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
   });
 
   it("offers a back-to-list button scoped to the narrow layout", () => {
@@ -795,6 +889,71 @@ describe("SubscriptionDetailPane", () => {
     render(<SubscriptionDetailPane {...baseProps} />);
 
     expect(screen.queryByRole("button", { name: "Back to list" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the back-to-list button available on an empty narrow detail pane", () => {
+    const onBackToList = vi.fn();
+    render(
+      <SubscriptionDetailPane
+        {...baseProps}
+        row={null}
+        metrics={null}
+        detailCandidate={null}
+        backToListLabel="Back to list"
+        onBackToList={onBackToList}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
+
+    expect(onBackToList).toHaveBeenCalledOnce();
+    expect(screen.getByText("Select a subscription")).toBeInTheDocument();
+  });
+
+  it("orders the fetch error reason and retry before activity and keeps unsubscribe at the bottom", () => {
+    const actionRail = {
+      decision: null,
+      editLabel: "Edit",
+      deleteLabel: "Unsubscribe",
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
+    } satisfies SubscriptionActionRail;
+    render(
+      <SubscriptionDetailPane
+        {...baseProps}
+        actionRail={actionRail}
+        fetchError={{
+          feed_id: "feed-1",
+          last_attempt_at: "2026-04-04T12:00:00Z",
+          last_success_at: null,
+          error_kind: "network",
+          error_count: 1,
+          diagnostic_id: null,
+        }}
+      />,
+    );
+
+    const errorCard = screen.getByTestId("subscriptions-fetch-error-detail");
+    const activity = screen.getByTestId("subscriptions-detail-activity");
+    const settings = screen.getByTestId("subscriptions-detail-settings");
+    const rail = screen.getByTestId("subscriptions-detail-action-rail");
+
+    expect(errorCard.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(activity.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(settings.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(errorCard).getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(within(activity).queryByRole("button", { name: /reload/i })).not.toBeInTheDocument();
+    expect(within(rail).getByRole("button", { name: "Unsubscribe" })).toBeInTheDocument();
+  });
+
+  it("keeps the normal reload action secondary inside the activity section", () => {
+    render(<SubscriptionDetailPane {...baseProps} reloadFeedLabel="Reload feed" />);
+
+    const activity = screen.getByTestId("subscriptions-detail-activity");
+    const reload = within(activity).getByRole("button", { name: "Reload feed" });
+
+    expect(reload).toHaveClass("text-foreground-soft");
+    expect(screen.queryByTestId("subscriptions-fetch-error-detail")).not.toBeInTheDocument();
   });
 
   it("shows the overloaded badge for 90 recent articles with 100 unread and not for 89", () => {

@@ -326,7 +326,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(await within(detailPane).findByText(/RSS上で[\d,]+日、新しい記事がありません/)).toBeInTheDocument();
     expect(await within(detailPane).findByTestId("subscriptions-detail-action-rail")).toHaveClass(
       "motion-content-swap",
-      "rounded-md",
+      "border-t",
     );
   });
 
@@ -810,36 +810,37 @@ describe("SubscriptionsIndexPage", () => {
     expect(screen.queryByRole("button", { name: /参照エラー/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the subscriptions workspace shell aligned with the lighter left pane", async () => {
+  it("places the panes directly in the workspace with a thin divider and no inner frame", async () => {
     const { container } = render(<SubscriptionsIndexPage />, {
       wrapper: createWrapper(),
     });
 
     const shell = await screen.findByTestId("subscriptions-workspace-shell");
     expect(shell).toHaveClass("min-h-0");
-    expect(shell).toHaveClass("overflow-visible");
-    expect(shell).toHaveClass("rounded-md");
-    expect(shell).toHaveClass("lg:overflow-hidden");
+    expect(shell).toHaveClass("flex-1");
+    expect(shell).toHaveClass("overflow-hidden");
+    expect(shell).toHaveClass("lg:grid");
     expect(shell).toHaveClass("lg:grid-cols-[minmax(0,1fr)_480px]");
-    expect(shell).toHaveClass("border", "border-border/70");
-    expect(shell.style.borderColor).toBe("");
-    expect(shell.style.backgroundColor).toBe("transparent");
-    expect(shell.style.boxShadow).toBe("var(--subscriptions-workspace-shadow)");
+    expect(shell).not.toHaveClass("rounded-md");
+    expect(shell).not.toHaveClass("border");
+    expect(shell.style.boxShadow).toBe("");
 
     const leftPaneSection = within(shell).getByRole("heading", { name: "全購読" }).closest("section");
     if (!leftPaneSection) {
       throw new Error("left pane section not found");
     }
-    expect(leftPaneSection).toHaveClass("rounded-md");
+    expect(leftPaneSection).not.toHaveClass("rounded-md");
+    expect(leftPaneSection).toHaveClass("min-h-0", "min-w-0");
 
     const leftPaneScrollRegion = leftPaneSection.querySelector('[data-testid="subscriptions-list-scroll-region"]');
     expect(leftPaneScrollRegion).toBeTruthy();
-    expect(leftPaneScrollRegion).toHaveClass("lg:min-h-0");
-    expect(leftPaneScrollRegion).toHaveClass("lg:flex-1");
-    expect(leftPaneScrollRegion).toHaveClass("lg:overflow-y-auto");
+    expect(leftPaneScrollRegion).toHaveClass("min-h-0");
+    expect(leftPaneScrollRegion).toHaveClass("flex-1");
+    expect(leftPaneScrollRegion).toHaveClass("overflow-y-auto");
 
     const detailPane = screen.getByTestId("subscriptions-detail-pane");
-    expect(detailPane).toHaveClass("rounded-md");
+    expect(detailPane).not.toHaveClass("rounded-md");
+    expect(detailPane).toHaveClass("lg:border-l");
 
     const detailScrollRegion = detailPane.querySelector(".motion-content-swap");
     expect(detailScrollRegion).toBeTruthy();
@@ -925,6 +926,8 @@ describe("SubscriptionsIndexPage", () => {
     expect(within(detailPane).queryByRole("link", { name: "フィードのURL" })).toBeNull();
     expect(within(detailPane).getByText("記事の表示")).toBeInTheDocument();
     expect(within(detailPane).getByText("既定の表示")).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "サイトURLの全文を表示" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "フィードURLをコピー" })).toBeInTheDocument();
     expect(detailPane.querySelector('img[src*="google.com/s2/favicons?domain=example.com"]')).toBeTruthy();
     expect(detailPane.querySelector('img[src*="google.com/s2/favicons?domain=example.com"]')).toHaveClass("h-7", "w-7");
     const articleLink = within(detailPane).getByRole("link", {
@@ -936,10 +939,9 @@ describe("SubscriptionsIndexPage", () => {
 
     const detailScrollRegion = within(detailPane).getByTestId("subscriptions-detail-scroll-region");
     expect(detailScrollRegion).not.toHaveClass("pr-2");
-    expect(detailScrollRegion).toHaveClass("lg:min-h-0");
-    // Growing to fill the pane would push the action rail away from short content.
-    expect(detailScrollRegion).not.toHaveClass("lg:flex-1");
-    expect(detailScrollRegion).toHaveClass("lg:overflow-y-auto");
+    expect(detailScrollRegion).toHaveClass("min-h-0");
+    expect(detailScrollRegion).toHaveClass("flex-1");
+    expect(detailScrollRegion).toHaveClass("overflow-y-auto");
   });
 
   it("changes the folder from the detail pane folder menu", async () => {
@@ -1108,7 +1110,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(unkeepButton).toBe(keepButton);
     expect(unkeepButton).toHaveFocus();
     expect(unkeepButton.className).not.toContain("state-success");
-    expect(within(actionRail).getByRole("button", { name: "編集" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /Example Feed/ })).getByText("見直し対象外")).toBeInTheDocument();
 
     useUiStore.getState().clearToast();
@@ -1116,7 +1118,7 @@ describe("SubscriptionsIndexPage", () => {
 
     expect(within(detailPane).getByTestId("subscriptions-detail-action-rail")).toBe(actionRail);
     expect(within(actionRail).getByRole("button", { name: "見直し対象外にする" })).toBe(keepButton);
-    expect(within(actionRail).getByRole("button", { name: "編集" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
     expect(keepButton.className).toContain("state-success");
     expect(within(screen.getByRole("button", { name: /Example Feed/ })).queryByText("見直し対象外")).toBeNull();
     expect(useUiStore.getState().toastMessage).toBeNull();
@@ -1124,11 +1126,11 @@ describe("SubscriptionsIndexPage", () => {
     await user.click(screen.getByRole("button", { name: /Fresh Feed/ }));
     const freshRail = within(detailPane).getByTestId("subscriptions-detail-action-rail");
     expect(within(freshRail).getByRole("button", { name: "見直し対象外を解除" })).toBeInTheDocument();
-    const freshEditButton = within(freshRail).getByRole("button", { name: "編集" });
+    const freshEditButton = within(detailPane).getByRole("button", { name: "編集" });
 
     await user.click(within(freshRail).getByRole("button", { name: "見直し対象外を解除" }));
     expect(within(freshRail).queryByRole("button", { name: "見直し対象外を解除" })).toBeNull();
-    expect(within(freshRail).getByRole("button", { name: "編集" })).toBe(freshEditButton);
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBe(freshEditButton);
     expect(freshEditButton).toHaveFocus();
   });
 
@@ -2377,13 +2379,63 @@ describe("SubscriptionsIndexPage", () => {
     expect(deleteFeedCalls).toEqual([]);
   });
 
-  it("opens the add feed dialog from the list header", async () => {
+  it("moves between list and detail in a narrow viewport and restores list scroll and focus", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("aria-hidden", "true");
+      expect(detailPane).toHaveAttribute("inert");
+
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await act(async () => {});
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+
+      expect(listPane).toHaveAttribute("hidden");
+      expect(listPane).toHaveAttribute("aria-hidden", "true");
+      expect(listPane).toHaveAttribute("inert");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+      expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
+
+      scrollRegion.scrollTop = 0;
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(scrollRegion.scrollTop).toBe(140);
+      expect(within(listPane).getByRole("button", { name: /Fresh Feed/ })).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("opens the add feed dialog from the shared workspace header", async () => {
     const user = userEvent.setup();
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
     const addFeed = await screen.findByRole("button", { name: "フィードを追加" });
+    const close = screen.getByRole("button", { name: "閉じる" });
     const search = screen.getByRole("searchbox");
+    expect(within(screen.getByTestId("workspace-header-actions")).getByRole("button", { name: "フィードを追加" })).toBe(
+      addFeed,
+    );
+    expect(
+      within(screen.getByTestId("subscriptions-list-pane-header")).queryByRole("button", { name: "フィードを追加" }),
+    ).not.toBeInTheDocument();
     addFeed.focus();
+    await user.tab();
+    expect(close).toHaveFocus();
     await user.tab();
     expect(search).toHaveFocus();
     const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });

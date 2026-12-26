@@ -1,6 +1,5 @@
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
-import { WORKSPACE_CANVAS_CLASS, WORKSPACE_CHROME_SPACING_CLASS, workspaceSplitShellClassName } from "@/design-system";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
 import type { SubscriptionActionRail } from "@/lib/subscriptions/subscriptions-index";
 import type {
@@ -10,14 +9,14 @@ import type {
   SubscriptionListRow,
   SubscriptionSummaryFilterKey,
 } from "@/lib/subscriptions/subscriptions-index.types";
-import { hasTauriRuntime, shouldUseDesktopOverlayTitlebar } from "@/lib/window/window-chrome";
-import { usePlatformStore } from "@/stores/platform-store";
 import type { FetchErrorLabels } from "./subscription-detail-fetch-status-card";
 import { SubscriptionDetailPane } from "./subscription-detail-pane";
+import type { SubscriptionDetailUrlLabelSet } from "./subscription-detail-sections";
 import type { SubscriptionsBulkRunStatus } from "./subscriptions-bulk-run-status";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import type { SubscriptionsFilterBarModel } from "./subscriptions-filter-bar";
 import type { SubscriptionsKeptBanner } from "./subscriptions-kept-banner";
+import { SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX } from "./subscriptions-list-layout";
 import { SubscriptionsListPane } from "./subscriptions-list-pane";
 import type {
   SubscriptionsActionableStatusLabels,
@@ -26,6 +25,8 @@ import type {
 } from "./subscriptions-list-row";
 import type { SubscriptionsListLoadState, SubscriptionsLoadFailure } from "./subscriptions-load-status";
 import type { SubscriptionsSearchCondition } from "./subscriptions-search-condition";
+
+type NarrowPane = "list" | "detail";
 
 type SubscriptionsIndexPageViewProps = {
   filterBar: SubscriptionsFilterBarModel;
@@ -52,7 +53,6 @@ type SubscriptionsIndexPageViewProps = {
   isRetryingFeed: (feedId: string) => boolean;
   onCopyDiagnosticId: (diagnosticId: string) => void;
   backToListLabel: string;
-  onBackToList: () => void;
   emptyLabel: string;
   listLoadState: SubscriptionsListLoadState;
   summaryLoadFailure: SubscriptionsLoadFailure | null;
@@ -74,7 +74,6 @@ type SubscriptionsIndexPageViewProps = {
   listScrollTop: number;
   feedScrollRequest?: { feedId: string; sequence: number } | null;
   scrollRegionRef: RefObject<HTMLDivElement | null>;
-  workspaceScrollRef: RefObject<HTMLDivElement | null>;
   viewportWidth: number;
   scrollReady: boolean;
   kept?: SubscriptionsKeptMarker;
@@ -98,6 +97,9 @@ type SubscriptionsIndexPageViewProps = {
   recentArticlesHeading: string;
   feedUrlLabel: string;
   contentUrlLabel: string;
+  activityHeading: string;
+  settingsHeading: string;
+  urlLabels: SubscriptionDetailUrlLabelSet;
   displayModeLabel: string;
   displayModeValue: string;
   actionRail: SubscriptionActionRail | null;
@@ -129,7 +131,6 @@ export function SubscriptionsIndexPageView({
   isRetryingFeed,
   onCopyDiagnosticId,
   backToListLabel,
-  onBackToList,
   emptyLabel,
   listLoadState,
   summaryLoadFailure,
@@ -151,7 +152,6 @@ export function SubscriptionsIndexPageView({
   listScrollTop,
   feedScrollRequest,
   scrollRegionRef,
-  workspaceScrollRef,
   viewportWidth,
   scrollReady,
   kept,
@@ -175,6 +175,9 @@ export function SubscriptionsIndexPageView({
   recentArticlesHeading,
   feedUrlLabel,
   contentUrlLabel,
+  activityHeading,
+  settingsHeading,
+  urlLabels,
   displayModeLabel,
   displayModeValue,
   actionRail,
@@ -185,102 +188,144 @@ export function SubscriptionsIndexPageView({
   onSearchQueryChange,
   onToggleGroup,
 }: SubscriptionsIndexPageViewProps) {
-  const platformKind = usePlatformStore((state) => state.platform.kind);
-  const useDesktopOverlay = shouldUseDesktopOverlayTitlebar({
-    platformKind,
-    hasTauriRuntime: hasTauriRuntime(),
-  });
+  const isNarrow = viewportWidth < SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX;
+  const [narrowPane, setNarrowPane] = useState<NarrowPane>("list");
+  const savedListScrollTopRef = useRef(0);
+  const previousNarrowPaneRef = useRef<NarrowPane>(narrowPane);
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+
+  const handleActivateFeed = () => {
+    if (!isNarrow) {
+      return;
+    }
+    savedListScrollTopRef.current = scrollRegionRef.current?.scrollTop ?? savedListScrollTopRef.current;
+    setNarrowPane("detail");
+  };
+
+  const handleBackToList = () => {
+    setNarrowPane("list");
+  };
+
+  useLayoutEffect(() => {
+    if (!isNarrow) {
+      previousNarrowPaneRef.current = narrowPane;
+      return;
+    }
+    const previous = previousNarrowPaneRef.current;
+    previousNarrowPaneRef.current = narrowPane;
+    if (previous === narrowPane) {
+      return;
+    }
+    if (narrowPane === "detail") {
+      detailHeadingRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    const scrollRegion = scrollRegionRef.current;
+    if (scrollRegion) {
+      scrollRegion.scrollTop = savedListScrollTopRef.current;
+    }
+    const rowButtons = Array.from(scrollRegion?.querySelectorAll<HTMLButtonElement>("[data-feed-id]") ?? []).filter(
+      (button) => button.closest('[hidden], [inert], [aria-hidden="true"]') === null,
+    );
+    const selectedButton = rowButtons.find((button) => button.dataset.feedId === selectedFeedId);
+    const focusTarget = selectedButton ?? rowButtons[0] ?? null;
+    if (focusTarget) {
+      focusTarget.focus({ preventScroll: true });
+    } else {
+      listHeadingRef?.current?.focus({ preventScroll: true });
+    }
+  }, [isNarrow, narrowPane, scrollRegionRef, selectedFeedId, listHeadingRef]);
+
+  const listHidden = isNarrow && narrowPane === "detail";
+  const detailHidden = isNarrow && narrowPane === "list";
 
   return (
-    <div className="contents">
-      <div className={`${WORKSPACE_CHROME_SPACING_CLASS} pt-2 sm:pt-3`}>
-        <div className={`${WORKSPACE_CANVAS_CLASS} gap-4 sm:gap-5 ${useDesktopOverlay ? "pl-6 sm:pl-6" : ""}`}>
-          <div
-            data-testid="subscriptions-workspace-shell"
-            className={workspaceSplitShellClassName("mt-0 bg-clip-padding")}
-            style={{
-              backgroundColor: "transparent",
-              boxShadow: "var(--subscriptions-workspace-shadow)",
-            }}
-          >
-            <SubscriptionsListPane
-              heading={inventoryHeading}
-              groups={groups}
-              selectedFeedId={selectedFeedId}
-              emptyLabel={emptyLabel}
-              loadState={listLoadState}
-              searchQuery={searchQuery}
-              searchLabel={searchLabel}
-              searchPlaceholder={searchPlaceholder}
-              searchClearLabel={searchClearLabel}
-              addFeedLabel={addFeedLabel}
-              onAddFeed={onAddFeed}
-              statusLabels={statusLabels}
-              reasonTooltipLabels={reasonTooltipLabels}
-              fetchErrorLabel={fetchErrorLabel}
-              remoteFetchFailureLabel={remoteFetchFailureLabel}
-              formatUnreadCountLabel={formatUnreadCountLabel}
-              latestArticleLabels={latestArticleLabels}
-              isGroupExpanded={isGroupExpanded}
-              scrollResetKey={listScrollResetKey}
-              initialScrollTop={listScrollTop}
-              feedScrollRequest={feedScrollRequest}
-              scrollRegionRef={scrollRegionRef}
-              workspaceScrollRef={workspaceScrollRef}
-              viewportWidth={viewportWidth}
-              scrollReady={scrollReady}
-              kept={kept}
-              keptBanner={keptBanner}
-              searchCondition={searchCondition}
-              emptyShowAllLabel={emptyShowAllLabel}
-              headingRef={listHeadingRef}
-              filterBar={{ model: filterBar, loadFailure: summaryLoadFailure, onSelect: onSelectSummaryFilter }}
-              bulkSelection={bulkSelection}
-              bulkRunStatus={bulkRunStatus}
-              onSelectFeed={onSelectFeed}
-              onListScrollTopChange={onListScrollTopChange}
-              onSearchQueryChange={onSearchQueryChange}
-              onToggleGroup={onToggleGroup}
-            />
-            <SubscriptionDetailPane
-              heading={detailHeading}
-              row={selectedRow}
-              metrics={selectedMetrics}
-              detailCandidate={selectedDetailCandidate}
-              fetchError={selectedFetchError}
-              fetchErrorLabels={fetchErrorLabels}
-              remoteFetchFailure={selectedRemoteFetchFailure}
-              remoteFetchFailureLabels={remoteFetchFailureLabels}
-              retryOutcome={selectedRetryOutcome}
-              reloadFeedLabel={reloadFeedLabel}
-              onRetryFeed={onRetryFeed}
-              onEditFeed={onEditFeed}
-              isRetryingFeed={isRetryingFeed}
-              onCopyDiagnosticId={onCopyDiagnosticId}
-              backToListLabel={backToListLabel}
-              onBackToList={onBackToList}
-              emptyLabel={detailEmptyLabel}
-              folderLabel={folderLabel}
-              folderNoneLabel={folderNoneLabel}
-              folderControl={detailFolderControl}
-              latestArticleLabel={latestArticleLabel}
-              latestArticleEmptyLabel={latestArticleEmptyLabel}
-              updateFrequencyLabel={updateFrequencyLabel}
-              formatUpdateFrequencyValue={formatUpdateFrequencyValue}
-              overloadedBadgeLabel={overloadedBadgeLabel}
-              unreadCountLabel={unreadCountLabel}
-              starredCountLabel={starredCountLabel}
-              reasonHeading={reasonHeading}
-              recentArticlesHeading={recentArticlesHeading}
-              feedUrlLabel={feedUrlLabel}
-              contentUrlLabel={contentUrlLabel}
-              displayModeLabel={displayModeLabel}
-              displayModeValue={displayModeValue}
-              dateLocale={dateLocale}
-              actionRail={actionRail}
-            />
-          </div>
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        data-testid="subscriptions-workspace-shell"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_480px]"
+      >
+        <SubscriptionsListPane
+          heading={inventoryHeading}
+          groups={groups}
+          selectedFeedId={selectedFeedId}
+          emptyLabel={emptyLabel}
+          loadState={listLoadState}
+          searchQuery={searchQuery}
+          searchLabel={searchLabel}
+          searchPlaceholder={searchPlaceholder}
+          searchClearLabel={searchClearLabel}
+          addFeedLabel={addFeedLabel}
+          onAddFeed={onAddFeed}
+          statusLabels={statusLabels}
+          reasonTooltipLabels={reasonTooltipLabels}
+          fetchErrorLabel={fetchErrorLabel}
+          remoteFetchFailureLabel={remoteFetchFailureLabel}
+          formatUnreadCountLabel={formatUnreadCountLabel}
+          latestArticleLabels={latestArticleLabels}
+          isGroupExpanded={isGroupExpanded}
+          scrollResetKey={listScrollResetKey}
+          initialScrollTop={listScrollTop}
+          feedScrollRequest={feedScrollRequest}
+          scrollRegionRef={scrollRegionRef}
+          scrollReady={scrollReady}
+          hidden={listHidden}
+          onActivateFeed={handleActivateFeed}
+          kept={kept}
+          keptBanner={keptBanner}
+          searchCondition={searchCondition}
+          emptyShowAllLabel={emptyShowAllLabel}
+          headingRef={listHeadingRef}
+          filterBar={{ model: filterBar, loadFailure: summaryLoadFailure, onSelect: onSelectSummaryFilter }}
+          bulkSelection={bulkSelection}
+          bulkRunStatus={bulkRunStatus}
+          onSelectFeed={onSelectFeed}
+          onListScrollTopChange={onListScrollTopChange}
+          onSearchQueryChange={onSearchQueryChange}
+          onToggleGroup={onToggleGroup}
+        />
+        <SubscriptionDetailPane
+          heading={detailHeading}
+          row={selectedRow}
+          metrics={selectedMetrics}
+          detailCandidate={selectedDetailCandidate}
+          fetchError={selectedFetchError}
+          fetchErrorLabels={fetchErrorLabels}
+          remoteFetchFailure={selectedRemoteFetchFailure}
+          remoteFetchFailureLabels={remoteFetchFailureLabels}
+          retryOutcome={selectedRetryOutcome}
+          reloadFeedLabel={reloadFeedLabel}
+          onRetryFeed={onRetryFeed}
+          onEditFeed={onEditFeed}
+          isRetryingFeed={isRetryingFeed}
+          onCopyDiagnosticId={onCopyDiagnosticId}
+          backToListLabel={backToListLabel}
+          onBackToList={handleBackToList}
+          hidden={detailHidden}
+          detailHeadingRef={detailHeadingRef}
+          emptyLabel={detailEmptyLabel}
+          folderLabel={folderLabel}
+          folderNoneLabel={folderNoneLabel}
+          folderControl={detailFolderControl}
+          latestArticleLabel={latestArticleLabel}
+          latestArticleEmptyLabel={latestArticleEmptyLabel}
+          updateFrequencyLabel={updateFrequencyLabel}
+          formatUpdateFrequencyValue={formatUpdateFrequencyValue}
+          overloadedBadgeLabel={overloadedBadgeLabel}
+          unreadCountLabel={unreadCountLabel}
+          starredCountLabel={starredCountLabel}
+          reasonHeading={reasonHeading}
+          recentArticlesHeading={recentArticlesHeading}
+          feedUrlLabel={feedUrlLabel}
+          contentUrlLabel={contentUrlLabel}
+          activityHeading={activityHeading}
+          settingsHeading={settingsHeading}
+          urlLabels={urlLabels}
+          displayModeLabel={displayModeLabel}
+          displayModeValue={displayModeValue}
+          dateLocale={dateLocale}
+          actionRail={actionRail}
+        />
       </div>
     </div>
   );

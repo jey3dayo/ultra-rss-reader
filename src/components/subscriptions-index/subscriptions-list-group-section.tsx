@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { ChevronDown, Folder } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { MOTION_DATA_STATE_ATTRIBUTE, MOTION_STATE_CLOSED, MOTION_STATE_OPEN } from "@/constants/motion";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
@@ -35,25 +35,20 @@ function SubscriptionGroupDisclosureButton({
       aria-controls={controlsId}
       onClick={() => onToggleGroup(group.key)}
       className={cn(
-        "motion-disclosure-trigger flex min-h-11 w-full items-center justify-between rounded-md border border-transparent pr-2.5 py-1.5 text-left text-foreground transition-[background-color,color] duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
-        expanded ? "bg-[color:var(--subscriptions-list-row-hover)]" : "text-foreground-soft",
+        "motion-disclosure-trigger flex min-h-9 w-full items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-left text-foreground-soft transition-colors duration-150 hover:bg-[color:var(--subscriptions-list-row-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
       )}
     >
-      <span className="flex min-w-0 items-center">
-        <span className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.groupLeadingSlot}>
-          <span className="flex size-4 shrink-0 items-center justify-center text-foreground-soft">
-            <ChevronDown
-              aria-hidden="true"
-              className={cn("motion-disclosure-icon size-3.5 shrink-0", expanded ? "rotate-0" : "-rotate-90")}
-            />
-          </span>
-          <span className="flex size-4 shrink-0 items-center justify-center text-foreground-soft">
-            <Folder aria-hidden="true" className="size-3.5" />
-          </span>
-        </span>
-        <h3 className="min-w-0 truncate text-[0.88rem] font-medium tracking-[-0.01em]">{group.label}</h3>
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          "motion-disclosure-icon size-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+          expanded ? "rotate-0" : "-rotate-90",
+        )}
+      />
+      <span className="flex min-w-0 flex-1 items-center">
+        <h3 className="min-w-0 truncate text-[0.72rem] font-semibold uppercase tracking-[0.08em]">{group.label}</h3>
       </span>
-      <span className="ml-3 shrink-0 text-[0.72rem] font-medium tabular-nums text-foreground-soft">
+      <span className="ml-auto shrink-0 text-[0.72rem] font-medium tabular-nums text-foreground-soft">
         {group.rows.length}
       </span>
     </button>

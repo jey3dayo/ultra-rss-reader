@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
@@ -56,9 +57,9 @@ type SubscriptionsListPaneProps = {
   initialScrollTop?: number;
   feedScrollRequest?: { feedId: string; sequence: number } | null;
   scrollRegionRef?: RefObject<HTMLDivElement | null>;
-  workspaceScrollRef?: RefObject<HTMLDivElement | null>;
-  viewportWidth?: number;
   scrollReady?: boolean;
+  hidden?: boolean;
+  onActivateFeed?: (feedId: string) => void;
   scrollResetKey?: number;
   loadState?: SubscriptionsListLoadState;
   kept?: SubscriptionsKeptMarker;
@@ -96,10 +97,10 @@ export function SubscriptionsListPane({
   initialScrollTop = 0,
   feedScrollRequest = null,
   scrollRegionRef: providedScrollRegionRef,
-  workspaceScrollRef,
-  viewportWidth = 1024,
   scrollReady = true,
   scrollResetKey = 0,
+  hidden = false,
+  onActivateFeed,
   loadState = READY_LOAD_STATE,
   kept,
   keptBanner,
@@ -156,12 +157,12 @@ export function SubscriptionsListPane({
   }, []);
 
   useEffect(() => {
-    const scrollRegion = viewportWidth < 1024 ? workspaceScrollRef?.current : scrollRegionRef.current;
-    if (!scrollRegion || !scrollReady || (!hasRows && viewportWidth >= 1024)) {
+    const scrollRegion = scrollRegionRef.current;
+    if (!scrollRegion || !scrollReady || !hasRows) {
       return;
     }
     const restoredScrollState = restoredScrollStateRef.current;
-    const targetScrollTop = hasRows ? initialScrollTop : 0;
+    const targetScrollTop = initialScrollTop;
     if (restoredScrollState?.scrollTop === targetScrollTop && restoredScrollState.resetKey === scrollResetKey) {
       return;
     }
@@ -174,16 +175,7 @@ export function SubscriptionsListPane({
       resetKey: scrollResetKey,
     };
     committedScrollTopRef.current = targetScrollTop;
-  }, [
-    clearPendingScrollTopCommit,
-    hasRows,
-    initialScrollTop,
-    scrollRegionRef,
-    scrollResetKey,
-    scrollReady,
-    viewportWidth,
-    workspaceScrollRef,
-  ]);
+  }, [clearPendingScrollTopCommit, hasRows, initialScrollTop, scrollRegionRef, scrollResetKey, scrollReady]);
 
   useEffect(() => {
     return () => {
@@ -264,38 +256,51 @@ export function SubscriptionsListPane({
     nextButton?.scrollIntoView?.({ block: "nearest" });
   };
 
+  const handleRowSelect = (feedId: string) => {
+    onSelectFeed(feedId);
+    onActivateFeed?.(feedId);
+  };
+
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col rounded-md px-4 py-4 sm:px-5 sm:py-5 lg:min-h-0 lg:rounded-r-none lg:border-r lg:border-[color:var(--subscriptions-pane-divider)]"
+      hidden={hidden}
+      inert={hidden ? true : undefined}
+      aria-hidden={hidden ? "true" : undefined}
+      className={cn(
+        "min-h-0 min-w-0 flex-col bg-[color:var(--subscriptions-list-surface)] px-4 pt-3 sm:px-5",
+        hidden ? "hidden" : "flex flex-1",
+      )}
       style={{
         backgroundColor: "var(--subscriptions-list-surface)",
       }}
       onKeyDown={handlePaneKeyDown}
     >
-      <SubscriptionsListPaneHeader
-        heading={heading}
-        headingId={headingId}
-        headingRef={headingRef}
-        searchQuery={searchQuery}
-        searchLabel={searchLabel}
-        searchPlaceholder={searchPlaceholder}
-        addFeedLabel={addFeedLabel}
-        onAddFeed={onAddFeed}
-        filterBar={filterBar}
-        keptBanner={showKeptBanner ? keptBanner : null}
-        bulkRunStatus={bulkRunStatus}
-        onSearchQueryChange={onSearchQueryChange}
-      />
-      <SubscriptionsListTopBar
-        bulkSelection={bulkSelection}
-        bulkToggleDisabled={loading || listUnavailable}
-        keptReset={showKeptBanner ? (keptBanner?.reset ?? null) : null}
-      />
+      <div className="shrink-0">
+        <SubscriptionsListPaneHeader
+          heading={heading}
+          headingId={headingId}
+          headingRef={headingRef}
+          searchQuery={searchQuery}
+          searchLabel={searchLabel}
+          searchPlaceholder={searchPlaceholder}
+          filterBar={filterBar}
+          keptBanner={showKeptBanner ? keptBanner : null}
+          bulkRunStatus={bulkRunStatus}
+          onSearchQueryChange={onSearchQueryChange}
+        />
+      </div>
+      <div className="shrink-0">
+        <SubscriptionsListTopBar
+          bulkSelection={bulkSelection}
+          bulkToggleDisabled={loading || listUnavailable}
+          keptReset={showKeptBanner ? (keptBanner?.reset ?? null) : null}
+        />
+      </div>
       <div
         ref={scrollRegionRef}
         data-testid="subscriptions-list-scroll-region"
-        className="space-y-3 pr-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-4 pr-1.5"
         onScroll={(event) => scheduleScrollTopCommit(event.currentTarget.scrollTop)}
       >
         <SubscriptionsListLoadStatus loadState={loadState} />
@@ -328,7 +333,7 @@ export function SubscriptionsListPane({
                 remoteFetchFailureLabel={remoteFetchFailureLabel}
                 formatUnreadCountLabel={formatUnreadCountLabel}
                 latestArticleLabels={latestArticleLabels}
-                onSelectFeed={onSelectFeed}
+                onSelectFeed={handleRowSelect}
                 onToggleGroup={onToggleGroup}
               />
             ))

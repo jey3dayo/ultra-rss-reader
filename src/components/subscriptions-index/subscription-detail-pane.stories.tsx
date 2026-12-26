@@ -236,6 +236,33 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const LongUrls: Story = {
+  args: {
+    row: {
+      ...stale.row,
+      feed: {
+        ...stale.row.feed,
+        url: "https://news.example.com/category/technology/engineering/editorial-systems/weekly-dispatch/feeds/latest-articles.xml?format=rss&lang=ja&edition=2026",
+        site_url: "https://news.example.com/category/technology/engineering/editorial-systems/weekly-dispatch",
+      },
+    },
+  },
+};
+
+export const BackToList: Story = {
+  args: {
+    backToListLabel: "Back to list",
+    onBackToList: fn(),
+  },
+  decorators: [
+    (Story) => (
+      <div className="min-h-[36rem] w-full max-w-[24rem] bg-background p-4">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const KeptDecision: Story = {
   args: {
     actionRail: {

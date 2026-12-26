@@ -1,10 +1,10 @@
+import { cn } from "cn";
 import { ArrowLeft } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
-import { Button, FeedDetailPanel, FeedFavicon } from "@/design-system";
+import { Button } from "@/design-system";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
-import { normalizeFeedWebsiteUrlCandidate } from "@/lib/feed/feed";
 import type { SubscriptionActionRail as SubscriptionActionRailModel } from "@/lib/subscriptions/subscriptions-index";
 import type {
   SubscriptionDetailCandidate,
@@ -14,12 +14,10 @@ import type {
 import enSubscriptions from "@/locales/en/subscriptions.json";
 import { SubscriptionActionRail, type SubscriptionRailFocusHandoff } from "./subscription-action-rail";
 import {
-  buildDetailLinks,
-  buildDetailMetrics,
   buildRecentArticles,
   formatOptionalDateTime,
+  resolveBadgeChipTone,
   resolveBadgeLabel,
-  resolveBadgeTone,
   resolveReasonBox,
   resolveShowReviewContext,
 } from "./subscription-detail-builders";
@@ -28,6 +26,29 @@ import {
   SubscriptionFeedReloadAction,
   SubscriptionFetchStatusCard,
 } from "./subscription-detail-fetch-status-card";
+import {
+  SubscriptionDetailActivity,
+  SubscriptionDetailHeader,
+  SubscriptionDetailReasonBox,
+  SubscriptionDetailRecentArticles,
+  SubscriptionDetailSettings,
+  type SubscriptionDetailUrlLabelSet,
+} from "./subscription-detail-sections";
+
+const DEFAULT_URL_LABELS: SubscriptionDetailUrlLabelSet = {
+  showFull: (label) => `Show full ${label}`,
+  showShort: (label) => `Show shortened ${label}`,
+  website: {
+    copy: "Copy website URL",
+    copied: "Website URL copied",
+    copyFailed: "Could not copy the website URL",
+  },
+  feed: {
+    copy: "Copy feed URL",
+    copied: "Feed URL copied",
+    copyFailed: "Could not copy the feed URL",
+  },
+};
 
 type SubscriptionDetailPaneProps = {
   heading: string;
@@ -70,13 +91,18 @@ type SubscriptionDetailPaneProps = {
   onCopyDiagnosticId?: (diagnosticId: string) => void;
   backToListLabel?: string;
   onBackToList?: () => void;
+  hidden?: boolean;
+  detailHeadingRef?: RefObject<HTMLHeadingElement | null>;
+  activityHeading?: string;
+  settingsHeading?: string;
+  urlLabels?: SubscriptionDetailUrlLabelSet;
 };
 
 function SubscriptionDetailBackToList({ label, onBackToList }: { label: string; onBackToList: () => void }) {
   return (
-    <div className="mb-3 lg:hidden">
+    <div className="shrink-0 px-4 pt-4 sm:px-5 lg:hidden">
       <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onBackToList}>
-        <ArrowLeft className="size-4" />
+        <ArrowLeft className="size-4" aria-hidden="true" />
         {label}
       </Button>
     </div>
@@ -85,7 +111,7 @@ function SubscriptionDetailBackToList({ label, onBackToList }: { label: string; 
 
 function SubscriptionEmptyState({ emptyLabel }: { emptyLabel: string }) {
   return (
-    <div className="flex items-center lg:min-h-0 lg:flex-1">
+    <div className="flex min-h-0 flex-1 items-center px-4 py-6 sm:px-5">
       <p
         {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
         className={`${MOTION_CONTENT_SWAP_CLASS_NAME} w-full rounded-md border border-dashed border-[var(--workspace-low-wire-section-border)] bg-[var(--workspace-low-wire-group-surface)] px-5 py-6 text-sm text-foreground-soft shadow-none`}
@@ -159,14 +185,22 @@ export function SubscriptionDetailPane({
   onCopyDiagnosticId = () => undefined,
   backToListLabel,
   onBackToList,
+  hidden = false,
+  detailHeadingRef,
+  activityHeading = "Latest activity",
+  settingsHeading = "Settings & links",
+  urlLabels = DEFAULT_URL_LABELS,
 }: SubscriptionDetailPaneProps) {
   // Lives in the pane, which survives selection changes, so a decision click
   // in one row's rail can hand focus to the rail mounted for the next row.
   const railFocusHandoffRef = useRef<SubscriptionRailFocusHandoff | null>(null);
-  const feedUrlHref = normalizeFeedWebsiteUrlCandidate(row?.feed.url ?? "");
-  const contentUrlHref = normalizeFeedWebsiteUrlCandidate(row?.feed.site_url ?? "");
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const fallbackHeadingRef = useRef<HTMLHeadingElement>(null);
+  const resolvedHeadingRef = detailHeadingRef ?? fallbackHeadingRef;
   const hasFetchError = Boolean(fetchError?.error_kind);
   const hasRemoteFetchFailure = !hasFetchError && remoteFetchFailure !== null;
+  const hasAnyFetchFailure = hasFetchError || hasRemoteFetchFailure;
+  const fetchFailureHeading = hasRemoteFetchFailure ? remoteFetchFailureLabels.heading : fetchErrorLabels.heading;
   const showReviewContext = resolveShowReviewContext(hasFetchError, hasRemoteFetchFailure, row);
   const formattedLastAttempt = formatOptionalDateTime(fetchError?.last_attempt_at, dateLocale);
   const formattedLastSuccess = formatOptionalDateTime(fetchError?.last_success_at, dateLocale);
@@ -175,25 +209,39 @@ export function SubscriptionDetailPane({
     <section
       data-testid="subscriptions-detail-pane"
       aria-label={heading}
-      className="flex flex-col rounded-md px-4 py-4 sm:px-5 sm:py-5 lg:min-h-0"
+      hidden={hidden}
+      inert={hidden ? true : undefined}
+      aria-hidden={hidden ? "true" : undefined}
+      className={cn(
+        "min-h-0 min-w-0 flex-col bg-[color:var(--subscriptions-detail-surface)] lg:border-l lg:border-[color:var(--subscriptions-pane-divider)]",
+        hidden ? "hidden" : "flex flex-1",
+      )}
       style={{
         backgroundColor: "var(--subscriptions-detail-surface)",
       }}
     >
+      {onBackToList && backToListLabel ? (
+        <SubscriptionDetailBackToList label={backToListLabel} onBackToList={onBackToList} />
+      ) : null}
       {!row || !metrics ? (
         <SubscriptionEmptyState emptyLabel={emptyLabel} />
       ) : (
         <>
-          {onBackToList && backToListLabel ? (
-            <SubscriptionDetailBackToList label={backToListLabel} onBackToList={onBackToList} />
-          ) : null}
           <div
             data-testid="subscriptions-detail-scroll-region"
             key={row.feed.id}
             {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-            className={`${MOTION_CONTENT_SWAP_CLASS_NAME} lg:min-h-0 lg:overflow-y-auto`}
+            className={`${MOTION_CONTENT_SWAP_CLASS_NAME} min-h-0 flex-1 overflow-y-auto`}
           >
-            <div className="flex w-full flex-col gap-3.5 pb-4 pt-0.5">
+            <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">
+              <SubscriptionDetailHeader
+                row={row}
+                statusLabel={resolveBadgeLabel(hasAnyFetchFailure, fetchFailureHeading, detailCandidate)}
+                statusTone={resolveBadgeChipTone(hasAnyFetchFailure, detailCandidate)}
+                headingRef={resolvedHeadingRef}
+                editButtonRef={editButtonRef}
+                actionRail={actionRail}
+              />
               <SubscriptionFetchStatusCard
                 fetchError={fetchError}
                 fetchErrorLabels={fetchErrorLabels}
@@ -209,26 +257,19 @@ export function SubscriptionDetailPane({
                 isRetryingFeed={isRetryingFeed}
                 onCopyDiagnosticId={onCopyDiagnosticId}
               />
-              <FeedDetailPanel
-                surface="low-wire"
-                title={row.feed.title}
-                titleHref={row.feed.site_url}
-                leadingVisual={
-                  <FeedFavicon
-                    title={row.feed.title}
-                    url={row.feed.url}
-                    siteUrl={row.feed.site_url}
-                    iconUrl={row.feed.icon_url}
-                    size="lg"
-                  />
-                }
-                badgeLabel={resolveBadgeLabel(
-                  hasFetchError || hasRemoteFetchFailure,
-                  hasRemoteFetchFailure ? remoteFetchFailureLabels.heading : fetchErrorLabels.heading,
-                  detailCandidate,
-                )}
-                badgeTone={resolveBadgeTone(hasFetchError || hasRemoteFetchFailure, detailCandidate)}
-                headerAction={
+              <SubscriptionDetailActivity
+                row={row}
+                metrics={metrics}
+                activityHeading={activityHeading}
+                latestArticleLabel={latestArticleLabel}
+                latestArticleEmptyLabel={latestArticleEmptyLabel}
+                updateFrequencyLabel={updateFrequencyLabel}
+                formatUpdateFrequencyValue={formatUpdateFrequencyValue}
+                overloadedBadgeLabel={overloadedBadgeLabel}
+                unreadCountLabel={unreadCountLabel}
+                starredCountLabel={starredCountLabel}
+                dateLocale={dateLocale}
+                reloadAction={
                   <SubscriptionFeedReloadAction
                     feedId={row.feed.id}
                     label={reloadFeedLabel}
@@ -239,30 +280,23 @@ export function SubscriptionDetailPane({
                     onRetryFeed={onRetryFeed}
                   />
                 }
-                reasonBox={resolveReasonBox(
-                  showReviewContext,
-                  detailCandidate,
-                  reasonHeading,
-                  hasFetchError || hasRemoteFetchFailure,
-                )}
-                metrics={buildDetailMetrics({
-                  row,
-                  metrics,
-                  dateLocale,
-                  folderLabel,
-                  folderNoneLabel,
-                  folderValue: folderControl,
-                  latestArticleLabel,
-                  latestArticleEmptyLabel,
-                  updateFrequencyLabel,
-                  formatUpdateFrequencyValue,
-                  overloadedBadgeLabel,
-                  unreadCountLabel,
-                  starredCountLabel,
-                  displayModeLabel,
-                  displayModeValue,
-                })}
-                links={buildDetailLinks(feedUrlHref, contentUrlHref, feedUrlLabel, contentUrlLabel, row.feed.url)}
+              />
+              <SubscriptionDetailReasonBox
+                reasonBox={resolveReasonBox(showReviewContext, detailCandidate, reasonHeading, hasAnyFetchFailure)}
+              />
+              <SubscriptionDetailSettings
+                row={row}
+                settingsHeading={settingsHeading}
+                folderLabel={folderLabel}
+                folderNoneLabel={folderNoneLabel}
+                folderControl={folderControl}
+                displayModeLabel={displayModeLabel}
+                displayModeValue={displayModeValue}
+                feedUrlLabel={feedUrlLabel}
+                contentUrlLabel={contentUrlLabel}
+                urlLabels={urlLabels}
+              />
+              <SubscriptionDetailRecentArticles
                 recentArticlesHeading={recentArticlesHeading}
                 recentArticles={buildRecentArticles(metrics.previewArticles, dateLocale)}
               />
@@ -275,6 +309,7 @@ export function SubscriptionDetailPane({
               actionRail={actionRail}
               feedId={row.feed.id}
               focusHandoffRef={railFocusHandoffRef}
+              editButtonRef={editButtonRef}
             />
           ) : null}
         </>
