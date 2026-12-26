@@ -91,7 +91,7 @@ it("reports a device-only conflict without presenting a merge action", () => {
   expect(change).toHaveBeenLastCalledWith({ action: "change_folder" });
   fireEvent.click(view.getByRole("button", { name: /disconnect|同期を解除/i }));
   expect(change).toHaveBeenCalledTimes(1);
-  fireEvent.click(view.getByRole("button", { name: /disconnect_confirm|この端末の同期を解除/i }));
+  fireEvent.click(view.getByRole("button", { name: /Disconnect this device|この端末の同期を解除/i }));
   expect(change).toHaveBeenLastCalledWith({ action: "disconnect" });
 });
 
