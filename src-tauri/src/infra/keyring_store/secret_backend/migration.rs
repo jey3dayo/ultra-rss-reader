@@ -44,60 +44,8 @@ pub(crate) fn migrate_secrets(
     delete_stale_target: bool,
     commit: impl FnOnce() -> DomainResult<()>,
 ) -> DomainResult<MigrationReport> {
-    let mut plan: Vec<PlannedChange> = Vec::with_capacity(entries.len());
-    for entry in entries {
-        let source_value = from.read(entry)?.map(Zeroizing::new);
-        let target_snapshot = to.read(entry)?.map(Zeroizing::new);
-        match source_value {
-            Some(value) => plan.push(PlannedChange {
-                entry: entry.clone(),
-                source_value: Some(value),
-                target_snapshot,
-            }),
-            None if target_snapshot.is_some() && delete_stale_target => plan.push(PlannedChange {
-                entry: entry.clone(),
-                source_value: None,
-                target_snapshot,
-            }),
-            None => {}
-        }
-    }
-
-    let mut applied: Vec<usize> = Vec::new();
-    for (index, change) in plan.iter().enumerate() {
-        let outcome = match &change.source_value {
-            Some(value) => {
-                if let Err(error) = to.write(&change.entry, value) {
-                    applied.push(index);
-                    Err(error)
-                } else {
-                    applied.push(index);
-                    match to.read(&change.entry) {
-                        Ok(read_back) if read_back.as_deref() == Some(value.as_str()) => Ok(()),
-                        Ok(_) => Err(DomainError::Keychain(MIGRATION_COPY_FAILURE.to_string())),
-                        Err(error) => Err(error),
-                    }
-                }
-            }
-            None => {
-                if let Err(error) = to.delete(&change.entry) {
-                    applied.push(index);
-                    Err(error)
-                } else {
-                    applied.push(index);
-                    match to.read(&change.entry) {
-                        Ok(None) => Ok(()),
-                        Ok(_) => Err(DomainError::Keychain(MIGRATION_COPY_FAILURE.to_string())),
-                        Err(error) => Err(error),
-                    }
-                }
-            }
-        };
-        if let Err(error) = outcome {
-            rollback_target_changes(to, &plan, &applied);
-            return Err(error);
-        }
-    }
+    let plan = build_plan(from, to, entries, delete_stale_target)?;
+    apply_plan(to, &plan)?;
 
     if let Err(error) = commit() {
         let all: Vec<usize> = (0..plan.len()).collect();
@@ -105,8 +53,95 @@ pub(crate) fn migrate_secrets(
         return Err(error);
     }
 
+    let cleanup_failures = cleanup_sources(from, &plan);
+    Ok(MigrationReport {
+        migrated: plan
+            .iter()
+            .filter(|change| change.source_value.is_some())
+            .count(),
+        cleanup_failures,
+    })
+}
+
+fn build_plan(
+    from: &dyn SecretBackend,
+    to: &dyn SecretBackend,
+    entries: &[SecretEntry],
+    delete_stale_target: bool,
+) -> DomainResult<Vec<PlannedChange>> {
+    let mut plan = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let source_value = from.read(entry)?.map(Zeroizing::new);
+        let target_snapshot = to.read(entry)?.map(Zeroizing::new);
+        if let Some(change) = plan_change(entry, source_value, target_snapshot, delete_stale_target)
+        {
+            plan.push(change);
+        }
+    }
+    Ok(plan)
+}
+
+fn plan_change(
+    entry: &SecretEntry,
+    source_value: Option<Zeroizing<String>>,
+    target_snapshot: Option<Zeroizing<String>>,
+    delete_stale_target: bool,
+) -> Option<PlannedChange> {
+    match source_value {
+        Some(value) => Some(PlannedChange {
+            entry: entry.clone(),
+            source_value: Some(value),
+            target_snapshot,
+        }),
+        None if target_snapshot.is_some() && delete_stale_target => Some(PlannedChange {
+            entry: entry.clone(),
+            source_value: None,
+            target_snapshot,
+        }),
+        None => None,
+    }
+}
+
+fn apply_plan(to: &dyn SecretBackend, plan: &[PlannedChange]) -> DomainResult<()> {
+    let mut applied: Vec<usize> = Vec::new();
+    for (index, change) in plan.iter().enumerate() {
+        applied.push(index);
+        if let Err(error) = apply_change(to, change) {
+            rollback_target_changes(to, plan, &applied);
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+fn apply_change(to: &dyn SecretBackend, change: &PlannedChange) -> DomainResult<()> {
+    match &change.source_value {
+        Some(value) => {
+            to.write(&change.entry, value)?;
+            verify_read_back(to, &change.entry, Some(value.as_str()))
+        }
+        None => {
+            to.delete(&change.entry)?;
+            verify_read_back(to, &change.entry, None)
+        }
+    }
+}
+
+fn verify_read_back(
+    to: &dyn SecretBackend,
+    entry: &SecretEntry,
+    expected: Option<&str>,
+) -> DomainResult<()> {
+    match to.read(entry) {
+        Ok(read_back) if read_back.as_deref() == expected => Ok(()),
+        Ok(_) => Err(DomainError::Keychain(MIGRATION_COPY_FAILURE.to_string())),
+        Err(error) => Err(error),
+    }
+}
+
+fn cleanup_sources(from: &dyn SecretBackend, plan: &[PlannedChange]) -> usize {
     let mut cleanup_failures = 0;
-    for change in &plan {
+    for change in plan {
         if change.source_value.is_some() && from.delete(&change.entry).is_err() {
             cleanup_failures += 1;
             tracing::warn!(
@@ -115,12 +150,5 @@ pub(crate) fn migrate_secrets(
             );
         }
     }
-
-    Ok(MigrationReport {
-        migrated: plan
-            .iter()
-            .filter(|change| change.source_value.is_some())
-            .count(),
-        cleanup_failures,
-    })
+    cleanup_failures
 }
