@@ -118,6 +118,264 @@ function removeToastFromState(
   };
 }
 
+type ToastDraft = {
+  toastMessage: ToastData | null;
+  operationToast: ToastData | null;
+  companionToast: ToastData | null;
+  toastStack: ToastData[];
+};
+
+type ToastEffects = {
+  timersToClear: ToastData[];
+  scheduledToasts: ToastData[];
+  recordedToasts: ToastData[];
+};
+
+type ToastStateUpdate = Pick<
+  UiStoreState,
+  "toastMessage" | "operationToast" | "companionToast" | "toastStack" | "toastStackExpanded" | "toastAnnouncements"
+>;
+
+function resetToastEffects(effects: ToastEffects) {
+  effects.timersToClear.length = 0;
+  effects.scheduledToasts.length = 0;
+  effects.recordedToasts.length = 0;
+}
+
+function clearTimerFor(effects: ToastEffects, toast: ToastData | null | undefined) {
+  if (toast) effects.timersToClear.push(toast);
+}
+
+function presentToast(effects: ToastEffects, toast: ToastData) {
+  effects.scheduledToasts.push(toast);
+  effects.recordedToasts.push(toast);
+}
+
+function replaceToastAt(stack: ToastData[], index: number, toast: ToastData): ToastData[] {
+  const next = [...stack];
+  next[index] = toast;
+  return next;
+}
+
+function stashOperationToastInSlot(draft: ToastDraft, state: UiStoreState, current: ToastData, effects: ToastEffects) {
+  const slot = operationSlot(state, current);
+  clearTimerFor(effects, state[slot]);
+  if (slot === "operationToast") draft.operationToast = current;
+  else draft.companionToast = current;
+}
+
+function promoteIncomingOverCurrent(
+  draft: ToastDraft,
+  state: UiStoreState,
+  current: ToastData | null,
+  incoming: ToastData,
+  effects: ToastEffects,
+) {
+  if (current && isOperationToast(current)) {
+    stashOperationToastInSlot(draft, state, current, effects);
+  } else if (current) {
+    draft.toastStack = [current, ...draft.toastStack];
+  }
+  draft.toastMessage = incoming;
+  presentToast(effects, incoming);
+}
+
+function pushCurrentToStackAndPromote(
+  draft: ToastDraft,
+  current: ToastData,
+  incoming: ToastData,
+  effects: ToastEffects,
+) {
+  draft.toastStack = [current, ...draft.toastStack];
+  draft.toastMessage = incoming;
+  presentToast(effects, incoming);
+}
+
+function applyReplacementToast(
+  draft: ToastDraft,
+  state: UiStoreState,
+  replacement: ToastData,
+  incoming: ToastData,
+  effects: ToastEffects,
+): boolean {
+  const matchesPrimary = state.toastMessage === replacement;
+  const matchesOperation = state.operationToast === replacement;
+  const matchesCompanion = state.companionToast === replacement;
+  const stackIndex = state.toastStack.indexOf(replacement);
+  if (!matchesPrimary && !matchesOperation && !matchesCompanion && stackIndex < 0) return false;
+
+  const data = mergeCoalescedToast(replacement, incoming);
+  inheritToastIdentity(data, replacement);
+  clearTimerFor(effects, replacement);
+  presentToast(effects, data);
+  if (matchesPrimary) draft.toastMessage = data;
+  else if (matchesOperation) draft.operationToast = data;
+  else if (matchesCompanion) draft.companionToast = data;
+  else draft.toastStack = replaceToastAt(draft.toastStack, stackIndex, data);
+  return true;
+}
+
+function applyOperationToast(
+  draft: ToastDraft,
+  state: UiStoreState,
+  current: ToastData | null,
+  incoming: ToastData,
+  effects: ToastEffects,
+) {
+  if (isActionableRecoveryToast(current)) {
+    const slot = operationSlot(state, incoming);
+    const targetCurrent = state[slot];
+    clearTimerFor(effects, targetCurrent);
+    const data = mergeCoalescedToast(targetCurrent, incoming);
+    inheritToastIdentity(data, targetCurrent);
+    if (slot === "operationToast") draft.operationToast = data;
+    else draft.companionToast = data;
+    presentToast(effects, data);
+    return;
+  }
+
+  const matchingSlot = operationSlot(state, incoming);
+  if (state[matchingSlot]?.variant === incoming.variant) {
+    clearTimerFor(effects, state[matchingSlot]);
+    if (matchingSlot === "operationToast") draft.operationToast = null;
+    else draft.companionToast = null;
+  }
+  if (current && (isStackedOrdinaryToast(current) || isUpdateToast(current))) {
+    draft.toastStack = [current, ...draft.toastStack];
+  } else if (current) {
+    clearTimerFor(effects, current);
+  }
+  draft.toastMessage = incoming;
+  presentToast(effects, incoming);
+}
+
+function applyUpdateToast(
+  draft: ToastDraft,
+  state: UiStoreState,
+  current: ToastData | null,
+  incoming: ToastData,
+  effects: ToastEffects,
+) {
+  if (isUpdateToast(current)) {
+    inheritToastIdentity(incoming, current);
+    clearTimerFor(effects, current);
+    draft.toastMessage = incoming;
+    presentToast(effects, incoming);
+    return;
+  }
+
+  const existingUpdateIndex = draft.toastStack.findIndex((toast) => isUpdateToast(toast));
+  if (existingUpdateIndex >= 0) {
+    const existing = draft.toastStack[existingUpdateIndex];
+    inheritToastIdentity(incoming, existing);
+    clearTimerFor(effects, existing);
+    draft.toastStack = replaceToastAt(draft.toastStack, existingUpdateIndex, incoming);
+    presentToast(effects, incoming);
+    return;
+  }
+
+  if (isActionableRecoveryToast(current)) {
+    draft.toastStack = [incoming, ...draft.toastStack];
+    presentToast(effects, incoming);
+    return;
+  }
+
+  promoteIncomingOverCurrent(draft, state, current, incoming, effects);
+}
+
+function applyIncomingOverActionableRecovery(
+  draft: ToastDraft,
+  current: ToastData,
+  incoming: ToastData,
+  keepVisibleDuringSyncRecovery: boolean,
+  effects: ToastEffects,
+) {
+  if (keepVisibleDuringSyncRecovery) {
+    const updated: ToastData = { ...current, completionMessage: incoming.message };
+    inheritToastIdentity(updated, current);
+    draft.toastMessage = updated;
+    return;
+  }
+
+  const topStack = draft.toastStack[0] ?? null;
+  if (topStack && !isProtectedToast(topStack) && canMergeCoalescedToast(topStack, incoming)) {
+    const data = mergeCoalescedToast(topStack, incoming);
+    clearTimerFor(effects, topStack);
+    draft.toastStack = [data, ...draft.toastStack.slice(1)];
+    presentToast(effects, data);
+    return;
+  }
+
+  draft.toastStack = [incoming, ...draft.toastStack];
+  presentToast(effects, incoming);
+}
+
+function applyIncomingOverOrdinaryToast(
+  draft: ToastDraft,
+  current: ToastData,
+  incoming: ToastData,
+  effects: ToastEffects,
+) {
+  if (canMergeCoalescedToast(current, incoming)) {
+    const data = mergeCoalescedToast(current, incoming);
+    clearTimerFor(effects, current);
+    draft.toastMessage = data;
+    presentToast(effects, data);
+    return;
+  }
+  if (isProtectedToast(current)) {
+    pushCurrentToStackAndPromote(draft, current, incoming, effects);
+    return;
+  }
+  if (incoming.persistent || current.persistent || incoming.message === current.message) {
+    inheritToastIdentity(incoming, current);
+    clearTimerFor(effects, current);
+    draft.toastMessage = incoming;
+    presentToast(effects, incoming);
+    return;
+  }
+  pushCurrentToStackAndPromote(draft, current, incoming, effects);
+}
+
+function finalizeToastState(
+  draft: ToastDraft,
+  state: UiStoreState,
+  incoming: ToastData,
+  replacement: ToastData | undefined,
+  effects: ToastEffects,
+  nextAnnouncementId: () => number,
+): { partial: ToastStateUpdate; collapsedExpansion: boolean } {
+  const trimmed = trimToastStack(draft.toastStack, maxStackOrdinaryCardsForPrimary(draft.toastMessage));
+  for (const removed of trimmed.removed) clearTimerFor(effects, removed);
+
+  let toastStackExpanded = state.toastStackExpanded;
+  let collapsedExpansion = false;
+  if (
+    toastStackExpanded &&
+    getVisibleToastStack({ toastMessage: draft.toastMessage, toastStack: trimmed.stack }).length <= 1
+  ) {
+    toastStackExpanded = false;
+    collapsedExpansion = true;
+  }
+
+  const toastAnnouncements =
+    replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
+      ? state.toastAnnouncements
+      : [...state.toastAnnouncements, { id: nextAnnouncementId(), message: incoming.message }];
+
+  return {
+    partial: {
+      toastMessage: draft.toastMessage,
+      operationToast: draft.operationToast,
+      companionToast: draft.companionToast,
+      toastStack: trimmed.stack,
+      toastStackExpanded,
+      toastAnnouncements,
+    },
+    collapsedExpansion,
+  };
+}
+
 export function createUiStoreDialogActions(
   set: UiStoreSet,
   toastRuntime: UiStoreDialogToastRuntime,
@@ -145,227 +403,68 @@ export function createUiStoreDialogActions(
       const incoming: ToastData = typeof message === "string" ? { message } : message;
       const replacement = options?.replaceCurrent;
       let replacementMatched = true;
-      const timersToClear: ToastData[] = [];
-      const scheduledToasts: ToastData[] = [];
-      const recordedToasts: ToastData[] = [];
+      const effects: ToastEffects = { timersToClear: [], scheduledToasts: [], recordedToasts: [] };
       let collapsedExpansion = false;
 
       set((state) => {
-        const current = state.toastMessage;
-        let toastMessage = current;
-        let operationToast = state.operationToast;
-        let companionToast = state.companionToast;
-        let toastStack = state.toastStack;
-        timersToClear.length = 0;
-        scheduledToasts.length = 0;
-        recordedToasts.length = 0;
+        resetToastEffects(effects);
         collapsedExpansion = false;
-
-        const clearTimer = (toast: ToastData | null | undefined) => {
-          if (toast) timersToClear.push(toast);
+        const current = state.toastMessage;
+        const draft: ToastDraft = {
+          toastMessage: current,
+          operationToast: state.operationToast,
+          companionToast: state.companionToast,
+          toastStack: state.toastStack,
         };
-        const schedule = (toast: ToastData) => scheduledToasts.push(toast);
-        const record = (toast: ToastData) => recordedToasts.push(toast);
 
         if (replacement) {
-          const matchesPrimary = state.toastMessage === replacement;
-          const matchesOperation = state.operationToast === replacement;
-          const matchesCompanion = state.companionToast === replacement;
-          const stackIndex = state.toastStack.indexOf(replacement);
-          if (!matchesPrimary && !matchesOperation && !matchesCompanion && stackIndex < 0) {
+          if (!applyReplacementToast(draft, state, replacement, incoming, effects)) {
             replacementMatched = false;
             return state;
           }
-          const data = mergeCoalescedToast(replacement, incoming);
-          inheritToastIdentity(data, replacement);
-          clearTimer(replacement);
-          schedule(data);
-          record(data);
-          if (matchesPrimary) toastMessage = data;
-          else if (matchesOperation) operationToast = data;
-          else if (matchesCompanion) companionToast = data;
-          else if (stackIndex >= 0) {
-            toastStack = [...toastStack];
-            toastStack[stackIndex] = data;
-          }
         } else if (isOperationToast(incoming)) {
-          if (isActionableRecoveryToast(current)) {
-            const slot = operationSlot(state, incoming);
-            const targetCurrent = state[slot];
-            clearTimer(targetCurrent);
-            const data = mergeCoalescedToast(targetCurrent, incoming);
-            inheritToastIdentity(data, targetCurrent);
-            if (slot === "operationToast") operationToast = data;
-            else companionToast = data;
-            schedule(data);
-            record(data);
-          } else {
-            const matchingOperationSlot = operationSlot(state, incoming);
-            if (state[matchingOperationSlot]?.variant === incoming.variant) {
-              if (matchingOperationSlot === "operationToast") {
-                clearTimer(operationToast);
-                operationToast = null;
-              } else {
-                clearTimer(companionToast);
-                companionToast = null;
-              }
-            }
-            if (current && (isStackedOrdinaryToast(current) || isUpdateToast(current))) {
-              toastStack = [current, ...toastStack];
-            } else if (current) {
-              clearTimer(current);
-            }
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          }
+          applyOperationToast(draft, state, current, incoming, effects);
         } else if (isActionableRecoveryToast(incoming)) {
-          if (current && isOperationToast(current)) {
-            const moveSlot = operationSlot(state, current);
-            const displaced = state[moveSlot];
-            clearTimer(displaced);
-            if (moveSlot === "operationToast") operationToast = current;
-            else companionToast = current;
-          } else if (current) {
-            toastStack = [current, ...toastStack];
-          }
-          toastMessage = incoming;
-          schedule(incoming);
-          record(incoming);
+          promoteIncomingOverCurrent(draft, state, current, incoming, effects);
         } else if (isUpdateToast(incoming)) {
-          const existingUpdateIndex = toastStack.findIndex((toast) => isUpdateToast(toast));
-          if (isUpdateToast(current)) {
-            inheritToastIdentity(incoming, current);
-            clearTimer(current);
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          } else if (existingUpdateIndex >= 0) {
-            const existing = toastStack[existingUpdateIndex];
-            inheritToastIdentity(incoming, existing);
-            clearTimer(existing);
-            toastStack = [...toastStack];
-            toastStack[existingUpdateIndex] = incoming;
-            schedule(incoming);
-            record(incoming);
-          } else if (isActionableRecoveryToast(current)) {
-            toastStack = [incoming, ...toastStack];
-            schedule(incoming);
-            record(incoming);
-          } else {
-            if (current && isOperationToast(current)) {
-              const moveSlot = operationSlot(state, current);
-              const displaced = state[moveSlot];
-              clearTimer(displaced);
-              if (moveSlot === "operationToast") operationToast = current;
-              else companionToast = current;
-            } else if (current) {
-              toastStack = [current, ...toastStack];
-            }
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          }
+          applyUpdateToast(draft, state, current, incoming, effects);
         } else if (current && isActionableRecoveryToast(current)) {
-          if (options?.keepVisibleDuringSyncRecovery) {
-            const updated: ToastData = { ...current, completionMessage: incoming.message };
-            inheritToastIdentity(updated, current);
-            toastMessage = updated;
-          } else {
-            const topStack = toastStack[0] ?? null;
-            if (topStack && !isProtectedToast(topStack) && canMergeCoalescedToast(topStack, incoming)) {
-              const data = mergeCoalescedToast(topStack, incoming);
-              clearTimer(topStack);
-              toastStack = [data, ...toastStack.slice(1)];
-              schedule(data);
-              record(data);
-            } else {
-              toastStack = [incoming, ...toastStack];
-              schedule(incoming);
-              record(incoming);
-            }
-          }
+          applyIncomingOverActionableRecovery(
+            draft,
+            current,
+            incoming,
+            options?.keepVisibleDuringSyncRecovery === true,
+            effects,
+          );
         } else if (current && isUpdateToast(current)) {
-          toastStack = [current, ...toastStack];
-          toastMessage = incoming;
-          schedule(incoming);
-          record(incoming);
+          pushCurrentToStackAndPromote(draft, current, incoming, effects);
         } else if (current && isOperationToast(current)) {
-          const moveSlot = operationSlot(state, current);
-          const displaced = state[moveSlot];
-          clearTimer(displaced);
-          if (moveSlot === "operationToast") operationToast = current;
-          else companionToast = current;
-          toastMessage = incoming;
-          schedule(incoming);
-          record(incoming);
+          promoteIncomingOverCurrent(draft, state, current, incoming, effects);
         } else if (current === null) {
-          toastMessage = incoming;
-          schedule(incoming);
-          record(incoming);
+          draft.toastMessage = incoming;
+          presentToast(effects, incoming);
         } else if (isStackedOrdinaryToast(current)) {
-          if (canMergeCoalescedToast(current, incoming)) {
-            const data = mergeCoalescedToast(current, incoming);
-            clearTimer(current);
-            toastMessage = data;
-            schedule(data);
-            record(data);
-          } else if (isProtectedToast(current)) {
-            toastStack = [current, ...toastStack];
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          } else if (incoming.persistent || current.persistent || incoming.message === current.message) {
-            inheritToastIdentity(incoming, current);
-            clearTimer(current);
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          } else {
-            toastStack = [current, ...toastStack];
-            toastMessage = incoming;
-            schedule(incoming);
-            record(incoming);
-          }
+          applyIncomingOverOrdinaryToast(draft, current, incoming, effects);
         } else {
-          clearTimer(current);
-          toastMessage = incoming;
-          schedule(incoming);
-          record(incoming);
+          clearTimerFor(effects, current);
+          draft.toastMessage = incoming;
+          presentToast(effects, incoming);
         }
 
-        const trimmed = trimToastStack(toastStack, maxStackOrdinaryCardsForPrimary(toastMessage));
-        toastStack = trimmed.stack;
-        for (const removed of trimmed.removed) clearTimer(removed);
-
-        let toastStackExpanded = state.toastStackExpanded;
-        if (toastStackExpanded && getVisibleToastStack({ toastMessage, toastStack }).length <= 1) {
-          toastStackExpanded = false;
-          collapsedExpansion = true;
-        }
-
-        const toastAnnouncements =
-          replacement?.message === incoming.message || state.toastAnnouncements.at(-1)?.message === incoming.message
-            ? state.toastAnnouncements
-            : [...state.toastAnnouncements, { id: toastRuntime.nextToastAnnouncementId(), message: incoming.message }];
-
-        return {
-          toastMessage,
-          operationToast,
-          companionToast,
-          toastStack,
-          toastStackExpanded,
-          toastAnnouncements,
-        };
+        const finalized = finalizeToastState(draft, state, incoming, replacement, effects, () =>
+          toastRuntime.nextToastAnnouncementId(),
+        );
+        collapsedExpansion = finalized.collapsedExpansion;
+        return finalized.partial;
       });
 
       if (!replacementMatched) return;
-      for (const toast of timersToClear) toastRuntime.clearToastDismissTimer(toast);
-      const recordedToast = recordedToasts[0];
+      for (const toast of effects.timersToClear) toastRuntime.clearToastDismissTimer(toast);
+      const recordedToast = effects.recordedToasts[0];
       if (recordedToast && (recordedToast.severity === "warning" || recordedToast.severity === "error")) {
         toastRuntime.recordFailureToast(recordedToast);
       }
-      const scheduledToast = scheduledToasts[0];
+      const scheduledToast = effects.scheduledToasts[0];
       if (scheduledToast) toastRuntime.scheduleToastDismiss(scheduledToast);
       if (collapsedExpansion) toastRuntime.resumeToastDismissTimers();
     },

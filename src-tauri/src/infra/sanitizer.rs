@@ -106,107 +106,64 @@ fn filter_srcset(srcset: &str) -> Option<String> {
     (!filtered.is_empty()).then_some(filtered)
 }
 
+#[derive(Default)]
+struct PrefilterState {
+    in_tag: bool,
+    quote: Option<u8>,
+}
+
+impl PrefilterState {
+    /// Handles bytes that need no srcset inspection: markup outside tags,
+    /// quoted values, and tag terminators. Returns whether the byte was consumed.
+    fn consume_plain(&mut self, byte: u8) -> bool {
+        if !self.in_tag {
+            if byte == b'<' {
+                self.in_tag = true;
+            }
+            return true;
+        }
+
+        if let Some(quote_byte) = self.quote {
+            if byte == quote_byte {
+                self.quote = None;
+            }
+            return true;
+        }
+
+        if byte == b'>' {
+            self.in_tag = false;
+            return true;
+        }
+
+        false
+    }
+}
+
 fn prefilter_srcset_attributes(raw: &str) -> String {
     let bytes = raw.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(raw.len());
     let mut index = 0;
-    let mut in_tag = false;
-    let mut quote: Option<u8> = None;
+    let mut state = PrefilterState::default();
 
     while index < bytes.len() {
         let byte = bytes[index];
-        if !in_tag {
-            out.push(byte);
-            if byte == b'<' {
-                in_tag = true;
-            }
-            index += 1;
-            continue;
-        }
-
-        if let Some(quote_byte) = quote {
-            out.push(byte);
-            if byte == quote_byte {
-                quote = None;
-            }
-            index += 1;
-            continue;
-        }
-
-        if byte == b'>' {
-            in_tag = false;
+        if state.consume_plain(byte) {
             out.push(byte);
             index += 1;
             continue;
         }
 
-        // A quote only opens a quoted value when it follows `=`; a quote
-        // inside an unquoted value is literal text, not a delimiter.
-        let follows_equals = index > 0
-            && bytes[..index]
-                .iter()
-                .rev()
-                .find(|candidate| !candidate.is_ascii_whitespace())
-                .is_some_and(|candidate| *candidate == b'=');
-        if follows_equals && matches!(byte, b'"' | b'\'') {
-            quote = Some(byte);
+        if opens_quoted_value(bytes, index, byte) {
+            state.quote = Some(byte);
             out.push(byte);
             index += 1;
             continue;
         }
 
-        // Only treat `srcset` as an attribute when it follows whitespace,
-        // `>`, or `/`, so `data-srcset` and similar names pass through.
-        let preceded_by_separator =
-            index == 0 || matches!(bytes[index - 1], b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/');
-        if preceded_by_separator
-            && bytes[index..].len() >= 6
-            && bytes[index..index + 6].eq_ignore_ascii_case(b"srcset")
-        {
-            let mut cursor = index + 6;
-            while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
-                cursor += 1;
-            }
-            if cursor < bytes.len() && bytes[cursor] == b'=' {
-                cursor += 1;
-                while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
-                    cursor += 1;
-                }
-                let (value, next) = if cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'')
-                {
-                    let quote_byte = bytes[cursor];
-                    let start = cursor + 1;
-                    let end = bytes[start..]
-                        .iter()
-                        .position(|candidate| *candidate == quote_byte)
-                        .map(|offset| start + offset)
-                        .unwrap_or(bytes.len());
-                    (
-                        &raw[start..end],
-                        end.min(bytes.len()) + usize::from(end < bytes.len()),
-                    )
-                } else {
-                    let start = cursor;
-                    let end = bytes[start..]
-                        .iter()
-                        .position(|candidate| candidate.is_ascii_whitespace() || *candidate == b'>')
-                        .map(|offset| start + offset)
-                        .unwrap_or(bytes.len());
-                    (&raw[start..end], end)
-                };
-                if let Some(filtered) = filter_srcset(&decode_html_entities(value)) {
-                    out.extend_from_slice(b"srcset=\"");
-                    out.extend_from_slice(
-                        filtered
-                            .replace('&', "&amp;")
-                            .replace('"', "&quot;")
-                            .as_bytes(),
-                    );
-                    out.push(b'"');
-                }
-                index = next;
-                continue;
-            }
+        if let Some((value, next)) = read_srcset_attribute(raw, bytes, index) {
+            write_filtered_srcset(&mut out, value);
+            index = next;
+            continue;
         }
 
         out.push(byte);
@@ -214,6 +171,93 @@ fn prefilter_srcset_attributes(raw: &str) -> String {
     }
 
     String::from_utf8(out).expect("prefilter preserves valid UTF-8")
+}
+
+// A quote only opens a quoted value when it follows `=`; a quote
+// inside an unquoted value is literal text, not a delimiter.
+fn opens_quoted_value(bytes: &[u8], index: usize, byte: u8) -> bool {
+    if !matches!(byte, b'"' | b'\'') {
+        return false;
+    }
+    index > 0
+        && bytes[..index]
+            .iter()
+            .rev()
+            .find(|candidate| !candidate.is_ascii_whitespace())
+            .is_some_and(|candidate| *candidate == b'=')
+}
+
+// Only treat `srcset` as an attribute when it follows whitespace,
+// `>`, or `/`, so `data-srcset` and similar names pass through.
+fn is_srcset_attribute_at(bytes: &[u8], index: usize) -> bool {
+    let preceded_by_separator =
+        index == 0 || matches!(bytes[index - 1], b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/');
+    preceded_by_separator
+        && bytes[index..].len() >= 6
+        && bytes[index..index + 6].eq_ignore_ascii_case(b"srcset")
+}
+
+fn skip_ascii_whitespace(bytes: &[u8], mut cursor: usize) -> usize {
+    while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+        cursor += 1;
+    }
+    cursor
+}
+
+fn read_quoted_srcset_value<'a>(raw: &'a str, bytes: &[u8], cursor: usize) -> (&'a str, usize) {
+    let quote_byte = bytes[cursor];
+    let start = cursor + 1;
+    let end = bytes[start..]
+        .iter()
+        .position(|candidate| *candidate == quote_byte)
+        .map(|offset| start + offset)
+        .unwrap_or(bytes.len());
+    (
+        &raw[start..end],
+        end.min(bytes.len()) + usize::from(end < bytes.len()),
+    )
+}
+
+fn read_unquoted_srcset_value<'a>(raw: &'a str, bytes: &[u8], cursor: usize) -> (&'a str, usize) {
+    let start = cursor;
+    let end = bytes[start..]
+        .iter()
+        .position(|candidate| candidate.is_ascii_whitespace() || *candidate == b'>')
+        .map(|offset| start + offset)
+        .unwrap_or(bytes.len());
+    (&raw[start..end], end)
+}
+
+fn read_srcset_attribute<'a>(raw: &'a str, bytes: &[u8], index: usize) -> Option<(&'a str, usize)> {
+    if !is_srcset_attribute_at(bytes, index) {
+        return None;
+    }
+
+    let cursor = skip_ascii_whitespace(bytes, index + 6);
+    if bytes.get(cursor) != Some(&b'=') {
+        return None;
+    }
+
+    let cursor = skip_ascii_whitespace(bytes, cursor + 1);
+    if matches!(bytes.get(cursor), Some(b'"' | b'\'')) {
+        Some(read_quoted_srcset_value(raw, bytes, cursor))
+    } else {
+        Some(read_unquoted_srcset_value(raw, bytes, cursor))
+    }
+}
+
+fn write_filtered_srcset(out: &mut Vec<u8>, value: &str) {
+    let Some(filtered) = filter_srcset(&decode_html_entities(value)) else {
+        return;
+    };
+    out.extend_from_slice(b"srcset=\"");
+    out.extend_from_slice(
+        filtered
+            .replace('&', "&amp;")
+            .replace('"', "&quot;")
+            .as_bytes(),
+    );
+    out.push(b'"');
 }
 
 /// Decode the character references a `srcset` value may carry before
