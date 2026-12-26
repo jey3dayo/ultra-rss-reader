@@ -31,8 +31,81 @@ type FeedMutationEditorState<ExtraState extends object = object> = {
 
 export type FeedEditorState<ExtraState extends object = object> = FeedMutationEditorState<ExtraState>;
 
+type FeedEditPlan = {
+  rename: { title: string } | null;
+  url: { url: string } | null;
+  folder: { folderId: string | null } | null;
+  display: { preset: FeedEditDisplayPreset } | null;
+};
+
+type FeedEditStepResults = Record<FeedEditStepOutcome["step"], boolean>;
+
+const FEED_EDIT_STEPS: readonly FeedEditStepOutcome["step"][] = ["rename", "url", "folder", "display"];
+
 export function validateFeedEditTitle(title: string): FeedEditTitleError | null {
   return normalizeRenameInput(title) === "" ? "required" : null;
+}
+
+function buildFeedEditPlan(
+  feed: SubmitFeedEditsParams["feed"],
+  title: string,
+  feedUrl: string | null,
+  displayPreset: FeedEditDisplayPreset,
+  resolvedFolderId: string | null,
+): FeedEditPlan {
+  const trimmedTitle = normalizeRenameInput(title);
+  const trimmedFeedUrl = feedUrl?.trim() ?? null;
+  const currentDisplayPreset = resolveFeedDisplayPreset(feed);
+  return {
+    rename: trimmedTitle !== feed.title ? { title: trimmedTitle } : null,
+    url: trimmedFeedUrl !== null && trimmedFeedUrl !== feed.url ? { url: trimmedFeedUrl } : null,
+    folder: resolvedFolderId !== feed.folder_id ? { folderId: resolvedFolderId } : null,
+    display: displayPreset !== currentDisplayPreset ? { preset: displayPreset } : null,
+  };
+}
+
+async function runRenameStep(
+  feedId: string,
+  title: string,
+  renameErrorMessage: SubmitFeedEditsParams["renameErrorMessage"],
+  reportError: SubmitFeedEditsParams["reportError"],
+): Promise<boolean> {
+  const result = await renameFeed(feedId, title);
+  if (Result.isFailure(result)) {
+    reportError(renameErrorMessage(Result.unwrapError(result)));
+    return false;
+  }
+  return true;
+}
+
+async function runUrlStep(
+  feedId: string,
+  url: string,
+  updateUrlErrorMessage: SubmitFeedEditsParams["updateUrlErrorMessage"],
+  reportError: SubmitFeedEditsParams["reportError"],
+): Promise<boolean> {
+  const result = await updateFeedUrl(feedId, url);
+  if (Result.isFailure(result)) {
+    reportError(updateUrlErrorMessage(Result.unwrapError(result)));
+    return false;
+  }
+  return true;
+}
+
+async function runDisplayStep(
+  feedId: string,
+  displayPreset: FeedEditDisplayPreset,
+  updateDisplaySettings: SubmitFeedEditsParams["updateDisplaySettings"],
+): Promise<boolean> {
+  const nextModes = displayPresetToTriStateModes(displayPreset);
+  return updateDisplaySettings(feedId, nextModes.readerMode, nextModes.webPreviewMode);
+}
+
+function collectStepOutcomes(plan: FeedEditPlan, results: FeedEditStepResults): FeedEditStepOutcome[] {
+  return FEED_EDIT_STEPS.filter((step) => plan[step] !== null).map((step) => ({
+    step,
+    succeeded: results[step],
+  }));
 }
 
 export async function submitFeedEdits({
@@ -49,7 +122,6 @@ export async function submitFeedEdits({
   updateFeedFolder,
   updateDisplaySettings,
 }: SubmitFeedEditsParams): Promise<SubmitFeedEditsResult> {
-  const trimmed = normalizeRenameInput(title);
   const folderResult = await createFolderIfNeededResult({
     accountId: feed.account_id,
     selectedFolderId: folderSelection.selectedFolderId,
@@ -63,78 +135,21 @@ export async function submitFeedEdits({
     return { success: false, partialOutcomes: null };
   }
 
-  const resolvedFolderId = Result.unwrap(folderResult);
-  const didRename = trimmed !== feed.title;
-  const trimmedFeedUrl = feedUrl?.trim() ?? null;
-  const didUpdateUrl = trimmedFeedUrl !== null && trimmedFeedUrl !== feed.url;
-  const didMoveFolder = resolvedFolderId !== feed.folder_id;
-  const currentDisplayPreset = resolveFeedDisplayPreset(feed);
-  const didUpdateDisplayMode = displayPreset !== currentDisplayPreset;
-  let renameSucceeded = true;
-  let urlSucceeded = true;
-  let folderMoveSucceeded = true;
-  let displaySettingsSucceeded = true;
+  const plan = buildFeedEditPlan(feed, title, feedUrl, displayPreset, Result.unwrap(folderResult));
+  const results: FeedEditStepResults = {
+    rename:
+      plan.rename === null ? true : await runRenameStep(feed.id, plan.rename.title, renameErrorMessage, reportError),
+    url: plan.url === null ? true : await runUrlStep(feed.id, plan.url.url, updateUrlErrorMessage, reportError),
+    folder: plan.folder === null ? true : await updateFeedFolder({ feedId: feed.id, folderId: plan.folder.folderId }),
+    display: plan.display === null ? true : await runDisplayStep(feed.id, plan.display.preset, updateDisplaySettings),
+  };
 
-  if (didRename) {
-    Result.pipe(
-      await renameFeed(feed.id, trimmed),
-      Result.inspect(() => {
-        renameSucceeded = true;
-      }),
-      Result.inspectError((error) => {
-        renameSucceeded = false;
-        reportError(renameErrorMessage(error));
-      }),
-    );
-  }
-
-  if (didUpdateUrl) {
-    Result.pipe(
-      await updateFeedUrl(feed.id, trimmedFeedUrl),
-      Result.inspect(() => {
-        urlSucceeded = true;
-      }),
-      Result.inspectError((error) => {
-        urlSucceeded = false;
-        reportError(updateUrlErrorMessage(error));
-      }),
-    );
-  }
-
-  if (didMoveFolder) {
-    folderMoveSucceeded = await updateFeedFolder({
-      feedId: feed.id,
-      folderId: resolvedFolderId,
-    });
-  }
-
-  if (didUpdateDisplayMode) {
-    const nextModes = displayPresetToTriStateModes(displayPreset);
-    displaySettingsSucceeded = await updateDisplaySettings(feed.id, nextModes.readerMode, nextModes.webPreviewMode);
-  }
-
+  const outcomes = collectStepOutcomes(plan, results);
   invalidateFeedEditQueries(
     queryClient,
-    (didMoveFolder && folderMoveSucceeded) ||
-      (didRename && renameSucceeded) ||
-      (didUpdateUrl && urlSucceeded) ||
-      (didUpdateDisplayMode && displaySettingsSucceeded),
+    outcomes.some((outcome) => outcome.succeeded),
   );
-
-  const success = renameSucceeded && urlSucceeded && folderMoveSucceeded && displaySettingsSucceeded;
-  const outcomes: FeedEditStepOutcome[] = [];
-  if (didRename) {
-    outcomes.push({ step: "rename", succeeded: renameSucceeded });
-  }
-  if (didUpdateUrl) {
-    outcomes.push({ step: "url", succeeded: urlSucceeded });
-  }
-  if (didMoveFolder) {
-    outcomes.push({ step: "folder", succeeded: folderMoveSucceeded });
-  }
-  if (didUpdateDisplayMode) {
-    outcomes.push({ step: "display", succeeded: displaySettingsSucceeded });
-  }
+  const success = outcomes.every((outcome) => outcome.succeeded);
   const isPartial = outcomes.some((outcome) => outcome.succeeded) && outcomes.some((outcome) => !outcome.succeeded);
 
   return { success, partialOutcomes: isPartial ? outcomes : null };

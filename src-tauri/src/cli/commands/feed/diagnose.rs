@@ -133,159 +133,17 @@ impl CliCommand for FeedDiagnoseCommand {
             )));
         }
 
-        // Fetched with no DB connection open (see ReadOnlyDb's WAL-read-mark
-        // note). Distinct URLs are fetched once each.
-        let mut source_by_url: HashMap<String, SourceOutcome> = HashMap::new();
-        if matches!(network, NetworkAccess::Allowed) {
-            let provider = LocalProvider::try_new()?;
-            let distinct_urls = urls_needing_fetch(
-                &matches
-                    .iter()
-                    .map(|m| (m.account.kind.clone(), m.feed.url.clone()))
-                    .collect::<Vec<_>>(),
-            );
-            for url in distinct_urls {
-                let fetch_now = chrono::Utc::now();
-                let outcome = match provider
-                    .pull_entries(
-                        PullScope::Feed(FeedIdentifier::Local {
-                            feed_url: url.clone(),
-                        }),
-                        None,
-                    )
-                    .await
-                {
-                    Ok(result) => {
-                        // A source can hand back a bogus future-dated entry;
-                        // it must not become `source_newest` or count toward
-                        // `missed_before_last_sync`.
-                        let entry_dates: Vec<chrono::DateTime<chrono::Utc>> = result
-                            .entries
-                            .iter()
-                            .filter_map(|entry| entry.published_at.or(entry.updated_at))
-                            .filter(|date| *date <= fetch_now)
-                            .collect();
-                        let newest = entry_dates.iter().copied().max();
-                        SourceOutcome {
-                            status: SourceStatus::Fetched,
-                            newest,
-                            entry_dates,
-                            json: json!({
-                                "status": "fetched",
-                                "entry_count": result.entries.len(),
-                                "newest_entry_at": newest.map(|dt| dt.to_rfc3339()),
-                            }),
-                        }
-                    }
-                    Err(error) => SourceOutcome {
-                        status: SourceStatus::Unreachable,
-                        newest: None,
-                        entry_dates: Vec::new(),
-                        json: json!({
-                            "status": "unreachable",
-                            "error_class": error_class(&error),
-                            "message": error.to_string(),
-                        }),
-                    },
-                };
-                source_by_url.insert(url, outcome);
-            }
-        }
+        let source_by_url = fetch_sources(&matches, network).await?;
 
         let mut sections = Vec::with_capacity(matches.len());
         let mut any_unhealthy = false;
         for data in matches {
-            let is_freshrss = data.account.kind == ProviderKind::FreshRss;
-            let (source_json, source_status, source_newest, source_entry_dates) = if data
-                .account
-                .kind
-                == ProviderKind::Quarantined
-            {
-                (
-                    json!({ "status": "skipped" }),
-                    SourceStatus::Skipped,
-                    None,
-                    Vec::new(),
-                )
-            } else if matches!(network, NetworkAccess::Allowed) {
-                match source_by_url.get(&data.feed.url) {
-                    Some(outcome) => (
-                        outcome.json.clone(),
-                        outcome.status,
-                        outcome.newest,
-                        outcome.entry_dates.clone(),
-                    ),
-                    None => (
-                        json!({ "status": "unreachable", "error_class": "network", "message": "source fetch did not run" }),
-                        SourceStatus::Unreachable,
-                        None,
-                        Vec::new(),
-                    ),
-                }
-            } else {
-                (
-                    json!({ "status": "skipped" }),
-                    SourceStatus::Skipped,
-                    None,
-                    Vec::new(),
-                )
-            };
-
-            let outcome = derive_verdict(&VerdictInput {
-                provider_kind: data.account.kind.clone(),
-                source_status,
-                source_newest,
-                source_entry_dates,
-                app_newest_published_at: data.app_newest_published_at,
-                account_last_success_at: account_last_success_at_for_verdict(&data),
-                account_sync_interval: data.account_sync_interval,
-                feed_scope_synced: data.feed_scope_synced,
-            });
-            if outcome.verdict.is_unhealthy() {
-                any_unhealthy = true;
-            }
-
-            let mut section = json!({
-                "account_id": data.account.id.0,
-                "feed_id": data.feed.id.0,
-                "feed_url": data.feed.url,
-                "provider_kind": provider_kind_label(&data.account.kind),
-                "source": source_json,
-                "app": {
-                    "article_count": data.app_article_count,
-                    "newest_published_at": data.app_newest_published_at.map(|dt| dt.to_rfc3339()),
-                    "newest_fetched_at": data.app_newest_fetched_at.map(|dt| dt.to_rfc3339()),
-                },
-                "sync_state": {
-                    "feed": data.feed_scope,
-                    "account_greader_all": data.account_greader_all,
-                    "account_greader_all_timestamp": data.account_greader_all_timestamp_rfc3339,
-                    "account_greader_remote_state_full": data.account_greader_remote_state_full,
-                    "scheduler": data.scheduler,
-                    "local_feed": data.local_feed_scope,
-                },
-                "verdict": outcome.verdict.as_str(),
-                "hint": outcome.hint.map(Hint::as_str),
-            });
-            if is_freshrss {
-                section["missed_before_last_sync"] = json!(outcome.missed_before_last_sync);
-            }
+            let (section, unhealthy) = build_section(data, network, &source_by_url);
+            any_unhealthy |= unhealthy;
             sections.push(section);
         }
 
-        let human = sections
-            .iter()
-            .map(|section| {
-                format!(
-                    "{} ({}) verdict={} hint={}",
-                    section["feed_id"],
-                    section["provider_kind"],
-                    section["verdict"],
-                    section["hint"]
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let human = format_human_sections(&sections);
 
         Ok(CommandOutput {
             human,
@@ -293,6 +151,177 @@ impl CliCommand for FeedDiagnoseCommand {
             exit_code: any_unhealthy.then_some(CliExitCode::DiagnosisUnhealthy),
         })
     }
+}
+
+struct ResolvedSource {
+    json: Value,
+    status: SourceStatus,
+    newest: Option<chrono::DateTime<chrono::Utc>>,
+    entry_dates: Vec<chrono::DateTime<chrono::Utc>>,
+}
+
+// Fetched with no DB connection open (see ReadOnlyDb's WAL-read-mark note).
+// Distinct URLs are fetched once each.
+async fn fetch_sources(
+    matches: &[MatchDbData],
+    network: NetworkAccess,
+) -> CliResult<HashMap<String, SourceOutcome>> {
+    let mut source_by_url = HashMap::new();
+    if !matches!(network, NetworkAccess::Allowed) {
+        return Ok(source_by_url);
+    }
+    let provider = LocalProvider::try_new()?;
+    let distinct_urls = urls_needing_fetch(
+        &matches
+            .iter()
+            .map(|m| (m.account.kind.clone(), m.feed.url.clone()))
+            .collect::<Vec<_>>(),
+    );
+    for url in distinct_urls {
+        let outcome = fetch_source(&provider, &url).await;
+        source_by_url.insert(url, outcome);
+    }
+    Ok(source_by_url)
+}
+
+async fn fetch_source(provider: &LocalProvider, url: &str) -> SourceOutcome {
+    let fetch_now = chrono::Utc::now();
+    match provider
+        .pull_entries(
+            PullScope::Feed(FeedIdentifier::Local {
+                feed_url: url.to_string(),
+            }),
+            None,
+        )
+        .await
+    {
+        Ok(result) => {
+            // A source can hand back a bogus future-dated entry;
+            // it must not become `source_newest` or count toward
+            // `missed_before_last_sync`.
+            let entry_dates: Vec<chrono::DateTime<chrono::Utc>> = result
+                .entries
+                .iter()
+                .filter_map(|entry| entry.published_at.or(entry.updated_at))
+                .filter(|date| *date <= fetch_now)
+                .collect();
+            let newest = entry_dates.iter().copied().max();
+            SourceOutcome {
+                status: SourceStatus::Fetched,
+                newest,
+                entry_dates,
+                json: json!({
+                    "status": "fetched",
+                    "entry_count": result.entries.len(),
+                    "newest_entry_at": newest.map(|dt| dt.to_rfc3339()),
+                }),
+            }
+        }
+        Err(error) => SourceOutcome {
+            status: SourceStatus::Unreachable,
+            newest: None,
+            entry_dates: Vec::new(),
+            json: json!({
+                "status": "unreachable",
+                "error_class": error_class(&error),
+                "message": error.to_string(),
+            }),
+        },
+    }
+}
+
+fn skipped_source() -> ResolvedSource {
+    ResolvedSource {
+        json: json!({ "status": "skipped" }),
+        status: SourceStatus::Skipped,
+        newest: None,
+        entry_dates: Vec::new(),
+    }
+}
+
+fn resolve_source(
+    data: &MatchDbData,
+    network: NetworkAccess,
+    source_by_url: &HashMap<String, SourceOutcome>,
+) -> ResolvedSource {
+    if data.account.kind == ProviderKind::Quarantined {
+        return skipped_source();
+    }
+    if !matches!(network, NetworkAccess::Allowed) {
+        return skipped_source();
+    }
+    match source_by_url.get(&data.feed.url) {
+        Some(outcome) => ResolvedSource {
+            json: outcome.json.clone(),
+            status: outcome.status,
+            newest: outcome.newest,
+            entry_dates: outcome.entry_dates.clone(),
+        },
+        None => ResolvedSource {
+            json: json!({ "status": "unreachable", "error_class": "network", "message": "source fetch did not run" }),
+            status: SourceStatus::Unreachable,
+            newest: None,
+            entry_dates: Vec::new(),
+        },
+    }
+}
+
+fn build_section(
+    data: MatchDbData,
+    network: NetworkAccess,
+    source_by_url: &HashMap<String, SourceOutcome>,
+) -> (Value, bool) {
+    let source = resolve_source(&data, network, source_by_url);
+    let outcome = derive_verdict(&VerdictInput {
+        provider_kind: data.account.kind.clone(),
+        source_status: source.status,
+        source_newest: source.newest,
+        source_entry_dates: source.entry_dates,
+        app_newest_published_at: data.app_newest_published_at,
+        account_last_success_at: account_last_success_at_for_verdict(&data),
+        account_sync_interval: data.account_sync_interval,
+        feed_scope_synced: data.feed_scope_synced,
+    });
+
+    let mut section = json!({
+        "account_id": data.account.id.0,
+        "feed_id": data.feed.id.0,
+        "feed_url": data.feed.url,
+        "provider_kind": provider_kind_label(&data.account.kind),
+        "source": source.json,
+        "app": {
+            "article_count": data.app_article_count,
+            "newest_published_at": data.app_newest_published_at.map(|dt| dt.to_rfc3339()),
+            "newest_fetched_at": data.app_newest_fetched_at.map(|dt| dt.to_rfc3339()),
+        },
+        "sync_state": {
+            "feed": data.feed_scope,
+            "account_greader_all": data.account_greader_all,
+            "account_greader_all_timestamp": data.account_greader_all_timestamp_rfc3339,
+            "account_greader_remote_state_full": data.account_greader_remote_state_full,
+            "scheduler": data.scheduler,
+            "local_feed": data.local_feed_scope,
+        },
+        "verdict": outcome.verdict.as_str(),
+        "hint": outcome.hint.map(Hint::as_str),
+    });
+    if data.account.kind == ProviderKind::FreshRss {
+        section["missed_before_last_sync"] = json!(outcome.missed_before_last_sync);
+    }
+    (section, outcome.verdict.is_unhealthy())
+}
+
+fn format_human_sections(sections: &[Value]) -> String {
+    sections
+        .iter()
+        .map(|section| {
+            format!(
+                "{} ({}) verdict={} hint={}",
+                section["feed_id"], section["provider_kind"], section["verdict"], section["hint"]
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 impl FeedDiagnoseCommand {

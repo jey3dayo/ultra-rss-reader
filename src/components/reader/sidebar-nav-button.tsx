@@ -77,6 +77,96 @@ const selectedIndicatorVariants = cva(
   },
 );
 
+type SidebarNavButtonSelection = {
+  selected: boolean;
+  activePane: boolean;
+  selectedIndicatorMode: NonNullable<SidebarNavButtonProps["selectedIndicatorMode"]>;
+  selectedIndicatorTone: NonNullable<SidebarNavButtonProps["selectedIndicatorTone"]>;
+};
+
+type SidebarNavButtonTokens = ReturnType<typeof getSidebarDensityTokens>;
+
+function selectedSurfaceClassName(activePane: boolean): string {
+  return activePane
+    ? "bg-[image:var(--sidebar-selection-gradient)] text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-selection-gradient)]"
+    : "bg-[image:var(--sidebar-selection-gradient)] text-sidebar-foreground focus-visible:bg-[image:var(--sidebar-selection-gradient)]";
+}
+
+function selectedIndicatorClassName(selection: SidebarNavButtonSelection): string | undefined {
+  if (selection.selectedIndicatorMode === "hidden") {
+    return undefined;
+  }
+  return cn(
+    selectedIndicatorVariants({
+      tone: selection.activePane ? selection.selectedIndicatorTone : "neutral",
+    }),
+    selection.selectedIndicatorMode === "hide-on-row-hover" &&
+      "group-hover/feed-row:before:opacity-0 group-focus-within/feed-row:before:opacity-0",
+  );
+}
+
+function selectedNavButtonClassName(selection: SidebarNavButtonSelection): string {
+  return cn(selectedSurfaceClassName(selection.activePane), selectedIndicatorClassName(selection));
+}
+
+function navButtonClassName({
+  selection,
+  size,
+  tokens,
+  className,
+}: {
+  selection: SidebarNavButtonSelection;
+  size: NonNullable<SidebarNavButtonProps["size"]>;
+  tokens: SidebarNavButtonTokens;
+  className: string | undefined;
+}): string {
+  return cn(
+    "motion-contextual-surface relative flex w-full items-center justify-between overflow-hidden rounded-md text-sm select-none transition-[background-color,color,box-shadow] duration-150 focus:outline-none motion-reduce:transition-none",
+    tokens.navButtonPaddingX,
+    size === "default" ? "min-h-11 py-2" : tokens.navButton,
+    selection.selected
+      ? selectedNavButtonClassName(selection)
+      : "text-sidebar-foreground hover:bg-[var(--sidebar-hover-surface)] hover:text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-focus-gradient)] focus-visible:text-[var(--sidebar-selection-foreground)]",
+    className,
+  );
+}
+
+function trailingClassName({
+  selected,
+  activePane,
+  trailingClassName: trailingClassNameOverride,
+}: {
+  selected: boolean;
+  activePane: boolean;
+  trailingClassName: string | undefined;
+}): string {
+  return cn(
+    SIDEBAR_RIGHT_RAIL_CLASS_NAME,
+    "text-[0.75rem] font-medium text-[var(--sidebar-foreground-muted-strong)]",
+    selected && activePane && "text-[var(--sidebar-selection-muted)]",
+    trailingClassNameOverride,
+  );
+}
+
+function resolveExactUnreadCountDescription({
+  trailingTitle,
+  trailingIsLeaving,
+  ariaLabel,
+  ariaDescribedBy,
+  exactUnreadCountId,
+}: {
+  trailingTitle: string | undefined;
+  trailingIsLeaving: boolean;
+  ariaLabel: string | undefined;
+  ariaDescribedBy: string | undefined;
+  exactUnreadCountId: string;
+}) {
+  const showExactUnreadCount = Boolean(trailingTitle) && !trailingIsLeaving;
+  const exactUnreadCountDescribedBy = showExactUnreadCount && ariaLabel ? exactUnreadCountId : undefined;
+  const mergedAriaDescribedBy = [ariaDescribedBy, exactUnreadCountDescribedBy].filter(Boolean).join(" ") || undefined;
+  return { showExactUnreadCount, exactUnreadCountDescribedBy, mergedAriaDescribedBy };
+}
+
 export function SidebarNavButton({
   children,
   className,
@@ -90,7 +180,7 @@ export function SidebarNavButton({
   density = "normal",
   ref,
   trailing,
-  trailingClassName,
+  trailingClassName: trailingClassNameOverride,
   trailingTitle,
   trailingKeepLastOnClear = false,
   type = "button",
@@ -102,20 +192,25 @@ export function SidebarNavButton({
   const tokens = getSidebarDensityTokens(density);
   const focusedPane = useUiStore((state) => state.focusedPane);
   const activePane = activePaneProp ?? focusedPane === "sidebar";
-  const trailingClassNames = cn(
-    SIDEBAR_RIGHT_RAIL_CLASS_NAME,
-    "text-[0.75rem] font-medium text-[var(--sidebar-foreground-muted-strong)]",
-    selected && activePane && "text-[var(--sidebar-selection-muted)]",
-    trailingClassName,
-  );
+  const selection: SidebarNavButtonSelection = {
+    selected,
+    activePane,
+    selectedIndicatorMode,
+    selectedIndicatorTone,
+  };
 
   const { trailing: resolvedTrailing, isLeaving: trailingIsLeaving } = useSidebarNavButtonTrailing({
     trailing,
     keepLastOnClear: trailingKeepLastOnClear,
   });
-  const showExactUnreadCount = Boolean(trailingTitle) && !trailingIsLeaving;
-  const exactUnreadCountDescribedBy = showExactUnreadCount && ariaLabel ? exactUnreadCountId : undefined;
-  const mergedAriaDescribedBy = [ariaDescribedBy, exactUnreadCountDescribedBy].filter(Boolean).join(" ") || undefined;
+  const { showExactUnreadCount, exactUnreadCountDescribedBy, mergedAriaDescribedBy } =
+    resolveExactUnreadCountDescription({
+      trailingTitle,
+      trailingIsLeaving,
+      ariaLabel,
+      ariaDescribedBy,
+      exactUnreadCountId,
+    });
 
   return (
     <button
@@ -125,25 +220,7 @@ export function SidebarNavButton({
       aria-describedby={mergedAriaDescribedBy}
       data-sidebar-navigation-target={registerSidebarNavigationTarget ? "true" : undefined}
       data-active-pane={selected ? String(activePane) : undefined}
-      className={cn(
-        "motion-contextual-surface relative flex w-full items-center justify-between overflow-hidden rounded-md text-sm select-none transition-[background-color,color,box-shadow] duration-150 focus:outline-none motion-reduce:transition-none",
-        tokens.navButtonPaddingX,
-        size === "default" ? "min-h-11 py-2" : tokens.navButton,
-        selected
-          ? cn(
-              activePane
-                ? "bg-[image:var(--sidebar-selection-gradient)] text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-selection-gradient)]"
-                : "bg-[image:var(--sidebar-selection-gradient)] text-sidebar-foreground focus-visible:bg-[image:var(--sidebar-selection-gradient)]",
-              selectedIndicatorMode !== "hidden" &&
-                selectedIndicatorVariants({
-                  tone: activePane ? selectedIndicatorTone : "neutral",
-                }),
-              selectedIndicatorMode === "hide-on-row-hover" &&
-                "group-hover/feed-row:before:opacity-0 group-focus-within/feed-row:before:opacity-0",
-            )
-          : "text-sidebar-foreground hover:bg-[var(--sidebar-hover-surface)] hover:text-[var(--sidebar-selection-foreground)] focus-visible:bg-[image:var(--sidebar-focus-gradient)] focus-visible:text-[var(--sidebar-selection-foreground)]",
-        className,
-      )}
+      className={navButtonClassName({ selection, size, tokens, className })}
       {...props}
     >
       <span
@@ -154,7 +231,11 @@ export function SidebarNavButton({
       <SidebarNavButtonTrailingBadge
         trailing={resolvedTrailing}
         isLeaving={trailingIsLeaving}
-        className={trailingClassNames}
+        className={trailingClassName({
+          selected,
+          activePane,
+          trailingClassName: trailingClassNameOverride,
+        })}
         title={trailingTitle}
       />
       {showExactUnreadCount ? (
