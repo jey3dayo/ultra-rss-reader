@@ -817,7 +817,8 @@ describe("SettingsModal", () => {
       } else {
         expect(useUiStore.getState()).toMatchObject({
           settingsOpen: true,
-          settingsAccountId: account.id,
+          settingsCategory: "sync",
+          settingsSyncAccountId: account.id,
           isAddFeedDialogOpen: false,
           subscriptionsWorkspace: null,
         });

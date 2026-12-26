@@ -6,7 +6,14 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
-import { Input, LabeledSelectRow, LabeledSwitchRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
+import {
+  Input,
+  LabeledControlRow,
+  LabeledSelectRow,
+  LabeledSwitchRow,
+  SettingsInfoPopover,
+  SurfaceCard,
+} from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useUiStore } from "@/stores/ui-store";
 import { type LocalAccountSyncResult, useLocalAccountSync } from "./hooks/use-local-account-sync";
@@ -14,8 +21,22 @@ import { type LocalAccountSyncResult, useLocalAccountSync } from "./hooks/use-lo
 function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation("settings");
   return (
-    <SettingsSection heading={t("sync.local_heading")} note={t("sync.local_note")} surface="flat">
-      {children}
+    <SettingsSection
+      heading={t("sync.local_heading")}
+      headingAccessory={
+        <SettingsInfoPopover
+          title={t("account.local_sync_heading")}
+          content={t("account.local_sync_description")}
+          ariaLabel={t("account.local_sync_info_aria_label")}
+        />
+      }
+      surface="flat"
+    >
+      <div className="min-w-0 space-y-3">
+        <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_description")}</p>
+        <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_note")}</p>
+        {children}
+      </div>
     </SettingsSection>
   );
 }
@@ -92,10 +113,8 @@ function LocalAccountSyncAccount({
 
   return (
     <LocalSyncSectionFrame>
-      <div className="min-w-0 space-y-4">
-        {accountPicker}
-        <LocalAccountSyncBody accountId={account.id} controls={controls} disabled={isSyncing || isSetupActive} />
-      </div>
+      {accountPicker}
+      <LocalAccountSyncBody accountId={account.id} controls={controls} disabled={isSyncing || isSetupActive} />
     </LocalSyncSectionFrame>
   );
 }
@@ -125,6 +144,142 @@ function localSyncSummaryState({
   return enabled ? "on" : "paused";
 }
 
+function LocalSyncSavedFolder({
+  accountId,
+  controls,
+  disabled,
+}: {
+  accountId: string;
+  controls: LocalAccountSyncResult;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation("settings");
+  const savedFolderDisplay = controls.savedLocalSyncFolderPath ?? controls.savedLocalSyncFolderName;
+  if (!savedFolderDisplay) {
+    return (
+      <LabeledControlRow label={t("sync.folder_location")}>
+        <span className="text-sm text-foreground-soft">{t("sync.folder_unset")}</span>
+      </LabeledControlRow>
+    );
+  }
+  return (
+    <SyncFolderLocation
+      key={savedFolderDisplay}
+      accountId={accountId}
+      folderName={controls.savedLocalSyncFolderName}
+      folderPath={controls.savedLocalSyncFolderPath}
+      disabled={disabled}
+    />
+  );
+}
+
+function LocalSyncStatusRows({
+  controls,
+  state,
+}: {
+  controls: LocalAccountSyncResult;
+  state: LocalSyncSummaryState | null;
+}) {
+  const { t } = useTranslation("settings");
+  if (!state) return null;
+  return (
+    <>
+      <LabeledControlRow label={t("tag_sync.status_label")}>
+        <span
+          role="status"
+          className={state === "attention" ? "text-sm text-state-danger-foreground" : "text-sm text-foreground-soft"}
+        >
+          {t(`tag_sync.summary_${state}`)}
+        </span>
+      </LabeledControlRow>
+      {controls.localSyncStatus ? (
+        <SyncStatusSummary
+          lastSyncAt={controls.localSyncStatus.lastSyncAt}
+          outboxCount={controls.localSyncStatus.outboxCount}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function LocalSyncFolderInput({
+  controls,
+  disabled,
+  saveDisabled,
+}: {
+  controls: LocalAccountSyncResult;
+  disabled: boolean;
+  saveDisabled: boolean;
+}) {
+  const { t } = useTranslation("settings");
+  return (
+    <div className="space-y-2">
+      <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
+        {t("account.local_sync_folder")}
+        <Input
+          value={controls.localSyncFolderPath}
+          placeholder={t("account.local_sync_folder_placeholder")}
+          disabled={disabled}
+          onChange={(event) => controls.setLocalSyncFolderPath(event.currentTarget.value)}
+        />
+      </label>
+      <SettingsLoadingActionButton
+        size="standalone"
+        onClick={controls.handleSaveLocalSyncFolder}
+        loading={controls.savingLocalSyncSettings}
+        loadingLabel={t("account.local_sync_saving")}
+        disabled={saveDisabled}
+      >
+        {t("account.local_sync_save")}
+      </SettingsLoadingActionButton>
+    </div>
+  );
+}
+
+function LocalSyncOperations({
+  controls,
+  disabled,
+  hasUnsavedFolderPath,
+}: {
+  controls: LocalAccountSyncResult;
+  disabled: boolean;
+  hasUnsavedFolderPath: boolean;
+}) {
+  const { t } = useTranslation("settings");
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <h4 className="font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground">
+        {t("account.local_sync_operations")}
+      </h4>
+      {hasUnsavedFolderPath ? (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("account.local_sync_save_first")}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <SettingsLoadingActionButton
+          size="standalone"
+          onClick={controls.handleExportLocalSyncOperations}
+          loading={controls.exportingLocalSyncOperations}
+          loadingLabel={t("account.local_sync_exporting")}
+          disabled={disabled}
+        >
+          {t("account.local_sync_export")}
+        </SettingsLoadingActionButton>
+        <SettingsLoadingActionButton
+          size="standalone"
+          onClick={controls.handleImportLocalSyncOperations}
+          loading={controls.importingLocalSyncOperations}
+          loadingLabel={t("account.local_sync_importing")}
+          disabled={disabled}
+        >
+          {t("account.local_sync_import")}
+        </SettingsLoadingActionButton>
+      </div>
+    </div>
+  );
+}
+
 function LocalAccountSyncBody({
   accountId,
   controls,
@@ -143,7 +298,11 @@ function LocalAccountSyncBody({
     controls.importingLocalSyncOperations;
   const localSyncDisabled = disabled || busy;
   const folderReady = controls.localSyncFolderPath.trim().length > 0;
-  const actionDisabled = localSyncDisabled || !folderReady;
+  const savedFolderPath = controls.savedLocalSyncFolderPath ?? "";
+  const hasUnsavedFolderPath =
+    controls.localSyncLoadState === "ready" && controls.localSyncFolderPath !== savedFolderPath;
+  const saveDisabled = localSyncDisabled || !folderReady;
+  const manualDisabled = localSyncDisabled || !folderReady || hasUnsavedFolderPath;
   const localSyncState = localSyncSummaryState({
     loadState: controls.localSyncLoadState,
     errorMessage: controls.localSyncErrorMessage,
@@ -155,29 +314,6 @@ function LocalAccountSyncBody({
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <div className="flex items-center gap-1">
-            <h3 className="text-sm font-semibold text-foreground">{t("account.local_sync_heading")}</h3>
-            <SettingsInfoPopover
-              title={t("account.local_sync_heading")}
-              content={t("account.local_sync_description")}
-              ariaLabel={t("account.local_sync_info_aria_label")}
-            />
-          </div>
-          {localSyncState ? (
-            <span
-              role="status"
-              className={
-                localSyncState === "attention" ? "text-xs text-state-danger-foreground" : "text-xs text-foreground-soft"
-              }
-            >
-              {t(`tag_sync.summary_${localSyncState}`)}
-            </span>
-          ) : null}
-        </div>
-        <p className="mt-1 text-sm text-foreground-soft">{t("account.local_sync_summary")}</p>
-      </div>
       {controls.localSyncErrorMessage ? (
         <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
           <p className="text-sm leading-[1.5]">{controls.localSyncErrorMessage}</p>
@@ -187,6 +323,9 @@ function LocalAccountSyncBody({
         <p role="status" className="text-sm text-foreground-soft">
           {tc("loading")}
         </p>
+      ) : null}
+      {controls.localSyncLoadState === "error" ? (
+        <LocalSyncStatusRows controls={controls} state={localSyncState} />
       ) : null}
       {controls.localSyncLoadState === "ready" ? (
         <>
@@ -203,60 +342,17 @@ function LocalAccountSyncBody({
               }
               checked={controls.localSyncEnabled}
               onChange={controls.handleToggleLocalSyncEnabled}
-              disabled={localSyncDisabled}
+              disabled={localSyncDisabled || hasUnsavedFolderPath}
             />
           </div>
-          <SyncFolderLocation
-            key={controls.savedLocalSyncFolderPath ?? controls.savedLocalSyncFolderName ?? "sync-folder"}
-            accountId={accountId}
-            folderName={controls.savedLocalSyncFolderName}
-            folderPath={controls.savedLocalSyncFolderPath}
-            disabled={localSyncDisabled}
+          <LocalSyncSavedFolder accountId={accountId} controls={controls} disabled={localSyncDisabled} />
+          <LocalSyncStatusRows controls={controls} state={localSyncState} />
+          <LocalSyncFolderInput controls={controls} disabled={localSyncDisabled} saveDisabled={saveDisabled} />
+          <LocalSyncOperations
+            controls={controls}
+            disabled={manualDisabled}
+            hasUnsavedFolderPath={hasUnsavedFolderPath}
           />
-          {controls.localSyncStatus ? (
-            <SyncStatusSummary
-              lastSyncAt={controls.localSyncStatus.lastSyncAt}
-              outboxCount={controls.localSyncStatus.outboxCount}
-            />
-          ) : null}
-          <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
-            {t("account.local_sync_folder")}
-            <Input
-              value={controls.localSyncFolderPath}
-              placeholder={t("account.local_sync_folder_placeholder")}
-              disabled={localSyncDisabled}
-              onChange={(event) => controls.setLocalSyncFolderPath(event.currentTarget.value)}
-            />
-          </label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <SettingsLoadingActionButton
-              size="standalone"
-              onClick={controls.handleSaveLocalSyncFolder}
-              loading={controls.savingLocalSyncSettings}
-              loadingLabel={t("account.local_sync_saving")}
-              disabled={actionDisabled}
-            >
-              {t("account.local_sync_save")}
-            </SettingsLoadingActionButton>
-            <SettingsLoadingActionButton
-              size="standalone"
-              onClick={controls.handleExportLocalSyncOperations}
-              loading={controls.exportingLocalSyncOperations}
-              loadingLabel={t("account.local_sync_exporting")}
-              disabled={actionDisabled}
-            >
-              {t("account.local_sync_export")}
-            </SettingsLoadingActionButton>
-            <SettingsLoadingActionButton
-              size="standalone"
-              onClick={controls.handleImportLocalSyncOperations}
-              loading={controls.importingLocalSyncOperations}
-              loadingLabel={t("account.local_sync_importing")}
-              disabled={actionDisabled}
-            >
-              {t("account.local_sync_import")}
-            </SettingsLoadingActionButton>
-          </div>
         </>
       ) : null}
     </div>

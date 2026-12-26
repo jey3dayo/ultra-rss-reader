@@ -1,18 +1,16 @@
 import { cva } from "class-variance-authority";
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagSyncSetting, FeedTagSyncStatus } from "@/api/schemas";
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
-import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SyncFolderLocation } from "@/components/settings/shared/sync-folder-location";
 import { SyncStatusSummary } from "@/components/settings/shared/sync-status-summary";
-import { LabeledSwitchRow } from "@/design-system";
+import { LabeledControlRow, LabeledSwitchRow } from "@/design-system";
 import type { useFeedTagSync } from "@/hooks/use-feed-tag-sync";
 
-import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 import { feedTagSyncSummary } from "./feed-tag-sync-summary";
 
 type ResumeProps = {
@@ -23,7 +21,7 @@ type ResumeProps = {
 
 function Resume({ changes, disabled, change }: ResumeProps) {
   const { t } = useTranslation("settings");
-  const [selection, setSelected] = useState<string[]>([]);
+  const [selection, setSelection] = useState<string[]>([]);
   const reviewed = changes.map((item) => item.id);
   const chosen = new Set(selection);
   const selected = changes
@@ -31,7 +29,7 @@ function Resume({ changes, disabled, change }: ResumeProps) {
     .map((item) => item.id);
   const selectedIds = new Set(selected);
   const choose = (id: string, on: boolean) => {
-    setSelected((current) => {
+    setSelection((current) => {
       if (on) return [...current, id];
       const linked = new Set(changes.filter((item) => item.requires === id).map((item) => item.id));
       return current.filter((value) => value !== id && !linked.has(value));
@@ -73,24 +71,11 @@ type Props = {
   retry: ReturnType<typeof useFeedTagSync>["retry"];
 };
 
-function FolderActions({
-  accountId,
-  pending,
-  change,
-  status,
-}: Pick<Props, "accountId" | "pending" | "change" | "status">) {
+function FolderActions({ pending, change, status }: Pick<Props, "pending" | "change" | "status">) {
   const { t } = useTranslation("settings");
   const [confirming, setConfirming] = useState(false);
   return (
     <div className="space-y-3">
-      <SyncFolderLocation
-        key={status?.sync_folder_path ?? status?.sync_folder_name ?? "sync-folder"}
-        accountId={accountId}
-        folderName={status?.sync_folder_name}
-        folderPath={status?.sync_folder_path}
-        disabled={pending}
-      />
-      <SyncStatusSummary lastSyncAt={status?.last_sync_at} outboxCount={status?.outbox_count} />
       <p className="text-sm text-foreground-soft">{t("tag_sync.actions_impact")}</p>
       {confirming ? (
         <div className="space-y-2">
@@ -156,7 +141,7 @@ function useSyncFeedback({ pending: configuring, failed, retry }: Pick<Props, "p
   };
 }
 
-const summaryStatusVariants = cva("text-xs", {
+const summaryStatusVariants = cva("text-sm", {
   variants: {
     attention: {
       true: "text-state-danger-foreground",
@@ -165,45 +150,149 @@ const summaryStatusVariants = cva("text-xs", {
   },
 });
 
-function FeedTagSyncDisclosure({
-  state,
-  children,
-}: {
-  state: ReturnType<typeof feedTagSyncSummary>;
-  children: ReactNode;
-}) {
+function FolderDetails({ defaultOpen, children }: { defaultOpen: boolean; children: ReactNode }) {
   const { t } = useTranslation("settings");
-  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
-  const [prevAttention, setPrevAttention] = useState(state === "attention");
-  const attention = state === "attention";
-  // Reset the manual override when attention-ness changes: entering attention
-  // re-opens by default, leaving it collapses, and neither persists as a
-  // manual choice. Render-phase update, so the reset lands before commit.
-  if (prevAttention !== attention) {
-    setPrevAttention(attention);
-    setManualOpen(null);
+  const [open, setOpen] = useState(defaultOpen);
+  const [prevDefaultOpen, setPrevDefaultOpen] = useState(defaultOpen);
+  // Re-open the details when the folder needs reconnecting, without overriding a later manual toggle.
+  if (prevDefaultOpen !== defaultOpen) {
+    setPrevDefaultOpen(defaultOpen);
+    if (defaultOpen) setOpen(true);
   }
-  const open = manualOpen ?? attention;
   return (
     <details
       open={open}
       onToggle={(event) => {
-        if (event.currentTarget.open !== open) setManualOpen(event.currentTarget.open);
+        if (event.currentTarget.open !== open) setOpen(event.currentTarget.open);
       }}
       className="group rounded-md border border-border bg-surface-1/60"
     >
-      <summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 font-medium">{t("tag_sync.heading")}</span>
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 font-medium">{t("tag_sync.folder_details")}</span>
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 border-t border-border p-3">{children}</div>
+    </details>
+  );
+}
+
+type SyncActionSectionProps = {
+  status?: FeedTagSyncStatus;
+  pending: boolean;
+  retrying: boolean;
+  succeeded: boolean;
+  handleRetry: () => Promise<void>;
+  change: (setting: FeedTagSyncSetting) => void;
+};
+
+function SyncConflictReports({
+  status,
+  pending,
+  change,
+}: Pick<SyncActionSectionProps, "status" | "pending" | "change">) {
+  const { t } = useTranslation("settings");
+  if (!status?.enabled) return null;
+  return (
+    <>
+      {status.report.unmatched > 0 && (
+        <p role="status" className="text-sm text-foreground-soft">
+          {t("tag_sync.unmatched", { total: status.report.unmatched })}
+        </p>
+      )}
+      {status.report.local_conflicts.length > 0 && (
+        <p role="status" className="break-words text-sm text-foreground-soft">
+          {t("tag_sync.local_conflicts", {
+            names: status.report.local_conflicts.join(t("tag_sync.local_conflicts_separator")),
+          })}
+        </p>
+      )}
+      {status.report.conflicts.map((pair) => (
+        <div key={`${pair.first}:${pair.second}`} className="space-y-2">
+          <p className="break-words text-sm">{t("tag_sync.conflict", { name: pair.name })}</p>
+          <SettingsActionButton disabled={pending} onClick={() => change({ action: "merge", ...pair })}>
+            {t("tag_sync.merge", { name: pair.name })}
+          </SettingsActionButton>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function SyncActionSection({ status, pending, retrying, succeeded, handleRetry, change }: SyncActionSectionProps) {
+  const { t } = useTranslation("settings");
+  if (status?.reconnect_required) {
+    return (
+      <p role="status" className="text-sm text-foreground-soft">
+        {t("tag_sync.reconnect_required")}
+      </p>
+    );
+  }
+  if (status?.configured && !status.enabled) {
+    return <Resume changes={status.changes} disabled={pending} change={change} />;
+  }
+  if (!status?.enabled) return null;
+  return (
+    <>
+      <p className="text-sm text-foreground-soft">{t("tag_sync.auto_sync")}</p>
+      <div className="flex flex-wrap gap-2">
+        <SettingsLoadingActionButton
+          disabled={pending}
+          loading={retrying}
+          loadingLabel={t("account.syncing_now")}
+          success={succeeded}
+          successLabel={t("account.sync_now_succeeded")}
+          onClick={() => void handleRetry()}
+        >
+          {t("tag_sync.sync_now")}
+        </SettingsLoadingActionButton>
+        <SettingsActionButton disabled={pending} onClick={() => change({ action: "pause" })}>
+          {t("tag_sync.pause")}
+        </SettingsActionButton>
+      </div>
+      <SyncConflictReports status={status} pending={pending} change={change} />
+    </>
+  );
+}
+
+function SyncStatusRows({
+  accountId,
+  status,
+  pending,
+  state,
+  change,
+}: {
+  accountId: string;
+  status?: FeedTagSyncStatus;
+  pending: boolean;
+  state: ReturnType<typeof feedTagSyncSummary>;
+  change: (setting: FeedTagSyncSetting) => void;
+}) {
+  const { t } = useTranslation("settings");
+  return (
+    <>
+      {status && !status.configured && (
+        <LabeledControlRow label={t("sync.folder_location")}>
+          <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
+            {t("tag_sync.choose")}
+          </SettingsActionButton>
+        </LabeledControlRow>
+      )}
+      {status?.configured && (
+        <SyncFolderLocation
+          key={status.sync_folder_path ?? status.sync_folder_name ?? "sync-folder"}
+          accountId={accountId}
+          folderName={status.sync_folder_name}
+          folderPath={status.sync_folder_path}
+          disabled={pending}
+        />
+      )}
+      <LabeledControlRow label={t("tag_sync.status_label")}>
         <span role="status" className={summaryStatusVariants({ attention: state === "attention" })}>
           {t(`tag_sync.summary_${state}`)}
         </span>
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-foreground-soft group-open:rotate-180" />
-      </summary>
-      <div className="space-y-3 border-t border-border p-3">
-        <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
-        {children}
-      </div>
-    </details>
+      </LabeledControlRow>
+      {status?.configured && <SyncStatusSummary lastSyncAt={status.last_sync_at} outboxCount={status.outbox_count} />}
+    </>
   );
 }
 
@@ -217,7 +306,6 @@ export function FeedTagSyncView({
   retry,
 }: Props) {
   const { t } = useTranslation("settings");
-  const disclosure = useContext(FeedTagSyncDisclosureContext);
   const { pending, retrying, succeeded, hasError, handleRetry, clearFeedback } = useSyncFeedback({
     pending: configuring,
     failed,
@@ -228,87 +316,34 @@ export function FeedTagSyncView({
     configure(setting);
   };
   const state = feedTagSyncSummary({ status, failed: hasError, pending, retrying });
-  const controls = (
-    <>
+
+  return (
+    <div className="space-y-3">
       <SyncErrors failed={hasError} reason={reason} />
       {failed && !status && (
         <SettingsActionButton disabled={pending} onClick={() => void handleRetry()}>
           {t("tag_sync.retry_status")}
         </SettingsActionButton>
       )}
-      {status && !status.configured && (
-        <SettingsActionButton disabled={pending} onClick={() => change({ action: "choose" })}>
-          {t("tag_sync.choose")}
-        </SettingsActionButton>
-      )}
-      {status?.reconnect_required ? (
-        <p role="status" className="text-sm text-foreground-soft">
-          {t("tag_sync.reconnect_required")}
-        </p>
-      ) : (
-        status?.configured && !status.enabled && <Resume changes={status.changes} disabled={pending} change={change} />
-      )}
+      <SyncStatusRows accountId={accountId} status={status} pending={pending} state={state} change={change} />
+      <SyncActionSection
+        status={status}
+        pending={pending}
+        retrying={retrying}
+        succeeded={succeeded}
+        handleRetry={handleRetry}
+        change={change}
+      />
       {status?.other_group_history_only && (
         <p role="status" className="break-words text-sm text-foreground-soft">
           {t("tag_sync.other_group_history_present")}
         </p>
       )}
-      {status?.enabled && (
-        <>
-          <p className="text-sm text-foreground-soft">{t("tag_sync.auto_sync")}</p>
-          <div className="flex flex-wrap gap-2">
-            <SettingsLoadingActionButton
-              disabled={pending}
-              loading={retrying}
-              loadingLabel={t("account.syncing_now")}
-              success={succeeded}
-              successLabel={t("account.sync_now_succeeded")}
-              onClick={() => void handleRetry()}
-            >
-              {t("tag_sync.sync_now")}
-            </SettingsLoadingActionButton>
-            <SettingsActionButton disabled={pending} onClick={() => change({ action: "pause" })}>
-              {t("tag_sync.pause")}
-            </SettingsActionButton>
-          </div>
-          {status.report.unmatched > 0 && (
-            <p role="status" className="text-sm text-foreground-soft">
-              {t("tag_sync.unmatched", { total: status.report.unmatched })}
-            </p>
-          )}
-          {status.report.local_conflicts.length > 0 && (
-            <p role="status" className="break-words text-sm text-foreground-soft">
-              {t("tag_sync.local_conflicts", {
-                names: status.report.local_conflicts.join(t("tag_sync.local_conflicts_separator")),
-              })}
-            </p>
-          )}
-          {status.report.conflicts.map((pair) => (
-            <div key={`${pair.first}:${pair.second}`} className="space-y-2">
-              <p className="break-words text-sm">{t("tag_sync.conflict", { name: pair.name })}</p>
-              <SettingsActionButton disabled={pending} onClick={() => change({ action: "merge", ...pair })}>
-                {t("tag_sync.merge", { name: pair.name })}
-              </SettingsActionButton>
-            </div>
-          ))}
-        </>
+      {status?.configured && (
+        <FolderDetails defaultOpen={Boolean(status.reconnect_required)}>
+          <FolderActions status={status} pending={pending} change={change} />
+        </FolderDetails>
       )}
-      {status?.configured && <FolderActions accountId={accountId} status={status} pending={pending} change={change} />}
-    </>
-  );
-
-  if (disclosure) {
-    return <FeedTagSyncDisclosure state={state}>{controls}</FeedTagSyncDisclosure>;
-  }
-
-  return (
-    <SettingsSection
-      heading={t("tag_sync.heading")}
-      note={t("tag_sync.privacy")}
-      surface="flat"
-      className="mb-6 sm:mb-7"
-    >
-      {controls}
-    </SettingsSection>
+    </div>
   );
 }

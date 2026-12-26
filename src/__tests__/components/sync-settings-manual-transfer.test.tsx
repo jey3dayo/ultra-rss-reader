@@ -122,7 +122,7 @@ describe("SyncSettings manual JSON transfer", () => {
   it("shows the backup and restore rows and lists Local and FreshRSS accounts as transfer targets", async () => {
     setupSync();
 
-    expect(await screen.findByRole("heading", { name: "Backup and restore" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Backup and transfer" })).toBeVisible();
     expect(screen.getByText("Settings profile (JSON)")).toBeVisible();
     expect(screen.getByText("Feed tags (JSON)")).toBeVisible();
 
@@ -146,7 +146,7 @@ describe("SyncSettings manual JSON transfer", () => {
 
     await screen.findByText("Feed tags (JSON)");
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Backup and restore");
+    const section = getSection("Backup and transfer");
     await user.upload(within(section).getByLabelText("Import JSON…"), file);
 
     expect(await within(section).findByText("Review additions")).toBeVisible();
@@ -242,7 +242,7 @@ describe("SyncSettings manual JSON transfer", () => {
     });
     setupSync({ settingsSyncAccountId: "remote-a" });
     await screen.findByRole("combobox", { name: "Target account" });
-    const section = getSection("Backup and restore");
+    const section = getSection("Backup and transfer");
 
     expect(within(section).getByRole("button", { name: "Import JSON…" })).toHaveAttribute("aria-disabled", "true");
     expect(within(section).getByRole("button", { name: "Export JSON…" })).toHaveAttribute("aria-disabled", "true");
@@ -253,7 +253,7 @@ describe("SyncSettings manual JSON transfer", () => {
     await user.click(await screen.findByRole("option", { name: "Local fixture" }));
 
     expect(
-      await within(getSection("Backup and restore")).findByRole("button", { name: "Import JSON…" }),
+      await within(getSection("Backup and transfer")).findByRole("button", { name: "Import JSON…" }),
     ).not.toHaveAttribute("aria-disabled", "true");
   });
 
@@ -265,8 +265,9 @@ describe("SyncSettings manual JSON transfer", () => {
     setupSync({ listAccounts: () => pending });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    expect(within(getSection("Backup and restore")).getByRole("status")).toHaveTextContent("Loading…");
-    expect(within(getSection("Backup and restore")).queryByText(/Add an account/)).not.toBeInTheDocument();
+    const statuses = within(getSection("Backup and transfer")).getAllByRole("status");
+    expect(statuses.some((status) => status.textContent === "Loading…")).toBe(true);
+    expect(within(getSection("Backup and transfer")).queryByText(/Add an account/)).not.toBeInTheDocument();
 
     resolveAccounts(createAccountsData(accountsFixture));
     expect(await screen.findByRole("combobox", { name: "Target account" })).toBeVisible();
@@ -279,10 +280,12 @@ describe("SyncSettings manual JSON transfer", () => {
     });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    expect(await within(getSection("Backup and restore")).findByText("Could not load accounts.")).toBeVisible();
-    expect(within(getSection("Backup and restore")).queryByText(/Add an account/)).not.toBeInTheDocument();
+    const failures = await within(getSection("Backup and transfer")).findAllByText("Could not load accounts.");
+    expect(failures.length).toBeGreaterThan(0);
+    expect(failures[0]).toBeVisible();
+    expect(within(getSection("Backup and transfer")).queryByText(/Add an account/)).not.toBeInTheDocument();
     expect(
-      within(getSection("Backup and restore")).queryByRole("button", { name: "Import JSON…" }),
+      within(getSection("Backup and transfer")).queryByRole("button", { name: "Import JSON…" }),
     ).not.toBeInTheDocument();
   });
 
@@ -290,8 +293,10 @@ describe("SyncSettings manual JSON transfer", () => {
     setupSync({ accounts: [{ id: "other", name: "Other fixture", kind: "Other", serverUrl: null }] });
 
     expect(screen.getByRole("heading", { name: "Feed tags (JSON)" })).toBeVisible();
-    expect(
-      await within(getSection("Backup and restore")).findByText("Add an account to manage its feed tags."),
-    ).toBeVisible();
+    const guidance = await within(getSection("Backup and transfer")).findAllByText(
+      "Add an account to manage its feed tags.",
+    );
+    expect(guidance.length).toBeGreaterThan(0);
+    expect(guidance[0]).toBeVisible();
   });
 });
