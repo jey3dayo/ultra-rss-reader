@@ -64,58 +64,85 @@ pub(crate) async fn reconcile_greader_unread_counts(
     server_unread_counts: &HashMap<String, i32>,
     extra_protected_read_ids: &[String],
 ) -> Result<usize, AppError> {
-    let target_feeds: Vec<&Feed> = feeds
-        .iter()
-        .filter(|feed| is_provider_managed_greader_feed(feed.remote_id.as_deref()))
-        .collect();
-
+    let target_feeds = select_provider_managed_feeds(feeds);
     if target_feeds.is_empty() {
         return Ok(0);
     }
 
     let target_feed_ids: Vec<FeedId> = target_feeds.iter().map(|feed| feed.id.clone()).collect();
     let local_unread_counts = fetch_local_unread_counts(db, &target_feed_ids)?;
-
     let now = chrono::Utc::now();
+    let targets = select_reconcile_targets(
+        db,
+        account,
+        &target_feeds,
+        server_unread_counts,
+        &local_unread_counts,
+        now,
+    )?;
+    let (backfilled_feeds, first_error) = reconcile_targets(
+        db,
+        provider,
+        account,
+        &targets,
+        extra_protected_read_ids,
+        &local_unread_counts,
+        now,
+    )
+    .await;
+
+    // Single batched recalculate for all target feeds instead of one lock_db
+    // round trip per feed (see quality audit #3: feed-count x2-3 lock acquisitions).
+    {
+        let db_guard = lock_db(db)?;
+        let feed_repo = SqliteFeedRepository::new(db_guard.writer());
+        feed_repo.recalculate_unread_counts(&target_feed_ids)?;
+    }
+
+    if let Some(error) = first_error {
+        return Err(error);
+    }
+
+    Ok(backfilled_feeds)
+}
+
+fn select_provider_managed_feeds(feeds: &[Feed]) -> Vec<&Feed> {
+    feeds
+        .iter()
+        .filter(|feed| is_provider_managed_greader_feed(feed.remote_id.as_deref()))
+        .collect()
+}
+
+enum FeedReconcileSelection<'a> {
+    Mismatch(ReconcileTarget<'a>),
+    DriftCandidate(chrono::DateTime<chrono::Utc>, &'a Feed, i32),
+    Skip,
+}
+
+fn select_reconcile_targets<'a>(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    target_feeds: &[&'a Feed],
+    server_unread_counts: &HashMap<String, i32>,
+    local_unread_counts: &HashMap<FeedId, i32>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Vec<ReconcileTarget<'a>>, AppError> {
     let mut mismatch_targets = Vec::new();
     let mut drift_candidates = Vec::new();
-    for feed in &target_feeds {
-        let Some(remote_id) = feed.remote_id.as_deref() else {
-            continue;
-        };
-        let Some(server_unread_count) = server_unread_counts.get(remote_id).copied() else {
-            tracing::warn!(
-                account_id = %account.id.as_ref(),
-                feed_id = %feed.id.as_ref(),
-                host_class = redacted_feed_host_class(&feed.url),
-                reason = "missing_unread_count",
-                page = 0,
-                entries = 0,
-                "GReader unread count was missing; skipping unread reconciliation"
-            );
-            continue;
-        };
-        let local_unread_count = local_unread_counts.get(&feed.id).copied().unwrap_or(0);
-        if server_unread_count != local_unread_count {
-            mismatch_targets.push(ReconcileTarget {
-                feed,
-                server_unread_count,
-                drift_check: false,
-            });
-        } else if let Some(last_checked_at) =
-            load_unread_drift_check_at(db, &account.id, remote_id)?
-        {
-            if now.signed_duration_since(last_checked_at)
-                >= chrono::Duration::minutes(GREADER_UNREAD_DRIFT_CHECK_COOLDOWN_MINUTES)
-            {
+    for feed in target_feeds {
+        match classify_reconcile_feed(
+            db,
+            account,
+            feed,
+            server_unread_counts,
+            local_unread_counts,
+            now,
+        )? {
+            FeedReconcileSelection::Mismatch(target) => mismatch_targets.push(target),
+            FeedReconcileSelection::DriftCandidate(last_checked_at, feed, server_unread_count) => {
                 drift_candidates.push((last_checked_at, feed, server_unread_count));
             }
-        } else {
-            drift_candidates.push((
-                chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
-                feed,
-                server_unread_count,
-            ));
+            FeedReconcileSelection::Skip => {}
         }
     }
 
@@ -131,80 +158,145 @@ pub(crate) async fn reconcile_greader_unread_counts(
                 drift_check: true,
             }),
     );
+    Ok(targets)
+}
 
+fn classify_reconcile_feed<'a>(
+    db: &Mutex<DbManager>,
+    account: &Account,
+    feed: &'a Feed,
+    server_unread_counts: &HashMap<String, i32>,
+    local_unread_counts: &HashMap<FeedId, i32>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<FeedReconcileSelection<'a>, AppError> {
+    let Some(remote_id) = feed.remote_id.as_deref() else {
+        return Ok(FeedReconcileSelection::Skip);
+    };
+    let Some(server_unread_count) = server_unread_counts.get(remote_id).copied() else {
+        tracing::warn!(
+            account_id = %account.id.as_ref(),
+            feed_id = %feed.id.as_ref(),
+            host_class = redacted_feed_host_class(&feed.url),
+            reason = "missing_unread_count",
+            page = 0,
+            entries = 0,
+            "GReader unread count was missing; skipping unread reconciliation"
+        );
+        return Ok(FeedReconcileSelection::Skip);
+    };
+    let local_unread_count = local_unread_counts.get(&feed.id).copied().unwrap_or(0);
+    if server_unread_count != local_unread_count {
+        return Ok(FeedReconcileSelection::Mismatch(ReconcileTarget {
+            feed,
+            server_unread_count,
+            drift_check: false,
+        }));
+    }
+    let last_checked_at = load_unread_drift_check_at(db, &account.id, remote_id)?
+        .unwrap_or(chrono::DateTime::<chrono::Utc>::UNIX_EPOCH);
+    if now.signed_duration_since(last_checked_at)
+        < chrono::Duration::minutes(GREADER_UNREAD_DRIFT_CHECK_COOLDOWN_MINUTES)
+    {
+        return Ok(FeedReconcileSelection::Skip);
+    }
+    Ok(FeedReconcileSelection::DriftCandidate(
+        last_checked_at,
+        feed,
+        server_unread_count,
+    ))
+}
+
+async fn reconcile_targets(
+    db: &Mutex<DbManager>,
+    provider: &GReaderProvider,
+    account: &Account,
+    targets: &[ReconcileTarget<'_>],
+    extra_protected_read_ids: &[String],
+    local_unread_counts: &HashMap<FeedId, i32>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> (usize, Option<AppError>) {
     let mut backfilled_feeds = 0usize;
     let mut first_error: Option<AppError> = None;
     for target in targets {
-        let mut reconcile_outcome = ReconcileOutcome::SkippedIncomplete;
-        let reconcile_result = reconcile_greader_unread_state_for_feed(
+        match reconcile_target(
             db,
             provider,
             account,
-            target.feed,
-            target.server_unread_count,
+            target,
             extra_protected_read_ids,
-            &mut reconcile_outcome,
+            local_unread_counts,
+            now,
         )
-        .await;
-        match reconcile_result {
-            Ok(()) => match reconcile_outcome {
-                ReconcileOutcome::Applied => {
-                    if !target.drift_check
-                        && target.server_unread_count
-                            > local_unread_counts
-                                .get(&target.feed.id)
-                                .copied()
-                                .unwrap_or(0)
-                    {
-                        backfilled_feeds += 1;
-                    }
-                }
-                ReconcileOutcome::SkippedIncomplete => {}
-            },
+        .await
+        {
+            Ok(backfilled) => backfilled_feeds += usize::from(backfilled),
             Err(error) => {
-                if target.drift_check {
-                    tracing::warn!(
-                        account_id = %account.id.as_ref(),
-                        feed_id = %target.feed.id.as_ref(),
-                        host_class = redacted_feed_host_class(&target.feed.url),
-                        reason = "unread_drift_check_failed",
-                        "GReader unread drift check failed; continuing account sync"
-                    );
-                } else {
-                    // Recalculate feeds already processed before returning the first error.
-                    first_error = Some(error);
-                    break;
-                }
-            }
-        }
-        if target.drift_check && first_error.is_none() {
-            if let Some(remote_id) = target.feed.remote_id.as_deref() {
-                // Always advance the rotation, including incomplete snapshots and failed
-                // checks: neither is fixed by an immediate retry, and leaving the timestamp
-                // unset would let one feed consume all three slots on every sync.
-                if let Err(error) =
-                    mark_unread_drift_check_completed(db, &account.id, remote_id, now)
-                {
-                    first_error = Some(error);
-                    break;
-                }
+                first_error = Some(error);
+                break;
             }
         }
     }
+    (backfilled_feeds, first_error)
+}
 
-    // Single batched recalculate for all target feeds instead of one lock_db
-    // round trip per feed (see quality audit #3: feed-count x2-3 lock acquisitions).
-    {
-        let db_guard = lock_db(db)?;
-        let feed_repo = SqliteFeedRepository::new(db_guard.writer());
-        feed_repo.recalculate_unread_counts(&target_feed_ids)?;
+async fn reconcile_target(
+    db: &Mutex<DbManager>,
+    provider: &GReaderProvider,
+    account: &Account,
+    target: &ReconcileTarget<'_>,
+    extra_protected_read_ids: &[String],
+    local_unread_counts: &HashMap<FeedId, i32>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<bool, AppError> {
+    let mut reconcile_outcome = ReconcileOutcome::SkippedIncomplete;
+    let reconcile_result = reconcile_greader_unread_state_for_feed(
+        db,
+        provider,
+        account,
+        target.feed,
+        target.server_unread_count,
+        extra_protected_read_ids,
+        &mut reconcile_outcome,
+    )
+    .await;
+    let backfilled = match reconcile_result {
+        Ok(()) => {
+            matches!(reconcile_outcome, ReconcileOutcome::Applied)
+                && is_backfill_target(target, local_unread_counts)
+        }
+        Err(_) if target.drift_check => {
+            tracing::warn!(
+                account_id = %account.id.as_ref(),
+                feed_id = %target.feed.id.as_ref(),
+                host_class = redacted_feed_host_class(&target.feed.url),
+                reason = "unread_drift_check_failed",
+                "GReader unread drift check failed; continuing account sync"
+            );
+            false
+        }
+        Err(error) => return Err(error),
+    };
+    if target.drift_check {
+        if let Some(remote_id) = target.feed.remote_id.as_deref() {
+            // Always advance the rotation, including incomplete snapshots and failed
+            // checks: neither is fixed by an immediate retry, and leaving the timestamp
+            // unset would let one feed consume all three slots on every sync.
+            mark_unread_drift_check_completed(db, &account.id, remote_id, now)?;
+        }
     }
+    Ok(backfilled)
+}
 
-    if let Some(error) = first_error {
-        return Err(error);
-    }
-
-    Ok(backfilled_feeds)
+fn is_backfill_target(
+    target: &ReconcileTarget<'_>,
+    local_unread_counts: &HashMap<FeedId, i32>,
+) -> bool {
+    !target.drift_check
+        && target.server_unread_count
+            > local_unread_counts
+                .get(&target.feed.id)
+                .copied()
+                .unwrap_or(0)
 }
 
 fn load_unread_drift_check_at(
