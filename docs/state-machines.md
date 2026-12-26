@@ -140,7 +140,7 @@ owner: project-maintainers
 
 ### 3.1 グローバル・オーバーレイ群（最重要）
 
-- 場所: `src/stores/ui-store.types.ts:102-135`、`src/stores/ui-store.ts:118-144`、描画 `src/components/app-shell.tsx:365-419`
+- 場所: `src/stores/ui-store.types.ts:102-135`、`src/stores/ui-store.ts:118-144`、描画 `src/components/app-shell.tsx:303-332`（overlay群）＋`src/components/app-shell/notification-layer.tsx:48-146,148-175,248-292`（toast と UpdaterPendingView）
 - 符号化: 独立した6系統 — `settingsOpen`／`commandPaletteOpen`／`shortcutsHelpOpen`／`isAddFeedDialogOpen`／`confirmDialog: {open, message, onConfirm}`／`subscriptionsWorkspace`。さらに `toastMessage` と UpdaterPendingView も同レイヤーに乗る。
 - 弱点: **排他がコード化されているのは1ペアだけ**（`openCommandPalette` は `shortcutsHelpOpen:false` を、`openShortcutsHelp` は `commandPaletteOpen:false` を同時設定）。それ以外は無防備。settings＋commandPalette 同時open、settings＋shortcutsHelp 同時open、AddFeed＋confirm 同時open 等の全組み合わせが通常アクション経由で到達可能。`AppShell` は settings→confirm→shortcuts→palette の順に全部描画するため、前後関係・フォーカス奪い合いはDOM順と stacking class 任せ。`use-keyboard.ts:34-55` は逆に「DOM 上に dialog が存在するか」をセレクターで実地検出してショートカットを止めており、storeのフラグ群とDOMの実在という二重の真実がある。
 - UX: Esc／フォーカス復帰先の競合、背面ダイアログへの誤操作、ショートカットが効く／効かないの条件が store から読めない。
@@ -181,7 +181,7 @@ owner: project-maintainers
 
 ### 3.7 Toast
 
-- 場所: store側 `src/stores/ui-store.ts:55-84`（モジュール変数 `toastTimer`／`toastAnnouncementId`）＋表示側 `src/components/app-shell.tsx:135-175`（`renderedToast`＋`isExiting` のローカル複製）
+- 場所: store側 `src/stores/ui-store.ts:55-84`（モジュール変数 `toastTimer`／`toastAnnouncementId`）＋表示側 `src/components/app-shell/notification-layer.tsx:34-146`（`useExitingToast` が退場アニメーション用に `lastToast` を保持するローカル複製）
 - 符号化: 単一 `toastMessage: ToastData|null`（`{message, persistent?, progress?, variant?:"update", severity?}` の optional フィールド群）＋別系統 `toastAnnouncements`（aria-live用、1秒で一括消去）。表示側は exit アニメーションのため toast をもう1コピー保持。
 - 弱点: `persistent:true` の toast が表示されている間に通常 toast が来ると単一スロットなので上書きされ、persistent の意味が「タイマーで消えない」だけになる。
 

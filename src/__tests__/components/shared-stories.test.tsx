@@ -57,20 +57,7 @@ const sharedStoryModules = import.meta.glob<unknown>("/src/components/shared/*.s
 });
 
 const requiredSharedStoryExportsByFilePath = {
-  "/src/components/shared/app-toast-view.stories.tsx": [
-    "AllVariants",
-    "BrowserRail",
-    "BrowserRailScenarios",
-    "Dark",
-    "ErrorSeverity",
-    "IndeterminateProgress",
-    "Light",
-    "MultiSentenceWarning",
-    "NarrowLongContent",
-    "NeutralSeverities",
-    "Progress",
-    "SeveritySingleAction",
-    "SingleActionInformational",
+  "/src/components/shared/app-toast-stack.stories.tsx": [
     "ToastStackBottomCollapsedCue",
     "ToastStackBottomPendingViewport",
     "ToastStackBrowserRailUngrouped",
@@ -87,6 +74,21 @@ const requiredSharedStoryExportsByFilePath = {
     "ToastStackNonRailViewport",
     "ToastStackProtectedViewport",
     "ToastStackTopAnchoredViewport",
+  ],
+  "/src/components/shared/app-toast-view.stories.tsx": [
+    "AllVariants",
+    "BrowserRail",
+    "BrowserRailScenarios",
+    "Dark",
+    "ErrorSeverity",
+    "IndeterminateProgress",
+    "Light",
+    "MultiSentenceWarning",
+    "NarrowLongContent",
+    "NeutralSeverities",
+    "Progress",
+    "SeveritySingleAction",
+    "SingleActionInformational",
     "UpdatePendingWithToast",
     "UpdateReadyDecision",
     "UpdateRestartPendingAfterSync",

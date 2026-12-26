@@ -3,7 +3,7 @@ import { getStorybookIframeUrl } from "./storybook-index-payload";
 
 test("stack pointer interactions work under the production pointer-events-none parent", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 500 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-interaction"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-interaction"));
 
   const stack = page.getByTestId("app-toast-stack");
   await expect(stack).toBeVisible();
@@ -31,7 +31,7 @@ test("stack pointer interactions work under the production pointer-events-none p
 
 test("docked browser rail stack uses click expansion and stays stable on hover", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 360 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-docked-rail"));
 
   const stack = page.getByTestId("app-toast-stack");
   const group = page.getByTestId("browser-rail-toasts");
@@ -60,7 +60,7 @@ test("short viewport bounds the dock inset and keeps protected notices reachable
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail-short"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-docked-rail-short"));
 
   const stack = page.getByTestId("app-toast-stack");
   const group = page.getByTestId("browser-rail-toasts");
@@ -141,7 +141,7 @@ test("short docked rail keeps the primary recovery toast visible initially and o
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail-recovery-short"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-docked-rail-recovery-short"));
 
   const group = page.getByTestId("browser-rail-toasts");
   await expect(group).toHaveAttribute("data-docked");
@@ -170,7 +170,7 @@ test("non-rail bottom stack bounds protected notices with operation and expanded
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-non-rail-viewport"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-non-rail-viewport"));
 
   const bottomStack = page.locator("[data-toast-bottom-stack]");
   await expect(bottomStack).toBeVisible();
@@ -268,7 +268,7 @@ test("non-rail bottom stack bounds protected notices with operation and expanded
 
 test("expanded toast stack scrolls itself in a short viewport and keeps close controls reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-expanded-scroll"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-expanded-scroll"));
 
   const stack = page.getByTestId("app-toast-stack");
   await expect(stack).toHaveAttribute("data-expanded", "true");
@@ -321,7 +321,7 @@ test("expanded toast stack scrolls itself in a short viewport and keeps close co
 
 test("browser-open update primary and protected notices stay in a bounded non-rail stack", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-update-viewport"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-browser-update-viewport"));
 
   const bottomStack = page.locator("[data-toast-bottom-stack]");
   await expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
@@ -394,7 +394,7 @@ test("browser-open update primary and protected notices stay in a bounded non-ra
 
 test("browser-open update operation followup stays inside the bounded browser rail", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-update-operation"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-browser-update-operation"));
 
   const group = page.getByTestId("browser-rail-toasts");
   await expect(group).toHaveAttribute("data-docked");
@@ -537,7 +537,7 @@ test("browser-open update operation followup stays inside the bounded browser ra
 
 test("ungrouped browser-rail toast stays fixed outside the bounded pending stack", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-browser-rail-ungrouped"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-browser-rail-ungrouped"));
 
   const toast = page.getByTestId("ungrouped-rail-toast");
   await expect(toast).toBeVisible();
@@ -627,7 +627,7 @@ test("ungrouped browser-rail toast stays fixed outside the bounded pending stack
 
 test("default bottom stack keeps latest toast visible with pending updater", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-bottom-pending-viewport"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-bottom-pending-viewport"));
 
   const bottomStack = page.locator("[data-toast-bottom-stack]");
   await expect(bottomStack).toHaveAttribute("data-toast-anchor", "bottom");
@@ -699,7 +699,7 @@ test("default bottom stack keeps latest toast visible with pending updater", asy
 
 test("top-anchored account-settings stack bounds height and keeps latest actions at top", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-top-anchored-viewport"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-top-anchored-viewport"));
 
   const bottomStack = page.locator("[data-toast-bottom-stack]");
   await expect(bottomStack).toHaveAttribute("data-toast-anchor", "top");
@@ -843,7 +843,7 @@ test("top-anchored account-settings stack bounds height and keeps latest actions
 
 test("collapsed ordinary stack cue stays visible in the non-rail bottom stack", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-bottom-collapsed-cue"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-bottom-collapsed-cue"));
 
   const bottomStack = page.locator("[data-toast-bottom-stack]");
   const stack = page.getByTestId("app-toast-stack");
@@ -869,7 +869,7 @@ test("collapsed ordinary stack cue stays visible in the non-rail bottom stack", 
 
 test("docked rail expanded stack chains scrolling to protected notices without nested scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-docked-rail-long"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-docked-rail-long"));
 
   const group = page.getByTestId("browser-rail-toasts");
   const stack = page.getByTestId("app-toast-stack");
@@ -923,7 +923,7 @@ test("docked rail expanded stack chains scrolling to protected notices without n
 
 test("non-rail protected notices are bounded by the viewport and stay reachable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 240 });
-  await page.goto(getStorybookIframeUrl("shared-feedback-apptoastview--toast-stack-protected-viewport"));
+  await page.goto(getStorybookIframeUrl("shared-feedback-apptoaststack--toast-stack-protected-viewport"));
 
   const group = page.locator("[data-toast-protected-group]");
   await expect(group).toBeVisible();
