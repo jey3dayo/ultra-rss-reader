@@ -131,7 +131,7 @@ function isBrowserRailActionToast(toast: ToastData | null | undefined): boolean 
   return isActionableRecoveryToast(toast) || isOperationToast(toast);
 }
 
-export function resolveToastStackPresentation(input: {
+type ToastStackPresentationInput = {
   toastMessage: ToastData | null;
   renderedToast: ToastData | null;
   toastStack: readonly ToastData[];
@@ -139,38 +139,79 @@ export function resolveToastStackPresentation(input: {
   companionToast: ToastData | null;
   browserUrl: string | null;
   railBounds: BrowserRailToastBounds | null;
-}) {
-  const hasOperation = Boolean(input.operationToast || input.companionToast);
-  const primaryIsOrdinary = input.toastMessage !== null && isStackedOrdinaryToast(input.toastMessage);
-  const exitingOrdinary =
-    input.toastMessage === null && input.renderedToast && isStackedOrdinaryToast(input.renderedToast)
-      ? [input.renderedToast]
-      : [];
-  const visibleOrdinaryStack = input.toastMessage
-    ? getVisibleToastStack({ toastMessage: input.toastMessage, toastStack: input.toastStack })
-    : exitingOrdinary;
-  const protectedStack = input.toastMessage ? getProtectedStackToasts({ toastStack: input.toastStack }) : [];
-  const usesPrimaryStack = primaryIsOrdinary && visibleOrdinaryStack.length > 1;
-  const usesSecondaryStack = !primaryIsOrdinary && input.toastMessage !== null && visibleOrdinaryStack.length > 0;
-  const usesProtectedStack = protectedStack.length > 0;
-  const rendersToastStack = usesPrimaryStack || usesSecondaryStack || usesProtectedStack;
-  const inRail = Boolean(
+};
+
+function getExitingOrdinaryToasts(input: ToastStackPresentationInput): readonly ToastData[] {
+  if (input.toastMessage !== null || !input.renderedToast || !isStackedOrdinaryToast(input.renderedToast)) {
+    return [];
+  }
+  return [input.renderedToast];
+}
+
+function resolveVisibleStacks(input: ToastStackPresentationInput): {
+  visibleOrdinaryStack: readonly ToastData[];
+  protectedStack: readonly ToastData[];
+} {
+  if (!input.toastMessage) {
+    return { visibleOrdinaryStack: getExitingOrdinaryToasts(input), protectedStack: [] };
+  }
+  return {
+    visibleOrdinaryStack: getVisibleToastStack({
+      toastMessage: input.toastMessage,
+      toastStack: input.toastStack,
+    }),
+    protectedStack: getProtectedStackToasts({ toastStack: input.toastStack }),
+  };
+}
+
+function resolveStackUsage(
+  hasToastMessage: boolean,
+  primaryIsOrdinary: boolean,
+  visibleOrdinaryCount: number,
+): { usesPrimaryStack: boolean; usesSecondaryStack: boolean } {
+  return {
+    usesPrimaryStack: primaryIsOrdinary && visibleOrdinaryCount > 1,
+    usesSecondaryStack: !primaryIsOrdinary && hasToastMessage && visibleOrdinaryCount > 0,
+  };
+}
+
+function isInRail(input: ToastStackPresentationInput, hasOperation: boolean): boolean {
+  return Boolean(
     input.browserUrl && input.renderedToast?.variant !== "update" && (input.renderedToast || hasOperation),
   );
-  const paired = Boolean(inRail && input.renderedToast && hasOperation);
-  const fitActions =
-    Boolean(input.browserUrl && hasOperation) ||
-    Boolean(input.browserUrl && inRail && rendersToastStack) ||
-    (inRail &&
-      (isBrowserRailActionToast(input.renderedToast) ||
-        (input.railBounds !== null && input.railBounds.maxWidthPx < 192)));
+}
+
+function shouldFitActions(
+  input: ToastStackPresentationInput,
+  hasOperation: boolean,
+  inRail: boolean,
+  rendersToastStack: boolean,
+): boolean {
+  if (input.browserUrl && hasOperation) return true;
+  if (input.browserUrl && inRail && rendersToastStack) return true;
+  if (!inRail) return false;
+  if (isBrowserRailActionToast(input.renderedToast)) return true;
+  return input.railBounds !== null && input.railBounds.maxWidthPx < 192;
+}
+
+export function resolveToastStackPresentation(input: ToastStackPresentationInput) {
+  const hasOperation = Boolean(input.operationToast || input.companionToast);
+  const primaryIsOrdinary = input.toastMessage !== null && isStackedOrdinaryToast(input.toastMessage);
+  const { visibleOrdinaryStack, protectedStack } = resolveVisibleStacks(input);
+  const { usesPrimaryStack, usesSecondaryStack } = resolveStackUsage(
+    input.toastMessage !== null,
+    primaryIsOrdinary,
+    visibleOrdinaryStack.length,
+  );
+  const rendersToastStack = usesPrimaryStack || usesSecondaryStack || protectedStack.length > 0;
+  const inRail = isInRail(input, hasOperation);
   return {
     visibleOrdinaryStack,
     protectedStack,
     usesPrimaryStack,
     usesSecondaryStack,
     inRail,
-    paired,
-    fitActions,
+    paired: Boolean(inRail && input.renderedToast && hasOperation),
+    fitActions: shouldFitActions(input, hasOperation, inRail, rendersToastStack),
   };
 }

@@ -99,6 +99,74 @@ export function captureFeedMoveSnapshot(params: {
 
 export type FeedMovePlayResult = { outcome: "pending" | "discarded" } | { outcome: "played"; animations: Animation[] };
 
+function isSnapshotCurrent(params: {
+  container: HTMLElement;
+  snapshot: FeedMoveSnapshot;
+  scopeKey: string;
+  now: number;
+}): boolean {
+  const { container, snapshot, scopeKey, now } = params;
+  return (
+    scopeKey === snapshot.scopeKey &&
+    container.scrollTop === snapshot.scrollTop &&
+    now - snapshot.capturedAt <= FOLDER_REORDER_SNAPSHOT_MAX_AGE_MS
+  );
+}
+
+function resolveLandedMove(rows: readonly MotionRow[], snapshot: FeedMoveSnapshot) {
+  const movedKey = `feed:${snapshot.movedFeedId}`;
+  const movedRow = rows.find((row) => row.key === movedKey)?.element ?? null;
+  const landed = movedRow
+    ? readOwningFolderId(movedRow) === snapshot.destinationFolderId
+    : snapshot.movedRow !== null && !snapshot.movedRow.isConnected;
+  return { landed, movedRow };
+}
+
+function rowDeltaY(snapshot: FeedMoveSnapshot, key: string, element: HTMLElement): number | null {
+  const previousTop = snapshot.topByRowKey.get(key);
+  if (previousTop === undefined) {
+    return null;
+  }
+  const deltaY = previousTop - element.getBoundingClientRect().top;
+  return Math.abs(deltaY) < 1 ? null : deltaY;
+}
+
+function playRowAnimation(element: HTMLElement, deltaY: number, reducedMotion: boolean): Animation {
+  return reducedMotion
+    ? element.animate(FADE_KEYFRAMES, fadeOptions())
+    : element.animate(
+        [{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }],
+        feedMoveFlipOptions(),
+      );
+}
+
+function collectRowAnimations(
+  rows: readonly MotionRow[],
+  snapshot: FeedMoveSnapshot,
+  reducedMotion: boolean,
+): Animation[] {
+  const animations: Animation[] = [];
+  for (const { key, element } of rows) {
+    if (!isRowAnimatable(element)) {
+      continue;
+    }
+    const deltaY = rowDeltaY(snapshot, key, element);
+    if (deltaY === null) {
+      continue;
+    }
+    animations.push(playRowAnimation(element, deltaY, reducedMotion));
+  }
+  return animations;
+}
+
+function animateMovedRowFade(movedRow: HTMLElement | null): Animation | null {
+  if (!movedRow || !isRowAnimatable(movedRow)) {
+    return null;
+  }
+  const fadeTarget = movedRow.querySelector<HTMLElement>(MOVED_ROW_FADE_TARGET_SELECTOR) ?? movedRow;
+  return fadeTarget.animate(FADE_KEYFRAMES, fadeOptions());
+}
+
 // "pending" lasts until the move is in the DOM and the in-flow drag UI captured with the snapshot is gone,
 // so the final layout is what gets compared.
 export function playFeedMoveAnimation(params: {
@@ -109,50 +177,21 @@ export function playFeedMoveAnimation(params: {
   now: number;
 }): FeedMovePlayResult {
   const { container, snapshot, scopeKey, reducedMotion, now } = params;
-  if (
-    !container ||
-    scopeKey !== snapshot.scopeKey ||
-    container.scrollTop !== snapshot.scrollTop ||
-    now - snapshot.capturedAt > FOLDER_REORDER_SNAPSHOT_MAX_AGE_MS
-  ) {
+  if (!container || !isSnapshotCurrent({ container, snapshot, scopeKey, now })) {
     return { outcome: "discarded" };
   }
 
-  const movedKey = `feed:${snapshot.movedFeedId}`;
   const rows = listMotionRows(container);
-  const movedRow = rows.find((row) => row.key === movedKey)?.element ?? null;
-  const landed = movedRow
-    ? readOwningFolderId(movedRow) === snapshot.destinationFolderId
-    : snapshot.movedRow !== null && !snapshot.movedRow.isConnected;
+  const { landed, movedRow } = resolveLandedMove(rows, snapshot);
   if (!landed || snapshot.dragOnlyElements.some((element) => element.isConnected)) {
     return { outcome: "pending" };
   }
 
-  const animations: Animation[] = [];
-  for (const { key, element } of rows) {
-    const previousTop = snapshot.topByRowKey.get(key);
-    if (previousTop === undefined || !isRowAnimatable(element)) {
-      continue;
-    }
-    const deltaY = previousTop - element.getBoundingClientRect().top;
-    if (Math.abs(deltaY) < 1) {
-      continue;
-    }
-    animations.push(
-      reducedMotion
-        ? element.animate(FADE_KEYFRAMES, fadeOptions())
-        : element.animate(
-            [{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }],
-            feedMoveFlipOptions(),
-          ),
-    );
+  const animations = collectRowAnimations(rows, snapshot, reducedMotion);
+  const movedRowFade = animateMovedRowFade(movedRow);
+  if (movedRowFade) {
+    animations.push(movedRowFade);
   }
-
-  if (movedRow && isRowAnimatable(movedRow)) {
-    const fadeTarget = movedRow.querySelector<HTMLElement>(MOVED_ROW_FADE_TARGET_SELECTOR) ?? movedRow;
-    animations.push(fadeTarget.animate(FADE_KEYFRAMES, fadeOptions()));
-  }
-
   return { outcome: "played", animations };
 }
 
