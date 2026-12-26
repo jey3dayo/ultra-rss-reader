@@ -96,7 +96,7 @@ function setup(
 }
 
 async function selectTagFilters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+  await user.click(screen.getByRole("button", { name: "絞り込み" }));
   const filters = within(await screen.findByRole("dialog"));
   await user.click(filters.getByRole("combobox", { name: "フォルダ" }));
   await user.click(await screen.findByRole("option", { name: "Comic · Alpha" }));
@@ -219,14 +219,15 @@ describe("Labels", () => {
     expect(screen.queryByRole("button", { name: /^Alpha/ })).not.toBeInTheDocument();
   });
 
-  it("constrains tag controls to the available header width so long labels shrink instead of overflowing", async () => {
+  it("keeps the filter trigger beside the search field within the header width", async () => {
     setup();
-    const filterButton = await screen.findByRole("button", { name: "フォルダ・ホスト・フィードタグ" });
-    const controls = filterButton.parentElement;
-    expect(controls).not.toBeNull();
-    expect(controls).toHaveClass("min-w-0", "max-w-full");
+    const filterButton = await screen.findByRole("button", { name: "絞り込み" });
+    const searchRow = filterButton.parentElement;
+    expect(searchRow).not.toBeNull();
+    expect(searchRow).toHaveClass("min-w-0", "flex-wrap");
+    expect(searchRow).toContainElement(screen.getByRole("searchbox", { name: "購読を検索" }));
     const header = screen.getByTestId("subscriptions-list-pane-header");
-    expect(header.contains(controls)).toBe(true);
+    expect(header.contains(searchRow)).toBe(true);
   });
 
   it("opens label settings from a feed’s label editor", async () => {
@@ -558,7 +559,7 @@ describe("Labels", () => {
   it("filters hosts by typed text and selects with Enter without submitting the dialog", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -576,7 +577,7 @@ describe("Labels", () => {
   it("shows a no-match state and Escape closes only the suggestion list", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -593,7 +594,7 @@ describe("Labels", () => {
   it("moves to all hosts with ArrowDown selection and then back via the all option", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -609,7 +610,7 @@ describe("Labels", () => {
   it("keeps the host query and highlight when clicking the open field", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -627,7 +628,7 @@ describe("Labels", () => {
   it("keeps an existing host selection when reopening the field and pressing Enter", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -647,7 +648,7 @@ describe("Labels", () => {
   it("ignores IME candidate keys in the host combobox", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const host = dialog.getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -682,7 +683,7 @@ describe("Labels", () => {
     try {
       const user = userEvent.setup();
       setup();
-      await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+      await user.click(screen.getByRole("button", { name: "絞り込み" }));
       const dialog = within(await screen.findByRole("dialog"));
       const host = dialog.getByRole("combobox", { name: "ホスト名" });
       await user.click(host);
@@ -705,7 +706,7 @@ describe("Labels", () => {
   it("portals host suggestions outside the dialog so they are not clipped", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = screen.getByRole("dialog");
     const host = within(dialog).getByRole("combobox", { name: "ホスト名" });
     await user.click(host);
@@ -720,7 +721,7 @@ describe("Labels", () => {
   it("filters to feeds with no feed tag, exclusively with tag checkboxes", async () => {
     const user = userEvent.setup();
     setup("local", () => [{ id: "a", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] }]);
-    await user.click(screen.getByRole("button", { name: "フォルダ・ホスト・フィードタグ" }));
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
     const dialog = within(await screen.findByRole("dialog"));
     const untagged = dialog.getByRole("checkbox", { name: "フィードタグなし" });
     await user.click(untagged);
@@ -731,7 +732,9 @@ describe("Labels", () => {
     await user.click(dialog.getByRole("button", { name: "絞り込む" }));
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /^Alpha/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "絞り込みを解除：フィードタグなし" })).toBeVisible();
+    const conditions = screen.getByRole("group", { name: "適用中の条件" });
+    expect(within(conditions).getByText("フィードタグなし")).toBeVisible();
+    expect(within(conditions).getByRole("button", { name: "条件を解除" })).toBeVisible();
   });
 
   it("adds to the checked subscriptions without clearing other assignments or the selection", async () => {
@@ -774,9 +777,11 @@ describe("Labels", () => {
     act(() => useUiStore.getState().openSubscriptionsIndex());
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
-    expect(
-      await screen.findByRole("button", { name: "絞り込みを解除：Comic · Alpha · site.example · Web" }),
-    ).toBeVisible();
+    const conditions = await screen.findByRole("group", { name: "適用中の条件" });
+    expect(await within(conditions).findByText("Comic · Alpha")).toBeVisible();
+    expect(await within(conditions).findByText("site.example")).toBeVisible();
+    expect(await within(conditions).findByText("Web")).toBeVisible();
+    expect(screen.getByRole("button", { name: "絞り込み 3件" })).toBeVisible();
     expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Other|Hidden)/ })).toHaveLength(1);
   });
 
@@ -805,7 +810,7 @@ describe("Labels", () => {
     await user.click(screen.getByRole("checkbox", { name: "Alpha を選択" }));
     const bulk = screen.getByRole("button", { name: "フィードタグを付ける" });
     expect(screen.getByText(/フィードタグ以外の条件で表示しています/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /絞り込みを解除：.*site.example/ })).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "適用中の条件" })).getByText("site.example")).toBeVisible();
     expect(screen.queryByRole("button", { name: /^(Other|Hidden)/ })).toBeNull();
     expect(bulk).toBeDisabled();
     expect(screen.queryByRole("button", { name: "フィードタグを編集" })).toBeNull();
@@ -821,7 +826,7 @@ describe("Labels", () => {
     });
     expect(await screen.findByRole("button", { name: "フィードタグを再読み込み" })).toBeVisible();
     expect(screen.getByText(/前回取得したフィードタグを使用中/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /絞り込みを解除：.*Web/ })).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "適用中の条件" })).getByText("Web")).toBeVisible();
     expect(screen.getByRole("button", { name: /^Alpha/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Beta/ })).toBeNull();
     expect(bulk).toBeEnabled();
@@ -841,5 +846,62 @@ describe("Labels", () => {
       args: { accountId: "acc-1", tagIds: ["a"], feedIds: ["Alpha"] },
     });
     expect(screen.getByRole("checkbox", { name: "Alpha を選択" })).toBeChecked();
+  });
+
+  it("clears only the detail conditions and keeps the search text and subscription status", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByRole("button", { name: /^Alpha/ });
+    const summaryGroup = screen.getByRole("group", { name: "購読の絞り込み" });
+    const staleFilter = within(summaryGroup).getByRole("button", { name: /^90日以上未更新/ });
+    await user.click(staleFilter);
+    const search = screen.getByRole("searchbox", { name: "購読を検索" });
+    await user.type(search, "Alpha");
+    const filters = await selectTagFilters(user);
+    await user.click(filters.getByRole("button", { name: "絞り込む" }));
+
+    expect(screen.getByRole("button", { name: "絞り込み 3件" })).toBeVisible();
+    const conditions = screen.getByRole("group", { name: "適用中の条件" });
+    expect(within(conditions).getByText("Comic · Alpha")).toBeVisible();
+    expect(within(conditions).getByText("site.example")).toBeVisible();
+    expect(within(conditions).getByText("Web")).toBeVisible();
+
+    await user.click(within(conditions).getByRole("button", { name: "条件を解除" }));
+
+    expect(screen.queryByRole("group", { name: "適用中の条件" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "絞り込み" })).toBeVisible();
+    expect(search).toHaveValue("Alpha");
+    expect(within(summaryGroup).getByRole("button", { name: /^90日以上未更新/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("discards draft conditions on cancel and restores applied conditions when reopening", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByRole("button", { name: /^Alpha/ });
+    await user.click(screen.getByRole("button", { name: "絞り込み" }));
+    let dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("combobox", { name: "フォルダ" }));
+    await user.click(await screen.findByRole("option", { name: "Comic · Alpha" }));
+    await user.click(dialog.getByRole("button", { name: "絞り込む" }));
+
+    expect(within(screen.getByRole("group", { name: "適用中の条件" })).getByText("Comic · Alpha")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "絞り込み 1件" }));
+    dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("combobox", { name: "フォルダ" })).toHaveTextContent("Comic · Alpha");
+    await user.click(dialog.getByRole("checkbox", { name: "Web" }));
+    await user.click(dialog.getByRole("button", { name: "キャンセル" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const conditions = screen.getByRole("group", { name: "適用中の条件" });
+    expect(within(conditions).getByText("Comic · Alpha")).toBeVisible();
+    expect(within(conditions).queryByText("Web")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "絞り込み 1件" }));
+    dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("combobox", { name: "フォルダ" })).toHaveTextContent("Comic · Alpha");
+    expect(dialog.getByRole("checkbox", { name: "Web" })).not.toBeChecked();
   });
 });
