@@ -556,6 +556,51 @@ fn list_subscriptions_reports_cli_feed_id_for_each_subscription() {
 }
 
 #[test]
+fn same_name_subscriptions_keep_each_opaque_id_mapped_to_its_own_feed_id() {
+    let db = manager();
+    let conn = db.writer();
+    conn.execute(
+        "UPDATE feeds SET title='Shared Name' WHERE account_id='a'",
+        [],
+    )
+    .unwrap();
+    ArticleFixture::new(&FeedId("a-1".into()), "u-1").insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), "u-2").insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), "u-3").insert(conn);
+    let grant = enable(conn, "a");
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+    assert_ne!(ids["a-1"], ids["a-2"]);
+
+    let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    let items = result["subscriptions"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|item| item["name"] == "Shared Name"));
+    for (feed_id, unread) in [("a-1", 1), ("a-2", 2)] {
+        let matching = items
+            .iter()
+            .filter(|item| item["feed_id"] == feed_id)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            matching.len(),
+            1,
+            "feed_id {feed_id} should select exactly one subscription"
+        );
+        assert_eq!(matching[0]["id"], ids[feed_id]);
+        assert_eq!(matching[0]["unread_count"], json!(unread));
+    }
+    let id_for = |feed_id: &str| {
+        items
+            .iter()
+            .find(|item| item["feed_id"] == feed_id)
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_ne!(id_for("a-1"), id_for("a-2"));
+}
+
+#[test]
 fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
     let (db, grant, folder_two, _, _, _) = subscription_filter_fixture();
     let conn = db.writer();
