@@ -91,6 +91,7 @@ function FolderActions({
         disabled={pending}
       />
       <SyncStatusSummary lastSyncAt={status?.last_sync_at} outboxCount={status?.outbox_count} />
+      <p className="text-sm text-foreground-soft">{t("tag_sync.actions_impact")}</p>
       {confirming ? (
         <div className="space-y-2">
           <p className="text-sm text-foreground-soft" role="alert">
@@ -254,6 +255,7 @@ export function FeedTagSyncView({
       )}
       {status?.enabled && (
         <>
+          <p className="text-sm text-foreground-soft">{t("tag_sync.auto_sync")}</p>
           <div className="flex flex-wrap gap-2">
             <SettingsLoadingActionButton
               disabled={pending}

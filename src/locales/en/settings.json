@@ -310,6 +310,8 @@
     "open_settings": "Open Sync and data settings",
     "server_url_required": "To sync feed tags, enter the FreshRSS server URL in account settings.",
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. $t(common:terms.label_title) names and assignments are not encrypted. Use a private folder.",
+    "auto_sync": "Syncs automatically when the app starts, after waking from sleep, when a regular sync completes, when subscriptions refresh, and when $t(common:terms.label_plural) are edited (including via MCP).",
+    "actions_impact": "While paused, edits to $t(common:terms.label_plural) on this device are not exchanged with other devices. Changing folders keeps sync history and unsent changes. Finish syncing on every device first; if the server URL or username changed, disconnect sync before changing folders.",
     "choose": "Choose a folder and start syncing",
     "retry_status": "Reload sync settings",
     "change_folder": "Change folder",
