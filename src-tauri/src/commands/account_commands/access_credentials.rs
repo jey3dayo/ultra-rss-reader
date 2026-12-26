@@ -275,6 +275,220 @@ fn rollback_error(
     }
 }
 
+struct AccessPlan {
+    previous: Option<AccessSnapshot>,
+    next: Option<CloudflareAccess>,
+    inaccessible: bool,
+    changing: bool,
+}
+
+struct PasswordPlan<'a> {
+    value: Option<&'a str>,
+    previous: Option<String>,
+}
+
+#[derive(Default)]
+struct WriteState {
+    password_attempted: bool,
+    access_attempted: bool,
+    access_written: bool,
+}
+
+fn snapshot_access(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    changing: bool,
+) -> Result<(Option<AccessSnapshot>, bool), AppError> {
+    match store.snapshot(id) {
+        Ok(snapshot) => Ok((Some(snapshot), false)),
+        // The write and its readback decide a replacement or removal; only the rollback needs the old value.
+        Err(AccessStoreError::Unavailable) if changing => Ok((None, false)),
+        // An entry another build created cannot be read, so it is deleted and recreated.
+        Err(AccessStoreError::Inaccessible) if changing => Ok((None, true)),
+        Err(error) => Err(store_error(error, AccessOperation::Read)),
+    }
+}
+
+fn configured_access(
+    snapshot: Option<&AccessSnapshot>,
+) -> Result<Option<&CloudflareAccess>, AppError> {
+    match snapshot {
+        Some(snapshot) => snapshot
+            .configured()
+            .map_err(|error| store_error(error, AccessOperation::Read)),
+        None => Ok(None),
+    }
+}
+
+fn prepare_access(
+    account: &Account,
+    action: &CloudflareAccessArg,
+    creating: bool,
+    store: &impl AccountCredentialStore,
+) -> Result<AccessPlan, AppError> {
+    let id = account.id.as_ref();
+    let changing = !matches!(action, CloudflareAccessArg::Keep {});
+    let replacement = if changing {
+        planned_access(account, action, None)?
+    } else {
+        None
+    };
+    let (previous, inaccessible) = if creating {
+        (Some(AccessSnapshot::Missing), false)
+    } else {
+        snapshot_access(store, id, changing)?
+    };
+    let next = if changing {
+        replacement
+    } else {
+        planned_access(account, action, configured_access(previous.as_ref())?)?
+    };
+    Ok(AccessPlan {
+        previous,
+        next,
+        inaccessible,
+        changing,
+    })
+}
+
+fn prepare_password<'a>(
+    account: &Account,
+    password: Option<&'a str>,
+    creating: bool,
+    store: &impl AccountCredentialStore,
+) -> Result<PasswordPlan<'a>, AppError> {
+    let value = password
+        .filter(|value| !value.is_empty())
+        .filter(|_| account.kind == ProviderKind::FreshRss);
+    if value.is_none() || creating {
+        return Ok(PasswordPlan {
+            value,
+            previous: None,
+        });
+    }
+    let id = account.id.as_ref();
+    match store.password(id) {
+        Ok(previous) => Ok(PasswordPlan { value, previous }),
+        Err(error) if is_unreadable(&error) => {
+            store.delete_password(id)?;
+            Ok(PasswordPlan {
+                value,
+                previous: None,
+            })
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn write_planned_access(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    access: &mut AccessPlan,
+    state: &mut WriteState,
+) -> Result<(), AppError> {
+    if access.inaccessible {
+        let removed = store
+            .remove(id)
+            .map_err(|error| store_error(error, AccessOperation::Write));
+        state.access_written = matches!(&removed, Err(error) if is_unverified(error));
+        removed?;
+        access.previous = Some(AccessSnapshot::Missing);
+    }
+    let written = write_access(store, id, access.next.as_ref());
+    state.access_written = match &written {
+        Ok(()) => true,
+        Err(error) => is_unverified(error),
+    };
+    written
+}
+
+fn apply_credential_writes<T>(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    password: Option<&str>,
+    access: &mut AccessPlan,
+    state: &mut WriteState,
+    persist_account: impl FnOnce() -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    if let Some(password) = password {
+        state.password_attempted = true;
+        store.set_password(id, password)?;
+    }
+    if access.changing {
+        state.access_attempted = true;
+        write_planned_access(store, id, access, state)?;
+    }
+    persist_account()
+}
+
+fn restore_password(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    previous: &str,
+) -> Result<(), AppError> {
+    store.set_password(id, previous)?;
+    if store.password(id)?.as_deref() == Some(previous) {
+        Ok(())
+    } else {
+        Err(AppError::from(DomainError::Keychain(
+            "Password rollback could not be verified.".into(),
+        )))
+    }
+}
+
+fn clear_password(store: &impl AccountCredentialStore, id: &str) -> Result<(), AppError> {
+    store.delete_password(id)?;
+    if store.password(id)?.is_none() {
+        Ok(())
+    } else {
+        Err(AppError::from(DomainError::Keychain(
+            "Password cleanup could not be verified.".into(),
+        )))
+    }
+}
+
+fn rollback_password(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    previous: Option<&str>,
+) -> bool {
+    match previous {
+        Some(previous) => restore_password(store, id, previous).is_err(),
+        None => clear_password(store, id).is_err(),
+    }
+}
+
+fn rollback_access(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    access: &AccessPlan,
+    written: bool,
+) -> bool {
+    match &access.previous {
+        Some(snapshot) => restore_access(store, id, snapshot).is_err(),
+        None => written,
+    }
+}
+
+fn rollback_credentials(
+    store: &impl AccountCredentialStore,
+    id: &str,
+    access: &AccessPlan,
+    state: &WriteState,
+    password_previous: Option<&str>,
+    error: AppError,
+) -> AppError {
+    let access_failed =
+        state.access_attempted && rollback_access(store, id, access, state.access_written);
+    let password_failed =
+        state.password_attempted && rollback_password(store, id, password_previous);
+    rollback_error(
+        error,
+        password_failed,
+        access.changing.then_some(access_failed),
+    )
+}
+
 /// Covers both failed writes and failed readback after a successful write.
 pub(super) fn persist_account_credentials<T>(
     account: &Account,
@@ -287,130 +501,35 @@ pub(super) fn persist_account_credentials<T>(
     let id = account.id.as_ref();
     #[cfg(any(target_os = "macos", test))]
     let prior_lease = keyring_store::session_cache::take_leased_password(id)?;
-    let validated_replacement = if matches!(action, CloudflareAccessArg::Keep {}) {
-        None
-    } else {
-        planned_access(account, action, None)?
-    };
-    let change_access = !matches!(action, CloudflareAccessArg::Keep {});
-    let mut access_inaccessible = false;
-    let mut previous_access = if creating {
-        Some(AccessSnapshot::Missing)
-    } else {
-        match store.snapshot(id) {
-            Ok(snapshot) => Some(snapshot),
-            // The write and its readback decide a replacement or removal; only the rollback needs the old value.
-            Err(AccessStoreError::Unavailable) if change_access => None,
-            // An entry another build created cannot be read, so it is deleted and recreated.
-            Err(AccessStoreError::Inaccessible) if change_access => {
-                access_inaccessible = true;
-                None
-            }
-            Err(error) => return Err(store_error(error, AccessOperation::Read)),
-        }
-    };
-    let previous_configured = match &previous_access {
-        Some(snapshot) if !change_access => snapshot
-            .configured()
-            .map_err(|error| store_error(error, AccessOperation::Read))?,
-        _ => None,
-    };
-    let next_access = if change_access {
-        validated_replacement
-    } else {
-        planned_access(account, action, previous_configured)?
-    };
-    let password = password
-        .filter(|value| !value.is_empty())
-        .filter(|_| account.kind == ProviderKind::FreshRss);
-    let mut password_inaccessible = false;
-    let previous_password = if password.is_some() && !creating {
-        match store.password(id) {
-            Ok(previous) => previous,
-            Err(error) if is_unreadable(&error) => {
-                password_inaccessible = true;
-                None
-            }
-            Err(error) => return Err(error),
-        }
-    } else {
-        None
-    };
-    if password_inaccessible {
-        store.delete_password(id)?;
-    }
-    let mut password_attempted = false;
-    let mut access_attempted = false;
-    let mut access_written = false;
-    let result = (|| {
-        if let Some(password) = password {
-            password_attempted = true;
-            store.set_password(id, password)?;
-        }
-        if change_access {
-            access_attempted = true;
-            if access_inaccessible {
-                let removed = store
-                    .remove(id)
-                    .map_err(|error| store_error(error, AccessOperation::Write));
-                access_written = matches!(&removed, Err(error) if is_unverified(error));
-                removed?;
-                previous_access = Some(AccessSnapshot::Missing);
-            }
-            let written = write_access(store, id, next_access.as_ref());
-            access_written = match &written {
-                Ok(()) => true,
-                Err(error) => is_unverified(error),
-            };
-            written?;
-        }
-        persist_account()
-    })();
-    match result {
+    let mut access = prepare_access(account, action, creating, store)?;
+    let password = prepare_password(account, password, creating, store)?;
+    let mut state = WriteState::default();
+    match apply_credential_writes(
+        store,
+        id,
+        password.value,
+        &mut access,
+        &mut state,
+        persist_account,
+    ) {
         Ok(value) => {
             #[cfg(any(target_os = "macos", test))]
-            keyring_store::session_cache::grant_saved(account, password, prior_lease, next_access);
+            keyring_store::session_cache::grant_saved(
+                account,
+                password.value,
+                prior_lease,
+                access.next,
+            );
             Ok(value)
         }
-        Err(error) => {
-            let access_failed = access_attempted
-                && match &previous_access {
-                    Some(snapshot) => restore_access(store, id, snapshot).is_err(),
-                    None => access_written,
-                };
-            let password_failed = password_attempted
-                && match previous_password.as_deref() {
-                    Some(previous) => store
-                        .set_password(id, previous)
-                        .and_then(|()| {
-                            if store.password(id)?.as_deref() == Some(previous) {
-                                Ok(())
-                            } else {
-                                Err(AppError::from(DomainError::Keychain(
-                                    "Password rollback could not be verified.".into(),
-                                )))
-                            }
-                        })
-                        .is_err(),
-                    None => store
-                        .delete_password(id)
-                        .and_then(|()| {
-                            if store.password(id)?.is_none() {
-                                Ok(())
-                            } else {
-                                Err(AppError::from(DomainError::Keychain(
-                                    "Password cleanup could not be verified.".into(),
-                                )))
-                            }
-                        })
-                        .is_err(),
-                };
-            Err(rollback_error(
-                error,
-                password_failed,
-                change_access.then_some(access_failed),
-            ))
-        }
+        Err(error) => Err(rollback_credentials(
+            store,
+            id,
+            &access,
+            &state,
+            password.previous.as_deref(),
+            error,
+        )),
     }
 }
 
