@@ -79,7 +79,7 @@ To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - 🔍 **Full-text search** — SQLite FTS5 across all articles, instant and offline
 - 🔄 **Sync** — Background periodic sync, sync-on-wake, manual trigger, and bidirectional pending mutations (read status, stars)
 - 🔐 **Cloudflare Access for FreshRSS** — Optional Service Token authentication for HTTPS FreshRSS servers; enter the Client ID and Client Secret when adding or editing an account
-- 🗂️ **Folders & labels** — Organize feeds into folders, label feeds, mute keywords
+- 🗂️ **Folders & labels** — Organize feeds into folders, label feeds, mute keywords; see [Feed tag folder sync](docs/feed-tag-folder-sync.md) for syncing feed tags across devices
 - 🧭 **Command palette** — `⌘K` / `Ctrl+K`, type `@` to jump to any subscription
 - 🌐 **Web Preview** — Embedded publisher pages with dedicated browser controls
 - 🧹 **Subscription review** — A subscriptions index workspace that flags stale feeds and fetch errors, and helps you exclude feeds from review or unsubscribe
