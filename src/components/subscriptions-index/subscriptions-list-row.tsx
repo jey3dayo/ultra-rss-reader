@@ -1,4 +1,3 @@
-import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { type KeyboardEvent, type ReactElement, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,18 +7,22 @@ import { contextMenuStyles } from "@/components/reader/context-menu-styles";
 import { useContextMenuTargetSnapshot } from "@/components/reader/context-menu-target";
 import { FeedFolderMenu } from "@/components/reader/feed-folder-menu";
 import { FeedLabelMenu } from "@/components/reader/feed-label-menu";
-import {
-  MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
-  MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
-  MOTION_PRESSABLE_SURFACE_CLASS_NAME,
-} from "@/constants";
+import { MOTION_PRESSABLE_SURFACE_CLASS_NAME } from "@/constants";
 import { AppTooltip, Checkbox, FeedFavicon, LabelChip, TooltipProvider } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
-import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
-import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
+import type { SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import { SubscriptionRowTagChips, useSubscriptionRowActions, useSubscriptionRowTags } from "./subscription-tags";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SUBSCRIPTIONS_LIST_LEFT_COLUMN } from "./subscriptions-list-layout";
+import {
+  resolveSubscriptionRowStatusChip,
+  subscriptionsListRowButtonVariants,
+} from "./subscriptions-list-row-presentation";
+
+export {
+  resolveSubscriptionRowStatusChip,
+  subscriptionsListRowButtonVariants,
+} from "./subscriptions-list-row-presentation";
 
 export type SubscriptionsKeptMarker = {
   feedIds: ReadonlySet<string>;
@@ -52,27 +55,6 @@ type SubscriptionsListRowProps = {
   onSelectFeed: (feedId: string) => void;
 };
 
-// The container query lives on the row wrapper, not on the button: the button's own padding would shrink the queried content box below the pane width.
-// The wide grid starts at 40rem (640px): the list pane at the minimum split beside the 480px detail pane stays in the narrow layout,
-// and the dedicated tag column has room for two chips plus the remaining count without clipping.
-export const subscriptionsListRowButtonVariants = cva(
-  [
-    MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
-    MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
-    "motion-list-item-enter motion-static-hover-surface block min-h-11 w-full rounded-md border px-3.5 py-2 text-left text-foreground select-none",
-    "focus-visible:border-border-strong focus-visible:bg-surface-2/90 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none",
-  ],
-  {
-    variants: {
-      selected: {
-        true: "border-[color:var(--subscriptions-list-row-selected-border)] bg-[color:var(--subscriptions-list-row-selected-surface)] shadow-[var(--subscriptions-list-row-selected-shadow)]",
-        false:
-          "border-transparent bg-surface-1/36 shadow-none hover:border-[color:var(--subscriptions-list-divider)] hover:bg-[color:var(--subscriptions-list-row-hover)]",
-      },
-    },
-  },
-);
-
 const SUBSCRIPTIONS_ROW_GRID_CLASS_NAME =
   "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[40rem]:grid-cols-[auto_minmax(0,1fr)_minmax(10rem,0.85fr)_8.5rem_5.5rem] @[52rem]:grid-cols-[auto_minmax(0,1fr)_14rem_8.5rem_5.5rem]";
 const TITLE_CELL_CLASS_NAME = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 @[40rem]:flex-nowrap";
@@ -80,25 +62,6 @@ const TAGS_ROW_CLASS_NAME = "flex min-w-0 flex-wrap items-baseline justify-betwe
 const META_GROUP_CLASS_NAME = "ml-auto flex shrink-0 items-baseline gap-3 @[40rem]:contents";
 const SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME =
   "min-w-0 truncate text-(length:--font-size-2xs) text-foreground-soft tabular-nums @[40rem]:text-right";
-
-export function resolveSubscriptionRowStatusChip(
-  row: SubscriptionListRow,
-  statusLabels: SubscriptionsActionableStatusLabels,
-  fetchErrorLabel: string,
-  remoteFetchFailureLabel: string,
-): { tone: SubscriptionStatusTone; label: string } | null {
-  if (row.fetchError) {
-    return { tone: "danger", label: fetchErrorLabel };
-  }
-  if (row.remoteFetchFailure) {
-    return { tone: "danger", label: remoteFetchFailureLabel };
-  }
-  const statusKey = row.status.labelKey;
-  if (statusKey === "normal") {
-    return null;
-  }
-  return { tone: resolveSubscriptionStatusTone(statusKey), label: statusLabels[statusKey] };
-}
 
 export function SubscriptionRowChips({
   statusChip,

@@ -26,7 +26,7 @@ const emptyFilters: Filters = { folder: "", host: "", tagIds: [], untagged: fals
 const noTags: FeedTagDto[] = [];
 const ROW_TAG_CHIP_LIMIT = 2;
 const ROW_TAG_CHIP_CLASS_NAME =
-  "min-h-5 max-w-fit min-w-0 flex-1 gap-1 overflow-hidden border-border/45 bg-surface-1/35 px-2 pr-2 text-(length:--font-size-2xs)";
+  "min-h-5 max-w-fit min-w-14 flex-[0_1_auto] gap-1 overflow-hidden border-border/45 bg-surface-1/35 px-1.5 pr-1.5 text-(length:--font-size-2xs)";
 const ROW_TAG_MORE_CLASS_NAME =
   "inline-flex min-h-5 shrink-0 items-center rounded-full border border-border/45 bg-surface-2/55 px-2 text-(length:--font-size-2xs) leading-none text-foreground-soft tabular-nums";
 const ROW_TAG_CHIPS_CLASS_NAME = "flex min-w-0 flex-[1_1_6rem] flex-wrap items-center gap-1 @[40rem]:flex-nowrap";

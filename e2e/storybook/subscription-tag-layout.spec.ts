@@ -257,6 +257,12 @@ test.describe("Subscription tag layout comparison", () => {
       expect(longChip?.labelScrollWidth, "long tag name is truncated with ellipsis").toBeGreaterThan(
         longChip?.labelClientWidth ?? Number.POSITIVE_INFINITY,
       );
+      const shortChip = longTag.chips.find(({ text }) => text === "開発");
+      expect(shortChip, "short tag chip is rendered").toBeDefined();
+      expect(shortChip?.labelClientWidth, "short tag label keeps readable width").toBeGreaterThanOrEqual(20);
+      expect(shortChip?.labelScrollWidth, "short tag label is not truncated").toBeLessThanOrEqual(
+        (shortChip?.labelClientWidth ?? 0) + 1,
+      );
 
       const singleTag = await measureRow(page, "feed-automaton");
       expectWideLayout(singleTag);
