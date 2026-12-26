@@ -1,3 +1,4 @@
+use crate::domain::provider::RemoteFolder;
 use crate::infra::provider::traits::FeedProvider;
 use crate::local_mcp::protocol::Failure;
 use crate::service::sync::freshrss::GReaderSession;
@@ -31,15 +32,19 @@ impl RemoteMove {
     }
 }
 
+fn no_remote_move() -> RemoteMove {
+    RemoteMove {
+        session: None,
+        edits: Vec::new(),
+    }
+}
+
 pub(in crate::local_mcp) async fn prepare_remote(
     plans: &[MovePlan],
     retry_pending: bool,
 ) -> Result<RemoteMove, Failure> {
     let Some(first) = plans.first() else {
-        return Ok(RemoteMove {
-            session: None,
-            edits: Vec::new(),
-        });
+        return Ok(no_remote_move());
     };
     let session = GReaderSession::establish(&first.target.account)
         .await
@@ -53,12 +58,34 @@ pub(in crate::local_mcp) async fn prepare_with_session(
     session: GReaderSession,
 ) -> Result<RemoteMove, Failure> {
     let Some(first) = plans.first() else {
-        return Ok(RemoteMove {
-            session: None,
-            edits: Vec::new(),
-        });
+        return Ok(no_remote_move());
     };
-    let targets = plans
+    let targets = resolve_targets(plans)?;
+    let (all_memberships, folders) = fetch_remote_state(&session, &targets).await?;
+    let destination_exists = folder_exists(&folders, &first.destination_folder);
+    if !destination_available(&folders, first, destination_exists) {
+        return Err(Failure::PreviewChanged);
+    }
+    let mut edits = Vec::new();
+    for (plan, memberships) in plans.iter().zip(all_memberships) {
+        if plan_needs_edit(
+            plan,
+            &memberships,
+            &folders,
+            destination_exists,
+            retry_pending,
+        )? {
+            edits.push(plan.clone());
+        }
+    }
+    Ok(RemoteMove {
+        session: (!edits.is_empty()).then_some(session),
+        edits,
+    })
+}
+
+fn resolve_targets(plans: &[MovePlan]) -> Result<Vec<(&str, &str)>, Failure> {
+    plans
         .iter()
         .map(|plan| {
             Ok((
@@ -69,10 +96,16 @@ pub(in crate::local_mcp) async fn prepare_with_session(
                 plan.target.url.as_str(),
             ))
         })
-        .collect::<Result<Vec<_>, Failure>>()?;
+        .collect()
+}
+
+async fn fetch_remote_state(
+    session: &GReaderSession,
+    targets: &[(&str, &str)],
+) -> Result<(Vec<Vec<String>>, Vec<RemoteFolder>), Failure> {
     let provider = session.provider();
-    let all_memberships = provider
-        .subscription_folder_memberships(&targets)
+    let memberships = provider
+        .subscription_folder_memberships(targets)
         .await
         .map_err(|_| Failure::Unavailable)?
         .ok_or(Failure::PreviewChanged)?;
@@ -80,58 +113,74 @@ pub(in crate::local_mcp) async fn prepare_with_session(
         .get_folders()
         .await
         .map_err(|_| Failure::Unavailable)?;
-    let exists = |folder: &Folder| {
-        folders
-            .iter()
-            .filter(|remote| {
-                Some(&remote.remote_id) == folder.remote_id.as_ref()
-                    && remote.name == folder.raw_name
-            })
-            .count()
-            == 1
-    };
+    Ok((memberships, folders))
+}
+
+fn folder_exists(folders: &[RemoteFolder], folder: &Folder) -> bool {
+    folders
+        .iter()
+        .filter(|remote| {
+            Some(&remote.remote_id) == folder.remote_id.as_ref() && remote.name == folder.raw_name
+        })
+        .count()
+        == 1
+}
+
+fn destination_available(
+    folders: &[RemoteFolder],
+    first: &MovePlan,
+    destination_exists: bool,
+) -> bool {
     let destination = &first.destination_folder;
-    let destination_exists = exists(destination);
-    let destination_pending_create = !destination_exists
-        && first.destination_created_locally
-        && !folders
-            .iter()
-            .any(|remote| remote.name.to_lowercase() == destination.raw_name.to_lowercase());
-    if !destination_exists && !destination_pending_create {
-        return Err(Failure::PreviewChanged);
+    destination_exists
+        || (first.destination_created_locally
+            && !folders
+                .iter()
+                .any(|remote| remote.name.to_lowercase() == destination.raw_name.to_lowercase()))
+}
+
+fn single_membership(memberships: &[String]) -> Result<Option<&str>, Failure> {
+    match memberships {
+        [] => Ok(None),
+        [only] => Ok(Some(only.as_str())),
+        _ => Err(Failure::PreviewChanged),
     }
-    let mut edits = Vec::new();
-    for (plan, memberships) in plans.iter().zip(all_memberships) {
-        let current = match memberships.as_slice() {
-            [] => None,
-            [only] => Some(only.as_str()),
-            _ => return Err(Failure::PreviewChanged),
-        };
-        if (retry_pending || !plan.changed())
-            && current == plan.destination_folder.remote_id.as_deref()
-        {
-            if !destination_exists {
-                return Err(Failure::PreviewChanged);
-            }
-            continue;
-        }
-        if plan.cache_reconciled
-            || current
-                != plan
-                    .current_folder
-                    .as_ref()
-                    .and_then(|f| f.remote_id.as_deref())
-            || plan
+}
+
+fn source_folder_confirmed(
+    plan: &MovePlan,
+    current: Option<&str>,
+    folders: &[RemoteFolder],
+) -> bool {
+    !plan.cache_reconciled
+        && current
+            == plan
                 .current_folder
-                .as_deref()
-                .is_some_and(|folder| !exists(folder))
-        {
+                .as_ref()
+                .and_then(|f| f.remote_id.as_deref())
+        && plan
+            .current_folder
+            .as_deref()
+            .is_none_or(|folder| folder_exists(folders, folder))
+}
+
+fn plan_needs_edit(
+    plan: &MovePlan,
+    memberships: &[String],
+    folders: &[RemoteFolder],
+    destination_exists: bool,
+    retry_pending: bool,
+) -> Result<bool, Failure> {
+    let current = single_membership(memberships)?;
+    if (retry_pending || !plan.changed()) && current == plan.destination_folder.remote_id.as_deref()
+    {
+        if !destination_exists {
             return Err(Failure::PreviewChanged);
         }
-        edits.push(plan.clone());
+        return Ok(false);
     }
-    Ok(RemoteMove {
-        session: (!edits.is_empty()).then_some(session),
-        edits,
-    })
+    if !source_folder_confirmed(plan, current, folders) {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok(true)
 }

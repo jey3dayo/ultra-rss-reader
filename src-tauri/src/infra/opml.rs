@@ -18,80 +18,129 @@ pub struct OpmlFeed {
     pub folder: Option<String>,
 }
 
+#[derive(Default)]
+struct ParseState {
+    feeds: Vec<OpmlFeed>,
+    outline_stack: Vec<Option<String>>,
+    body_depth: usize,
+    saw_opml_root: bool,
+    saw_root_element: bool,
+}
+
+enum ParseStep {
+    Continue,
+    Eof,
+}
+
 pub fn parse_opml(xml: &str) -> Result<Vec<OpmlFeed>, String> {
     let mut reader = Reader::from_str(xml);
-    let mut feeds = Vec::new();
-    let mut outline_stack: Vec<Option<String>> = Vec::new();
-    let mut body_depth = 0_usize;
-    let mut saw_opml_root = false;
-    let mut saw_root_element = false;
+    let mut state = ParseState::default();
 
     loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref e)) if e.name().as_ref() == "opml" => {
-                saw_opml_root = true;
-                saw_root_element = true;
-            }
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == "opml" => {
-                saw_opml_root = true;
-                saw_root_element = true;
-            }
-            Ok(Event::Start(_)) | Ok(Event::Empty(_)) if !saw_root_element => {
-                return Err(OPML_ROOT_ERROR_MESSAGE.to_string());
-            }
-            Ok(Event::Decl(_)) if saw_root_element => {
-                return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
-            }
-            Ok(Event::Start(ref e)) if e.name().as_ref() == "body" && body_depth == 0 => {
-                body_depth = 1;
-            }
-            Ok(Event::Start(ref e)) if e.name().as_ref() == "outline" => {
-                if body_depth == 0 {
-                    continue;
-                }
-                if outline_stack.len() >= MAX_OUTLINE_DEPTH {
-                    return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
-                }
-                body_depth += 1;
-                let attrs = parse_outline_attrs(e)?;
-                outline_stack.push(push_start_outline(&attrs, &outline_stack, &mut feeds));
-            }
-            Ok(Event::Empty(ref e)) if e.name().as_ref() == "outline" => {
-                if body_depth == 0 {
-                    continue;
-                }
-                let attrs = parse_outline_attrs(e)?;
-                // Empty element without xmlUrl is just ignored (no children)
-                feeds.extend(outline_feed(&attrs, &outline_stack));
-            }
-            Ok(Event::DocType(_)) => return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string()),
-            Ok(Event::End(ref e)) if e.name().as_ref() == "outline" && body_depth > 0 => {
-                outline_stack
-                    .pop()
-                    .ok_or_else(|| OPML_MALFORMED_XML_ERROR_MESSAGE.to_string())?;
-                body_depth -= 1;
-            }
-            Ok(Event::Start(_)) if body_depth > 0 => {
-                body_depth += 1;
-            }
-            Ok(Event::End(_)) if body_depth > 0 => {
-                body_depth -= 1;
-            }
-            Ok(Event::Eof) => break,
-            Err(_) => return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string()),
-            _ => {}
+        let event = reader
+            .read_event()
+            .map_err(|_| OPML_MALFORMED_XML_ERROR_MESSAGE.to_string())?;
+        if matches!(handle_event(event, &mut state)?, ParseStep::Eof) {
+            break;
         }
     }
 
-    if !outline_stack.is_empty() {
-        return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
-    }
+    finish_parse(state)
+}
 
-    if !saw_opml_root {
+fn handle_event(event: Event<'_>, state: &mut ParseState) -> Result<ParseStep, String> {
+    match event {
+        Event::Start(ref e) => handle_start(e, state)?,
+        Event::Empty(ref e) => handle_empty(e, state)?,
+        Event::Decl(_) if state.saw_root_element => {
+            return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
+        }
+        Event::DocType(_) => return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string()),
+        Event::End(ref e) if e.name().as_ref() == "outline" && state.body_depth > 0 => {
+            handle_outline_end(state)?;
+        }
+        Event::End(_) if state.body_depth > 0 => {
+            state.body_depth -= 1;
+        }
+        Event::Eof => return Ok(ParseStep::Eof),
+        _ => {}
+    }
+    Ok(ParseStep::Continue)
+}
+
+fn handle_start(e: &BytesStart<'_>, state: &mut ParseState) -> Result<(), String> {
+    let name = e.name();
+    if name.as_ref() == "opml" {
+        state.saw_opml_root = true;
+        state.saw_root_element = true;
+        return Ok(());
+    }
+    if !state.saw_root_element {
         return Err(OPML_ROOT_ERROR_MESSAGE.to_string());
     }
+    if name.as_ref() == "body" && state.body_depth == 0 {
+        state.body_depth = 1;
+        return Ok(());
+    }
+    if name.as_ref() == "outline" {
+        return handle_outline_start(e, state);
+    }
+    if state.body_depth > 0 {
+        state.body_depth += 1;
+    }
+    Ok(())
+}
 
-    Ok(feeds)
+fn handle_empty(e: &BytesStart<'_>, state: &mut ParseState) -> Result<(), String> {
+    let name = e.name();
+    if name.as_ref() == "opml" {
+        state.saw_opml_root = true;
+        state.saw_root_element = true;
+        return Ok(());
+    }
+    if !state.saw_root_element {
+        return Err(OPML_ROOT_ERROR_MESSAGE.to_string());
+    }
+    if name.as_ref() == "outline" && state.body_depth > 0 {
+        let attrs = parse_outline_attrs(e)?;
+        // Empty element without xmlUrl is just ignored (no children)
+        let feed = outline_feed(&attrs, &state.outline_stack);
+        state.feeds.extend(feed);
+    }
+    Ok(())
+}
+
+fn handle_outline_start(e: &BytesStart<'_>, state: &mut ParseState) -> Result<(), String> {
+    if state.body_depth == 0 {
+        return Ok(());
+    }
+    if state.outline_stack.len() >= MAX_OUTLINE_DEPTH {
+        return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
+    }
+    state.body_depth += 1;
+    let attrs = parse_outline_attrs(e)?;
+    let entry = push_start_outline(&attrs, &state.outline_stack, &mut state.feeds);
+    state.outline_stack.push(entry);
+    Ok(())
+}
+
+fn handle_outline_end(state: &mut ParseState) -> Result<(), String> {
+    state
+        .outline_stack
+        .pop()
+        .ok_or_else(|| OPML_MALFORMED_XML_ERROR_MESSAGE.to_string())?;
+    state.body_depth -= 1;
+    Ok(())
+}
+
+fn finish_parse(state: ParseState) -> Result<Vec<OpmlFeed>, String> {
+    if !state.outline_stack.is_empty() {
+        return Err(OPML_MALFORMED_XML_ERROR_MESSAGE.to_string());
+    }
+    if !state.saw_opml_root {
+        return Err(OPML_ROOT_ERROR_MESSAGE.to_string());
+    }
+    Ok(state.feeds)
 }
 
 fn outline_feed(

@@ -2,7 +2,7 @@ use rusqlite::{Connection, Transaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{fold, list};
+use super::{fold, list, Folder};
 use crate::domain::account::Account;
 use crate::domain::provider::ProviderKind;
 use crate::domain::types::{AccountId, FolderId};
@@ -144,6 +144,78 @@ impl RenameFolderPlan {
     }
 }
 
+fn plan_rename_or_changed(
+    conn: &Connection,
+    account: &str,
+    folder_id: &str,
+    name: &str,
+) -> Result<RenameFolderPlan, Failure> {
+    plan_rename(conn, account, folder_id, name).map_err(|error| {
+        if error == Failure::InvalidInput {
+            Failure::PreviewChanged
+        } else {
+            error
+        }
+    })
+}
+
+fn is_settled(folder: &Folder, name: &str, recovery: &RenameRecovery) -> bool {
+    folder.raw_name == name && folder.remote_id.as_deref() == Some(recovery.new_remote_id.as_str())
+}
+
+fn is_pending_old(folder: &Folder, recovery: &RenameRecovery) -> bool {
+    folder.key == recovery.key
+        && folder.raw_name == recovery.raw_name
+        && folder.remote_id.as_deref() == Some(recovery.remote_id.as_str())
+}
+
+fn require_settled_plan(
+    plan: RenameFolderPlan,
+    recovery: &RenameRecovery,
+) -> Result<RenameFolderPlan, Failure> {
+    if plan.changed() || plan.remote_id != recovery.new_remote_id {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok(plan)
+}
+
+fn resume_existing_folder(
+    conn: &Connection,
+    account: &str,
+    folder_id: &str,
+    name: &str,
+    recovery: &RenameRecovery,
+    original: &Folder,
+) -> Result<RenameFolderPlan, Failure> {
+    let settled = is_settled(original, name, recovery);
+    if !settled && !is_pending_old(original, recovery) {
+        return Err(Failure::PreviewChanged);
+    }
+    let plan = plan_rename_or_changed(conn, account, folder_id, name)?;
+    if settled {
+        return require_settled_plan(plan, recovery);
+    }
+    if plan.recovery() != *recovery {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok(plan)
+}
+
+fn resume_renamed_folder(
+    conn: &Connection,
+    account: &str,
+    name: &str,
+    recovery: &RenameRecovery,
+    folders: &[Folder],
+) -> Result<RenameFolderPlan, Failure> {
+    let settled = folders
+        .iter()
+        .find(|folder| is_settled(folder, name, recovery))
+        .ok_or(Failure::PreviewChanged)?;
+    let plan = plan_rename_or_changed(conn, account, &settled.id, name)?;
+    require_settled_plan(plan, recovery)
+}
+
 pub(in crate::local_mcp) fn resume_rename(
     conn: &Connection,
     account: &str,
@@ -153,51 +225,12 @@ pub(in crate::local_mcp) fn resume_rename(
 ) -> Result<RenameFolderPlan, Failure> {
     rename_account(conn, account)?;
     let folders = list(conn, account)?;
-    if let Some(original) = folders.iter().find(|folder| folder.id == folder_id) {
-        let settled = original.raw_name == name
-            && original.remote_id.as_deref() == Some(recovery.new_remote_id.as_str());
-        let pending_old = original.key == recovery.key
-            && original.raw_name == recovery.raw_name
-            && original.remote_id.as_deref() == Some(recovery.remote_id.as_str());
-        if !settled && !pending_old {
-            return Err(Failure::PreviewChanged);
+    match folders.iter().find(|folder| folder.id == folder_id) {
+        Some(original) => {
+            resume_existing_folder(conn, account, folder_id, name, recovery, original)
         }
-        let plan = plan_rename(conn, account, folder_id, name).map_err(|error| {
-            if error == Failure::InvalidInput {
-                Failure::PreviewChanged
-            } else {
-                error
-            }
-        })?;
-        if settled {
-            if plan.changed() || plan.remote_id != recovery.new_remote_id {
-                return Err(Failure::PreviewChanged);
-            }
-            return Ok(plan);
-        }
-        if plan.recovery() != *recovery {
-            return Err(Failure::PreviewChanged);
-        }
-        return Ok(plan);
+        None => resume_renamed_folder(conn, account, name, recovery, &folders),
     }
-    let settled = folders
-        .iter()
-        .find(|folder| {
-            folder.raw_name == name
-                && folder.remote_id.as_deref() == Some(recovery.new_remote_id.as_str())
-        })
-        .ok_or(Failure::PreviewChanged)?;
-    let plan = plan_rename(conn, account, &settled.id, name).map_err(|error| {
-        if error == Failure::InvalidInput {
-            Failure::PreviewChanged
-        } else {
-            error
-        }
-    })?;
-    if plan.changed() || plan.remote_id != recovery.new_remote_id {
-        return Err(Failure::PreviewChanged);
-    }
-    Ok(plan)
 }
 
 pub(in crate::local_mcp) fn apply_rename(
