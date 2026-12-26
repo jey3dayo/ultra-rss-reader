@@ -2462,6 +2462,183 @@ describe("SubscriptionsIndexPage", () => {
     }
   });
 
+  it("scrolls the directly requested feed row into view after returning to the narrow list", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const [sample] = feedRows;
+      if (!sample) throw new Error("Expected synthetic feed fixture");
+      feedRows = Array.from({ length: 12 }, (_, index) => ({
+        ...sample,
+        id: `far-${index + 1}`,
+        title: `Far Feed ${String(index + 1).padStart(2, "0")}`,
+        folder_id: "folder-1",
+        url: `https://example.com/far-${index + 1}.xml`,
+        site_url: `https://example.com/far-${index + 1}`,
+      }));
+
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Far Feed 12/ });
+      await act(async () => {});
+      scrollIntoView.mockClear();
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "far-12" },
+          },
+        });
+      });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(await within(detailPane).findByRole("heading", { name: "Far Feed 12" })).toBeInTheDocument();
+      expect(listPane).toHaveAttribute("hidden");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      const targetRow = within(listPane).getByRole("button", { name: /Far Feed 12/ });
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+      expect(scrollIntoView.mock.contexts).toContain(targetRow);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+      expect(targetRow).toHaveFocus();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the detail pane visible when narrowing with focus inside the detail", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = within(detailPane).getByRole("heading", { name: "Fresh Feed" });
+      heading.focus();
+      expect(heading).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      expect(listPane).toHaveAttribute("hidden");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps focus in the list when narrowing after focusing a list row in the wide layout", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(detailPane).not.toHaveAttribute("hidden");
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      const row = within(listPane).getByRole("button", { name: /Example Feed/ });
+      row.focus();
+      expect(row).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(row).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("focuses the repaired detail heading when a narrow deep-link feed is missing", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Example Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Example Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(within(detailPane).getByRole("heading", { name: "Example Feed" })).toHaveFocus();
+
+      const closeButton = screen.getByRole("button", { name: "閉じる" });
+      closeButton.focus();
+      expect(closeButton).toHaveFocus();
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "missing-feed" },
+          },
+        });
+      });
+
+      await waitFor(() => expect(within(detailPane).getByRole("heading", { name: "Example Feed" })).toHaveFocus());
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("focuses the back action when a narrow deep-link feed is missing and no rows exist", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    feedRows = [];
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "missing-feed" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = await screen.findByTestId("subscriptions-detail-pane");
+      const backButton = await within(detailPane).findByRole("button", { name: "一覧へ戻る" });
+      await waitFor(() => expect(backButton).toHaveFocus());
+      expect(within(detailPane).getByText("購読を選ぶと詳細が表示されます。")).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
   it("returns to the list pane for a filter navigation request in a narrow viewport", async () => {
     const originalInnerWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });

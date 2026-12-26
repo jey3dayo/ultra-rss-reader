@@ -372,6 +372,20 @@ function ManyTagsListStory() {
               none: "No articles fetched",
               formatDaysAgo: (days) => (days === 0 ? "Today" : `${days} days ago`),
             }}
+            filterBar={{
+              model: {
+                ariaLabel: "Subscription filters",
+                activeDescription: null,
+                options: [
+                  { filterKey: "all", label: "All subscriptions", count: rows.length, isActive: true },
+                  { filterKey: "stale", label: "90+ days without updates", count: 1, isActive: false },
+                  { filterKey: "frequent", label: "High update volume", count: 0, isActive: false },
+                  { filterKey: "fetch_errors", label: "Fetch errors", count: 0, isActive: false },
+                ],
+              },
+              loadFailure: null,
+              onSelect: fn(),
+            }}
             isGroupExpanded={isEveryGroupExpanded}
             onSelectFeed={fn()}
             onListScrollTopChange={fn()}

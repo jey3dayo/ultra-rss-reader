@@ -92,6 +92,7 @@ type SubscriptionDetailPaneProps = {
   backToListLabel?: string;
   onBackToList?: () => void;
   hidden?: boolean;
+  paneRef?: RefObject<HTMLElement | null>;
   detailHeadingRef?: RefObject<HTMLHeadingElement | null>;
   activityHeading?: string;
   settingsHeading?: string;
@@ -186,6 +187,7 @@ export function SubscriptionDetailPane({
   backToListLabel,
   onBackToList,
   hidden = false,
+  paneRef,
   detailHeadingRef,
   activityHeading = "Latest activity",
   settingsHeading = "Settings & links",
@@ -207,6 +209,7 @@ export function SubscriptionDetailPane({
 
   return (
     <section
+      ref={paneRef}
       data-testid="subscriptions-detail-pane"
       aria-label={heading}
       hidden={hidden}

@@ -59,6 +59,7 @@ type SubscriptionsListPaneProps = {
   scrollRegionRef?: RefObject<HTMLDivElement | null>;
   scrollReady?: boolean;
   hidden?: boolean;
+  paneRef?: RefObject<HTMLElement | null>;
   onActivateFeed?: (feedId: string) => void;
   scrollResetKey?: number;
   loadState?: SubscriptionsListLoadState;
@@ -100,6 +101,7 @@ export function SubscriptionsListPane({
   scrollReady = true,
   scrollResetKey = 0,
   hidden = false,
+  paneRef,
   onActivateFeed,
   loadState = READY_LOAD_STATE,
   kept,
@@ -201,9 +203,11 @@ export function SubscriptionsListPane({
   // rendered. Declared after the scroll-restore effect so it wins within a
   // commit, and keyed on the reset key so a later scroll restore (layout
   // generation change) re-applies the scroll instead of stranding the row.
+  // While the pane is hidden the request stays pending until the list is shown
+  // again, so the restored scroll position does not bury the selected row.
   const handledFeedScrollRef = useRef<{ sequence: number; resetKey: number } | null>(null);
   useEffect(() => {
-    if (!feedScrollRequest || !showRows || totalRowCount === 0) {
+    if (hidden || !feedScrollRequest || !showRows || totalRowCount === 0) {
       return;
     }
     const handled = handledFeedScrollRef.current;
@@ -218,7 +222,7 @@ export function SubscriptionsListPane({
     }
     rowButton.scrollIntoView?.({ block: "nearest" });
     handledFeedScrollRef.current = { sequence: feedScrollRequest.sequence, resetKey: scrollResetKey };
-  }, [feedScrollRequest, scrollResetKey, scrollRegionRef, showRows, totalRowCount]);
+  }, [feedScrollRequest, hidden, scrollResetKey, scrollRegionRef, showRows, totalRowCount]);
 
   const scheduleScrollTopCommit = useCallback(
     (scrollTop: number) => {
@@ -276,6 +280,7 @@ export function SubscriptionsListPane({
 
   return (
     <section
+      ref={paneRef}
       aria-labelledby={headingId}
       hidden={hidden}
       inert={hidden ? true : undefined}
@@ -289,7 +294,10 @@ export function SubscriptionsListPane({
       }}
       onKeyDown={handlePaneKeyDown}
     >
-      <div className="min-h-0 max-h-[45dvh] shrink overflow-y-auto">
+      <div
+        data-testid="subscriptions-list-header-scroll-region"
+        className="min-h-0 max-h-[45dvh] shrink overflow-y-auto"
+      >
         <SubscriptionsListPaneHeader
           heading={heading}
           headingId={headingId}

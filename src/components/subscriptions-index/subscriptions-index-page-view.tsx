@@ -77,7 +77,10 @@ type SubscriptionsIndexPageViewProps = {
   viewportWidth: number;
   scrollReady: boolean;
   narrowPane: SubscriptionsNarrowPane;
-  navigationDetailFeedId: string | null;
+  listPaneRef: RefObject<HTMLElement | null>;
+  detailPaneRef: RefObject<HTMLElement | null>;
+  navigationDetailRequest: { feedId: string; sequence: number } | null;
+  pendingNavigationFeedId: string | null;
   savedListScrollTopRef: RefObject<number>;
   onActivateFeed: () => void;
   onBackToList: () => void;
@@ -160,7 +163,10 @@ export function SubscriptionsIndexPageView({
   viewportWidth,
   scrollReady,
   narrowPane,
-  navigationDetailFeedId,
+  listPaneRef,
+  detailPaneRef,
+  navigationDetailRequest,
+  pendingNavigationFeedId,
   savedListScrollTopRef,
   onActivateFeed,
   onBackToList,
@@ -200,6 +206,7 @@ export function SubscriptionsIndexPageView({
 }: SubscriptionsIndexPageViewProps) {
   const isNarrow = viewportWidth < SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX;
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
+  const handledNavigationRequestRef = useRef<number | null>(null);
   const listHidden = isNarrow && narrowPane === "detail";
   const detailHidden = isNarrow && narrowPane === "list";
   const previousListHiddenRef = useRef(listHidden);
@@ -218,6 +225,9 @@ export function SubscriptionsIndexPageView({
     if (!isNarrow) {
       return;
     }
+    if (listPaneRef.current?.contains(document.activeElement)) {
+      return;
+    }
     const rowButtons = Array.from(scrollRegion?.querySelectorAll<HTMLButtonElement>("[data-feed-id]") ?? []).filter(
       (button) => button.closest('[hidden], [inert], [aria-hidden="true"]') === null,
     );
@@ -228,7 +238,7 @@ export function SubscriptionsIndexPageView({
     } else {
       listHeadingRef?.current?.focus({ preventScroll: true });
     }
-  }, [isNarrow, listHeadingRef, listHidden, savedListScrollTopRef, scrollRegionRef, selectedFeedId]);
+  }, [isNarrow, listHeadingRef, listHidden, listPaneRef, savedListScrollTopRef, scrollRegionRef, selectedFeedId]);
 
   useLayoutEffect(() => {
     const wasDetailHidden = previousDetailHiddenRef.current;
@@ -239,14 +249,25 @@ export function SubscriptionsIndexPageView({
     detailHeadingRef.current?.focus({ preventScroll: true });
   }, [detailHidden, isNarrow]);
 
-  // A feed navigation request selects its row asynchronously (deep links wait for rows),
-  // so focus the requested row's detail heading once that selection lands.
+  // A feed navigation request selects its row asynchronously (deep links wait for rows).
+  // Once it resolves, focus the requested row's heading or, when the feed is absent,
+  // the repaired row's heading or the visible back-to-list action.
   useLayoutEffect(() => {
-    if (!isNarrow || detailHidden || navigationDetailFeedId === null || selectedFeedId !== navigationDetailFeedId) {
+    if (!isNarrow || detailHidden || navigationDetailRequest === null) {
       return;
     }
-    detailHeadingRef.current?.focus({ preventScroll: true });
-  }, [detailHidden, isNarrow, navigationDetailFeedId, selectedFeedId]);
+    const { feedId, sequence } = navigationDetailRequest;
+    if (handledNavigationRequestRef.current === sequence) {
+      return;
+    }
+    if (selectedFeedId !== feedId && pendingNavigationFeedId === feedId) {
+      return;
+    }
+    handledNavigationRequestRef.current = sequence;
+    const focusTarget =
+      detailHeadingRef.current ?? detailPaneRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
+    focusTarget?.focus({ preventScroll: true });
+  }, [detailHidden, detailPaneRef, isNarrow, navigationDetailRequest, pendingNavigationFeedId, selectedFeedId]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -279,6 +300,7 @@ export function SubscriptionsIndexPageView({
           scrollRegionRef={scrollRegionRef}
           scrollReady={scrollReady}
           hidden={listHidden}
+          paneRef={listPaneRef}
           onActivateFeed={onActivateFeed}
           kept={kept}
           keptBanner={keptBanner}
@@ -311,6 +333,7 @@ export function SubscriptionsIndexPageView({
           backToListLabel={backToListLabel}
           onBackToList={onBackToList}
           hidden={detailHidden}
+          paneRef={detailPaneRef}
           detailHeadingRef={detailHeadingRef}
           emptyLabel={detailEmptyLabel}
           folderLabel={folderLabel}

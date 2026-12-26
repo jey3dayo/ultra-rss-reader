@@ -1,5 +1,5 @@
 import type { ComponentProps, RefObject } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ArticleDto,
@@ -196,9 +196,15 @@ export function useSubscriptionsIndexViewProps({
         }
       : null;
   const scrollRegionRef = useRef<HTMLDivElement | null>(null);
+  const listPaneRef = useRef<HTMLElement | null>(null);
+  const detailPaneRef = useRef<HTMLElement | null>(null);
   const isNarrow = viewportWidth < SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX;
   const [narrowPane, setNarrowPane] = useState<SubscriptionsNarrowPane>("list");
-  const [navigationDetailFeedId, setNavigationDetailFeedId] = useState<string | null>(null);
+  const [navigationDetailRequest, setNavigationDetailRequest] = useState<{
+    feedId: string;
+    sequence: number;
+  } | null>(null);
+  const navigationDetailSequenceRef = useRef(0);
   const savedListScrollTopRef = useRef(state.listScrollTop);
   const isListPaneHidden = isNarrow && narrowPane === "detail";
   const setListScrollTop = state.setListScrollTop;
@@ -230,14 +236,32 @@ export function useSubscriptionsIndexViewProps({
       return;
     }
     captureVisibleListScrollTop();
-    setNavigationDetailFeedId(null);
+    setNavigationDetailRequest(null);
     setNarrowPane("detail");
   };
 
   const handleBackToList = () => {
-    setNavigationDetailFeedId(null);
+    setNavigationDetailRequest(null);
     setNarrowPane("list");
   };
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX) {
+        return;
+      }
+      const activeElement = document.activeElement;
+      if (activeElement instanceof Node && detailPaneRef.current?.contains(activeElement)) {
+        setNarrowPane("detail");
+        return;
+      }
+      if (activeElement instanceof Node && listPaneRef.current?.contains(activeElement)) {
+        setNarrowPane("list");
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const preservePendingScroll = rowsPending && scopedIndexReturnState !== null;
   const captureState = (): SubscriptionsWorkspaceReturnState => ({
@@ -356,7 +380,10 @@ export function useSubscriptionsIndexViewProps({
     viewportWidth,
     scrollReady: !rowsPending || (!feedLoad.pending && !feedLoad.error && feeds.length === 0),
     narrowPane,
-    navigationDetailFeedId,
+    listPaneRef,
+    detailPaneRef,
+    navigationDetailRequest,
+    pendingNavigationFeedId: state.pendingFeedNavigationFeedId,
     savedListScrollTopRef,
     onActivateFeed: handleActivateFeed,
     onBackToList: handleBackToList,
@@ -433,14 +460,15 @@ export function useSubscriptionsIndexViewProps({
       tags.clear();
       state.navigateToSummaryFilter(filter);
       savedListScrollTopRef.current = 0;
-      setNavigationDetailFeedId(null);
+      setNavigationDetailRequest(null);
       setNarrowPane("list");
     },
     navigateToFeed: (id: string) => {
       tags.clear();
       captureVisibleListScrollTop();
       state.navigateToFeed(id);
-      setNavigationDetailFeedId(id);
+      navigationDetailSequenceRef.current += 1;
+      setNavigationDetailRequest({ feedId: id, sequence: navigationDetailSequenceRef.current });
       setNarrowPane("detail");
     },
     purgeUnsubscribedFeed: state.purgeUnsubscribedFeed,

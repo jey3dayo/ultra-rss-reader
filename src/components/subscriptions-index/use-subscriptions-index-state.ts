@@ -437,6 +437,7 @@ export function useSubscriptionsIndexState(rows: SubscriptionListRow[], options?
     },
     navigateToSummaryFilter,
     navigateToFeed,
+    pendingFeedNavigationFeedId: pendingFeedNavigation?.feedId ?? null,
     feedScrollRequest,
     toggleGroup: (groupKey: string) => setExpandedGroups((current) => toggleExpandedGroup(current, groupKey)),
   };

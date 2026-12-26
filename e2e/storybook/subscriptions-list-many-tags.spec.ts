@@ -7,6 +7,29 @@ test("keeps subscription rows reachable when many tags fill the header on a shor
   await page.setViewportSize({ width: 520, height: 420 });
   await page.goto(getStorybookIframeUrl("subscriptions-list-subscriptionslistpane--many-tags-low-viewport"));
 
+  const headerRegion = page.getByTestId("subscriptions-list-header-scroll-region");
+  await expect(headerRegion).toBeVisible();
+  await expect(headerRegion.getByRole("navigation", { name: "By feed tag" })).toBeVisible();
+  await expect(headerRegion.getByRole("button", { name: "All subscriptions (3)" })).toBeAttached();
+  const lastTag = headerRegion.getByRole("button", { name: /Tag 24/ });
+  await expect(lastTag).toBeAttached();
+  await expect(headerRegion.getByRole("group", { name: "Subscription filters" })).toBeVisible();
+
+  const headerMetrics = await headerRegion.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+      overflowY: style.overflowY,
+      rectHeight: element.getBoundingClientRect().height,
+    };
+  });
+  expect(headerMetrics.scrollHeight).toBeGreaterThan(headerMetrics.clientHeight);
+  expect(headerMetrics.overflowY).toMatch(/auto|scroll/);
+  expect(headerMetrics.rectHeight).toBeLessThanOrEqual(420 * 0.45 + 2);
+  await lastTag.scrollIntoViewIfNeeded();
+  expect(await headerRegion.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
   const scrollRegion = page.getByTestId("subscriptions-list-scroll-region");
   await expect(scrollRegion).toBeVisible();
   const regionBox = await scrollRegion.boundingBox();
