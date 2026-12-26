@@ -8,18 +8,22 @@ type TagChipProps = {
   onRemove?: () => void;
   removeLabel?: string;
   className?: string;
+  title?: string;
 };
 
-export function TagChip({ label, color, onRemove, removeLabel, className }: TagChipProps) {
+export function TagChip({ label, color, onRemove, removeLabel, className, title }: TagChipProps) {
   return (
     <span
+      title={title}
       className={cn(
         "group/tag-chip inline-flex min-h-6 items-center gap-1 rounded-full border border-border/38 bg-transparent px-2.5 pr-1.5 text-(length:--font-size-xs) leading-none text-foreground-soft transition-[border-color,background-color,color] duration-150 ease-standard hover:border-border/54 hover:bg-background/14 focus-within:border-border/54 motion-reduce:transition-none",
         className,
       )}
     >
       <FeedTagIcon color={color} className="size-3.5" />
-      <span className="truncate">{label}</span>
+      <span className="truncate" dir="auto">
+        {label}
+      </span>
       {onRemove && removeLabel ? (
         <button
           type="button"

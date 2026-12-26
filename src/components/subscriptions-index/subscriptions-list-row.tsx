@@ -2,6 +2,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "cn";
 import { type KeyboardEvent, type ReactElement, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { FeedTagDto } from "@/api/tauri-commands";
 import { CONTEXT_MENU_ACTION_IDS } from "@/components/reader/context-menu-action-policy";
 import { contextMenuStyles } from "@/components/reader/context-menu-styles";
 import { useContextMenuTargetSnapshot } from "@/components/reader/context-menu-target";
@@ -16,7 +17,7 @@ import { AppTooltip, Checkbox, FeedFavicon, LabelChip, TooltipProvider } from "@
 import { ContextMenu } from "@/design-system/context-menu";
 import { resolveSubscriptionStatusTone } from "@/lib/subscriptions/subscription-status-tone";
 import type { SubscriptionListRow, SubscriptionStatusTone } from "@/lib/subscriptions/subscriptions-index.types";
-import { SubscriptionRowTags, useSubscriptionRowActions } from "./subscription-tags";
+import { SubscriptionRowTagChips, useSubscriptionRowActions, useSubscriptionRowTags } from "./subscription-tags";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SUBSCRIPTIONS_LIST_LEFT_COLUMN } from "./subscriptions-list-layout";
 
@@ -51,12 +52,14 @@ type SubscriptionsListRowProps = {
   onSelectFeed: (feedId: string) => void;
 };
 
-// The container query lives on the button, and the grid inside it switches columns, because an element cannot query its own container.
-const rowButtonVariants = cva(
+// The container query lives on the row wrapper, not on the button: the button's own padding would shrink the queried content box below the pane width.
+// The wide grid starts at 40rem (640px): the list pane at the minimum split beside the 480px detail pane stays in the narrow layout,
+// and the dedicated tag column has room for two chips plus the remaining count without clipping.
+export const subscriptionsListRowButtonVariants = cva(
   [
     MOTION_CONTEXTUAL_SURFACE_CLASS_NAME,
     MOTION_INTERACTIVE_SURFACE_CLASS_NAME,
-    "motion-list-item-enter motion-static-hover-surface @container block min-h-11 w-full rounded-md border px-3.5 py-2 text-left text-foreground select-none",
+    "motion-list-item-enter motion-static-hover-surface block min-h-11 w-full rounded-md border px-3.5 py-2 text-left text-foreground select-none",
     "focus-visible:border-border-strong focus-visible:bg-surface-2/90 focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none",
   ],
   {
@@ -70,10 +73,15 @@ const rowButtonVariants = cva(
   },
 );
 
-const META_CELL_CLASS_NAME =
-  "min-w-0 truncate text-(length:--font-size-2xs) text-foreground-soft tabular-nums @[28rem]:text-right";
+const SUBSCRIPTIONS_ROW_GRID_CLASS_NAME =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[40rem]:grid-cols-[auto_minmax(0,1fr)_minmax(10rem,0.85fr)_8.5rem_5.5rem] @[52rem]:grid-cols-[auto_minmax(0,1fr)_14rem_8.5rem_5.5rem]";
+const TITLE_CELL_CLASS_NAME = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 @[40rem]:flex-nowrap";
+const TAGS_ROW_CLASS_NAME = "flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 @[40rem]:contents";
+const META_GROUP_CLASS_NAME = "ml-auto flex shrink-0 items-baseline gap-3 @[40rem]:contents";
+const SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME =
+  "min-w-0 truncate text-(length:--font-size-2xs) text-foreground-soft tabular-nums @[40rem]:text-right";
 
-function resolveStatusChip(
+export function resolveSubscriptionRowStatusChip(
   row: SubscriptionListRow,
   statusLabels: SubscriptionsActionableStatusLabels,
   fetchErrorLabel: string,
@@ -92,11 +100,11 @@ function resolveStatusChip(
   return { tone: resolveSubscriptionStatusTone(statusKey), label: statusLabels[statusKey] };
 }
 
-function SubscriptionRowChips({
+export function SubscriptionRowChips({
   statusChip,
   keptChipLabel,
 }: {
-  statusChip: ReturnType<typeof resolveStatusChip>;
+  statusChip: ReturnType<typeof resolveSubscriptionRowStatusChip>;
   keptChipLabel: string | null;
 }) {
   if (!statusChip && keptChipLabel === null) {
@@ -104,7 +112,7 @@ function SubscriptionRowChips({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {statusChip ? (
         <LabelChip tone={statusChip.tone} size="compact">
           {statusChip.label}
@@ -121,14 +129,18 @@ function SubscriptionRowChips({
 
 function LatestArticleCell({ row, labels }: { row: SubscriptionListRow; labels: SubscriptionsLatestArticleLabels }) {
   if (row.latestArticleAt === null) {
-    return <span className={META_CELL_CLASS_NAME}>{labels.none}</span>;
+    return (
+      <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
+        {labels.none}
+      </span>
+    );
   }
   if (row.latestArticleDays === null) {
-    return <span className={META_CELL_CLASS_NAME} />;
+    return <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME} />;
   }
 
   return (
-    <span className={META_CELL_CLASS_NAME}>
+    <span data-testid="subscription-row-latest" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
       <span className="sr-only">{labels.srPrefix} </span>
       {labels.formatDaysAgo(row.latestArticleDays)}
     </span>
@@ -176,6 +188,78 @@ function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
   );
 }
 
+type SubscriptionRowGridProps = {
+  row: SubscriptionListRow;
+  selected: boolean;
+  statusChip: ReturnType<typeof resolveSubscriptionRowStatusChip>;
+  keptChipLabel: string | null;
+  tags: readonly FeedTagDto[];
+  formatUnreadCountLabel: (count: number) => string;
+  latestArticleLabels: SubscriptionsLatestArticleLabels;
+};
+
+export function SubscriptionRowGrid({
+  row,
+  selected,
+  statusChip,
+  keptChipLabel,
+  tags,
+  formatUnreadCountLabel,
+  latestArticleLabels,
+}: SubscriptionRowGridProps) {
+  return (
+    <div className={SUBSCRIPTIONS_ROW_GRID_CLASS_NAME}>
+      <span
+        className={cn(
+          "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[40rem]:row-span-1",
+          selected ? "bg-surface-1 text-foreground" : "bg-surface-2/88 text-foreground",
+        )}
+        style={{
+          borderColor: "var(--subscriptions-list-divider)",
+          backgroundColor: selected
+            ? "var(--subscriptions-list-favicon-surface)"
+            : "var(--subscriptions-list-favicon-surface-muted)",
+        }}
+      >
+        <FeedFavicon
+          title={row.feed.title}
+          url={row.feed.url}
+          siteUrl={row.feed.site_url}
+          iconUrl={row.feed.icon_url}
+          size="md"
+        />
+      </span>
+      <div data-testid="subscription-row-title" className={TITLE_CELL_CLASS_NAME}>
+        <span
+          className="min-w-0 max-w-full truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground @[40rem]:flex-1"
+          title={row.feed.title}
+          dir="auto"
+        >
+          {row.feed.title}
+        </span>
+        <SubscriptionRowChips statusChip={statusChip} keptChipLabel={keptChipLabel} />
+      </div>
+      <div className={TAGS_ROW_CLASS_NAME}>
+        {tags.length > 0 ? (
+          <SubscriptionRowTagChips tags={tags} />
+        ) : (
+          <span
+            data-testid="subscription-row-tags-placeholder"
+            className="hidden min-h-5 @[40rem]:block"
+            aria-hidden="true"
+          />
+        )}
+        <div className={META_GROUP_CLASS_NAME}>
+          <LatestArticleCell row={row} labels={latestArticleLabels} />
+          <span data-testid="subscription-row-unread" className={SUBSCRIPTIONS_ROW_META_CELL_CLASS_NAME}>
+            {formatUnreadCountLabel(row.feed.unread_count)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SubscriptionsListRow({
   row,
   selected,
@@ -193,6 +277,7 @@ export function SubscriptionsListRow({
   const selecting = bulkSelection?.mode === true;
   const { t } = useTranslation("reader");
   const actions = useSubscriptionRowActions();
+  const rowTags = useSubscriptionRowTags(row);
   const rowMenuDisabled = selecting || !actions;
   const tagMenuOpen = useRef(false);
   const tagMenuActions = useRef<ContextMenu.Root.Actions>(null);
@@ -202,7 +287,7 @@ export function SubscriptionsListRow({
   useEffect(() => {
     if (rowMenuDisabled && tagMenuOpen.current) tagMenuActions.current?.close();
   }, [rowMenuDisabled]);
-  const statusChip = resolveStatusChip(row, statusLabels, fetchErrorLabel, remoteFetchFailureLabel);
+  const statusChip = resolveSubscriptionRowStatusChip(row, statusLabels, fetchErrorLabel, remoteFetchFailureLabel);
   const rowButton = (
     <button
       type="button"
@@ -210,47 +295,23 @@ export function SubscriptionsListRow({
       aria-pressed={selected}
       aria-current={selected ? "page" : undefined}
       onClick={() => onSelectFeed(row.feed.id)}
-      className={cn(rowButtonVariants({ selected }), "min-w-0")}
+      className={cn(subscriptionsListRowButtonVariants({ selected }), "min-w-0")}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 @[28rem]:grid-cols-[auto_minmax(0,1fr)_8.5rem_5.5rem]">
-        <span
-          className={cn(
-            "row-span-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border shadow-[inset_0_1px_0_rgba(255,255,255,0.32)] transition-[background-color,border-color,opacity] duration-200 ease-standard motion-reduce:transition-none @[28rem]:row-span-1",
-            selected ? "bg-surface-1 text-foreground" : "bg-surface-2/88 text-foreground",
-          )}
-          style={{
-            borderColor: "var(--subscriptions-list-divider)",
-            backgroundColor: selected
-              ? "var(--subscriptions-list-favicon-surface)"
-              : "var(--subscriptions-list-favicon-surface-muted)",
-          }}
-        >
-          <FeedFavicon
-            title={row.feed.title}
-            url={row.feed.url}
-            siteUrl={row.feed.site_url}
-            iconUrl={row.feed.icon_url}
-            size="md"
-          />
-        </span>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <span className="min-w-0 max-w-full truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground">
-            {row.feed.title}
-          </span>
-          <SubscriptionRowChips statusChip={statusChip} keptChipLabel={kept ? keptChipLabel : null} />
-          <SubscriptionRowTags row={row} />
-        </div>
-        <div className="flex items-baseline gap-3 @[28rem]:contents">
-          <LatestArticleCell row={row} labels={latestArticleLabels} />
-          <span className={META_CELL_CLASS_NAME}>{formatUnreadCountLabel(row.feed.unread_count)}</span>
-        </div>
-      </div>
+      <SubscriptionRowGrid
+        row={row}
+        selected={selected}
+        statusChip={statusChip}
+        keptChipLabel={kept ? keptChipLabel : null}
+        tags={rowTags}
+        formatUnreadCountLabel={formatUnreadCountLabel}
+        latestArticleLabels={latestArticleLabels}
+      />
     </button>
   );
   const reasonTooltipLabel = resolveReasonTooltipLabel(row, reasonTooltipLabels, fetchErrorLabel);
 
   return (
-    <div className="relative flex items-center">
+    <div className="@container relative flex items-center">
       {bulkSelection && selecting ? (
         <label htmlFor={checkboxId} className={SUBSCRIPTIONS_LIST_LEFT_COLUMN.rowCheckboxLabel}>
           <span className="flex size-6 items-center justify-center">
