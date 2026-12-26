@@ -18,6 +18,7 @@
     "empty": "$t(common:terms.labels)はまだありません",
     "manage": "購読一覧を開く",
     "manage_settings": "設定で$t(common:terms.labels)を管理",
+    "manage_menu": "$t(common:terms.labels)を管理",
     "rename_menu": "名前を変更…",
     "back_to_all": "すべての購読に戻る",
     "assignment_failed": "$t(common:terms.labels)を更新できませんでした。",
