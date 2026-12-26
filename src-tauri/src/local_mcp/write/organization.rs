@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::domain::error::DomainError;
 use crate::domain::feed_tag::{FeedTag, FeedTagChange};
-use crate::domain::mute_keyword::MuteKeywordScope;
+use crate::domain::mute_keyword::{MuteKeyword, MuteKeywordScope};
 use crate::domain::types::AccountId;
 use crate::infra::db::sqlite_article::mark_muted_unread_as_read_with_conn;
 use crate::infra::db::sqlite_feed_tag::{inbox, SqliteFeedTagRepository};
@@ -588,135 +588,135 @@ fn maybe_mark_existing_muted_articles_as_read(
 fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Result<Plan, Failure> {
     match mutation {
         Mutation::CreateFolder { name } => {
-            return folders::plan_create(conn, account, name, id).map(Plan::CreateFolder);
+            folders::plan_create(conn, account, name, id).map(Plan::CreateFolder)
         }
         Mutation::MoveToFolder {
             subscription_id,
             folder_id,
-        } => {
-            return folders::plan(conn, account, subscription_id, folder_id).map(Plan::Move);
-        }
+        } => folders::plan(conn, account, subscription_id, folder_id).map(Plan::Move),
         Mutation::MoveSubscriptionsToFolder {
             subscription_ids,
             folder_id,
-        } => {
-            return folders::plan_batch(conn, account, subscription_ids, folder_id)
-                .map(Plan::MoveBatch);
-        }
+        } => folders::plan_batch(conn, account, subscription_ids, folder_id).map(Plan::MoveBatch),
         Mutation::DeleteFolder { folder_id } => {
-            return folders::plan_delete(conn, account, folder_id).map(Plan::DeleteFolder);
+            folders::plan_delete(conn, account, folder_id).map(Plan::DeleteFolder)
         }
         Mutation::RenameFolder { folder_id, name } => {
-            return folders::plan_rename(conn, account, folder_id, name).map(Plan::RenameFolder);
+            folders::plan_rename(conn, account, folder_id, name).map(Plan::RenameFolder)
         }
         Mutation::DeleteLabel { label_id } => {
-            return label_delete::plan(conn, account, label_id).map(Plan::DeleteLabel);
+            label_delete::plan(conn, account, label_id).map(Plan::DeleteLabel)
         }
         Mutation::RenameLabel { label_id, name } => {
-            return label_rename::plan(conn, account, label_id, name).map(Plan::RenameLabel);
+            label_rename::plan(conn, account, label_id, name).map(Plan::RenameLabel)
         }
         Mutation::RenameSubscription {
             subscription_id,
             name,
-        } => {
-            return subscription_rename::plan(conn, account, subscription_id, name)
-                .map(Plan::RenameSubscription);
-        }
+        } => subscription_rename::plan(conn, account, subscription_id, name)
+            .map(Plan::RenameSubscription),
         Mutation::Unsubscribe { subscription_id } => {
-            return unsubscribe::plan(conn, account, subscription_id).map(Plan::Unsubscribe);
+            unsubscribe::plan(conn, account, subscription_id).map(Plan::Unsubscribe)
         }
         Mutation::CreateMuteKeyword { keyword, scope } => {
-            let scope = scope.into_domain();
-            let existing = SqliteMuteKeywordRepository::new(conn)
-                .find_all()
-                .map_err(|_| Failure::Unavailable)?;
-            if existing.iter().any(|rule| {
-                rule.keyword.trim().to_ascii_lowercase() == keyword.trim().to_ascii_lowercase()
-                    && rule.scope == scope
-            }) {
-                return Err(Failure::InvalidInput);
-            }
-            return Ok(Plan::CreateMuteKeyword {
-                keyword: keyword.clone(),
-                scope,
-            });
+            plan_create_mute_keyword(conn, keyword, scope.into_domain())
         }
         Mutation::UpdateMuteKeyword {
             mute_keyword_id,
             scope,
-        } => {
-            let scope = scope.into_domain();
-            let existing = SqliteMuteKeywordRepository::new(conn)
-                .find_all()
-                .map_err(|_| Failure::Unavailable)?;
-            let current = existing
-                .iter()
-                .find(|rule| &rule.id == mute_keyword_id)
-                .ok_or(Failure::InvalidInput)?;
-            if existing.iter().any(|rule| {
-                rule.id != current.id
-                    && rule.keyword.trim().to_ascii_lowercase()
-                        == current.keyword.trim().to_ascii_lowercase()
-                    && rule.scope == scope
-            }) {
-                return Err(Failure::InvalidInput);
-            }
-            return Ok(Plan::UpdateMuteKeyword {
-                id: current.id.clone(),
-                keyword: current.keyword.clone(),
-                previous_scope: current.scope.clone(),
-                scope,
-            });
-        }
+        } => plan_update_mute_keyword(conn, mute_keyword_id, scope.into_domain()),
         Mutation::DeleteMuteKeyword { mute_keyword_id } => {
-            let existing = SqliteMuteKeywordRepository::new(conn)
-                .find_all()
-                .map_err(|_| Failure::Unavailable)?;
-            let current = existing
-                .iter()
-                .find(|rule| &rule.id == mute_keyword_id)
-                .ok_or(Failure::InvalidInput)?;
-            return Ok(Plan::DeleteMuteKeyword {
-                id: current.id.clone(),
-                keyword: current.keyword.clone(),
-                scope: current.scope.clone(),
-            });
+            plan_delete_mute_keyword(conn, mute_keyword_id)
         }
-        _ => {}
+        Mutation::Create { .. }
+        | Mutation::Assign { .. }
+        | Mutation::Remove { .. }
+        | Mutation::SetLabels { .. } => plan_tag_change(conn, account, mutation, id),
     }
+}
+
+fn load_mute_keywords(conn: &Connection) -> Result<Vec<MuteKeyword>, Failure> {
+    SqliteMuteKeywordRepository::new(conn)
+        .find_all()
+        .map_err(|_| Failure::Unavailable)
+}
+
+fn same_mute_target(rule: &MuteKeyword, keyword: &str, scope: &MuteKeywordScope) -> bool {
+    rule.keyword.trim().eq_ignore_ascii_case(keyword.trim()) && &rule.scope == scope
+}
+
+fn plan_create_mute_keyword(
+    conn: &Connection,
+    keyword: &str,
+    scope: MuteKeywordScope,
+) -> Result<Plan, Failure> {
+    let existing = load_mute_keywords(conn)?;
+    if existing
+        .iter()
+        .any(|rule| same_mute_target(rule, keyword, &scope))
+    {
+        return Err(Failure::InvalidInput);
+    }
+    Ok(Plan::CreateMuteKeyword {
+        keyword: keyword.to_owned(),
+        scope,
+    })
+}
+
+fn plan_update_mute_keyword(
+    conn: &Connection,
+    mute_keyword_id: &str,
+    scope: MuteKeywordScope,
+) -> Result<Plan, Failure> {
+    let existing = load_mute_keywords(conn)?;
+    let current = existing
+        .iter()
+        .find(|rule| rule.id == mute_keyword_id)
+        .ok_or(Failure::InvalidInput)?;
+    if existing
+        .iter()
+        .any(|rule| rule.id != current.id && same_mute_target(rule, &current.keyword, &scope))
+    {
+        return Err(Failure::InvalidInput);
+    }
+    Ok(Plan::UpdateMuteKeyword {
+        id: current.id.clone(),
+        keyword: current.keyword.clone(),
+        previous_scope: current.scope.clone(),
+        scope,
+    })
+}
+
+fn plan_delete_mute_keyword(conn: &Connection, mute_keyword_id: &str) -> Result<Plan, Failure> {
+    let existing = load_mute_keywords(conn)?;
+    let current = existing
+        .iter()
+        .find(|rule| rule.id == mute_keyword_id)
+        .ok_or(Failure::InvalidInput)?;
+    Ok(Plan::DeleteMuteKeyword {
+        id: current.id.clone(),
+        keyword: current.keyword.clone(),
+        scope: current.scope.clone(),
+    })
+}
+
+fn plan_tag_change(
+    conn: &Connection,
+    account: &str,
+    mutation: &Mutation,
+    id: Uuid,
+) -> Result<Plan, Failure> {
     let repo = SqliteFeedTagRepository::new(conn, account).map_err(|_| Failure::Unavailable)?;
     let tags = repo.list().map_err(|_| Failure::Unavailable)?;
     if let Mutation::Create { name } = mutation {
-        if tags.iter().any(|tag| tag.name.eq_ignore_ascii_case(name)) {
-            return Err(Failure::InvalidInput);
-        }
-        return Ok(Plan::Create {
-            id: id.to_string(),
-            name: name.clone(),
-        });
+        return plan_create_tag(&tags, name, id);
     }
     let feeds = inbox::local_subscription_ids(conn, account)
         .map_err(|_| Failure::Unavailable)?
         .into_iter()
         .map(|(feed, id)| (id, feed))
         .collect::<BTreeMap<_, _>>();
-    let feed = |id: &String| feeds.get(id).ok_or(Failure::InvalidInput);
-    let tag = |id: &String| {
-        tags.iter()
-            .find(|tag| &tag.id == id)
-            .ok_or(Failure::InvalidInput)
-    };
-    let mut changes = Vec::new();
-    let mut push = |tag: &FeedTag, subscription: &str, feed: &str, add| {
-        changes.push(LinkChange {
-            feed: feed.to_owned(),
-            subscription: subscription.to_owned(),
-            tag: tag.id.clone(),
-            name: tag.name.clone(),
-            add,
-        });
-    };
-    match mutation {
+    let changes = match mutation {
         Mutation::Assign {
             label_id,
             subscription_ids,
@@ -724,42 +724,97 @@ fn plan(conn: &Connection, account: &str, mutation: &Mutation, id: Uuid) -> Resu
         | Mutation::Remove {
             label_id,
             subscription_ids,
-        } => {
-            let tag = tag(label_id)?;
-            let adding = matches!(mutation, Mutation::Assign { .. });
-            for id in subscription_ids {
-                let feed = feed(id)?;
-                if tag.feed_ids.contains(feed) != adding {
-                    push(tag, id, feed, adding);
-                }
-            }
-        }
+        } => plan_assign_or_remove(
+            &tags,
+            &feeds,
+            label_id,
+            subscription_ids,
+            matches!(mutation, Mutation::Assign { .. }),
+        )?,
         Mutation::SetLabels {
             subscription_id,
             label_ids,
-        } => {
-            let feed = feed(subscription_id)?;
-            let current = tags
-                .iter()
-                .filter(|tag| tag.feed_ids.contains(feed))
-                .map(|tag| &tag.id)
-                .collect::<BTreeSet<_>>();
-            for id in label_ids {
-                let tag = tag(id)?;
-                if !current.contains(id) {
-                    push(tag, subscription_id, feed, true);
-                }
-            }
-            for id in current {
-                if !label_ids.contains(id) {
-                    push(tag(id)?, subscription_id, feed, false);
-                }
-            }
-        }
+        } => plan_set_labels(&tags, &feeds, subscription_id, label_ids)?,
         _ => return Err(Failure::InvalidInput),
-    }
+    };
     if changes.len() > MAX_ASSIGNMENTS {
         return Err(Failure::TooManyAssignmentChanges);
     }
     Ok(Plan::Tags(changes))
+}
+
+fn plan_create_tag(tags: &[FeedTag], name: &str, id: Uuid) -> Result<Plan, Failure> {
+    if tags.iter().any(|tag| tag.name.eq_ignore_ascii_case(name)) {
+        return Err(Failure::InvalidInput);
+    }
+    Ok(Plan::Create {
+        id: id.to_string(),
+        name: name.to_owned(),
+    })
+}
+
+fn find_tag<'a>(tags: &'a [FeedTag], id: &str) -> Result<&'a FeedTag, Failure> {
+    tags.iter()
+        .find(|tag| tag.id == id)
+        .ok_or(Failure::InvalidInput)
+}
+
+fn link_change(tag: &FeedTag, subscription: &str, feed: &str, add: bool) -> LinkChange {
+    LinkChange {
+        feed: feed.to_owned(),
+        subscription: subscription.to_owned(),
+        tag: tag.id.clone(),
+        name: tag.name.clone(),
+        add,
+    }
+}
+
+fn plan_assign_or_remove(
+    tags: &[FeedTag],
+    feeds: &BTreeMap<String, String>,
+    label_id: &str,
+    subscription_ids: &BTreeSet<String>,
+    adding: bool,
+) -> Result<Vec<LinkChange>, Failure> {
+    let tag = find_tag(tags, label_id)?;
+    let mut changes = Vec::new();
+    for id in subscription_ids {
+        let feed = feeds.get(id).ok_or(Failure::InvalidInput)?;
+        if tag.feed_ids.contains(feed) != adding {
+            changes.push(link_change(tag, id, feed, adding));
+        }
+    }
+    Ok(changes)
+}
+
+fn plan_set_labels(
+    tags: &[FeedTag],
+    feeds: &BTreeMap<String, String>,
+    subscription_id: &str,
+    label_ids: &BTreeSet<String>,
+) -> Result<Vec<LinkChange>, Failure> {
+    let feed = feeds.get(subscription_id).ok_or(Failure::InvalidInput)?;
+    let current = tags
+        .iter()
+        .filter(|tag| tag.feed_ids.contains(feed))
+        .map(|tag| &tag.id)
+        .collect::<BTreeSet<_>>();
+    let mut changes = Vec::new();
+    for id in label_ids {
+        let tag = find_tag(tags, id)?;
+        if !current.contains(id) {
+            changes.push(link_change(tag, subscription_id, feed, true));
+        }
+    }
+    for id in current {
+        if !label_ids.contains(id) {
+            changes.push(link_change(
+                find_tag(tags, id)?,
+                subscription_id,
+                feed,
+                false,
+            ));
+        }
+    }
+    Ok(changes)
 }

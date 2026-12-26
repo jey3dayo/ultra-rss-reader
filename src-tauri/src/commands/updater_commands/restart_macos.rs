@@ -248,30 +248,27 @@ pub fn restart_preserving_dock_icon(app: &AppHandle) -> ! {
 /// Returns the path to the .app directory (e.g., /Applications/Ultra RSS Reader.app).
 #[cfg(any(target_os = "macos", test))]
 fn find_app_bundle(binary_path: &Path) -> Option<PathBuf> {
-    let mut current = binary_path;
+    binary_path
+        .ancestors()
+        .skip(1)
+        .find(|directory| is_macos_directory(directory))
+        .and_then(contents_directory)
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+}
 
-    // Walk up the directory tree to find the .app bundle
-    while let Some(parent) = current.parent() {
-        // Check if this directory is the Contents/MacOS directory
-        if let Some(dir_name) = parent.file_name() {
-            if dir_name == "MacOS" {
-                // We're in Contents/MacOS, so go up to Contents, then to the .app
-                if let Some(contents) = parent.parent() {
-                    if let Some(contents_name) = contents.file_name() {
-                        if contents_name == "Contents" {
-                            // The parent of Contents is the .app bundle
-                            if let Some(app_bundle) = contents.parent() {
-                                return Some(app_bundle.to_path_buf());
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        current = parent;
-    }
+#[cfg(any(target_os = "macos", test))]
+fn is_macos_directory(directory: &Path) -> bool {
+    directory.file_name().is_some_and(|name| name == "MacOS")
+}
 
-    None
+#[cfg(any(target_os = "macos", test))]
+fn contents_directory(macos_directory: &Path) -> Option<&Path> {
+    let contents = macos_directory.parent()?;
+    contents
+        .file_name()
+        .is_some_and(|name| name == "Contents")
+        .then_some(contents)
 }
 
 #[cfg(test)]
