@@ -1,52 +1,28 @@
-## 概要
-
-<!-- 変更内容の概要を記載 -->
-
-## 種別
-
-- [ ] 🚀 feature (新機能)
-- [ ] 🐛 fix (バグ修正)
-- [ ] 📚 docs (ドキュメント)
-- [ ] 🔧 chore (その他)
-- [ ] 💥 breaking (破壊的変更)
-
-## 影響範囲
-
-<!-- 変更が影響する機能・サービスを記載 -->
-
-- [ ] フロントエンド (React / TypeScript)
-- [ ] バックエンド (Rust / Tauri)
-- [ ] データベース (SQLite / rusqlite)
-- [ ] API 連携 (FreshRSS / GReader)
-- [ ] CI/CD
-- [ ] ドキュメント
-
-## 任意の注意メモ
-
-該当する場合だけ、PR 本文または「確認済み」欄に短くメモしてください。
-
-- release / updater / packaged app / keyring / startup: `mise run ci` だけで足りるか
-- SQLite schema bump: 旧バージョンで起動できなくなる影響があるか
-- startup bundle: app shell / design-system barrel / command palette 変更で初期 chunk が増えていないか
-
 ## 関連 Issue
 
-<!-- fixes #123 形式で記載。複数ある場合は改行して記載してください -->
+<!-- Issue ごとに1行。該当しなければ「なし」と理由を書く。 -->
+<!-- main へのマージで全受け入れ条件を満たす場合は Closes #番号 -->
+<!-- 部分対応・実機確認待ち・積み重ね中は Refs #番号 と残る受け入れ条件を書く。依存 PR は別行に書く。 -->
+
+## 概要
+
+<!-- 変更理由、利用者への影響、変更前後の違い。該当時は互換性・移行・起動負荷も書く。 -->
 
 ## 確認済み
 
-DOM / CI / focused test は `mise run test:unit:dom` / `mise run ci` / focused test の確認を指します。
+<!-- 成功した確認だけチェックする（.env は変更時のみ）。未実施・失敗は「未確認・残件」に理由と次の確認を書く。 -->
 
-- [ ] 動作確認完了
-- [ ] 型エラー 0 件 (`mise run check` の `lint:types`)
-- [ ] リント違反 0 件 (`mise run check` の `lint`)
-- [ ] 高速テスト成功 (`mise run check` の `test:unit:fast` / `test:rust`)
-- [ ] Knip ゲート成功 (`mise run check` の `quality:knip`)
-- [ ] CI planner テスト成功 (`mise run check` の `test:change-plan`)
-- [ ] フォーマッター適用済み (`mise run check` の `format`)
-- [ ] DOM / React rendering / Storybook / native / release 影響時や PR 引き渡し時: DOM / CI / focused test の実行結果を記録
-- [ ] 環境変数の変更時: `.env` を暗号化 (`dotenvx encrypt`)
+- [ ] コミット前 `mise run check` 成功
+- [ ] PR 引き渡し前 `mise run ci` 成功
+- [ ] `.env` 変更時は `dotenvx encrypt` 済みで、平文の秘密情報・`.env.keys`・`.env.local` を含まない
 
----
+### 追加確認の記録
 
-<!-- レビューボットの自動生成コメントはここに挿入されます -->
+<!-- 実行したものだけ対象・環境・結果を書く（[検証マトリクス](CONTRIBUTING.md#verification-matrix)）。focused / DOM と native / 配布版の実機確認は分けて書く。 -->
+
+- focused / DOM:
+- native / 配布版（CI とは別）:
+
+## 未確認・残件
+
+<!-- なければ「なし」。未実施・失敗した確認は理由と次の確認を書く。Issue の残件もここに書く。 -->
