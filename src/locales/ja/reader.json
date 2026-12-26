@@ -20,7 +20,8 @@
     "manage_settings": "設定で$t(common:terms.labels)を管理",
     "rename_menu": "名前を変更…",
     "back_to_all": "すべての購読に戻る",
-    "assignment_failed": "$t(common:terms.labels)を更新できませんでした。"
+    "assignment_failed": "$t(common:terms.labels)を更新できませんでした。",
+    "row_tags_sr": "$t(common:terms.labels): {{names}}"
   },
   "article_tags": {
     "title": "$t(common:terms.tags)",

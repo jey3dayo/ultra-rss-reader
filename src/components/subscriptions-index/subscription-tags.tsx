@@ -5,7 +5,7 @@ import { createContext, type ReactNode, use, useCallback, useEffect, useId, useM
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
-import { Button, Checkbox, FeedTagIcon, FormDialogShell, Input, StackedSelectField } from "@/design-system";
+import { Button, Checkbox, FeedTagIcon, FormDialogShell, Input, StackedSelectField, TagChip } from "@/design-system";
 import { Popover } from "@/design-system/popover";
 import { useFeedTags } from "@/hooks/use-feed-tags";
 import { getRestorableActiveElement, restoreFocusOnMicrotask } from "@/lib/dom/focus-restore";
@@ -24,6 +24,12 @@ import { SubscriptionTagEditor } from "./subscription-tag-editor";
 type Filters = NonNullable<SubscriptionsWorkspaceReturnState["tagFilters"]>;
 const emptyFilters: Filters = { folder: "", host: "", tagIds: [], untagged: false };
 const noTags: FeedTagDto[] = [];
+const ROW_TAG_CHIP_LIMIT = 2;
+const ROW_TAG_CHIP_CLASS_NAME =
+  "min-h-5 max-w-fit min-w-14 flex-[0_1_auto] gap-1 overflow-hidden border-border/45 bg-surface-1/35 px-1.5 pr-1.5 text-(length:--font-size-2xs)";
+const ROW_TAG_MORE_CLASS_NAME =
+  "inline-flex min-h-5 shrink-0 items-center rounded-full border border-border/45 bg-surface-2/55 px-2 text-(length:--font-size-2xs) leading-none text-foreground-soft tabular-nums";
+const ROW_TAG_CHIPS_CLASS_NAME = "flex min-w-0 flex-[1_1_6rem] flex-wrap items-center gap-1 @[40rem]:flex-nowrap";
 
 type Panel =
   | { kind: "filter" }
@@ -651,19 +657,33 @@ export function SubscriptionBulkLabelsAction({ checked }: { checked: ReadonlySet
   );
 }
 
-export function SubscriptionRowTags({ row }: { row: SubscriptionListRow }) {
+export function useSubscriptionRowTags(row: SubscriptionListRow): readonly FeedTagDto[] {
   const controls = use(TagContext);
+  return controls?.byFeed.get(row.feed.id) ?? noTags;
+}
+
+export function SubscriptionRowTagChips({ tags }: { tags: readonly FeedTagDto[] }) {
   const { t: tr } = useTranslation("reader");
-  const names = controls?.byFeed
-    .get(row.feed.id)
-    ?.map((tag) => tag.name)
-    .join(", ");
-  if (!names) return null;
+  if (tags.length === 0) {
+    return null;
+  }
+  const visible = tags.slice(0, ROW_TAG_CHIP_LIMIT);
+  const hiddenCount = tags.length - visible.length;
+  const allNames = tags.map((tag) => tag.name).join(", ");
+  const srText = tr("feed_tags.row_tags_sr", { names: allNames });
   return (
-    <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs text-foreground-soft" title={names}>
-      <FeedTagIcon className="size-3" />
-      <span className="sr-only">{tr("feed_tags.title")}: </span>
-      <span className="truncate">{names}</span>
+    <span data-testid="subscription-row-tags" className={ROW_TAG_CHIPS_CLASS_NAME}>
+      <span className="sr-only">{srText}</span>
+      <span className="contents" aria-hidden="true">
+        {visible.map((tag) => (
+          <TagChip key={tag.id} label={tag.name} title={tag.name} className={ROW_TAG_CHIP_CLASS_NAME} />
+        ))}
+        {hiddenCount > 0 ? (
+          <span data-testid="subscription-row-tags-more" className={ROW_TAG_MORE_CLASS_NAME}>
+            <span title={allNames}>+{hiddenCount}</span>
+          </span>
+        ) : null}
+      </span>
     </span>
   );
 }

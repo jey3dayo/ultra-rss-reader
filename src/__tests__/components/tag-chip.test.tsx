@@ -11,6 +11,20 @@ describe("TagChip", () => {
     expect(container.querySelector("svg")).toHaveAttribute("stroke", "#ff6b6b");
   });
 
+  it("exposes an optional title for truncated labels", () => {
+    render(
+      <TagChip
+        label="LongUnbrokenSubscriptionTagNameForNarrowLayoutCheck"
+        title="LongUnbrokenSubscriptionTagNameForNarrowLayoutCheck"
+      />,
+    );
+
+    expect(screen.getByTitle("LongUnbrokenSubscriptionTagNameForNarrowLayoutCheck")).toHaveTextContent(
+      "LongUnbrokenSubscriptionTagNameForNarrowLayoutCheck",
+    );
+    expect(screen.getByText("LongUnbrokenSubscriptionTagNameForNarrowLayoutCheck")).toHaveAttribute("dir", "auto");
+  });
+
   it("calls remove when the dismiss control is pressed", async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();

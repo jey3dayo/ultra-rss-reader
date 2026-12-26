@@ -313,6 +313,96 @@ describe("Labels", () => {
     expect(screen.getByRole("checkbox", { name: "Beta を選択" })).toBeInTheDocument();
   });
 
+  it("renders row tags as up to two chips and reads each tag name once", async () => {
+    setup("local", () => [
+      { id: "web", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] },
+      { id: "art", account_id: "acc-1", name: "Art", feed_ids: ["Alpha"] },
+      { id: "design", account_id: "acc-1", name: "Design", feed_ids: ["Alpha"] },
+      { id: "solo", account_id: "acc-1", name: "Solo", feed_ids: ["Other"] },
+      {
+        id: "long",
+        account_id: "acc-1",
+        name: "LongUnbrokenSubscriptionTagNameForNarrowLayout",
+        feed_ids: ["Hidden"],
+      },
+      { id: "dev", account_id: "acc-1", name: "開発", feed_ids: ["Hidden"] },
+    ]);
+
+    const alpha = await screen.findByRole("button", {
+      name: /^Alpha フィードタグ: Web, Art, Design/,
+    });
+    expect(alpha).not.toHaveAccessibleName(/\+1/);
+    expect(alpha).not.toHaveAccessibleName(/残り1件|1 more/);
+    expect(alpha).not.toHaveAccessibleName(/Web.*Web/);
+    expect(alpha).not.toHaveAccessibleName(/Art.*Art/);
+    expect(alpha).not.toHaveAccessibleName(/Design.*Design/);
+    const alphaTags = await within(alpha).findByTestId("subscription-row-tags");
+    expect(alphaTags.querySelectorAll(".group\\/tag-chip")).toHaveLength(2);
+    expect(within(alphaTags).getByTitle("Web")).toHaveTextContent("Web");
+    expect(within(alphaTags).getByTitle("Art")).toHaveTextContent("Art");
+    expect(within(alphaTags).queryByTitle("Design")).not.toBeInTheDocument();
+    const more = within(alphaTags).getByTitle("Web, Art, Design");
+    expect(more).toHaveTextContent("+1");
+    expect(alphaTags.querySelector('[aria-hidden="true"]')).toContainElement(more);
+    expect(within(alphaTags).getByText("フィードタグ: Web, Art, Design")).toBeInTheDocument();
+
+    const beta = screen.getByRole("button", { name: /^Beta/ });
+    expect(within(beta).getByTestId("subscription-row-tags-placeholder")).toBeInTheDocument();
+    expect(within(beta).queryByTestId("subscription-row-tags")).not.toBeInTheDocument();
+
+    const other = screen.getByRole("button", { name: /^Other/ });
+    const otherTags = within(other).getByTestId("subscription-row-tags");
+    expect(otherTags.querySelectorAll(".group\\/tag-chip")).toHaveLength(1);
+    expect(within(otherTags).getByTitle("Solo")).toHaveTextContent("Solo");
+    expect(within(otherTags).queryByText(/^\+/)).not.toBeInTheDocument();
+
+    const hidden = screen.getByRole("button", { name: /^Hidden/ });
+    const hiddenTags = within(hidden).getByTestId("subscription-row-tags");
+    const longChip = within(hiddenTags).getByTitle("LongUnbrokenSubscriptionTagNameForNarrowLayout");
+    expect(longChip).toHaveTextContent("LongUnbrokenSubscriptionTagNameForNarrowLayout");
+    expect(longChip.querySelector(".truncate")).toHaveAttribute("dir", "auto");
+    expect(within(hiddenTags).getByTitle("開発")).toHaveTextContent("開発");
+  });
+
+  it("keeps row selection, tag-edit menus and bulk selection working from tag chips", async () => {
+    const user = userEvent.setup();
+    setup("local", () => [
+      { id: "web", account_id: "acc-1", name: "Web", feed_ids: ["Alpha"] },
+      { id: "art", account_id: "acc-1", name: "Art", feed_ids: ["Alpha"] },
+      { id: "design", account_id: "acc-1", name: "Design", feed_ids: ["Alpha"] },
+      { id: "solo", account_id: "acc-1", name: "Solo", feed_ids: ["Beta"] },
+    ]);
+
+    const alpha = await screen.findByRole("button", { name: /^Alpha/ });
+    const beta = screen.getByRole("button", { name: /^Beta/ });
+    expect(alpha).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(beta).getByTitle("Solo"));
+    expect(beta).toHaveAttribute("aria-pressed", "true");
+    expect(alpha).toHaveAttribute("aria-pressed", "false");
+
+    const alphaMore = within(await within(alpha).findByTestId("subscription-row-tags")).getByTitle("Web, Art, Design");
+    fireEvent.contextMenu(alphaMore, { clientX: 48, clientY: 24 });
+    const labels = await screen.findByRole("menuitem", { name: "フィードタグ" });
+    labels.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitem", { name: "フィードタグを編集…" }));
+    expect(await screen.findByRole("dialog", { name: "「Alpha」のフィードタグ" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    alpha.focus();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(await screen.findByRole("menuitem", { name: "フィードタグ" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "まとめて選択" }));
+    expect(screen.getByRole("checkbox", { name: "Alpha を選択" })).toBeInTheDocument();
+    expect(fireEvent.contextMenu(alpha, { clientX: 48, clientY: 24 })).toBe(true);
+    expect(screen.queryByRole("menuitem", { name: "フィードタグ" })).not.toBeInTheDocument();
+  });
+
   it("toggles a feed tag from the row context menu without opening a dialog or changing selection", async () => {
     const user = userEvent.setup();
     const { calls } = setup();
