@@ -6,6 +6,128 @@
    the same way they did before the split; see the cascade-order comment
    preserved further below in this file. */
 
+/* Mirror Tailwind transition utilities' non-color properties into theme
+   fallback extras so color interpolation keeps the shared duration without
+   dropping component transitions. */
+[class~="transition"] {
+  --motion-theme-extra-transitions:
+    opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    box-shadow var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    transform var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    translate var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    scale var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    rotate var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    filter var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    -webkit-backdrop-filter var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    backdrop-filter var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    display var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    content-visibility var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    overlay var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    pointer-events var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-transform"] {
+  --motion-theme-extra-transitions:
+    transform var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    translate var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    scale var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    rotate var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-opacity"],
+[class~="transition-[background-color,border-color,opacity]"],
+[class~="before:transition-opacity"]::before {
+  --motion-theme-extra-transitions: opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[background-color,border-color,box-shadow]"],
+[class~="transition-[background-color,box-shadow]"],
+[class~="transition-[background-color,color,box-shadow]"],
+[class~="transition-[color,background-color,border-color,box-shadow]"],
+[class~="transition-[color,box-shadow,outline-color]"] {
+  --motion-theme-extra-transitions: box-shadow var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[background-color,border-color,box-shadow,color,opacity]"],
+[class~="transition-[color,background-color,border-color,box-shadow,opacity]"],
+[class~="transition-[opacity,color,background-color,box-shadow]"] {
+  --motion-theme-extra-transitions:
+    box-shadow var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[background-color,border-color,transform]"] {
+  --motion-theme-extra-transitions: transform var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[background-position,box-shadow]"] {
+  --motion-theme-extra-transitions:
+    background-position var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    box-shadow var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[opacity,transform,background-color]"] {
+  --motion-theme-extra-transitions:
+    opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    transform var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[opacity,visibility]"] {
+  --motion-theme-extra-transitions:
+    opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    visibility var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[transform,width,height]"] {
+  --motion-theme-extra-transitions:
+    transform var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    width var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    height var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
+[class~="transition-[width,height,opacity,background-color,border-color,box-shadow]"] {
+  --motion-theme-extra-transitions:
+    width var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    height var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    opacity var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function)),
+    box-shadow var(--tw-duration, var(--default-transition-duration))
+    var(--tw-ease, var(--default-transition-timing-function));
+}
+
 @keyframes vertical-wipe {
   0% {
     clip-path: inset(0 0 100% 0);
@@ -57,6 +179,11 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-disclosure-panel {
+  --motion-theme-extra-transitions:
+    grid-template-rows var(--motion-duration-disclosure) var(--motion-ease-standard),
+    opacity var(--motion-duration-disclosure) var(--motion-ease-standard),
+    transform var(--motion-duration-disclosure) var(--motion-ease-standard);
+
   display: grid;
   overflow: hidden;
   transition-property: grid-template-rows, opacity, transform;
@@ -76,6 +203,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-disclosure-body {
+  --motion-theme-extra-transitions: transform var(--motion-duration-disclosure) var(--motion-ease-standard);
+
   min-height: 0;
   overflow: hidden;
   transition: transform var(--motion-duration-disclosure) var(--motion-ease-standard);
@@ -91,6 +220,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 
 .motion-disclosure-trigger,
 .motion-interactive-surface {
+  --motion-theme-extra-transitions: box-shadow var(--motion-duration-disclosure) var(--motion-ease-standard);
+
   transition-property: background-color, border-color, color, box-shadow;
   transition-duration: var(--motion-duration-disclosure);
   transition-timing-function: var(--motion-ease-standard);
@@ -101,10 +232,16 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-disclosure-icon {
+  --motion-theme-extra-transitions: transform var(--motion-duration-disclosure) var(--motion-ease-standard);
+
   transition: transform var(--motion-duration-disclosure) var(--motion-ease-standard);
 }
 
 .motion-pressable-surface {
+  --motion-theme-extra-transitions:
+    box-shadow var(--motion-duration-popup) var(--motion-ease-standard),
+    transform var(--motion-duration-popup) var(--motion-ease-standard);
+
   transition-property: background-color, border-color, color, box-shadow, transform;
   transition-duration: var(--motion-duration-popup);
   transition-timing-function: var(--motion-ease-standard);
@@ -115,6 +252,11 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-button-surface {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-disclosure) var(--motion-ease-standard),
+    box-shadow var(--motion-duration-disclosure) var(--motion-ease-standard),
+    transform var(--motion-duration-disclosure) var(--motion-ease-standard);
+
   transition-property: color, background-color, border-color, opacity, box-shadow, transform;
   transition-duration: var(--motion-duration-disclosure);
   transition-timing-function: var(--motion-ease-standard);
@@ -127,12 +269,20 @@ html.vertical-wipe-transition::view-transition-new(root) {
 .motion-contextual-surface,
 .motion-filter-toggle,
 .motion-static-hover-surface {
+  --motion-theme-extra-transitions:
+    box-shadow var(--motion-duration-contextual) var(--motion-ease-standard),
+    opacity var(--motion-duration-contextual) var(--motion-ease-standard);
+
   transition-property: background-color, border-color, color, box-shadow, opacity;
   transition-duration: var(--motion-duration-contextual);
   transition-timing-function: var(--motion-ease-standard);
 }
 
 .motion-filter-toggle > [data-filter-toggle-content="true"] {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-contextual) var(--motion-ease-standard),
+    transform var(--motion-duration-contextual) var(--motion-ease-standard);
+
   transform: translateY(0);
   transition:
     opacity var(--motion-duration-contextual) var(--motion-ease-standard),
@@ -155,6 +305,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 /* Hold progress is a plain two-state transition so an early release interpolates
    back from the current progress instead of snapping from a keyframe end state. */
 .motion-hold-confirm-fill {
+  --motion-theme-extra-transitions: clip-path var(--motion-duration-hold-confirm-release) var(--motion-ease-standard);
+
   position: absolute;
   inset: 0;
   background-color: currentColor;
@@ -165,6 +317,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-hold-confirm[data-motion-hold="true"] > .motion-hold-confirm-fill {
+  --motion-theme-extra-transitions: clip-path var(--motion-duration-hold-confirm) linear;
+
   clip-path: inset(0 0 0 0);
   transition: clip-path var(--motion-duration-hold-confirm) linear;
 }
@@ -176,6 +330,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-feed-selection-marker::before {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-contextual) var(--motion-ease-standard),
+    transform var(--motion-duration-contextual) var(--motion-ease-emphasized);
+
   opacity: 0;
   transform: scaleY(0.72);
   transition:
@@ -201,6 +359,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-content-swap {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-content-swap) var(--motion-ease-standard),
+    transform var(--motion-duration-content-swap) var(--motion-ease-standard);
+
   transform: translateY(0);
   transform-origin: center;
   transition:
@@ -306,6 +468,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-state-toggle [data-state-toggle-icon="true"] {
+  --motion-theme-extra-transitions:
+    transform var(--motion-duration-popup) var(--motion-ease-standard),
+    opacity var(--motion-duration-popup) var(--motion-ease-standard);
+
   transform-origin: center;
   transition:
     transform var(--motion-duration-popup) var(--motion-ease-standard),
@@ -338,6 +504,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-article-state-slot {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-contextual) var(--motion-ease-standard),
+    transform var(--motion-duration-contextual) var(--motion-ease-standard);
+
   transform-origin: center;
   transition:
     opacity var(--motion-duration-contextual) var(--motion-ease-standard),
@@ -396,6 +566,11 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-icon-swap-icon {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-content-swap) var(--motion-ease-standard),
+    filter var(--motion-duration-content-swap) var(--motion-ease-standard),
+    transform var(--motion-duration-content-swap) var(--motion-ease-standard);
+
   display: inline-flex;
   grid-area: 1 / 1;
   align-items: center;
@@ -425,6 +600,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
    clears (e.g. unread 1 -> 0), instead of unmounting instantly. Reuses the
    popup-exit duration/easing pair rather than a dedicated token. */
 .motion-sidebar-badge {
+  --motion-theme-extra-transitions: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);
+
   transition: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);
 }
 
@@ -442,6 +619,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
    the block-end margin so collapsing a row does not leave a residual gap
    from the parent's Tailwind `space-y-*` sibling margin utility. */
 .motion-sidebar-row-collapse {
+  --motion-theme-extra-transitions:
+    grid-template-rows var(--motion-duration-contextual) var(--motion-ease-collapse),
+    opacity var(--motion-duration-contextual) var(--motion-ease-collapse);
+
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
@@ -535,6 +716,15 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-resize-surface {
+  --motion-theme-extra-transitions:
+    width var(--motion-duration-resize) var(--motion-ease-emphasized),
+    height var(--motion-duration-resize) var(--motion-ease-emphasized),
+    min-height var(--motion-duration-resize) var(--motion-ease-emphasized),
+    max-width var(--motion-duration-resize) var(--motion-ease-emphasized),
+    padding var(--motion-duration-resize) var(--motion-ease-emphasized),
+    opacity var(--motion-duration-resize) var(--motion-ease-emphasized),
+    transform var(--motion-duration-resize) var(--motion-ease-emphasized);
+
   transition-property:
     width, height, min-height, max-width, padding, opacity, transform, border-color, background-color, color;
   transition-duration: var(--motion-duration-resize);
@@ -546,6 +736,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-popup-overlay {
+  --motion-theme-extra-transitions: opacity var(--motion-duration-popup-enter) var(--motion-ease-standard);
+
   transition: opacity var(--motion-duration-popup-enter) var(--motion-ease-standard);
 }
 
@@ -566,6 +758,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-popup-dialog {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-popup-enter) var(--motion-ease-standard),
+    transform var(--motion-duration-popup-enter) var(--motion-ease-emphasized);
+
   transform-origin: center;
   transition:
     opacity var(--motion-duration-popup-enter) var(--motion-ease-standard),
@@ -576,6 +772,17 @@ html.vertical-wipe-transition::view-transition-new(root) {
 .motion-popup-dialog[data-ending-style],
 .motion-popup-surface[data-ending-style] {
   transition-duration: var(--motion-duration-popup-exit);
+}
+
+.motion-popup-overlay[data-ending-style] {
+  --motion-theme-extra-transitions: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);
+}
+
+.motion-popup-dialog[data-ending-style],
+.motion-popup-surface[data-ending-style] {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-popup-exit) var(--motion-ease-standard),
+    transform var(--motion-duration-popup-exit) var(--motion-ease-emphasized);
 }
 
 .motion-popup-dialog[data-open] {
@@ -607,6 +814,9 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-popup-surface {
+  --motion-theme-extra-transitions:
+    opacity var(--motion-duration-popup-enter) var(--motion-ease-standard),
+    transform var(--motion-duration-popup-enter) var(--motion-ease-emphasized);
   --motion-popup-translate-x: 0px;
   --motion-popup-translate-y: calc(var(--motion-popup-offset) * -1);
 
@@ -660,6 +870,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .article-image-preview-dialog {
+  --motion-theme-extra-transitions: opacity var(--motion-duration-popup-enter) var(--motion-ease-standard);
+
   transition: opacity var(--motion-duration-popup-enter) var(--motion-ease-standard);
 }
 
@@ -674,10 +886,14 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .article-image-preview-dialog[data-ending-style] {
+  --motion-theme-extra-transitions: opacity var(--motion-duration-popup-exit) var(--motion-ease-standard);
+
   transition-duration: var(--motion-duration-popup-exit);
 }
 
 .article-image-preview-media {
+  --motion-theme-extra-transitions: transform var(--motion-duration-popup-enter) var(--motion-ease-emphasized);
+
   transform: translate3d(var(--article-image-preview-dx, 0px), var(--article-image-preview-dy, 0px), 0)
     scale(var(--article-image-preview-scale, 1)) rotate(var(--article-image-preview-rotate, 0deg));
   transform-origin: center;
@@ -696,6 +912,8 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .article-image-preview-dialog[data-ending-style] .article-image-preview-media {
+  --motion-theme-extra-transitions: transform var(--motion-duration-popup-exit) var(--motion-ease-emphasized);
+
   transition-duration: var(--motion-duration-popup-exit);
 }
 
@@ -709,6 +927,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .toast-stack-item {
+  --motion-theme-extra-transitions:
+    transform var(--motion-duration-popup) var(--motion-ease-standard),
+    opacity var(--motion-duration-popup) var(--motion-ease-standard);
+
   grid-area: 1 / 1;
   min-width: 0;
   width: 100%;
@@ -772,6 +994,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-browser-overlay-panel {
+  --motion-theme-extra-transitions:
+    transform var(--panel-close-dur) var(--panel-ease), opacity var(--panel-close-dur) var(--panel-ease),
+    filter var(--panel-close-dur) var(--panel-ease);
+
   transform: translateY(var(--panel-translate-y));
   opacity: 0;
   filter: blur(var(--panel-blur));
@@ -788,6 +1014,10 @@ html.vertical-wipe-transition::view-transition-new(root) {
 }
 
 .motion-browser-overlay-panel[data-open="true"] {
+  --motion-theme-extra-transitions:
+    transform var(--panel-open-dur) var(--panel-ease), opacity var(--panel-open-dur) var(--panel-ease),
+    filter var(--panel-open-dur) var(--panel-ease);
+
   transform: translateY(0);
   opacity: 1;
   filter: blur(0);
@@ -798,7 +1028,43 @@ html.vertical-wipe-transition::view-transition-new(root) {
     filter var(--panel-open-dur) var(--panel-ease);
 }
 
+/* Reset on every element so component extra transitions never inherit into
+   descendants; class rules below opt elements in at their own specificity. */
+:where(:root.theme-transitioning) :where(body, body *) {
+  --motion-theme-extra-transitions: --motion-theme-noop 0s linear;
+}
+
+/* Pseudo-elements cannot be matched inside :where(), so reset them directly. */
+:where(:root.theme-transitioning) :where(body *)::before,
+:where(:root.theme-transitioning) :where(body *)::after {
+  --motion-theme-extra-transitions: --motion-theme-noop 0s linear;
+}
+
+/* Theme colors share the fallback duration while each component keeps its
+   non-color transition entries via --motion-theme-extra-transitions. */
+:root.theme-transitioning body,
+:root.theme-transitioning body *,
+:root.theme-transitioning body *::before,
+:root.theme-transitioning body *::after {
+  transition:
+    background-color var(--motion-duration-theme) var(--motion-ease-standard),
+    border-color var(--motion-duration-theme) var(--motion-ease-standard),
+    color var(--motion-duration-theme) var(--motion-ease-standard),
+    fill var(--motion-duration-theme) var(--motion-ease-standard),
+    stroke var(--motion-duration-theme) var(--motion-ease-standard),
+    text-decoration-color var(--motion-duration-theme) var(--motion-ease-standard),
+    outline-color var(--motion-duration-theme) var(--motion-ease-standard),
+    var(--motion-theme-extra-transitions, --motion-theme-noop 0s linear);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root.theme-transitioning body,
+  :root.theme-transitioning body *,
+  :root.theme-transitioning body *::before,
+  :root.theme-transitioning body *::after {
+    transition-duration: 0ms;
+  }
+
   .motion-disclosure-panel,
   .motion-disclosure-body,
   .motion-disclosure-trigger,

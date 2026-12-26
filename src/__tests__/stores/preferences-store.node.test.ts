@@ -28,10 +28,25 @@ function createResultDeferred<T>() {
   return createTestDeferred<T>();
 }
 
-function createViewTransition(finished: Promise<void>): ViewTransition {
+function createUncaughtDeferred() {
+  let resolvePromise: (() => void) | undefined;
+  let rejectPromise: ((reason?: unknown) => void) | undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    resolvePromise = resolve;
+    rejectPromise = reject;
+  });
+
+  return {
+    promise,
+    resolve: () => resolvePromise?.(),
+    reject: (reason: unknown) => rejectPromise?.(reason),
+  };
+}
+
+function createViewTransition(finished: Promise<void>, ready: Promise<void> = Promise.resolve()): ViewTransition {
   return {
     finished,
-    ready: Promise.resolve(),
+    ready,
     types: new Set<string>(),
     updateCallbackDone: Promise.resolve(),
     skipTransition: vi.fn(),
@@ -173,6 +188,7 @@ describe("usePreferencesStore preferences", () => {
     useUiStore.setState({ toastMessage: null });
     document.documentElement.classList.remove("dark", "theme-transitioning", "vertical-wipe-transition");
     document.documentElement.style.colorScheme = "";
+    document.documentElement.style.setProperty("--motion-duration-theme", "180ms");
     Object.defineProperty(document, "startViewTransition", {
       configurable: true,
       value: undefined,
@@ -186,6 +202,7 @@ describe("usePreferencesStore preferences", () => {
     resetPreferencesStoreRuntimeForTests();
     document.documentElement.classList.remove("dark", "theme-transitioning", "vertical-wipe-transition");
     document.documentElement.style.colorScheme = "";
+    document.documentElement.style.removeProperty("--motion-duration-theme");
     Object.defineProperty(document, "startViewTransition", {
       configurable: true,
       value: undefined,
@@ -243,15 +260,49 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
   });
 
-  it("switches themes immediately when view transitions are unsupported", () => {
+  it("falls back to a 180ms paint transition when view transitions are unsupported", () => {
+    vi.useFakeTimers();
+
     usePreferencesStore.getState().setPref("theme", "dark");
 
     expect(document.documentElement).toHaveClass("dark");
-    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(179);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("light");
   });
 
-  it("falls back immediately and cleans up when starting a view transition throws", () => {
+  it("waits for the CSS theme duration token before removing the fallback transition class", () => {
+    vi.useFakeTimers();
+    document.documentElement.style.setProperty("--motion-duration-theme", "420ms");
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(419);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("falls back to a paint transition and cleans up when starting a view transition throws", () => {
+    vi.useFakeTimers();
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const startViewTransition = vi.fn(() => {
       throw new Error("view transition unavailable");
@@ -266,10 +317,275 @@ describe("usePreferencesStore preferences", () => {
 
       expect(startViewTransition).toHaveBeenCalledTimes(1);
       expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("theme-transitioning");
       expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
       expect(consoleError).toHaveBeenCalledWith("Failed to start theme view transition:", expect.any(Error));
+
+      vi.advanceTimersByTime(180);
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
     } finally {
       consoleError.mockRestore();
+    }
+  });
+
+  it("keeps the last selected theme and resets the fallback timer on rapid toggles", () => {
+    vi.useFakeTimers();
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    vi.advanceTimersByTime(100);
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(179);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    usePreferencesStore.getState().setPref("theme", "light");
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("cleans up a pending view transition when a later fallback theme change occurs", async () => {
+    vi.useFakeTimers();
+    const transitionDone = createTestDeferred<void>();
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return createViewTransition(transitionDone.promise);
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: undefined,
+    });
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("ignores a delayed view transition update when a later reduced-motion theme change supersedes it", () => {
+    let delayedCallback: ViewTransitionUpdateCallback | undefined;
+    const transition = createViewTransition(createTestDeferred<void>().promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      delayedCallback = callback;
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("dark");
+
+    mockReducedMotion(true);
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+
+    delayedCallback?.();
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+  });
+
+  it("ignores a delayed view transition update when a later fallback paint transition supersedes it", async () => {
+    vi.useFakeTimers();
+    const transitionDone = createTestDeferred<void>();
+    let delayedCallback: ViewTransitionUpdateCallback | undefined;
+    const transition = createViewTransition(transitionDone.promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      delayedCallback = callback;
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("dark");
+
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: undefined,
+    });
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+
+    delayedCallback?.();
+
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+  });
+
+  it("handles an AbortError from ready when a later theme choice skips a view transition before ready", async () => {
+    const ready = createUncaughtDeferred();
+    const finished = createTestDeferred<void>();
+    const transition = createViewTransition(finished.promise, ready.promise);
+    const abortError = new DOMException("Transition was skipped", "AbortError");
+    transition.skipTransition = vi.fn(() => {
+      ready.reject(abortError);
+    });
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (reason: unknown) => {
+      unhandledRejections.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandledRejection);
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+      expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+      mockReducedMotion(true);
+      usePreferencesStore.getState().setPref("theme", "light");
+
+      expect(transition.skipTransition).toHaveBeenCalledTimes(1);
+      expect(document.documentElement).not.toHaveClass("dark");
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+      expect(document.documentElement.style.colorScheme).toBe("light");
+
+      await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(unhandledRejections).toEqual([]);
+
+      finished.resolve();
+      await finished.promise;
+      await Promise.resolve();
+
+      expect(document.documentElement).not.toHaveClass("dark");
+      expect(document.documentElement.style.colorScheme).toBe("light");
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    } finally {
+      process.off("unhandledRejection", onUnhandledRejection);
+    }
+  });
+
+  it("logs unexpected ready failures instead of hiding non-AbortError rejections", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ready = createUncaughtDeferred();
+    const finished = createTestDeferred<void>();
+    const transition = createViewTransition(finished.promise, ready.promise);
+    const readyError = new Error("ready failed");
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+
+      ready.reject(readyError);
+      await ready.promise.catch(() => undefined);
+      await Promise.resolve();
+
+      expect(consoleError).toHaveBeenCalledWith("Failed to wait for theme view transition readiness:", readyError);
+      expect(document.documentElement).toHaveClass("dark");
+      expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+
+      finished.resolve();
+      await finished.promise;
+      await Promise.resolve();
+
+      expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+      expect(document.documentElement).toHaveClass("dark");
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it("preserves focus, DOM identity, and scroll position across fallback theme transitions", () => {
+    vi.useFakeTimers();
+    const container = document.createElement("div");
+    container.tabIndex = 0;
+    container.scrollTop = 120;
+    const content = document.createElement("p");
+    content.textContent = "Article";
+    container.appendChild(content);
+    document.body.appendChild(container);
+    container.focus();
+    expect(document.activeElement).toBe(container);
+
+    try {
+      usePreferencesStore.getState().setPref("theme", "dark");
+
+      expect(document.activeElement).toBe(container);
+      expect(container.isConnected).toBe(true);
+      expect(container.scrollTop).toBe(120);
+      expect(document.documentElement).toHaveClass("theme-transitioning");
+
+      vi.advanceTimersByTime(180);
+
+      expect(document.activeElement).toBe(container);
+      expect(container.scrollTop).toBe(120);
+      expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    } finally {
+      container.remove();
     }
   });
 
@@ -351,6 +667,20 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).not.toHaveClass("theme-transitioning");
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+  });
+
+  it("switches themes immediately under reduced motion even without the View Transition API", () => {
+    vi.useFakeTimers();
+    mockReducedMotion(true);
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(180);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
   });
 
   it.each(["light", "dark"] as const)("removes the system theme listener when switching from system to %s", (theme) => {
@@ -583,6 +913,105 @@ describe("usePreferencesStore preferences", () => {
     expect(usePreferencesStore.getState().prefs.font_style).toBe("sans_serif");
     expect(document.documentElement).toHaveClass("font-sans");
     expect(document.documentElement).not.toHaveClass("font-serif");
+  });
+
+  it("keeps an in-flight view transition when an older load resolves after a theme mutation", async () => {
+    const deferred = createTestDeferred<void>();
+    vi.mocked(getPreferences).mockReturnValue(
+      deferred.promise.then(() =>
+        Result.succeed({
+          theme: "light",
+          language: "en",
+          font_style: "monospace",
+          font_size: "large",
+        }),
+      ),
+    );
+    const transitionDone = createTestDeferred<void>();
+    const transition = createViewTransition(transitionDone.promise);
+    const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
+      callback();
+      return transition;
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    const load = usePreferencesStore.getState().loadPreferences();
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+
+    deferred.resolve();
+    await load;
+
+    expect(transition.skipTransition).not.toHaveBeenCalled();
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(usePreferencesStore.getState().theme()).toBe("dark");
+    expect(usePreferencesStore.getState().prefs).toMatchObject({
+      theme: "dark",
+      language: "en",
+      font_style: "monospace",
+      font_size: "large",
+    });
+    expect(document.documentElement).toHaveClass("font-mono");
+    expect(document.documentElement).toHaveClass("text-lg");
+
+    transitionDone.resolve();
+    await transitionDone.promise;
+    await Promise.resolve();
+
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+    expect(document.documentElement).toHaveClass("dark");
+  });
+
+  it("keeps an in-flight fallback paint transition when an older load resolves after a theme mutation", async () => {
+    vi.useFakeTimers();
+    const deferred = createTestDeferred<void>();
+    vi.mocked(getPreferences).mockReturnValue(
+      deferred.promise.then(() =>
+        Result.succeed({
+          theme: "light",
+          font_style: "monospace",
+        }),
+      ),
+    );
+
+    const load = usePreferencesStore.getState().loadPreferences();
+    usePreferencesStore.getState().setPref("theme", "dark");
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
+
+    vi.advanceTimersByTime(100);
+    deferred.resolve();
+    await load;
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(usePreferencesStore.getState().theme()).toBe("dark");
+    expect(usePreferencesStore.getState().prefs).toMatchObject({
+      theme: "dark",
+      font_style: "monospace",
+    });
+    expect(document.documentElement).toHaveClass("font-mono");
+
+    vi.advanceTimersByTime(79);
+    expect(document.documentElement).toHaveClass("theme-transitioning");
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement).not.toHaveClass("theme-transitioning");
+    expect(document.documentElement).toHaveClass("dark");
   });
 
   it("keeps optimistic preference writes when an older load resolves later", async () => {
