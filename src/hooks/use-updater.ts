@@ -59,6 +59,101 @@ function getErrorMessage(error: unknown): string {
   return "Unknown update download failure";
 }
 
+type StartDownloadOptions = { silent: boolean; review?: boolean; isPending?: () => boolean };
+type DownloadFailure = Pick<AppError, "kind" | "message">;
+
+function beginDownloadAttempt(info: UpdateInfo, options: StartDownloadOptions): number {
+  pendingDownloadIsActive = options.isPending;
+  updaterState.downloadInFlight = true;
+  updaterState.activeDownloadSessionId = null;
+  updaterState.activeDownloadProgressPercent = 0;
+  updaterState.activeDownloadRequestId = updaterState.nextDownloadRequestId + 1;
+  updaterState.nextDownloadRequestId = updaterState.activeDownloadRequestId;
+  updaterState.activeDownloadVersion = info.version;
+  updaterState.activeDownloadSilent = options.silent;
+  return updaterState.activeDownloadRequestId;
+}
+
+function showInitialDownloadToast(info: UpdateInfo, options: StartDownloadOptions): void {
+  // Retries from the pending state skip the initial 0% toast; progress events
+  // still surface the progress toast once the transfer actually starts.
+  if (options.silent || options.isPending || info.requires_confirmation) return;
+  useUiStore.getState().showToast({
+    message: i18n.t("updater.downloading_percent", { percent: 0 }),
+    persistent: true,
+    progress: 0,
+    variant: "update",
+    actions: [releaseNotesToastAction(info.version)],
+  });
+}
+
+async function requestDownload(
+  info: UpdateInfo,
+  options: StartDownloadOptions,
+  downloadRequestId: number,
+): Promise<DownloadFailure | null> {
+  try {
+    const language = i18n.resolvedLanguage === "ja" ? "ja" : "en";
+    const result = await downloadUpdate(info.candidate_id, options.review ?? false, language);
+    if (updaterState.activeDownloadRequestId !== downloadRequestId) return null;
+    if (Result.isFailure(result)) return result.error;
+    if (Result.unwrap(result) && (!options.isPending || options.isPending())) {
+      completeActiveDownloadAsReady(downloadRequestId);
+    } else {
+      clearActiveDownload();
+    }
+    return null;
+  } catch (error: unknown) {
+    if (updaterState.activeDownloadRequestId !== downloadRequestId) return null;
+    return { message: getErrorMessage(error) };
+  }
+}
+
+function clearUpdateVariantToast(): void {
+  const store = useUiStore.getState();
+  const updateToast =
+    store.toastMessage?.variant === "update"
+      ? store.toastMessage
+      : store.toastStack.find((toast) => toast.variant === "update");
+  if (updateToast?.progress !== undefined) store.clearToast(updateToast);
+}
+
+function scheduleBusyDownloadRetry(info: UpdateInfo, options: StartDownloadOptions): void {
+  startPendingUpdate(
+    {
+      kind: "download",
+      version: info.version,
+      onRetry: onUpdateFailureCheckAgain,
+      run: async (isCurrent) => {
+        const busy = await startDownload(info, { silent: false, review: options.review, isPending: isCurrent });
+        return busy ? { type: "busy" } : { type: "done" };
+      },
+    },
+    true,
+  );
+}
+
+function handleDownloadFailure(info: UpdateInfo, options: StartDownloadOptions, failure: DownloadFailure): boolean {
+  rememberStaleDownloadSession();
+  clearActiveDownload();
+  if (options.isPending && !options.isPending()) return false;
+  if (options.silent) {
+    console.warn("Silent update download failed:", failure.message);
+    return false;
+  }
+  if (isDatabaseMaintenanceBusyError(failure)) {
+    clearUpdateVariantToast();
+    if (!options.isPending) scheduleBusyDownloadRetry(info, options);
+    return true;
+  }
+  if (options.isPending) {
+    console.error("Update download failed:", failure.message);
+    throw new Error(failure.message);
+  }
+  showUpdateFailureToast(failure.message, onUpdateFailureCheckAgain, info.version);
+  return false;
+}
+
 /**
  * Start a background update download.
  *
@@ -67,87 +162,15 @@ function getErrorMessage(error: unknown): string {
  * checks pass `silent: false` to surface the existing progress/failure UX.
  * The ready toast fires exactly once regardless of trigger.
  */
-async function startDownload(
-  info: UpdateInfo,
-  options: { silent: boolean; review?: boolean; isPending?: () => boolean },
-): Promise<boolean> {
+async function startDownload(info: UpdateInfo, options: StartDownloadOptions): Promise<boolean> {
   if (updaterState.downloadInFlight || updaterState.checkInFlight) return true;
 
-  const { version } = info;
-  pendingDownloadIsActive = options.isPending;
-  updaterState.downloadInFlight = true;
-  updaterState.activeDownloadSessionId = null;
-  updaterState.activeDownloadProgressPercent = 0;
-  updaterState.activeDownloadRequestId = updaterState.nextDownloadRequestId + 1;
-  updaterState.nextDownloadRequestId = updaterState.activeDownloadRequestId;
-  const downloadRequestId = updaterState.activeDownloadRequestId;
-  updaterState.activeDownloadVersion = version;
-  updaterState.activeDownloadSilent = options.silent;
+  const downloadRequestId = beginDownloadAttempt(info, options);
+  showInitialDownloadToast(info, options);
 
-  // Retries from the pending state skip the initial 0% toast; progress events
-  // still surface the progress toast once the transfer actually starts.
-  if (!options.silent && !options.isPending && !info.requires_confirmation) {
-    useUiStore.getState().showToast({
-      message: i18n.t("updater.downloading_percent", { percent: 0 }),
-      persistent: true,
-      progress: 0,
-      variant: "update",
-      actions: [releaseNotesToastAction(version)],
-    });
-  }
-
-  let failure: Pick<AppError, "kind" | "message">;
-  try {
-    const language = i18n.resolvedLanguage === "ja" ? "ja" : "en";
-    const result = await downloadUpdate(info.candidate_id, options.review ?? false, language);
-    if (updaterState.activeDownloadRequestId !== downloadRequestId) return false;
-    if (Result.isFailure(result)) failure = result.error;
-    else {
-      if (Result.unwrap(result) && (!options.isPending || options.isPending())) {
-        completeActiveDownloadAsReady(downloadRequestId);
-      } else {
-        clearActiveDownload();
-      }
-      return false;
-    }
-  } catch (error: unknown) {
-    if (updaterState.activeDownloadRequestId !== downloadRequestId) return false;
-    failure = { message: getErrorMessage(error) };
-  }
-  rememberStaleDownloadSession();
-  clearActiveDownload();
-  if (options.isPending && !options.isPending()) return false;
-  if (options.silent) {
-    console.warn("Silent update download failed:", failure.message);
-  } else if (isDatabaseMaintenanceBusyError(failure)) {
-    const store = useUiStore.getState();
-    const updateToast =
-      store.toastMessage?.variant === "update"
-        ? store.toastMessage
-        : store.toastStack.find((toast) => toast.variant === "update");
-    if (updateToast?.progress !== undefined) store.clearToast(updateToast);
-    if (!options.isPending) {
-      startPendingUpdate(
-        {
-          kind: "download",
-          version,
-          onRetry: onUpdateFailureCheckAgain,
-          run: async (isCurrent) => {
-            const busy = await startDownload(info, { silent: false, review: options.review, isPending: isCurrent });
-            return busy ? { type: "busy" } : { type: "done" };
-          },
-        },
-        true,
-      );
-    }
-    return true;
-  } else if (options.isPending) {
-    console.error("Update download failed:", failure.message);
-    throw new Error(failure.message);
-  } else {
-    showUpdateFailureToast(failure.message, onUpdateFailureCheckAgain, version);
-  }
-  return false;
+  const failure = await requestDownload(info, options, downloadRequestId);
+  if (failure === null) return false;
+  return handleDownloadFailure(info, options, failure);
 }
 
 function normalizeDownloadProgressPercent(percent: number | null): number | null {
