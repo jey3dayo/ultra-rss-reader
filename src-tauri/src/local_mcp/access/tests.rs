@@ -4,6 +4,7 @@ use uuid::Uuid;
 use super::*;
 use crate::domain::mute_keyword::MuteKeywordScope;
 use crate::domain::types::{AccountId, FeedId};
+use crate::infra::db::sqlite_feed_tag::inbox::SourceKind;
 use crate::infra::db::sqlite_feed_tag::{daily, SqliteFeedTagRepository};
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::test_fixtures::{AccountFixture, ArticleFixture, FeedFixture};
@@ -348,7 +349,22 @@ fn filtered_request(
     request.subscription_filter = Some(crate::local_mcp::protocol::SubscriptionFilter {
         folder_id,
         label_id,
+        source_kind: None,
     });
+    request
+}
+
+fn source_filtered_request(
+    after: Option<String>,
+    limit: u16,
+    folder_id: Option<String>,
+    label_id: Option<String>,
+    source_kind: Option<String>,
+) -> Request {
+    let mut request = filtered_request(after, limit, folder_id, label_id);
+    if let Some(filter) = request.subscription_filter.as_mut() {
+        filter.source_kind = source_kind;
+    }
     request
 }
 
@@ -612,6 +628,7 @@ fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
         subscription_filter: Some(crate::local_mcp::protocol::SubscriptionFilter {
             folder_id: Some(folder_two),
             label_id: None,
+            source_kind: None,
         }),
         client_id: Uuid::new_v4(),
     };
@@ -623,10 +640,380 @@ fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
         subscription_filter: Some(crate::local_mcp::protocol::SubscriptionFilter {
             folder_id: Some(String::new()),
             label_id: None,
+            source_kind: None,
         }),
         client_id: Uuid::new_v4(),
     };
     assert_eq!(read(conn, &grant, empty), Err(Failure::InvalidInput));
+}
+
+#[test]
+fn source_kind_marks_only_known_transform_service_hosts() {
+    for url in [
+        "http://manga-feeds:8080/example/series-1.xml",
+        "https://manga-feeds/feed.xml",
+        "http://manga-feeds.svc.cluster.local/feed.xml",
+        "http://manga-feeds.freshrss.svc.cluster.local:8080/feed.xml",
+        "HTTP://MANGA-FEEDS.FRESHRSS.SVC.CLUSTER.LOCAL/feed.xml",
+    ] {
+        assert_eq!(
+            inbox::classify_source_kind(url),
+            SourceKind::Transform,
+            "known transform service URL should classify as transform: {url}"
+        );
+    }
+    for url in [
+        "http://manga-feeds.example.com/feed.xml",
+        "https://example.com/manga-feeds/feed.xml",
+        "https://example.com/feed.xml?service=manga-feeds",
+        "https://evil-manga-feeds.svc.cluster.local/feed.xml",
+        "https://sub.manga-feeds.svc.cluster.local/feed.xml",
+        "https://manga-feeds.svc.cluster.local.evil.com/feed.xml",
+        "https://manga-feeds.evil.com/feed.xml",
+        "https://manga-feeds.com/feed.xml",
+        "ftp://manga-feeds/feed.xml",
+        "file:///manga-feeds/feed.xml",
+        "not a url",
+        "",
+    ] {
+        assert_eq!(
+            inbox::classify_source_kind(url),
+            SourceKind::Unknown,
+            "non-matching URL should classify as unknown: {url}"
+        );
+    }
+}
+
+#[test]
+fn source_kind_never_reports_publisher_without_direct_provenance() {
+    let db = manager();
+    let conn = db.writer();
+    conn.execute(
+        "UPDATE feeds SET url='', remote_id='http://manga-feeds/feed.xml',
+         site_url='http://manga-feeds/feed.xml' WHERE id='a-1'",
+        [],
+    )
+    .unwrap();
+    FeedFixture::new(&AccountId("local".into()), "local-feed")
+        .remote_id("http://manga-feeds/local.xml")
+        .insert(conn);
+    conn.execute(
+        "UPDATE feeds SET url='', site_url='http://manga-feeds/local.xml' WHERE id='local-feed'",
+        [],
+    )
+    .unwrap();
+    let fresh_rss_grant = enable(conn, "a");
+    let local_grant = enable(conn, "local");
+
+    for (grant, account) in [(&fresh_rss_grant, "a"), (&local_grant, "local")] {
+        let mut request = subscriptions(None, 50);
+        request.account = Some(account.to_string());
+        let result = read(conn, grant, request).unwrap();
+        let items = result["subscriptions"].as_array().unwrap();
+        assert!(!items.is_empty());
+        assert!(items.iter().all(|item| item["source_kind"] == "unknown"));
+        assert!(!result.to_string().contains("publisher"));
+    }
+}
+
+fn source_kind_filter_fixture() -> (DbManager, RouteScope, String, String, String, String) {
+    let db = manager();
+    let conn = db.writer();
+    FeedFixture::new(&AccountId("a".into()), "a-3")
+        .remote_id("feed/9")
+        .insert(conn);
+    FeedFixture::new(&AccountId("a".into()), "a-4")
+        .remote_id("feed/10")
+        .insert(conn);
+    conn.execute_batch(
+        "INSERT INTO folders (id, account_id, name, remote_id) VALUES
+            ('folder-1', 'a', 'Folder One', 'remote-1'),
+            ('folder-2', 'a', 'Folder Two', 'remote-2');
+         UPDATE feeds SET folder_id='folder-1' WHERE id='a-1';
+         UPDATE feeds SET folder_id='folder-2' WHERE id IN ('a-2', 'a-3');
+         UPDATE feeds SET folder_id='folder-1' WHERE id='a-4';",
+    )
+    .unwrap();
+    conn.execute_batch(
+        "UPDATE feeds SET title='Shared Name',
+            url='http://manga-feeds.internal.svc.cluster.local:8080/feeds/secret-path-1?token=secret-token-1'
+            WHERE id='a-1';
+         UPDATE feeds SET title='Shared Name',
+            url='http://user:secret-pass@manga-feeds/feeds/secret-path-2?api_key=secret-token-2'
+            WHERE id='a-2';
+         UPDATE feeds SET title='Unknown IPv4',
+            url='https://user:secret-pass@192.0.2.10:8443/feeds/secret-path-3?token=secret-token-3'
+            WHERE id='a-3';
+         UPDATE feeds SET title='Unknown IPv6',
+            url='http://[2001:db8::1]:8080/feeds/secret-path-4?token=secret-token-4'
+            WHERE id='a-4';",
+    )
+    .unwrap();
+    let labels = SqliteFeedTagRepository::new(conn, "a").unwrap();
+    let label_one = labels.create("Filter One").unwrap().id;
+    let label_two = labels.create("Filter Two").unwrap().id;
+    conn.execute(
+        "INSERT INTO feed_tag_links (account_id, feed_id, tag_id) VALUES
+            ('a', 'a-1', ?1), ('a', 'a-2', ?1), ('a', 'a-2', ?2),
+            ('a', 'a-3', ?2), ('a', 'a-4', ?2)",
+        rusqlite::params![label_one, label_two],
+    )
+    .unwrap();
+    ArticleFixture::new(&FeedId("a-1".into()), "sk-u-1").insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), "sk-u-2").insert(conn);
+    ArticleFixture::new(&FeedId("a-2".into()), "sk-u-3").insert(conn);
+    let folders = folders::list(conn, "a").unwrap();
+    let folder_one = folders
+        .iter()
+        .find(|folder| folder.name == "Folder One")
+        .unwrap()
+        .id
+        .clone();
+    let folder_two = folders
+        .iter()
+        .find(|folder| folder.name == "Folder Two")
+        .unwrap()
+        .id
+        .clone();
+    set_read_grant(conn, "a", true).unwrap();
+    let grant = route_scope(conn, "a").unwrap();
+    (db, grant, label_one, label_two, folder_one, folder_two)
+}
+
+#[test]
+fn subscription_filters_by_folder_label_and_source_kind_with_and() {
+    let (db, grant, label_one, label_two, folder_one, folder_two) = source_kind_filter_fixture();
+    let conn = db.writer();
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+
+    let transform = read(
+        conn,
+        &grant,
+        source_filtered_request(None, 50, None, None, Some("transform".into())),
+    )
+    .unwrap();
+    let transform_items = transform["subscriptions"].as_array().unwrap();
+    assert_eq!(transform_items.len(), 2);
+    assert!(transform_items
+        .iter()
+        .all(|item| item["source_kind"] == "transform"));
+    let transform_feed_ids = transform_items
+        .iter()
+        .map(|item| item["feed_id"].as_str().unwrap())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        transform_feed_ids,
+        std::collections::BTreeSet::from(["a-1", "a-2"])
+    );
+
+    let unknown = read(
+        conn,
+        &grant,
+        source_filtered_request(None, 50, None, None, Some("unknown".into())),
+    )
+    .unwrap();
+    let unknown_items = unknown["subscriptions"].as_array().unwrap();
+    assert_eq!(unknown_items.len(), 2);
+    assert!(unknown_items
+        .iter()
+        .all(|item| item["source_kind"] == "unknown"));
+
+    let both_filters = read(
+        conn,
+        &grant,
+        source_filtered_request(
+            None,
+            50,
+            Some(folder_two.clone()),
+            Some(label_one.clone()),
+            Some("transform".into()),
+        ),
+    )
+    .unwrap();
+    assert_eq!(both_filters["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(both_filters["subscriptions"][0]["feed_id"], "a-2");
+    assert_eq!(both_filters["subscriptions"][0]["source_kind"], "transform");
+    assert_eq!(both_filters["subscriptions"][0]["folder_id"], folder_two);
+
+    let folder_label_unknown = read(
+        conn,
+        &grant,
+        source_filtered_request(
+            None,
+            50,
+            Some(folder_one.clone()),
+            Some(label_two.clone()),
+            Some("unknown".into()),
+        ),
+    )
+    .unwrap();
+    assert_eq!(
+        folder_label_unknown["subscriptions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(folder_label_unknown["subscriptions"][0]["feed_id"], "a-4");
+
+    for (folder, label, kind) in [
+        (folder_one.clone(), label_two.clone(), "transform"),
+        (folder_two.clone(), label_one.clone(), "unknown"),
+        (folder_one.clone(), label_one.clone(), "unknown"),
+    ] {
+        let empty = read(
+            conn,
+            &grant,
+            source_filtered_request(None, 50, Some(folder), Some(label), Some(kind.into())),
+        )
+        .unwrap();
+        assert_eq!(
+            empty,
+            json!({"subscriptions": [], "next_cursor": null}),
+            "AND combination without matches should return an empty page"
+        );
+    }
+
+    let unfiltered = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    assert_eq!(unfiltered["subscriptions"].as_array().unwrap().len(), 4);
+    assert_eq!(
+        unfiltered["subscriptions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["feed_id"] == "a-1")
+            .unwrap()["id"],
+        ids["a-1"]
+    );
+    assert_eq!(
+        unfiltered["subscriptions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["feed_id"] == "a-2")
+            .unwrap()["id"],
+        ids["a-2"]
+    );
+
+    let text = format!("{transform}{unknown}{both_filters}{folder_label_unknown}{unfiltered}");
+    for absent in [
+        "http",
+        "manga-feeds",
+        "secret-path",
+        "secret-token",
+        "secret-pass",
+        "192.0.2.10",
+        "2001:db8",
+        "token=",
+        "api_key",
+        "internal",
+        "publisher",
+    ] {
+        assert!(!text.contains(absent), "response leaked {absent}");
+    }
+}
+
+#[test]
+fn source_kind_filter_paginates_without_loss_or_duplication() {
+    let (db, grant, _, _, _, _) = source_kind_filter_fixture();
+    let conn = db.writer();
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+
+    for kind in ["transform", "unknown"] {
+        let mut seen_ids = Vec::new();
+        let mut seen_feeds = Vec::new();
+        let mut cursor: Option<String> = None;
+        loop {
+            let page = read(
+                conn,
+                &grant,
+                source_filtered_request(cursor.clone(), 1, None, None, Some(kind.into())),
+            )
+            .unwrap();
+            let items = page["subscriptions"].as_array().unwrap();
+            assert_eq!(items.len(), 1);
+            let item = &items[0];
+            assert_eq!(item["source_kind"], kind);
+            let id = item["id"].as_str().unwrap().to_string();
+            let feed_id = item["feed_id"].as_str().unwrap().to_string();
+            assert_eq!(id, ids[&feed_id]);
+            seen_ids.push(id);
+            seen_feeds.push(feed_id);
+            match page["next_cursor"].as_str() {
+                Some(next) => {
+                    assert_eq!(next, seen_ids.last().unwrap());
+                    cursor = Some(next.to_string());
+                }
+                None => break,
+            }
+        }
+        assert_eq!(seen_ids.len(), 2, "{kind} should page two subscriptions");
+        assert_eq!(
+            seen_ids
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            2
+        );
+        assert_eq!(
+            seen_feeds
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            2
+        );
+    }
+
+    let shared = read(
+        conn,
+        &grant,
+        source_filtered_request(None, 50, None, None, Some("transform".into())),
+    )
+    .unwrap();
+    let shared_items = shared["subscriptions"].as_array().unwrap();
+    assert_eq!(shared_items.len(), 2);
+    assert!(shared_items
+        .iter()
+        .all(|item| item["name"] == "Shared Name"));
+    let a_1 = shared_items
+        .iter()
+        .find(|item| item["feed_id"] == "a-1")
+        .unwrap();
+    let a_2 = shared_items
+        .iter()
+        .find(|item| item["feed_id"] == "a-2")
+        .unwrap();
+    assert_eq!(a_1["id"], ids["a-1"]);
+    assert_eq!(a_2["id"], ids["a-2"]);
+    assert_ne!(a_1["id"], a_2["id"]);
+    assert_eq!(a_1["unread_count"], json!(1));
+    assert_eq!(a_2["unread_count"], json!(2));
+}
+
+#[test]
+fn invalid_source_kind_filter_is_rejected_without_echoing_input() {
+    let (db, grant, _, _, _, _) = source_kind_filter_fixture();
+    let conn = db.writer();
+    for raw in [
+        "",
+        " ",
+        " transform",
+        "transform ",
+        "publisher",
+        "TRANSFORM",
+        "secret-token-raw",
+    ] {
+        let error = read(
+            conn,
+            &grant,
+            source_filtered_request(None, 50, None, None, Some(raw.into())),
+        )
+        .expect_err("invalid source_kind should be rejected");
+        assert_eq!(error, Failure::InvalidInput);
+        let serialized = format!("{error:?} {}", serde_json::to_string(&error).unwrap());
+        assert!(!serialized.contains("secret-token-raw"));
+        assert!(!serialized.contains("http"));
+    }
 }
 
 #[test]

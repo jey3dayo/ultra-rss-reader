@@ -69,6 +69,7 @@ pub(super) struct Page {
 pub(super) struct SubscriptionFilter {
     pub folder_id: Option<String>,
     pub label_id: Option<String>,
+    pub source_kind: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -109,6 +110,10 @@ impl Request {
             !matches!(self.operation, Operation::ListSubscriptions)
                 || filter.folder_id.as_deref().is_some_and(str::is_empty)
                 || filter.label_id.as_deref().is_some_and(str::is_empty)
+                || filter
+                    .source_kind
+                    .as_deref()
+                    .is_some_and(|kind| !matches!(kind, "transform" | "unknown"))
         }) {
             return Err(Failure::InvalidInput);
         }
