@@ -157,6 +157,9 @@ export function SubscriptionsListPane({
   }, []);
 
   useEffect(() => {
+    if (hidden) {
+      return;
+    }
     const scrollRegion = scrollRegionRef.current;
     if (!scrollRegion || !scrollReady || !hasRows) {
       return;
@@ -175,7 +178,17 @@ export function SubscriptionsListPane({
       resetKey: scrollResetKey,
     };
     committedScrollTopRef.current = targetScrollTop;
-  }, [clearPendingScrollTopCommit, hasRows, initialScrollTop, scrollRegionRef, scrollResetKey, scrollReady]);
+  }, [clearPendingScrollTopCommit, hasRows, hidden, initialScrollTop, scrollRegionRef, scrollResetKey, scrollReady]);
+
+  useLayoutEffect(() => {
+    if (!hidden) {
+      return;
+    }
+    clearPendingScrollTopCommit();
+    pendingScrollTopRef.current = null;
+    committedScrollTopRef.current = null;
+    restoredScrollStateRef.current = null;
+  }, [clearPendingScrollTopCommit, hidden]);
 
   useEffect(() => {
     return () => {
@@ -276,7 +289,7 @@ export function SubscriptionsListPane({
       }}
       onKeyDown={handlePaneKeyDown}
     >
-      <div className="shrink-0">
+      <div className="min-h-0 max-h-[45dvh] shrink overflow-y-auto">
         <SubscriptionsListPaneHeader
           heading={heading}
           headingId={headingId}
@@ -300,8 +313,13 @@ export function SubscriptionsListPane({
       <div
         ref={scrollRegionRef}
         data-testid="subscriptions-list-scroll-region"
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-4 pr-1.5"
-        onScroll={(event) => scheduleScrollTopCommit(event.currentTarget.scrollTop)}
+        className="min-h-24 flex-1 space-y-3 overflow-y-auto pb-4 pr-1.5"
+        onScroll={(event) => {
+          if (hidden) {
+            return;
+          }
+          scheduleScrollTopCommit(event.currentTarget.scrollTop);
+        }}
       >
         <SubscriptionsListLoadStatus loadState={loadState} />
         {showKeptBanner ? <SubscriptionsSearchConditionView condition={searchCondition} /> : null}

@@ -1,5 +1,5 @@
 import type { ComponentProps, RefObject } from "react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ArticleDto,
@@ -23,7 +23,8 @@ import type { SubscriptionsWorkspaceReturnState } from "@/schemas/subscriptions-
 import { useBulkUnsubscribeStore } from "@/stores/bulk-unsubscribe-store";
 import { useSubscriptionTags } from "../subscription-tags";
 import type { SubscriptionsBulkRunStatus } from "../subscriptions-bulk-run-status";
-import type { SubscriptionsIndexPageView } from "../subscriptions-index-page-view";
+import type { SubscriptionsIndexPageView, SubscriptionsNarrowPane } from "../subscriptions-index-page-view";
+import { SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX } from "../subscriptions-list-layout";
 import { useSubscriptionsIndexState } from "../use-subscriptions-index-state";
 import {
   buildSubscriptionsIndexDetailViewProps,
@@ -195,6 +196,49 @@ export function useSubscriptionsIndexViewProps({
         }
       : null;
   const scrollRegionRef = useRef<HTMLDivElement | null>(null);
+  const isNarrow = viewportWidth < SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX;
+  const [narrowPane, setNarrowPane] = useState<SubscriptionsNarrowPane>("list");
+  const [navigationDetailFeedId, setNavigationDetailFeedId] = useState<string | null>(null);
+  const savedListScrollTopRef = useRef(state.listScrollTop);
+  const isListPaneHidden = isNarrow && narrowPane === "detail";
+  const setListScrollTop = state.setListScrollTop;
+
+  const captureVisibleListScrollTop = () => {
+    if (isListPaneHidden) {
+      return;
+    }
+    const domScrollTop = scrollRegionRef.current?.scrollTop;
+    if (typeof domScrollTop !== "number" || !Number.isFinite(domScrollTop)) {
+      return;
+    }
+    const nextScrollTop = Math.max(0, domScrollTop);
+    savedListScrollTopRef.current = nextScrollTop;
+    setListScrollTop(nextScrollTop);
+  };
+
+  const handleListScrollTopChange = (scrollTop: number) => {
+    if (isListPaneHidden) {
+      return;
+    }
+    const nextScrollTop = Math.max(0, scrollTop);
+    savedListScrollTopRef.current = nextScrollTop;
+    setListScrollTop(nextScrollTop);
+  };
+
+  const handleActivateFeed = () => {
+    if (!isNarrow) {
+      return;
+    }
+    captureVisibleListScrollTop();
+    setNavigationDetailFeedId(null);
+    setNarrowPane("detail");
+  };
+
+  const handleBackToList = () => {
+    setNavigationDetailFeedId(null);
+    setNarrowPane("list");
+  };
+
   const preservePendingScroll = rowsPending && scopedIndexReturnState !== null;
   const captureState = (): SubscriptionsWorkspaceReturnState => ({
     accountId: selectedAccountId,
@@ -208,7 +252,9 @@ export function useSubscriptionsIndexViewProps({
         0,
         preservePendingScroll
           ? state.listScrollState.scrollTop
-          : (scrollRegionRef.current?.scrollTop ?? state.listScrollState.scrollTop),
+          : isListPaneHidden
+            ? savedListScrollTopRef.current
+            : (scrollRegionRef.current?.scrollTop ?? savedListScrollTopRef.current),
       ),
     },
     searchQuery: state.searchQuery,
@@ -309,6 +355,11 @@ export function useSubscriptionsIndexViewProps({
     scrollRegionRef,
     viewportWidth,
     scrollReady: !rowsPending || (!feedLoad.pending && !feedLoad.error && feeds.length === 0),
+    narrowPane,
+    navigationDetailFeedId,
+    savedListScrollTopRef,
+    onActivateFeed: handleActivateFeed,
+    onBackToList: handleBackToList,
     kept: { feedIds: state.keptFeedIds, chipLabel: t("kept_chip") },
     keptBanner,
     searchCondition,
@@ -353,7 +404,7 @@ export function useSubscriptionsIndexViewProps({
     isGroupExpanded: state.isGroupExpanded,
     onSelectSummaryFilter: state.setActiveSummaryFilter,
     onSelectFeed: state.setSelectedFeedId,
-    onListScrollTopChange: state.setListScrollTop,
+    onListScrollTopChange: handleListScrollTopChange,
     onSearchQueryChange: state.setSearchQuery,
     onToggleGroup: state.toggleGroup,
     onAddFeed,
@@ -381,10 +432,16 @@ export function useSubscriptionsIndexViewProps({
     navigateToSummaryFilter: (filter: Parameters<typeof state.navigateToSummaryFilter>[0]) => {
       tags.clear();
       state.navigateToSummaryFilter(filter);
+      savedListScrollTopRef.current = 0;
+      setNavigationDetailFeedId(null);
+      setNarrowPane("list");
     },
     navigateToFeed: (id: string) => {
       tags.clear();
+      captureVisibleListScrollTop();
       state.navigateToFeed(id);
+      setNavigationDetailFeedId(id);
+      setNarrowPane("detail");
     },
     purgeUnsubscribedFeed: state.purgeUnsubscribedFeed,
     collapseKept: state.collapseKept,

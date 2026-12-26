@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { LocalFeedSyncStatusDto } from "@/api/tauri-commands";
 import type { FeedRetryOutcomeKind } from "@/hooks/use-local-feed-sync-statuses";
 import type { SubscriptionActionRail } from "@/lib/subscriptions/subscriptions-index";
@@ -26,7 +26,7 @@ import type {
 import type { SubscriptionsListLoadState, SubscriptionsLoadFailure } from "./subscriptions-load-status";
 import type { SubscriptionsSearchCondition } from "./subscriptions-search-condition";
 
-type NarrowPane = "list" | "detail";
+export type SubscriptionsNarrowPane = "list" | "detail";
 
 type SubscriptionsIndexPageViewProps = {
   filterBar: SubscriptionsFilterBarModel;
@@ -76,6 +76,11 @@ type SubscriptionsIndexPageViewProps = {
   scrollRegionRef: RefObject<HTMLDivElement | null>;
   viewportWidth: number;
   scrollReady: boolean;
+  narrowPane: SubscriptionsNarrowPane;
+  navigationDetailFeedId: string | null;
+  savedListScrollTopRef: RefObject<number>;
+  onActivateFeed: () => void;
+  onBackToList: () => void;
   kept?: SubscriptionsKeptMarker;
   keptBanner?: SubscriptionsKeptBanner | null;
   searchCondition?: SubscriptionsSearchCondition | null;
@@ -154,6 +159,11 @@ export function SubscriptionsIndexPageView({
   scrollRegionRef,
   viewportWidth,
   scrollReady,
+  narrowPane,
+  navigationDetailFeedId,
+  savedListScrollTopRef,
+  onActivateFeed,
+  onBackToList,
   kept,
   keptBanner,
   searchCondition,
@@ -189,40 +199,24 @@ export function SubscriptionsIndexPageView({
   onToggleGroup,
 }: SubscriptionsIndexPageViewProps) {
   const isNarrow = viewportWidth < SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX;
-  const [narrowPane, setNarrowPane] = useState<NarrowPane>("list");
-  const savedListScrollTopRef = useRef(0);
-  const previousNarrowPaneRef = useRef<NarrowPane>(narrowPane);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
-
-  const handleActivateFeed = () => {
-    if (!isNarrow) {
-      return;
-    }
-    savedListScrollTopRef.current = scrollRegionRef.current?.scrollTop ?? savedListScrollTopRef.current;
-    setNarrowPane("detail");
-  };
-
-  const handleBackToList = () => {
-    setNarrowPane("list");
-  };
+  const listHidden = isNarrow && narrowPane === "detail";
+  const detailHidden = isNarrow && narrowPane === "list";
+  const previousListHiddenRef = useRef(listHidden);
+  const previousDetailHiddenRef = useRef(detailHidden);
 
   useLayoutEffect(() => {
-    if (!isNarrow) {
-      previousNarrowPaneRef.current = narrowPane;
-      return;
-    }
-    const previous = previousNarrowPaneRef.current;
-    previousNarrowPaneRef.current = narrowPane;
-    if (previous === narrowPane) {
-      return;
-    }
-    if (narrowPane === "detail") {
-      detailHeadingRef.current?.focus({ preventScroll: true });
+    const wasListHidden = previousListHiddenRef.current;
+    previousListHiddenRef.current = listHidden;
+    if (listHidden || !wasListHidden) {
       return;
     }
     const scrollRegion = scrollRegionRef.current;
     if (scrollRegion) {
       scrollRegion.scrollTop = savedListScrollTopRef.current;
+    }
+    if (!isNarrow) {
+      return;
     }
     const rowButtons = Array.from(scrollRegion?.querySelectorAll<HTMLButtonElement>("[data-feed-id]") ?? []).filter(
       (button) => button.closest('[hidden], [inert], [aria-hidden="true"]') === null,
@@ -234,10 +228,25 @@ export function SubscriptionsIndexPageView({
     } else {
       listHeadingRef?.current?.focus({ preventScroll: true });
     }
-  }, [isNarrow, narrowPane, scrollRegionRef, selectedFeedId, listHeadingRef]);
+  }, [isNarrow, listHeadingRef, listHidden, savedListScrollTopRef, scrollRegionRef, selectedFeedId]);
 
-  const listHidden = isNarrow && narrowPane === "detail";
-  const detailHidden = isNarrow && narrowPane === "list";
+  useLayoutEffect(() => {
+    const wasDetailHidden = previousDetailHiddenRef.current;
+    previousDetailHiddenRef.current = detailHidden;
+    if (!isNarrow || !wasDetailHidden || detailHidden) {
+      return;
+    }
+    detailHeadingRef.current?.focus({ preventScroll: true });
+  }, [detailHidden, isNarrow]);
+
+  // A feed navigation request selects its row asynchronously (deep links wait for rows),
+  // so focus the requested row's detail heading once that selection lands.
+  useLayoutEffect(() => {
+    if (!isNarrow || detailHidden || navigationDetailFeedId === null || selectedFeedId !== navigationDetailFeedId) {
+      return;
+    }
+    detailHeadingRef.current?.focus({ preventScroll: true });
+  }, [detailHidden, isNarrow, navigationDetailFeedId, selectedFeedId]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -270,7 +279,7 @@ export function SubscriptionsIndexPageView({
           scrollRegionRef={scrollRegionRef}
           scrollReady={scrollReady}
           hidden={listHidden}
-          onActivateFeed={handleActivateFeed}
+          onActivateFeed={onActivateFeed}
           kept={kept}
           keptBanner={keptBanner}
           searchCondition={searchCondition}
@@ -300,7 +309,7 @@ export function SubscriptionsIndexPageView({
           isRetryingFeed={isRetryingFeed}
           onCopyDiagnosticId={onCopyDiagnosticId}
           backToListLabel={backToListLabel}
-          onBackToList={handleBackToList}
+          onBackToList={onBackToList}
           hidden={detailHidden}
           detailHeadingRef={detailHeadingRef}
           emptyLabel={detailEmptyLabel}

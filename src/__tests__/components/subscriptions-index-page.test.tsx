@@ -834,7 +834,7 @@ describe("SubscriptionsIndexPage", () => {
 
     const leftPaneScrollRegion = leftPaneSection.querySelector('[data-testid="subscriptions-list-scroll-region"]');
     expect(leftPaneScrollRegion).toBeTruthy();
-    expect(leftPaneScrollRegion).toHaveClass("min-h-0");
+    expect(leftPaneScrollRegion).toHaveClass("min-h-24");
     expect(leftPaneScrollRegion).toHaveClass("flex-1");
     expect(leftPaneScrollRegion).toHaveClass("overflow-y-auto");
 
@@ -2417,6 +2417,111 @@ describe("SubscriptionsIndexPage", () => {
       expect(within(listPane).getByRole("button", { name: /Fresh Feed/ })).toHaveFocus();
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("opens the detail pane for a feed navigation request in a narrow viewport", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-1",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      await waitFor(() => expect(listPane).toHaveAttribute("hidden"));
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("returns to the list pane for a filter navigation request in a narrow viewport", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(listPane).toHaveAttribute("hidden");
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "stale" },
+          },
+        });
+      });
+
+      await waitFor(() => expect(listPane).not.toHaveAttribute("hidden"));
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(0);
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the saved narrow list scroll position while the list is hidden", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await act(async () => {});
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      expect(screen.getByTestId("subscriptions-detail-pane")).not.toHaveAttribute("hidden");
+
+      scrollRegion.scrollTop = 0;
+      fireEvent.scroll(scrollRegion);
+      await vi.advanceTimersByTimeAsync(200);
+
+      await user.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(useUiStore.getState().subscriptionsIndexReturnStates.get("acc-1")?.listScrollTop.scrollTop).toBe(140);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+      vi.useRealTimers();
     }
   });
 
