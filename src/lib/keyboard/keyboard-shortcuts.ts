@@ -345,6 +345,66 @@ export function getShortcutDisplay(
   return formatKeyForDisplay(getShortcutKey(id, prefs), platformKind);
 }
 
+type KeyboardActionResolution = Result.Result<KeyboardAction, KeyboardActionSkipReason>;
+type ShortcutModifierEvent = Pick<KeyboardContext, "key" | "metaKey" | "ctrlKey" | "shiftKey">;
+
+function resolveNormalizedActionKey(runtimeEvent: ShortcutModifierEvent, platformKind: PlatformKind): string {
+  const normalized = normalizeKeyFromRuntimeEvent(runtimeEvent, platformKind);
+  return hasNonPrimaryModifier(platformKind, runtimeEvent)
+    ? normalized
+    : (normalizeShortcutMapKey(normalized) ?? normalized);
+}
+
+// The platform settings shortcut is fixed to match the native menu accelerator and works in text inputs.
+function resolveSettingsShortcut(
+  normalizedActionKey: string,
+  map: KeyToActionMap,
+  textInputTarget: boolean,
+): KeyboardActionResolution | null {
+  if (normalizedActionKey === platformSettingsShortcut) {
+    return Result.succeed({ type: "open-settings" });
+  }
+  if (map.get(normalizedActionKey) !== "open_settings") {
+    return null;
+  }
+  return textInputTarget ? Result.fail("ignored_input") : Result.succeed({ type: "open-settings" });
+}
+
+// Modifier shortcuts should not fall back to plain single-key bindings.
+function resolveActionIdForKey(
+  map: KeyToActionMap,
+  key: string,
+  normalizedActionKey: string,
+  hasPrimaryModifier: boolean,
+): ShortcutActionId | undefined {
+  const mapped = map.get(normalizedActionKey);
+  return hasPrimaryModifier ? mapped : (mapped ?? map.get(key));
+}
+
+function isNativeActivationBlockedAction(
+  actionId: ShortcutActionId | undefined,
+  targetIsNativeActivation: boolean | undefined,
+): boolean {
+  return targetIsNativeActivation === true && (actionId === "scroll_article_down" || actionId === "scroll_article_up");
+}
+
+function resolveBlockedOrHelpShortcut(
+  key: string,
+  normalizedActionKey: string,
+  textInputTarget: boolean,
+): KeyboardActionResolution | null {
+  if (nativeMenuOwnedShortcuts.has(normalizedActionKey)) {
+    return Result.fail("no_action");
+  }
+  if (textInputTarget) {
+    return Result.fail("ignored_input");
+  }
+  if (key === shortcutsHelpKey) {
+    return Result.succeed({ type: "open-shortcuts-help" });
+  }
+  return null;
+}
+
 export function resolveKeyboardAction(
   context: KeyboardContext,
 ): Result.Result<KeyboardAction, KeyboardActionSkipReason> {
@@ -371,45 +431,23 @@ export function resolveKeyboardAction(
     return Result.fail("no_action");
   }
 
-  const runtimeEvent = { key, metaKey, ctrlKey, shiftKey };
-  const normalized = normalizeKeyFromRuntimeEvent(runtimeEvent, platformKind);
-  const normalizedActionKey = hasNonPrimaryModifier(platformKind, runtimeEvent)
-    ? normalized
-    : (normalizeShortcutMapKey(normalized) ?? normalized);
-
+  const normalizedActionKey = resolveNormalizedActionKey({ key, metaKey, ctrlKey, shiftKey }, platformKind);
   // Use custom mapping if provided, otherwise use defaults
   const map = keyToAction ?? buildKeyToActionMap({});
-
   const textInputTarget = isTextInputTarget(targetTag, targetIsTextEditing);
 
-  // The platform settings shortcut is fixed to match the native menu accelerator and works in text inputs.
-  if (normalizedActionKey === platformSettingsShortcut) {
-    return Result.succeed({ type: "open-settings" });
+  const settingsResult = resolveSettingsShortcut(normalizedActionKey, map, textInputTarget);
+  if (settingsResult !== null) {
+    return settingsResult;
   }
 
-  const settingsActionId = map.get(normalizedActionKey);
-  if (settingsActionId === "open_settings") {
-    if (textInputTarget) {
-      return Result.fail("ignored_input");
-    }
-    return Result.succeed({ type: "open-settings" });
+  const blockedOrHelpResult = resolveBlockedOrHelpShortcut(key, normalizedActionKey, textInputTarget);
+  if (blockedOrHelpResult !== null) {
+    return blockedOrHelpResult;
   }
 
-  if (nativeMenuOwnedShortcuts.has(normalizedActionKey)) {
-    return Result.fail("no_action");
-  }
-
-  if (textInputTarget) {
-    return Result.fail("ignored_input");
-  }
-
-  if (key === shortcutsHelpKey) {
-    return Result.succeed({ type: "open-shortcuts-help" });
-  }
-
-  // Modifier shortcuts should not fall back to plain single-key bindings.
-  const actionId = metaKey || ctrlKey ? map.get(normalizedActionKey) : (map.get(normalizedActionKey) ?? map.get(key));
-  if ((actionId === "scroll_article_down" || actionId === "scroll_article_up") && targetIsNativeActivation) {
+  const actionId = resolveActionIdForKey(map, key, normalizedActionKey, metaKey || ctrlKey);
+  if (isNativeActivationBlockedAction(actionId, targetIsNativeActivation)) {
     return Result.fail("no_action");
   }
 

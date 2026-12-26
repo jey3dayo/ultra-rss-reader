@@ -16,39 +16,47 @@ pub(crate) fn cleanup_old_logs(log_dir: &std::path::Path, max_age_days: u64) {
         }
     };
     for entry_result in entries {
-        let entry = match entry_result {
-            Ok(entry) => entry,
-            Err(error) => {
-                tracing::debug!("{}", cleanup_old_logs_entry_debug(log_dir, &error));
-                continue;
-            }
-        };
-        let path = entry.path();
-        if path.file_name().is_some_and(|name| name == "app.log") {
-            continue;
+        match entry_result {
+            Ok(entry) => cleanup_log_entry(&entry, cutoff),
+            Err(error) => tracing::debug!("{}", cleanup_old_logs_entry_debug(log_dir, &error)),
         }
-        let meta = match entry.metadata() {
-            Ok(meta) => meta,
-            Err(error) => {
-                tracing::debug!("{}", cleanup_old_logs_metadata_debug(&path, &error));
-                continue;
-            }
-        };
-        if !meta.is_file() {
-            continue;
+    }
+}
+
+fn is_current_log(path: &std::path::Path) -> bool {
+    path.file_name().is_some_and(|name| name == "app.log")
+}
+
+fn cleanup_log_entry(entry: &std::fs::DirEntry, cutoff: std::time::SystemTime) {
+    let path = entry.path();
+    if is_current_log(&path) {
+        return;
+    }
+    let metadata = match entry.metadata() {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            tracing::debug!("{}", cleanup_old_logs_metadata_debug(&path, &error));
+            return;
         }
-        let modified = match meta.modified() {
-            Ok(modified) => modified,
-            Err(error) => {
-                tracing::debug!("{}", cleanup_old_logs_modified_debug(&path, &error));
-                continue;
-            }
-        };
-        if modified < cutoff {
-            if let Err(error) = std::fs::remove_file(&path) {
-                tracing::warn!("{}", cleanup_old_logs_remove_warning(&path, &error));
-            }
+    };
+    if !metadata.is_file() {
+        return;
+    }
+    let modified = match metadata.modified() {
+        Ok(modified) => modified,
+        Err(error) => {
+            tracing::debug!("{}", cleanup_old_logs_modified_debug(&path, &error));
+            return;
         }
+    };
+    if modified < cutoff {
+        remove_expired_log(&path);
+    }
+}
+
+fn remove_expired_log(path: &std::path::Path) {
+    if let Err(error) = std::fs::remove_file(path) {
+        tracing::warn!("{}", cleanup_old_logs_remove_warning(path, &error));
     }
 }
 

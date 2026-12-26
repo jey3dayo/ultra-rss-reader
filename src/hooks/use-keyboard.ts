@@ -245,6 +245,129 @@ function executeResolvedKeyboardAction(
   }
 }
 
+type KeyboardActionDeps = Parameters<typeof executeResolvedKeyboardAction>[1];
+
+type ShortcutResolutionContext = Pick<
+  Parameters<typeof resolveKeyboardAction>[0],
+  "selectedArticleId" | "contentMode" | "viewMode" | "subscriptionsWorkspaceOpen" | "keyToAction" | "platformKind"
+>;
+
+type KeyboardHandlerDeps = {
+  resolution: ShortcutResolutionContext;
+  actions: KeyboardActionDeps;
+  queueRepeatNavigation: (action: RepeatNavigationAction) => void;
+  cancelRepeatNavigation: () => void;
+};
+
+function shouldIgnoreKeyboardEvent(e: KeyboardEvent, targetElement: Element | null): boolean {
+  if (e.defaultPrevented) {
+    return true;
+  }
+
+  if (targetElement?.closest('[data-disable-global-shortcuts="true"]')) {
+    return true;
+  }
+
+  if (isGlobalShortcutBlockedByTopLayer()) {
+    return true;
+  }
+
+  return shouldIgnoreGlobalShortcutKeyboardEvent(e);
+}
+
+function isSidebarArrowKey(e: KeyboardEvent, targetElement: Element | null): boolean {
+  const isArrowKey = e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight";
+  return isArrowKey && isSidebarPaneTarget(targetElement);
+}
+
+function isReaderHorizontalScrollKey(e: KeyboardEvent, targetElement: Element | null): boolean {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") {
+    return false;
+  }
+
+  return targetElement?.closest('[data-reader-horizontal-scroll-region="true"]') != null;
+}
+
+function handleWindowsFullscreenKey(
+  e: KeyboardEvent,
+  platformKind: ShortcutResolutionContext["platformKind"],
+): boolean {
+  // Windows only: F11 is advertised by the View menu, but the native menu
+  // accelerator does not reach the app while the webview has focus there, so
+  // the key is handled here instead. macOS uses the native Cmd+Ctrl+F
+  // accelerator and Linux keeps the native F11 accelerator (GTK resolves
+  // menu accelerators before the focused widget), so neither needs this.
+  const isWindowsF11 = platformKind === "windows" && e.key === "F11" && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+  if (!isWindowsF11) {
+    return false;
+  }
+
+  if (!e.repeat) {
+    e.preventDefault();
+    executeAction("toggle-fullscreen");
+    emitDebugInputTrace(`window-key ${e.key} -> toggle-fullscreen`);
+  }
+  return true;
+}
+
+function dispatchResolvedShortcut(e: KeyboardEvent, targetElement: Element | null, deps: KeyboardHandlerDeps): void {
+  const action = resolveKeyboardAction({
+    key: e.key,
+    metaKey: e.metaKey,
+    ctrlKey: e.ctrlKey,
+    shiftKey: e.shiftKey,
+    altKey: e.altKey,
+    isComposing: e.isComposing,
+    keyCode: e.keyCode,
+    targetTag: targetElement?.tagName,
+    targetIsTextEditing: isGlobalShortcutTextEditingTarget(targetElement),
+    targetIsNativeActivation: isGlobalShortcutNativeActivationTarget(targetElement),
+    ...deps.resolution,
+  });
+
+  if (Result.isFailure(action)) {
+    return;
+  }
+
+  e.preventDefault();
+  e.stopPropagation();
+  const resolvedAction = Result.unwrap(action);
+  emitDebugInputTrace(`window-key ${e.key} -> ${resolvedAction.type}`);
+
+  if (handleRepeatNavigation(e, resolvedAction, deps.queueRepeatNavigation, deps.cancelRepeatNavigation)) {
+    return;
+  }
+
+  executeResolvedKeyboardAction(resolvedAction, deps.actions);
+}
+
+function handleWindowKeydown(e: KeyboardEvent, deps: KeyboardHandlerDeps): void {
+  const targetElement = e.target instanceof Element ? e.target : null;
+  if (shouldIgnoreKeyboardEvent(e, targetElement)) {
+    return;
+  }
+
+  const currentStore = useUiStore.getState();
+
+  if (handleAccountPaneNavigation(e, currentStore, targetElement)) {
+    return;
+  }
+
+  if (isSidebarArrowKey(e, targetElement) || isReaderHorizontalScrollKey(e, targetElement)) {
+    return;
+  }
+
+  if (handleReaderFocusReturn(e, currentStore, targetElement)) {
+    return;
+  }
+
+  if (handleWindowsFullscreenKey(e, deps.resolution.platformKind)) {
+    return;
+  }
+
+  dispatchResolvedShortcut(e, targetElement, deps);
+}
+
 function useKeyToActionMap() {
   const prefs = usePreferencesStore((state) => state.prefs);
   return useMemo(() => buildKeyToActionMap(prefs), [prefs]);
@@ -320,94 +443,20 @@ export function useKeyboard() {
   }, [cancelRepeatNavigation]);
 
   useEffect(() => {
-    const handler = createKeyboardEventListener((e) => {
-      if (e.defaultPrevented) {
-        return;
-      }
-
-      const targetElement = e.target instanceof Element ? e.target : null;
-      if (targetElement?.closest('[data-disable-global-shortcuts="true"]')) {
-        return;
-      }
-
-      if (isGlobalShortcutBlockedByTopLayer()) {
-        return;
-      }
-
-      if (shouldIgnoreGlobalShortcutKeyboardEvent(e)) {
-        return;
-      }
-
-      const currentStore = useUiStore.getState();
-
-      if (handleAccountPaneNavigation(e, currentStore, targetElement)) {
-        return;
-      }
-
-      const isSidebarArrowKey =
-        (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") &&
-        isSidebarPaneTarget(targetElement);
-      if (isSidebarArrowKey) {
-        return;
-      }
-
-      const isHorizontalReaderScrollKey = e.key === "ArrowLeft" || e.key === "ArrowRight";
-      if (isHorizontalReaderScrollKey && targetElement?.closest('[data-reader-horizontal-scroll-region="true"]')) {
-        return;
-      }
-
-      if (handleReaderFocusReturn(e, currentStore, targetElement)) {
-        return;
-      }
-
-      // Windows only: F11 is advertised by the View menu, but the native menu
-      // accelerator does not reach the app while the webview has focus there, so
-      // the key is handled here instead. macOS uses the native Cmd+Ctrl+F
-      // accelerator and Linux keeps the native F11 accelerator (GTK resolves
-      // menu accelerators before the focused widget), so neither needs this.
-      if (platformKind === "windows" && e.key === "F11" && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-        if (!e.repeat) {
-          e.preventDefault();
-          executeAction("toggle-fullscreen");
-          emitDebugInputTrace(`window-key ${e.key} -> toggle-fullscreen`);
-        }
-        return;
-      }
-
-      const action = resolveKeyboardAction({
-        key: e.key,
-        metaKey: e.metaKey,
-        ctrlKey: e.ctrlKey,
-        shiftKey: e.shiftKey,
-        altKey: e.altKey,
-        isComposing: e.isComposing,
-        keyCode: e.keyCode,
-        targetTag: targetElement?.tagName,
-        targetIsTextEditing: isGlobalShortcutTextEditingTarget(targetElement),
-        targetIsNativeActivation: isGlobalShortcutNativeActivationTarget(targetElement),
+    const deps: KeyboardHandlerDeps = {
+      resolution: {
         selectedArticleId,
         contentMode,
         viewMode,
         subscriptionsWorkspaceOpen,
         keyToAction,
         platformKind,
-      });
-
-      if (Result.isFailure(action)) {
-        return;
-      }
-
-      e.preventDefault();
-      e.stopPropagation();
-      const resolvedAction = Result.unwrap(action);
-      emitDebugInputTrace(`window-key ${e.key} -> ${resolvedAction.type}`);
-
-      if (handleRepeatNavigation(e, resolvedAction, queueRepeatNavigation, cancelRepeatNavigation)) {
-        return;
-      }
-
-      executeResolvedKeyboardAction(resolvedAction, { clearArticle, toggleSidebar, openSidebar });
-    });
+      },
+      actions: { clearArticle, toggleSidebar, openSidebar },
+      queueRepeatNavigation,
+      cancelRepeatNavigation,
+    };
+    const handler = createKeyboardEventListener((e) => handleWindowKeydown(e, deps));
 
     return bindWindowEvents([{ type: "keydown", listener: handler, options: true }]);
   }, [
