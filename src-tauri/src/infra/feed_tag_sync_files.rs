@@ -269,67 +269,118 @@ pub(crate) fn operation_name(name: &str) -> bool {
         .is_some_and(|stem| stem.len() == 8 && stem.bytes().all(|b| b.is_ascii_digit()))
 }
 
+struct ScanState {
+    result: Scan,
+    total: u64,
+    remaining: usize,
+}
+
+impl ScanState {
+    fn new() -> Self {
+        Self {
+            result: Scan::default(),
+            total: 0,
+            remaining: MAX_ENTRIES,
+        }
+    }
+
+    fn consume_entry(&mut self) -> Result<(), FolderIssue> {
+        self.remaining = self.remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
+        Ok(())
+    }
+
+    fn reject(&mut self) {
+        self.result.rejected += 1;
+    }
+}
+
 pub(crate) fn scan(root: &Path, group: &str) -> Result<Scan, FolderIssue> {
     let Some(ops) = operations(root, group, false)? else {
         return Ok(Scan::default());
     };
-    let mut result = Scan::default();
-    let mut total = 0;
-    let mut remaining = MAX_ENTRIES;
+    let mut state = ScanState::new();
     for entry in fs::read_dir(&ops).map_err(|_| unavailable())? {
         let dir = entry.map_err(|_| unavailable())?.path();
-        let Some(source) = dir
-            .file_name()
-            .and_then(|name| name.to_str())
-            .filter(|name| is_uuid(name))
-        else {
+        let Some(source) = source_device_name(&dir) else {
             continue;
         };
-        remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
+        state.consume_entry()?;
         if directory(&dir, false).is_err() {
-            result.rejected += 1;
+            state.reject();
             continue;
         }
-        for item in fs::read_dir(&dir).map_err(|_| unavailable())? {
-            let path = item.map_err(|_| unavailable())?.path();
-            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-                continue;
-            };
-            if name
-                .strip_prefix('.')
-                .and_then(|name| name.strip_suffix(".icloud"))
-                .is_some_and(operation_name)
-            {
-                return Err(FolderIssue::DownloadPending);
-            }
-            if !operation_name(name) {
-                continue;
-            }
-            remaining = remaining.checked_sub(1).ok_or(FolderIssue::Limit)?;
-            let Ok(bytes) = read(&path) else {
-                result.rejected += 1;
-                continue;
-            };
-            total += bytes.len() as u64;
-            if total > MAX_TOTAL {
-                return Err(FolderIssue::Limit);
-            }
-            let Ok(op) = serde_json::from_slice::<Operation>(&bytes) else {
-                result.rejected += 1;
-                continue;
-            };
-            if op.device != source
-                || op.clock > i64::MAX / 2
-                || dir.join(format!("{:08}.json", op.sequence)) != path
-                || op.validate(group).is_err()
-            {
-                result.rejected += 1;
-                continue;
-            }
-            result.received.push(op);
-        }
+        scan_device(&dir, source, group, &mut state)?;
     }
-    Ok(result)
+    Ok(state.result)
+}
+
+fn source_device_name(dir: &Path) -> Option<&str> {
+    dir.file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| is_uuid(name))
+}
+
+fn scan_device(
+    dir: &Path,
+    source: &str,
+    group: &str,
+    state: &mut ScanState,
+) -> Result<(), FolderIssue> {
+    for item in fs::read_dir(dir).map_err(|_| unavailable())? {
+        let path = item.map_err(|_| unavailable())?.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if is_download_pending(name) {
+            return Err(FolderIssue::DownloadPending);
+        }
+        if !operation_name(name) {
+            continue;
+        }
+        state.consume_entry()?;
+        scan_operation(dir, source, &path, group, state)?;
+    }
+    Ok(())
+}
+
+fn is_download_pending(name: &str) -> bool {
+    name.strip_prefix('.')
+        .and_then(|name| name.strip_suffix(".icloud"))
+        .is_some_and(operation_name)
+}
+
+fn scan_operation(
+    dir: &Path,
+    source: &str,
+    path: &Path,
+    group: &str,
+    state: &mut ScanState,
+) -> Result<(), FolderIssue> {
+    let Ok(bytes) = read(path) else {
+        state.reject();
+        return Ok(());
+    };
+    state.total += bytes.len() as u64;
+    if state.total > MAX_TOTAL {
+        return Err(FolderIssue::Limit);
+    }
+    let Ok(op) = serde_json::from_slice::<Operation>(&bytes) else {
+        state.reject();
+        return Ok(());
+    };
+    if !operation_is_valid(dir, source, path, group, &op) {
+        state.reject();
+        return Ok(());
+    }
+    state.result.received.push(op);
+    Ok(())
+}
+
+fn operation_is_valid(dir: &Path, source: &str, path: &Path, group: &str, op: &Operation) -> bool {
+    op.device == source
+        && op.clock <= i64::MAX / 2
+        && dir.join(format!("{:08}.json", op.sequence)) == path
+        && op.validate(group).is_ok()
 }
 
 #[cfg(test)]
