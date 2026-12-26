@@ -210,6 +210,33 @@ describe("useAccountDetailDangerZone", () => {
     },
   );
 
+  it("shows a toast with the account name when a Local import completes after unmount", async () => {
+    const account = { ...sampleAccounts[0], kind: "Local", name: "Local Work" };
+    const queryClient = createTestQueryClient();
+    const report = { feeds: [sampleFeeds[0]], duplicate_count: 2 };
+    const pendingImport = createDeferred<ReturnType<typeof Result.succeed<typeof report>>>();
+    importOpmlMock.mockReturnValue(pendingImport.promise);
+    const { result, unmount } = renderHook(() =>
+      useAccountDetailDangerZone({ account, queryClient, t, onAccountDeleted: vi.fn() }),
+    );
+
+    let importPromise: Promise<void> | undefined;
+    act(() => {
+      importPromise = result.current.handleImportOpml(new File(["<opml />"], "feeds.opml"));
+    });
+    await waitFor(() => expect(importOpmlMock).toHaveBeenCalledOnce());
+    unmount();
+
+    await act(async () => {
+      pendingImport.resolve(Result.succeed(report));
+      await importPromise;
+    });
+
+    expect(useUiStore.getState().toastMessage?.message).toBe(
+      "OPML imported: 1 added, 2 duplicates skipped. Account: Local Work.",
+    );
+  });
+
   it("ignores a Local import result after unmount and keeps the newer import summary", async () => {
     const account = { ...sampleAccounts[0], kind: "Local" };
     const queryClient = createTestQueryClient();

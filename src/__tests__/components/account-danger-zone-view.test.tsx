@@ -80,18 +80,26 @@ describe("AccountDangerZoneView", () => {
     expect(within(dataSection).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("opens sync settings when first-run OPML focus is requested", () => {
+  it("opens sync settings once when first-run OPML focus is requested", () => {
     const onOpenSync = vi.fn();
-    render(
+    const renderView = (nextOnOpenSync: () => void) => (
       <AccountDangerZoneView
         dataHeading="Data"
         dangerHeading="Danger Zone"
         deleteLabel="Delete account"
         onRequestDelete={vi.fn()}
         focusOpmlImport
-        onOpenSync={onOpenSync}
-      />,
+        focusOpmlAccountId="acc-local"
+        onOpenSync={nextOnOpenSync}
+      />
     );
+    const { rerender } = render(renderView(onOpenSync));
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
+
+    rerender(renderView(() => onOpenSync()));
+    expect(onOpenSync).toHaveBeenCalledTimes(1);
+
+    rerender(renderView(onOpenSync));
     expect(onOpenSync).toHaveBeenCalledTimes(1);
   });
 });

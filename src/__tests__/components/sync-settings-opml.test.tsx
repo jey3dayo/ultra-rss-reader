@@ -93,6 +93,7 @@ describe("SyncSettings OPML transfer", () => {
     const user = userEvent.setup();
     const { calls } = setupSync();
     const section = await waitFor(getBackupSection);
+    expect(within(section).getByTestId("opml-import-input")).toHaveAttribute("tabindex", "-1");
     const file = new File(['<opml version="2.0"><body /></opml>'], "feeds.opml", { type: "text/xml" });
 
     await user.upload(within(section).getByTestId("opml-import-input"), file);

@@ -1,8 +1,7 @@
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { DeleteButton } from "@/design-system";
-import { useUiStore } from "@/stores/ui-store";
 
 type AccountDangerZoneViewProps = {
   dataHeading: string;
@@ -10,7 +9,6 @@ type AccountDangerZoneViewProps = {
   importLabel?: string;
   focusOpmlImport?: boolean;
   focusOpmlAccountId?: string;
-  onOpmlImportFocused?: () => void;
   importingLabel?: string;
   exportLabel?: string;
   exportingLabel?: string;
@@ -44,14 +42,17 @@ export function AccountDangerZoneView({
 }: AccountDangerZoneViewProps) {
   const disabledReasonId = useId();
   const showDisabledReason = disabled && disabledReason != null && disabledReason.trim().length > 0;
+  const handledFocusOpmlAccountRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!focusOpmlImport || !onOpenSync) return;
-    onOpenSync();
-    // openSettings clears the first-run intent, so re-arm it for the sync screen to focus the OPML import.
-    if (focusOpmlAccountId) {
-      useUiStore.setState({ settingsFirstRunIntent: { phase: "focus-opml", accountId: focusOpmlAccountId } });
+    if (!focusOpmlImport) {
+      handledFocusOpmlAccountRef.current = null;
+      return;
     }
+    const focusKey = focusOpmlAccountId ?? "";
+    if (!onOpenSync || handledFocusOpmlAccountRef.current === focusKey) return;
+    handledFocusOpmlAccountRef.current = focusKey;
+    onOpenSync();
   }, [focusOpmlImport, focusOpmlAccountId, onOpenSync]);
 
   return (

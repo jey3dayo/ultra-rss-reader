@@ -638,6 +638,26 @@ it.each([
   }
 });
 
+it.each([false, true])("always shows the sync folder privacy warning (configured: %s)", (configured) => {
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured,
+        enabled: false,
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+        changes: [],
+      }}
+    />,
+  );
+  const warning = view.getByText(/not encrypted|暗号化されません/u);
+  expect(warning.closest("details")).toBeNull();
+});
+
 it("opens folder details automatically only when reconnect is required", () => {
   const status = (reconnect: boolean) => ({
     configured: true,

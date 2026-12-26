@@ -449,6 +449,7 @@ function OpmlTransferRow({
           type="file"
           accept=".opml,.xml"
           className="sr-only"
+          tabIndex={-1}
           aria-label={t("account.import_opml")}
           disabled={unavailable}
           onChange={handleImportFileChange}

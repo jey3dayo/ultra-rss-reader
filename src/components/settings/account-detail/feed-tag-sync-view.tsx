@@ -286,6 +286,7 @@ function SyncStatusRows({
           disabled={pending}
         />
       )}
+      <p className="text-sm text-foreground-soft">{t("tag_sync.privacy")}</p>
       <LabeledControlRow label={t("tag_sync.status_label")}>
         <span role="status" className={summaryStatusVariants({ attention: state === "attention" })}>
           {t(`tag_sync.summary_${state}`)}

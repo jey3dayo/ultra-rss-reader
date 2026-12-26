@@ -6,6 +6,7 @@ import { exportOpmlToFile, importOpml } from "@/api/tauri-commands";
 import { showSaveDialog } from "@/lib/platform/save-dialog";
 import { invalidateOpmlImportQueries } from "@/lib/query/query-invalidation";
 import { getErrorMessage } from "@/lib/ui/errors";
+import { useUiStore } from "@/stores/ui-store";
 import { createAccountDetailErrorToast } from "../../account-detail/toast";
 import type { AccountDetailAccount } from "../../account-detail/types";
 import { announceOpmlExport } from "./opml-export-feedback";
@@ -66,6 +67,7 @@ export function useAccountOpmlTransfer({
     }
 
     const importAccountId = account.id;
+    const importAccountName = account.name;
     const isLocalImport = account.kind === "Local";
     const receipt = isLocalImport ? startOpmlImportReceipt(queryClient, importAccountId) : null;
     importInFlightRef.current = true;
@@ -84,9 +86,20 @@ export function useAccountOpmlTransfer({
         }),
         Result.inspect(({ feeds, duplicate_count }) => {
           invalidateOpmlImportQueries(queryClient);
-          if (!shouldReport || !mountedRef.current) return;
+          if (!shouldReport) return;
+          const counts = { added: feeds.length, duplicates: duplicate_count };
+          if (!mountedRef.current) {
+            if (isLocalImport) {
+              useUiStore
+                .getState()
+                .showToast(t("account.import_opml_summary_for_account", { ...counts, account: importAccountName }), {
+                  keepVisibleDuringSyncRecovery: true,
+                });
+            }
+            return;
+          }
           setErrorMessage(null);
-          setImportSummary(t("data.opml_import_summary", { added: feeds.length, duplicates: duplicate_count }));
+          setImportSummary(t("data.opml_import_summary", counts));
         }),
       );
     } catch (error) {
