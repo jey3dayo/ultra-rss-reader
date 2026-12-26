@@ -27,43 +27,6 @@ describe("SidebarSectionToggle", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it("renders a header action in the shared right rail without toggling", () => {
-    const onToggle = vi.fn();
-    const onAction = vi.fn();
-
-    render(
-      <SidebarSectionToggle
-        label="Feed tags"
-        isOpen={true}
-        onToggle={onToggle}
-        headerAction={
-          <button type="button" onClick={onAction}>
-            Manage
-          </button>
-        }
-      />,
-    );
-
-    const action = screen.getByRole("button", { name: "Manage" });
-    const rail = action.parentElement;
-
-    expect(rail).toHaveClass("min-w-8", "justify-end", "text-right");
-    expect(rail?.querySelector("svg")).toBeNull();
-    expect(screen.getByRole("button", { name: "Feed tags" }).querySelector("svg")).toHaveClass(
-      "size-3.5",
-      "translate-x-[3px]",
-    );
-
-    fireEvent.click(action);
-
-    expect(onAction).toHaveBeenCalledTimes(1);
-    expect(onToggle).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Feed tags" }));
-
-    expect(onToggle).toHaveBeenCalledTimes(1);
-  });
-
   it("toggles with click, Enter, and Space and rotates the chevron by open state", async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
@@ -72,6 +35,7 @@ describe("SidebarSectionToggle", () => {
     const button = screen.getByRole("button", { name: "Tags" });
     const chevron = button.querySelector("svg");
 
+    expect(button).toHaveAttribute("aria-expanded", "true");
     expect(chevron).not.toHaveClass("-rotate-90");
 
     fireEvent.click(button);
@@ -81,10 +45,11 @@ describe("SidebarSectionToggle", () => {
     expect(onToggle).toHaveBeenCalledTimes(3);
 
     rerender(<SidebarSectionToggle label="Tags" isOpen={false} onToggle={onToggle} />);
+    expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button.querySelector("svg")).toHaveClass("-rotate-90");
   });
 
-  it("opens the context menu from right-click, Shift+F10, and the menu key without toggling", async () => {
+  it("opens the context menu from right-click, Shift+F10, and the menu key without toggling or changing the collapsed state", async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
     const onManage = vi.fn();
@@ -107,20 +72,27 @@ describe("SidebarSectionToggle", () => {
     );
 
     const button = screen.getByRole("button", { name: "Feed tags" });
+    const expectStillCollapsed = () => {
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(button.querySelector("svg")).toHaveClass("-rotate-90");
+    };
 
     fireEvent.contextMenu(button);
     expect(await screen.findByRole("menuitem", { name: "Manage feed tags" })).toBeVisible();
     await user.keyboard("{Escape}");
+    expectStillCollapsed();
 
     button.focus();
     await user.keyboard("{Shift>}{F10}{/Shift}");
     expect(await screen.findByRole("menuitem", { name: "Manage feed tags" })).toBeVisible();
     await user.keyboard("{Escape}");
+    expectStillCollapsed();
 
     fireEvent.keyDown(button, { key: "ContextMenu" });
     await user.click(await screen.findByRole("menuitem", { name: "Manage feed tags" }));
 
     expect(onManage).toHaveBeenCalledTimes(1);
     expect(onToggle).not.toHaveBeenCalled();
+    expectStillCollapsed();
   });
 });

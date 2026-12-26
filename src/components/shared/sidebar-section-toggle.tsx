@@ -11,7 +11,6 @@ type SidebarSectionToggleProps = {
   className?: string;
   panelId?: string;
   contextMenu?: ReactNode;
-  headerAction?: ReactNode;
 };
 
 export const sidebarSectionLabelClassName = "system-micro text-[var(--sidebar-foreground-tertiary)]";
@@ -38,33 +37,8 @@ export function SidebarSectionToggle({
   className,
   panelId,
   contextMenu,
-  headerAction,
 }: SidebarSectionToggleProps) {
-  const chevron = (
-    <ChevronDown
-      aria-hidden={headerAction ? "true" : undefined}
-      className={cn(
-        "motion-disclosure-icon size-3.5 translate-x-[3px] text-sidebar-foreground/54",
-        !isOpen && "-rotate-90",
-      )}
-    />
-  );
-
-  const toggle = headerAction ? (
-    <div className="flex w-full items-center">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        className={cn(toggleButtonClassName, "min-w-0 flex-1", className)}
-      >
-        <span className={sidebarSectionLabelClassName}>{label}</span>
-        <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>{chevron}</span>
-      </button>
-      <span className={cn(SIDEBAR_RIGHT_RAIL_CLASS_NAME, "items-center pr-1.5")}>{headerAction}</span>
-    </div>
-  ) : (
+  const toggle = (
     <button
       type="button"
       onClick={onToggle}
@@ -73,7 +47,14 @@ export function SidebarSectionToggle({
       className={cn(toggleButtonClassName, className)}
     >
       <span className={sidebarSectionLabelClassName}>{label}</span>
-      <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>{chevron}</span>
+      <span className={SIDEBAR_RIGHT_RAIL_CLASS_NAME}>
+        <ChevronDown
+          className={cn(
+            "motion-disclosure-icon size-3.5 translate-x-[3px] text-sidebar-foreground/54",
+            !isOpen && "-rotate-90",
+          )}
+        />
+      </span>
     </button>
   );
 
