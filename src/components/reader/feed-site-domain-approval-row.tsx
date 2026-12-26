@@ -20,7 +20,7 @@ export function FeedSiteDomainApprovalRow({ feedId, enabled, disabled }: FeedSit
   const mutation = useSetFeedSiteDomainApproval();
   const data = query.data;
   const pending = mutation.isPending;
-  const controlDisabled = disabled || pending || query.isPending || data === undefined;
+  const controlDisabled = disabled || pending || query.isPending || query.isFetching || data === undefined;
 
   let body: ReactNode;
   if (query.isPending) {

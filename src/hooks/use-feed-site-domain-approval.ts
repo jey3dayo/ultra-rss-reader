@@ -28,8 +28,11 @@ export function useSetFeedSiteDomainApproval() {
   return useMutation<FeedSiteDomainApprovalDto, { message: string }, SetFeedSiteDomainApprovalVariables>({
     mutationFn: async ({ feedId, approved, candidateDomain }) =>
       Result.unwrap(await setFeedSiteDomainApproval(feedId, approved, candidateDomain)),
-    onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.feedSiteDomainApproval.byFeed(data.feed_id), data);
+    onSuccess: async (data) => {
+      const queryKey = queryKeys.feedSiteDomainApproval.byFeed(data.feed_id);
+      // An in-flight refetch from an earlier failure would overwrite this confirmed state.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, data);
     },
     onError: (_error, { feedId }) => {
       // A rejected approval means the displayed candidate is stale; refetch the current state.
