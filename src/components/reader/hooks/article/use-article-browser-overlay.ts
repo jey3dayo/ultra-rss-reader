@@ -23,6 +23,69 @@ type UseArticleBrowserOverlayResult = {
   handleToggleBrowserOverlay: () => void;
 };
 
+type OverlaySyncSnapshot = { articleId: string; articleUrl: string | null; show: boolean };
+
+type OverlaySyncContext = {
+  articleId: string;
+  articleUrl: string | null;
+  browserArticleId: string | null;
+  isBrowserOpen: boolean;
+  shouldShowBrowserOverlay: boolean;
+  suppressBrowserReopen: boolean;
+};
+
+type OverlaySyncDecision = {
+  clearSuppress: boolean;
+  close: boolean;
+  open: boolean;
+  rememberFocus: boolean;
+};
+
+const NO_OVERLAY_SYNC: OverlaySyncDecision = {
+  clearSuppress: false,
+  close: false,
+  open: false,
+  rememberFocus: false,
+};
+
+function detectArticleChanged(previous: OverlaySyncSnapshot | null, context: OverlaySyncContext): boolean {
+  if (previous === null) {
+    return context.isBrowserOpen && context.browserArticleId !== context.articleId;
+  }
+  return previous.articleId !== context.articleId || previous.articleUrl !== context.articleUrl;
+}
+
+function decideOverlaySync(previous: OverlaySyncSnapshot | null, context: OverlaySyncContext): OverlaySyncDecision {
+  const articleChanged = detectArticleChanged(previous, context);
+  const displayChanged = previous !== null && previous.show !== context.shouldShowBrowserOverlay;
+
+  if (previous !== null && !articleChanged && !displayChanged) {
+    return NO_OVERLAY_SYNC;
+  }
+
+  if (!context.shouldShowBrowserOverlay) {
+    return {
+      ...NO_OVERLAY_SYNC,
+      clearSuppress: true,
+      close: context.isBrowserOpen && (articleChanged || displayChanged),
+    };
+  }
+
+  return decideOverlayOpen(articleChanged, context);
+}
+
+function decideOverlayOpen(articleChanged: boolean, context: OverlaySyncContext): OverlaySyncDecision {
+  if (!context.articleUrl || (context.suppressBrowserReopen && !context.isBrowserOpen)) {
+    return NO_OVERLAY_SYNC;
+  }
+
+  if (!articleChanged && context.isBrowserOpen) {
+    return NO_OVERLAY_SYNC;
+  }
+
+  return { ...NO_OVERLAY_SYNC, open: true, rememberFocus: !context.isBrowserOpen };
+}
+
 export function useArticleBrowserOverlay({
   articleId,
   articleUrl,
@@ -35,7 +98,7 @@ export function useArticleBrowserOverlay({
   const setBrowserCloseInFlight = useUiStore((s) => s.setBrowserCloseInFlight);
   const isBrowserOpen = contentMode === "browser";
   const suppressBrowserReopenRef = useRef(false);
-  const previousSyncRef = useRef<{ articleId: string; articleUrl: string | null; show: boolean } | null>(null);
+  const previousSyncRef = useRef<OverlaySyncSnapshot | null>(null);
   const {
     resolvedDisplay,
     shouldShowBrowserOverlay,
@@ -52,31 +115,24 @@ export function useArticleBrowserOverlay({
   });
 
   useEffect(() => {
-    const previous = previousSyncRef.current;
-    const articleChanged =
-      (previous !== null && (previous.articleId !== articleId || previous.articleUrl !== articleUrl)) ||
-      (previous === null && isBrowserOpen && browserArticleId !== articleId);
-    const displayChanged = previous !== null && previous.show !== shouldShowBrowserOverlay;
+    const decision = decideOverlaySync(previousSyncRef.current, {
+      articleId,
+      articleUrl,
+      browserArticleId,
+      isBrowserOpen,
+      shouldShowBrowserOverlay,
+      suppressBrowserReopen: suppressBrowserReopenRef.current,
+    });
     previousSyncRef.current = { articleId, articleUrl, show: shouldShowBrowserOverlay };
 
-    if (previous !== null && !articleChanged && !displayChanged) {
-      return;
-    }
-
-    if (!shouldShowBrowserOverlay) {
+    if (decision.clearSuppress) {
       suppressBrowserReopenRef.current = false;
-      if (isBrowserOpen && (articleChanged || displayChanged)) {
-        closeBrowser();
-      }
-      return;
     }
-
-    if (!articleUrl || (suppressBrowserReopenRef.current && !isBrowserOpen)) {
-      return;
+    if (decision.close) {
+      closeBrowser();
     }
-
-    if (articleChanged || !isBrowserOpen) {
-      if (!isBrowserOpen) {
+    if (decision.open && articleUrl) {
+      if (decision.rememberFocus) {
         rememberOverlayFocusReturnTarget();
       }
       openBrowser(articleUrl);

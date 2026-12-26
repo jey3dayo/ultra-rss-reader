@@ -73,6 +73,98 @@ function isBrowserWebviewOperationFailure(result: unknown): result is BrowserWeb
   );
 }
 
+type BrowserWebviewSyncContext = {
+  hostRef: RefObject<HTMLDivElement | null>;
+  platformKind: PlatformInfo["kind"];
+  browserStateRef: MutableRefObject<BrowserWebviewState | null>;
+  captureLayoutDiagnostics: () => void;
+  setBrowserState: Dispatch<SetStateAction<BrowserWebviewState | null>>;
+  showSurfaceFailure: (error: AppError) => void;
+  startedRequestRef: MutableRefObject<number | null>;
+  webviewCreatedRef: MutableRefObject<boolean>;
+  pendingBoundsRef: MutableRefObject<BrowserWebviewBounds | null>;
+  createLifecycle: ReturnType<typeof useAsyncCommandLifecycle>;
+  syncBrowserBounds: (bounds: BrowserWebviewBounds, isCurrent: () => boolean) => Promise<void>;
+  flushPendingBounds: (isCurrent: () => boolean) => Promise<void>;
+};
+
+async function syncResizeOrQueue(
+  ctx: BrowserWebviewSyncContext,
+  bounds: BrowserWebviewBounds,
+  isActive: () => boolean,
+): Promise<void> {
+  if (ctx.createLifecycle.isInFlight() || !ctx.webviewCreatedRef.current) {
+    ctx.pendingBoundsRef.current = bounds;
+    return;
+  }
+
+  await ctx.syncBrowserBounds(bounds, isActive);
+}
+
+function applyCreatedBrowserState(
+  ctx: BrowserWebviewSyncContext,
+  requestedUrl: string,
+  state: BrowserWebviewState,
+): void {
+  const previousState = ctx.browserStateRef.current;
+  if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
+    setBrowserStateWithRef(ctx.browserStateRef, ctx.setBrowserState, state);
+  }
+}
+
+async function focusCreatedBrowserWebview(ctx: BrowserWebviewSyncContext, isCurrent: () => boolean): Promise<boolean> {
+  const focusResult = await focusBrowserWebview().catch(toBrowserWebviewOperationFailure);
+  if (!isCurrent()) return false;
+  if (isBrowserWebviewOperationFailure(focusResult)) {
+    console.error("Failed to focus embedded browser after create:", focusResult.error);
+    ctx.showSurfaceFailure(focusResult.error);
+    return false;
+  }
+  if (Result.isFailure(focusResult)) {
+    const error = Result.unwrapError(focusResult);
+    console.error("Failed to focus embedded browser after create:", error);
+    ctx.showSurfaceFailure(error);
+  }
+  return true;
+}
+
+async function runBrowserWebviewCreate(
+  ctx: BrowserWebviewSyncContext,
+  requestedUrl: string,
+  bounds: BrowserWebviewBounds,
+  requestId: number,
+  isActive: () => boolean,
+): Promise<void> {
+  const createRun = ctx.createLifecycle.start();
+  const isCurrent = () => createRun.isLatest() && isActive();
+  ctx.webviewCreatedRef.current = false;
+  ctx.startedRequestRef.current = requestId;
+  const result = await enqueueBrowserWebviewOperation(() =>
+    isCurrent() ? createOrUpdateBrowserWebview(requestedUrl, bounds) : Promise.resolve(null),
+  ).catch(toBrowserWebviewOperationFailure);
+  createRun.finish();
+  if (!isCurrent() || result === null) return;
+
+  if (isBrowserWebviewOperationFailure(result)) {
+    ctx.pendingBoundsRef.current = null;
+    console.error("Failed to create embedded browser webview:", result.error);
+    ctx.showSurfaceFailure(result.error);
+    return;
+  }
+  if (Result.isFailure(result)) {
+    ctx.pendingBoundsRef.current = null;
+    ctx.showSurfaceFailure(Result.unwrapError(result));
+    return;
+  }
+
+  ctx.webviewCreatedRef.current = true;
+  applyCreatedBrowserState(ctx, requestedUrl, Result.unwrap(result));
+  if (!isCurrent()) return;
+  if (!(await focusCreatedBrowserWebview(ctx, isCurrent))) return;
+
+  await ctx.flushPendingBounds(isCurrent);
+}
+
 export function useBrowserWebviewSync({
   hostRef,
   platformKind,
@@ -171,13 +263,23 @@ export function useBrowserWebviewSync({
 
       captureLayoutDiagnostics();
 
-      if (mode === "resize" && alreadyStarted) {
-        if (createLifecycle.isInFlight() || !webviewCreatedRef.current) {
-          pendingBoundsRef.current = bounds;
-          return;
-        }
+      const ctx: BrowserWebviewSyncContext = {
+        hostRef,
+        platformKind,
+        browserStateRef,
+        captureLayoutDiagnostics,
+        setBrowserState,
+        showSurfaceFailure,
+        startedRequestRef,
+        webviewCreatedRef,
+        pendingBoundsRef,
+        createLifecycle,
+        syncBrowserBounds,
+        flushPendingBounds,
+      };
 
-        await syncBrowserBounds(bounds, isActive);
+      if (mode === "resize" && alreadyStarted) {
+        await syncResizeOrQueue(ctx, bounds, isActive);
         return;
       }
 
@@ -186,51 +288,7 @@ export function useBrowserWebviewSync({
         return;
       }
 
-      const createRun = createLifecycle.start();
-      const isCurrent = () => createRun.isLatest() && isActive();
-      webviewCreatedRef.current = false;
-      startedRequestRef.current = request.id;
-      const result = await enqueueBrowserWebviewOperation(() =>
-        isCurrent() ? createOrUpdateBrowserWebview(requestedUrl, bounds) : Promise.resolve(null),
-      ).catch(toBrowserWebviewOperationFailure);
-      createRun.finish();
-      if (!isCurrent() || result === null) return;
-
-      if (isBrowserWebviewOperationFailure(result)) {
-        pendingBoundsRef.current = null;
-        console.error("Failed to create embedded browser webview:", result.error);
-        showSurfaceFailure(result.error);
-        return;
-      }
-
-      if (Result.isFailure(result)) {
-        pendingBoundsRef.current = null;
-        showSurfaceFailure(Result.unwrapError(result));
-        return;
-      }
-
-      webviewCreatedRef.current = true;
-      const state = Result.unwrap(result);
-      const previousState = browserStateRef.current;
-      if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
-        setBrowserStateWithRef(browserStateRef, setBrowserState, state);
-      }
-
-      if (!isCurrent()) return;
-      const focusResult = await focusBrowserWebview().catch(toBrowserWebviewOperationFailure);
-      if (!isCurrent()) return;
-      if (isBrowserWebviewOperationFailure(focusResult)) {
-        console.error("Failed to focus embedded browser after create:", focusResult.error);
-        showSurfaceFailure(focusResult.error);
-        return;
-      }
-      if (Result.isFailure(focusResult)) {
-        const error = Result.unwrapError(focusResult);
-        console.error("Failed to focus embedded browser after create:", error);
-        showSurfaceFailure(error);
-      }
-
-      await flushPendingBounds(isCurrent);
+      await runBrowserWebviewCreate(ctx, requestedUrl, bounds, request.id, isActive);
     },
     [
       browserStateRef,
