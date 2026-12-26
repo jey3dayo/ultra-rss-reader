@@ -29,7 +29,7 @@ export function SubscriptionDetailFolderMenu({
       <Menu.Trigger
         type="button"
         aria-label={`${folderLabel}: ${currentLabel}`}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 -mx-1.5 -my-0.5 text-left text-[0.95rem] font-medium leading-5 text-foreground transition-colors hover:bg-surface-2/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 -mx-1.5 -my-0.5 text-left text-xs font-medium leading-5 text-foreground transition-colors hover:bg-surface-2/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
       >
         <span className="truncate" dir="auto" title={currentLabel}>
           {currentLabel}

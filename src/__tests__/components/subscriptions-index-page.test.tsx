@@ -326,7 +326,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(await within(detailPane).findByText(/RSS上で[\d,]+日、新しい記事がありません/)).toBeInTheDocument();
     expect(await within(detailPane).findByTestId("subscriptions-detail-action-rail")).toHaveClass(
       "motion-content-swap",
-      "rounded-md",
+      "border-t",
     );
   });
 
@@ -810,36 +810,37 @@ describe("SubscriptionsIndexPage", () => {
     expect(screen.queryByRole("button", { name: /参照エラー/ })).not.toBeInTheDocument();
   });
 
-  it("keeps the subscriptions workspace shell aligned with the lighter left pane", async () => {
+  it("places the panes directly in the workspace with a thin divider and no inner frame", async () => {
     const { container } = render(<SubscriptionsIndexPage />, {
       wrapper: createWrapper(),
     });
 
     const shell = await screen.findByTestId("subscriptions-workspace-shell");
     expect(shell).toHaveClass("min-h-0");
-    expect(shell).toHaveClass("overflow-visible");
-    expect(shell).toHaveClass("rounded-md");
-    expect(shell).toHaveClass("lg:overflow-hidden");
+    expect(shell).toHaveClass("flex-1");
+    expect(shell).toHaveClass("overflow-hidden");
+    expect(shell).toHaveClass("lg:grid");
     expect(shell).toHaveClass("lg:grid-cols-[minmax(0,1fr)_480px]");
-    expect(shell).toHaveClass("border", "border-border/70");
-    expect(shell.style.borderColor).toBe("");
-    expect(shell.style.backgroundColor).toBe("transparent");
-    expect(shell.style.boxShadow).toBe("var(--subscriptions-workspace-shadow)");
+    expect(shell).not.toHaveClass("rounded-md");
+    expect(shell).not.toHaveClass("border");
+    expect(shell.style.boxShadow).toBe("");
 
     const leftPaneSection = within(shell).getByRole("heading", { name: "全購読" }).closest("section");
     if (!leftPaneSection) {
       throw new Error("left pane section not found");
     }
-    expect(leftPaneSection).toHaveClass("rounded-md");
+    expect(leftPaneSection).not.toHaveClass("rounded-md");
+    expect(leftPaneSection).toHaveClass("min-h-0", "min-w-0");
 
     const leftPaneScrollRegion = leftPaneSection.querySelector('[data-testid="subscriptions-list-scroll-region"]');
     expect(leftPaneScrollRegion).toBeTruthy();
-    expect(leftPaneScrollRegion).toHaveClass("lg:min-h-0");
-    expect(leftPaneScrollRegion).toHaveClass("lg:flex-1");
-    expect(leftPaneScrollRegion).toHaveClass("lg:overflow-y-auto");
+    expect(leftPaneScrollRegion).toHaveClass("min-h-24");
+    expect(leftPaneScrollRegion).toHaveClass("flex-1");
+    expect(leftPaneScrollRegion).toHaveClass("overflow-y-auto");
 
     const detailPane = screen.getByTestId("subscriptions-detail-pane");
-    expect(detailPane).toHaveClass("rounded-md");
+    expect(detailPane).not.toHaveClass("rounded-md");
+    expect(detailPane).toHaveClass("lg:border-l");
 
     const detailScrollRegion = detailPane.querySelector(".motion-content-swap");
     expect(detailScrollRegion).toBeTruthy();
@@ -925,6 +926,8 @@ describe("SubscriptionsIndexPage", () => {
     expect(within(detailPane).queryByRole("link", { name: "フィードのURL" })).toBeNull();
     expect(within(detailPane).getByText("記事の表示")).toBeInTheDocument();
     expect(within(detailPane).getByText("既定の表示")).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "サイトURLの全文を表示" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "フィードURLをコピー" })).toBeInTheDocument();
     expect(detailPane.querySelector('img[src*="google.com/s2/favicons?domain=example.com"]')).toBeTruthy();
     expect(detailPane.querySelector('img[src*="google.com/s2/favicons?domain=example.com"]')).toHaveClass("h-7", "w-7");
     const articleLink = within(detailPane).getByRole("link", {
@@ -936,10 +939,9 @@ describe("SubscriptionsIndexPage", () => {
 
     const detailScrollRegion = within(detailPane).getByTestId("subscriptions-detail-scroll-region");
     expect(detailScrollRegion).not.toHaveClass("pr-2");
-    expect(detailScrollRegion).toHaveClass("lg:min-h-0");
-    // Growing to fill the pane would push the action rail away from short content.
-    expect(detailScrollRegion).not.toHaveClass("lg:flex-1");
-    expect(detailScrollRegion).toHaveClass("lg:overflow-y-auto");
+    expect(detailScrollRegion).toHaveClass("min-h-0");
+    expect(detailScrollRegion).toHaveClass("flex-1");
+    expect(detailScrollRegion).toHaveClass("overflow-y-auto");
   });
 
   it("changes the folder from the detail pane folder menu", async () => {
@@ -1108,7 +1110,7 @@ describe("SubscriptionsIndexPage", () => {
     expect(unkeepButton).toBe(keepButton);
     expect(unkeepButton).toHaveFocus();
     expect(unkeepButton.className).not.toContain("state-success");
-    expect(within(actionRail).getByRole("button", { name: "編集" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: /Example Feed/ })).getByText("見直し対象外")).toBeInTheDocument();
 
     useUiStore.getState().clearToast();
@@ -1116,7 +1118,7 @@ describe("SubscriptionsIndexPage", () => {
 
     expect(within(detailPane).getByTestId("subscriptions-detail-action-rail")).toBe(actionRail);
     expect(within(actionRail).getByRole("button", { name: "見直し対象外にする" })).toBe(keepButton);
-    expect(within(actionRail).getByRole("button", { name: "編集" })).toBeInTheDocument();
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
     expect(keepButton.className).toContain("state-success");
     expect(within(screen.getByRole("button", { name: /Example Feed/ })).queryByText("見直し対象外")).toBeNull();
     expect(useUiStore.getState().toastMessage).toBeNull();
@@ -1124,11 +1126,11 @@ describe("SubscriptionsIndexPage", () => {
     await user.click(screen.getByRole("button", { name: /Fresh Feed/ }));
     const freshRail = within(detailPane).getByTestId("subscriptions-detail-action-rail");
     expect(within(freshRail).getByRole("button", { name: "見直し対象外を解除" })).toBeInTheDocument();
-    const freshEditButton = within(freshRail).getByRole("button", { name: "編集" });
+    const freshEditButton = within(detailPane).getByRole("button", { name: "編集" });
 
     await user.click(within(freshRail).getByRole("button", { name: "見直し対象外を解除" }));
     expect(within(freshRail).queryByRole("button", { name: "見直し対象外を解除" })).toBeNull();
-    expect(within(freshRail).getByRole("button", { name: "編集" })).toBe(freshEditButton);
+    expect(within(detailPane).getByRole("button", { name: "編集" })).toBe(freshEditButton);
     expect(freshEditButton).toHaveFocus();
   });
 
@@ -1378,6 +1380,127 @@ describe("SubscriptionsIndexPage", () => {
     expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
     expect(await screen.findByTestId("subscriptions-folder-row-folder-2")).toHaveAttribute("aria-expanded", "true");
     expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+  });
+
+  it("keeps detail focus when narrowing after a wide deep-link request", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-1",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      await act(async () => {});
+      const editButton = within(detailPane).getByRole("button", { name: "編集" });
+      editButton.focus();
+      expect(editButton).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(editButton).toHaveFocus();
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).not.toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("focuses the deep-link heading after pending search recovery mounts the row", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-2",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "no-match-query",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = await within(detailPane).findByRole("heading", { name: "Fresh Feed" });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(screen.getByRole("searchbox", { name: "購読を検索", hidden: true })).toHaveValue("");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the latest list scroll position when resizing to narrow with focus in the detail", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = within(detailPane).getByRole("heading", { name: "Fresh Feed" });
+      heading.focus();
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+      fireEvent.scroll(scrollRegion);
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(listPane).toHaveAttribute("hidden");
+      expect(detailPane).not.toHaveAttribute("hidden");
+
+      scrollRegion.scrollTop = 0;
+      await vi.advanceTimersByTimeAsync(200);
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(scrollRegion.scrollTop).toBe(140);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+      vi.useRealTimers();
+    }
   });
 
   it("drops the restored list scroll when the window is resized after mount", async () => {
@@ -2377,13 +2500,345 @@ describe("SubscriptionsIndexPage", () => {
     expect(deleteFeedCalls).toEqual([]);
   });
 
-  it("opens the add feed dialog from the list header", async () => {
+  it("moves between list and detail in a narrow viewport and restores list scroll and focus", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("aria-hidden", "true");
+      expect(detailPane).toHaveAttribute("inert");
+
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await act(async () => {});
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+
+      expect(listPane).toHaveAttribute("hidden");
+      expect(listPane).toHaveAttribute("aria-hidden", "true");
+      expect(listPane).toHaveAttribute("inert");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+      expect(within(detailPane).getByRole("button", { name: "編集" })).toBeInTheDocument();
+
+      scrollRegion.scrollTop = 0;
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(scrollRegion.scrollTop).toBe(140);
+      expect(within(listPane).getByRole("button", { name: /Fresh Feed/ })).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("opens the detail pane for a feed navigation request in a narrow viewport", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-1",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      await waitFor(() => expect(listPane).toHaveAttribute("hidden"));
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("scrolls the directly requested feed row into view after returning to the narrow list", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      const [sample] = feedRows;
+      if (!sample) throw new Error("Expected synthetic feed fixture");
+      feedRows = Array.from({ length: 12 }, (_, index) => ({
+        ...sample,
+        id: `far-${index + 1}`,
+        title: `Far Feed ${String(index + 1).padStart(2, "0")}`,
+        folder_id: "folder-1",
+        url: `https://example.com/far-${index + 1}.xml`,
+        site_url: `https://example.com/far-${index + 1}`,
+      }));
+
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Far Feed 12/ });
+      await act(async () => {});
+      scrollIntoView.mockClear();
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "far-12" },
+          },
+        });
+      });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(await within(detailPane).findByRole("heading", { name: "Far Feed 12" })).toBeInTheDocument();
+      expect(listPane).toHaveAttribute("hidden");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      const targetRow = within(listPane).getByRole("button", { name: /Far Feed 12/ });
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+      expect(scrollIntoView.mock.contexts).toContain(targetRow);
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+      expect(targetRow).toHaveFocus();
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the detail pane visible when narrowing with focus inside the detail", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = within(detailPane).getByRole("heading", { name: "Fresh Feed" });
+      heading.focus();
+      expect(heading).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      expect(listPane).toHaveAttribute("hidden");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps focus in the list when narrowing after focusing a list row in the wide layout", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(detailPane).not.toHaveAttribute("hidden");
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      const row = within(listPane).getByRole("button", { name: /Example Feed/ });
+      row.focus();
+      expect(row).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(row).toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("focuses the repaired detail heading when a narrow deep-link feed is missing", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Example Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Example Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(within(detailPane).getByRole("heading", { name: "Example Feed" })).toHaveFocus();
+
+      const closeButton = screen.getByRole("button", { name: "閉じる" });
+      closeButton.focus();
+      expect(closeButton).toHaveFocus();
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "missing-feed" },
+          },
+        });
+      });
+
+      await waitFor(() => expect(within(detailPane).getByRole("heading", { name: "Example Feed" })).toHaveFocus());
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("focuses the back action when a narrow deep-link feed is missing and no rows exist", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    feedRows = [];
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "missing-feed" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = await screen.findByTestId("subscriptions-detail-pane");
+      const backButton = await within(detailPane).findByRole("button", { name: "一覧へ戻る" });
+      await waitFor(() => expect(backButton).toHaveFocus());
+      expect(within(detailPane).getByText("購読を選ぶと詳細が表示されます。")).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("returns to the list pane for a filter navigation request in a narrow viewport", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup();
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(listPane).toHaveAttribute("hidden");
+
+      act(() => {
+        useUiStore.setState({
+          ...useUiStore.getState(),
+          subscriptionsWorkspace: {
+            kind: "index",
+            accountId: "acc-1",
+            navigationRequest: { accountId: "acc-1", summaryFilter: "stale" },
+          },
+        });
+      });
+
+      await waitFor(() => expect(listPane).not.toHaveAttribute("hidden"));
+      expect(detailPane).toHaveAttribute("hidden");
+      expect(screen.getByTestId("subscriptions-list-scroll-region").scrollTop).toBe(0);
+      expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the saved narrow list scroll position while the list is hidden", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const listPane = await screen.findByRole("region", { name: "全購読" });
+      await within(listPane).findByRole("button", { name: /Fresh Feed/ });
+      await act(async () => {});
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+
+      await user.click(within(listPane).getByRole("button", { name: /Fresh Feed/ }));
+      expect(screen.getByTestId("subscriptions-detail-pane")).not.toHaveAttribute("hidden");
+
+      scrollRegion.scrollTop = 0;
+      fireEvent.scroll(scrollRegion);
+      await vi.advanceTimersByTimeAsync(200);
+
+      await user.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(useUiStore.getState().subscriptionsIndexReturnStates.get("acc-1")?.listScrollTop.scrollTop).toBe(140);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+      vi.useRealTimers();
+    }
+  });
+
+  it("opens the add feed dialog from the shared workspace header", async () => {
     const user = userEvent.setup();
     render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
 
     const addFeed = await screen.findByRole("button", { name: "フィードを追加" });
+    const close = screen.getByRole("button", { name: "閉じる" });
     const search = screen.getByRole("searchbox");
+    expect(within(screen.getByTestId("workspace-header-actions")).getByRole("button", { name: "フィードを追加" })).toBe(
+      addFeed,
+    );
+    expect(
+      within(screen.getByTestId("subscriptions-list-pane-header")).queryByRole("button", { name: "フィードを追加" }),
+    ).not.toBeInTheDocument();
     addFeed.focus();
+    await user.tab();
+    expect(close).toHaveFocus();
     await user.tab();
     expect(search).toHaveFocus();
     const overview = await screen.findByRole("navigation", { name: "フィードタグ別" });

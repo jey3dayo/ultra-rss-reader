@@ -1,7 +1,7 @@
-import { Check, Pencil, Trash2, Undo2 } from "lucide-react";
+import { Check, Undo2 } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { MOTION_CONTENT_SWAP_CLASS_NAME, MOTION_DATA_PHASE_ATTRIBUTE, MOTION_PHASE_ENTERING } from "@/constants/motion";
-import { DecisionButton, LabelChip, SurfaceCard, WorkspaceManagementActionButton } from "@/design-system";
+import { DecisionButton, DeleteButton, LabelChip } from "@/design-system";
 import type { SubscriptionActionRail as SubscriptionActionRailModel } from "@/lib/subscriptions/subscriptions-index";
 
 const DECISION_PRESENTATION = {
@@ -11,10 +11,7 @@ const DECISION_PRESENTATION = {
 
 function KeptStatusRow({ chipLabel, effectLabel }: { chipLabel: string; effectLabel: string }) {
   return (
-    <div
-      data-testid="subscriptions-detail-kept-status"
-      className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1"
-    >
+    <div data-testid="subscriptions-detail-kept-status" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       <LabelChip tone="neutral" size="compact">
         {chipLabel}
       </LabelChip>
@@ -38,13 +35,18 @@ export type SubscriptionActionRailProps = {
   actionRail: SubscriptionActionRailModel;
   feedId: string;
   focusHandoffRef: RefObject<SubscriptionRailFocusHandoff | null>;
+  editButtonRef: RefObject<HTMLButtonElement | null>;
 };
 
-// Every child keeps a fixed key and component type across states, so the edit button keeps its DOM node and focus.
-export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: SubscriptionActionRailProps) {
+// Every child keeps a fixed key and component type across states, so the decision button keeps its DOM node and focus.
+export function SubscriptionActionRail({
+  actionRail,
+  feedId,
+  focusHandoffRef,
+  editButtonRef,
+}: SubscriptionActionRailProps) {
   const { decision } = actionRail;
   const decisionRef = useRef<HTMLButtonElement>(null);
-  const editRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const presentation = decision ? DECISION_PRESENTATION[decision.kind] : null;
   const decisionKind = decision?.kind ?? null;
@@ -55,7 +57,7 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
   // rail and nothing else has claimed focus since (a live focus target means
   // the user has already moved on, e.g. to the filter bar after emptying the
   // list). The target is the same role: the decision button when the new row
-  // has one, otherwise the edit button.
+  // has one, otherwise the edit button beside the feed name.
   useLayoutEffect(() => {
     const handoff = focusHandoffRef.current;
     if (!handoff) {
@@ -69,8 +71,8 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
     if (activeElement !== null && activeElement !== document.body) {
       return;
     }
-    (decisionRef.current ?? editRef.current)?.focus();
-  }, [feedId, focusHandoffRef]);
+    (decisionRef.current ?? editButtonRef.current)?.focus();
+  }, [editButtonRef, feedId, focusHandoffRef]);
 
   // A decision that keeps the row selected flips the decision in place
   // (keep <-> unkeep, or the decision disappears). That settles the click, so
@@ -95,66 +97,48 @@ export function SubscriptionActionRail({ actionRail, feedId, focusHandoffRef }: 
     focusHandoffRef.current = {
       fromFeedId: feedId,
       focusWasInRail:
-        activeElement !== null &&
-        (activeElement === decisionRef.current ||
-          activeElement === editRef.current ||
-          activeElement === deleteRef.current),
+        activeElement !== null && (activeElement === decisionRef.current || activeElement === deleteRef.current),
     };
     if (!decision.remainsAfterClick) {
-      editRef.current?.focus();
+      editButtonRef.current?.focus();
     }
     decision.onClick();
   };
 
   return (
-    <SurfaceCard
+    <div
       data-testid="subscriptions-detail-action-rail"
       {...{ [MOTION_DATA_PHASE_ATTRIBUTE]: MOTION_PHASE_ENTERING }}
-      variant="section"
-      tone="default"
-      padding="compact"
-      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} mt-3 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md border-transparent bg-[var(--workspace-low-wire-action-surface)] px-3.5 pt-3.5 shadow-none backdrop-blur-sm sm:px-4`}
+      className={`${MOTION_CONTENT_SWAP_CLASS_NAME} flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[color:var(--subscriptions-pane-divider)] px-4 py-3 sm:px-5`}
     >
-      {decision?.kind === "unkeep" ? (
-        <KeptStatusRow key="kept-status" chipLabel={decision.keptChipLabel} effectLabel={decision.keptEffectLabel} />
-      ) : null}
-      {decision && presentation ? (
-        <DecisionButton
-          key="decision"
-          ref={decisionRef}
-          intent={presentation.intent}
-          size="multiline"
-          aria-label={decision.label}
-          onClick={handleDecisionClick}
-        >
-          <presentation.Icon className="size-3.5" />
-          {decision.label}
-        </DecisionButton>
-      ) : null}
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-        <WorkspaceManagementActionButton
-          key="edit"
-          ref={editRef}
-          intent="edit"
-          label={actionRail.editLabel}
-          onClick={actionRail.onEdit}
-        >
-          <Pencil className="size-3.5" />
-          {actionRail.editLabel}
-        </WorkspaceManagementActionButton>
-        <div className="shrink-0 border-l border-border/60 pl-2">
-          <WorkspaceManagementActionButton
-            key="delete"
-            ref={deleteRef}
-            intent="delete"
-            label={actionRail.deleteLabel}
-            onClick={actionRail.onDelete}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        {decision?.kind === "unkeep" ? (
+          <KeptStatusRow key="kept-status" chipLabel={decision.keptChipLabel} effectLabel={decision.keptEffectLabel} />
+        ) : null}
+        {decision && presentation ? (
+          <DecisionButton
+            key="decision"
+            ref={decisionRef}
+            intent={presentation.intent}
+            size="sm"
+            aria-label={decision.label}
+            onClick={handleDecisionClick}
           >
-            <Trash2 className="size-3.5" />
-            {actionRail.deleteLabel}
-          </WorkspaceManagementActionButton>
-        </div>
+            <presentation.Icon className="size-3.5" aria-hidden="true" />
+            {decision.label}
+          </DecisionButton>
+        ) : null}
       </div>
-    </SurfaceCard>
+      <DeleteButton
+        key="delete"
+        ref={deleteRef}
+        variant="ghost"
+        size="sm"
+        className="ml-auto shrink-0"
+        onClick={actionRail.onDelete}
+      >
+        {actionRail.deleteLabel}
+      </DeleteButton>
+    </div>
   );
 }

@@ -102,24 +102,25 @@ export function SubscriptionFeedReloadAction({
   if (hasFetchError || !label) return null;
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div className="flex min-h-7 flex-wrap items-center justify-end gap-2">
+      {retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
+        <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} />
+      ) : null}
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant="ghost"
+        className="-mr-2 text-foreground-soft"
         disabled={isRetrying}
         aria-busy={isRetrying}
         onClick={() => onRetryFeed(feedId)}
       >
         <RefreshCw
-          className={cn("size-4", isRetrying && "animate-spin motion-reduce:animate-none")}
+          className={cn("size-3.5", isRetrying && "animate-spin motion-reduce:animate-none")}
           aria-hidden="true"
         />
         {label}
       </Button>
-      {retryOutcome && retryOutcome !== "busy" && retryOutcome !== "succeeded" ? (
-        <FeedRetryOutcomeMessage outcome={retryOutcome} message={retryOutcomeLabel(retryOutcome)} />
-      ) : null}
     </div>
   );
 }

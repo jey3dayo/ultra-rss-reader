@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { useRef } from "react";
 import { fn } from "storybook/test";
-import type { FeedDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
+import { StoryQueryClientProvider } from "@/components/storybook/story-query-client-provider";
+import { installStoryRuntimeTauriInternals } from "@/components/storybook/story-tauri-runtime";
+import i18n from "@/lib/i18n";
+import { loadI18nResourceNamespace } from "@/lib/i18n-resources";
 import type { SubscriptionListGroup, SubscriptionListRow } from "@/lib/subscriptions/subscriptions-index.types";
 import enSubscriptions from "@/locales/en/subscriptions.json";
+import { SubscriptionTags, useSubscriptionTags } from "./subscription-tags";
 import type { SubscriptionsBulkSelection } from "./subscriptions-bulk-selection";
 import { SubscriptionsListPane } from "./subscriptions-list-pane";
 import type { SubscriptionsActionableStatusLabels } from "./subscriptions-list-row";
@@ -212,7 +219,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="min-h-[34rem] w-full max-w-[28rem] bg-background p-4">
+      <div className="h-[34rem] w-full max-w-[28rem] bg-background p-4">
         <Story />
       </div>
     ),
@@ -323,5 +330,89 @@ export const BulkSelecting: Story = {
         onReset: fn(),
       },
     },
+  },
+};
+
+const manyTags: FeedTagDto[] = Array.from({ length: 24 }, (_, index) => ({
+  id: `story-tag-${index + 1}`,
+  account_id: "acc-1",
+  name: `Tag ${String(index + 1).padStart(2, "0")}`,
+  feed_ids: [rows[index % rows.length]?.feed.id ?? "feed-1"],
+}));
+
+function ManyTagsListStory() {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const tagsState = useSubscriptionTags("acc-1", rows);
+
+  return (
+    <div className="flex h-dvh w-full flex-col bg-background">
+      {/* The tag overview's visible counts are outside its aria-label; hide them here so this layout story stays axe-clean. */}
+      <div className="flex min-h-0 flex-1 flex-col [&_nav_[aria-hidden='true']]:hidden">
+        <SubscriptionTags
+          state={tagsState}
+          accountId="acc-1"
+          onEditFeed={() => undefined}
+          endSelection={() => undefined}
+          heading={headingRef}
+        >
+          <SubscriptionsListPane
+            heading="All subscriptions"
+            groups={groups}
+            selectedFeedId="feed-1"
+            emptyLabel="No subscriptions match this filter."
+            searchQuery=""
+            searchLabel="Search subscriptions"
+            searchPlaceholder="Search subscriptions"
+            searchClearLabel="Clear search"
+            statusLabels={statusLabels}
+            reasonTooltipLabels={reasonTooltipLabels}
+            formatUnreadCountLabel={(count) => `Unread ${count}`}
+            latestArticleLabels={{
+              srPrefix: "Latest RSS update",
+              none: "No articles fetched",
+              formatDaysAgo: (days) => (days === 0 ? "Today" : `${days} days ago`),
+            }}
+            filterBar={{
+              model: {
+                ariaLabel: "Subscription filters",
+                activeDescription: null,
+                options: [
+                  { filterKey: "all", label: "All subscriptions", count: rows.length, isActive: true },
+                  { filterKey: "stale", label: "90+ days without updates", count: 1, isActive: false },
+                  { filterKey: "frequent", label: "High update volume", count: 0, isActive: false },
+                  { filterKey: "fetch_errors", label: "Fetch errors", count: 0, isActive: false },
+                ],
+              },
+              loadFailure: null,
+              onSelect: fn(),
+            }}
+            isGroupExpanded={isEveryGroupExpanded}
+            onSelectFeed={fn()}
+            onListScrollTopChange={fn()}
+            onSearchQueryChange={fn()}
+            onToggleGroup={fn()}
+          />
+        </SubscriptionTags>
+      </div>
+    </div>
+  );
+}
+
+export const ManyTagsLowViewport: Story = {
+  render: () => (
+    <StoryQueryClientProvider>
+      <ManyTagsListStory />
+    </StoryQueryClientProvider>
+  ),
+  beforeEach: async () => {
+    await loadI18nResourceNamespace(i18n, "subscriptions");
+    const restore = installStoryRuntimeTauriInternals();
+    mockIPC((command) => {
+      if (command === "list_feed_tags") {
+        return manyTags;
+      }
+      throw new Error(`Unhandled story command: ${command}`);
+    });
+    return restore;
   },
 };

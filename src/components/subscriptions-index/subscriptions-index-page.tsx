@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import {
   type Ref,
   useCallback,
@@ -12,7 +13,7 @@ import { useTranslation } from "react-i18next";
 import { AddFeedDialog } from "@/components/reader/add-feed-dialog";
 import { FeedEditDialog } from "@/components/reader/feed-edit-dialog";
 import { UnsubscribeDialog } from "@/components/reader/unsubscribe-feed-dialog";
-import { WorkspaceHeader } from "@/design-system";
+import { Button, WorkspaceHeader } from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useAccountArticles } from "@/hooks/use-articles";
 import { useFeedArticleSummaries } from "@/hooks/use-feed-article-summaries";
@@ -98,15 +99,16 @@ type IndexHandle = {
 export function SubscriptionsIndexPage() {
   const { t } = useTranslation("subscriptions");
   const { t: tc } = useTranslation("common");
+  const { t: tr } = useTranslation("reader");
   const { data: accounts = [], isSuccess, isError, isFetching } = useAccounts();
   const workspace = useUiStore((state) => state.subscriptionsWorkspace);
   const readerAccountId = useUiStore((state) => state.selectedAccountId);
   const contentRef = useRef<IndexHandle>(null);
-  const workspaceScrollRef = useRef<HTMLDivElement>(null);
   const viewportWidth = useSyncExternalStore(subscribeToViewport, getViewportWidth);
   const accountId = workspace?.accountId ?? null;
   const request = workspace?.navigationRequest;
   const currentAccount = accounts.find((account) => account.id === accountId);
+  const onAddFeed = resolveOnAddFeed(accountId);
 
   const close = () => useUiStore.getState().closeSubscriptionsWorkspace(contentRef.current?.captureState());
   useLayoutEffect(
@@ -176,15 +178,22 @@ export function SubscriptionsIndexPage() {
 
   return (
     <div
-      ref={workspaceScrollRef}
       data-testid="subscriptions-workspace-scroll-region"
-      className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-y-auto bg-background lg:overflow-hidden"
+      className="flex h-dvh max-h-dvh min-h-0 flex-1 flex-col overflow-hidden bg-background"
     >
       <WorkspaceHeader
         title={t("title")}
-        subtitle={accounts.length > 1 ? currentAccount?.name : undefined}
+        subtitle={currentAccount?.name}
         closeLabel={tc("close")}
         onClose={close}
+        actions={
+          onAddFeed ? (
+            <Button type="button" variant="default" size="sm" onClick={onAddFeed}>
+              <Plus aria-hidden="true" className="size-3.5" />
+              {tr("add_feed")}
+            </Button>
+          ) : null
+        }
       />
       <SubscriptionsIndexPageForAccount
         key={accountId ?? "no-account"}
@@ -192,7 +201,6 @@ export function SubscriptionsIndexPage() {
         accountId={accountId}
         accountName={currentAccount?.name ?? ""}
         isAccountSyncEnabled={currentAccount?.sync_enabled === true}
-        workspaceScrollRef={workspaceScrollRef}
         viewportWidth={viewportWidth}
         onClose={close}
       />
@@ -211,7 +219,6 @@ function SubscriptionsIndexPageForAccount({
   accountId: selectedAccountId,
   accountName,
   isAccountSyncEnabled,
-  workspaceScrollRef,
   viewportWidth,
   onClose,
 }: {
@@ -219,7 +226,6 @@ function SubscriptionsIndexPageForAccount({
   accountId: string | null;
   accountName: string;
   isAccountSyncEnabled: boolean;
-  workspaceScrollRef: React.RefObject<HTMLDivElement | null>;
   viewportWidth: number;
   onClose: () => void;
 }) {
@@ -266,7 +272,6 @@ function SubscriptionsIndexPageForAccount({
     reviewClock,
     viewportHeight,
     viewportWidth,
-    workspaceScrollRef,
     scopedIndexReturnState,
     selectedAccountId,
     isLocalAccount: localFeedSync.isLocalAccount,
