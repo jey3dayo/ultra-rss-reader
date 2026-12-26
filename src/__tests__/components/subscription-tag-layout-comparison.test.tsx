@@ -20,10 +20,11 @@ describe("SubscriptionTagLayoutComparison", () => {
 
     const panel = screen.getByTestId("tag-layout-panel-adaptive");
     const row = within(panel).getByRole("button", {
-      name: /^長い購読名.*フィードタグ: @huge, テクノロジー, デザイン, あとで読む 残り2件/,
+      name: /^長い購読名.*フィードタグ: @huge, テクノロジー, デザイン, あとで読む/,
     });
 
     expect(row).not.toHaveAccessibleName(/\+2/);
+    expect(row).not.toHaveAccessibleName(/残り2件|2 more/);
     expect(row).not.toHaveAccessibleName(/@huge.*@huge/);
     expect(row).not.toHaveAccessibleName(/テクノロジー.*テクノロジー/);
     expect(row).not.toHaveAccessibleName(/デザイン.*デザイン/);
@@ -34,9 +35,7 @@ describe("SubscriptionTagLayoutComparison", () => {
     expect(within(tags).getByTitle("@huge")).toHaveTextContent("@huge");
     expect(within(tags).getByTitle("テクノロジー")).toHaveTextContent("テクノロジー");
     expect(within(tags).getByTitle("@huge, テクノロジー, デザイン, あとで読む")).toHaveTextContent("+2");
-    expect(
-      within(tags).getByText("フィードタグ: @huge, テクノロジー, デザイン, あとで読む 残り2件"),
-    ).toBeInTheDocument();
+    expect(within(tags).getByText("フィードタグ: @huge, テクノロジー, デザイン, あとで読む")).toBeInTheDocument();
   });
 
   it("renders both status chips for a kept row once in the accessible name", async () => {
@@ -44,8 +43,9 @@ describe("SubscriptionTagLayoutComparison", () => {
 
     const panel = screen.getByTestId("tag-layout-panel-adaptive");
     const row = within(panel).getByRole("button", {
-      name: /^Long subscription title.*長期未更新見直し対象外 フィードタグ: @huge, テクノロジー, デザイン 残り1件/,
+      name: /^Long subscription title.*長期未更新見直し対象外 フィードタグ: @huge, テクノロジー, デザイン/,
     });
+    expect(row).not.toHaveAccessibleName(/残り1件|1 more/);
     expect(row).not.toHaveAccessibleName(/長期未更新.*長期未更新/);
     expect(row).not.toHaveAccessibleName(/見直し対象外.*見直し対象外/);
     expect(row.querySelectorAll("[data-label-chip]")).toHaveLength(2);

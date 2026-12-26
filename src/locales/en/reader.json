@@ -21,8 +21,7 @@
     "rename_menu": "Rename…",
     "back_to_all": "Back to all subscriptions",
     "assignment_failed": "Couldn’t update $t(common:terms.label_plural).",
-    "row_tags_sr": "$t(common:terms.labels): {{names}}",
-    "row_more_tags_sr": "{{count}} more"
+    "row_tags_sr": "$t(common:terms.labels): {{names}}"
   },
   "article_tags": {
     "title": "$t(common:terms.tags)",

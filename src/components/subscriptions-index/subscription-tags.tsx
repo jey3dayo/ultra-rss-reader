@@ -670,12 +670,7 @@ export function SubscriptionRowTagChips({ tags }: { tags: readonly FeedTagDto[] 
   const visible = tags.slice(0, ROW_TAG_CHIP_LIMIT);
   const hiddenCount = tags.length - visible.length;
   const allNames = tags.map((tag) => tag.name).join(", ");
-  const srText = [
-    tr("feed_tags.row_tags_sr", { names: allNames }),
-    hiddenCount > 0 ? tr("feed_tags.row_more_tags_sr", { count: hiddenCount }) : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const srText = tr("feed_tags.row_tags_sr", { names: allNames });
   return (
     <span data-testid="subscription-row-tags" className={ROW_TAG_CHIPS_CLASS_NAME}>
       <span className="sr-only">{srText}</span>

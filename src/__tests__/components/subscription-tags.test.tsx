@@ -329,9 +329,10 @@ describe("Labels", () => {
     ]);
 
     const alpha = await screen.findByRole("button", {
-      name: /^Alpha フィードタグ: Web, Art, Design 残り1件/,
+      name: /^Alpha フィードタグ: Web, Art, Design/,
     });
     expect(alpha).not.toHaveAccessibleName(/\+1/);
+    expect(alpha).not.toHaveAccessibleName(/残り1件|1 more/);
     expect(alpha).not.toHaveAccessibleName(/Web.*Web/);
     expect(alpha).not.toHaveAccessibleName(/Art.*Art/);
     expect(alpha).not.toHaveAccessibleName(/Design.*Design/);
@@ -343,7 +344,7 @@ describe("Labels", () => {
     const more = within(alphaTags).getByTitle("Web, Art, Design");
     expect(more).toHaveTextContent("+1");
     expect(alphaTags.querySelector('[aria-hidden="true"]')).toContainElement(more);
-    expect(within(alphaTags).getByText("フィードタグ: Web, Art, Design 残り1件")).toBeInTheDocument();
+    expect(within(alphaTags).getByText("フィードタグ: Web, Art, Design")).toBeInTheDocument();
 
     const beta = screen.getByRole("button", { name: /^Beta/ });
     expect(within(beta).getByTestId("subscription-row-tags-placeholder")).toBeInTheDocument();

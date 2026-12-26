@@ -318,10 +318,9 @@ test.describe("Subscription tag layout comparison", () => {
     await setAdaptiveListWidth(page, "40rem");
 
     const row = adaptiveRow(page, "feed-long-title");
-    await expect(row).toHaveAccessibleName(
-      /^長い購読名.*フィードタグ: @huge, テクノロジー, デザイン, あとで読む 残り2件/,
-    );
+    await expect(row).toHaveAccessibleName(/^長い購読名.*フィードタグ: @huge, テクノロジー, デザイン, あとで読む/);
     await expect(row).not.toHaveAccessibleName(/\+2/);
+    await expect(row).not.toHaveAccessibleName(/残り2件|2 more/);
     await expect(row).not.toHaveAccessibleName(/@huge.*@huge/);
     await expect(row).not.toHaveAccessibleName(/テクノロジー.*テクノロジー/);
     await expect(row).not.toHaveAccessibleName(/デザイン.*デザイン/);
