@@ -377,5 +377,17 @@
     "category_navigation": "ナビゲーション",
     "category_actions": "アクション",
     "category_global": "全体"
-  }
+  },
+  "site_domain_approval_title": "MCP へのドメイン公開",
+  "site_domain_approval_description": "ユーザーが直接配信として確認した購読のみ、正規化したサイトドメインを MCP の site_domain として公開します。",
+  "site_domain_approval_candidate": "公開ドメイン: {{domain}}",
+  "site_domain_approval_published": "公開中: {{domain}}",
+  "site_domain_approval_not_published": "未公開",
+  "site_domain_approval_approve": "MCP に公開",
+  "site_domain_approval_revoke": "公開を停止",
+  "site_domain_approval_unavailable": "この購読には公開できるサイトドメインがありません。",
+  "site_domain_approval_transform": "変換サービス経由の購読はドメインを公開できません。",
+  "site_domain_approval_failed": "ドメイン公開設定の更新に失敗しました: {{message}}",
+  "site_domain_approval_load_failed": "公開状態を確認できませんでした: {{message}}",
+  "site_domain_approval_loading": "確認中…"
 }

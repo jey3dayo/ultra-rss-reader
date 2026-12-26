@@ -31,6 +31,7 @@ export function isArticleSearchQueryKeyInScope(
 export const QUERY_KEY_ROOTS = {
   accounts: createSchemaVersionedQueryKey("accounts"),
   feeds: createSchemaVersionedQueryKey("feeds"),
+  feedSiteDomainApproval: createSchemaVersionedQueryKey("feedSiteDomainApproval"),
   feedTags: createSchemaVersionedQueryKey("feedTags"),
   localMcpAccess: createSchemaVersionedQueryKey("localMcpAccess"),
   feedTagged: createSchemaVersionedQueryKey("feedTagged"),
@@ -64,6 +65,11 @@ export const queryKeys = {
   feeds: {
     root: QUERY_KEY_ROOTS.feeds,
     byAccount: (accountId: string | null) => [...QUERY_KEY_ROOTS.feeds, normalizeQueryAccountId(accountId)] as const,
+  },
+  // Kept outside the feeds root so feed-list cache updaters never map over the approval object.
+  feedSiteDomainApproval: {
+    root: QUERY_KEY_ROOTS.feedSiteDomainApproval,
+    byFeed: (feedId: string) => [...QUERY_KEY_ROOTS.feedSiteDomainApproval, feedId] as const,
   },
   feedTags: {
     root: QUERY_KEY_ROOTS.feedTags,

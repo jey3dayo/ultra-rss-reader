@@ -456,6 +456,14 @@ export function setupDevMocks(
         );
       case "discover_feeds":
         return accountFeedMockCommands.discoverMockFeeds(parseBrowserMockArgs("discover_feeds", rawIpcPayload));
+      case "get_feed_site_domain_approval":
+        return accountFeedMockCommands.getMockFeedSiteDomainApproval(
+          parseBrowserMockArgs("get_feed_site_domain_approval", rawIpcPayload),
+        );
+      case "set_feed_site_domain_approval":
+        return accountFeedMockCommands.setMockFeedSiteDomainApproval(
+          parseBrowserMockArgs("set_feed_site_domain_approval", rawIpcPayload),
+        );
 
       case "open_in_browser": {
         const { url } = parseBrowserMockArgs("open_in_browser", rawIpcPayload);

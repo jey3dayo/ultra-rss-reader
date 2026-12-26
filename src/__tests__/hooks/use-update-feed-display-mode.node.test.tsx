@@ -5,7 +5,7 @@ import { setupBrowserTestDom } from "@tests/helpers/browser-test-globals";
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FeedDto } from "@/api/tauri-commands";
+import type { FeedDto, FeedSiteDomainApprovalDto } from "@/api/tauri-commands";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useUpdateFeedDisplaySettings } from "@/hooks/use-update-feed-display-mode";
 import i18n from "@/lib/i18n";
@@ -97,6 +97,28 @@ describe("useUpdateFeedDisplaySettings", () => {
     await waitFor(() => {
       expect(invalidateQueriesSpy).toHaveBeenCalledWith({ queryKey: queryKeys.feeds.root });
     });
+  });
+
+  it("updates feeds without touching a cached site domain approval entry", async () => {
+    seedFeeds();
+    const approvalKey = queryKeys.feedSiteDomainApproval.byFeed("feed-1");
+    const approval: FeedSiteDomainApprovalDto = {
+      feed_id: "feed-1",
+      candidate_domain: "example.com",
+      published: false,
+      public_site_domain: null,
+      source_kind: "unknown",
+    };
+    queryClient.setQueryData(approvalKey, approval);
+    vi.spyOn(tauriCommands, "updateFeedDisplaySettings").mockResolvedValue(Result.succeed(null));
+    const { result } = createHook();
+
+    await expect(result.current("feed-1", "on", "on")).resolves.toBe(true);
+
+    expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))).toEqual([
+      expect.objectContaining({ id: "feed-1", reader_mode: "on", web_preview_mode: "on" }),
+    ]);
+    expect(queryClient.getQueryData(approvalKey)).toEqual(approval);
   });
 
   it("localizes API HTML auth errors while rolling back display settings", async () => {

@@ -2,7 +2,7 @@ use std::sync::{atomic::AtomicBool, Mutex};
 
 use tauri::State;
 
-use crate::commands::dto::AppError;
+use crate::commands::dto::{AppError, FeedSiteDomainApprovalDto};
 use crate::commands::sync_providers::{GReaderSession, SessionError};
 use crate::commands::AppState;
 use crate::domain::account::Account;
@@ -156,6 +156,45 @@ where
 
     let db = lock_db(db)?;
     delete_feed_in_db(&db, feed_id.0)
+}
+
+#[tauri::command]
+pub fn get_feed_site_domain_approval(
+    state: State<'_, AppState>,
+    feed_id: String,
+) -> Result<FeedSiteDomainApprovalDto, AppError> {
+    let db = lock_db(&state.db)?;
+    get_feed_site_domain_approval_in_db(&db, &feed_id)
+}
+
+pub(crate) fn get_feed_site_domain_approval_in_db(
+    db: &DbManager,
+    feed_id: &str,
+) -> Result<FeedSiteDomainApprovalDto, AppError> {
+    let repo = SqliteFeedRepository::new(db.reader());
+    let approval = repo
+        .site_domain_approval(&FeedId(feed_id.to_string()))?
+        .ok_or_else(|| AppError::UserVisible {
+            message: "Feed not found".into(),
+        })?;
+    Ok(FeedSiteDomainApprovalDto::from_approval(approval))
+}
+
+#[tauri::command]
+pub fn set_feed_site_domain_approval(
+    state: State<'_, AppState>,
+    feed_id: String,
+    approved: bool,
+    candidate_domain: Option<String>,
+) -> Result<FeedSiteDomainApprovalDto, AppError> {
+    let db = lock_db(&state.db)?;
+    let repo = SqliteFeedRepository::new(db.writer());
+    let approval = repo
+        .set_site_domain_approval(&FeedId(feed_id), approved, candidate_domain.as_deref())?
+        .ok_or_else(|| AppError::UserVisible {
+            message: "Feed not found".into(),
+        })?;
+    Ok(FeedSiteDomainApprovalDto::from_approval(approval))
 }
 
 #[tauri::command]

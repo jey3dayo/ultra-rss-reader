@@ -21,6 +21,8 @@ commands.allow = [
   "update_feed_folder",
   "update_feed_url",
   "update_feed_display_settings",
+  "get_feed_site_domain_approval",
+  "set_feed_site_domain_approval",
   "discover_feeds",
   "trigger_sync",
   "trigger_startup_sync",

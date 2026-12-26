@@ -17,9 +17,12 @@ mod folders;
 
 pub use feed_add::{__cmd__add_local_feed, __tauri_command_name_add_local_feed, add_local_feed};
 pub use feed_mutations::{
-    __cmd__delete_feed, __cmd__rename_feed, __cmd__update_feed_url,
-    __tauri_command_name_delete_feed, __tauri_command_name_rename_feed,
-    __tauri_command_name_update_feed_url, delete_feed, rename_feed, update_feed_url,
+    __cmd__delete_feed, __cmd__get_feed_site_domain_approval, __cmd__rename_feed,
+    __cmd__set_feed_site_domain_approval, __cmd__update_feed_url, __tauri_command_name_delete_feed,
+    __tauri_command_name_get_feed_site_domain_approval, __tauri_command_name_rename_feed,
+    __tauri_command_name_set_feed_site_domain_approval, __tauri_command_name_update_feed_url,
+    delete_feed, get_feed_site_domain_approval, rename_feed, set_feed_site_domain_approval,
+    update_feed_url,
 };
 pub use folders::{
     __cmd__create_folder, __cmd__rename_folder, __cmd__reorder_folders, __cmd__reset_folder_order,

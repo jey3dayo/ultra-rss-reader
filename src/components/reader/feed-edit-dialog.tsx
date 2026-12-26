@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 import type { FeedEditDialogProps } from "./feed-edit-dialog.types";
 import { FeedEditDialogView } from "./feed-edit-dialog-view";
+import { FeedSiteDomainApprovalRow } from "./feed-site-domain-approval-row";
 import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 
 export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedEditDialogProps) {
@@ -139,6 +140,9 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
     <>
       <FeedEditDialogView
         {...viewProps}
+        siteDomainRow={
+          <FeedSiteDomainApprovalRow feedId={feed.id} enabled={open} disabled={isStale || operationActive} />
+        }
         tagRow={{
           accountId: feed.account_id,
           feedId: feed.id,

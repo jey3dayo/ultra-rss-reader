@@ -6,7 +6,7 @@ import { expectTauriCommandError, suppressConsoleError, suppressConsoleWarn } fr
 import { createQueryWrapper } from "@tests/helpers/create-wrapper";
 import { setupTauriMocks, teardownTauriMocks } from "@tests/helpers/tauri-mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppError, FeedDto } from "@/api/tauri-commands";
+import type { AppError, FeedDto, FeedSiteDomainApprovalDto } from "@/api/tauri-commands";
 import * as tauriCommands from "@/api/tauri-commands";
 import { useUpdateFeedFolder } from "@/hooks/use-update-feed-folder";
 import { queryKeys } from "@/lib/query/query-invalidation";
@@ -79,6 +79,28 @@ describe("useUpdateFeedFolder", () => {
       },
     };
   }
+
+  it("updates feeds without touching a cached site domain approval entry", async () => {
+    seedFeeds();
+    const approvalKey = queryKeys.feedSiteDomainApproval.byFeed("feed-1");
+    const approval: FeedSiteDomainApprovalDto = {
+      feed_id: "feed-1",
+      candidate_domain: "example.com",
+      published: false,
+      public_site_domain: null,
+      source_kind: "unknown",
+    };
+    queryClient.setQueryData(approvalKey, approval);
+    vi.spyOn(tauriCommands, "updateFeedFolder").mockResolvedValue(Result.succeed(null));
+
+    const { result } = renderHook(() => useUpdateFeedFolder(), { wrapper });
+    await expect(result.current.mutateAsync({ feedId: "feed-1", folderId: "folder-1" })).resolves.toBeNull();
+
+    expect(queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount("acc-1"))).toEqual([
+      expect.objectContaining({ id: "feed-1", folder_id: "folder-1" }),
+    ]);
+    expect(queryClient.getQueryData(approvalKey)).toEqual(approval);
+  });
 
   it("invalidates feeds after a successful folder update", async () => {
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");

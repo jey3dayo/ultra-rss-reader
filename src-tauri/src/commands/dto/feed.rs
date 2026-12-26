@@ -54,6 +54,29 @@ pub struct FeedDto {
     pub created_at: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct FeedSiteDomainApprovalDto {
+    pub feed_id: String,
+    pub candidate_domain: Option<String>,
+    pub published: bool,
+    pub public_site_domain: Option<String>,
+    pub source_kind: String,
+}
+
+impl FeedSiteDomainApprovalDto {
+    pub(crate) fn from_approval(approval: crate::domain::site_domain::SiteDomainApproval) -> Self {
+        let (source_kind, published_domain) = approval.effective();
+        let published = published_domain.is_some();
+        Self {
+            feed_id: approval.feed_id.clone(),
+            candidate_domain: approval.candidate_domain(),
+            published,
+            public_site_domain: published_domain,
+            source_kind: source_kind.as_str().to_string(),
+        }
+    }
+}
+
 fn normalize_feed_unread_count(count: i32) -> i32 {
     count.max(0)
 }

@@ -70,6 +70,7 @@ pub(super) struct SubscriptionFilter {
     pub folder_id: Option<String>,
     pub label_id: Option<String>,
     pub source_kind: Option<String>,
+    pub site_domain: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -113,7 +114,10 @@ impl Request {
                 || filter
                     .source_kind
                     .as_deref()
-                    .is_some_and(|kind| !matches!(kind, "transform" | "unknown"))
+                    .is_some_and(|kind| !matches!(kind, "publisher" | "transform" | "unknown"))
+                || filter.site_domain.as_deref().is_some_and(|domain| {
+                    !crate::domain::site_domain::is_normalized_domain_literal(domain)
+                })
         }) {
             return Err(Failure::InvalidInput);
         }

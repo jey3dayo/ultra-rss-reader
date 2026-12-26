@@ -10,6 +10,7 @@ pub mod local_account_sync;
 pub mod mute_keyword;
 pub mod preference;
 pub mod provider;
+pub mod site_domain;
 pub mod tag;
 pub mod types;
 pub mod url_policy;

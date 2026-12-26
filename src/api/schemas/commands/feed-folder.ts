@@ -33,6 +33,14 @@ export const updateFeedFolderArgs = s.object({
   feedId: nonBlankTrimmedIdSchema,
   folderId: nullableBlankStringToNullSchema,
 });
+export const getFeedSiteDomainApprovalArgs = s.object({
+  feedId: nonBlankTrimmedIdSchema,
+});
+export const setFeedSiteDomainApprovalArgs = s.object({
+  feedId: nonBlankTrimmedIdSchema,
+  approved: v.boolean(),
+  candidateDomain: v.nullable(nonBlankTrimmedIdSchema),
+});
 export const updateFeedDisplaySettingsArgs = s.object({
   feedId: nonBlankTrimmedIdSchema,
   readerMode: FeedDisplayModeSchema,

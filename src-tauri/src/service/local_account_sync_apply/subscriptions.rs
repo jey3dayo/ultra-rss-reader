@@ -8,6 +8,10 @@ use crate::domain::local_account_sync::{
     normalize_feed_url, LocalAccountSyncProjection, LocalSyncAction, LocalSyncFeedState,
     LocalSyncFolderState,
 };
+use crate::domain::site_domain::{
+    normalize_site_domain, PROVENANCE_UNKNOWN, PROVENANCE_USER_CONFIRMED, SOURCE_KIND_PUBLISHER,
+    SOURCE_KIND_UNKNOWN,
+};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 
 use super::{
@@ -191,6 +195,18 @@ fn upsert_feeds(
             (None, Some(_), Some(existing)) => existing.folder_id.clone(),
             _ => resolved_folder_id,
         };
+        let incoming_candidate = normalize_site_domain(feed.site_url.trim());
+        let preserved_domain = existing.as_ref().and_then(|existing| {
+            (incoming_candidate.is_some()
+                && existing.public_site_domain.as_deref() == incoming_candidate.as_deref())
+            .then(|| existing.public_site_domain.clone())
+            .flatten()
+        });
+        let (source_kind, source_provenance) = if preserved_domain.is_some() {
+            (SOURCE_KIND_PUBLISHER, PROVENANCE_USER_CONFIRMED)
+        } else {
+            (SOURCE_KIND_UNKNOWN, PROVENANCE_UNKNOWN)
+        };
         match existing {
             Some(existing) => {
                 conn.execute(
@@ -199,7 +215,10 @@ fn upsert_feeds(
                          title = ?3,
                          site_url = ?4,
                          icon_url = COALESCE(?5, icon_url),
-                         changed_at = ?6
+                         changed_at = ?6,
+                         source_kind = ?7,
+                         source_provenance = ?8,
+                         public_site_domain = ?9
                      WHERE id = ?1",
                     params![
                         existing.id.0,
@@ -208,6 +227,9 @@ fn upsert_feeds(
                         feed.site_url.trim(),
                         feed.icon_url.as_deref().map(str::trim),
                         format_change_time(feed.updated_at),
+                        source_kind,
+                        source_provenance,
+                        preserved_domain,
                     ],
                 )?;
             }
@@ -240,6 +262,7 @@ struct ExistingFeed {
     folder_id: Option<FolderId>,
     changed_at: Option<DateTime<Utc>>,
     action: LocalSyncAction,
+    public_site_domain: Option<String>,
 }
 
 fn load_existing_feeds(
@@ -247,7 +270,8 @@ fn load_existing_feeds(
     account_id: &AccountId,
 ) -> DomainResult<BTreeMap<String, ExistingFeed>> {
     let mut stmt = conn.prepare(
-        "SELECT f.id, f.folder_id, f.url, f.changed_at, f.title, f.site_url, f.icon_url, folders.name
+        "SELECT f.id, f.folder_id, f.url, f.changed_at, f.title, f.site_url, f.icon_url, folders.name,
+                f.public_site_domain
          FROM feeds f
          LEFT JOIN folders ON folders.id = f.folder_id
          WHERE f.account_id = ?1
@@ -266,11 +290,12 @@ fn load_existing_feeds(
                     icon_url: row.get(6)?,
                     folder_name: row.get(7)?,
                 },
+                row.get::<_, Option<String>>(8)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut existing_feeds = BTreeMap::new();
-    for (id, folder_id, url, changed_at, action) in rows {
+    for (id, folder_id, url, changed_at, action, public_site_domain) in rows {
         let Ok(normalized_url) = normalize_feed_url(&url) else {
             continue;
         };
@@ -281,6 +306,7 @@ fn load_existing_feeds(
                 folder_id: folder_id.map(FolderId),
                 changed_at: parse_change_time("feed changed_at", changed_at)?,
                 action,
+                public_site_domain,
             });
     }
     Ok(existing_feeds)

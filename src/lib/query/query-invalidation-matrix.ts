@@ -107,7 +107,7 @@ export const FEED_INVALIDATION_TARGETS = [
   {
     option: "includeFeeds",
     defaultEnabled: true,
-    queryKeys: [queryKeys.feeds.root],
+    queryKeys: [queryKeys.feeds.root, queryKeys.feedSiteDomainApproval.root],
   },
   {
     option: "includeFolders",
@@ -357,7 +357,12 @@ export const QUERY_INVALIDATION_INTENT_MATRIX: Record<QueryInvalidationIntent, Q
   },
   "feed-edit-changed": {
     actionOwner: "feed-edit",
-    queryKeys: [queryKeys.feeds.root, queryKeys.folders.root, queryKeys.feedTagged.root],
+    queryKeys: [
+      queryKeys.feeds.root,
+      queryKeys.feedSiteDomainApproval.root,
+      queryKeys.folders.root,
+      queryKeys.feedTagged.root,
+    ],
   },
   "feed-edit-no-change": {
     actionOwner: "feed-edit",

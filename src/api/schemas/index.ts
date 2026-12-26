@@ -66,6 +66,7 @@ export {
   getArticleArgs,
   getArticleTagsArgs,
   getCommandArgsSchema,
+  getFeedSiteDomainApprovalArgs,
   getLocalAccountSyncSettingsArgs,
   getLocalFeedSyncStatusesArgs,
   getRemoteFeedSyncStatusesArgs,
@@ -125,6 +126,7 @@ export {
   searchFeedTaggedArticlesArgs,
   setBrowserWebviewBoundsArgs,
   setCredentialStorageArgs,
+  setFeedSiteDomainApprovalArgs,
   setLocalAccountSyncSettingsArgs,
   setMuteAutoMarkReadArgs,
   setPreferenceArgs,
@@ -159,7 +161,15 @@ export {
   DiscoveredFeedDtoSchema,
 } from "./discovered-feed";
 export { APP_ERROR_MESSAGE_MAX_CHARS, type AppError, AppErrorSchema, type CredentialFailure } from "./error";
-export { type FeedDto, FeedDtoListSchema, FeedDtoSchema, OpmlImportResultSchema } from "./feed";
+export {
+  type FeedDto,
+  FeedDtoListSchema,
+  FeedDtoSchema,
+  type FeedSiteDomainApprovalDto,
+  FeedSiteDomainApprovalDtoSchema,
+  FeedSiteDomainSourceKindSchema,
+  OpmlImportResultSchema,
+} from "./feed";
 export {
   type FeedArticleSummaryDto,
   FeedArticleSummaryDtoListSchema,

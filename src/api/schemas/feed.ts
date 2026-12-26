@@ -36,6 +36,18 @@ export const FeedDtoSchema = s.strictObject({
 
 export const FeedDtoListSchema = v.array(FeedDtoSchema);
 
+export const FeedSiteDomainSourceKindSchema = v.picklist(["publisher", "transform", "unknown"]);
+
+export const FeedSiteDomainApprovalDtoSchema = s.strictObject({
+  feed_id: nonBlankStringSchema,
+  candidate_domain: v.nullable(nonBlankStringSchema),
+  published: v.boolean(),
+  public_site_domain: v.nullable(nonBlankStringSchema),
+  source_kind: FeedSiteDomainSourceKindSchema,
+});
+
+export type FeedSiteDomainApprovalDto = v.InferOutput<typeof FeedSiteDomainApprovalDtoSchema>;
+
 export const OpmlImportResultSchema = s.strictObject({
   feeds: FeedDtoListSchema,
   duplicate_count: NonnegativeIntegerSchema,

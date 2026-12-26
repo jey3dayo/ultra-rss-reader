@@ -310,3 +310,35 @@ describe("FeedEditDialogView", () => {
     expect(onOpenChange).toHaveBeenCalledTimes(expectedCalls);
   });
 });
+
+it("renders the site domain approval row slot when provided", () => {
+  render(
+    <FeedEditDialogView
+      open={true}
+      title="Tech Blog"
+      loading={false}
+      displayMode="standard"
+      displayModeOptions={[{ value: "standard", label: "Standard" }]}
+      onOpenChange={vi.fn()}
+      onTitleChange={vi.fn()}
+      onDisplayModeChange={vi.fn()}
+      urlFields={[]}
+      siteDomainRow={<p>Domain approval row</p>}
+      labels={{
+        title: "Edit Feed",
+        titleField: "Title",
+        displayMode: "Display Mode",
+        cancel: "Cancel",
+        save: "Save",
+        saving: "Saving",
+        unsubscribe: "Unsubscribe",
+        unsubscribeAction: "Unsubscribe…",
+        unsubscribeDescription: "Articles from this feed will also be deleted.",
+      }}
+      onRequestUnsubscribe={vi.fn()}
+      onSubmit={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByText("Domain approval row")).toBeInTheDocument();
+});
