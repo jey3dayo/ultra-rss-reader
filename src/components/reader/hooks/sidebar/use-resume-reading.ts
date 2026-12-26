@@ -1,5 +1,6 @@
 import { Result } from "@praha/byethrow";
 import { type QueryClient, type QueryKey, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -34,7 +35,7 @@ import {
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import type { ReadingPosition } from "@/schemas/reading-position";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { useUiStore } from "@/stores/ui-store";
+import { type UiStoreState, useUiStore } from "@/stores/ui-store";
 import { resolveSidebarVisibilityFallback } from "./use-sidebar-visibility-fallback";
 
 function isScopeVisible({ selection, viewMode }: ReadingPosition) {
@@ -429,6 +430,107 @@ function hasPosition() {
   return readReadingPosition() !== null;
 }
 
+function isResumeBlocked(state: UiStoreState) {
+  return Boolean(
+    state.subscriptionsWorkspace || state.browserCloseInFlight || state.settingsOpen || state.commandPaletteOpen,
+  );
+}
+
+function hasResumeContextChanged(state: UiStoreState, before: UiStoreState, position: ReadingPosition) {
+  return (
+    state.selectedAccountId !== position.accountId ||
+    state.selection !== before.selection ||
+    state.viewMode !== before.viewMode ||
+    state.selectedArticleId !== before.selectedArticleId ||
+    state.contentMode !== before.contentMode ||
+    state.browserCloseInFlight ||
+    state.subscriptionsWorkspace ||
+    state.settingsOpen ||
+    state.commandPaletteOpen
+  );
+}
+
+function startResumeRun(
+  controller: AbortController,
+  position: ReadingPosition,
+  before: UiStoreState,
+  t: TFunction<"sidebar">,
+  onAbort: () => void,
+) {
+  const { signal } = controller;
+  const generation = beginReadingResume();
+  const cancel = () => controller.abort();
+  for (const event of ["pointerdown", "wheel", "keydown", "input", "focusin"]) {
+    document.addEventListener(event, cancel, { capture: true, signal, passive: true });
+  }
+  const unsubscribe = useUiStore.subscribe((state) => {
+    if (hasResumeContextChanged(state, before, position)) cancel();
+  });
+  const timeout = window.setTimeout(() => {
+    cancel();
+    if (generation === readingPositionGeneration())
+      before.showToast({
+        message: t(isAccountSyncing(position.accountId) ? "resume_sync_pending" : "resume_failed"),
+        severity: "warning",
+      });
+  }, resumeTimeoutMs);
+  const cancelled = new Promise<null>((resolve) => {
+    signal.addEventListener(
+      "abort",
+      () => {
+        window.clearTimeout(timeout);
+        unsubscribe();
+        onAbort();
+        resolve(null);
+      },
+      { once: true },
+    );
+  });
+  return { generation, cancelled };
+}
+
+function resolveResumeOutcome(
+  checked: CheckedPosition | ResumeFailure,
+  client: QueryClient,
+  position: ReadingPosition,
+): CheckedPosition | ResumeFailure {
+  if (typeof checked === "string") return checked;
+  if (isAccountKnownDeleted(client, position.accountId) || !isScopeVisible(position)) {
+    return "resume_scope_unavailable";
+  }
+  return checked;
+}
+
+function applyResumeResult(
+  client: QueryClient,
+  position: ReadingPosition,
+  checked: CheckedPosition,
+  before: UiStoreState,
+) {
+  client.setQueryData(checked.list.queryKey, checked.list.data);
+  client.setQueryData(
+    queryKeys.feeds.byAccount(position.accountId),
+    checked.feeds.filter((feed) => feed.account_id === position.accountId),
+  );
+  if (checked.feedTags)
+    client.setQueryData(
+      queryKeys.feedTags.byAccount(position.accountId),
+      checked.feedTags.filter((tag) => tag.account_id === position.accountId),
+    );
+  client.setQueryData(queryKeys.articles.byId(position.articleId), checked.article);
+  before.resumeReading({ ...position, retained: position.retained && checked.article.is_read }, checked.folderId);
+}
+
+function showResumeFailureToast(
+  signal: AbortSignal,
+  generation: number,
+  before: UiStoreState,
+  t: TFunction<"sidebar">,
+) {
+  if (signal.aborted || generation !== readingPositionGeneration()) return;
+  before.showToast({ message: t("resume_failed"), severity: "warning" });
+}
+
 export function useResumeReading() {
   const { t } = useTranslation("sidebar");
   const client = useQueryClient();
@@ -440,14 +542,7 @@ export function useResumeReading() {
     pending.current?.abort();
     const position = readReadingPosition();
     const before = useUiStore.getState();
-    if (
-      !position ||
-      before.subscriptionsWorkspace ||
-      before.browserCloseInFlight ||
-      before.settingsOpen ||
-      before.commandPaletteOpen
-    )
-      return;
+    if (!position || isResumeBlocked(before)) return;
     if (position.accountId !== before.selectedAccountId) {
       before.showToast({ message: t("resume_other_account"), severity: "warning" });
       return;
@@ -456,81 +551,26 @@ export function useResumeReading() {
     setBusy(true);
     pending.current = controller;
     const { signal } = controller;
-    const generation = beginReadingResume();
-    const cancel = () => controller.abort();
-    for (const event of ["pointerdown", "wheel", "keydown", "input", "focusin"]) {
-      document.addEventListener(event, cancel, { capture: true, signal, passive: true });
-    }
-    const unsubscribe = useUiStore.subscribe((state) => {
-      if (
-        state.selectedAccountId !== position.accountId ||
-        state.selection !== before.selection ||
-        state.viewMode !== before.viewMode ||
-        state.selectedArticleId !== before.selectedArticleId ||
-        state.contentMode !== before.contentMode ||
-        state.browserCloseInFlight ||
-        state.subscriptionsWorkspace ||
-        state.settingsOpen ||
-        state.commandPaletteOpen
-      )
-        cancel();
-    });
-    const timeout = window.setTimeout(() => {
-      cancel();
-      if (generation === readingPositionGeneration())
-        before.showToast({
-          message: t(isAccountSyncing(position.accountId) ? "resume_sync_pending" : "resume_failed"),
-          severity: "warning",
-        });
-    }, resumeTimeoutMs);
-    const cancelled = new Promise<null>((resolve) => {
-      signal.addEventListener(
-        "abort",
-        () => {
-          window.clearTimeout(timeout);
-          unsubscribe();
-          if (pending.current === controller) {
-            pending.current = null;
-            setBusy(false);
-          }
-          resolve(null);
-        },
-        { once: true },
-      );
+    const { generation, cancelled } = startResumeRun(controller, position, before, t, () => {
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
     });
     try {
       const checked = await Promise.race([checkStablePosition(position, signal, client), cancelled]);
       if (!checked || signal.aborted || generation !== readingPositionGeneration()) return;
-      if (
-        typeof checked === "string" ||
-        isAccountKnownDeleted(client, position.accountId) ||
-        !isScopeVisible(position)
-      ) {
-        before.showToast({
-          message: t(typeof checked === "string" ? checked : "resume_scope_unavailable"),
-          severity: "warning",
-        });
+      const outcome = resolveResumeOutcome(checked, client, position);
+      if (typeof outcome === "string") {
+        before.showToast({ message: t(outcome), severity: "warning" });
         return;
       }
-      cancel();
-      client.setQueryData(checked.list.queryKey, checked.list.data);
-      client.setQueryData(
-        queryKeys.feeds.byAccount(position.accountId),
-        checked.feeds.filter((feed) => feed.account_id === position.accountId),
-      );
-      if (checked.feedTags)
-        client.setQueryData(
-          queryKeys.feedTags.byAccount(position.accountId),
-          checked.feedTags.filter((tag) => tag.account_id === position.accountId),
-        );
-      client.setQueryData(queryKeys.articles.byId(position.articleId), checked.article);
-      before.resumeReading({ ...position, retained: position.retained && checked.article.is_read }, checked.folderId);
+      controller.abort();
+      applyResumeResult(client, position, outcome, before);
     } catch {
-      if (!signal.aborted && generation === readingPositionGeneration()) {
-        before.showToast({ message: t("resume_failed"), severity: "warning" });
-      }
+      showResumeFailureToast(signal, generation, before, t);
     } finally {
-      cancel();
+      controller.abort();
     }
   }
   return available ? { resume, busy } : null;

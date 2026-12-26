@@ -303,6 +303,105 @@ export function AppLayout() {
   );
 }
 
+function WideResizablePane({
+  shellTestId,
+  contentTestId,
+  pane,
+  widthPx,
+  visible,
+  children,
+}: {
+  shellTestId: string;
+  contentTestId: string;
+  pane: AppLayoutLazyPaneKind;
+  widthPx: number;
+  visible: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-testid={shellTestId}
+      className={cn(
+        MOTION_RESIZE_SURFACE_CLASS_NAME,
+        "shrink-0 overflow-hidden",
+        visible ? "border-border opacity-100 translate-x-0" : "border-r-0 border-transparent opacity-0 -translate-x-3",
+        visible && "border-r",
+      )}
+      style={{
+        width: visible ? `${widthPx}px` : "0px",
+      }}
+    >
+      <HiddenPaneBoundary
+        testId={contentTestId}
+        className={cn("h-full", !visible && "pointer-events-none")}
+        style={{ width: `${widthPx}px` }}
+        hidden={!visible}
+      >
+        <DeferredLazyPaneContent pane={pane} active={visible}>
+          {children}
+        </DeferredLazyPaneContent>
+      </HiddenPaneBoundary>
+    </div>
+  );
+}
+
+function WideSidePanes({ showAccountPane, showSidebarPane }: { showAccountPane: boolean; showSidebarPane: boolean }) {
+  return (
+    <>
+      <WideResizablePane
+        shellTestId="wide-account-pane-shell"
+        contentTestId="wide-account-pane-content"
+        pane="account"
+        widthPx={ACCOUNT_PANE_WIDTH_PX}
+        visible={showAccountPane}
+      >
+        <AccountPane />
+      </WideResizablePane>
+      <WideResizablePane
+        shellTestId="wide-sidebar-shell"
+        contentTestId="wide-sidebar-content"
+        pane="sidebar"
+        widthPx={SIDEBAR_PANE_WIDTH_PX}
+        visible={showSidebarPane}
+      >
+        <Sidebar />
+      </WideResizablePane>
+    </>
+  );
+}
+
+function WideMainStage({ showListPane, showContentPane }: { showListPane: boolean; showContentPane: boolean }) {
+  const showFallbackContent = !showListPane && !showContentPane;
+
+  return (
+    <>
+      <main data-testid="main-stage" className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+        {showListPane && (
+          <div className="h-full min-h-0 shrink-0 overflow-hidden" style={{ width: `${ARTICLE_LIST_PANE_WIDTH_PX}px` }}>
+            <LazyPaneContent pane="list">
+              <ArticleList />
+            </LazyPaneContent>
+          </div>
+        )}
+        {showContentPane && (
+          <div className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+            <LazyPaneContent pane="content">
+              <ArticleView />
+            </LazyPaneContent>
+          </div>
+        )}
+      </main>
+      {showFallbackContent && (
+        <div className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+          <LazyPaneContent pane="content">
+            <ArticleView />
+          </LazyPaneContent>
+        </div>
+      )}
+    </>
+  );
+}
+
 function WideLayout({
   focusedPane,
   contentMode,
@@ -317,89 +416,15 @@ function WideLayout({
   accountPaneOpen: boolean;
 }) {
   const panes = subscriptionsWorkspaceOpen ? ["content"] : resolveLayout("wide", focusedPane, contentMode);
-  const sidebarPaneAvailable = !subscriptionsWorkspaceOpen && panes.includes("sidebar");
-  const shouldShowSidebar = sidebarPaneAvailable && sidebarOpen;
+  const shouldShowSidebar = !subscriptionsWorkspaceOpen && panes.includes("sidebar") && sidebarOpen;
   const shouldShowAccountPane = shouldShowSidebar && accountPaneOpen;
 
   return (
     <div className="flex h-full overflow-hidden bg-background text-foreground">
       {!subscriptionsWorkspaceOpen && (
-        <>
-          <div
-            data-testid="wide-account-pane-shell"
-            className={cn(
-              MOTION_RESIZE_SURFACE_CLASS_NAME,
-              "shrink-0 overflow-hidden",
-              shouldShowAccountPane
-                ? "border-border opacity-100 translate-x-0"
-                : "border-r-0 border-transparent opacity-0 -translate-x-3",
-              shouldShowAccountPane && "border-r",
-            )}
-            style={{
-              width: shouldShowAccountPane ? `${ACCOUNT_PANE_WIDTH_PX}px` : "0px",
-            }}
-          >
-            <HiddenPaneBoundary
-              testId="wide-account-pane-content"
-              className={cn("h-full", !shouldShowAccountPane && "pointer-events-none")}
-              style={{ width: `${ACCOUNT_PANE_WIDTH_PX}px` }}
-              hidden={!shouldShowAccountPane}
-            >
-              <DeferredLazyPaneContent pane="account" active={shouldShowAccountPane}>
-                <AccountPane />
-              </DeferredLazyPaneContent>
-            </HiddenPaneBoundary>
-          </div>
-          <div
-            data-testid="wide-sidebar-shell"
-            className={cn(
-              MOTION_RESIZE_SURFACE_CLASS_NAME,
-              "shrink-0 overflow-hidden",
-              shouldShowSidebar
-                ? "border-border opacity-100 translate-x-0"
-                : "border-r-0 border-transparent opacity-0 -translate-x-3",
-              shouldShowSidebar && "border-r",
-            )}
-            style={{
-              width: shouldShowSidebar ? `${SIDEBAR_PANE_WIDTH_PX}px` : "0px",
-            }}
-          >
-            <HiddenPaneBoundary
-              testId="wide-sidebar-content"
-              className={cn("h-full", !shouldShowSidebar && "pointer-events-none")}
-              style={{ width: `${SIDEBAR_PANE_WIDTH_PX}px` }}
-              hidden={!shouldShowSidebar}
-            >
-              <DeferredLazyPaneContent pane="sidebar" active={shouldShowSidebar}>
-                <Sidebar />
-              </DeferredLazyPaneContent>
-            </HiddenPaneBoundary>
-          </div>
-        </>
+        <WideSidePanes showAccountPane={shouldShowAccountPane} showSidebarPane={shouldShowSidebar} />
       )}
-      <main data-testid="main-stage" className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
-        {panes.includes("list") && (
-          <div className="h-full min-h-0 shrink-0 overflow-hidden" style={{ width: `${ARTICLE_LIST_PANE_WIDTH_PX}px` }}>
-            <LazyPaneContent pane="list">
-              <ArticleList />
-            </LazyPaneContent>
-          </div>
-        )}
-        {panes.includes("content") && (
-          <div className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
-            <LazyPaneContent pane="content">
-              <ArticleView />
-            </LazyPaneContent>
-          </div>
-        )}
-      </main>
-      {!panes.includes("list") && !panes.includes("content") && (
-        <div className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
-          <LazyPaneContent pane="content">
-            <ArticleView />
-          </LazyPaneContent>
-        </div>
-      )}
+      <WideMainStage showListPane={panes.includes("list")} showContentPane={panes.includes("content")} />
     </div>
   );
 }

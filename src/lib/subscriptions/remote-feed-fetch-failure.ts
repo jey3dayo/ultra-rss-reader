@@ -46,7 +46,27 @@ export function resolveRemoteFeedFetchFailures(params: {
     return failures;
   }
 
-  const statusByFeedId = new Map(statuses.map((status) => [status.feed_id, status]));
+  const newestSuccessMs = findNewestSuccessMs(statuses);
+  if (newestSuccessMs === null) {
+    return failures;
+  }
+
+  const statusByFeedId = indexStatusesByFeedId(statuses);
+  for (const feed of feeds) {
+    const failure = resolveFeedFailure(feed, statusByFeedId, newestSuccessMs);
+    if (failure) {
+      failures.set(feed.id, failure);
+    }
+  }
+
+  return failures;
+}
+
+function indexStatusesByFeedId(statuses: RemoteFeedSyncStatusDto[]): Map<string, RemoteFeedSyncStatusDto> {
+  return new Map(statuses.map((status) => [status.feed_id, status]));
+}
+
+function findNewestSuccessMs(statuses: RemoteFeedSyncStatusDto[]): number | null {
   let newestSuccessMs: number | null = null;
   for (const status of statuses) {
     const successMs = getDateInputTimeMs(status.last_success_at);
@@ -54,26 +74,24 @@ export function resolveRemoteFeedFetchFailures(params: {
       newestSuccessMs = successMs;
     }
   }
-  if (newestSuccessMs === null) {
-    return failures;
-  }
+  return newestSuccessMs;
+}
 
-  for (const feed of feeds) {
-    if (!isBridgeFeedUrl(feed.url)) {
-      continue;
-    }
-    const status = statusByFeedId.get(feed.id);
-    if (!status?.last_success_at) {
-      continue;
-    }
-    const successMs = getDateInputTimeMs(status.last_success_at);
-    if (successMs === null) {
-      continue;
-    }
-    if (newestSuccessMs - successMs >= REMOTE_FEED_FETCH_FAILURE_LAG_MS) {
-      failures.set(feed.id, { lastSuccessAt: status.last_success_at });
-    }
+function resolveFeedFailure(
+  feed: FeedDto,
+  statusByFeedId: ReadonlyMap<string, RemoteFeedSyncStatusDto>,
+  newestSuccessMs: number,
+): RemoteFeedFetchFailure | null {
+  if (!isBridgeFeedUrl(feed.url)) {
+    return null;
   }
-
-  return failures;
+  const lastSuccessAt = statusByFeedId.get(feed.id)?.last_success_at;
+  if (!lastSuccessAt) {
+    return null;
+  }
+  const successMs = getDateInputTimeMs(lastSuccessAt);
+  if (successMs === null || newestSuccessMs - successMs < REMOTE_FEED_FETCH_FAILURE_LAG_MS) {
+    return null;
+  }
+  return { lastSuccessAt };
 }
