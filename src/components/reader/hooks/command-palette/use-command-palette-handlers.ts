@@ -9,7 +9,7 @@ export { translateCommandPaletteFallbackMessage } from "@/components/reader/hook
 import { type RuntimeDevScenario, runRuntimeDevScenario } from "@/dev/scenario-runtime";
 import type { FeedLandingResult } from "@/hooks/use-feed-landing";
 import { executeAction } from "@/lib/actions";
-import { isAppAction, isAppActionAvailable } from "@/lib/app-actions";
+import { type AppAction, isAppAction, isAppActionAvailable } from "@/lib/app-actions";
 import { createCommandPaletteHistoryValue } from "@/lib/command-palette/command-history";
 import { addToHistory } from "@/lib/command-palette/command-history-storage";
 import { hasFeedTagFilter } from "@/lib/reader/reader-query";
@@ -45,6 +45,41 @@ type UseCommandPaletteHandlersResult = {
   handleArticleSelect: (feedId: string, articleId: string) => void;
   handleDevScenarioSelect: (scenarioId: RuntimeDevScenario["id"]) => void;
 };
+
+type UiState = ReturnType<typeof useUiStore.getState>;
+type SettingsSearchTarget = NonNullable<ReturnType<typeof getSettingsSearchActionTarget>>;
+type SmartViewAction = "show-smart-all" | "show-smart-unread" | "show-smart-starred" | "show-smart-recent";
+
+function isSmartViewAction(action: PaletteAction["id"]): action is SmartViewAction {
+  return (
+    action === "show-smart-unread" ||
+    action === "show-smart-starred" ||
+    action === "show-smart-recent" ||
+    action === "show-smart-all"
+  );
+}
+
+function applySmartViewAction(action: SmartViewAction) {
+  const uiStore = useUiStore.getState();
+  switch (action) {
+    case "show-smart-all":
+      uiStore.selectAll();
+      break;
+    case "show-smart-unread":
+      uiStore.selectSmartView("unread");
+      break;
+    case "show-smart-starred":
+      uiStore.selectSmartView("starred");
+      break;
+    case "show-smart-recent":
+      uiStore.selectSmartView("recent");
+      break;
+  }
+}
+
+function isAccountScopedAction(action: AppAction): boolean {
+  return action === "open-add-feed" || action === "sync-all" || action === "mark-all-read";
+}
 
 export function useCommandPaletteHandlers({
   closePalette,
@@ -103,79 +138,85 @@ export function useCommandPaletteHandlers({
     return true;
   }
 
+  function handleShortcutsHelpAction() {
+    if (!tryClaimPaletteSubmit("action:open-shortcuts-help")) {
+      return;
+    }
+
+    openShortcutsHelp();
+    closePalette();
+  }
+
+  function handleSmartViewAction(action: SmartViewAction) {
+    if (!tryClaimPaletteSubmit(`action:${action}`)) {
+      return;
+    }
+
+    applySmartViewAction(action);
+    closePalette();
+  }
+
+  function handleSettingsSearchAction(action: PaletteAction["id"], setting: SettingsSearchTarget, uiState: UiState) {
+    if (uiState.shortcutsHelpOpen || uiState.isAddFeedDialogOpen || uiState.confirmDialog.open) {
+      return;
+    }
+
+    if (!tryClaimPaletteSubmit(`action:${action}`)) {
+      return;
+    }
+
+    uiState.openSettingsSearchTarget(setting);
+    closePalette();
+  }
+
+  function isPaletteAppActionAllowed(action: AppAction, uiState: UiState): boolean {
+    if (action === "mark-all-read" && hasFeedTagFilter(uiState.selection)) {
+      return false;
+    }
+
+    if (action === "check-for-updates" && manualUpdateCheckAvailable === false) {
+      return false;
+    }
+
+    const available = isAppActionAvailable(action, "commandPalette", {
+      selectedAccountId: selectedAccountIdRef.current,
+      selectedArticleId: uiState.selectedArticleId,
+      contentMode: uiState.contentMode,
+      commandPaletteOpen: commandPaletteOpenRef.current,
+      settingsOpen: uiState.settingsOpen,
+      shortcutsHelpOpen: uiState.shortcutsHelpOpen,
+      isAddFeedDialogOpen: uiState.isAddFeedDialogOpen,
+    });
+    if (!available) {
+      return false;
+    }
+
+    return selectedAccountIdRef.current !== null || !isAccountScopedAction(action);
+  }
+
   function handleActionSelect(action: PaletteAction["id"]) {
     if (!commandPaletteOpenRef.current) {
       return;
     }
 
     if (action === "open-shortcuts-help") {
-      if (!tryClaimPaletteSubmit(`action:${action}`)) {
-        return;
-      }
-
-      openShortcutsHelp();
-      closePalette();
+      handleShortcutsHelpAction();
       return;
     }
 
-    if (
-      action === "show-smart-unread" ||
-      action === "show-smart-starred" ||
-      action === "show-smart-recent" ||
-      action === "show-smart-all"
-    ) {
-      if (!tryClaimPaletteSubmit(`action:${action}`)) {
-        return;
-      }
-
-      const uiStore = useUiStore.getState();
-      switch (action) {
-        case "show-smart-all":
-          uiStore.selectAll();
-          break;
-        case "show-smart-unread":
-          uiStore.selectSmartView("unread");
-          break;
-        case "show-smart-starred":
-          uiStore.selectSmartView("starred");
-          break;
-        case "show-smart-recent":
-          uiStore.selectSmartView("recent");
-          break;
-      }
-      closePalette();
+    if (isSmartViewAction(action)) {
+      handleSmartViewAction(action);
       return;
     }
+
     const uiState = useUiStore.getState();
     const setting = getSettingsSearchActionTarget(action);
     if (setting !== null) {
-      if (
-        uiState.shortcutsHelpOpen ||
-        uiState.isAddFeedDialogOpen ||
-        uiState.confirmDialog.open ||
-        !tryClaimPaletteSubmit(`action:${action}`)
-      )
-        return;
-      uiState.openSettingsSearchTarget(setting);
-      closePalette();
+      handleSettingsSearchAction(action, setting, uiState);
       return;
     }
-    if (
-      !isAppAction(action) ||
-      (action === "mark-all-read" && hasFeedTagFilter(uiState.selection)) ||
-      (action === "check-for-updates" && manualUpdateCheckAvailable === false) ||
-      !isAppActionAvailable(action, "commandPalette", {
-        selectedAccountId: selectedAccountIdRef.current,
-        selectedArticleId: uiState.selectedArticleId,
-        contentMode: uiState.contentMode,
-        commandPaletteOpen: commandPaletteOpenRef.current,
-        settingsOpen: uiState.settingsOpen,
-        shortcutsHelpOpen: uiState.shortcutsHelpOpen,
-        isAddFeedDialogOpen: uiState.isAddFeedDialogOpen,
-      }) ||
-      (!selectedAccountIdRef.current &&
-        (action === "open-add-feed" || action === "sync-all" || action === "mark-all-read"))
-    ) {
+
+    if (!isAppAction(action) || !isPaletteAppActionAllowed(action, uiState)) {
       return;
     }
 
