@@ -209,6 +209,7 @@ function ProposalListPane({
   forcedRowStates,
   hidden,
   listScrollRef,
+  searchInputRef,
   onListScroll,
 }: {
   groups: DemoGroup[];
@@ -223,6 +224,7 @@ function ProposalListPane({
   forcedRowStates?: Partial<Record<string, ProposalRowState>>;
   hidden: boolean;
   listScrollRef: RefObject<HTMLDivElement | null>;
+  searchInputRef: RefObject<HTMLInputElement | null>;
   onListScroll: (scrollTop: number) => void;
 }) {
   return (
@@ -239,6 +241,7 @@ function ProposalListPane({
             className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-soft"
           />
           <Input
+            ref={searchInputRef}
             type="search"
             value={searchQuery}
             aria-label={searchLabel}
@@ -329,6 +332,7 @@ export function SubscriptionTwoPaneProposal({
   const [internalNarrowPane, setInternalNarrowPane] = useState<"list" | "detail">(initialNarrowPane);
   const narrowPane = controlledNarrowPane ?? internalNarrowPane;
   const listScrollRef = useRef<HTMLDivElement>(null);
+  const listSearchInputRef = useRef<HTMLInputElement>(null);
   const savedScrollTopRef = useRef(0);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
   const previousPaneRef = useRef<"list" | "detail">(narrowPane);
@@ -365,9 +369,16 @@ export function SubscriptionTwoPaneProposal({
       if (scrollRegion) {
         scrollRegion.scrollTop = savedScrollTopRef.current;
       }
-      const buttons = listScrollRef.current?.querySelectorAll<HTMLButtonElement>("[data-feed-id]");
-      const selectedButton = Array.from(buttons ?? []).find((button) => button.dataset.feedId === selectedFeedId);
-      selectedButton?.focus({ preventScroll: true });
+      const buttons = Array.from(
+        listScrollRef.current?.querySelectorAll<HTMLButtonElement>("[data-feed-id]") ?? [],
+      ).filter((button) => button.closest("[hidden]") === null);
+      const selectedButton = buttons.find((button) => button.dataset.feedId === selectedFeedId);
+      const focusTarget = selectedButton ?? buttons[0];
+      if (focusTarget) {
+        focusTarget.focus({ preventScroll: true });
+      } else {
+        listSearchInputRef.current?.focus({ preventScroll: true });
+      }
     } else if (narrowPane === "detail" && previous === "list") {
       detailHeadingRef.current?.focus({ preventScroll: true });
     }
@@ -387,6 +398,7 @@ export function SubscriptionTwoPaneProposal({
       forcedRowStates={forcedRowStates}
       hidden={hidden}
       listScrollRef={listScrollRef}
+      searchInputRef={listSearchInputRef}
       onListScroll={(scrollTop) => {
         if (layout === "wide" || narrowPane === "list") {
           savedScrollTopRef.current = scrollTop;

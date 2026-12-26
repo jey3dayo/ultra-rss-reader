@@ -86,6 +86,29 @@ export type SubscriptionTwoPaneCurrentProps = {
   onAddFeed?: () => void;
 };
 
+function resolveCurrentSelectedFeedId(
+  groups: SubscriptionListGroup[],
+  visibleFeedIds: ReadonlySet<string>,
+  selectedFeedId: string | null,
+): string | null {
+  if (selectedFeedId !== null && visibleFeedIds.has(selectedFeedId)) {
+    return selectedFeedId;
+  }
+  const orderedFeedIds = groups.flatMap((group) => group.rows.map((row) => row.feed.id));
+  const selectedIndex = selectedFeedId === null ? -1 : orderedFeedIds.indexOf(selectedFeedId);
+  if (selectedIndex >= 0) {
+    const next = orderedFeedIds.slice(selectedIndex + 1).find((feedId) => visibleFeedIds.has(feedId));
+    if (next !== undefined) {
+      return next;
+    }
+    const earlier = orderedFeedIds.slice(0, selectedIndex).findLast((feedId) => visibleFeedIds.has(feedId));
+    if (earlier !== undefined) {
+      return earlier;
+    }
+  }
+  return orderedFeedIds.find((feedId) => visibleFeedIds.has(feedId)) ?? null;
+}
+
 function CurrentWorkspace({
   groups,
   selectedFeedId,
@@ -117,7 +140,8 @@ function CurrentWorkspace({
         .filter((group) => group.rows.length > 0),
     [groups, scopedFeedIds],
   );
-  const selected = findDemoRow(selectedFeedId);
+  const effectiveSelectedFeedId = resolveCurrentSelectedFeedId(groups, scopedFeedIds, selectedFeedId);
+  const selected = findDemoRow(effectiveSelectedFeedId);
   const selectedRow = selected?.row ?? null;
   const isNarrow = layout === "narrow";
 
@@ -146,10 +170,10 @@ function CurrentWorkspace({
         editLabel: "Edit",
         deleteLabel: "Unsubscribe",
         onEdit: () => {
-          if (selectedFeedId) onEditFeed?.(selectedFeedId);
+          if (effectiveSelectedFeedId) onEditFeed?.(effectiveSelectedFeedId);
         },
         onDelete: () => {
-          if (selectedFeedId) onUnsubscribe?.(selectedFeedId);
+          if (effectiveSelectedFeedId) onUnsubscribe?.(effectiveSelectedFeedId);
         },
       }
     : null;
@@ -194,7 +218,7 @@ function CurrentWorkspace({
                 heading="All subscriptions"
                 headingRef={headingRef}
                 groups={scopedGroups}
-                selectedFeedId={selectedFeedId}
+                selectedFeedId={effectiveSelectedFeedId}
                 emptyLabel="No subscriptions match this filter."
                 searchQuery={searchQuery}
                 searchLabel="Search subscriptions"
@@ -228,7 +252,7 @@ function CurrentWorkspace({
                 fetchErrorLabels={DEMO_FETCH_ERROR_LABELS}
                 onRetryFeed={(feedId) => onReloadFeed?.(feedId)}
                 onEditFeed={() => {
-                  if (selectedFeedId) onEditFeed?.(selectedFeedId);
+                  if (effectiveSelectedFeedId) onEditFeed?.(effectiveSelectedFeedId);
                 }}
                 isRetryingFeed={(feedId) => refetchingFeedIds?.has(feedId) ?? false}
                 onCopyDiagnosticId={() => undefined}
