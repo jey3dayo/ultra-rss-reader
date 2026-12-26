@@ -644,7 +644,7 @@
     "folder_heading": "同期フォルダ",
     "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。",
     "local_heading": "ローカルアカウントのフォルダ同期",
-    "local_note": "ローカルアカウント専用です。上の「同期フォルダ」とは別のフォルダを指定してください。",
+    "local_note": "ローカルアカウント専用です。フィードタグの同期とは別のフォルダを指定してください。",
     "manual_account": "対象アカウント",
     "last_sync": "最終同期",
     "last_sync_never": "まだ同期していません",

@@ -644,7 +644,7 @@
     "folder_heading": "Sync folder",
     "freshrss_required": "Add a FreshRSS account to set up a sync folder.",
     "local_heading": "Folder sync for local accounts",
-    "local_note": "For local accounts only. Choose a different folder from the sync folder above.",
+    "local_note": "For local accounts only. Choose a different folder from the one used for feed tag sync.",
     "manual_account": "Target account",
     "last_sync": "Last synced",
     "last_sync_never": "Not synced yet",

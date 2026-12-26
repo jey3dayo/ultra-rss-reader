@@ -182,7 +182,7 @@ describe("SyncSettings local account folder sync", () => {
     const heading = await screen.findByRole("heading", { name: "Folder sync for local accounts" });
     const backupHeading = screen.getByRole("heading", { name: "Backup and restore" });
     expect(
-      screen.getByText("For local accounts only. Choose a different folder from the sync folder above."),
+      screen.getByText("For local accounts only. Choose a different folder from the one used for feed tag sync."),
     ).toBeVisible();
 
     expect(syncHeading.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
