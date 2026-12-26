@@ -27,7 +27,7 @@ fn decode_feed_body(body: &[u8]) -> DomainResult<Cow<'_, [u8]>> {
         return rewrite_xml_declaration(xml.as_bytes()).map(Cow::Owned);
     }
 
-    if body.iter().find(|&&byte| matches!(byte, b'<' | b'{')) != Some(&b'<') {
+    if !starts_with_xml_markup(body) {
         return Ok(Cow::Borrowed(body));
     }
 
@@ -140,10 +140,22 @@ fn rss_channel_title(body: &[u8]) -> Option<(Range<usize>, Range<usize>)> {
     }
 }
 
+fn starts_with_xml_markup(body: &[u8]) -> bool {
+    body.iter().find(|&&byte| matches!(byte, b'<' | b'{')) == Some(&b'<')
+}
+
 fn remove_empty_atom_text_constructs(body: &[u8]) -> Option<Vec<u8>> {
-    if body.iter().find(|&&byte| matches!(byte, b'<' | b'{')) != Some(&b'<') {
+    if !starts_with_xml_markup(body) {
         return None;
     }
+    let removals = collect_empty_atom_removals(body)?;
+    if removals.is_empty() {
+        return None;
+    }
+    Some(remove_ranges(body, &removals))
+}
+
+fn collect_empty_atom_removals(body: &[u8]) -> Option<Vec<Range<usize>>> {
     let mut reader = NsReader::from_reader(body);
     let mut depth = 0usize;
     let mut removals: Vec<Range<usize>> = Vec::new();
@@ -151,24 +163,16 @@ fn remove_empty_atom_text_constructs(body: &[u8]) -> Option<Vec<u8>> {
     loop {
         let start = reader.buffer_position() as usize;
         let (namespace, event) = reader.read_resolved_event().ok()?;
-        let is_atom = match namespace {
-            ResolveResult::Unbound => true,
-            ResolveResult::Bound(ns) => ns.as_ref() == ATOM_NAMESPACE,
-            ResolveResult::Unknown(_) => false,
-        };
+        let is_atom = is_atom_namespace(namespace);
         match event {
             Event::Start(element) if depth == 0 => {
-                if !matches!(element.local_name().as_ref(), "feed" | "entry") {
+                if !is_atom_root(&element) {
                     return None;
                 }
                 depth += 1;
             }
             Event::Start(element) if is_atom && is_removable_when_empty(&element) => {
-                let content = reader.read_to_end(element.name()).ok()?;
-                let end = reader.buffer_position() as usize;
-                if is_blank_xml(&body[content.start as usize..content.end as usize]) {
-                    removals.push(start..end);
-                }
+                remove_if_blank_element(&mut reader, body, start, &element, &mut removals)?;
             }
             Event::Empty(element) if depth > 0 && is_atom && is_removable_when_empty(&element) => {
                 removals.push(start..reader.buffer_position() as usize);
@@ -185,9 +189,37 @@ fn remove_empty_atom_text_constructs(body: &[u8]) -> Option<Vec<u8>> {
         }
     }
 
-    if removals.is_empty() {
-        return None;
+    Some(removals)
+}
+
+fn is_atom_namespace(namespace: ResolveResult) -> bool {
+    match namespace {
+        ResolveResult::Unbound => true,
+        ResolveResult::Bound(ns) => ns.as_ref() == ATOM_NAMESPACE,
+        ResolveResult::Unknown(_) => false,
     }
+}
+
+fn is_atom_root(element: &BytesStart<'_>) -> bool {
+    matches!(element.local_name().as_ref(), "feed" | "entry")
+}
+
+fn remove_if_blank_element(
+    reader: &mut NsReader<&[u8]>,
+    body: &[u8],
+    start: usize,
+    element: &BytesStart<'_>,
+    removals: &mut Vec<Range<usize>>,
+) -> Option<()> {
+    let content = reader.read_to_end(element.name()).ok()?;
+    let end = reader.buffer_position() as usize;
+    if is_blank_xml(&body[content.start as usize..content.end as usize]) {
+        removals.push(start..end);
+    }
+    Some(())
+}
+
+fn remove_ranges(body: &[u8], removals: &[Range<usize>]) -> Vec<u8> {
     let mut stripped = Vec::with_capacity(body.len());
     let mut cursor = 0;
     for removal in removals {
@@ -195,7 +227,7 @@ fn remove_empty_atom_text_constructs(body: &[u8]) -> Option<Vec<u8>> {
         cursor = removal.end;
     }
     stripped.extend_from_slice(&body[cursor..]);
-    Some(stripped)
+    stripped
 }
 
 fn is_removable_when_empty(element: &BytesStart<'_>) -> bool {
