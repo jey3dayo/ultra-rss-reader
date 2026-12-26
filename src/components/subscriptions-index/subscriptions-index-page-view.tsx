@@ -249,10 +249,11 @@ export function SubscriptionsIndexPageView({
     detailHeadingRef.current?.focus({ preventScroll: true });
   }, [detailHidden, isNarrow]);
 
-  // A feed navigation request selects its row asynchronously (deep links wait for rows).
-  // Once it resolves it is consumed even in the wide layout, so narrowing later does
-  // not move focus back to the heading. In narrow detail it focuses the requested row's
-  // heading or, when the feed is absent, the repaired row's heading or the back action.
+  // A feed navigation request selects its row asynchronously (deep links wait for rows
+  // and search/filter recovery). Once it resolves it is consumed even in the wide layout,
+  // so narrowing later does not move focus back to the heading. In narrow detail it
+  // focuses the requested row's heading or, when the feed is absent, the repaired row's
+  // heading or the back action.
   useLayoutEffect(() => {
     if (navigationDetailRequest === null) {
       return;
@@ -261,17 +262,21 @@ export function SubscriptionsIndexPageView({
     if (handledNavigationRequestRef.current === sequence) {
       return;
     }
-    if (selectedFeedId !== feedId && pendingNavigationFeedId === feedId) {
+    if (pendingNavigationFeedId === feedId) {
+      return;
+    }
+    const heading = detailHeadingRef.current;
+    const hasVisibleRows = groups.some((group) => group.rows.length > 0);
+    if (heading === null && (selectedFeedId === feedId || hasVisibleRows)) {
       return;
     }
     handledNavigationRequestRef.current = sequence;
     if (!isNarrow || detailHidden) {
       return;
     }
-    const focusTarget =
-      detailHeadingRef.current ?? detailPaneRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
+    const focusTarget = heading ?? detailPaneRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
     focusTarget?.focus({ preventScroll: true });
-  }, [detailHidden, detailPaneRef, isNarrow, navigationDetailRequest, pendingNavigationFeedId, selectedFeedId]);
+  }, [detailHidden, detailPaneRef, groups, isNarrow, navigationDetailRequest, pendingNavigationFeedId, selectedFeedId]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

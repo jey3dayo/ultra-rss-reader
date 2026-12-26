@@ -124,6 +124,7 @@ export function SubscriptionsListPane({
     scrollTop: number;
     resetKey: number;
   } | null>(null);
+  const wasHiddenRef = useRef(hidden);
   const pendingScrollTopRef = useRef<number | null>(null);
   const committedScrollTopRef = useRef<number | null>(null);
   const scrollCommitTimerRef = useRef<number | null>(null);
@@ -159,7 +160,9 @@ export function SubscriptionsListPane({
   }, []);
 
   useEffect(() => {
-    if (hidden) {
+    const wasHidden = wasHiddenRef.current;
+    wasHiddenRef.current = hidden;
+    if (hidden || wasHidden) {
       return;
     }
     const scrollRegion = scrollRegionRef.current;

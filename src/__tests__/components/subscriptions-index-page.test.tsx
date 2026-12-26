@@ -1429,6 +1429,80 @@ describe("SubscriptionsIndexPage", () => {
     }
   });
 
+  it("focuses the deep-link heading after pending search recovery mounts the row", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-2",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "no-match-query",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = await within(detailPane).findByRole("heading", { name: "Fresh Feed" });
+      await waitFor(() => expect(heading).toHaveFocus());
+      expect(screen.getByRole("searchbox", { name: "購読を検索", hidden: true })).toHaveValue("");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
+  it("keeps the latest list scroll position when resizing to narrow with focus in the detail", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+      await user.click(await screen.findByRole("button", { name: /Fresh Feed/ }));
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      const heading = within(detailPane).getByRole("heading", { name: "Fresh Feed" });
+      heading.focus();
+      const listPane = getRequiredHTMLElement(
+        screen.getByTestId("subscriptions-list-scroll-region").closest("section"),
+        "list pane",
+      );
+      const scrollRegion = within(listPane).getByTestId("subscriptions-list-scroll-region");
+      scrollRegion.scrollTop = 140;
+      fireEvent.scroll(scrollRegion);
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(listPane).toHaveAttribute("hidden");
+      expect(detailPane).not.toHaveAttribute("hidden");
+
+      scrollRegion.scrollTop = 0;
+      await vi.advanceTimersByTimeAsync(200);
+
+      await user.click(within(detailPane).getByRole("button", { name: "一覧へ戻る" }));
+      expect(listPane).not.toHaveAttribute("hidden");
+      expect(scrollRegion.scrollTop).toBe(140);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+      vi.useRealTimers();
+    }
+  });
+
   it("drops the restored list scroll when the window is resized after mount", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));

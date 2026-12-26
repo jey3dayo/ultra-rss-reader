@@ -1,5 +1,5 @@
 import type { ComponentProps, RefObject } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ArticleDto,
@@ -245,6 +245,11 @@ export function useSubscriptionsIndexViewProps({
     setNarrowPane("list");
   };
 
+  const captureVisibleListScrollTopRef = useRef(captureVisibleListScrollTop);
+  useLayoutEffect(() => {
+    captureVisibleListScrollTopRef.current = captureVisibleListScrollTop;
+  });
+
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= SUBSCRIPTIONS_TWO_PANE_BREAKPOINT_PX) {
@@ -252,6 +257,7 @@ export function useSubscriptionsIndexViewProps({
       }
       const activeElement = document.activeElement;
       if (activeElement instanceof Node && detailPaneRef.current?.contains(activeElement)) {
+        captureVisibleListScrollTopRef.current();
         setNarrowPane("detail");
         return;
       }
