@@ -37,6 +37,79 @@ function normalizeAccountSetupAccountId(accountId: string): string | null {
   return normalizedAccountId.length > 0 ? normalizedAccountId : null;
 }
 
+function applyFinishedSyncEvent(progress: SyncProgressUiState, sessionId: number): SyncProgressUiState {
+  const lastSettledSessionId = Math.max(progress.lastSettledSessionId, sessionId);
+  if (progress.sessionId !== null && sessionId >= progress.sessionId) {
+    return {
+      ...getIdleSyncProgress(),
+      lastSettledSessionId,
+    };
+  }
+  return {
+    ...progress,
+    lastSettledSessionId,
+  };
+}
+
+function updateActiveAccountIds(
+  progress: SyncProgressUiState,
+  event: SyncProgressEventDto,
+  isCurrentSession: boolean,
+): Set<string> {
+  const activeAccountIds = isCurrentSession ? new Set(progress.activeAccountIds) : new Set<string>();
+  if (!event.account_id) {
+    return activeAccountIds;
+  }
+  if (event.stage === "account_finished") {
+    activeAccountIds.delete(event.account_id);
+  } else if (event.stage === "account_started") {
+    activeAccountIds.add(event.account_id);
+  }
+  return activeAccountIds;
+}
+
+function applyActiveSyncEvent(
+  progress: SyncProgressUiState,
+  event: SyncProgressEventDto,
+  isCurrentSession: boolean,
+): SyncProgressUiState {
+  const counts = normalizeSyncProgressCounts(event);
+  const total = isCurrentSession ? Math.max(progress.total, counts.total) : counts.total;
+  const completed = Math.min(
+    isCurrentSession ? Math.max(progress.completed, counts.completed) : counts.completed,
+    total,
+  );
+  return {
+    active: true,
+    sessionId: event.session_id,
+    kind: event.kind,
+    stage: event.stage,
+    total,
+    completed,
+    currentAccountName: event.account_name ?? (isCurrentSession ? progress.currentAccountName : null),
+    activeAccountIds: updateActiveAccountIds(progress, event, isCurrentSession),
+    lastSettledSessionId: progress.lastSettledSessionId,
+  };
+}
+
+function resolveSyncProgressUpdate(
+  progress: SyncProgressUiState,
+  event: SyncProgressEventDto,
+): SyncProgressUiState | null {
+  if (event.session_id <= progress.lastSettledSessionId) {
+    return null;
+  }
+  if (event.stage === "finished") {
+    return applyFinishedSyncEvent(progress, event.session_id);
+  }
+  const isCurrentSession = progress.sessionId === event.session_id;
+  const isNewerSession = progress.sessionId === null || event.session_id > progress.sessionId;
+  if (!isNewerSession && !isCurrentSession) {
+    return null;
+  }
+  return applyActiveSyncEvent(progress, event, isCurrentSession);
+}
+
 export function createUiStoreSyncActions(set: UiStoreSet): UiStoreSyncActions {
   return {
     startAccountSetupVerification: () =>
@@ -95,67 +168,8 @@ export function createUiStoreSyncActions(set: UiStoreSet): UiStoreSyncActions {
     clearAccountSetup: () => set({ accountSetupSession: null }),
     applySyncProgress: (event) =>
       set((state) => {
-        // Events at or below lastSettledSessionId belong to finished sessions.
-        if (event.session_id <= state.syncProgress.lastSettledSessionId) {
-          return {};
-        }
-
-        const counts = normalizeSyncProgressCounts(event);
-        const currentSessionId = state.syncProgress.sessionId;
-        const isCurrentSession = currentSessionId === event.session_id;
-        const isNewerSession = currentSessionId === null || event.session_id > currentSessionId;
-
-        if (event.stage === "finished") {
-          const lastSettledSessionId = Math.max(state.syncProgress.lastSettledSessionId, event.session_id);
-
-          if (currentSessionId !== null && event.session_id >= currentSessionId) {
-            return {
-              syncProgress: {
-                ...getIdleSyncProgress(),
-                lastSettledSessionId,
-              },
-            };
-          }
-
-          return {
-            syncProgress: {
-              ...state.syncProgress,
-              lastSettledSessionId,
-            },
-          };
-        }
-
-        if (!isNewerSession && !isCurrentSession) {
-          return {};
-        }
-
-        const total = isCurrentSession ? Math.max(state.syncProgress.total, counts.total) : counts.total;
-        const completed = Math.min(
-          isCurrentSession ? Math.max(state.syncProgress.completed, counts.completed) : counts.completed,
-          total,
-        );
-        const activeAccountIds = isCurrentSession ? new Set(state.syncProgress.activeAccountIds) : new Set<string>();
-        if (event.account_id) {
-          if (event.stage === "account_finished") {
-            activeAccountIds.delete(event.account_id);
-          } else if (event.stage === "account_started") {
-            activeAccountIds.add(event.account_id);
-          }
-        }
-
-        return {
-          syncProgress: {
-            active: true,
-            sessionId: event.session_id,
-            kind: event.kind,
-            stage: event.stage,
-            total,
-            completed,
-            currentAccountName: event.account_name ?? (isCurrentSession ? state.syncProgress.currentAccountName : null),
-            activeAccountIds,
-            lastSettledSessionId: state.syncProgress.lastSettledSessionId,
-          },
-        };
+        const syncProgress = resolveSyncProgressUpdate(state.syncProgress, event);
+        return syncProgress ? { syncProgress } : {};
       }),
     // Keeps the settled ID so delayed events of the cleared session stay ignored.
     clearSyncProgress: () =>

@@ -127,14 +127,20 @@ pub(crate) fn extract_attribute(tag: &str, attr_name: &str) -> Option<String> {
 fn extract_raw_attribute<'a>(tag: &'a str, attr_name: &str) -> Option<&'a str> {
     let mut cursor = 0;
 
+    while let Some((name, value, next_cursor)) = next_attribute(tag, cursor) {
+        if name.eq_ignore_ascii_case(attr_name) {
+            return Some(value);
+        }
+        cursor = next_cursor;
+    }
+
+    None
+}
+
+fn next_attribute(tag: &str, mut cursor: usize) -> Option<(&str, &str, usize)> {
     while cursor < tag.len() {
-        let Some(name_start_offset) = tag[cursor..].find(|c: char| !c.is_ascii_whitespace()) else {
-            break;
-        };
-        let name_start = cursor + name_start_offset;
-        let name_end = tag[name_start..]
-            .find(|c: char| c.is_ascii_whitespace() || c == '=' || c == '>')
-            .map_or(tag.len(), |end| name_start + end);
+        let name_start = find_non_whitespace(tag, cursor)?;
+        let name_end = attribute_name_end(tag, name_start);
 
         if name_start == name_end {
             cursor = name_start + 1;
@@ -142,41 +148,78 @@ fn extract_raw_attribute<'a>(tag: &'a str, attr_name: &str) -> Option<&'a str> {
         }
 
         let after_name = skip_ascii_whitespace(tag, name_end);
-
         if !tag[after_name..].starts_with('=') {
             cursor = after_name;
             continue;
         }
 
-        let mut value_start = skip_ascii_whitespace(tag, after_name + '='.len_utf8());
-
-        let quote = tag[value_start..].chars().next()?;
-        if quote != '"' && quote != '\'' {
-            let value_end = tag[value_start..]
-                .find(|c: char| c.is_ascii_whitespace() || c == '>')
-                .map_or(tag.len(), |end| value_start + end);
-            if value_end == value_start {
-                cursor = value_start + quote.len_utf8();
-                continue;
+        let value_start = skip_ascii_whitespace(tag, after_name + '='.len_utf8());
+        match read_attribute_value(tag, value_start) {
+            AttributeValue::Found { value, next_cursor } => {
+                return Some((&tag[name_start..name_end], value, next_cursor));
             }
-            if tag[name_start..name_end].eq_ignore_ascii_case(attr_name) {
-                return Some(&tag[value_start..value_end]);
-            }
-
-            cursor = value_end;
-            continue;
+            AttributeValue::Skip(next) => cursor = next,
+            AttributeValue::Stop => return None,
         }
-
-        value_start += quote.len_utf8();
-        let value_end_offset = tag[value_start..].find(quote)?;
-        if tag[name_start..name_end].eq_ignore_ascii_case(attr_name) {
-            return Some(&tag[value_start..value_start + value_end_offset]);
-        }
-
-        cursor = value_start + value_end_offset + quote.len_utf8();
     }
 
     None
+}
+
+enum AttributeValue<'a> {
+    Found { value: &'a str, next_cursor: usize },
+    Skip(usize),
+    Stop,
+}
+
+fn find_non_whitespace(tag: &str, pos: usize) -> Option<usize> {
+    tag[pos..]
+        .find(|c: char| !c.is_ascii_whitespace())
+        .map(|offset| pos + offset)
+}
+
+fn attribute_name_end(tag: &str, name_start: usize) -> usize {
+    tag[name_start..]
+        .find(|c: char| c.is_ascii_whitespace() || c == '=' || c == '>')
+        .map_or(tag.len(), |end| name_start + end)
+}
+
+fn read_attribute_value<'a>(tag: &'a str, value_start: usize) -> AttributeValue<'a> {
+    let Some(quote) = tag[value_start..].chars().next() else {
+        return AttributeValue::Stop;
+    };
+
+    if quote == '"' || quote == '\'' {
+        return read_quoted_attribute_value(tag, value_start, quote);
+    }
+
+    let value_end = tag[value_start..]
+        .find(|c: char| c.is_ascii_whitespace() || c == '>')
+        .map_or(tag.len(), |end| value_start + end);
+    if value_end == value_start {
+        return AttributeValue::Skip(value_start + quote.len_utf8());
+    }
+
+    AttributeValue::Found {
+        value: &tag[value_start..value_end],
+        next_cursor: value_end,
+    }
+}
+
+fn read_quoted_attribute_value<'a>(
+    tag: &'a str,
+    value_start: usize,
+    quote: char,
+) -> AttributeValue<'a> {
+    let content_start = value_start + quote.len_utf8();
+    let Some(value_end_offset) = tag[content_start..].find(quote) else {
+        return AttributeValue::Stop;
+    };
+
+    AttributeValue::Found {
+        value: &tag[content_start..content_start + value_end_offset],
+        next_cursor: content_start + value_end_offset + quote.len_utf8(),
+    }
 }
 
 fn decode_feed_title(value: &str) -> String {

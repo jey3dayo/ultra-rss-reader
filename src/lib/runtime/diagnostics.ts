@@ -121,6 +121,37 @@ function isSecretObjectKey(key: string): boolean {
   return SECRET_OBJECT_KEYS.has(key.toLowerCase()) || SECRET_OBJECT_KEY_PATTERN.test(key);
 }
 
+function redactRuntimeDiagnosticError(detail: Error, shouldRedact: boolean, seen: WeakSet<object>): Error {
+  const redactedMessage = redactRuntimeDiagnosticText(detail.message);
+  const redactedCause = "cause" in detail ? redactRuntimeDiagnosticDetail(detail.cause, shouldRedact, seen) : undefined;
+  if (redactedMessage === detail.message && redactedCause === detail.cause) {
+    return detail;
+  }
+
+  const redactedError =
+    "cause" in detail ? new Error(redactedMessage, { cause: redactedCause }) : new Error(redactedMessage);
+  redactedError.name = detail.name;
+  return redactedError;
+}
+
+function redactRuntimeDiagnosticObject(detail: object, shouldRedact: boolean, seen: WeakSet<object>): unknown {
+  if (seen.has(detail)) {
+    return "[Circular]";
+  }
+  seen.add(detail);
+
+  if (Array.isArray(detail)) {
+    return detail.map((item) => redactRuntimeDiagnosticDetail(item, shouldRedact, seen));
+  }
+
+  return Object.fromEntries(
+    Object.entries(detail).map(([key, value]) => [
+      key,
+      isSecretObjectKey(key) ? "<redacted>" : redactRuntimeDiagnosticDetail(value, shouldRedact, seen),
+    ]),
+  );
+}
+
 function redactRuntimeDiagnosticDetail(
   detail: unknown,
   shouldRedact: boolean,
@@ -135,35 +166,11 @@ function redactRuntimeDiagnosticDetail(
   }
 
   if (detail instanceof Error) {
-    const redactedMessage = redactRuntimeDiagnosticText(detail.message);
-    const redactedCause =
-      "cause" in detail ? redactRuntimeDiagnosticDetail(detail.cause, shouldRedact, seen) : undefined;
-    if (redactedMessage === detail.message && redactedCause === detail.cause) {
-      return detail;
-    }
-
-    const redactedError =
-      "cause" in detail ? new Error(redactedMessage, { cause: redactedCause }) : new Error(redactedMessage);
-    redactedError.name = detail.name;
-    return redactedError;
+    return redactRuntimeDiagnosticError(detail, shouldRedact, seen);
   }
 
   if (typeof detail === "object" && detail !== null) {
-    if (seen.has(detail)) {
-      return "[Circular]";
-    }
-    seen.add(detail);
-
-    if (Array.isArray(detail)) {
-      return detail.map((item) => redactRuntimeDiagnosticDetail(item, shouldRedact, seen));
-    }
-
-    return Object.fromEntries(
-      Object.entries(detail).map(([key, value]) => [
-        key,
-        isSecretObjectKey(key) ? "<redacted>" : redactRuntimeDiagnosticDetail(value, shouldRedact, seen),
-      ]),
-    );
+    return redactRuntimeDiagnosticObject(detail, shouldRedact, seen);
   }
 
   return detail;

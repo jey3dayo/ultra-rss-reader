@@ -33,46 +33,88 @@ function resolveFeedOrAllFallback(params: {
   return params.feedsReady === false ? { type: "none" } : { type: "select-all" };
 }
 
-export function resolveSidebarVisibilityFallback({
-  firstFeedId,
-  feedsReady,
-  selection,
-  tags,
-  viewMode,
-  showSidebarUnread,
-  showSidebarStarred,
-  showSidebarRecentArticles,
-  showSidebarTags,
-}: SidebarVisibilityFallbackDecisionParams): SidebarVisibilityFallbackDecision {
-  const selectedSmartViewKind = selection.type === "smart" ? selection.kind : null;
-  const hasSmartUnreadSelection = selectedSmartViewKind === "unread";
-  const hasSmartStarredSelection = selectedSmartViewKind === "starred";
-  const hasSmartRecentSelection = selectedSmartViewKind === "recent";
-  const hasFilterOnlyUnread = viewMode === "unread" && !hasSmartUnreadSelection;
-  const hasFilterOnlyStarred = viewMode === "starred" && !hasSmartStarredSelection;
-  const isMissingSelectedTag =
-    selection.type === "tag" && tags !== undefined && !tags.some((tag) => tag.id === selection.tagId);
+function isSmartSelection(
+  selection: SidebarVisibilityFallbackDecisionParams["selection"],
+  kind: "unread" | "starred" | "recent",
+): boolean {
+  return selection.type === "smart" && selection.kind === kind;
+}
 
-  if (hasFilterOnlyStarred && !showSidebarStarred) {
+function isFilterOnlyMode(
+  params: Pick<SidebarVisibilityFallbackDecisionParams, "viewMode" | "selection">,
+  mode: "unread" | "starred",
+): boolean {
+  return params.viewMode === mode && !isSmartSelection(params.selection, mode);
+}
+
+function isHiddenSmartSelection(
+  params: Pick<
+    SidebarVisibilityFallbackDecisionParams,
+    "selection" | "showSidebarStarred" | "showSidebarRecentArticles"
+  >,
+): boolean {
+  if (params.selection.type !== "smart") {
+    return false;
+  }
+
+  if (params.selection.kind === "starred") {
+    return !params.showSidebarStarred;
+  }
+
+  if (params.selection.kind === "recent") {
+    return !params.showSidebarRecentArticles;
+  }
+
+  return false;
+}
+
+function isHiddenTagSelection(
+  params: Pick<SidebarVisibilityFallbackDecisionParams, "selection" | "tags" | "showSidebarTags">,
+): boolean {
+  if (params.selection.type !== "tag") {
+    return false;
+  }
+
+  if (!params.showSidebarTags) {
+    return true;
+  }
+
+  if (params.tags === undefined) {
+    return false;
+  }
+
+  const selectedTagId = params.selection.tagId;
+  return !params.tags.some((tag) => tag.id === selectedTagId);
+}
+
+function resolveHiddenSelectionFallback(
+  params: Pick<SidebarVisibilityFallbackDecisionParams, "firstFeedId" | "feedsReady" | "showSidebarUnread">,
+): SidebarVisibilityFallbackDecision {
+  if (params.showSidebarUnread) {
+    return { type: "select-smart-view", kind: "unread" };
+  }
+
+  return resolveFeedOrAllFallback({ firstFeedId: params.firstFeedId, feedsReady: params.feedsReady });
+}
+
+export function resolveSidebarVisibilityFallback(
+  params: SidebarVisibilityFallbackDecisionParams,
+): SidebarVisibilityFallbackDecision {
+  const { firstFeedId, feedsReady, selection, showSidebarUnread } = params;
+
+  if (isFilterOnlyMode(params, "starred") && !params.showSidebarStarred) {
     return { type: "set-view-mode", mode: "all" };
   }
 
-  if (
-    (hasSmartStarredSelection && !showSidebarStarred) ||
-    (hasSmartRecentSelection && !showSidebarRecentArticles) ||
-    (selection.type === "tag" && !showSidebarTags) ||
-    isMissingSelectedTag
-  ) {
-    return showSidebarUnread
-      ? { type: "select-smart-view", kind: "unread" }
-      : resolveFeedOrAllFallback({ firstFeedId, feedsReady });
+  if (isHiddenSmartSelection(params) || isHiddenTagSelection(params)) {
+    return resolveHiddenSelectionFallback({ firstFeedId, feedsReady, showSidebarUnread });
   }
 
-  if (hasFilterOnlyUnread && !showSidebarUnread) {
+  if (isFilterOnlyMode(params, "unread") && !showSidebarUnread) {
     return { type: "set-view-mode", mode: "all" };
   }
 
-  if (hasSmartUnreadSelection && !showSidebarUnread) {
+  if (isSmartSelection(selection, "unread") && !showSidebarUnread) {
     return resolveFeedOrAllFallback({ firstFeedId, feedsReady });
   }
 
