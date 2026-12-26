@@ -1,21 +1,20 @@
-import { type ChangeEvent, useEffect, useId, useRef } from "react";
-import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
+import { useEffect, useId, useRef } from "react";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { DeleteButton, SurfaceCard } from "@/design-system";
+import { DeleteButton } from "@/design-system";
 
 type AccountDangerZoneViewProps = {
   dataHeading: string;
   dangerHeading: string;
-  importLabel: string;
+  importLabel?: string;
   focusOpmlImport?: boolean;
-  onOpmlImportFocused?: () => void;
+  focusOpmlAccountId?: string;
   importingLabel?: string;
-  exportLabel: string;
+  exportLabel?: string;
   exportingLabel?: string;
   deleteLabel: string;
-  onImport: (file: File) => void;
-  onExport: () => void;
+  onImport?: (file: File) => void;
+  onExport?: () => void;
   onRequestDelete: () => void;
   importing?: boolean;
   exporting?: boolean;
@@ -23,9 +22,7 @@ type AccountDangerZoneViewProps = {
   disabledReason?: string;
   dataSectionErrorMessage?: string | null;
   opmlImportSummary?: string | null;
-  localSyncNotice?: string;
-  localSyncOpenLabel?: string;
-  feedTagTransferNotice?: string;
+  dataNotice?: string;
   openSyncLabel?: string;
   onOpenSync?: () => void;
 };
@@ -33,109 +30,37 @@ type AccountDangerZoneViewProps = {
 export function AccountDangerZoneView({
   dataHeading,
   dangerHeading,
-  importLabel,
-  focusOpmlImport,
-  onOpmlImportFocused,
-  importingLabel,
-  exportLabel,
-  exportingLabel,
   deleteLabel,
-  onImport,
-  onExport,
   onRequestDelete,
-  importing = false,
-  exporting = false,
   disabled = false,
   disabledReason,
-  dataSectionErrorMessage,
-  opmlImportSummary,
-  localSyncNotice,
-  localSyncOpenLabel,
-  feedTagTransferNotice,
+  dataNotice,
   openSyncLabel,
   onOpenSync,
+  focusOpmlImport,
+  focusOpmlAccountId,
 }: AccountDangerZoneViewProps) {
   const disabledReasonId = useId();
-  const importInputRef = useRef<HTMLInputElement | null>(null);
-  const importActionRef = useRef<HTMLButtonElement | null>(null);
   const showDisabledReason = disabled && disabledReason != null && disabledReason.trim().length > 0;
-  const importDisabled = disabled || importing || exporting;
-  const exportDisabled = disabled || importing || exporting;
+  const handledFocusOpmlAccountRef = useRef<string | null>(null);
+
   useEffect(() => {
-    const action = importActionRef.current;
-    if (!focusOpmlImport || importDisabled || !action) return;
-    action.scrollIntoView?.({ block: "nearest" });
-    action.focus();
-    onOpmlImportFocused?.();
-  }, [focusOpmlImport, importDisabled, onOpmlImportFocused]);
-  const handleImportClick = () => {
-    if (importDisabled) return;
-    importInputRef.current?.click();
-  };
-  const handleImportFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file && !importDisabled) {
-      onImport(file);
+    if (!focusOpmlImport) {
+      handledFocusOpmlAccountRef.current = null;
+      return;
     }
-  };
+    const focusKey = focusOpmlAccountId ?? "";
+    if (!onOpenSync || handledFocusOpmlAccountRef.current === focusKey) return;
+    handledFocusOpmlAccountRef.current = focusKey;
+    onOpenSync();
+  }, [focusOpmlImport, focusOpmlAccountId, onOpenSync]);
 
   return (
     <>
       <SettingsSection heading={dataHeading} surface="flat" className="mt-6" contentClassName="pt-1">
-        {dataSectionErrorMessage ? (
-          <SurfaceCard variant="info" tone="danger" padding="compact" role="alert" className="mb-4">
-            <p className="text-sm leading-[1.5]">{dataSectionErrorMessage}</p>
-          </SurfaceCard>
-        ) : null}
-        {opmlImportSummary ? (
-          <p role="status" className="mb-3 text-sm text-foreground-soft">
-            {opmlImportSummary}
-          </p>
-        ) : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <input
-            ref={importInputRef}
-            data-testid="opml-import-input"
-            type="file"
-            accept=".opml,.xml"
-            aria-label={importLabel}
-            className="hidden"
-            disabled={importDisabled}
-            tabIndex={-1}
-            onChange={handleImportFileChange}
-          />
-          <SettingsLoadingActionButton
-            ref={importActionRef}
-            size="standalone"
-            onClick={handleImportClick}
-            loading={importing}
-            loadingLabel={importingLabel}
-            disabled={importDisabled}
-          >
-            {importLabel}
-          </SettingsLoadingActionButton>
-          <SettingsLoadingActionButton
-            size="standalone"
-            onClick={onExport}
-            loading={exporting}
-            loadingLabel={exportingLabel}
-            disabled={exportDisabled}
-          >
-            {exportLabel}
-          </SettingsLoadingActionButton>
-        </div>
-        {localSyncNotice && localSyncOpenLabel && onOpenSync ? (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <p className="text-sm leading-[1.5] text-foreground-soft">{localSyncNotice}</p>
-            <SettingsActionButton size="compact" onClick={onOpenSync}>
-              {localSyncOpenLabel}
-            </SettingsActionButton>
-          </div>
-        ) : null}
-        {feedTagTransferNotice && openSyncLabel && onOpenSync ? (
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <p className="text-sm leading-[1.5] text-foreground-soft">{feedTagTransferNotice}</p>
+        {dataNotice && openSyncLabel && onOpenSync ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <p className="text-sm leading-[1.5] text-foreground-soft">{dataNotice}</p>
             <SettingsActionButton size="compact" onClick={onOpenSync}>
               {openSyncLabel}
             </SettingsActionButton>

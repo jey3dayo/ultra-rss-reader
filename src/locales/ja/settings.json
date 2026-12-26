@@ -312,7 +312,7 @@
     "privacy": "同じ FreshRSS アカウントの端末で、同じ同期フォルダを選んでください。$t(common:terms.labels)名と割り当ては暗号化されません。自分だけが使えるフォルダを選んでください。",
     "auto_sync": "起動時、スリープ復帰時、通常の同期完了時、購読一覧の更新時、$t(common:terms.labels)の編集時（MCP 経由を含む）に自動で同期します。",
     "actions_impact": "一時停止中は、この端末の$t(common:terms.labels)の変更を他の端末とやり取りしません。フォルダを変更しても同期履歴と送信待ちの変更は引き継がれます。変更前にすべての端末で同期を済ませ、サーバー URL やユーザー名を変えた場合は先に同期を解除してください。",
-    "choose": "フォルダを選んで同期を開始",
+    "choose": "フォルダを選択",
     "retry_status": "同期設定を再読み込み",
     "change_folder": "フォルダを変更",
     "disconnect": "同期を解除",
@@ -348,7 +348,10 @@
     "summary_off": "未設定",
     "summary_on": "オン",
     "summary_paused": "一時停止中",
-    "summary_attention": "要確認"
+    "summary_attention": "要確認",
+    "server_url_invalid": "FreshRSS のサーバー URL をアカウント設定で修正してください。",
+    "status_label": "状態",
+    "folder_details": "フォルダの変更と同期の解除"
   },
   "feed_tag_file": {
     "heading": "$t(common:terms.labels)を移す",
@@ -482,6 +485,7 @@
     "export_opml_open_location_failed": "保存先を開けませんでした。保存時に選んだフォルダを確認してください。",
     "feed_tag_transfer_moved": "フィードタグの JSON 移行は「同期とデータ」から行えます。",
     "local_sync_moved": "ローカル同期フォルダは「同期とデータ」から設定できます。",
+    "opml_transfer_moved": "購読リストの OPML 書き出し・読み込みは「同期とデータ」から行えます。",
     "exporting_opml": "OPMLをエクスポート中…",
     "local_sync_heading": "ローカル同期フォルダ",
     "local_sync_summary": "購読・記事URLと記事の状態を同期用ファイルに保存します。",
@@ -636,15 +640,18 @@
     "credential_save_failed": "認証情報を保存できませんでした: {{message}}",
     "saved_connection_unconfirmed": "保存しましたが、接続を確認できませんでした: {{message}}",
     "password_recovery_required": "保存失敗後に FreshRSS の API パスワードを復元できませんでした。再接続する前に FreshRSS の API パスワードを入力し直してください。",
-    "cloudflare_access_only_recovery_required": "保存失敗後に Cloudflare Access の認証情報を復元できませんでした。再接続する前に Cloudflare Access の認証情報を入力し直すか、Access を削除してください。"
+    "cloudflare_access_only_recovery_required": "保存失敗後に Cloudflare Access の認証情報を復元できませんでした。再接続する前に Cloudflare Access の認証情報を入力し直すか、Access を削除してください。",
+    "local_sync_operations": "操作ファイル",
+    "local_sync_save_first": "変更したフォルダを先に保存してください。",
+    "data_moved_notice": "同期フォルダの設定や、購読リスト・フィードタグの移行ができます。"
   },
   "sync": {
     "heading": "同期とデータ",
     "subtitle": "同期フォルダとデータのバックアップ・移行を管理します。",
     "folder_heading": "同期フォルダ",
     "freshrss_required": "FreshRSS アカウントを追加してから、同期フォルダを設定してください。",
-    "local_heading": "ローカルアカウントのフォルダ同期",
-    "local_note": "ローカルアカウント専用です。フィードタグの同期とは別のフォルダを指定してください。",
+    "local_heading": "ローカルアカウントの同期",
+    "local_note": "フィードタグの同期とは別のフォルダを指定してください。",
     "manual_account": "対象アカウント",
     "last_sync": "最終同期",
     "last_sync_never": "まだ同期していません",
@@ -657,7 +664,13 @@
     "opening_folder": "フォルダを開いています…",
     "open_folder_failed": "フォルダを開けませんでした。フォルダが存在するか確認してください。",
     "sync_heading": "同期",
-    "open_settings": "同期とデータを開く"
+    "open_settings": "同期とデータを開く",
+    "synced_data_heading": "同期するデータ",
+    "synced_data_feed_tags": "フィードタグ",
+    "synced_data_feed_tags_description": "フィードタグと購読への割り当てを同期します。FreshRSS の購読やカテゴリは変更しません。",
+    "local_description": "購読・記事URLと記事の状態を操作ファイルで同期します。",
+    "folder_unset": "未設定",
+    "folder_sync_heading": "フォルダ同期"
   },
   "data": {
     "heading": "データ管理",
@@ -665,7 +678,7 @@
     "database_size": "データベース容量 (KiB/MiB)",
     "database_size_loading": "読み込み中…",
     "database_size_error": "取得できません",
-    "safety": "バックアップと復元",
+    "safety": "バックアップと移行",
     "safety_summary": "復元はアプリ外で行います。アプリを終了し、対象アカウントと件数を確認してください。",
     "safety_description": "大きな変更を行う前に、元に戻せる状態を用意しておくと安心です。",
     "safety_info_aria_label": "バックアップと復元の手順を表示",
@@ -717,10 +730,16 @@
     "credential_storage_cleanup_incomplete": "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
     "credential_storage_failed": "認証情報の保存先を変更できませんでした: {{message}}",
     "credential_storage_load_failed": "認証情報の保存先を読み込めませんでした。保存済みの認証情報と保存先は変わっていません。「同期とデータ」を開き直すと、もう一度読み込みます。",
-    "backup_target_database": "アプリのデータベース",
+    "backup_target_database": "データベースのバックアップ",
     "backup_row_description": "アプリを起動したまま現在のデータベースを保存します。復元はアプリを終了し、アプリ外で行ってください。",
     "settings_profile_transfer_description": "設定の移行用ファイルです。記事ライブラリや認証情報のバックアップではありません。設定、アカウント情報、記事タグの定義と色、ミュートキーワードを含みますが、記事ライブラリや認証情報は含まれません。サーバー URL とユーザー名を含むため、非公開の場所で管理してください。",
-    "feed_tag_transfer_target": "フィードタグ（JSON）"
+    "feed_tag_transfer_target": "フィードタグ（JSON）",
+    "other": "その他",
+    "opml_target": "購読リスト（OPML）",
+    "opml_row_description": "購読リストを OPML ファイルに書き出したり、OPML ファイルから読み込んだりします。",
+    "opml_account": "購読リストのアカウント",
+    "optimize_row": "データベースの最適化",
+    "opml_import_summary": "追加 {{added}}件、重複でスキップ {{duplicates}}件"
   },
   "history_and_logs": {
     "heading": "履歴とログ",

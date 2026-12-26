@@ -63,7 +63,14 @@ function AccountDetailContent({
     canRecoverDevCredentialsStore: platformLoaded && !platformLoadError && usesDevFileCredentials,
     accountSetupState,
     accountSetupErrorMessage,
-    onOpenSync: () => useUiStore.getState().openSettings("sync", account.id),
+    onOpenSync: () => {
+      const ui = useUiStore.getState();
+      const intent = ui.settingsFirstRunIntent;
+      ui.openSettings("sync", account.id);
+      if (intent?.phase === "focus-opml" && intent.accountId === account.id) {
+        useUiStore.setState({ settingsFirstRunIntent: intent });
+      }
+    },
   });
 
   return <AccountDetailView {...viewProps} />;

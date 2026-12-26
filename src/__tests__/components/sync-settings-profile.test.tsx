@@ -130,7 +130,7 @@ describe("SyncSettings settings profile transfer", () => {
 
     await user.click(screen.getByRole("button", { name: "Export" }));
 
-    expect(await within(getSection("Backup and restore")).findByRole("alert")).toHaveTextContent(
+    expect(await within(getSection("Backup and transfer")).findByRole("alert")).toHaveTextContent(
       "Failed to export settings profile: permission denied",
     );
     expect(showToast).toHaveBeenCalledWith(
@@ -143,12 +143,12 @@ describe("SyncSettings settings profile transfer", () => {
     commands.exportSettingsProfileToFile.mockResolvedValueOnce(userVisibleFailure("permission denied"));
     await renderSyncSettings();
     await user.click(screen.getByRole("button", { name: "Export" }));
-    expect(await within(getSection("Backup and restore")).findByRole("alert")).toBeInTheDocument();
+    expect(await within(getSection("Backup and transfer")).findByRole("alert")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Export" }));
 
     await waitFor(() => {
-      expect(within(getSection("Backup and restore")).queryByRole("alert")).not.toBeInTheDocument();
+      expect(within(getSection("Backup and transfer")).queryByRole("alert")).not.toBeInTheDocument();
     });
   });
 
@@ -179,7 +179,7 @@ describe("SyncSettings settings profile transfer", () => {
       new File(['{"version":99}'], "profile.json", { type: "application/json" }),
     );
 
-    expect(await within(getSection("Backup and restore")).findByRole("alert")).toHaveTextContent(
+    expect(await within(getSection("Backup and transfer")).findByRole("alert")).toHaveTextContent(
       "Failed to import settings profile: unsupported profile version",
     );
     expect(showToast).toHaveBeenCalledWith(
@@ -196,7 +196,7 @@ describe("SyncSettings settings profile transfer", () => {
     await renderSyncSettings();
     const profile = new File(['{"version":99}'], "profile.json", { type: "application/json" });
     await user.upload(screen.getByLabelText("Choose settings profile JSON"), profile);
-    expect(await within(getSection("Backup and restore")).findByRole("alert")).toBeInTheDocument();
+    expect(await within(getSection("Backup and transfer")).findByRole("alert")).toBeInTheDocument();
 
     await user.upload(screen.getByLabelText("Choose settings profile JSON"), profile);
 
@@ -212,7 +212,7 @@ describe("SyncSettings settings profile transfer", () => {
     );
 
     await waitFor(() => {
-      expect(within(getSection("Backup and restore")).queryByRole("alert")).not.toBeInTheDocument();
+      expect(within(getSection("Backup and transfer")).queryByRole("alert")).not.toBeInTheDocument();
     });
     expect(commands.importSettingsProfile).toHaveBeenCalledWith('{"version":99}');
   });
@@ -226,7 +226,7 @@ describe("SyncSettings settings profile transfer", () => {
       new File(["a".repeat(SETTINGS_PROFILE_IMPORT_MAX_BYTES + 1)], "profile.json", { type: "application/json" }),
     );
 
-    const alert = await within(getSection("Backup and restore")).findByRole("alert");
+    const alert = await within(getSection("Backup and transfer")).findByRole("alert");
     expect(alert).toHaveTextContent(
       "Failed to import settings profile: The file is too large. Choose a settings file of 1.0 MiB or less.",
     );

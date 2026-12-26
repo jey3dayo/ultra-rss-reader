@@ -817,7 +817,8 @@ describe("SettingsModal", () => {
       } else {
         expect(useUiStore.getState()).toMatchObject({
           settingsOpen: true,
-          settingsAccountId: account.id,
+          settingsCategory: "sync",
+          settingsSyncAccountId: account.id,
           isAddFeedDialogOpen: false,
           subscriptionsWorkspace: null,
         });
@@ -826,6 +827,32 @@ describe("SettingsModal", () => {
       expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
     },
   );
+
+  it("keeps OPML focus after resolving unsaved edits before the first-run handoff", async () => {
+    const user = userEvent.setup();
+    const local = { ...sampleAccounts[0], id: "acc-local", kind: "Local", name: "First Local" };
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_accounts") return [local];
+      return undefined;
+    });
+    useUiStore.getState().openSettingsAccount(local.id);
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    const nameInput = await screen.findByRole("textbox", { name: "Name" });
+    await user.click(nameInput);
+    await user.clear(nameInput);
+    await user.type(nameInput, "Renamed Local");
+    act(() => {
+      useUiStore.setState({ settingsFirstRunIntent: { phase: "focus-opml", accountId: local.id } });
+    });
+
+    const confirmDialog = await screen.findByRole("dialog", { name: "Save your changes?" });
+    await user.click(within(confirmDialog).getByRole("button", { name: "Discard" }));
+
+    await waitFor(() => expect(useUiStore.getState().settingsCategory).toBe("sync"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Import OPML" })).toHaveFocus());
+    expect(useUiStore.getState().settingsFirstRunIntent).toBeNull();
+  });
 
   it.each(["Cancel", "Back to service selection"])(
     "clears the Local first-run choice when using %s without creating anything",

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { createWrapper } from "@tests/helpers/create-wrapper";
 import { createDeferred } from "@tests/helpers/deferred";
-import { sampleAccounts, sampleFeeds } from "@tests/helpers/fixtures";
+import { sampleAccounts } from "@tests/helpers/fixtures";
 import i18n from "@tests/helpers/i18n-setup";
 import { setupTauriMocks } from "@tests/helpers/tauri-mocks";
 import type { ReactNode } from "react";
@@ -62,15 +62,8 @@ type AccountDetailViewMockProps = {
     };
   };
   dangerZone: {
-    importLabel: string;
-    exportLabel: string;
-    onImport: (file: File) => Promise<void>;
-    onExport: () => void;
     disabled?: boolean;
-    dataSectionErrorMessage?: string | null;
-    localSyncNotice?: string;
-    localSyncOpenLabel?: string;
-    feedTagTransferNotice?: string;
+    dataNotice?: string;
     openSyncLabel?: string;
     onOpenSync?: () => void;
   };
@@ -192,33 +185,7 @@ vi.mock("@/components/settings/account-detail/view", () => ({
             </div>
           ))}
         </dl>
-        <input
-          data-testid="opml-import-input"
-          type="file"
-          accept=".opml,.xml"
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            if (file) {
-              props.dangerZone.onImport(file);
-            }
-          }}
-        />
-        {props.dangerZone.dataSectionErrorMessage ? (
-          <p role="alert">{props.dangerZone.dataSectionErrorMessage}</p>
-        ) : null}
-        <button type="button" onClick={() => {}} disabled={props.dangerZone.disabled}>
-          {props.dangerZone.importLabel}
-        </button>
-        <button type="button" onClick={props.dangerZone.onExport} disabled={props.dangerZone.disabled}>
-          {props.dangerZone.exportLabel}
-        </button>
-        {props.dangerZone.localSyncNotice ? <p>{props.dangerZone.localSyncNotice}</p> : null}
-        {props.dangerZone.onOpenSync && props.dangerZone.localSyncOpenLabel ? (
-          <button type="button" onClick={props.dangerZone.onOpenSync}>
-            {props.dangerZone.localSyncOpenLabel}
-          </button>
-        ) : null}
-        {props.dangerZone.feedTagTransferNotice ? <p>{props.dangerZone.feedTagTransferNotice}</p> : null}
+        {props.dangerZone.dataNotice ? <p>{props.dangerZone.dataNotice}</p> : null}
         {props.dangerZone.onOpenSync && props.dangerZone.openSyncLabel ? (
           <button type="button" onClick={props.dangerZone.onOpenSync}>
             {props.dangerZone.openSyncLabel}
@@ -228,19 +195,6 @@ vi.mock("@/components/settings/account-detail/view", () => ({
     );
   },
 }));
-
-async function findLatestImportHandler() {
-  await waitFor(() => {
-    expect(accountDetailViewSpy.mock.calls.at(-1)?.[0].dangerZone.onImport).toEqual(expect.any(Function));
-  });
-
-  const call = accountDetailViewSpy.mock.calls.at(-1);
-  if (!call) {
-    throw new Error("Expected account detail view props to be recorded");
-  }
-
-  return call[0].dangerZone.onImport;
-}
 
 describe("AccountDetail", () => {
   beforeEach(async () => {
@@ -254,48 +208,6 @@ describe("AccountDetail", () => {
 
   it("keeps the account detail account contract schema-derived", () => {
     expectTypeOf<AccountDetailAccount>().toEqualTypeOf<AccountDto>();
-  });
-
-  it("links the data section to feed tag JSON transfer on the sync screen", async () => {
-    const user = userEvent.setup();
-    setupTauriMocks((cmd) => {
-      if (cmd === "list_accounts") {
-        return [{ ...sampleAccounts[0], id: "acc-1", name: "Local fixture", kind: "Local", server_url: null }];
-      }
-      return undefined;
-    });
-
-    render(<AccountDetail />, { wrapper: createWrapper() });
-
-    expect(await screen.findByText("Feed tag JSON transfer is available from Sync and data.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Open Sync and data settings" }));
-
-    expect(useUiStore.getState()).toMatchObject({
-      settingsOpen: true,
-      settingsCategory: "sync",
-      settingsSyncAccountId: "acc-1",
-    });
-  });
-
-  it("links the data section to local sync folder settings on the sync screen", async () => {
-    const user = userEvent.setup();
-    setupTauriMocks((cmd) => {
-      if (cmd === "list_accounts") {
-        return [{ ...sampleAccounts[0], id: "acc-1", name: "Local fixture", kind: "Local", server_url: null }];
-      }
-      return undefined;
-    });
-
-    render(<AccountDetail />, { wrapper: createWrapper() });
-
-    expect(await screen.findByText("The local sync folder can be set up from Sync and data.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Open Sync and data" }));
-
-    expect(useUiStore.getState()).toMatchObject({
-      settingsOpen: true,
-      settingsCategory: "sync",
-      settingsSyncAccountId: "acc-1",
-    });
   });
 
   it("resets Secret edit and reveal state when switching FreshRSS accounts", async () => {
@@ -1804,165 +1716,38 @@ describe("AccountDetail", () => {
     },
   );
 
-  it("reports the actual OPML filename and opens the save location only when requested", async () => {
-    const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
-    showSaveDialogMock.mockReset();
-    showSaveDialogMock.mockResolvedValue("/tmp/private/FreshRSS-feeds.txt");
-
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
-      switch (cmd) {
-        case "list_accounts":
-          return [
-            {
-              id: "acc-1",
-              kind: "FreshRss",
-              name: "FreshRSS",
-              username: "user",
-              server_url: "https://freshrss.example.com",
-              sync_interval_secs: 3600,
-              sync_on_startup: true,
-              sync_on_wake: false,
-              sync_enabled: true,
-              keep_read_items_days: 30,
-            },
-          ];
-        case "export_opml_to_file":
-          return { file_name: "FreshRSS-feeds.txt.opml", export_id: "de305d54-75b4-431b-adb2-eb6b9e546014" };
-        case "reveal_exported_opml":
-          return null;
-        default:
-          return undefined;
-      }
-    });
-
-    render(<AccountDetail />, { wrapper: createWrapper() });
-    const exportButton = await screen.findByRole("button", {
-      name: "Export OPML",
-    });
-
-    fireEvent.click(exportButton);
-
-    await waitFor(() => {
-      expect(calls).toContainEqual(
-        expect.objectContaining({
-          cmd: "export_opml_to_file",
-          args: expect.objectContaining({ accountId: "acc-1", path: "/tmp/private/FreshRSS-feeds.txt" }),
-        }),
-      );
-    });
-    expect(showSaveDialogMock).toHaveBeenCalledWith({
-      defaultPath: "FreshRSS-feeds.opml",
-      filters: [{ name: "OPML", extensions: ["opml"] }],
-    });
-    await waitFor(() => expect(useUiStore.getState().toastMessage?.message).toBe("Saved to FreshRSS-feeds.txt.opml"));
-    expect(calls.some(({ cmd }) => cmd === "reveal_exported_opml")).toBe(false);
-    const [action] = useUiStore.getState().toastMessage?.actions ?? [];
-    expect(action?.label).toBe("Open save location");
-    await act(async () => action?.onClick());
-    expect(calls).toContainEqual(
-      expect.objectContaining({
-        cmd: "reveal_exported_opml",
-        args: { exportId: "de305d54-75b4-431b-adb2-eb6b9e546014" },
-      }),
-    );
-  });
-
-  it("summarizes OPML results and opens subscriptions for the importing Local account", async () => {
-    useUiStore.setState({ settingsOpen: true, settingsCategory: "accounts", selectedAccountId: "acc-2" });
-    const calls: Array<{ cmd: string; args: Record<string, unknown> }> = [];
-
-    setupTauriMocks((cmd, args) => {
-      calls.push({ cmd, args });
-
-      switch (cmd) {
-        case "list_accounts":
-          return [
-            {
-              id: "acc-1",
-              kind: "Local",
-              name: "Local",
-              username: null,
-              server_url: null,
-              sync_interval_secs: 3600,
-              sync_on_startup: true,
-              sync_on_wake: false,
-              sync_enabled: true,
-              keep_read_items_days: 30,
-            },
-          ];
-        case "import_opml":
-          return { feeds: [sampleFeeds[0]], duplicate_count: 2 };
-        default:
-          return undefined;
-      }
-    });
-
-    render(<AccountDetail />, { wrapper: createWrapper() });
-
-    const onImport = await findLatestImportHandler();
-    await act(async () => {
-      await onImport(new File(['<opml version="2.0"><body /></opml>'], "feeds.opml", { type: "text/xml" }));
-    });
-
-    await waitFor(() => {
-      expect(calls).toContainEqual({
-        cmd: "import_opml",
-        args: {
-          accountId: "acc-1",
-          opmlContent: '<opml version="2.0"><body /></opml>',
-        },
-      });
-    });
-    expect(useUiStore.getState().toastMessage).toEqual({
-      message: "OPML imported: 1 added, 2 duplicates skipped.",
-    });
-    expect(useUiStore.getState()).toMatchObject({
-      settingsOpen: false,
-      subscriptionsWorkspace: { accountId: "acc-1", kind: "index" },
-    });
-  });
-
-  it("wraps OPML import failures in the localized account toast", async () => {
-    const showToast = vi.fn();
-    useUiStore.setState({ showToast });
-
+  it("opens Sync and data with the selected account from the data guidance", async () => {
+    const user = userEvent.setup();
     setupTauriMocks((cmd) => {
-      switch (cmd) {
-        case "list_accounts":
-          return [
-            {
-              id: "acc-1",
-              kind: "Local",
-              name: "Local",
-              username: null,
-              server_url: null,
-              sync_interval_secs: 3600,
-              sync_on_startup: true,
-              sync_on_wake: false,
-              sync_enabled: true,
-              keep_read_items_days: 30,
-            },
-          ];
-        case "import_opml":
-          throw { type: "UserVisible", message: "Invalid OPML" };
-        default:
-          return undefined;
+      if (cmd === "list_accounts") {
+        return [
+          {
+            id: "acc-1",
+            kind: "FreshRss",
+            name: "FreshRSS",
+            username: "user",
+            server_url: "https://freshrss.example.com",
+            sync_interval_secs: 3600,
+            sync_on_startup: true,
+            sync_on_wake: false,
+            sync_enabled: true,
+            keep_read_items_days: 30,
+          },
+        ];
       }
+      return undefined;
     });
 
     render(<AccountDetail />, { wrapper: createWrapper() });
+    expect(
+      await screen.findByText("Set up sync folders and transfer your subscription list or feed tags."),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open Sync and data settings" }));
 
-    const onImport = await findLatestImportHandler();
-    await act(async () => {
-      await onImport(new File(["not opml"], "broken.opml", { type: "text/xml" }));
-    });
-
-    await waitFor(() => {
-      expect(showToast).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Failed to import OPML: Invalid OPML", severity: "error" }),
-      );
-      expect(screen.getByRole("alert")).toHaveTextContent("Failed to import OPML: Invalid OPML");
+    expect(useUiStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsCategory: "sync",
+      settingsSyncAccountId: "acc-1",
     });
   });
 

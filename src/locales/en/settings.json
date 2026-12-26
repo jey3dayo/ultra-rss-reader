@@ -312,7 +312,7 @@
     "privacy": "Choose the same sync folder on every device using this FreshRSS account. $t(common:terms.label_title) names and assignments are not encrypted. Use a private folder.",
     "auto_sync": "Syncs automatically when the app starts, after waking from sleep, when a regular sync completes, when subscriptions refresh, and when $t(common:terms.label_plural) are edited (including via MCP).",
     "actions_impact": "While paused, edits to $t(common:terms.label_plural) on this device are not exchanged with other devices. Changing folders keeps sync history and unsent changes. Finish syncing on every device first; if the server URL or username changed, disconnect sync before changing folders.",
-    "choose": "Choose a folder and start syncing",
+    "choose": "Choose folder",
     "retry_status": "Reload sync settings",
     "change_folder": "Change folder",
     "disconnect": "Disconnect sync",
@@ -348,7 +348,10 @@
     "summary_off": "Not set up",
     "summary_on": "On",
     "summary_paused": "Paused",
-    "summary_attention": "Needs attention"
+    "summary_attention": "Needs attention",
+    "server_url_invalid": "Fix the FreshRSS server URL in account settings.",
+    "status_label": "Status",
+    "folder_details": "Change folder and stop syncing"
   },
   "feed_tag_file": {
     "heading": "Transfer $t(common:terms.label_plural)",
@@ -482,6 +485,7 @@
     "export_opml_open_location_failed": "Couldn't open the save location. Check the folder you chose when saving.",
     "feed_tag_transfer_moved": "Feed tag JSON transfer is available from Sync and data.",
     "local_sync_moved": "The local sync folder can be set up from Sync and data.",
+    "opml_transfer_moved": "OPML import and export are available from Sync and data.",
     "exporting_opml": "Exporting OPML…",
     "local_sync_heading": "Local sync folder",
     "local_sync_summary": "Sync files contain subscription and article URLs plus article state.",
@@ -636,15 +640,18 @@
     "credential_save_failed": "Couldn’t save credentials: {{message}}",
     "saved_connection_unconfirmed": "Saved, but the connection couldn’t be confirmed: {{message}}",
     "password_recovery_required": "FreshRSS password could not be restored after a failed save. Re-enter your FreshRSS API password before reconnecting.",
-    "cloudflare_access_only_recovery_required": "Cloudflare Access credentials could not be restored after a failed save. Re-enter your Cloudflare Access credentials, or remove Access, before reconnecting."
+    "cloudflare_access_only_recovery_required": "Cloudflare Access credentials could not be restored after a failed save. Re-enter your Cloudflare Access credentials, or remove Access, before reconnecting.",
+    "local_sync_operations": "Operation files",
+    "local_sync_save_first": "Save the changed folder first.",
+    "data_moved_notice": "Set up sync folders and transfer your subscription list or feed tags."
   },
   "sync": {
     "heading": "Sync and data",
     "subtitle": "Manage sync folders, backups, and data transfer.",
     "folder_heading": "Sync folder",
     "freshrss_required": "Add a FreshRSS account to set up a sync folder.",
-    "local_heading": "Folder sync for local accounts",
-    "local_note": "For local accounts only. Choose a different folder from the one used for feed tag sync.",
+    "local_heading": "Local account sync",
+    "local_note": "Choose a different folder from the one used for feed tag sync.",
     "manual_account": "Target account",
     "last_sync": "Last synced",
     "last_sync_never": "Not synced yet",
@@ -657,7 +664,13 @@
     "opening_folder": "Opening folder…",
     "open_folder_failed": "Could not open the folder. Check that it still exists.",
     "sync_heading": "Sync",
-    "open_settings": "Open Sync and data"
+    "open_settings": "Open Sync and data settings",
+    "synced_data_heading": "Synced data",
+    "synced_data_feed_tags": "Feed tags",
+    "synced_data_feed_tags_description": "Syncs feed tags and their feed assignments. Does not change FreshRSS subscriptions or categories.",
+    "local_description": "Sync subscriptions, article URLs, and article state with operation files.",
+    "folder_unset": "Not set",
+    "folder_sync_heading": "Folder sync"
   },
   "data": {
     "heading": "Data management",
@@ -665,7 +678,7 @@
     "database_size": "Database size (KiB/MiB)",
     "database_size_loading": "Loading…",
     "database_size_error": "Unavailable",
-    "safety": "Backup and restore",
+    "safety": "Backup and transfer",
     "safety_summary": "Restore outside the app: quit it first and confirm the account and item count.",
     "safety_description": "Make sure you can roll back before changing data.",
     "safety_info_aria_label": "Show backup and restore steps",
@@ -717,10 +730,16 @@
     "credential_storage_cleanup_incomplete": "Credential storage changed, but credentials could not be removed from the previous store. Switch again or remove them manually",
     "credential_storage_failed": "Could not change credential storage: {{message}}",
     "credential_storage_load_failed": "Couldn't load the credential storage setting. Saved credentials and the storage location are unchanged. Reopen Sync and data settings to try loading again.",
-    "backup_target_database": "App database",
+    "backup_target_database": "Database backup",
     "backup_row_description": "Save the current database while the app is running. To restore, quit the app and replace it outside the app.",
     "settings_profile_transfer_description": "This is a settings transfer file, not a backup of your article library or credentials. It includes settings, account details, article tag definitions and colors, and mute keywords, but not the article library or credentials. It contains server URLs and usernames, so keep it private.",
-    "feed_tag_transfer_target": "Feed tags (JSON)"
+    "feed_tag_transfer_target": "Feed tags (JSON)",
+    "other": "Other",
+    "opml_target": "Subscription list (OPML)",
+    "opml_row_description": "Export your subscriptions to an OPML file or import them from an OPML file.",
+    "opml_account": "Subscription list account",
+    "optimize_row": "Optimize database",
+    "opml_import_summary": "{{added}} added, {{duplicates}} duplicates skipped"
   },
   "history_and_logs": {
     "heading": "History and logs",

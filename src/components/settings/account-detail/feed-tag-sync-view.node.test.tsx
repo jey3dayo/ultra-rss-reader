@@ -12,7 +12,6 @@ import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
 import i18n from "@/lib/i18n";
 import { queryKeys, resolveDeleteFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
-import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
 import { FeedTagSyncView } from "./feed-tag-sync-view";
 
@@ -86,14 +85,13 @@ it("reports a device-only conflict without presenting a merge action", () => {
       }}
     />,
   );
-  expect(view.getByRole("status")).toBeDefined();
-  const buttons = view.getAllByRole("button");
-  expect(buttons).toHaveLength(4);
-  fireEvent.click(buttons[2]);
+  expect(view.getByText(/Pick.*Archive/)).toBeDefined();
+  expect(view.queryByRole("button", { name: /merge|統合/i })).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: /change_folder|Change folder|フォルダを変更/u }));
   expect(change).toHaveBeenLastCalledWith({ action: "change_folder" });
-  fireEvent.click(buttons[3]);
+  fireEvent.click(view.getByRole("button", { name: /disconnect|同期を解除/i }));
   expect(change).toHaveBeenCalledTimes(1);
-  fireEvent.click(view.getAllByRole("button")[3]);
+  fireEvent.click(view.getByRole("button", { name: /Disconnect this device|この端末の同期を解除/i }));
   expect(change).toHaveBeenLastCalledWith({ action: "disconnect" });
 });
 
@@ -640,70 +638,55 @@ it.each([
   }
 });
 
-it("collapses again when attention clears without a manual close", async () => {
-  const disclosure = (status: Parameters<typeof FeedTagSyncView>[0]["status"]) => (
-    <FeedTagSyncDisclosureContext.Provider value>
-      <FeedTagSyncView accountId="a" change={vi.fn()} failed={false} pending={false} retry={vi.fn()} status={status} />
-    </FeedTagSyncDisclosureContext.Provider>
+it.each([false, true])("always shows the sync folder privacy warning (configured: %s)", (configured) => {
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={{
+        configured,
+        enabled: false,
+        report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+        changes: [],
+      }}
+    />,
   );
-  const attention = {
-    configured: true,
-    enabled: true,
-    changes: [],
-    report: { conflicts: [], local_conflicts: [], unmatched: 1 },
-  };
-  const clean = {
-    configured: true,
-    enabled: true,
-    changes: [],
-    report: { conflicts: [], local_conflicts: [], unmatched: 0 },
-  };
-  const view = render(disclosure(clean));
-  const details = () => view.container.querySelector("details");
-  expect(details()?.open).toBe(false);
-  view.rerender(disclosure(attention));
-  await waitFor(() => expect(details()?.open).toBe(true));
-  view.rerender(disclosure(clean));
-  await waitFor(() => expect(details()?.open).toBe(false));
+  const warning = view.getByText(/not encrypted|暗号化されません/u);
+  expect(warning.closest("details")).toBeNull();
 });
 
-it("re-opens the disclosure when attention returns after a manual collapse", async () => {
-  const disclosure = (status: Parameters<typeof FeedTagSyncView>[0]["status"]) => (
-    <FeedTagSyncDisclosureContext.Provider value>
-      <FeedTagSyncView accountId="a" change={vi.fn()} failed={false} pending={false} retry={vi.fn()} status={status} />
-    </FeedTagSyncDisclosureContext.Provider>
-  );
-  const attention = {
+it("opens folder details automatically only when reconnect is required", () => {
+  const status = (reconnect: boolean) => ({
     configured: true,
     enabled: true,
-    changes: [],
-    report: { conflicts: [], local_conflicts: [], unmatched: 1 },
-  };
-  const clean = {
-    configured: true,
-    enabled: true,
+    reconnect_required: reconnect,
     changes: [],
     report: { conflicts: [], local_conflicts: [], unmatched: 0 },
-  };
-  const view = render(disclosure(attention));
+  });
+  const view = render(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={status(false)}
+    />,
+  );
   const details = () => view.container.querySelector("details");
-  const collapse = () => {
-    const element = details();
-    if (!element) throw new Error("The disclosure element must be rendered");
-    element.open = false;
-    fireEvent(element, new Event("toggle"));
-  };
+  expect(details()?.open).toBe(false);
+  view.rerender(
+    <FeedTagSyncView
+      accountId="a"
+      change={vi.fn()}
+      failed={false}
+      pending={false}
+      retry={vi.fn()}
+      status={status(true)}
+    />,
+  );
   expect(details()?.open).toBe(true);
-  collapse();
-  expect(details()?.open).toBe(false);
-  view.rerender(disclosure(attention));
-  await waitFor(() => expect(details()?.open).toBe(false));
-  view.rerender(disclosure(clean));
-  await waitFor(() => expect(details()?.open).toBe(false));
-  view.rerender(disclosure(attention));
-  await waitFor(() => expect(details()?.open).toBe(true));
-  collapse();
-  expect(details()?.open).toBe(false);
-  view.rerender(disclosure(attention));
-  await waitFor(() => expect(details()?.open).toBe(false));
 });

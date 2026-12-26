@@ -131,11 +131,6 @@ function SnapshotBackedAccountDetail({
       dangerZone={{
         ...viewProps.dangerZone,
         focusOpmlImport,
-        onOpmlImportFocused: () => {
-          if (useUiStore.getState().settingsFirstRunIntent === firstRunIntent) {
-            useUiStore.setState({ settingsFirstRunIntent: null });
-          }
-        },
       }}
     />
   );
@@ -332,7 +327,14 @@ function SettingsModalContent({ notifications }: SettingsModalProps) {
       useUiStore.getState().showToast({ message: t("search_locked"), severity: "warning" });
       return;
     }
-    guardLeave(() => openSettings(category, accountId));
+    guardLeave(() => {
+      const intent = useUiStore.getState().settingsFirstRunIntent;
+      openSettings(category, accountId);
+      // openSettings clears the first-run intent; keep it so the sync screen can focus the OPML import.
+      if (category === "sync" && intent?.phase === "focus-opml" && intent.accountId === accountId) {
+        useUiStore.setState({ settingsFirstRunIntent: intent });
+      }
+    });
   };
 
   const { focusRequest, onFocusResult } = useSettingsSearchNavigation({
