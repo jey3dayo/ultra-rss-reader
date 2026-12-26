@@ -1,4 +1,4 @@
-import { ArrowRight, Settings2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagDto, FeedTaggedArticleScope } from "@/api/tauri-commands";
@@ -42,18 +42,16 @@ export function SidebarFeedTags({ accountId, density }: { accountId: string; den
         title={t("feed_tags.title")}
         isOpen={isSectionOpen}
         onToggle={() => setIsSectionOpen((open) => !open)}
-        headerAction={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-6 shrink-0"
-            aria-label={t("feed_tags.manage_settings")}
-            title={t("feed_tags.manage_settings")}
-            onClick={() => openSettings("labels")}
-          >
-            <Settings2 aria-hidden="true" className="size-3.5" />
-          </Button>
+        contextMenu={
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+              <ContextMenu.Popup className={contextMenuStyles.popup}>
+                <ContextMenu.Item className={contextMenuStyles.item} onClick={() => openSettings("labels")}>
+                  {t("feed_tags.manage_menu")}
+                </ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
         }
         bodyClassName="space-y-0 pb-2"
       >

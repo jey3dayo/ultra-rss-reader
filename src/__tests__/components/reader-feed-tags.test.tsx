@@ -316,10 +316,43 @@ describe("reader labels", () => {
     render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
     const labels = within(await screen.findByRole("region", { name: "Feed tags" }));
     expect(await labels.findByText("No feed tags yet")).toBeVisible();
-    fireEvent.click(labels.getByRole("button", { name: "Manage feed tags in Settings" }));
+    expect(labels.queryByRole("button", { name: "Manage feed tags in Settings" })).toBeNull();
+    fireEvent.contextMenu(labels.getByRole("button", { name: "Feed tags" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Manage feed tags" }));
     expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
     fireEvent.click(labels.getByRole("button", { name: "Open subscriptions" }));
     expect(useUiStore.getState().subscriptionsWorkspace).toMatchObject({ kind: "index", accountId: "acc-1" });
+  });
+
+  it("opens feed tag management from the collapsed header menu via keyboard without toggling", async () => {
+    const user = userEvent.setup();
+    setupTauriMocks((cmd) => {
+      if (cmd === "list_feed_tags") return [tag];
+      if (cmd === "count_feed_tagged_unread_articles") return 0;
+      return undefined;
+    });
+    const { wrapper } = createQueryWrapper();
+    render(<SidebarFeedTags accountId="acc-1" density="normal" />, { wrapper });
+    await screen.findByRole("button", { name: "Work" });
+    act(() => useUiStore.getState().setIsFeedTagsSectionOpen(false));
+    const header = screen.getByRole("button", { name: "Feed tags" });
+    expect(header).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.contextMenu(header);
+    expect(await screen.findByRole("menuitem", { name: "Manage feed tags" })).toBeVisible();
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
+    await user.keyboard("{Escape}");
+
+    header.focus();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(await screen.findByRole("menuitem", { name: "Manage feed tags" })).toBeVisible();
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
+    await user.keyboard("{Escape}");
+
+    fireEvent.keyDown(header, { key: "ContextMenu" });
+    await user.click(await screen.findByRole("menuitem", { name: "Manage feed tags" }));
+    expect(useUiStore.getState()).toMatchObject({ settingsOpen: true, settingsCategory: "labels" });
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
   });
 
   it("collapses and expands the section from its header toggle and keeps the state in the store", async () => {
@@ -333,6 +366,8 @@ describe("reader labels", () => {
     await screen.findByRole("button", { name: "Work" });
     const toggle = screen.getByRole("button", { name: "Feed tags" });
     const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(toggle.parentElement).toHaveClass("px-3", "pt-3", "pb-1.5");
+    expect(toggle.parentElement?.children).toHaveLength(1);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(panel).toHaveAttribute("data-state", "open");
     fireEvent.click(toggle);
@@ -345,6 +380,11 @@ describe("reader labels", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(panel).toHaveAttribute("data-state", "open");
     expect(panel).not.toHaveAttribute("inert");
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(false);
+    await userEvent.keyboard(" ");
+    expect(useUiStore.getState().isFeedTagsSectionOpen).toBe(true);
   });
 
   it("opens an account from the sidebar and keeps all-mode searches tagged across folders", async () => {
