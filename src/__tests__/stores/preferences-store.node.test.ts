@@ -650,6 +650,31 @@ describe("usePreferencesStore preferences", () => {
     expect(document.documentElement).not.toHaveClass("vertical-wipe-transition");
   });
 
+  it("ignores a stale view transition callback after a newer theme switch", () => {
+    const callbacks: ViewTransitionUpdateCallback[] = [];
+    const startViewTransition = vi
+      .fn<(callback: ViewTransitionUpdateCallback) => ViewTransition>()
+      .mockImplementation((callback) => {
+        callbacks.push(callback);
+        return createViewTransition(Promise.resolve());
+      });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: startViewTransition,
+    });
+
+    usePreferencesStore.getState().setPref("theme", "dark");
+    usePreferencesStore.getState().setPref("theme", "light");
+
+    callbacks[1]?.();
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+
+    callbacks[0]?.();
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+  });
+
   it("switches themes immediately when reduced motion is requested", () => {
     const startViewTransition = vi.fn((callback: ViewTransitionUpdateCallback): ViewTransition => {
       callback();

@@ -225,10 +225,13 @@ describe("BrowserView", () => {
   let commands: MockTauriCommandCall[];
   let getBoundingClientRectSpy: ReturnType<typeof vi.spyOn>;
   let previousThemeDuration: string;
+  let previousThemeWipeDuration: string;
 
   beforeEach(() => {
     previousThemeDuration = document.documentElement.style.getPropertyValue("--motion-duration-theme");
+    previousThemeWipeDuration = document.documentElement.style.getPropertyValue("--motion-duration-theme-wipe");
     document.documentElement.style.setProperty("--motion-duration-theme", "180ms");
+    document.documentElement.style.setProperty("--motion-duration-theme-wipe", "500ms");
     commands = [];
     listenMock.mockClear();
     registeredHandlers.clear();
@@ -276,6 +279,11 @@ describe("BrowserView", () => {
       document.documentElement.style.removeProperty("--motion-duration-theme");
     } else {
       document.documentElement.style.setProperty("--motion-duration-theme", previousThemeDuration);
+    }
+    if (previousThemeWipeDuration === "") {
+      document.documentElement.style.removeProperty("--motion-duration-theme-wipe");
+    } else {
+      document.documentElement.style.setProperty("--motion-duration-theme-wipe", previousThemeWipeDuration);
     }
     vi.useRealTimers();
   });
@@ -620,7 +628,7 @@ describe("BrowserView", () => {
     expect(wipeOverlay).toHaveClass(MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME);
     expect(wipeOverlay).toHaveAttribute("aria-hidden", "true");
 
-    act(() => vi.advanceTimersByTime(179));
+    act(() => vi.advanceTimersByTime(499));
     expect(screen.getByTestId("browser-theme-wipe-overlay")).toBeInTheDocument();
 
     act(() => vi.advanceTimersByTime(1));
@@ -792,6 +800,75 @@ describe("BrowserView", () => {
 
     act(() => {
       reducedMotionQuery.dispatch(true);
+    });
+    expect(screen.queryByTestId("browser-theme-wipe-overlay")).not.toBeInTheDocument();
+  });
+
+  it("keeps the newer wipe overlay until its own timer after a rapid theme switch", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+
+    useUiStore.setState({
+      selectedArticleId: "art-1",
+      contentMode: "browser",
+      browserUrl: "https://example.com/article",
+    });
+
+    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("browser-overlay-shell")).toHaveAttribute("data-open", "true");
+    });
+
+    act(() => {
+      usePreferencesStore.getState().setPref("theme", "dark");
+    });
+    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      usePreferencesStore.getState().setPref("theme", "light");
+    });
+    const latestWipe = screen.getByTestId("browser-theme-wipe-overlay");
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByTestId("browser-theme-wipe-overlay")).toBe(latestWipe);
+
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByTestId("browser-theme-wipe-overlay")).not.toBeInTheDocument();
+  });
+
+  it("leaves no wipe overlay behind when the web preview closes mid-wipe", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+
+    useUiStore.setState({
+      selectedArticleId: "art-1",
+      contentMode: "browser",
+      browserUrl: "https://example.com/article",
+    });
+
+    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("browser-overlay-shell")).toHaveAttribute("data-open", "true");
+    });
+
+    act(() => {
+      usePreferencesStore.getState().setPref("theme", "dark");
+    });
+    expect(screen.getByTestId("browser-theme-wipe-overlay")).toBeInTheDocument();
+
+    act(() => {
+      useUiStore.setState({ contentMode: "reader", browserUrl: null });
+    });
+    expect(screen.queryByTestId("browser-overlay-shell")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-theme-wipe-overlay")).not.toBeInTheDocument();
+
+    act(() => {
+      useUiStore.setState({
+        selectedArticleId: "art-1",
+        contentMode: "browser",
+        browserUrl: "https://example.com/article",
+      });
     });
     expect(screen.queryByTestId("browser-theme-wipe-overlay")).not.toBeInTheDocument();
   });

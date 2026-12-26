@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "r
 import { createPortal } from "react-dom";
 import { useBrowserViewController } from "@/components/reader/hooks/browser/use-browser-view-controller";
 import { MOTION_BROWSER_OVERLAY_CLASS_NAME, MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME } from "@/constants/motion";
-import { getThemeTransitionDurationMs } from "@/lib/dom/theme-transition-duration";
+import { getThemeWipeDurationMs } from "@/lib/dom/theme-transition-duration";
 import { subscribeMatchMediaChange } from "@/lib/runtime/match-media-listener";
 import { resolvePreferenceValue } from "@/schemas/preference-values";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -115,7 +115,7 @@ function BrowserThemeWipeOverlay() {
         return;
       }
       setWipeKey(0);
-    }, getThemeTransitionDurationMs(document.documentElement));
+    }, getThemeWipeDurationMs(document.documentElement));
 
     return undefined;
   }, [reducedMotion, resolvedTheme]);

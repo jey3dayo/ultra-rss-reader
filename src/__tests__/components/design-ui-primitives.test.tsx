@@ -169,7 +169,8 @@ const expectGlobalCssToContainMotionContract = () => {
 describe("Design-themed UI primitives", () => {
   it("uses the shared theme duration for theme wipes and fallback paint transitions and keeps reduced motion immediate", () => {
     expectGlobalCssToContain("--motion-duration-theme: 180ms;");
-    expectMotionCssToContain("animation: vertical-wipe var(--motion-duration-theme) ease-in-out forwards;");
+    expectGlobalCssToContain("--motion-duration-theme-wipe: 500ms;");
+    expectMotionCssToContain("animation: vertical-wipe var(--motion-duration-theme-wipe) ease-in-out forwards;");
     expectMotionCssToContain(
       "html.vertical-wipe-transition::view-transition-new(root),\n  .motion-browser-theme-wipe-overlay {\n    animation: none;",
     );
