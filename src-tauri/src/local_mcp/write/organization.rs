@@ -140,66 +140,15 @@ impl OrganizationWrites {
         self.expire();
         let preview_id = control.preview_id.ok_or(Failure::PreviewRequired)?;
         let digest = request_digest(preview_id, mutation)?;
-        if let Some((recorded, result)) = conn.query_row(
-            "SELECT request_digest, result FROM local_mcp_organization_receipts WHERE grant_id=?1 AND request_id=?2",
-            params![grant, control.request_id.to_string()],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-        ).optional().map_err(|_| Failure::Unavailable)? {
-            if recorded != digest {
-                return Err(Failure::RequestIdConflict);
-            }
-            return serde_json::from_str(&result).map(Prepared::Replay).map_err(|_| Failure::Unavailable);
+        if let Some(result) = replay_receipt(conn, grant, control.request_id, &digest)? {
+            return Ok(Prepared::Replay(result));
         }
-        if let Some((recorded, recovery)) = conn.query_row(
-            "SELECT request_digest, recovery FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2",
-            params![grant, control.request_id.to_string()],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-        ).optional().map_err(|_| Failure::Unavailable)? {
+        if let Some((recorded, recovery)) = load_pending_recovery(conn, grant, control.request_id)?
+        {
             if recorded != digest {
                 return Err(Failure::RequestIdConflict);
             }
-            let plan = match mutation {
-                Mutation::MoveToFolder {
-                    subscription_id,
-                    folder_id,
-                } => {
-                    let recovery =
-                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
-                    Plan::Move(folders::resume(
-                        conn,
-                        account,
-                        subscription_id,
-                        folder_id,
-                        &recovery,
-                    )?)
-                }
-                Mutation::MoveSubscriptionsToFolder {
-                    subscription_ids,
-                    folder_id,
-                } => {
-                    let recoveries: Vec<folders::MoveRecovery> =
-                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
-                    Plan::MoveBatch(folders::resume_batch(
-                        conn,
-                        account,
-                        subscription_ids,
-                        folder_id,
-                        &recoveries,
-                    )?)
-                }
-                Mutation::RenameFolder { folder_id, name } => {
-                    let recovery: folders::RenameRecovery =
-                        serde_json::from_str(&recovery).map_err(|_| Failure::Unavailable)?;
-                    Plan::RenameFolder(folders::resume_rename(
-                        conn,
-                        account,
-                        folder_id,
-                        name,
-                        &recovery,
-                    )?)
-                }
-                _ => return Err(Failure::RequestIdConflict),
-            };
+            let plan = resume_pending_plan(conn, account, mutation, &recovery)?;
             return Ok(Prepared::Apply {
                 plan,
                 digest,
@@ -208,14 +157,7 @@ impl OrganizationWrites {
                 preview_matches: true,
             });
         }
-        let (key, preview) = self
-            .previews
-            .iter()
-            .find(|((owner, _), p)| *owner == client && p.id == preview_id)
-            .ok_or(Failure::PreviewRequired)?;
-        if key.1 == control.request_id {
-            return Err(Failure::InvalidInput);
-        }
+        let preview = self.find_preview(client, preview_id, control.request_id)?;
         if preview.mutation != *mutation {
             return Err(Failure::PreviewChanged);
         }
@@ -226,26 +168,7 @@ impl OrganizationWrites {
                 error
             }
         })?;
-        let mut settled = false;
-        let mut preview_matches = true;
-        if current != preview.plan {
-            settled = matches!(
-                (&preview.plan, &current),
-                (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
-                    if expected.settles(current)
-            );
-            let allowed_recovery = matches!(
-                (&preview.plan, &current),
-                (Plan::Unsubscribe(expected), Plan::Unsubscribe(current))
-                    if current.fresh_rss() && expected.same_target(current)
-            );
-            if !settled && !allowed_recovery {
-                return Err(Failure::PreviewChanged);
-            }
-            if allowed_recovery {
-                preview_matches = false;
-            }
-        }
+        let (settled, preview_matches) = compare_preview(preview, &current)?;
         Ok(Prepared::Apply {
             plan: current,
             digest,
@@ -255,10 +178,119 @@ impl OrganizationWrites {
         })
     }
 
+    fn find_preview(
+        &self,
+        client: Uuid,
+        preview_id: Uuid,
+        request_id: Uuid,
+    ) -> Result<&Preview, Failure> {
+        let (key, preview) = self
+            .previews
+            .iter()
+            .find(|((owner, _), p)| *owner == client && p.id == preview_id)
+            .ok_or(Failure::PreviewRequired)?;
+        if key.1 == request_id {
+            return Err(Failure::InvalidInput);
+        }
+        Ok(preview)
+    }
+
     pub(super) fn complete(&mut self, control: &Control) {
         self.previews
             .retain(|_, p| Some(p.id) != control.preview_id);
     }
+}
+
+fn replay_receipt(
+    conn: &Connection,
+    grant: &str,
+    request_id: Uuid,
+    digest: &str,
+) -> Result<Option<Value>, Failure> {
+    let Some((recorded, result)) = conn
+        .query_row(
+            "SELECT request_digest, result FROM local_mcp_organization_receipts WHERE grant_id=?1 AND request_id=?2",
+            params![grant, request_id.to_string()],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )
+        .optional()
+        .map_err(|_| Failure::Unavailable)?
+    else {
+        return Ok(None);
+    };
+    if recorded != digest {
+        return Err(Failure::RequestIdConflict);
+    }
+    serde_json::from_str(&result)
+        .map(Some)
+        .map_err(|_| Failure::Unavailable)
+}
+
+fn load_pending_recovery(
+    conn: &Connection,
+    grant: &str,
+    request_id: Uuid,
+) -> Result<Option<(String, String)>, Failure> {
+    conn.query_row(
+        "SELECT request_digest, recovery FROM local_mcp_pending_folder_moves WHERE grant_id=?1 AND request_id=?2",
+        params![grant, request_id.to_string()],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+    )
+    .optional()
+    .map_err(|_| Failure::Unavailable)
+}
+
+fn resume_pending_plan(
+    conn: &Connection,
+    account: &str,
+    mutation: &Mutation,
+    recovery: &str,
+) -> Result<Plan, Failure> {
+    match mutation {
+        Mutation::MoveToFolder {
+            subscription_id,
+            folder_id,
+        } => {
+            let recovery = serde_json::from_str(recovery).map_err(|_| Failure::Unavailable)?;
+            folders::resume(conn, account, subscription_id, folder_id, &recovery).map(Plan::Move)
+        }
+        Mutation::MoveSubscriptionsToFolder {
+            subscription_ids,
+            folder_id,
+        } => {
+            let recoveries: Vec<folders::MoveRecovery> =
+                serde_json::from_str(recovery).map_err(|_| Failure::Unavailable)?;
+            folders::resume_batch(conn, account, subscription_ids, folder_id, &recoveries)
+                .map(Plan::MoveBatch)
+        }
+        Mutation::RenameFolder { folder_id, name } => {
+            let recovery: folders::RenameRecovery =
+                serde_json::from_str(recovery).map_err(|_| Failure::Unavailable)?;
+            folders::resume_rename(conn, account, folder_id, name, &recovery)
+                .map(Plan::RenameFolder)
+        }
+        _ => Err(Failure::RequestIdConflict),
+    }
+}
+
+fn compare_preview(preview: &Preview, current: &Plan) -> Result<(bool, bool), Failure> {
+    if current == &preview.plan {
+        return Ok((false, true));
+    }
+    let settled = matches!(
+        (&preview.plan, current),
+        (Plan::RenameSubscription(expected), Plan::RenameSubscription(current))
+            if expected.settles(current)
+    );
+    let allowed_recovery = matches!(
+        (&preview.plan, current),
+        (Plan::Unsubscribe(expected), Plan::Unsubscribe(current))
+            if current.fresh_rss() && expected.same_target(current)
+    );
+    if !settled && !allowed_recovery {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok((settled, !allowed_recovery))
 }
 
 impl Preview {
