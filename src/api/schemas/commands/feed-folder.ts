@@ -39,6 +39,7 @@ export const getFeedSiteDomainApprovalArgs = s.object({
 export const setFeedSiteDomainApprovalArgs = s.object({
   feedId: nonBlankTrimmedIdSchema,
   approved: v.boolean(),
+  candidateDomain: v.nullable(nonBlankTrimmedIdSchema),
 });
 export const updateFeedDisplaySettingsArgs = s.object({
   feedId: nonBlankTrimmedIdSchema,

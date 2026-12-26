@@ -371,11 +371,18 @@ export function getMockFeedSiteDomainApproval({ feedId }: ParsedBrowserMockArgs<
 export function setMockFeedSiteDomainApproval({
   feedId,
   approved,
+  candidateDomain,
 }: ParsedBrowserMockArgs<"set_feed_site_domain_approval">) {
   const current = buildMockFeedSiteDomainApproval(feedId);
   if (approved) {
     if (current.candidate_domain === null) {
       throw { type: "UserVisible", message: "Feed has no publishable site domain" };
+    }
+    if (candidateDomain !== current.candidate_domain) {
+      throw {
+        type: "UserVisible",
+        message: "Site domain candidate changed; review the current domain before approving",
+      };
     }
     mockSiteDomainApprovals.set(feedId, current.candidate_domain);
   } else {

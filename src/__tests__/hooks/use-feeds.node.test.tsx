@@ -71,6 +71,11 @@ describe("useImportOpml", () => {
       expect(failures).toEqual([
         [
           { actionOwner: "opml-import", queryKey: queryKeys.feeds.root, error: invalidationError },
+          {
+            actionOwner: "opml-import",
+            queryKey: queryKeys.feedSiteDomainApproval.root,
+            error: invalidationError,
+          },
           { actionOwner: "opml-import", queryKey: queryKeys.folders.root, error: invalidationError },
         ],
       ]);

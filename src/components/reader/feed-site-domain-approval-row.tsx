@@ -65,7 +65,7 @@ export function FeedSiteDomainApprovalRow({ feedId, enabled, disabled }: FeedSit
           disabled={controlDisabled}
           onClick={() => {
             if (controlDisabled) return;
-            mutation.mutate({ feedId, approved: !data.published });
+            mutation.mutate({ feedId, approved: !data.published, candidateDomain: data.candidate_domain });
           }}
         >
           {data.published ? t("site_domain_approval_revoke") : t("site_domain_approval_approve")}

@@ -3,9 +3,11 @@ import { mockAccounts } from "@/dev/mock-data";
 import { resetDevMockDataState } from "@/dev/mock-state";
 import {
   createMockFolder,
+  getMockFeedSiteDomainApproval,
   listMockFolders,
   reorderMockFoldersManually,
   resetMockFolderOrder,
+  setMockFeedSiteDomainApproval,
 } from "./mock-account-feed-commands";
 
 beforeEach(resetDevMockDataState);
@@ -30,4 +32,19 @@ it("reorders and resets only the selected account's mock folders", () => {
   expect(resetMockFolderOrder({ accountId, orderedFolderIds: originalIds })).toEqual(originalFolders);
   expect(mockAccounts.find(({ id }) => id === accountId)?.folder_order_mode).toBe("name");
   expect(listMockFolders({ accountId: otherAccountId })).toEqual(otherFolders);
+});
+
+it("rejects approving a site domain candidate that no longer matches the feed", () => {
+  const feedId = "feed-automaton";
+  expect(getMockFeedSiteDomainApproval({ feedId }).candidate_domain).toBe("automaton-media.com");
+
+  expect(() => setMockFeedSiteDomainApproval({ feedId, approved: true, candidateDomain: "old.example.com" })).toThrow();
+  expect(getMockFeedSiteDomainApproval({ feedId }).published).toBe(false);
+
+  expect(
+    setMockFeedSiteDomainApproval({ feedId, approved: true, candidateDomain: "automaton-media.com" }).published,
+  ).toBe(true);
+  expect(
+    setMockFeedSiteDomainApproval({ feedId, approved: false, candidateDomain: "stale.example.com" }).published,
+  ).toBe(false);
 });

@@ -37,6 +37,9 @@ export function mockSiteDomain(feeds: readonly FeedDto[], cmd: string, args: Val
     const candidate = candidateDomain(feed);
     if (args.approved) {
       if (candidate === null) throw new Error("Feed has no publishable site domain");
+      if (args.candidateDomain !== candidate) {
+        throw new Error("Site domain candidate changed; review the current domain before approving");
+      }
       approvals.set(feed.id, candidate);
     } else {
       approvals.delete(feed.id);

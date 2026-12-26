@@ -185,11 +185,12 @@ pub fn set_feed_site_domain_approval(
     state: State<'_, AppState>,
     feed_id: String,
     approved: bool,
+    candidate_domain: Option<String>,
 ) -> Result<FeedSiteDomainApprovalDto, AppError> {
     let db = lock_db(&state.db)?;
     let repo = SqliteFeedRepository::new(db.writer());
     let approval = repo
-        .set_site_domain_approval(&FeedId(feed_id), approved)?
+        .set_site_domain_approval(&FeedId(feed_id), approved, candidate_domain.as_deref())?
         .ok_or_else(|| AppError::UserVisible {
             message: "Feed not found".into(),
         })?;

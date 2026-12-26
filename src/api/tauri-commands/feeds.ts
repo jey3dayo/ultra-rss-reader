@@ -141,9 +141,9 @@ export const getFeedSiteDomainApproval = (feedId: string) =>
     { feedId },
   );
 
-export const setFeedSiteDomainApproval = (feedId: string, approved: boolean) =>
+export const setFeedSiteDomainApproval = (feedId: string, approved: boolean, candidateDomain: string | null) =>
   safeInvoke(
     "set_feed_site_domain_approval",
     { response: FeedSiteDomainApprovalDtoSchema, args: setFeedSiteDomainApprovalArgs },
-    { feedId, approved },
+    { feedId, approved, candidateDomain },
   );

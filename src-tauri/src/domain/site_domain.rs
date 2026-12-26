@@ -44,7 +44,8 @@ fn parse_http_host(raw_url: &str) -> Option<String> {
     if !matches!(url.scheme(), "http" | "https") {
         return None;
     }
-    url.host_str().map(str::to_ascii_lowercase)
+    url.host_str()
+        .map(|host| host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase())
 }
 
 fn is_transform_host(host: &str) -> bool {
@@ -291,6 +292,26 @@ mod tests {
                 "should reject filter literal {input:?}"
             );
         }
+    }
+
+    #[test]
+    fn classifies_transform_hosts_even_with_trailing_dot_or_case() {
+        for url in [
+            "http://manga-feeds/feed.xml",
+            "http://manga-feeds./feed.xml",
+            "http://MANGA-FEEDS./feed.xml",
+            "http://manga-feeds.default.svc.cluster.local./feed.xml",
+        ] {
+            assert_eq!(
+                classify_source_kind(url),
+                SourceKind::Transform,
+                "should classify {url} as transform"
+            );
+        }
+        assert_eq!(
+            classify_source_kind("https://example.com/feed.xml"),
+            SourceKind::Unknown
+        );
     }
 
     #[test]

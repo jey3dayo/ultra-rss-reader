@@ -1449,7 +1449,7 @@ fn site_domain_approval_survives_title_change_and_resync_but_revokes_on_url_or_c
     repo.save(&feed).unwrap();
 
     let approved = repo
-        .set_site_domain_approval(&feed.id, true)
+        .set_site_domain_approval(&feed.id, true, Some("example.com"))
         .unwrap()
         .unwrap();
     assert_eq!(approved.candidate_domain().as_deref(), Some("example.com"));
@@ -1493,7 +1493,8 @@ fn site_domain_approval_survives_title_change_and_resync_but_revokes_on_url_or_c
         "a changed site candidate must revoke publication"
     );
 
-    repo.set_site_domain_approval(&feed.id, true).unwrap();
+    repo.set_site_domain_approval(&feed.id, true, Some("other.example.org"))
+        .unwrap();
     repo.update_url(&feed.id, "https://example.com/new-feed.xml")
         .unwrap();
     assert_eq!(
@@ -1512,7 +1513,19 @@ fn site_domain_approval_rejects_transform_and_unpublishable_hosts_and_can_be_rev
     let mut transform = make_feed(&account_id, "Transform", "http://manga-feeds/feed.xml");
     transform.site_url = "https://example.com".to_string();
     repo.save(&transform).unwrap();
-    assert!(repo.set_site_domain_approval(&transform.id, true).is_err());
+    assert!(repo
+        .set_site_domain_approval(&transform.id, true, Some("example.com"))
+        .is_err());
+
+    let mut trailing_dot_transform =
+        make_feed(&account_id, "Transform dot", "http://manga-feeds./feed.xml");
+    trailing_dot_transform.site_url = "https://example.com".to_string();
+    repo.save(&trailing_dot_transform).unwrap();
+    assert!(
+        repo.set_site_domain_approval(&trailing_dot_transform.id, true, Some("example.com"))
+            .is_err(),
+        "a transform host with a trailing dot must not bypass approval rejection"
+    );
 
     for site_url in [
         "",
@@ -1528,7 +1541,8 @@ fn site_domain_approval_rejects_transform_and_unpublishable_hosts_and_can_be_rev
         feed.site_url = site_url.to_string();
         repo.save(&feed).unwrap();
         assert!(
-            repo.set_site_domain_approval(&feed.id, true).is_err(),
+            repo.set_site_domain_approval(&feed.id, true, Some("example.com"))
+                .is_err(),
             "approval should be rejected for {site_url}"
         );
     }
@@ -1537,7 +1551,7 @@ fn site_domain_approval_rejects_transform_and_unpublishable_hosts_and_can_be_rev
     feed.site_url = "https://valid.example.com".to_string();
     repo.save(&feed).unwrap();
     let approved = repo
-        .set_site_domain_approval(&feed.id, true)
+        .set_site_domain_approval(&feed.id, true, Some("valid.example.com"))
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -1545,7 +1559,7 @@ fn site_domain_approval_rejects_transform_and_unpublishable_hosts_and_can_be_rev
         Some("valid.example.com")
     );
     let revoked = repo
-        .set_site_domain_approval(&feed.id, false)
+        .set_site_domain_approval(&feed.id, false, None)
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -1555,6 +1569,55 @@ fn site_domain_approval_rejects_transform_and_unpublishable_hosts_and_can_be_rev
     assert_eq!(
         approval_row(&db, &feed.id),
         ("unknown".to_string(), "unknown".to_string(), None)
+    );
+}
+
+#[test]
+fn site_domain_approval_rejects_stale_or_missing_candidate_and_still_allows_revoke() {
+    let db = test_db();
+    let account_id = insert_test_account(&db);
+    let repo = SqliteFeedRepository::new(db.writer());
+    let mut feed = make_feed(&account_id, "Feed", "https://example.com/feed.xml");
+    feed.site_url = "https://example.com".to_string();
+    repo.save(&feed).unwrap();
+
+    for expected in [Some("other.example.com"), None] {
+        assert!(
+            repo.set_site_domain_approval(&feed.id, true, expected)
+                .is_err(),
+            "approval must match the displayed candidate {expected:?}"
+        );
+        assert_eq!(
+            approval_row(&db, &feed.id),
+            ("unknown".to_string(), "unknown".to_string(), None)
+        );
+    }
+
+    repo.set_site_domain_approval(&feed.id, true, Some("example.com"))
+        .unwrap();
+
+    let mut changed = feed.clone();
+    changed.site_url = "https://new.example.org".to_string();
+    repo.save(&changed).unwrap();
+    assert!(
+        repo.set_site_domain_approval(&feed.id, true, Some("example.com"))
+            .is_err(),
+        "a candidate displayed before the site url changed must not be approved"
+    );
+    assert_eq!(
+        approval_row(&db, &feed.id),
+        ("unknown".to_string(), "unknown".to_string(), None)
+    );
+
+    repo.set_site_domain_approval(&feed.id, true, Some("new.example.org"))
+        .unwrap();
+    let revoked = repo
+        .set_site_domain_approval(&feed.id, false, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        revoked.effective(),
+        (crate::domain::site_domain::SourceKind::Unknown, None)
     );
 }
 
@@ -1569,7 +1632,8 @@ fn site_domain_approval_is_scoped_per_feed_and_never_inherited_by_recreated_or_o
     let mut feed_a = make_feed(&account_a, "A", "https://example.com/feed.xml");
     feed_a.site_url = "https://example.com".to_string();
     repo.save(&feed_a).unwrap();
-    repo.set_site_domain_approval(&feed_a.id, true).unwrap();
+    repo.set_site_domain_approval(&feed_a.id, true, Some("example.com"))
+        .unwrap();
 
     let mut feed_b = make_feed(&account_b, "B", "https://example.com/feed.xml");
     feed_b.site_url = "https://example.com".to_string();

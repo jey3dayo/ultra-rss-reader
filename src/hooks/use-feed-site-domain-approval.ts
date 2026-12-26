@@ -8,9 +8,15 @@ import {
 import { shouldRetryReadQuery } from "@/lib/query/query-client";
 import { queryKeys } from "@/lib/query/query-invalidation";
 
+export type SetFeedSiteDomainApprovalVariables = {
+  feedId: string;
+  approved: boolean;
+  candidateDomain: string | null;
+};
+
 export function useFeedSiteDomainApproval(feedId: string, enabled = true) {
   return useQuery<FeedSiteDomainApprovalDto, { message: string }>({
-    queryKey: queryKeys.feeds.siteDomainApproval(feedId),
+    queryKey: queryKeys.feedSiteDomainApproval.byFeed(feedId),
     enabled: enabled && feedId.trim().length > 0,
     queryFn: async () => Result.unwrap(await getFeedSiteDomainApproval(feedId)),
     retry: shouldRetryReadQuery,
@@ -19,10 +25,19 @@ export function useFeedSiteDomainApproval(feedId: string, enabled = true) {
 
 export function useSetFeedSiteDomainApproval() {
   const queryClient = useQueryClient();
-  return useMutation<FeedSiteDomainApprovalDto, { message: string }, { feedId: string; approved: boolean }>({
-    mutationFn: async ({ feedId, approved }) => Result.unwrap(await setFeedSiteDomainApproval(feedId, approved)),
+  return useMutation<FeedSiteDomainApprovalDto, { message: string }, SetFeedSiteDomainApprovalVariables>({
+    mutationFn: async ({ feedId, approved, candidateDomain }) =>
+      Result.unwrap(await setFeedSiteDomainApproval(feedId, approved, candidateDomain)),
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.feeds.siteDomainApproval(data.feed_id), data);
+      queryClient.setQueryData(queryKeys.feedSiteDomainApproval.byFeed(data.feed_id), data);
+    },
+    onError: (_error, { feedId }) => {
+      // A rejected approval means the displayed candidate is stale; refetch the current state.
+      void queryClient
+        .invalidateQueries({ queryKey: queryKeys.feedSiteDomainApproval.byFeed(feedId) })
+        .catch((error: unknown) => {
+          console.error("Failed to refresh feed site domain approval:", error);
+        });
     },
   });
 }

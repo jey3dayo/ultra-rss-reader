@@ -250,7 +250,11 @@ describe("query-invalidation", () => {
   });
 
   it("keeps feed invalidation target keys explicit", () => {
-    expect(resolveFeedInvalidationQueryKeys()).toEqual([queryKeys.feeds.root, queryKeys.folders.root]);
+    expect(resolveFeedInvalidationQueryKeys()).toEqual([
+      queryKeys.feeds.root,
+      queryKeys.feedSiteDomainApproval.root,
+      queryKeys.folders.root,
+    ]);
     expect(
       resolveFeedInvalidationQueryKeys({
         includeFeeds: false,
@@ -381,7 +385,7 @@ describe("query-invalidation", () => {
     expectQueryKeys(() => invalidateFeedRootQueries(queryClient, "feed-display-update"), [queryKeys.feeds.root]);
     expectQueryKeys(
       () => invalidateFeedEditQueries(queryClient, true),
-      [queryKeys.feeds.root, queryKeys.folders.root, queryKeys.feedTagged.root],
+      [queryKeys.feeds.root, queryKeys.feedSiteDomainApproval.root, queryKeys.folders.root, queryKeys.feedTagged.root],
     );
     expectQueryKeys(() => invalidateFeedEditQueries(queryClient, false), [queryKeys.folders.root]);
     expectQueryKeys(
@@ -557,6 +561,7 @@ describe("query-invalidation", () => {
     const { invalidateQueries, queryClient } = createInvalidateSpy();
     const addFeedMatrix = [
       queryKeys.feeds.root,
+      queryKeys.feedSiteDomainApproval.root,
       queryKeys.folders.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.articles.root,
@@ -574,6 +579,7 @@ describe("query-invalidation", () => {
     ];
     const deleteFeedMatrix = [
       queryKeys.feeds.root,
+      queryKeys.feedSiteDomainApproval.root,
       queryKeys.folders.root,
       queryKeys.accountUnreadCount.root,
       queryKeys.articles.root,
@@ -610,6 +616,7 @@ describe("query-invalidation", () => {
 
     invalidateQueries
       .mockRejectedValueOnce(feedsRejection)
+      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(articlesRejection);
@@ -730,6 +737,7 @@ describe("query-invalidation", () => {
     });
     expect(invalidateQueries.mock.calls.map(([options]) => options)).toEqual([
       { queryKey: queryKeys.feeds.root },
+      { queryKey: queryKeys.feedSiteDomainApproval.root },
       { queryKey: queryKeys.folders.root },
       { queryKey: queryKeys.accountUnreadCount.root },
     ]);
@@ -746,6 +754,7 @@ describe("query-invalidation", () => {
 
     invalidateQueries
       .mockRejectedValueOnce(feedRejection)
+      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(unreadRejection);
 
@@ -766,6 +775,7 @@ describe("query-invalidation", () => {
     expect(diagnosticsReporter).toHaveBeenCalledOnce();
     expect(invalidateQueries.mock.calls.map(([options]) => options)).toEqual([
       { queryKey: queryKeys.feeds.root },
+      { queryKey: queryKeys.feedSiteDomainApproval.root },
       { queryKey: queryKeys.folders.root },
       { queryKey: queryKeys.accountUnreadCount.root },
     ]);
@@ -804,6 +814,7 @@ describe("query-invalidation", () => {
     expect(invalidateQueries).not.toHaveBeenCalledWith();
     expect(invalidateQueries.mock.calls.map(([options]) => options)).toEqual([
       { queryKey: queryKeys.feeds.root },
+      { queryKey: queryKeys.feedSiteDomainApproval.root },
       { queryKey: queryKeys.folders.root },
       { queryKey: queryKeys.accountUnreadCount.root },
       { queryKey: queryKeys.localFeedSyncStatuses.root },

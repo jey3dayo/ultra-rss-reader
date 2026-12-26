@@ -161,6 +161,7 @@ impl<'a> SqliteFeedRepository<'a> {
         &self,
         feed_id: &FeedId,
         approved: bool,
+        expected_candidate_domain: Option<&str>,
     ) -> DomainResult<Option<SiteDomainApproval>> {
         let Some(current) = self.site_domain_approval(feed_id)? else {
             return Ok(None);
@@ -171,9 +172,16 @@ impl<'a> SqliteFeedRepository<'a> {
                     "Transform-service feeds cannot be published".to_string(),
                 ));
             }
-            let candidate = normalize_site_domain(&current.site_url).ok_or_else(|| {
+            let candidate = current.candidate_domain().ok_or_else(|| {
                 DomainError::Validation("Feed has no publishable site domain".to_string())
             })?;
+            // The user confirmed the domain shown in the dialog; reject if the candidate changed since.
+            if expected_candidate_domain != Some(candidate.as_str()) {
+                return Err(DomainError::Validation(
+                    "Site domain candidate changed; review the current domain before approving"
+                        .to_string(),
+                ));
+            }
             self.conn.execute(
                 "UPDATE feeds
                  SET source_kind = ?1, source_provenance = ?2, public_site_domain = ?3
