@@ -199,6 +199,48 @@ function markLinkedAnchorTriggers(
   }
 }
 
+type ResolvedImagePreviewSource = {
+  src: string | null;
+  responsiveSource: Element | null;
+};
+
+function resolveImagePreviewSource(image: HTMLImageElement): ResolvedImagePreviewSource {
+  const hasResponsiveSources =
+    Boolean(image.getAttribute("srcset")) || Boolean(image.closest("picture")?.querySelector("source[srcset]"));
+  const src = image.currentSrc || (hasResponsiveSources ? null : image.getAttribute("src") || null);
+  const responsiveSource = src ? null : cloneArticleBodyImagePreviewSource(image);
+  return { src, responsiveSource };
+}
+
+function resolveImagePreviewFocusTarget(image: HTMLImageElement, anchor: HTMLAnchorElement | null): HTMLElement {
+  if (anchor && isArticleBodyImagePreviewOnlyLink(anchor)) {
+    return anchor;
+  }
+  if (image.hasAttribute("tabindex")) {
+    return image;
+  }
+  return anchor ?? image;
+}
+
+function createImagePreviewData(
+  image: HTMLImageElement,
+  source: ResolvedImagePreviewSource,
+  anchor: HTMLAnchorElement | null,
+): ArticleImagePreviewData {
+  const rect = image.getBoundingClientRect();
+  const naturalWidth = image.naturalWidth || rect.width;
+  const naturalHeight = image.naturalHeight || rect.height;
+  const aspectRatio = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : 16 / 9;
+  return {
+    src: source.src,
+    responsiveSource: source.responsiveSource,
+    alt: image.getAttribute("alt") ?? "",
+    href: anchor?.getAttribute("href") ?? null,
+    sourceRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+    aspectRatio,
+  };
+}
+
 export function useArticleBodyImagePreview({
   contentRef,
   htmlProp,
@@ -211,22 +253,14 @@ export function useArticleBodyImagePreview({
   const pendingOpenLinkRef = useRef<string | null>(null);
 
   const openImagePreview = useCallback((image: HTMLImageElement) => {
-    const hasResponsiveSources =
-      Boolean(image.getAttribute("srcset")) || Boolean(image.closest("picture")?.querySelector("source[srcset]"));
-    const src = image.currentSrc || (hasResponsiveSources ? null : image.getAttribute("src") || null);
-    const responsiveSource = src ? null : cloneArticleBodyImagePreviewSource(image);
-    if (!src && !responsiveSource) {
+    const source = resolveImagePreviewSource(image);
+    if (!source.src && !source.responsiveSource) {
       return;
     }
 
     pendingOpenLinkRef.current = null;
     const anchor = image.closest<HTMLAnchorElement>("a[href]");
-    const sourceFocusTarget =
-      anchor && isArticleBodyImagePreviewOnlyLink(anchor)
-        ? anchor
-        : image.hasAttribute("tabindex")
-          ? image
-          : (anchor ?? image);
+    const sourceFocusTarget = resolveImagePreviewFocusTarget(image, anchor);
     const viewport = image.closest<HTMLElement>(ARTICLE_BODY_IMAGE_PREVIEW_VIEWPORT_SELECTOR);
     sourceFocusTarget.focus({ preventScroll: true });
     previewRestoreRef.current = {
@@ -235,18 +269,7 @@ export function useArticleBodyImagePreview({
       scrollTop: viewport?.scrollTop ?? 0,
     };
 
-    const rect = image.getBoundingClientRect();
-    const naturalWidth = image.naturalWidth || rect.width;
-    const naturalHeight = image.naturalHeight || rect.height;
-    const aspectRatio = naturalWidth > 0 && naturalHeight > 0 ? naturalWidth / naturalHeight : 16 / 9;
-    setPreview({
-      src,
-      responsiveSource,
-      alt: image.getAttribute("alt") ?? "",
-      href: anchor?.getAttribute("href") ?? null,
-      sourceRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-      aspectRatio,
-    });
+    setPreview(createImagePreviewData(image, source, anchor));
     setPreviewOpen(true);
   }, []);
 
