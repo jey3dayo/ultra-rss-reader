@@ -1,7 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
 import { ListFilter } from "lucide-react";
-import { createContext, type ReactNode, use, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  type Dispatch,
+  type KeyboardEvent,
+  type ReactNode,
+  type SetStateAction,
+  use,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedDto, FeedTagDto } from "@/api/tauri-commands";
 import { MOTION_POPUP_SURFACE_CLASS_NAME } from "@/constants";
@@ -187,6 +200,68 @@ export function useSubscriptionTags(accountId: string | null, rows: Subscription
 
 type HostOption = { value: string; label: string };
 
+type HostSuggestKeyContext = {
+  open: boolean;
+  optionCount: number;
+  activeOption: HostOption | undefined;
+  openList: () => void;
+  setHighlighted: Dispatch<SetStateAction<number>>;
+  select: (value: string) => void;
+  close: () => void;
+};
+
+function resolveHostHighlight(key: string, ctx: HostSuggestKeyContext): ((current: number) => number) | null {
+  const last = Math.max(ctx.optionCount - 1, 0);
+  switch (key) {
+    case "ArrowDown":
+      return (current) => Math.min(current + 1, last);
+    case "ArrowUp":
+      return (current) => Math.max(current - 1, 0);
+    case "Home":
+      return ctx.open ? () => 0 : null;
+    case "End":
+      return ctx.open ? () => last : null;
+    default:
+      return null;
+  }
+}
+
+function handleHostNavigationKey(event: KeyboardEvent<HTMLInputElement>, ctx: HostSuggestKeyContext): boolean {
+  if (event.key === "ArrowDown" && !ctx.open) {
+    event.preventDefault();
+    ctx.openList();
+    return true;
+  }
+  if (!ctx.open && event.key !== "ArrowUp") return false;
+  const update = resolveHostHighlight(event.key, ctx);
+  if (update === null) return false;
+  event.preventDefault();
+  ctx.setHighlighted(update);
+  return true;
+}
+
+function handleHostCommitKey(event: KeyboardEvent<HTMLInputElement>, ctx: HostSuggestKeyContext): void {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (ctx.open && ctx.activeOption) ctx.select(ctx.activeOption.value);
+    return;
+  }
+  if (event.key === "Escape" && ctx.open) {
+    event.preventDefault();
+    event.stopPropagation();
+    ctx.close();
+  }
+}
+
+function handleHostSuggestKeyDown(event: KeyboardEvent<HTMLInputElement>, ctx: HostSuggestKeyContext): void {
+  if (isImeCommitKeyEvent(event.nativeEvent)) {
+    event.stopPropagation();
+    return;
+  }
+  if (handleHostNavigationKey(event, ctx)) return;
+  handleHostCommitKey(event, ctx);
+}
+
 function HostSuggestOptions({
   options,
   listId,
@@ -273,10 +348,13 @@ function HostSuggestField({
     return needle ? allOptions.filter((option) => option.label.toLowerCase().includes(needle)) : allOptions;
   }, [allOptions, query]);
   const activeOption = options[highlighted];
-  const select = (optionValue: string) => {
-    onChange(optionValue);
+  const closeList = () => {
     setOpen(false);
     setQuery("");
+  };
+  const select = (optionValue: string) => {
+    onChange(optionValue);
+    closeList();
   };
   const openList = () => {
     if (open) return;
@@ -314,38 +392,18 @@ function HostSuggestField({
             setHighlighted(0);
             setOpen(true);
           }}
-          onBlur={() => {
-            setOpen(false);
-            setQuery("");
-          }}
-          onKeyDown={(event) => {
-            if (isImeCommitKeyEvent(event.nativeEvent)) {
-              event.stopPropagation();
-              return;
-            }
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              if (!open) openList();
-              else setHighlighted((current) => Math.min(current + 1, Math.max(options.length - 1, 0)));
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              setHighlighted((current) => Math.max(current - 1, 0));
-            } else if (event.key === "Home" && open) {
-              event.preventDefault();
-              setHighlighted(0);
-            } else if (event.key === "End" && open) {
-              event.preventDefault();
-              setHighlighted(Math.max(options.length - 1, 0));
-            } else if (event.key === "Enter") {
-              event.preventDefault();
-              if (open && activeOption) select(activeOption.value);
-            } else if (event.key === "Escape" && open) {
-              event.preventDefault();
-              event.stopPropagation();
-              setOpen(false);
-              setQuery("");
-            }
-          }}
+          onBlur={closeList}
+          onKeyDown={(event) =>
+            handleHostSuggestKeyDown(event, {
+              open,
+              optionCount: options.length,
+              activeOption,
+              openList,
+              setHighlighted,
+              select,
+              close: closeList,
+            })
+          }
         />
         <Popover.Portal>
           <Popover.Positioner
