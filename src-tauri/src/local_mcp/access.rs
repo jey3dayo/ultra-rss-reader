@@ -971,6 +971,10 @@ fn read(
                             .label_id
                             .as_ref()
                             .is_none_or(|label_id| sub.tag_ids.contains(label_id))
+                        && filter
+                            .source_kind
+                            .as_deref()
+                            .is_none_or(|kind| sub.source_kind.as_str() == kind)
                 });
             }
             let (items, cursor) = page(subscriptions, |sub| &sub.id, after, limit);
@@ -986,6 +990,7 @@ fn read(
                         "folder_id": folder_id,
                         "label_ids": sub.tag_ids,
                         "unread_count": unread_counts.get(&sub.id).copied().unwrap_or(0),
+                        "source_kind": sub.source_kind.as_str(),
                     })
                 })
                 .collect::<Vec<_>>();
