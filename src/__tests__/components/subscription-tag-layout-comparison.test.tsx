@@ -39,6 +39,20 @@ describe("SubscriptionTagLayoutComparison", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders both status chips for a kept row once in the accessible name", async () => {
+    renderStory(comparisonMeta, { args: { ...LightBoundary.args, focusVariant: "adaptive" } });
+
+    const panel = screen.getByTestId("tag-layout-panel-adaptive");
+    const row = within(panel).getByRole("button", {
+      name: /^Long subscription title.*長期未更新見直し対象外 フィードタグ: @huge, テクノロジー, デザイン 残り1件/,
+    });
+    expect(row).not.toHaveAccessibleName(/長期未更新.*長期未更新/);
+    expect(row).not.toHaveAccessibleName(/見直し対象外.*見直し対象外/);
+    expect(row.querySelectorAll("[data-label-chip]")).toHaveLength(2);
+    expect(within(row).getByText("長期未更新")).toBeInTheDocument();
+    expect(within(row).getByText("見直し対象外")).toBeInTheDocument();
+  });
+
   it("keeps the status chip and long tag name readable without exposing the remaining count twice", async () => {
     renderStory(comparisonMeta, { args: { ...LightBoundary.args, focusVariant: "adaptive" } });
 

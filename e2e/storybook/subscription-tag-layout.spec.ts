@@ -17,10 +17,11 @@ type RowMetrics = {
   buttonScrollWidth: number;
   buttonClientWidth: number;
   title: Rect;
+  titleLabel: { rect: Rect; clientWidth: number; scrollWidth: number; textOverflow: string };
   tags: Rect;
   latest: Rect;
   unread: Rect;
-  statusChips: Rect[];
+  statusChips: { rect: Rect; label: Rect; labelClientWidth: number; text: string }[];
   chips: {
     rect: Rect;
     label: Rect;
@@ -120,15 +121,32 @@ async function measureRow(page: Page, feedId: string): Promise<RowMetrics> {
             text: moreElement.textContent ?? "",
           }
         : null;
+    const titleLabelElement = button.querySelector('[data-testid="subscription-row-title-label"]');
+    if (!(titleLabelElement instanceof HTMLElement)) throw new Error("Missing title label");
     return {
       button: requireRect(button, "button"),
       buttonScrollWidth: button.scrollWidth,
       buttonClientWidth: button.clientWidth,
       title: requireRect(button.querySelector('[data-testid="subscription-row-title"]'), "title"),
+      titleLabel: {
+        rect: requireRect(titleLabelElement, "title label"),
+        clientWidth: titleLabelElement.clientWidth,
+        scrollWidth: titleLabelElement.scrollWidth,
+        textOverflow: getComputedStyle(titleLabelElement).textOverflow,
+      },
       tags: requireRect(tagsElement, "tags"),
       latest: requireRect(button.querySelector('[data-testid="subscription-row-latest"]'), "latest"),
       unread: requireRect(button.querySelector('[data-testid="subscription-row-unread"]'), "unread"),
-      statusChips: [...button.querySelectorAll("[data-label-chip]")].map((chip) => requireRect(chip, "status chip")),
+      statusChips: [...button.querySelectorAll("[data-label-chip]")].map((chip) => {
+        const label = chip.querySelector(".truncate");
+        if (!(label instanceof HTMLElement)) throw new Error("Missing status chip label");
+        return {
+          rect: requireRect(chip, "status chip"),
+          label: requireRect(label, "status chip label"),
+          labelClientWidth: label.clientWidth,
+          text: label.textContent ?? "",
+        };
+      }),
       chips,
       more,
     };
@@ -198,7 +216,7 @@ function expectWideLayout(metrics: RowMetrics) {
   expect(metrics.tags.top, "tags share the title row").toBeLessThan(metrics.title.bottom);
   expect(metrics.tags.bottom, "tags share the title row").toBeGreaterThan(metrics.title.top);
   for (const statusChip of metrics.statusChips) {
-    expect(statusChip.right, "status chip stays inside the title column").toBeLessThanOrEqual(
+    expect(statusChip.rect.right, "status chip stays inside the title column").toBeLessThanOrEqual(
       metrics.title.right + 0.5,
     );
   }
@@ -309,11 +327,53 @@ test.describe("Subscription tag layout comparison", () => {
     await expect(row).not.toHaveAccessibleName(/デザイン.*デザイン/);
     await expect(row).not.toHaveAccessibleName(/あとで読む.*あとで読む/);
 
-    await row.click();
+    const nextRow = adaptiveRow(page, "feed-nhk");
     await expect(row).toHaveAttribute("aria-pressed", "true");
-    await row.press("Shift+F10");
+    await expect(nextRow).toHaveAttribute("aria-pressed", "false");
+    await nextRow.click();
+    await expect(nextRow).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveAttribute("aria-pressed", "false");
+    await nextRow.press("Shift+F10");
     await expect(page.getByRole("menuitem", { name: "フィードタグを編集…" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "フィードタグを編集…" })).toBeHidden();
+  });
+
+  test.describe("English status labels at the boundary", () => {
+    test.use({ locale: "en-US" });
+
+    test("keeps a long title visible and the wide row single-line with two status chips", async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await openStory(page);
+      await setAdaptiveListWidth(page, "40rem");
+
+      const keptRow = await measureRow(page, "feed-kept-long");
+      const baseline = await measureRow(page, "feed-automaton");
+      expectWideLayout(keptRow);
+      expect(keptRow.statusChips.map(({ text }) => text)).toEqual(["Long-term inactive", "Excluded from review"]);
+      for (const statusChip of keptRow.statusChips) {
+        expect(statusChip.labelClientWidth, `${statusChip.text} label stays visible`).toBeGreaterThan(0);
+        expect(statusChip.label.left, `${statusChip.text} label stays inside its chip`).toBeGreaterThanOrEqual(
+          statusChip.rect.left - 0.5,
+        );
+        expect(statusChip.label.right, `${statusChip.text} label stays inside its chip`).toBeLessThanOrEqual(
+          statusChip.rect.right + 0.5,
+        );
+        expect(statusChip.rect.left, `${statusChip.text} stays inside the title column`).toBeGreaterThanOrEqual(
+          keptRow.title.left - 0.5,
+        );
+      }
+
+      expect(keptRow.titleLabel.clientWidth, "long title keeps a visible width").toBeGreaterThanOrEqual(48);
+      expect(keptRow.titleLabel.textOverflow).toBe("ellipsis");
+      expect(keptRow.titleLabel.rect.right, "title label ends before the status chips").toBeLessThanOrEqual(
+        keptRow.statusChips[0].rect.left + 0.5,
+      );
+      expect(keptRow.title.height, "title cell stays single-line").toBeLessThanOrEqual(baseline.title.height + 2);
+      expect(keptRow.button.height, "wide row height stays stable").toBeLessThanOrEqual(baseline.button.height + 2);
+      const statusTop = Math.min(...keptRow.statusChips.map(({ rect }) => rect.top));
+      const statusBottom = Math.max(...keptRow.statusChips.map(({ rect }) => rect.bottom));
+      expect(statusBottom - statusTop, "status chips share one line").toBeLessThanOrEqual(24);
+    });
   });
 });

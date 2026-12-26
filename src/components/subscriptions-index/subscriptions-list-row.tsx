@@ -112,15 +112,19 @@ export function SubscriptionRowChips({
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 @[40rem]:flex-nowrap">
       {statusChip ? (
-        <LabelChip tone={statusChip.tone} size="compact">
-          {statusChip.label}
+        <LabelChip tone={statusChip.tone} size="compact" className="min-w-0 max-w-full" title={statusChip.label}>
+          <span className="min-w-0 truncate" dir="auto">
+            {statusChip.label}
+          </span>
         </LabelChip>
       ) : null}
       {keptChipLabel === null ? null : (
-        <LabelChip tone="neutral" size="compact">
-          {keptChipLabel}
+        <LabelChip tone="neutral" size="compact" className="min-w-0 max-w-full" title={keptChipLabel}>
+          <span className="min-w-0 truncate" dir="auto">
+            {keptChipLabel}
+          </span>
         </LabelChip>
       )}
     </div>
@@ -231,7 +235,8 @@ export function SubscriptionRowGrid({
       </span>
       <div data-testid="subscription-row-title" className={TITLE_CELL_CLASS_NAME}>
         <span
-          className="min-w-0 max-w-full truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground @[40rem]:flex-1"
+          data-testid="subscription-row-title-label"
+          className="min-w-0 max-w-full truncate text-[0.95rem] font-semibold tracking-[-0.02em] text-foreground @[40rem]:min-w-16 @[40rem]:flex-1"
           title={row.feed.title}
           dir="auto"
         >

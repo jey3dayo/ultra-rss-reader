@@ -29,6 +29,7 @@ type FocusVariant = RowLayout | "all";
 type TagLayoutFixture = {
   row: SubscriptionListRow;
   tags: readonly FeedTagDto[];
+  kept: boolean;
 };
 
 const PANE_WIDTHS = {
@@ -70,6 +71,7 @@ function buildFixture({
   latestDays,
   unread,
   statusKey = "normal",
+  kept = false,
 }: {
   id: string;
   title: string;
@@ -77,6 +79,7 @@ function buildFixture({
   latestDays: number;
   unread: number;
   statusKey?: SubscriptionListRow["status"]["labelKey"];
+  kept?: boolean;
 }): TagLayoutFixture {
   return {
     row: {
@@ -96,6 +99,7 @@ function buildFixture({
       name,
       feed_ids: [id],
     })),
+    kept,
   };
 }
 
@@ -131,6 +135,15 @@ const TAG_LAYOUT_ROWS: readonly TagLayoutFixture[] = [
     tags: [],
     latestDays: 120,
     unread: 0,
+  }),
+  buildFixture({
+    id: "feed-kept-long",
+    title: "Long subscription title with a dormant status and a kept marker in review mode",
+    tags: ["@huge", "テクノロジー", "デザイン"],
+    latestDays: 45,
+    unread: 7,
+    statusKey: "stale_90d",
+    kept: true,
   }),
 ];
 
@@ -208,6 +221,7 @@ function useComparisonLabels() {
     rowSelectAria: (title: string) => ts("bulk_row_select_aria", { title }),
     selectedCountLabel: (count: number) => ts("bulk_selected_count", { count }),
     addTagsLabel: ts("feed_tags.add_action"),
+    keptChipLabel: ts("kept_chip"),
     editLabel: tr("edit_ellipsis"),
     editTagsLabel: tr("feed_tags.edit_menu"),
     folderLabel: tr("folder"),
@@ -297,7 +311,7 @@ function AlternativeRowGrid({
         >
           {row.feed.title}
         </span>
-        <SubscriptionRowChips statusChip={statusChip} keptChipLabel={null} />
+        <SubscriptionRowChips statusChip={statusChip} keptChipLabel={fixture.kept ? labels.keptChipLabel : null} />
         {layout === "current" ? (
           <CurrentRowTags tags={tags} titleLabel={labels.tagTitleLabel} />
         ) : (
@@ -357,7 +371,7 @@ function ComparisonRow({
           row={row}
           selected={selected}
           statusChip={statusChip}
-          keptChipLabel={null}
+          keptChipLabel={fixture.kept ? labels.keptChipLabel : null}
           tags={fixture.tags}
           formatUnreadCountLabel={labels.formatUnreadCountLabel}
           latestArticleLabels={labels.latestArticleLabels}
