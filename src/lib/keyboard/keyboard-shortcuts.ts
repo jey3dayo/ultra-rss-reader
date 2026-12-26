@@ -405,7 +405,9 @@ function resolveBlockedOrHelpShortcut(
   return null;
 }
 
-export function resolveKeyboardAction(context: KeyboardContext): KeyboardActionResolution {
+export function resolveKeyboardAction(
+  context: KeyboardContext,
+): Result.Result<KeyboardAction, KeyboardActionSkipReason> {
   const {
     key,
     metaKey,
