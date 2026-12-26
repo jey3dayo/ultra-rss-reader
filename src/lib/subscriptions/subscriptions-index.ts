@@ -113,76 +113,93 @@ function rowMatchesSubscriptionSearch(row: SubscriptionListRow, normalizedQuery:
   );
 }
 
+type SubscriptionRowComparator = (left: SubscriptionListRow, right: SubscriptionListRow) => number;
+
+function compareSubscriptionTitleAndId(left: SubscriptionListRow, right: SubscriptionListRow): number {
+  const titleOrder = left.feed.title.localeCompare(right.feed.title);
+  return titleOrder !== 0 ? titleOrder : left.feed.id.localeCompare(right.feed.id);
+}
+
+function compareDescending(leftValue: number, rightValue: number): number {
+  return rightValue - leftValue;
+}
+
+function compareNullPlacement(leftValue: number | null, rightValue: number | null): number {
+  if (leftValue === null && rightValue === null) {
+    return 0;
+  }
+
+  return leftValue === null ? 1 : -1;
+}
+
+function compareNullableDescending(leftValue: number | null, rightValue: number | null): number {
+  if (leftValue === null || rightValue === null) {
+    return compareNullPlacement(leftValue, rightValue);
+  }
+
+  return compareDescending(leftValue, rightValue);
+}
+
+function compareNullableAscending(leftValue: number | null, rightValue: number | null): number {
+  if (leftValue === null || rightValue === null) {
+    return compareNullPlacement(leftValue, rightValue);
+  }
+
+  return leftValue - rightValue;
+}
+
+function compareSubscriptionUpdatedAt(left: SubscriptionListRow, right: SubscriptionListRow): number {
+  const updatedAtOrder = compareDescending(
+    getDateInputTimeMs(left.latestArticleAt) ?? 0,
+    getDateInputTimeMs(right.latestArticleAt) ?? 0,
+  );
+  return updatedAtOrder === 0 ? compareSubscriptionTitleAndId(left, right) : updatedAtOrder;
+}
+
+function compareSubscriptionUnreadCount(left: SubscriptionListRow, right: SubscriptionListRow): number {
+  const unreadCountOrder = compareDescending(
+    normalizeSubscriptionCount(left.feed.unread_count),
+    normalizeSubscriptionCount(right.feed.unread_count),
+  );
+  return unreadCountOrder === 0 ? compareSubscriptionTitleAndId(left, right) : unreadCountOrder;
+}
+
+function compareSubscriptionStaleDays(left: SubscriptionListRow, right: SubscriptionListRow): number {
+  const inactiveOrder = compareNullableDescending(left.inactiveDays, right.inactiveDays);
+  if (inactiveOrder !== 0) {
+    return inactiveOrder;
+  }
+
+  const latestArticleOrder = compareNullableAscending(
+    getDateInputTimeMs(left.latestArticleAt),
+    getDateInputTimeMs(right.latestArticleAt),
+  );
+  return latestArticleOrder === 0 ? compareSubscriptionTitleAndId(left, right) : latestArticleOrder;
+}
+
+function compareSubscriptionRecentCount(left: SubscriptionListRow, right: SubscriptionListRow): number {
+  const recentCountOrder = compareDescending(
+    normalizeSubscriptionCount(left.recentArticleCount),
+    normalizeSubscriptionCount(right.recentArticleCount),
+  );
+  return recentCountOrder === 0 ? compareSubscriptionUnreadCount(left, right) : recentCountOrder;
+}
+
+const SUBSCRIPTION_ROW_COMPARATORS: ReadonlyMap<SubscriptionSortKey, SubscriptionRowComparator> = new Map([
+  ["title", compareSubscriptionTitleAndId],
+  ["updated_at", compareSubscriptionUpdatedAt],
+  ["unread_count", compareSubscriptionUnreadCount],
+  ["stale_days", compareSubscriptionStaleDays],
+  ["recent_count", compareSubscriptionRecentCount],
+]);
+
 function compareSubscriptionRows(
   left: SubscriptionListRow,
   right: SubscriptionListRow,
   sortKey: SubscriptionSortKey,
 ): number {
-  const compareByTitleAndId = () => {
-    const titleOrder = left.feed.title.localeCompare(right.feed.title);
-    if (titleOrder !== 0) {
-      return titleOrder;
-    }
-
-    return left.feed.id.localeCompare(right.feed.id);
-  };
-
-  if (sortKey === "updated_at") {
-    const updatedAtOrder =
-      (getDateInputTimeMs(right.latestArticleAt) ?? 0) - (getDateInputTimeMs(left.latestArticleAt) ?? 0);
-    return updatedAtOrder === 0 ? compareByTitleAndId() : updatedAtOrder;
-  }
-
-  if (sortKey === "unread_count") {
-    const unreadCountOrder =
-      normalizeSubscriptionCount(right.feed.unread_count) - normalizeSubscriptionCount(left.feed.unread_count);
-    return unreadCountOrder === 0 ? compareByTitleAndId() : unreadCountOrder;
-  }
-
-  if (sortKey === "stale_days") {
-    if (left.inactiveDays === null && right.inactiveDays !== null) {
-      return 1;
-    }
-
-    if (left.inactiveDays !== null && right.inactiveDays === null) {
-      return -1;
-    }
-
-    if (left.inactiveDays !== null && right.inactiveDays !== null && left.inactiveDays !== right.inactiveDays) {
-      return right.inactiveDays - left.inactiveDays;
-    }
-
-    const leftTime = getDateInputTimeMs(left.latestArticleAt);
-    const rightTime = getDateInputTimeMs(right.latestArticleAt);
-
-    if (leftTime === null && rightTime !== null) {
-      return 1;
-    }
-
-    if (leftTime !== null && rightTime === null) {
-      return -1;
-    }
-
-    if (leftTime !== null && rightTime !== null && leftTime !== rightTime) {
-      return leftTime - rightTime;
-    }
-
-    return compareByTitleAndId();
-  }
-
-  if (sortKey === "recent_count") {
-    const recentCountOrder =
-      normalizeSubscriptionCount(right.recentArticleCount) - normalizeSubscriptionCount(left.recentArticleCount);
-    if (recentCountOrder !== 0) {
-      return recentCountOrder;
-    }
-
-    const unreadCountOrder =
-      normalizeSubscriptionCount(right.feed.unread_count) - normalizeSubscriptionCount(left.feed.unread_count);
-    return unreadCountOrder === 0 ? compareByTitleAndId() : unreadCountOrder;
-  }
-
-  return compareByTitleAndId();
+  const comparator = SUBSCRIPTION_ROW_COMPARATORS.get(sortKey) ?? compareSubscriptionTitleAndId;
+  return comparator(left, right);
 }
 
 export function buildVisibleSubscriptionRows({
