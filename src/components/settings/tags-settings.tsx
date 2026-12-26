@@ -117,6 +117,66 @@ function getTagEditState(
   return { trimmed, nameChanged, editDirty, editDisabled };
 }
 
+type RenameDecision =
+  | { kind: "missing" }
+  | { kind: "invalid"; message: string }
+  | { kind: "noop" }
+  | {
+      kind: "submit";
+      tagId: string;
+      revision: number;
+      currentName: string;
+      trimmed: string;
+      nextColor: string | null;
+      nameChanged: boolean;
+      colorChanged: boolean;
+    };
+
+function planRename({
+  editingTag,
+  revision,
+  tags,
+  trimmed,
+  renameColor,
+  nameChanged,
+  messages,
+}: {
+  editingTag: TagDto;
+  revision: number;
+  tags: readonly ManagedTag[];
+  trimmed: string;
+  renameColor: string | null;
+  nameChanged: boolean;
+  messages: { nameRequired: string; duplicate: string };
+}): RenameDecision {
+  const current = tags.find((tag) => tag.id === editingTag.id);
+  if (!current) {
+    return { kind: "missing" };
+  }
+  if (!trimmed || hasDuplicateTagName(tags, trimmed, editingTag.id)) {
+    return { kind: "invalid", message: trimmed ? messages.duplicate : messages.nameRequired };
+  }
+  const nextColor = normalizeTagColorForCommand(renameColor);
+  const colorChanged = nextColor !== editingTag.color;
+  if (!nameChanged && !colorChanged) {
+    return { kind: "noop" };
+  }
+  return {
+    kind: "submit",
+    tagId: editingTag.id,
+    revision,
+    currentName: current.name,
+    trimmed,
+    nextColor,
+    nameChanged,
+    colorChanged,
+  };
+}
+
+function isStaleRenameRequest(state: TagsSettingsState, tagId: string, revision: number): boolean {
+  return state.editingTag?.id !== tagId || state.editRevision !== revision;
+}
+
 type NamedTagSettingsProps = {
   kind: "label" | "tag";
   tags: ManagedTag[];
@@ -225,51 +285,25 @@ export function NamedTagSettings({
     blockingReason: tagPending ? "tag-save-pending" : editDirty ? "tag-form-dirty" : null,
   });
 
-  const handleRename = async () => {
-    if (!editingTag || editDisabled) {
-      return;
-    }
-
-    const current = tagsRef.current.find((tag) => tag.id === editingTag.id);
-    if (!current) {
-      dispatch({ type: "close-edit" });
-      showToast({
-        message: t(`${section}.rename_failed`, { message: t(`${section}.deleted_resource_noop`) }),
-        severity: "error",
-      });
-      return;
-    }
-
-    const nextColor = normalizeTagColorForCommand(renameColor);
-    const colorChanged = nextColor !== editingTag.color;
-    if (!trimmed || hasDuplicateTagName(tagsRef.current, trimmed, editingTag.id)) {
-      dispatch({ type: "set-rename-error", message: trimmed ? duplicate : nameRequired });
-      return;
-    }
-    if (!nameChanged && !colorChanged) {
-      dispatch({ type: "close-edit" });
-      return;
-    }
-
-    const requestTagId = editingTag.id;
-    const requestRevision = editRevision;
+  const submitRename = async (decision: Extract<RenameDecision, { kind: "submit" }>) => {
+    const { tagId, revision, currentName, trimmed: nextName, nextColor, nameChanged, colorChanged } = decision;
     dispatch({ type: "set-rename-error", message: null });
     try {
-      if (article || (nameChanged && current.name !== trimmed)) {
-        await rename(requestTagId, trimmed, nextColor);
+      if (article || (nameChanged && currentName !== nextName)) {
+        await rename(tagId, nextName, nextColor);
       }
-      const colorFailed = colorChanged && saveLocalColor && !saveLocalColor(requestTagId, nextColor);
-      if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
+      const colorFailed = colorChanged && saveLocalColor && !saveLocalColor(tagId, nextColor);
+      if (isStaleRenameRequest(stateRef.current, tagId, revision)) {
         return;
       }
       if (colorFailed) {
-        dispatch({ type: "color-save-failed", savedName: trimmed, message: t("labels.color_failed") });
+        dispatch({ type: "color-save-failed", savedName: nextName, message: t("labels.color_failed") });
         return;
       }
       dispatch({ type: "close-edit" });
       showToast(t(`${section}.rename_success`));
     } catch (error) {
-      if (stateRef.current.editingTag?.id !== requestTagId || stateRef.current.editRevision !== requestRevision) {
+      if (isStaleRenameRequest(stateRef.current, tagId, revision)) {
         return;
       }
       const message = article
@@ -278,6 +312,38 @@ export function NamedTagSettings({
       dispatch({ type: "set-rename-error", message });
       showToast({ message, severity: "error" });
     }
+  };
+
+  const handleRename = async () => {
+    if (!editingTag || editDisabled) {
+      return;
+    }
+    const decision = planRename({
+      editingTag,
+      revision: editRevision,
+      tags: tagsRef.current,
+      trimmed,
+      renameColor,
+      nameChanged,
+      messages: { nameRequired, duplicate },
+    });
+    if (decision.kind === "missing") {
+      dispatch({ type: "close-edit" });
+      showToast({
+        message: t(`${section}.rename_failed`, { message: t(`${section}.deleted_resource_noop`) }),
+        severity: "error",
+      });
+      return;
+    }
+    if (decision.kind === "invalid") {
+      dispatch({ type: "set-rename-error", message: decision.message });
+      return;
+    }
+    if (decision.kind === "noop") {
+      dispatch({ type: "close-edit" });
+      return;
+    }
+    await submitRename(decision);
   };
 
   const handleDelete = async () => {

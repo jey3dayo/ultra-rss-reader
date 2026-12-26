@@ -223,64 +223,71 @@ function hasRuntimeActionErrorToken(message: string, token: string): boolean {
   return message.split(/[^a-z0-9]+/).includes(token);
 }
 
-export function classifyRuntimeActionErrorCategory(
-  error: unknown,
-  { validationCategory = "invalid_text" }: RuntimeActionErrorClassifierOptions = {},
+type ValidationFallbackCategory = Extract<RuntimeActionErrorCategory, "invalid_text" | "invalid_url">;
+
+const RUNTIME_ACTION_MESSAGE_PHRASES = {
+  permission_denied: ["permission", "denied", "not allowed", "insecure context", "secure context"],
+  runtime_unavailable: ["unavailable", "not available", "plugin", "unknown command"],
+  invalid_url: ["invalid url", "invalid uri", "only http:// and https:// urls"],
+} as const satisfies Record<"permission_denied" | "runtime_unavailable" | "invalid_url", readonly string[]>;
+
+function includesAnyPhrase(message: string, phrases: readonly string[]): boolean {
+  return phrases.some((phrase) => message.includes(phrase));
+}
+
+function classifyRuntimeValidationKind(
+  error: object,
+  validationCategory: ValidationFallbackCategory,
+): RuntimeActionErrorCategory | undefined {
+  if (!(validationKind in error)) return undefined;
+  switch (error[validationKind]) {
+    case "unsupported_http_url":
+    case "private_or_loopback_url":
+    case "embedded_credentials_url":
+    case "article_url_credentials":
+      return "invalid_url";
+    case "invalid_clipboard_text":
+      return "invalid_text";
+    case "response_validation":
+      return validationCategory;
+    default:
+      return undefined;
+  }
+}
+
+function classifyRuntimeErrorName(error: object): RuntimeActionErrorCategory | undefined {
+  if (!("name" in error)) return undefined;
+  switch (error.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "permission_denied";
+    case "NotSupportedError":
+      return "runtime_unavailable";
+    default:
+      return undefined;
+  }
+}
+
+function classifyAppErrorKind(
+  error: AppError,
+  validationCategory: ValidationFallbackCategory,
+): RuntimeActionErrorCategory | undefined {
+  if (error.kind === "invalid_clipboard_text") return validationCategory;
+  if (error.kind === "invalid_reading_list_url") return "invalid_url";
+  return undefined;
+}
+
+function classifyRuntimeActionMessage(
+  normalized: string,
+  validationCategory: ValidationFallbackCategory,
 ): RuntimeActionErrorCategory {
-  if (typeof error === "object" && error !== null) {
-    if ("category" in error && isRuntimeActionErrorCategory(error.category)) return error.category;
-    if (validationKind in error) {
-      switch (error[validationKind]) {
-        case "unsupported_http_url":
-        case "private_or_loopback_url":
-        case "embedded_credentials_url":
-        case "article_url_credentials":
-          return "invalid_url";
-        case "invalid_clipboard_text":
-          return "invalid_text";
-        case "response_validation":
-          return validationCategory;
-      }
-    }
-    if ("name" in error) {
-      switch (error.name) {
-        case "NotAllowedError":
-        case "SecurityError":
-          return "permission_denied";
-        case "NotSupportedError":
-          return "runtime_unavailable";
-      }
-    }
-  }
-  if (isAppError(error)) {
-    if (error.kind === "invalid_clipboard_text") return validationCategory;
-    if (error.kind === "invalid_reading_list_url") return "invalid_url";
-  }
-
-  const normalized = runtimeActionMessage(error).toLowerCase();
-
-  if (
-    normalized.includes("permission") ||
-    normalized.includes("denied") ||
-    normalized.includes("not allowed") ||
-    normalized.includes("insecure context") ||
-    normalized.includes("secure context")
-  ) {
+  if (includesAnyPhrase(normalized, RUNTIME_ACTION_MESSAGE_PHRASES.permission_denied)) {
     return "permission_denied";
   }
-  if (
-    normalized.includes("unavailable") ||
-    normalized.includes("not available") ||
-    normalized.includes("plugin") ||
-    normalized.includes("unknown command")
-  ) {
+  if (includesAnyPhrase(normalized, RUNTIME_ACTION_MESSAGE_PHRASES.runtime_unavailable)) {
     return "runtime_unavailable";
   }
-  if (
-    normalized.includes("invalid url") ||
-    normalized.includes("invalid uri") ||
-    normalized.includes("only http:// and https:// urls")
-  ) {
+  if (includesAnyPhrase(normalized, RUNTIME_ACTION_MESSAGE_PHRASES.invalid_url)) {
     return "invalid_url";
   }
   if (
@@ -290,6 +297,23 @@ export function classifyRuntimeActionErrorCategory(
   ) {
     return validationCategory;
   }
-
   return "unknown";
+}
+
+export function classifyRuntimeActionErrorCategory(
+  error: unknown,
+  { validationCategory = "invalid_text" }: RuntimeActionErrorClassifierOptions = {},
+): RuntimeActionErrorCategory {
+  if (typeof error === "object" && error !== null) {
+    if ("category" in error && isRuntimeActionErrorCategory(error.category)) return error.category;
+    const validationCategoryResult = classifyRuntimeValidationKind(error, validationCategory);
+    if (validationCategoryResult !== undefined) return validationCategoryResult;
+    const nameCategoryResult = classifyRuntimeErrorName(error);
+    if (nameCategoryResult !== undefined) return nameCategoryResult;
+  }
+  if (isAppError(error)) {
+    const kindCategoryResult = classifyAppErrorKind(error, validationCategory);
+    if (kindCategoryResult !== undefined) return kindCategoryResult;
+  }
+  return classifyRuntimeActionMessage(runtimeActionMessage(error).toLowerCase(), validationCategory);
 }

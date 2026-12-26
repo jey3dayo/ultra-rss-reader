@@ -260,89 +260,120 @@ fn load_local_sync_operation_dir_inner(
                 "Failed to read local sync directory entry: {error}"
             ))
         })?;
-        let path = entry.path();
+        scan_local_sync_entry(entry, report, depth)?;
+    }
+    Ok(())
+}
 
-        let file_type = entry.file_type().map_err(|error| {
-            DomainError::Persistence(format!(
-                "Failed to read local sync directory entry type {}: {error}",
-                redacted_sync_path_label(&path)
-            ))
-        })?;
+fn scan_local_sync_entry(
+    entry: fs::DirEntry,
+    report: &mut LocalSyncLoadReport,
+    depth: usize,
+) -> DomainResult<()> {
+    let path = entry.path();
+    let file_type = entry.file_type().map_err(|error| {
+        DomainError::Persistence(format!(
+            "Failed to read local sync directory entry type {}: {error}",
+            redacted_sync_path_label(&path)
+        ))
+    })?;
 
-        if file_type.is_symlink() {
+    if file_type.is_symlink() {
+        reject_local_sync_symlink(path, report);
+        return Ok(());
+    }
+    if file_type.is_dir() {
+        return scan_local_sync_subdirectory(path, report, depth);
+    }
+    record_local_sync_file(path, report);
+    Ok(())
+}
+
+fn reject_local_sync_symlink(path: PathBuf, report: &mut LocalSyncLoadReport) {
+    warn!(
+        path = %redacted_sync_path_label(&path),
+        "Skipping symlinked entry while scanning local sync operation directory"
+    );
+    report.rejected_files.push(RejectedLocalSyncFile {
+        path,
+        reason: LocalSyncFileRejectReason::SymlinkSkipped,
+    });
+}
+
+fn scan_local_sync_subdirectory(
+    path: PathBuf,
+    report: &mut LocalSyncLoadReport,
+    depth: usize,
+) -> DomainResult<()> {
+    if depth >= MAX_LOCAL_SYNC_SCAN_DEPTH {
+        warn!(
+            path = %redacted_sync_path_label(&path),
+            depth,
+            "Skipping local sync operation subdirectory beyond max scan depth"
+        );
+        report.rejected_files.push(RejectedLocalSyncFile {
+            path,
+            reason: LocalSyncFileRejectReason::MaxDepthExceeded,
+        });
+        return Ok(());
+    }
+    load_local_sync_operation_dir_inner(&path, report, depth + 1)
+}
+
+fn record_local_sync_file(path: PathBuf, report: &mut LocalSyncLoadReport) {
+    if is_local_sync_conflicted_copy(&path) {
+        report.conflicted_candidates.push(path.clone());
+    }
+    if is_partial_local_sync_temp_file(&path) {
+        report.rejected_files.push(RejectedLocalSyncFile {
+            path,
+            reason: LocalSyncFileRejectReason::PartialTemporaryFile,
+        });
+        return;
+    }
+    if path.extension().and_then(|value| value.to_str()) != Some("json") {
+        return;
+    }
+    record_local_sync_operation_file(path, report);
+}
+
+fn is_partial_local_sync_temp_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|value| value.to_str())
+        .is_some_and(|name| name.starts_with('.') && name.ends_with(".tmp"))
+}
+
+fn record_local_sync_operation_file(path: PathBuf, report: &mut LocalSyncLoadReport) {
+    match read_local_sync_operation_file(&path) {
+        Ok(Some(operation)) => report.operations.push(operation),
+        Ok(None) => {
             warn!(
                 path = %redacted_sync_path_label(&path),
-                "Skipping symlinked entry while scanning local sync operation directory"
+                "Skipping oversized local sync operation file"
             );
             report.rejected_files.push(RejectedLocalSyncFile {
                 path,
-                reason: LocalSyncFileRejectReason::SymlinkSkipped,
+                reason: LocalSyncFileRejectReason::FileTooLarge,
             });
-            continue;
         }
-
-        if file_type.is_dir() {
-            if depth >= MAX_LOCAL_SYNC_SCAN_DEPTH {
-                warn!(
-                    path = %redacted_sync_path_label(&path),
-                    depth,
-                    "Skipping local sync operation subdirectory beyond max scan depth"
-                );
-                report.rejected_files.push(RejectedLocalSyncFile {
-                    path,
-                    reason: LocalSyncFileRejectReason::MaxDepthExceeded,
-                });
-                continue;
-            }
-            load_local_sync_operation_dir_inner(&path, report, depth + 1)?;
-            continue;
-        }
-        if is_local_sync_conflicted_copy(&path) {
-            report.conflicted_candidates.push(path.clone());
-        }
-        if path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .is_some_and(|name| name.starts_with('.') && name.ends_with(".tmp"))
-        {
-            report.rejected_files.push(RejectedLocalSyncFile {
-                path,
-                reason: LocalSyncFileRejectReason::PartialTemporaryFile,
-            });
-            continue;
-        }
-        if path.extension().and_then(|value| value.to_str()) != Some("json") {
-            continue;
-        }
-
-        match read_local_sync_operation_file(&path) {
-            Ok(Some(operation)) => report.operations.push(operation),
-            Ok(None) => {
-                warn!(
-                    path = %redacted_sync_path_label(&path),
-                    "Skipping oversized local sync operation file"
-                );
-                report.rejected_files.push(RejectedLocalSyncFile {
-                    path,
-                    reason: LocalSyncFileRejectReason::FileTooLarge,
-                });
-            }
-            Err(error) => {
-                let reason = if error
-                    .to_string()
-                    .contains("Unsupported local sync operation version")
-                {
-                    LocalSyncFileRejectReason::UnsupportedSchemaVersion
-                } else {
-                    LocalSyncFileRejectReason::ParseError
-                };
-                report
-                    .rejected_files
-                    .push(RejectedLocalSyncFile { path, reason });
-            }
+        Err(error) => {
+            let reason = classify_local_sync_operation_read_error(&error);
+            report
+                .rejected_files
+                .push(RejectedLocalSyncFile { path, reason });
         }
     }
-    Ok(())
+}
+
+fn classify_local_sync_operation_read_error(error: &DomainError) -> LocalSyncFileRejectReason {
+    if error
+        .to_string()
+        .contains("Unsupported local sync operation version")
+    {
+        LocalSyncFileRejectReason::UnsupportedSchemaVersion
+    } else {
+        LocalSyncFileRejectReason::ParseError
+    }
 }
 
 /// Reads and parses a local sync operation JSON file.
