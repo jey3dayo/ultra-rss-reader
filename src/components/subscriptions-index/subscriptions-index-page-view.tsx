@@ -250,10 +250,11 @@ export function SubscriptionsIndexPageView({
   }, [detailHidden, isNarrow]);
 
   // A feed navigation request selects its row asynchronously (deep links wait for rows).
-  // Once it resolves, focus the requested row's heading or, when the feed is absent,
-  // the repaired row's heading or the visible back-to-list action.
+  // Once it resolves it is consumed even in the wide layout, so narrowing later does
+  // not move focus back to the heading. In narrow detail it focuses the requested row's
+  // heading or, when the feed is absent, the repaired row's heading or the back action.
   useLayoutEffect(() => {
-    if (!isNarrow || detailHidden || navigationDetailRequest === null) {
+    if (navigationDetailRequest === null) {
       return;
     }
     const { feedId, sequence } = navigationDetailRequest;
@@ -264,6 +265,9 @@ export function SubscriptionsIndexPageView({
       return;
     }
     handledNavigationRequestRef.current = sequence;
+    if (!isNarrow || detailHidden) {
+      return;
+    }
     const focusTarget =
       detailHeadingRef.current ?? detailPaneRef.current?.querySelector<HTMLButtonElement>("button") ?? null;
     focusTarget?.focus({ preventScroll: true });

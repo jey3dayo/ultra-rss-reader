@@ -1382,6 +1382,53 @@ describe("SubscriptionsIndexPage", () => {
     expect(useUiStore.getState().subscriptionsWorkspace?.navigationRequest).toBeUndefined();
   });
 
+  it("keeps detail focus when narrowing after a wide deep-link request", async () => {
+    const originalInnerWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    try {
+      useUiStore.setState({
+        ...useUiStore.getState(),
+        subscriptionsWorkspace: {
+          kind: "index",
+          accountId: "acc-1",
+          returnState: {
+            accountId: "acc-1",
+            activeSummaryFilter: "all",
+            selectedFeedId: "feed-1",
+            expandedGroups: {},
+            listScrollTop: {
+              scrollTop: 0,
+              layoutGeneration: "feed-1\nfeed-2\nfeed-3",
+              viewportHeight: window.innerHeight,
+            },
+            searchQuery: "",
+          },
+          navigationRequest: { accountId: "acc-1", summaryFilter: "all", feedId: "feed-2" },
+        },
+      });
+
+      render(<SubscriptionsIndexPage />, { wrapper: createWrapper() });
+
+      const detailPane = screen.getByTestId("subscriptions-detail-pane");
+      expect(await within(detailPane).findByRole("heading", { name: "Fresh Feed" })).toBeInTheDocument();
+      await act(async () => {});
+      const editButton = within(detailPane).getByRole("button", { name: "編集" });
+      editButton.focus();
+      expect(editButton).toHaveFocus();
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 600 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(detailPane).not.toHaveAttribute("hidden");
+      expect(editButton).toHaveFocus();
+      expect(within(detailPane).getByRole("heading", { name: "Fresh Feed" })).not.toHaveFocus();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalInnerWidth });
+    }
+  });
+
   it("drops the restored list scroll when the window is resized after mount", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date("2026-03-31T00:00:00Z"));
