@@ -191,6 +191,7 @@ export const MOTION_TRANSITION_TOKEN_DECLARATIONS = [
   "--motion-duration-popup: 160ms;",
   "--motion-duration-resize: 260ms;",
   "--motion-duration-theme: 180ms;",
+  "--motion-duration-theme-wipe: 500ms;",
   "--motion-duration-contextual: 180ms;",
   "--motion-duration-content-swap: 180ms;",
   "--motion-duration-hold-confirm: 2000ms;",

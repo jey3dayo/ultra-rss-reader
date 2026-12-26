@@ -149,11 +149,11 @@ html.vertical-wipe-transition::view-transition-old(root) {
 
 html.vertical-wipe-transition::view-transition-new(root) {
   z-index: 2;
-  animation: vertical-wipe var(--motion-duration-theme) ease-in-out forwards;
+  animation: vertical-wipe var(--motion-duration-theme-wipe) ease-in-out forwards;
 }
 
 .motion-browser-theme-wipe-overlay {
-  animation: vertical-wipe var(--motion-duration-theme) ease-in-out forwards;
+  animation: vertical-wipe var(--motion-duration-theme-wipe) ease-in-out forwards;
   will-change: clip-path;
 }
 
