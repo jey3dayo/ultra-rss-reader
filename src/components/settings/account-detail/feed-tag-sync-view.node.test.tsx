@@ -10,7 +10,7 @@ import { configureFeedTagSync, getFeedTagSync, runFeedTagSync } from "@/api/taur
 import { openSyncFolder } from "@/api/tauri-commands/sync";
 import { APP_EVENTS } from "@/constants/events";
 import { syncFeedTags, useAutomaticFeedTagSync } from "@/hooks/use-feed-tag-sync";
-import "@/lib/i18n";
+import i18n from "@/lib/i18n";
 import { queryKeys, resolveDeleteFeedInvalidationQueryKeys } from "@/lib/query/query-invalidation";
 import { FeedTagSyncDisclosureContext } from "./feed-tag-sync-disclosure-context";
 import { FeedTagSyncSection } from "./feed-tag-sync-section";
@@ -583,6 +583,60 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
   } finally {
     view.unmount();
     client.clear();
+  }
+});
+
+it.each([
+  [
+    "ja",
+    /起動時.*スリープ復帰時.*通常の同期完了時.*購読一覧の更新時.*フィードタグの編集時.*MCP/u,
+    /一時停止中は.*フォルダを変更しても同期履歴と送信待ちの変更は引き継がれます/u,
+  ],
+  [
+    "en",
+    /Syncs automatically when the app starts.*waking from sleep.*regular sync completes.*subscriptions refresh.*feed tags are edited.*MCP/u,
+    /While paused.*Changing folders keeps sync history and unsent changes/u,
+  ],
+] as const)("explains automatic sync timing and pause/folder impact in %s", async (language, timing, impact) => {
+  const previous = i18n.language;
+  await i18n.changeLanguage(language);
+  try {
+    const view = render(
+      <FeedTagSyncView
+        accountId="a"
+        change={vi.fn()}
+        failed={false}
+        pending={false}
+        retry={vi.fn()}
+        status={{
+          configured: true,
+          enabled: true,
+          report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+          changes: [],
+        }}
+      />,
+    );
+    expect(view.getByText(timing)).toBeDefined();
+    expect(view.getByText(impact)).toBeDefined();
+    view.rerender(
+      <FeedTagSyncView
+        accountId="a"
+        change={vi.fn()}
+        failed={false}
+        pending={false}
+        retry={vi.fn()}
+        status={{
+          configured: true,
+          enabled: false,
+          report: { conflicts: [], local_conflicts: [], unmatched: 0 },
+          changes: [],
+        }}
+      />,
+    );
+    expect(view.queryByText(timing)).toBeNull();
+    expect(view.getByText(impact)).toBeDefined();
+  } finally {
+    await i18n.changeLanguage(previous);
   }
 });
 
