@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use rusqlite::{Transaction, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 use super::app_error::{lock_db, AppError, AppErrorKind};
@@ -63,63 +63,117 @@ pub enum Setting {
     },
 }
 
+struct StatusSnapshot {
+    configured: bool,
+    reconnect_required: bool,
+    enabled: bool,
+    saved_folder: Option<String>,
+    last_sync_at: Option<String>,
+    outbox_count: usize,
+    folder_group: Option<(String, String)>,
+}
+
+fn query_if_configured<T, E: Into<AppError>>(
+    configured: bool,
+    load: impl FnOnce() -> Result<T, E>,
+    default: T,
+) -> Result<T, AppError> {
+    if configured {
+        load().map_err(Into::into)
+    } else {
+        Ok(default)
+    }
+}
+
+fn needs_reconnect(conn: &Connection, channel: Option<&daily::Channel>) -> Result<bool, AppError> {
+    match channel {
+        Some(ch) => Ok(!ch.matches_account(conn)?),
+        None => Ok(false),
+    }
+}
+
+fn resolve_folder_group(
+    enabled: bool,
+    saved_folder: Option<&str>,
+    channel: Option<&daily::Channel>,
+) -> Option<(String, String)> {
+    if !enabled {
+        return None;
+    }
+    let folder = saved_folder?;
+    let group = channel?.group.as_str();
+    Some((folder.to_owned(), group.to_owned()))
+}
+
+fn read_status_snapshot(conn: &Connection, account: &str) -> Result<StatusSnapshot, AppError> {
+    let channel = daily::channel(conn, account)?;
+    let configured = channel.is_some();
+    let reconnect_required = needs_reconnect(conn, channel.as_ref())?;
+    let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
+    let saved_folder =
+        query_if_configured(configured, || daily::saved_folder(conn, account), None)?;
+    let last_sync_at =
+        query_if_configured(configured, || daily::last_sync_at(conn, account), None)?;
+    let outbox_count = query_if_configured(configured, || daily::outbox_count(conn, account), 0)?;
+    let folder_group = resolve_folder_group(enabled, saved_folder.as_deref(), channel.as_ref());
+    Ok(StatusSnapshot {
+        configured,
+        reconnect_required,
+        enabled,
+        saved_folder,
+        last_sync_at,
+        outbox_count,
+        folder_group,
+    })
+}
+
+fn paused_changes(
+    conn: &Connection,
+    account: &str,
+    snapshot: &StatusSnapshot,
+) -> Result<Vec<daily::PausedChange>, AppError> {
+    if snapshot.configured && !snapshot.enabled && !snapshot.reconnect_required {
+        Ok(daily::paused_changes(conn, account)?)
+    } else {
+        Ok(Vec::new())
+    }
+}
+
+fn status_report(
+    conn: &Connection,
+    account: &str,
+    enabled: bool,
+) -> Result<daily::Report, AppError> {
+    if enabled {
+        Ok(daily::inspect(conn, account)?)
+    } else {
+        Ok(daily::Report::default())
+    }
+}
+
 pub(crate) fn status(db: &Mutex<DbManager>, account: &str) -> Result<Status, AppError> {
     let (mut status, folder_group) = {
         let guard = lock_db(db)?;
         let conn = guard.reader();
-        let channel = daily::channel(conn, account)?;
-        let configured = channel.is_some();
-        let reconnect_required = match &channel {
-            Some(ch) => !ch.matches_account(conn)?,
-            None => false,
-        };
-        let enabled = !reconnect_required && channel.as_ref().is_some_and(|ch| ch.folder.is_some());
-        let saved_folder = if configured {
-            daily::saved_folder(conn, account)?
-        } else {
-            None
-        };
-        let sync_folder_name = saved_folder.as_deref().and_then(sync_folder_display_name);
-        let sync_folder_path = saved_folder.clone();
-        let last_sync_at = if configured {
-            daily::last_sync_at(conn, account)?
-        } else {
-            None
-        };
-        let outbox_count = if configured {
-            daily::outbox_count(conn, account)?
-        } else {
-            0
-        };
-        let folder_group = if enabled {
-            saved_folder
-                .as_deref()
-                .zip(channel.as_ref().map(|ch| ch.group.as_str()))
-                .map(|(folder, group)| (folder.to_owned(), group.to_owned()))
-        } else {
-            None
-        };
+        let snapshot = read_status_snapshot(conn, account)?;
+        let changes = paused_changes(conn, account, &snapshot)?;
+        let report = status_report(conn, account, snapshot.enabled)?;
         let status = Status {
-            configured,
-            reconnect_required,
-            enabled,
-            sync_folder_name,
-            sync_folder_path,
-            last_sync_at,
-            outbox_count,
+            configured: snapshot.configured,
+            reconnect_required: snapshot.reconnect_required,
+            enabled: snapshot.enabled,
+            sync_folder_name: snapshot
+                .saved_folder
+                .as_deref()
+                .and_then(sync_folder_display_name),
+            sync_folder_path: snapshot.saved_folder,
+            last_sync_at: snapshot.last_sync_at,
+            outbox_count: snapshot.outbox_count,
             other_group_history_only: false,
-            changes: if configured && !enabled && !reconnect_required {
-                daily::paused_changes(conn, account)?
-            } else {
-                Vec::new()
-            },
-            report: if enabled {
-                daily::inspect(conn, account)?
-            } else {
-                daily::Report::default()
-            },
+            changes,
+            report,
         };
-        (status, folder_group)
+        (status, snapshot.folder_group)
     };
     if let Some((folder, group)) = folder_group {
         status.other_group_history_only = other_group_history_only(Path::new(&folder), &group);

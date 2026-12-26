@@ -223,20 +223,10 @@ async fn run_scheduler_tick_with<F>(
     };
 
     let automatic = state.is_automatic_sync_enabled();
-    let accounts = match scheduler_tick_accounts(&state.db, &mut schedules, automatic, now) {
-        Ok(accounts) => accounts,
-        Err(error) => {
-            tracing::warn!("Skipping scheduled sync: failed to load accounts: {error}");
-            if let Some(app_handle) = app_handle {
-                if let Err(emit_error) = app_handle.emit(
-                    SYNC_WARNING_EVENT,
-                    vec![scheduler_load_failure_warning(&error)],
-                ) {
-                    tracing::warn!("Failed to emit sync-warning event: {emit_error}");
-                }
-            }
-            return;
-        }
+    let Some(accounts) =
+        load_tick_accounts_or_report_failure(app_handle, state, &mut schedules, automatic, now)
+    else {
+        return;
     };
 
     let due_accounts =
@@ -256,9 +246,71 @@ async fn run_scheduler_tick_with<F>(
         return;
     }
 
-    let mut any_synced = false;
-    let mut all_succeeded = true;
-    let mut warnings_to_emit = Vec::new();
+    let outcome = run_due_account_syncs(
+        &state.db,
+        &mut schedules.accounts,
+        due_accounts,
+        app_handle,
+        &mut sync,
+    )
+    .await;
+    if let Some(app_handle) = app_handle {
+        emit_scheduler_tick_finish(
+            app_handle,
+            &state.db,
+            outcome.any_synced,
+            outcome.all_succeeded,
+            outcome.warnings,
+            automatic,
+        );
+    }
+}
+
+fn load_tick_accounts_or_report_failure(
+    app_handle: Option<&AppHandle>,
+    state: &SchedulerState,
+    schedules: &mut ScheduleBook,
+    automatic: bool,
+    now: Instant,
+) -> Option<Vec<Account>> {
+    match scheduler_tick_accounts(&state.db, schedules, automatic, now) {
+        Ok(accounts) => Some(accounts),
+        Err(error) => {
+            tracing::warn!("Skipping scheduled sync: failed to load accounts: {error}");
+            if let Some(app_handle) = app_handle {
+                if let Err(emit_error) = app_handle.emit(
+                    SYNC_WARNING_EVENT,
+                    vec![scheduler_load_failure_warning(&error)],
+                ) {
+                    tracing::warn!("Failed to emit sync-warning event: {emit_error}");
+                }
+            }
+            None
+        }
+    }
+}
+
+struct TickSyncOutcome {
+    any_synced: bool,
+    all_succeeded: bool,
+    warnings: Vec<AccountSyncWarning>,
+}
+
+async fn run_due_account_syncs<F>(
+    db: &Mutex<DbManager>,
+    schedules: &mut HashMap<String, AccountSchedule>,
+    due_accounts: Vec<&Account>,
+    app_handle: Option<&AppHandle>,
+    sync: &mut impl FnMut(Account) -> F,
+) -> TickSyncOutcome
+where
+    F: Future<Output = Result<ProviderSyncOutcome, AppError>> + Send,
+{
+    let mut outcome = TickSyncOutcome {
+        any_synced: false,
+        all_succeeded: true,
+        warnings: Vec::new(),
+    };
     let reporter = app_handle.map(|app_handle| {
         let reporter = SyncProgressReporter::new(
             app_handle.clone(),
@@ -271,35 +323,26 @@ async fn run_scheduler_tick_with<F>(
 
     for account in due_accounts {
         if let Ok(schedule_updated) = run_background_account_sync(
-            &state.db,
-            &mut schedules.accounts,
+            db,
+            schedules,
             account,
             reporter.as_ref(),
-            &mut warnings_to_emit,
+            &mut outcome.warnings,
             sync(account.clone()),
         )
         .await
         {
-            any_synced = true;
-            all_succeeded &= schedule_updated;
+            outcome.any_synced = true;
+            outcome.all_succeeded &= schedule_updated;
         } else {
-            all_succeeded = false;
+            outcome.all_succeeded = false;
         }
     }
 
     if let Some(reporter) = reporter {
-        reporter.emit_finished(any_synced);
+        reporter.emit_finished(outcome.any_synced);
     }
-    if let Some(app_handle) = app_handle {
-        emit_scheduler_tick_finish(
-            app_handle,
-            &state.db,
-            any_synced,
-            all_succeeded,
-            warnings_to_emit,
-            automatic,
-        );
-    }
+    outcome
 }
 
 fn scheduler_tick_accounts(
