@@ -1054,7 +1054,10 @@ fn v44_adds_nullable_tag_order_columns_and_preserves_legacy_name_order() {
 
     let result = run_migrations(&mut conn).unwrap();
 
-    assert_eq!((result.from_version, result.to_version), (43, 44));
+    assert_eq!(
+        (result.from_version, result.to_version),
+        (43, LATEST_VERSION)
+    );
     assert!(table_has_column(&conn, "feed_tags", "sort_order").unwrap());
     assert!(table_has_column(&conn, "tags", "sort_order").unwrap());
     let null_orders: (i64, i64) = conn
@@ -1118,4 +1121,79 @@ fn v44_failure_rolls_back_added_column_and_preserves_version_and_data() {
         )
         .unwrap();
     assert_eq!(counts, (3, 3));
+}
+
+#[test]
+fn v45_adds_feed_site_domain_approval_columns_without_backfill() {
+    let mut conn = open_in_memory();
+    migrate_to_v43(&conn);
+    conn.execute_batch(MIGRATION_V44).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds (id, account_id, title, url, site_url)
+         VALUES ('f', 'a', 'Feed', 'https://example.com/feed.xml', 'https://example.com');",
+    )
+    .unwrap();
+    assert_eq!(get_schema_version(&conn), 44);
+    assert!(!table_has_column(&conn, "feeds", "source_kind").unwrap());
+    assert!(!table_has_column(&conn, "feeds", "source_provenance").unwrap());
+    assert!(!table_has_column(&conn, "feeds", "public_site_domain").unwrap());
+
+    let result = run_migrations(&mut conn).unwrap();
+
+    assert_eq!((result.from_version, result.to_version), (44, 45));
+    let (source_kind, provenance, domain): (String, String, Option<String>) = conn
+        .query_row(
+            "SELECT source_kind, source_provenance, public_site_domain
+             FROM feeds WHERE id = 'f'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(source_kind, "unknown");
+    assert_eq!(provenance, "unknown");
+    assert_eq!(domain, None);
+    assert!(conn
+        .execute(
+            "UPDATE feeds SET source_kind = 'not-a-kind' WHERE id = 'f'",
+            [],
+        )
+        .is_err());
+    assert!(conn
+        .execute(
+            "UPDATE feeds SET source_provenance = 'not-provenance' WHERE id = 'f'",
+            [],
+        )
+        .is_err());
+}
+
+#[test]
+fn v45_failure_rolls_back_added_columns_and_preserves_version() {
+    let mut conn = open_in_memory();
+    migrate_to_v43(&conn);
+    conn.execute_batch(MIGRATION_V44).unwrap();
+    conn.execute_batch(
+        "INSERT INTO accounts (id, kind, name) VALUES ('a', 'Local', 'Test');
+         INSERT INTO feeds (id, account_id, title, url)
+         VALUES ('f', 'a', 'Feed', 'https://example.com/feed.xml');",
+    )
+    .unwrap();
+    conn.execute_batch("ALTER TABLE feeds ADD COLUMN source_kind TEXT;")
+        .unwrap();
+
+    let error = run_migrations(&mut conn).unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("duplicate column name: source_kind"),
+        "migration should fail on the conflicting column: {error}"
+    );
+    assert_eq!(get_schema_version(&conn), 44);
+    assert!(!table_has_column(&conn, "feeds", "source_provenance").unwrap());
+    assert!(!table_has_column(&conn, "feeds", "public_site_domain").unwrap());
+    let feed_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM feeds", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(feed_count, 1);
 }

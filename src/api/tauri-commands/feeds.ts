@@ -11,9 +11,11 @@ import {
   FeedDtoSchema,
   FeedIntegrityCleanupDtoSchema,
   FeedIntegrityReportDtoSchema,
+  FeedSiteDomainApprovalDtoSchema,
   FeedStarredCountDtoListSchema,
   FolderDtoListSchema,
   FolderDtoSchema,
+  getFeedSiteDomainApprovalArgs,
   listFeedArticleSummariesArgs,
   listFeedStarredCountsArgs,
   listFeedsArgs,
@@ -26,6 +28,7 @@ import {
   renameFolderArgs,
   reorderFoldersArgs,
   resetFolderOrderArgs,
+  setFeedSiteDomainApprovalArgs,
   updateFeedDisplaySettingsArgs,
   updateFeedFolderArgs,
   updateFeedUrlArgs,
@@ -129,4 +132,18 @@ export const updateFeedDisplaySettings = (feedId: string, readerMode: string, we
     "update_feed_display_settings",
     { response: NullResponseSchema, args: updateFeedDisplaySettingsArgs },
     { feedId, readerMode, webPreviewMode },
+  );
+
+export const getFeedSiteDomainApproval = (feedId: string) =>
+  safeInvoke(
+    "get_feed_site_domain_approval",
+    { response: FeedSiteDomainApprovalDtoSchema, args: getFeedSiteDomainApprovalArgs },
+    { feedId },
+  );
+
+export const setFeedSiteDomainApproval = (feedId: string, approved: boolean) =>
+  safeInvoke(
+    "set_feed_site_domain_approval",
+    { response: FeedSiteDomainApprovalDtoSchema, args: setFeedSiteDomainApprovalArgs },
+    { feedId, approved },
   );

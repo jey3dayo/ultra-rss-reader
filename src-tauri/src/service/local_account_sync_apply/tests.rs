@@ -768,3 +768,84 @@ fn apply_refreshes_an_existing_article_tag_time_so_a_later_add_beats_an_older_re
         "the latest add in the projection must win over its older removal"
     );
 }
+
+#[test]
+fn local_sync_preserves_matching_site_domain_approval_and_revokes_on_candidate_change() {
+    let db = DbManager::new_in_memory().unwrap();
+    let conn = db.writer();
+    let account_id = AccountId("local-account".to_string());
+    let sync_account_id = LocalSyncAccountId("sync-account".to_string());
+    seed_account(conn, &account_id);
+    conn.execute(
+        "INSERT INTO feeds (
+            id, account_id, title, url, site_url, reader_mode, web_preview_mode,
+            source_kind, source_provenance, public_site_domain, changed_at
+         )
+         VALUES (
+            'feed-approved', ?1, 'Approved', 'https://example.com/feed.xml',
+            'https://example.com', 'inherit', 'inherit',
+            'publisher', 'user_confirmed', 'example.com', '2000-01-01T00:00:00.000Z'
+         )",
+        params![account_id.0],
+    )
+    .unwrap();
+    let normalized = normalize_feed_url("https://example.com/feed.xml").unwrap();
+
+    let mut same_candidate = operation(
+        "same",
+        &sync_account_id,
+        LocalSyncEntityKey::Feed {
+            normalized_feed_url: normalized.clone(),
+        },
+        LocalSyncAction::UpsertFeed {
+            title: "Renamed by sync".to_string(),
+            site_url: "https://Example.COM./".to_string(),
+            icon_url: None,
+            folder_name: None,
+        },
+    );
+    same_candidate.occurred_at = ts(1_700_000_000);
+    let projection = merge_local_account_sync_operations([same_candidate]).projection;
+    apply_local_account_sync_projection(&db, &account_id, &sync_account_id, &projection).unwrap();
+
+    let approval = |conn: &Connection| -> (String, String, Option<String>) {
+        conn.query_row(
+            "SELECT source_kind, source_provenance, public_site_domain
+             FROM feeds WHERE id = 'feed-approved'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(
+        approval(conn),
+        (
+            "publisher".to_string(),
+            "user_confirmed".to_string(),
+            Some("example.com".to_string())
+        ),
+        "syncing with the same normalized site candidate keeps approval"
+    );
+
+    let mut changed_candidate = operation(
+        "changed",
+        &sync_account_id,
+        LocalSyncEntityKey::Feed {
+            normalized_feed_url: normalized,
+        },
+        LocalSyncAction::UpsertFeed {
+            title: "Renamed again".to_string(),
+            site_url: "https://other.example.org/".to_string(),
+            icon_url: None,
+            folder_name: None,
+        },
+    );
+    changed_candidate.occurred_at = ts(1_700_000_100);
+    let projection = merge_local_account_sync_operations([changed_candidate]).projection;
+    apply_local_account_sync_projection(&db, &account_id, &sync_account_id, &projection).unwrap();
+    assert_eq!(
+        approval(conn),
+        ("unknown".to_string(), "unknown".to_string(), None),
+        "a changed site candidate revokes approval"
+    );
+}

@@ -19,6 +19,7 @@ import {
   createSampleMuteKeywords,
   createSampleTags,
 } from "./api-fixtures";
+import { mockSiteDomain } from "./site-domain-mock";
 import { mockTauriRuntimeCommand } from "./tauri-runtime-mocks";
 import type {
   RawMockTauriCommandArgs,
@@ -129,6 +130,9 @@ function createDefaultHandler(): MockHandler {
         return structuredClone(mockFeeds.filter((f) => f.account_id === args.accountId));
       case "list_folders":
         return createSampleFolders().filter((folder) => folder.account_id === args.accountId);
+      case "get_feed_site_domain_approval":
+      case "set_feed_site_domain_approval":
+        return mockSiteDomain(mockFeeds, cmd, args);
       case "get_local_feed_sync_statuses":
         return [] satisfies LocalFeedSyncStatusDto[];
       case "get_remote_feed_sync_statuses":

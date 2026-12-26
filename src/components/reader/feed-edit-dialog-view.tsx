@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { type RefObject, useId, useState } from "react";
+import { type ReactNode, type RefObject, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MOTION_CONTENT_SWAP_CLASS_NAME } from "@/constants/motion";
 import {
@@ -65,6 +65,7 @@ type FeedEditDialogViewProps = {
   labels: FeedEditDialogViewLabels;
   inputRef?: RefObject<HTMLInputElement | null>;
   tagRow?: FeedEditTagRowProps;
+  siteDomainRow?: ReactNode;
   onSubmit: () => void;
   onRequestUnsubscribe: () => void;
 };
@@ -239,6 +240,7 @@ export function FeedEditDialogView({
   labels,
   inputRef,
   tagRow,
+  siteDomainRow,
   onSubmit,
   onRequestUnsubscribe,
 }: FeedEditDialogViewProps) {
@@ -317,6 +319,8 @@ export function FeedEditDialogView({
       ) : null}
 
       {tagRow ? <FeedEditTagRow {...tagRow} /> : null}
+
+      {siteDomainRow}
 
       <SaveErrorAlert messages={saveErrorMessages} summaryLines={saveSummaryLines} />
 

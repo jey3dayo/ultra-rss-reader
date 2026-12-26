@@ -19,8 +19,8 @@ pub use crate::service::sync_scheduler::WakeSyncAccountResult;
 pub use error::{user_facing_error_support_policy, UserFacingErrorSupportPolicy};
 pub use feed::{
     AccountDto, AccountProviderCapabilitiesDto, ArticleDto, DiscoveredFeedDto, FeedDto,
-    FeedIntegrityCleanupDto, FeedIntegrityIssueDto, FeedIntegrityReportDto, FolderDto,
-    MuteKeywordDto, TagDto,
+    FeedIntegrityCleanupDto, FeedIntegrityIssueDto, FeedIntegrityReportDto,
+    FeedSiteDomainApprovalDto, FolderDto, MuteKeywordDto, TagDto,
 };
 pub use notification_history::{
     NotificationHistoryEntryDto, NotificationHistorySeverity,

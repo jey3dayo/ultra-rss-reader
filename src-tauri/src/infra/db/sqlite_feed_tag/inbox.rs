@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use icu_properties::{props::GeneralCategory, CodePointMapData};
 use rusqlite::{params, Connection, OptionalExtension};
 #[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::daily::feed_keys;
@@ -25,59 +25,9 @@ pub(crate) fn receiver(conn: &Connection, account: &str) -> DomainResult<Option<
 }
 
 #[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum SourceKind {
-    /// Reserved for direct publisher provenance; not emitted until that provenance exists.
-    Publisher,
-    Transform,
-    Unknown,
-}
-
+pub(crate) use crate::domain::site_domain::classify_source_kind;
 #[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-impl SourceKind {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Publisher => "publisher",
-            Self::Transform => "transform",
-            Self::Unknown => "unknown",
-        }
-    }
-}
-
-#[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-const TRANSFORM_SERVICE_NAME: &str = "manga-feeds";
-#[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-const TRANSFORM_CLUSTER_SUFFIX: &str = ".svc.cluster.local";
-
-#[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-pub(crate) fn classify_source_kind(raw_url: &str) -> SourceKind {
-    let Some(host) = parse_http_host(raw_url) else {
-        return SourceKind::Unknown;
-    };
-    if is_transform_host(&host) {
-        SourceKind::Transform
-    } else {
-        SourceKind::Unknown
-    }
-}
-
-#[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-fn parse_http_host(raw_url: &str) -> Option<String> {
-    let url = reqwest::Url::parse(raw_url).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return None;
-    }
-    url.host_str().map(str::to_ascii_lowercase)
-}
-
-#[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
-fn is_transform_host(host: &str) -> bool {
-    let Some(rest) = host.strip_prefix(TRANSFORM_SERVICE_NAME) else {
-        return false;
-    };
-    rest.is_empty() || (rest.starts_with('.') && rest.ends_with(TRANSFORM_CLUSTER_SUFFIX))
-}
+pub(crate) use crate::domain::site_domain::SourceKind;
 
 #[cfg(any(feature = "local-mcp-preview", feature = "local-mcp-direct"))]
 #[derive(Serialize)]
@@ -94,6 +44,7 @@ pub(crate) struct Subscription {
     pub(crate) folder: Option<String>,
     pub(crate) tag_ids: Vec<String>,
     pub(crate) source_kind: SourceKind,
+    pub(crate) site_domain: Option<String>,
 }
 
 fn subscription_id(group: &str, remote: &str) -> String {
@@ -152,7 +103,8 @@ pub(crate) fn local_catalog_snapshot(
         .collect();
     let ids = local_subscription_ids(conn, account)?;
     let mut stmt = conn.prepare(
-        "SELECT feeds.id, feeds.title, folders.name, feeds.url
+        "SELECT feeds.id, feeds.title, folders.name, feeds.url, feeds.site_url,
+                feeds.source_kind, feeds.source_provenance, feeds.public_site_domain
          FROM feeds LEFT JOIN folders
          ON folders.id=feeds.folder_id AND folders.account_id=feeds.account_id
          WHERE feeds.account_id=?1",
@@ -161,6 +113,18 @@ pub(crate) fn local_catalog_snapshot(
         .query_map([account], |row| {
             let feed = row.get::<_, String>(0)?;
             let url = row.get::<_, String>(3)?;
+            let site_url = row.get::<_, String>(4)?;
+            let stored_kind = row.get::<_, String>(5)?;
+            let provenance = row.get::<_, String>(6)?;
+            let public_site_domain = row.get::<_, Option<String>>(7)?;
+            let (source_kind, site_domain) =
+                crate::domain::site_domain::effective_source_kind_and_domain(
+                    &url,
+                    &stored_kind,
+                    &provenance,
+                    public_site_domain.as_deref(),
+                    &site_url,
+                );
             Ok(Subscription {
                 id: ids
                     .get(&feed)
@@ -169,7 +133,8 @@ pub(crate) fn local_catalog_snapshot(
                 name: label(row.get(1)?),
                 folder: row.get::<_, Option<String>>(2)?.map(label),
                 tag_ids: assignments.remove(&feed).unwrap_or_default(),
-                source_kind: classify_source_kind(&url),
+                source_kind,
+                site_domain,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

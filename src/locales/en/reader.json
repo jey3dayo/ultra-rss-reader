@@ -377,5 +377,17 @@
     "category_navigation": "Navigation",
     "category_actions": "Actions",
     "category_global": "Global"
-  }
+  },
+  "site_domain_approval_title": "Publish domain to MCP",
+  "site_domain_approval_description": "Publish the normalized site domain as site_domain to MCP only for subscriptions you confirm as direct publishers.",
+  "site_domain_approval_candidate": "Domain to publish: {{domain}}",
+  "site_domain_approval_published": "Published: {{domain}}",
+  "site_domain_approval_not_published": "Not published",
+  "site_domain_approval_approve": "Publish to MCP",
+  "site_domain_approval_revoke": "Stop publishing",
+  "site_domain_approval_unavailable": "This subscription has no publishable site domain.",
+  "site_domain_approval_transform": "Subscriptions served through a transformation service cannot publish a domain.",
+  "site_domain_approval_failed": "Failed to update domain publishing: {{message}}",
+  "site_domain_approval_load_failed": "Couldn't load publishing status: {{message}}",
+  "site_domain_approval_loading": "Checking…"
 }

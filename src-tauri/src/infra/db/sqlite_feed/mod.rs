@@ -2,6 +2,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::domain::error::{DomainError, DomainResult};
 use crate::domain::feed::{feed_url_identity, Feed};
+use crate::domain::site_domain::{
+    classify_source_kind, normalize_site_domain, SiteDomainApproval, SourceKind,
+    PROVENANCE_UNKNOWN, PROVENANCE_USER_CONFIRMED, SOURCE_KIND_PUBLISHER, SOURCE_KIND_UNKNOWN,
+};
 use crate::domain::types::{AccountId, FeedId, FolderId};
 use crate::infra::db::sqlite_mute_keyword::SqliteMuteKeywordRepository;
 use crate::infra::db::sqlite_sync_state::SqliteSyncStateRepository;
@@ -89,6 +93,109 @@ impl<'a> SqliteFeedRepository<'a> {
         Self::validate_display_mode("web preview mode", web_preview_mode)
     }
 
+    fn load_conflicting_provenance(
+        &self,
+        feed: &Feed,
+    ) -> DomainResult<Option<(String, Option<String>)>> {
+        let existing = self
+            .conn
+            .query_row(
+                "SELECT url, public_site_domain FROM feeds
+                 WHERE id = ?1
+                    OR (account_id = ?2 AND url = ?3)
+                    OR (account_id = ?2 AND remote_id IS NOT NULL AND remote_id = ?4)
+                 ORDER BY CASE
+                    WHEN id = ?1 THEN 0
+                    WHEN account_id = ?2 AND url = ?3 THEN 1
+                    ELSE 2
+                 END
+                 LIMIT 1",
+                params![feed.id.0, feed.account_id.0, feed.url, feed.remote_id],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?)),
+            )
+            .optional()?;
+        Ok(existing)
+    }
+
+    fn preserved_provenance(
+        existing: Option<&(String, Option<String>)>,
+        feed: &Feed,
+    ) -> (&'static str, &'static str, Option<String>) {
+        let candidate = normalize_site_domain(&feed.site_url);
+        let keep = candidate.is_some()
+            && existing.is_some_and(|(url, public_site_domain)| {
+                url == &feed.url && public_site_domain.as_deref() == candidate.as_deref()
+            });
+        if keep {
+            (SOURCE_KIND_PUBLISHER, PROVENANCE_USER_CONFIRMED, candidate)
+        } else {
+            (SOURCE_KIND_UNKNOWN, PROVENANCE_UNKNOWN, None)
+        }
+    }
+
+    pub(crate) fn site_domain_approval(
+        &self,
+        feed_id: &FeedId,
+    ) -> DomainResult<Option<SiteDomainApproval>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT id, url, site_url, source_kind, source_provenance, public_site_domain
+                 FROM feeds WHERE id = ?1",
+                params![feed_id.0],
+                |row| {
+                    Ok(SiteDomainApproval {
+                        feed_id: row.get(0)?,
+                        feed_url: row.get(1)?,
+                        site_url: row.get(2)?,
+                        source_kind: row.get(3)?,
+                        source_provenance: row.get(4)?,
+                        public_site_domain: row.get(5)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub(crate) fn set_site_domain_approval(
+        &self,
+        feed_id: &FeedId,
+        approved: bool,
+    ) -> DomainResult<Option<SiteDomainApproval>> {
+        let Some(current) = self.site_domain_approval(feed_id)? else {
+            return Ok(None);
+        };
+        if approved {
+            if classify_source_kind(&current.feed_url) == SourceKind::Transform {
+                return Err(DomainError::Validation(
+                    "Transform-service feeds cannot be published".to_string(),
+                ));
+            }
+            let candidate = normalize_site_domain(&current.site_url).ok_or_else(|| {
+                DomainError::Validation("Feed has no publishable site domain".to_string())
+            })?;
+            self.conn.execute(
+                "UPDATE feeds
+                 SET source_kind = ?1, source_provenance = ?2, public_site_domain = ?3
+                 WHERE id = ?4",
+                params![
+                    SOURCE_KIND_PUBLISHER,
+                    PROVENANCE_USER_CONFIRMED,
+                    candidate,
+                    feed_id.0
+                ],
+            )?;
+        } else {
+            self.conn.execute(
+                "UPDATE feeds
+                 SET source_kind = ?1, source_provenance = ?2, public_site_domain = NULL
+                 WHERE id = ?3",
+                params![SOURCE_KIND_UNKNOWN, PROVENANCE_UNKNOWN, feed_id.0],
+            )?;
+        }
+        self.site_domain_approval(feed_id)
+    }
+
     fn validate_folder_account(&self, feed: &Feed) -> DomainResult<()> {
         let Some(folder_id) = &feed.folder_id else {
             return Ok(());
@@ -169,10 +276,13 @@ impl FeedRepository for SqliteFeedRepository<'_> {
     fn save(&self, feed: &Feed) -> DomainResult<()> {
         self.validate_folder_account(feed)?;
         Self::validate_display_modes(&feed.reader_mode, &feed.web_preview_mode)?;
+        let existing = self.load_conflicting_provenance(feed)?;
+        let (source_kind, source_provenance, public_site_domain) =
+            Self::preserved_provenance(existing.as_ref(), feed);
 
         self.conn.execute(
-            "INSERT INTO feeds (id, account_id, folder_id, remote_id, title, url, site_url, icon, icon_url, unread_count, reader_mode, web_preview_mode)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+            "INSERT INTO feeds (id, account_id, folder_id, remote_id, title, url, site_url, icon, icon_url, unread_count, reader_mode, web_preview_mode, source_kind, source_provenance, public_site_domain)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
              ON CONFLICT(id) DO UPDATE SET
                folder_id = excluded.folder_id,
                remote_id = excluded.remote_id,
@@ -183,7 +293,10 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                icon_url = excluded.icon_url,
                unread_count = excluded.unread_count,
                reader_mode = excluded.reader_mode,
-               web_preview_mode = excluded.web_preview_mode
+               web_preview_mode = excluded.web_preview_mode,
+               source_kind = excluded.source_kind,
+               source_provenance = excluded.source_provenance,
+               public_site_domain = excluded.public_site_domain
              ON CONFLICT(account_id, url) DO UPDATE SET
                folder_id = excluded.folder_id,
                remote_id = CASE
@@ -201,13 +314,19 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                site_url = excluded.site_url,
                icon = excluded.icon,
                icon_url = excluded.icon_url,
-               unread_count = excluded.unread_count
+               unread_count = excluded.unread_count,
+               source_kind = excluded.source_kind,
+               source_provenance = excluded.source_provenance,
+               public_site_domain = excluded.public_site_domain
              ON CONFLICT(account_id, remote_id) DO UPDATE SET
                folder_id = excluded.folder_id,
                url = excluded.url,
                icon = excluded.icon,
                icon_url = excluded.icon_url,
-               unread_count = excluded.unread_count",
+               unread_count = excluded.unread_count,
+               source_kind = excluded.source_kind,
+               source_provenance = excluded.source_provenance,
+               public_site_domain = excluded.public_site_domain",
             params![
                 feed.id.0,
                 feed.account_id.0,
@@ -221,6 +340,9 @@ impl FeedRepository for SqliteFeedRepository<'_> {
                 normalize_unread_count(i64::from(feed.unread_count)),
                 feed.reader_mode,
                 feed.web_preview_mode,
+                source_kind,
+                source_provenance,
+                public_site_domain,
             ],
         )?;
         Ok(())
@@ -348,10 +470,20 @@ impl FeedRepository for SqliteFeedRepository<'_> {
             SqliteSyncStateRepository::new(self.conn)
                 .clear_orphaned_legacy_local_feed_validators(&feed.account_id, Some(url))?;
         }
-        self.conn.execute(
-            "UPDATE feeds SET url = ?1, remote_id = ?1 WHERE id = ?2",
-            params![url, feed_id.0],
-        )?;
+        if url_changed {
+            self.conn.execute(
+                "UPDATE feeds
+                 SET url = ?1, remote_id = ?1,
+                     source_kind = ?3, source_provenance = ?4, public_site_domain = NULL
+                 WHERE id = ?2",
+                params![url, feed_id.0, SOURCE_KIND_UNKNOWN, PROVENANCE_UNKNOWN],
+            )?;
+        } else {
+            self.conn.execute(
+                "UPDATE feeds SET url = ?1, remote_id = ?1 WHERE id = ?2",
+                params![url, feed_id.0],
+            )?;
+        }
         if url_changed {
             self.delete_feed_sync_state(&feed)?;
         }

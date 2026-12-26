@@ -64,6 +64,7 @@ export const queryKeys = {
   feeds: {
     root: QUERY_KEY_ROOTS.feeds,
     byAccount: (accountId: string | null) => [...QUERY_KEY_ROOTS.feeds, normalizeQueryAccountId(accountId)] as const,
+    siteDomainApproval: (feedId: string) => [...QUERY_KEY_ROOTS.feeds, "siteDomainApproval", feedId] as const,
   },
   feedTags: {
     root: QUERY_KEY_ROOTS.feedTags,

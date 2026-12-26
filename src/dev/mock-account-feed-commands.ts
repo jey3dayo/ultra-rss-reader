@@ -325,8 +325,68 @@ export function updateMockFeedFolder({ feedId, folderId }: ParsedBrowserMockArgs
   return null;
 }
 
+const mockSiteDomainApprovals = new Map<string, string>();
+
+function mockSiteDomainCandidate(feed: FeedDto): string | null {
+  if (feed.url.includes("manga-feeds")) return null;
+  try {
+    const url = new URL(feed.site_url);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (url.username || url.password) return null;
+    const host = url.hostname.replace(/\.$/, "").toLowerCase();
+    if (!host || host.includes(":") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".")) return null;
+    const last = host.split(".").at(-1) ?? "";
+    if (
+      ["local", "localhost", "internal", "lan", "corp", "home", "test", "invalid", "example", "onion"].includes(last)
+    ) {
+      return null;
+    }
+    return host;
+  } catch {
+    return null;
+  }
+}
+
+function buildMockFeedSiteDomainApproval(feedId: string) {
+  const feed = mockFeeds.find((candidate) => candidate.id === feedId);
+  if (!feed) {
+    throw { type: "UserVisible", message: "Feed not found" };
+  }
+  const candidateDomain = mockSiteDomainCandidate(feed);
+  const approvedDomain = mockSiteDomainApprovals.get(feedId);
+  const published = Boolean(approvedDomain && candidateDomain === approvedDomain);
+  return {
+    feed_id: feed.id,
+    candidate_domain: candidateDomain,
+    published,
+    public_site_domain: published ? approvedDomain : null,
+    source_kind: feed.url.includes("manga-feeds") ? "transform" : published ? "publisher" : "unknown",
+  };
+}
+
+export function getMockFeedSiteDomainApproval({ feedId }: ParsedBrowserMockArgs<"get_feed_site_domain_approval">) {
+  return cloneMockResponse(buildMockFeedSiteDomainApproval(feedId));
+}
+
+export function setMockFeedSiteDomainApproval({
+  feedId,
+  approved,
+}: ParsedBrowserMockArgs<"set_feed_site_domain_approval">) {
+  const current = buildMockFeedSiteDomainApproval(feedId);
+  if (approved) {
+    if (current.candidate_domain === null) {
+      throw { type: "UserVisible", message: "Feed has no publishable site domain" };
+    }
+    mockSiteDomainApprovals.set(feedId, current.candidate_domain);
+  } else {
+    mockSiteDomainApprovals.delete(feedId);
+  }
+  return cloneMockResponse(buildMockFeedSiteDomainApproval(feedId));
+}
+
 export function updateMockFeedUrl({ feedId, url }: ParsedBrowserMockArgs<"update_feed_url">) {
   const urlFeed = mockFeeds.find((f) => f.id === feedId);
+  mockSiteDomainApprovals.delete(feedId);
   if (urlFeed) {
     urlFeed.url = url;
     urlFeed.remote_id = url;

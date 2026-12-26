@@ -341,6 +341,8 @@ pub fn run() {
             commands::feed_commands::update_feed_url,
             commands::feed_commands::update_feed_folder,
             commands::feed_commands::update_feed_display_settings,
+            commands::feed_commands::get_feed_site_domain_approval,
+            commands::feed_commands::set_feed_site_domain_approval,
             commands::feed_commands::discover_feeds,
             commands::sync_commands::trigger_sync,
             commands::sync_commands::trigger_startup_sync,

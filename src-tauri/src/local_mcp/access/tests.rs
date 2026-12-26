@@ -350,6 +350,7 @@ fn filtered_request(
         folder_id,
         label_id,
         source_kind: None,
+        site_domain: None,
     });
     request
 }
@@ -629,6 +630,7 @@ fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
             folder_id: Some(folder_two),
             label_id: None,
             source_kind: None,
+            site_domain: None,
         }),
         client_id: Uuid::new_v4(),
     };
@@ -641,6 +643,7 @@ fn subscription_filter_is_rejected_off_list_subscriptions_and_on_empty_ids() {
             folder_id: Some(String::new()),
             label_id: None,
             source_kind: None,
+            site_domain: None,
         }),
         client_id: Uuid::new_v4(),
     };
@@ -999,7 +1002,6 @@ fn invalid_source_kind_filter_is_rejected_without_echoing_input() {
         " ",
         " transform",
         "transform ",
-        "publisher",
         "TRANSFORM",
         "secret-token-raw",
     ] {
@@ -2448,3 +2450,326 @@ mod subscription_rename_remote;
 mod unsubscribe;
 mod unsubscribe_recovery;
 mod unsubscribe_remote;
+
+fn site_filtered_request(
+    after: Option<String>,
+    limit: u16,
+    folder_id: Option<String>,
+    label_id: Option<String>,
+    source_kind: Option<String>,
+    site_domain: Option<String>,
+) -> Request {
+    let mut request = source_filtered_request(after, limit, folder_id, label_id, source_kind);
+    if let Some(filter) = request.subscription_filter.as_mut() {
+        filter.site_domain = site_domain;
+    }
+    request
+}
+
+#[test]
+fn site_domain_is_exposed_only_for_user_confirmed_publisher_feeds() {
+    let db = manager();
+    let conn = db.writer();
+    for feed_id in ["a-3", "a-4", "a-5", "a-6"] {
+        FeedFixture::new(&AccountId("a".into()), feed_id)
+            .remote_id(format!("feed/{feed_id}"))
+            .insert(conn);
+    }
+    conn.execute_batch(
+        "UPDATE feeds SET
+            title='Confirmed Publisher',
+            url='https://publisher.example.com/feed.xml?token=secret-publisher',
+            site_url='https://WWW.Publisher.Example.COM./path?secret=site',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='www.publisher.example.com'
+         WHERE id='a-1';
+         UPDATE feeds SET
+            title='Unconfirmed Publisher',
+            url='https://unconfirmed.example.com/feed.xml',
+            site_url='https://unconfirmed.example.com',
+            source_kind='publisher',
+            source_provenance='unknown',
+            public_site_domain='unconfirmed.example.com'
+         WHERE id='a-2';
+         UPDATE feeds SET
+            title='Transform Service',
+            url='http://manga-feeds/feed.xml',
+            site_url='https://publisher.example.com',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='publisher.example.com'
+         WHERE id='a-3';
+         UPDATE feeds SET
+            title='Internal Host',
+            url='https://internal.example.com/feed.xml',
+            site_url='https://printer.corp',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='printer.corp'
+         WHERE id='a-4';
+         UPDATE feeds SET
+            title='IP Host',
+            url='https://ip.example.com/feed.xml',
+            site_url='https://192.0.2.10/feed',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='192.0.2.10'
+         WHERE id='a-5';
+         UPDATE feeds SET
+            title='Changed Candidate',
+            url='https://changed.example.com/feed.xml',
+            site_url='https://new.example.org/',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='old.example.com'
+         WHERE id='a-6';",
+    )
+    .unwrap();
+    let grant = enable(conn, "a");
+
+    let result = read(conn, &grant, subscriptions(None, 50)).unwrap();
+    let items = result["subscriptions"].as_array().unwrap();
+    let by_feed = |feed_id: &str| {
+        items
+            .iter()
+            .find(|item| item["feed_id"] == feed_id)
+            .unwrap_or_else(|| panic!("missing feed {feed_id}"))
+    };
+    assert_eq!(by_feed("a-1")["source_kind"], "publisher");
+    assert_eq!(by_feed("a-1")["site_domain"], "www.publisher.example.com");
+    for feed_id in ["a-2", "a-3", "a-4", "a-5", "a-6"] {
+        let item = by_feed(feed_id);
+        assert_eq!(item["site_domain"], serde_json::Value::Null, "{feed_id}");
+    }
+    assert_eq!(by_feed("a-2")["source_kind"], "unknown");
+    assert_eq!(by_feed("a-3")["source_kind"], "transform");
+    assert_eq!(by_feed("a-4")["source_kind"], "unknown");
+    assert_eq!(by_feed("a-5")["source_kind"], "unknown");
+    assert_eq!(by_feed("a-6")["source_kind"], "unknown");
+
+    let text = result.to_string();
+    for absent in [
+        "secret-publisher",
+        "secret=site",
+        "192.0.2.10",
+        "printer.corp",
+        "old.example.com",
+        "new.example.org",
+        "manga-feeds",
+    ] {
+        assert!(!text.contains(absent), "response leaked {absent}");
+    }
+}
+
+fn site_domain_filter_fixture() -> (DbManager, RouteScope, String, String, String, String) {
+    let (db, grant, label_one, label_two, folder_one, folder_two) = source_kind_filter_fixture();
+    let conn = db.writer();
+    conn.execute_batch(
+        "UPDATE feeds SET
+            title='Shared Name',
+            url='https://publisher-one.example.com/feed.xml',
+            site_url='https://publisher-one.example.com',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='publisher-one.example.com'
+         WHERE id='a-1';
+         UPDATE feeds SET
+            title='Shared Name',
+            url='https://publisher-two.example.com/feed.xml',
+            site_url='https://www.publisher-two.example.com',
+            source_kind='publisher',
+            source_provenance='user_confirmed',
+            public_site_domain='www.publisher-two.example.com'
+         WHERE id='a-2';",
+    )
+    .unwrap();
+    (db, grant, label_one, label_two, folder_one, folder_two)
+}
+
+#[test]
+fn subscription_filters_by_publisher_and_site_domain_with_and_without_leaking_private_domains() {
+    let (db, grant, label_one, label_two, folder_one, folder_two) = site_domain_filter_fixture();
+    let conn = db.writer();
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+
+    let publisher = read(
+        conn,
+        &grant,
+        site_filtered_request(None, 50, None, None, Some("publisher".into()), None),
+    )
+    .unwrap();
+    let publisher_items = publisher["subscriptions"].as_array().unwrap();
+    assert_eq!(publisher_items.len(), 2);
+    assert!(publisher_items
+        .iter()
+        .all(|item| item["source_kind"] == "publisher"));
+
+    let one = read(
+        conn,
+        &grant,
+        site_filtered_request(
+            None,
+            50,
+            None,
+            None,
+            None,
+            Some("publisher-one.example.com".into()),
+        ),
+    )
+    .unwrap();
+    let one_items = one["subscriptions"].as_array().unwrap();
+    assert_eq!(one_items.len(), 1);
+    assert_eq!(one_items[0]["feed_id"], "a-1");
+    assert_eq!(one_items[0]["id"], ids["a-1"]);
+    assert_eq!(one_items[0]["site_domain"], "publisher-one.example.com");
+
+    let combined = read(
+        conn,
+        &grant,
+        site_filtered_request(
+            None,
+            50,
+            Some(folder_two.clone()),
+            Some(label_one.clone()),
+            Some("publisher".into()),
+            Some("www.publisher-two.example.com".into()),
+        ),
+    )
+    .unwrap();
+    assert_eq!(combined["subscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(combined["subscriptions"][0]["feed_id"], "a-2");
+    assert_eq!(combined["subscriptions"][0]["id"], ids["a-2"]);
+
+    for (folder, label, kind, domain) in [
+        (
+            Some(folder_one.clone()),
+            Some(label_one.clone()),
+            Some("publisher".into()),
+            Some("www.publisher-two.example.com".into()),
+        ),
+        (
+            None,
+            None,
+            Some("transform".into()),
+            Some("publisher-one.example.com".into()),
+        ),
+        (
+            None,
+            None,
+            Some("publisher".into()),
+            Some("publisher-one.example.com.evil.com".into()),
+        ),
+        (None, None, None, Some("private.example.org".into())),
+    ] {
+        let empty = read(
+            conn,
+            &grant,
+            site_filtered_request(None, 50, folder, label, kind, domain),
+        )
+        .unwrap();
+        assert_eq!(
+            empty,
+            json!({"subscriptions": [], "next_cursor": null}),
+            "non-matching or unpublished domain should return an empty page"
+        );
+    }
+}
+
+#[test]
+fn invalid_site_domain_filter_is_rejected_without_echoing_input() {
+    let (db, grant, _, _, _, _) = site_domain_filter_fixture();
+    let conn = db.writer();
+    for raw in [
+        "",
+        " ",
+        " publisher-one.example.com",
+        "publisher-one.example.com ",
+        "https://publisher-one.example.com",
+        "publisher-one.example.com/path",
+        "publisher-one.example.com?x=1",
+        "PUBLISHER-ONE.EXAMPLE.COM",
+        "publisher-one.example.com.",
+        "user@publisher-one.example.com",
+        "publisher-one.example.com:443",
+        "localhost",
+        "192.0.2.10",
+        "secret-token-raw",
+    ] {
+        let error = read(
+            conn,
+            &grant,
+            site_filtered_request(None, 50, None, None, None, Some(raw.into())),
+        )
+        .expect_err("invalid site_domain should be rejected");
+        assert_eq!(error, Failure::InvalidInput);
+        let serialized = format!("{error:?} {}", serde_json::to_string(&error).unwrap());
+        assert!(!serialized.contains("secret-token-raw"));
+    }
+}
+
+#[test]
+fn publisher_site_domain_filter_paginates_without_loss_or_duplication() {
+    let (db, grant, _, _, _, _) = site_domain_filter_fixture();
+    let conn = db.writer();
+    conn.execute(
+        "UPDATE feeds SET public_site_domain='publisher-one.example.com',
+            site_url='https://publisher-one.example.com', source_kind='publisher',
+            source_provenance='user_confirmed'
+         WHERE id IN ('a-1', 'a-2')",
+        [],
+    )
+    .unwrap();
+    let ids = inbox::local_subscription_ids(conn, "a").unwrap();
+
+    let mut seen_ids = Vec::new();
+    let mut seen_feeds = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = read(
+            conn,
+            &grant,
+            site_filtered_request(
+                cursor.clone(),
+                1,
+                None,
+                None,
+                Some("publisher".into()),
+                Some("publisher-one.example.com".into()),
+            ),
+        )
+        .unwrap();
+        let items = page["subscriptions"].as_array().unwrap();
+        assert_eq!(items.len(), 1);
+        let item = &items[0];
+        assert_eq!(item["site_domain"], "publisher-one.example.com");
+        assert_eq!(item["source_kind"], "publisher");
+        let id = item["id"].as_str().unwrap().to_string();
+        let feed_id = item["feed_id"].as_str().unwrap().to_string();
+        assert_eq!(id, ids[&feed_id]);
+        seen_ids.push(id);
+        seen_feeds.push(feed_id);
+        match page["next_cursor"].as_str() {
+            Some(next) => {
+                assert_eq!(next, seen_ids.last().unwrap());
+                cursor = Some(next.to_string());
+            }
+            None => break,
+        }
+    }
+    assert_eq!(seen_ids.len(), 2);
+    assert_eq!(
+        seen_ids
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        2
+    );
+    assert_eq!(
+        seen_feeds
+            .iter()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>(),
+        std::collections::BTreeSet::from(["a-1".to_string(), "a-2".to_string()])
+    );
+}

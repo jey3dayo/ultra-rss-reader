@@ -975,6 +975,10 @@ fn read(
                             .source_kind
                             .as_deref()
                             .is_none_or(|kind| sub.source_kind.as_str() == kind)
+                        && filter
+                            .site_domain
+                            .as_deref()
+                            .is_none_or(|domain| sub.site_domain.as_deref() == Some(domain))
                 });
             }
             let (items, cursor) = page(subscriptions, |sub| &sub.id, after, limit);
@@ -991,6 +995,7 @@ fn read(
                         "label_ids": sub.tag_ids,
                         "unread_count": unread_counts.get(&sub.id).copied().unwrap_or(0),
                         "source_kind": sub.source_kind.as_str(),
+                        "site_domain": sub.site_domain,
                     })
                 })
                 .collect::<Vec<_>>();

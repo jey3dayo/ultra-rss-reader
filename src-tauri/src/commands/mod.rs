@@ -100,6 +100,8 @@ pub(crate) fn command_db_lock_policy(command_name: &str) -> Option<CommandDbLock
         | "reset_folder_order"
         | "list_feeds"
         | "update_feed_display_settings"
+        | "get_feed_site_domain_approval"
+        | "set_feed_site_domain_approval"
         | "get_account_sync_status"
         | "get_local_feed_sync_statuses"
         | "get_remote_feed_sync_statuses"
