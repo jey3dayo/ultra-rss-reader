@@ -248,6 +248,14 @@ test.describe("Subscription tag layout comparison", () => {
       expectWideLayout(fourTags);
       expect(fourTags.chips.map(({ text }) => text)).toEqual(["@huge", "テクノロジー"]);
       expect(fourTags.more?.text).toBe("+2");
+      const hugeChip = fourTags.chips.find(({ text }) => text === "@huge");
+      const technologyChip = fourTags.chips.find(({ text }) => text === "テクノロジー");
+      expect(hugeChip, "@huge tag chip is rendered").toBeDefined();
+      expect(technologyChip, "テクノロジー tag chip is rendered").toBeDefined();
+      // Content-driven chips keep the shorter name narrower instead of splitting the track equally.
+      expect(hugeChip?.rect.width, "@huge chip stays narrower than テクノロジー chip").toBeLessThan(
+        technologyChip?.rect.width ?? Number.NEGATIVE_INFINITY,
+      );
 
       const longTag = await measureRow(page, "feed-zenn");
       expectWideLayout(longTag);
