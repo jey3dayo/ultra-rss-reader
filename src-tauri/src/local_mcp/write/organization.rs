@@ -403,78 +403,20 @@ impl Plan {
         digest: &str,
     ) -> Result<(Value, bool), Failure> {
         let (result, changed) = match self {
-            Self::Create { id, name } => {
-                SqliteFeedTagRepository::create_in_transaction(tx, account, id, name)
-                    .map_err(|_| Failure::Unavailable)?;
-                (
-                    json!({"label_id": id, "labels_created": 1, "assignments_added": 0}),
-                    true,
-                )
-            }
+            Self::Create { id, name } => apply_create_tag(tx, account, id, name)?,
             Self::CreateMuteKeyword { keyword, scope } => {
-                let created = SqliteMuteKeywordRepository::new(tx)
-                    .create(keyword, scope.clone())
-                    .map_err(|error| match error {
-                        DomainError::Validation(_) => Failure::PreviewChanged,
-                        _ => Failure::Unavailable,
-                    })?;
-                (
-                    json!({
-                        "mute_keyword_id": created.id,
-                        "keyword": safe_text(created.keyword),
-                        "scope": created.scope.as_str(),
-                        "mute_keywords_created": 1,
-                    }),
-                    true,
-                )
+                apply_create_mute_keyword(tx, keyword, scope)?
             }
             Self::UpdateMuteKeyword {
                 id,
                 previous_scope,
                 scope,
                 ..
-            } => {
-                let updated = SqliteMuteKeywordRepository::new(tx)
-                    .update_scope(id, scope.clone())
-                    .map_err(|error| match error {
-                        DomainError::Validation(_) => Failure::PreviewChanged,
-                        _ => Failure::Unavailable,
-                    })?;
-                if scope != previous_scope {
-                    maybe_mark_existing_muted_articles_as_read(tx, account)?;
-                }
-                (
-                    json!({
-                        "mute_keyword_id": updated.id,
-                        "keyword": safe_text(updated.keyword),
-                        "scope": updated.scope.as_str(),
-                        "mute_keywords_updated": 1,
-                    }),
-                    scope != previous_scope,
-                )
-            }
+            } => apply_update_mute_keyword(tx, account, id, previous_scope, scope)?,
             Self::DeleteMuteKeyword { id, keyword, scope } => {
-                SqliteMuteKeywordRepository::new(tx)
-                    .delete(id)
-                    .map_err(|_| Failure::Unavailable)?;
-                (
-                    json!({
-                        "mute_keyword_id": id,
-                        "keyword": safe_text(keyword.clone()),
-                        "scope": scope.as_str(),
-                        "mute_keywords_deleted": 1,
-                    }),
-                    true,
-                )
+                apply_delete_mute_keyword(tx, id, keyword, scope)?
             }
-            Self::CreateFolder(folder) => {
-                let key = control.preview_id.ok_or(Failure::PreviewRequired)?;
-                folders::apply_create(tx, folder, key)?;
-                (
-                    json!({"folder_id": folder.id, "folder_key": folder.key(), "folder_name": folder.name, "folders_created": 1}),
-                    true,
-                )
-            }
+            Self::CreateFolder(folder) => apply_create_folder(tx, folder, control)?,
             Self::DeleteFolder(folder) => {
                 folders::apply_delete(tx, folder)?;
                 (folder.result(), true)
@@ -487,55 +429,9 @@ impl Plan {
             Self::RenameLabel(rename) => (rename.apply(tx, account)?, true),
             Self::RenameSubscription(rename) => (rename.apply(tx, account)?, rename.changed()),
             Self::Unsubscribe(unsubscribe) => (unsubscribe.apply(tx, account)?, true),
-            Self::Tags(changes) => {
-                let mut added = 0;
-                let mut removed = 0;
-                for change in changes {
-                    let mode = if change.add {
-                        FeedTagChange::Add
-                    } else {
-                        FeedTagChange::Remove
-                    };
-                    let count = SqliteFeedTagRepository::change_links_in_transaction(
-                        tx,
-                        account,
-                        mode,
-                        std::slice::from_ref(&change.tag),
-                        std::slice::from_ref(&change.feed),
-                    )
-                    .map_err(|_| Failure::Unavailable)?;
-                    if count != 1 {
-                        return Err(Failure::PreviewChanged);
-                    }
-                    if change.add {
-                        added += count;
-                    } else {
-                        removed += count;
-                    }
-                }
-                (
-                    json!({"label_id": null, "labels_created": 0, "assignments_added": added, "assignments_removed": removed}),
-                    added + removed > 0,
-                )
-            }
-            Self::Move(plan) => {
-                folders::apply(tx, plan)?;
-                (
-                    json!({"move": plan, "subscriptions_moved": usize::from(plan.changed())}),
-                    plan.changed(),
-                )
-            }
-            Self::MoveBatch(batch) => {
-                folders::apply_batch(tx, batch)?;
-                (
-                    json!({
-                        "destination_folder": batch.destination_folder,
-                        "moves": batch.moves,
-                        "subscriptions_moved": batch.changed_count(),
-                    }),
-                    batch.changed(),
-                )
-            }
+            Self::Tags(changes) => apply_tag_changes(tx, account, changes)?,
+            Self::Move(plan) => apply_move(tx, plan)?,
+            Self::MoveBatch(batch) => apply_move_batch(tx, batch)?,
         };
         Self::finish(tx, grant, control, digest, result, changed)
     }
@@ -571,6 +467,172 @@ impl Plan {
         ).map_err(|_| Failure::Unavailable)?;
         Ok((result, changed))
     }
+}
+
+fn apply_create_tag(
+    tx: &Transaction<'_>,
+    account: &str,
+    id: &str,
+    name: &str,
+) -> Result<(Value, bool), Failure> {
+    SqliteFeedTagRepository::create_in_transaction(tx, account, id, name)
+        .map_err(|_| Failure::Unavailable)?;
+    Ok((
+        json!({"label_id": id, "labels_created": 1, "assignments_added": 0}),
+        true,
+    ))
+}
+
+fn map_mute_keyword_error(error: DomainError) -> Failure {
+    match error {
+        DomainError::Validation(_) => Failure::PreviewChanged,
+        _ => Failure::Unavailable,
+    }
+}
+
+fn apply_create_mute_keyword(
+    tx: &Transaction<'_>,
+    keyword: &str,
+    scope: &MuteKeywordScope,
+) -> Result<(Value, bool), Failure> {
+    let created = SqliteMuteKeywordRepository::new(tx)
+        .create(keyword, scope.clone())
+        .map_err(map_mute_keyword_error)?;
+    Ok((
+        json!({
+            "mute_keyword_id": created.id,
+            "keyword": safe_text(created.keyword),
+            "scope": created.scope.as_str(),
+            "mute_keywords_created": 1,
+        }),
+        true,
+    ))
+}
+
+fn apply_update_mute_keyword(
+    tx: &Transaction<'_>,
+    account: &str,
+    id: &str,
+    previous_scope: &MuteKeywordScope,
+    scope: &MuteKeywordScope,
+) -> Result<(Value, bool), Failure> {
+    let updated = SqliteMuteKeywordRepository::new(tx)
+        .update_scope(id, scope.clone())
+        .map_err(map_mute_keyword_error)?;
+    let changed = scope != previous_scope;
+    if changed {
+        maybe_mark_existing_muted_articles_as_read(tx, account)?;
+    }
+    Ok((
+        json!({
+            "mute_keyword_id": updated.id,
+            "keyword": safe_text(updated.keyword),
+            "scope": updated.scope.as_str(),
+            "mute_keywords_updated": 1,
+        }),
+        changed,
+    ))
+}
+
+fn apply_delete_mute_keyword(
+    tx: &Transaction<'_>,
+    id: &str,
+    keyword: &str,
+    scope: &MuteKeywordScope,
+) -> Result<(Value, bool), Failure> {
+    SqliteMuteKeywordRepository::new(tx)
+        .delete(id)
+        .map_err(|_| Failure::Unavailable)?;
+    Ok((
+        json!({
+            "mute_keyword_id": id,
+            "keyword": safe_text(keyword.to_owned()),
+            "scope": scope.as_str(),
+            "mute_keywords_deleted": 1,
+        }),
+        true,
+    ))
+}
+
+fn apply_create_folder(
+    tx: &Transaction<'_>,
+    folder: &folders::CreateFolderPlan,
+    control: &Control,
+) -> Result<(Value, bool), Failure> {
+    let key = control.preview_id.ok_or(Failure::PreviewRequired)?;
+    folders::apply_create(tx, folder, key)?;
+    Ok((
+        json!({"folder_id": folder.id, "folder_key": folder.key(), "folder_name": folder.name, "folders_created": 1}),
+        true,
+    ))
+}
+
+fn apply_tag_changes(
+    tx: &Transaction<'_>,
+    account: &str,
+    changes: &[LinkChange],
+) -> Result<(Value, bool), Failure> {
+    let mut added = 0;
+    let mut removed = 0;
+    for change in changes {
+        let count = apply_tag_change(tx, account, change)?;
+        if change.add {
+            added += count;
+        } else {
+            removed += count;
+        }
+    }
+    Ok((
+        json!({"label_id": null, "labels_created": 0, "assignments_added": added, "assignments_removed": removed}),
+        added + removed > 0,
+    ))
+}
+
+fn apply_tag_change(
+    tx: &Transaction<'_>,
+    account: &str,
+    change: &LinkChange,
+) -> Result<usize, Failure> {
+    let mode = if change.add {
+        FeedTagChange::Add
+    } else {
+        FeedTagChange::Remove
+    };
+    let count = SqliteFeedTagRepository::change_links_in_transaction(
+        tx,
+        account,
+        mode,
+        std::slice::from_ref(&change.tag),
+        std::slice::from_ref(&change.feed),
+    )
+    .map_err(|_| Failure::Unavailable)?;
+    if count != 1 {
+        return Err(Failure::PreviewChanged);
+    }
+    Ok(count)
+}
+
+fn apply_move(tx: &Transaction<'_>, plan: &folders::MovePlan) -> Result<(Value, bool), Failure> {
+    folders::apply(tx, plan)?;
+    Ok((
+        json!({"move": plan, "subscriptions_moved": usize::from(plan.changed())}),
+        plan.changed(),
+    ))
+}
+
+fn apply_move_batch(
+    tx: &Transaction<'_>,
+    batch: &folders::BatchMovePlan,
+) -> Result<(Value, bool), Failure> {
+    folders::apply_batch(tx, batch)?;
+    Ok((
+        json!({
+            "destination_folder": batch.destination_folder,
+            "moves": batch.moves,
+            "subscriptions_moved": batch.changed_count(),
+        }),
+        batch.changed(),
+    ))
 }
 
 // Marks unread articles of the account that authorized the update, not the
