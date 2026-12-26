@@ -211,6 +211,46 @@ export function buildSubscriptionActionRail(params: {
   };
 }
 
+type SubscriptionDetailMetricSeed = {
+  latestArticleAt: string | null;
+  starredCount: number;
+  recentArticleCount: number;
+};
+
+function resolveSubscriptionMetricSeed(feedArticleSummary: FeedArticleSummaryDto | null): SubscriptionDetailMetricSeed {
+  // recentArticleCount is only sourced from the summary DTO (the backend computes
+  // the 30-day window). Unlike latestArticleAt/starredCount, it is not recomputed
+  // from `articles` in the null-summary fallback because that array is a short
+  // preview, not the full window. In production every feed has a summary row
+  // (list_feed_article_summaries LEFT JOINs feeds), so this stays 0 only in
+  // synthetic callers that omit the summary.
+  return {
+    latestArticleAt: resolveLatestKnownArticleAt(feedArticleSummary),
+    starredCount: feedArticleSummary?.starred_count ?? 0,
+    recentArticleCount: feedArticleSummary?.recent_article_count ?? 0,
+  };
+}
+
+function applyFallbackMetricsFromArticles(
+  seed: SubscriptionDetailMetricSeed,
+  feedArticles: ArticleDto[],
+): SubscriptionDetailMetricSeed {
+  let { latestArticleAt, starredCount } = seed;
+  for (const article of feedArticles) {
+    if (latestArticleAt === null || compareDateInputsAsc(article.published_at, latestArticleAt) > 0) {
+      latestArticleAt = article.published_at;
+    }
+    if (article.is_starred) {
+      starredCount += 1;
+    }
+  }
+  return { ...seed, latestArticleAt, starredCount };
+}
+
+function selectPreviewArticles(feedArticles: ArticleDto[]): ArticleDto[] {
+  return [...feedArticles].sort(compareSubscriptionPreviewArticles).slice(0, 2);
+}
+
 export function buildSubscriptionDetailMetrics({
   feed,
   articles,
@@ -220,43 +260,15 @@ export function buildSubscriptionDetailMetrics({
   articles: ArticleDto[];
   feedArticleSummary: FeedArticleSummaryDto | null;
 }): SubscriptionDetailMetrics {
-  let latestArticleAt: string | null = resolveLatestKnownArticleAt(feedArticleSummary);
-  let starredCount = feedArticleSummary?.starred_count ?? 0;
-  // recentArticleCount is only sourced from the summary DTO (the backend computes
-  // the 30-day window). Unlike latestArticleAt/starredCount, it is not recomputed
-  // from `articles` in the null-summary fallback because that array is a short
-  // preview, not the full window. In production every feed has a summary row
-  // (list_feed_article_summaries LEFT JOINs feeds), so this stays 0 only in
-  // synthetic callers that omit the summary.
-  const recentArticleCount = feedArticleSummary?.recent_article_count ?? 0;
-  const previewArticles: ArticleDto[] = [];
-
-  for (const article of articles) {
-    if (article.feed_id !== feed.id) {
-      continue;
-    }
-
-    if (!feedArticleSummary) {
-      if (latestArticleAt === null || compareDateInputsAsc(article.published_at, latestArticleAt) > 0) {
-        latestArticleAt = article.published_at;
-      }
-      if (article.is_starred) {
-        starredCount += 1;
-      }
-    }
-
-    previewArticles.push(article);
-    previewArticles.sort(compareSubscriptionPreviewArticles);
-    if (previewArticles.length > 2) {
-      previewArticles.pop();
-    }
-  }
+  const seed = resolveSubscriptionMetricSeed(feedArticleSummary);
+  const feedArticles = articles.filter((article) => article.feed_id === feed.id);
+  const metrics = feedArticleSummary ? seed : applyFallbackMetricsFromArticles(seed, feedArticles);
 
   return {
-    latestArticleAt,
-    starredCount,
-    recentArticleCount,
-    previewArticles,
+    latestArticleAt: metrics.latestArticleAt,
+    starredCount: metrics.starredCount,
+    recentArticleCount: metrics.recentArticleCount,
+    previewArticles: selectPreviewArticles(feedArticles),
   };
 }
 
