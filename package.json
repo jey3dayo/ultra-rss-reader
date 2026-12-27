@@ -62,6 +62,7 @@
     ],
     "ignoreBinaries": [
       "mise",
+      "rustc",
       "shellcheck"
     ]
   },
