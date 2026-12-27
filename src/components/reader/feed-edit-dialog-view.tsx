@@ -131,7 +131,8 @@ function useFeedEditTagSelection({
   const query = useFeedTags(accountId);
   const tags = query.data ?? [];
   const assignedIds = tags.filter(({ feed_ids }) => feed_ids.includes(feedId)).map(({ id }) => id);
-  const baselineIds = tagSelection?.baseline ?? assignedIds;
+  const rawBaselineIds = tagSelection?.baseline ?? assignedIds;
+  const baselineIds = query.data ? rawBaselineIds.filter((id) => tags.some((tag) => tag.id === id)) : rawBaselineIds;
   const selectedSet = new Set(tagSelection?.selected ?? assignedIds);
   const assigned = tags.filter(({ id }) => selectedSet.has(id));
   const selected = assigned.map(({ id }) => id);
