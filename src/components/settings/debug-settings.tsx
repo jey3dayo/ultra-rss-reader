@@ -8,8 +8,53 @@ import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import { resetDevCredentialsStore } from "./debug-settings-actions";
-import { useCredentialStoreInfo } from "./hooks/use-credential-store-kind";
+import { type CredentialStoreInfo, useCredentialStoreInfo } from "./hooks/use-credential-store-kind";
 import { useDebugSettingsViewProps } from "./hooks/use-debug-settings-view-props";
+
+type CredentialBackendMessageKey =
+  | "debug.credentials_backend_load_failed"
+  | "debug.credentials_backend_detecting"
+  | "debug.credentials_backend_storage_load_failed"
+  | "debug.credentials_backend_dev"
+  | "debug.credentials_backend_local_file"
+  | "debug.credentials_backend_native";
+
+type CredentialBackendDisplay = {
+  valueKey: CredentialBackendMessageKey;
+  noteKey: "debug.credentials_note" | null;
+};
+
+function resolveCredentialBackendDisplay({
+  platformLoaded,
+  platformLoadError,
+  credentialStoreInfo,
+  usesDevFileCredentials,
+}: {
+  platformLoaded: boolean;
+  platformLoadError: boolean;
+  credentialStoreInfo: CredentialStoreInfo;
+  usesDevFileCredentials: boolean;
+}): CredentialBackendDisplay {
+  if (platformLoadError) {
+    return { valueKey: "debug.credentials_backend_load_failed", noteKey: null };
+  }
+  if (!platformLoaded) {
+    return { valueKey: "debug.credentials_backend_detecting", noteKey: null };
+  }
+  if (credentialStoreInfo.loadFailed) {
+    return { valueKey: "debug.credentials_backend_storage_load_failed", noteKey: null };
+  }
+  if (!credentialStoreInfo.loaded) {
+    return { valueKey: "debug.credentials_backend_detecting", noteKey: null };
+  }
+  if (usesDevFileCredentials) {
+    return { valueKey: "debug.credentials_backend_dev", noteKey: "debug.credentials_note" };
+  }
+  if (credentialStoreInfo.kind === "local_file") {
+    return { valueKey: "debug.credentials_backend_local_file", noteKey: null };
+  }
+  return { valueKey: "debug.credentials_backend_native", noteKey: null };
+}
 
 export function DebugSettings() {
   const { t } = useTranslation("settings");
@@ -95,23 +140,14 @@ export function DebugSettings() {
     }
   }, [resettingDevCredentials, showToast, t, usesDevFileCredentials]);
 
-  const credentialsBackendValue = platformLoadError
-    ? t("debug.credentials_backend_load_failed")
-    : !platformLoaded
-      ? t("debug.credentials_backend_detecting")
-      : credentialStoreInfo.loadFailed
-        ? t("debug.credentials_backend_storage_load_failed")
-        : !credentialStoreInfo.loaded
-          ? t("debug.credentials_backend_detecting")
-          : usesDevFileCredentials
-            ? t("debug.credentials_backend_dev")
-            : credentialStoreInfo.kind === "local_file"
-              ? t("debug.credentials_backend_local_file")
-              : t("debug.credentials_backend_native");
-  const credentialsBackendNote =
-    platformLoaded && !platformLoadError && credentialStoreInfo.loaded && usesDevFileCredentials
-      ? t("debug.credentials_note")
-      : undefined;
+  const credentialBackendDisplay = resolveCredentialBackendDisplay({
+    platformLoaded,
+    platformLoadError,
+    credentialStoreInfo,
+    usesDevFileCredentials,
+  });
+  const credentialsBackendValue = t(credentialBackendDisplay.valueKey);
+  const credentialsBackendNote = credentialBackendDisplay.noteKey ? t(credentialBackendDisplay.noteKey) : undefined;
 
   const viewProps = useDebugSettingsViewProps({
     t,
