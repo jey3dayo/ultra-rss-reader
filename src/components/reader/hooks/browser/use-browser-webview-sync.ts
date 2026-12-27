@@ -111,7 +111,7 @@ function applyCreatedBrowserState(
   const previousState = ctx.browserStateRef.current;
   if (shouldApplySyncedBrowserState(previousState, requestedUrl, state)) {
     setBrowserStateWithRef(ctx.browserStateRef, ctx.setBrowserState, state);
-    if (!state.is_loading && state.url === requestedUrl) {
+    if (!state.is_loading && state.url.length > 0) {
       ctx.onPageDisplayed?.();
     }
   }

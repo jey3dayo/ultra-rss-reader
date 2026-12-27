@@ -30,7 +30,8 @@ export function useBrowserWebviewStateChanged({
 
       const nextState = mergeBrowserState(browserStateRef.current, payload, requestedUrl);
       setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
-      if (!nextState.is_loading && nextState.url === requestedUrl) {
+      // Redirects and normalized URLs still count as a displayed page; only an empty URL means none yet.
+      if (!nextState.is_loading && nextState.url.length > 0) {
         onPageDisplayed?.();
       }
       clearSurfaceIssue();
