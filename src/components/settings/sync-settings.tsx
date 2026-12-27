@@ -19,7 +19,13 @@ import { SettingsErrorCard } from "@/components/settings/shared/settings-error-c
 import { SettingsSection } from "@/components/settings/shared/settings-section";
 import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
-import { LabeledControlRow, LabeledSelectRow, SettingsInfoPopover, SurfaceCard } from "@/design-system";
+import {
+  ConfirmDialogView,
+  LabeledControlRow,
+  LabeledSelectRow,
+  SettingsInfoPopover,
+  SurfaceCard,
+} from "@/design-system";
 import { useAccounts } from "@/hooks/use-accounts";
 import { isValidRequiredHttpServerUrl } from "@/lib/account/server-url";
 import type { OptionWithLabel } from "@/lib/ui/options";
@@ -627,8 +633,20 @@ function OtherSettingsSection({
 
 function CredentialStorageRow({ credentialStorage }: { credentialStorage: CredentialStorageController }) {
   const { t } = useTranslation("settings");
-  const { loaded, storage, configurable, loadErrorMessage, saving, errorMessage, cleanupNotice, handleChange } =
-    credentialStorage;
+  const { t: tc } = useTranslation("common");
+  const {
+    loaded,
+    storage,
+    configurable,
+    loadErrorMessage,
+    saving,
+    errorMessage,
+    cleanupNotice,
+    pendingStorage,
+    handleChange,
+    confirmPendingChange,
+    cancelPendingChange,
+  } = credentialStorage;
   if (loadErrorMessage) {
     return (
       <div className="pb-3">
@@ -656,30 +674,47 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
   ];
 
   return (
-    <div className="space-y-2 pb-3">
-      <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">
-        {t("data.credential_storage_description")}
-      </p>
-      <LabeledSelectRow
-        label={t("data.credential_storage_label")}
-        name="credential_storage"
-        value={storage}
-        options={options}
-        onChange={(next) => void handleChange(next)}
-        disabled={saving}
-        triggerClassName="sm:min-w-[220px]"
-      />
-      <SurfaceCard variant="info" tone={storage === "local_file" ? "warning" : "subtle"} padding="compact">
-        <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>
-          {t("data.credential_storage_local_file_warning")}
+    <>
+      <div className="space-y-2 pb-3">
+        <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">
+          {t("data.credential_storage_description")}
         </p>
-      </SurfaceCard>
-      {errorMessage ? <SettingsErrorCard message={errorMessage} /> : null}
-      {cleanupNotice ? (
-        <SurfaceCard variant="info" tone="warning" padding="compact" role="status">
-          <p className="text-sm leading-[1.5]">{cleanupNotice}</p>
+        <LabeledSelectRow
+          label={t("data.credential_storage_label")}
+          name="credential_storage"
+          value={storage}
+          options={options}
+          onChange={(next) => void handleChange(next)}
+          disabled={saving}
+          triggerClassName="sm:min-w-[220px]"
+        />
+        <SurfaceCard variant="info" tone={storage === "local_file" ? "warning" : "subtle"} padding="compact">
+          <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>
+            {t("data.credential_storage_local_file_warning")}
+          </p>
         </SurfaceCard>
-      ) : null}
-    </div>
+        {errorMessage ? <SettingsErrorCard message={errorMessage} /> : null}
+        {cleanupNotice ? (
+          <SurfaceCard variant="info" tone="warning" padding="compact" role="status">
+            <p className="text-sm leading-[1.5]">{cleanupNotice}</p>
+          </SurfaceCard>
+        ) : null}
+      </div>
+      <ConfirmDialogView
+        open={pendingStorage === "local_file"}
+        title={t("data.credential_storage_local_file_confirm_title")}
+        message={t("data.credential_storage_local_file_confirm_message")}
+        actionLabel={t("data.credential_storage_local_file_confirm_action")}
+        cancelLabel={tc("cancel")}
+        variant="warning"
+        confirmDisabled={saving}
+        cancelDisabled={saving}
+        onOpenChange={(open) => {
+          if (!open) cancelPendingChange();
+        }}
+        onConfirm={() => void confirmPendingChange()}
+        onCancel={cancelPendingChange}
+      />
+    </>
   );
 }

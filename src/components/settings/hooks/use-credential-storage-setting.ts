@@ -22,7 +22,10 @@ type UseCredentialStorageSettingResult = {
   saving: boolean;
   errorMessage: string | null;
   cleanupNotice: string | null;
+  pendingStorage: CredentialStorageKind | null;
   handleChange: (next: string) => Promise<void>;
+  confirmPendingChange: () => Promise<void>;
+  cancelPendingChange: () => void;
 };
 
 type CredentialStorageSettingState = {
@@ -33,6 +36,7 @@ type CredentialStorageSettingState = {
   saving: boolean;
   errorMessage: string | null;
   cleanupNotice: string | null;
+  pendingStorage: CredentialStorageKind | null;
 };
 
 const initialCredentialStorageState: CredentialStorageSettingState = {
@@ -43,6 +47,7 @@ const initialCredentialStorageState: CredentialStorageSettingState = {
   saving: false,
   errorMessage: null,
   cleanupNotice: null,
+  pendingStorage: null,
 };
 
 export function useCredentialStorageSetting({
@@ -75,6 +80,7 @@ export function useCredentialStorageSetting({
         saving: false,
         errorMessage: null,
         cleanupNotice: null,
+        pendingStorage: null,
       });
     })();
     return () => {
@@ -82,12 +88,9 @@ export function useCredentialStorageSetting({
     };
   }, []);
 
-  const handleChange = useCallback(
-    async (next: string) => {
+  const applyChange = useCallback(
+    async (next: CredentialStorageKind) => {
       if (!mountedRef.current || savingRef.current) {
-        return;
-      }
-      if (next !== "os_keychain" && next !== "local_file") {
         return;
       }
       savingRef.current = true;
@@ -102,7 +105,12 @@ export function useCredentialStorageSetting({
           message: localizeUserVisibleAppErrorMessage(Result.unwrapError(result).message),
         });
         showToast({ message: failureMessage, severity: "error" });
-        setState((prev) => ({ ...prev, saving: false, errorMessage: failureMessage }));
+        setState((prev) => ({
+          ...prev,
+          saving: false,
+          pendingStorage: null,
+          errorMessage: failureMessage,
+        }));
         return;
       }
       const dto = Result.unwrap(result);
@@ -115,12 +123,49 @@ export function useCredentialStorageSetting({
         saving: false,
         errorMessage: null,
         cleanupNotice,
+        pendingStorage: null,
       });
       showToast(cleanupNotice ? { message: cleanupNotice, severity: "warning" } : t("data.credential_storage_saved"));
       await invalidateQueryKeysLogOnly(queryClient, [accountSyncStatusQueryKey()]);
     },
     [queryClient, showToast, t],
   );
+
+  const handleChange = useCallback(
+    async (next: string) => {
+      if (!mountedRef.current || savingRef.current) {
+        return;
+      }
+      if (next !== "os_keychain" && next !== "local_file") {
+        return;
+      }
+      if (next === "local_file") {
+        setState((prev) =>
+          prev.storage === "local_file" || prev.pendingStorage === "local_file"
+            ? prev
+            : { ...prev, pendingStorage: "local_file" },
+        );
+        return;
+      }
+      await applyChange(next);
+    },
+    [applyChange],
+  );
+
+  const confirmPendingChange = useCallback(async () => {
+    const next = state.pendingStorage;
+    if (!next || !mountedRef.current || savingRef.current) {
+      return;
+    }
+    await applyChange(next);
+  }, [applyChange, state.pendingStorage]);
+
+  const cancelPendingChange = useCallback(() => {
+    if (savingRef.current) {
+      return;
+    }
+    setState((prev) => (prev.pendingStorage === null ? prev : { ...prev, pendingStorage: null }));
+  }, []);
 
   return {
     storage: state.storage,
@@ -130,6 +175,9 @@ export function useCredentialStorageSetting({
     saving: state.saving,
     errorMessage: state.errorMessage,
     cleanupNotice: state.cleanupNotice,
+    pendingStorage: state.pendingStorage,
     handleChange,
+    confirmPendingChange,
+    cancelPendingChange,
   };
 }

@@ -295,4 +295,46 @@ describe("AccountsNavView", () => {
     expect(onToggleAccountSync).toHaveBeenCalledWith("acc-local", true);
     expect(onSelectAccount).not.toHaveBeenCalled();
   });
+
+  it("disables the sync toggle for a quarantined account with an accessible reason while keeping navigation", () => {
+    const onSelectAccount = vi.fn();
+    const onToggleAccountSync = vi.fn();
+    const disabledReason = "Sync settings can't be changed for quarantined accounts.";
+    render(
+      <AccountsNavView
+        accounts={[
+          {
+            id: "acc-broken",
+            name: "Broken",
+            kind: "unknown",
+            isActive: false,
+            syncEnabled: true,
+            quarantined: true,
+          },
+          { id: "acc-ok", name: "Healthy", kind: "FreshRss", isActive: false, syncEnabled: true },
+        ]}
+        addAccountLabel="Add account…"
+        isAddAccountActive={false}
+        onSelectAccount={onSelectAccount}
+        onAddAccount={vi.fn()}
+        syncToggleLabel="Sync"
+        syncToggleDisabledReason={disabledReason}
+        onToggleAccountSync={onToggleAccountSync}
+      />,
+    );
+
+    const brokenToggle = screen.getByRole("switch", { name: "Broken Sync" });
+    const healthyToggle = screen.getByRole("switch", { name: "Healthy Sync" });
+    expect(brokenToggle).toHaveAttribute("aria-disabled", "true");
+    expect(brokenToggle).toHaveAccessibleDescription(disabledReason);
+    expect(healthyToggle).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(brokenToggle);
+    fireEvent.click(healthyToggle);
+    expect(onToggleAccountSync).toHaveBeenCalledTimes(1);
+    expect(onToggleAccountSync).toHaveBeenCalledWith("acc-ok", false);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Broken$/i }));
+    expect(onSelectAccount).toHaveBeenCalledWith("acc-broken");
+  });
 });

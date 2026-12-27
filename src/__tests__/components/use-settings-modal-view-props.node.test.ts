@@ -128,6 +128,7 @@ describe("settings modal view model", () => {
         isActive: true,
         syncEnabled: true,
         syncPending: false,
+        quarantined: false,
       },
     ]);
   });
@@ -153,5 +154,39 @@ describe("settings modal view model", () => {
 
     expect(item.syncEnabled).toBe(false);
     expect(item.syncPending).toBe(false);
+    expect(item.quarantined).toBe(false);
+  });
+
+  it("marks accounts quarantined by the same rule as account detail", () => {
+    const base = {
+      username: null,
+      sync_interval_secs: 3600,
+      sync_on_startup: true,
+      sync_on_wake: false,
+      sync_enabled: true,
+      keep_read_items_days: 30,
+    };
+    const items = buildAccountNavItems({
+      accounts: [
+        { ...base, id: "acc-healthy-local", name: "Local", kind: "Local", server_url: null },
+        {
+          ...base,
+          id: "acc-healthy-fresh",
+          name: "FreshRSS",
+          kind: "FreshRss",
+          server_url: "https://freshrss.example.com",
+        },
+        { ...base, id: "acc-unknown-kind", name: "Unknown", kind: "DebugProvider", server_url: null },
+        { ...base, id: "acc-bad-url", name: "Bad URL", kind: "FreshRss", server_url: "ftp://freshrss.example.com" },
+      ],
+      settingsAccountId: null,
+    });
+
+    expect(items.map(({ id, quarantined }) => ({ id, quarantined }))).toEqual([
+      { id: "acc-healthy-local", quarantined: false },
+      { id: "acc-healthy-fresh", quarantined: false },
+      { id: "acc-unknown-kind", quarantined: true },
+      { id: "acc-bad-url", quarantined: true },
+    ]);
   });
 });

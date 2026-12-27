@@ -2,6 +2,7 @@ import { Result } from "@praha/byethrow";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { type AccountDto, updateAccountSync } from "@/api/tauri-commands";
+import { isAccountQuarantined } from "@/components/settings/lib/account-quarantine";
 import { accountSyncStatusQueryKey } from "@/hooks/use-account-sync-status";
 import { invalidateQueryKeysLogOnly } from "@/lib/query/query-invalidation";
 import { useAccountSyncWriteStore } from "@/stores/account-sync-write-store";
@@ -13,7 +14,9 @@ export function useAccountSyncToggle(accounts: AccountDto[] | undefined, t: TFun
 
   return async (accountId: string, enabled: boolean) => {
     const account = accounts?.find((item) => item.id === accountId);
-    if (!account || !useAccountSyncWriteStore.getState().tryAcquire(accountId)) return;
+    if (!account || isAccountQuarantined(account) || !useAccountSyncWriteStore.getState().tryAcquire(accountId)) {
+      return;
+    }
 
     try {
       const result = await updateAccountSync(

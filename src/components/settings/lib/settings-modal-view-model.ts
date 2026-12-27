@@ -1,5 +1,6 @@
 import type { AccountDto } from "@/api/tauri-commands";
 import type { AccountNavItem } from "@/components/settings/accounts-nav-view";
+import { isAccountQuarantined } from "@/components/settings/lib/account-quarantine";
 import type { SettingsNavItemId } from "@/components/settings/settings-nav-view";
 import type { AddAccountProviderKind } from "@/lib/account/add-account-form";
 import type { SettingsCategory } from "@/lib/settings/settings-category.types";
@@ -100,5 +101,6 @@ export function buildAccountNavItems({
     isActive: settingsAccountId === account.id,
     syncEnabled: account.sync_enabled,
     syncPending: syncPendingAccountIds?.has(account.id) ?? false,
+    quarantined: isAccountQuarantined(account),
   }));
 }

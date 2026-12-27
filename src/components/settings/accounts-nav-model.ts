@@ -9,6 +9,7 @@ export type AccountNavItem = {
   isActive: boolean;
   syncEnabled?: boolean;
   syncPending?: boolean;
+  quarantined?: boolean;
 };
 
 function normalizeDetail(value?: string | null): string | null {

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { Plus, Rss } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { GradientSwitch, NavRowButton } from "@/design-system";
 import { type AccountNavItem, resolveAccountDescription } from "./accounts-nav-model";
 import { SERVICE_CATEGORIES } from "./add-account/services";
@@ -16,6 +16,7 @@ export type AccountsNavViewProps = {
   onSelectAccount: AccountNavSelectHandler;
   onAddAccount: () => void;
   syncToggleLabel?: string;
+  syncToggleDisabledReason?: string;
   onToggleAccountSync?: (accountId: string, enabled: boolean) => void;
   disabled?: boolean;
 };
@@ -51,18 +52,22 @@ export function AccountsNavView({
   onSelectAccount,
   onAddAccount,
   syncToggleLabel,
+  syncToggleDisabledReason,
   onToggleAccountSync,
   disabled = false,
 }: AccountsNavViewProps) {
   const hasMultipleAccounts = accounts.length > 1;
+  const idPrefix = useId();
 
   return (
     <div className="flex flex-wrap gap-2 overflow-visible sm:block sm:space-y-1">
-      {accounts.map((account) => {
+      {accounts.map((account, index) => {
         const kindKey = account.kind.toLowerCase();
         const description = resolveAccountDescription(account, hasMultipleAccounts);
 
         const showSyncToggle = account.syncEnabled !== undefined && syncToggleLabel && onToggleAccountSync;
+        const syncDisabledReason = account.quarantined ? syncToggleDisabledReason : undefined;
+        const syncDisabledReasonId = `${idPrefix}-sync-disabled-${index}`;
 
         return (
           <div key={account.id} className="relative max-w-full shrink-0 sm:w-full">
@@ -84,14 +89,21 @@ export function AccountsNavView({
               }
             />
             {showSyncToggle ? (
-              <GradientSwitch
-                aria-label={`${account.name} ${syncToggleLabel}`}
-                data-testid={`account-sync-toggle-${account.id}`}
-                className="absolute top-1/2 right-3 -translate-y-1/2"
-                checked={account.syncEnabled}
-                disabled={disabled || account.syncPending}
-                onCheckedChange={(checked) => onToggleAccountSync(account.id, checked)}
-              />
+              <span className="absolute top-1/2 right-3 -translate-y-1/2" title={syncDisabledReason}>
+                <GradientSwitch
+                  aria-label={`${account.name} ${syncToggleLabel}`}
+                  aria-describedby={syncDisabledReason ? syncDisabledReasonId : undefined}
+                  data-testid={`account-sync-toggle-${account.id}`}
+                  checked={account.syncEnabled}
+                  disabled={disabled || account.syncPending || account.quarantined === true}
+                  onCheckedChange={(checked) => onToggleAccountSync(account.id, checked)}
+                />
+                {syncDisabledReason ? (
+                  <span id={syncDisabledReasonId} className="sr-only">
+                    {syncDisabledReason}
+                  </span>
+                ) : null}
+              </span>
             ) : null}
           </div>
         );

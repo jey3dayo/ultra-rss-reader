@@ -26,7 +26,13 @@ vi.mock("@/api/tauri-commands", () => ({
   updateAccountSync: updateAccountSyncMock,
 }));
 
-const account = { ...sampleAccounts[0], sync_enabled: true };
+const account = { ...sampleAccounts[0], kind: "Local", sync_enabled: true };
+const freshRssAccount = {
+  ...sampleAccounts[1],
+  kind: "FreshRss",
+  server_url: "https://freshrss.example.com",
+  sync_enabled: true,
+};
 
 describe("useAccountSyncToggle", () => {
   beforeEach(() => {
@@ -43,6 +49,47 @@ describe("useAccountSyncToggle", () => {
     await result.current("missing", false);
 
     expect(updateAccountSyncMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      label: "unknown provider kind",
+      quarantined: { ...account, id: "acc-unknown", kind: "DebugProvider", server_url: "https://freshrss.example.com" },
+    },
+    {
+      label: "invalid server URL",
+      quarantined: { ...account, id: "acc-invalid-url", kind: "FreshRss", server_url: "ftp://freshrss.example.com" },
+    },
+  ])("does not send an update request for a quarantined account ($label)", async ({ quarantined }) => {
+    const { wrapper } = createQueryWrapper();
+    const { result } = renderHook(() => useAccountSyncToggle([quarantined], i18n.getFixedT(null, "settings")), {
+      wrapper,
+    });
+
+    await result.current(quarantined.id, false);
+
+    expect(updateAccountSyncMock).not.toHaveBeenCalled();
+    expect(useAccountSyncWriteStore.getState().pendingAccountIds.has(quarantined.id)).toBe(false);
+  });
+
+  it.each([
+    { label: "Local", healthy: account },
+    { label: "FreshRss", healthy: freshRssAccount },
+  ])("sends an update request for a healthy $label account", async ({ healthy }) => {
+    const { wrapper } = createQueryWrapper();
+    updateAccountSyncMock.mockResolvedValueOnce(Result.succeed({ ...healthy, sync_enabled: false }));
+    const { result } = renderHook(() => useAccountSyncToggle([healthy], i18n.getFixedT(null, "settings")), { wrapper });
+
+    await result.current(healthy.id, false);
+
+    expect(updateAccountSyncMock).toHaveBeenCalledWith(
+      healthy.id,
+      healthy.sync_interval_secs,
+      healthy.sync_on_startup,
+      healthy.sync_on_wake,
+      healthy.keep_read_items_days,
+      false,
+    );
   });
 
   it("releases the write lock without invalidating sync status when the update rejects", async () => {

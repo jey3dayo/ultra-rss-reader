@@ -35,14 +35,24 @@ const defaultAccounts: AccountFixture[] = [
   { id: "remote", name: "FreshRSS fixture", kind: "FreshRss", serverUrl: "https://reader.example.test" },
 ];
 
+type CredentialStorageFixture = {
+  storage: "os_keychain" | "local_file";
+  configurable: boolean;
+  cleanup_incomplete?: boolean;
+};
+
 function setupSync({
   accounts = defaultAccounts,
   syncStatus = () => idleSyncStatus,
   settingsSyncAccountId = null,
+  credentialStorage = { storage: "os_keychain", configurable: true },
+  setCredentialStorage = (storage) => ({ storage, configurable: true }),
 }: {
   accounts?: AccountFixture[];
   syncStatus?: () => FeedTagSyncStatus;
   settingsSyncAccountId?: string | null;
+  credentialStorage?: CredentialStorageFixture;
+  setCredentialStorage?: (storage: "os_keychain" | "local_file") => unknown;
 } = {}) {
   const sampleAccounts = createSampleAccounts();
   const accountsData = accounts.map((fixture) => ({
@@ -52,7 +62,7 @@ function setupSync({
     kind: fixture.kind,
     server_url: fixture.serverUrl,
   }));
-  const recorder = createTauriMockCallRecorder((command) => {
+  const recorder = createTauriMockCallRecorder((command, args) => {
     switch (command) {
       case "list_accounts":
         return accountsData;
@@ -74,7 +84,9 @@ function setupSync({
       case "get_database_info":
         return { db_size_bytes: 1024, wal_size_bytes: 0, shm_size_bytes: 0, total_size_bytes: 1024 };
       case "get_credential_storage":
-        return { storage: "os_keychain", configurable: true };
+        return credentialStorage;
+      case "set_credential_storage":
+        return setCredentialStorage(args.storage === "local_file" ? "local_file" : "os_keychain");
       case "backup_database":
         return null;
       case "vacuum_database":
@@ -447,6 +459,131 @@ describe("SyncSettings", () => {
     await user.click(screen.getByRole("button", { name: "Open log directory" }));
     await waitFor(() => expect(calls).toContainEqual({ cmd: "open_log_dir", args: {} }));
     expect(useUiStore.getState().toastMessage?.message).toBe("Database backed up");
+  });
+
+  it("does not start the plaintext migration until the confirmation is accepted", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync();
+    const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
+    expect(combobox).toHaveTextContent("OS標準のキーチェーン（推奨）");
+
+    await user.click(combobox);
+    await user.click(await screen.findByRole("option", { name: "ローカルファイル（暗号化なし）" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "ローカルファイル（暗号化なし）に切り替えますか？" });
+    expect(dialog).toHaveTextContent("全アカウントの FreshRSS API パスワードと Cloudflare Access トークン");
+    expect(dialog).toHaveTextContent("暗号化されていないローカルファイル");
+    expect(dialog).toHaveTextContent("平文で読み取られる可能性");
+    expect(calls.some(({ cmd }) => cmd === "set_credential_storage")).toBe(false);
+
+    await user.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(calls.some(({ cmd }) => cmd === "set_credential_storage")).toBe(false);
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
+      "OS標準のキーチェーン（推奨）",
+    );
+  });
+
+  it("does not migrate when the plaintext confirmation is dismissed with Escape", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync();
+    const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
+
+    await user.click(combobox);
+    await user.click(await screen.findByRole("option", { name: "ローカルファイル（暗号化なし）" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(calls.some(({ cmd }) => cmd === "set_credential_storage")).toBe(false);
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
+      "OS標準のキーチェーン（推奨）",
+    );
+  });
+
+  it("migrates once when the plaintext confirmation is accepted with the keyboard", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    const { calls } = setupSync();
+    const combobox = await screen.findByRole("combobox", { name: "Credential storage" });
+
+    await user.click(combobox);
+    await user.click(await screen.findByRole("option", { name: "Local file (unencrypted)" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Switch to local file (unencrypted)?" });
+    expect(dialog).toHaveTextContent("All accounts’ FreshRSS API passwords and Cloudflare Access tokens");
+    expect(dialog).toHaveTextContent("unencrypted local file");
+    const confirmButton = within(dialog).getByRole("button", { name: "Switch" });
+    await waitFor(() => expect(confirmButton).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(calls.filter(({ cmd }) => cmd === "set_credential_storage")).toEqual([
+        { cmd: "set_credential_storage", args: { storage: "local_file" } },
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("combobox", { name: "Credential storage" })).toHaveTextContent("Local file (unencrypted)");
+  });
+
+  it("restores the previous selection and shows the error when the plaintext migration fails", async () => {
+    const user = userEvent.setup();
+    const { calls } = setupSync({
+      setCredentialStorage: () => {
+        throw new Error("keyring unavailable");
+      },
+    });
+    const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
+
+    await user.click(combobox);
+    await user.click(await screen.findByRole("option", { name: "ローカルファイル（暗号化なし）" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "切り替える" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("認証情報の保存先を変更できませんでした");
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
+      "OS標準のキーチェーン（推奨）",
+    );
+    expect(calls.filter(({ cmd }) => cmd === "set_credential_storage")).toHaveLength(1);
+  });
+
+  it("keeps the cleanup warning after the plaintext migration reports incomplete cleanup", async () => {
+    const user = userEvent.setup();
+    setupSync({
+      setCredentialStorage: (storage) => ({ storage, configurable: true, cleanup_incomplete: true }),
+    });
+    const combobox = await screen.findByRole("combobox", { name: "認証情報の保存先" });
+
+    await user.click(combobox);
+    await user.click(await screen.findByRole("option", { name: "ローカルファイル（暗号化なし）" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "切り替える" }));
+
+    expect(
+      await screen.findByText(
+        "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "認証情報の保存先" })).toHaveTextContent(
+      "ローカルファイル（暗号化なし）",
+    );
+    expect(useUiStore.getState().toastMessage).toEqual({
+      message:
+        "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
+      severity: "warning",
+    });
   });
 
   it("keeps the sync folder full path in the settings status and out of calls and logs", async () => {
