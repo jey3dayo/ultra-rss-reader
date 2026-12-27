@@ -41,7 +41,7 @@ describe("TagsSettingsView", () => {
     expect(onDelete).toHaveBeenCalledWith(tag.id);
   });
 
-  it("keeps the same fixed marker frame for colored, unset, and gray tags", () => {
+  it("keeps the same bookmark marker frame for colored, unset, and gray tags", () => {
     const tags = [
       { id: "tag-later", name: "Later", color: "#cf7868" },
       { id: "tag-snap", name: "Snap", color: null },
@@ -53,7 +53,9 @@ describe("TagsSettingsView", () => {
       const row = screen.getByTestId(`tags-settings-row-${tag.id}`);
       const marker = within(row).getByTestId(`tags-settings-icon-${tag.id}`);
       const name = within(row).getByText(tag.name);
-      expect(marker).toHaveClass("mt-1", "size-4", "shrink-0", "rounded-full");
+      expect(marker.tagName.toLowerCase()).toBe("svg");
+      expect(marker).toHaveClass("lucide-bookmark", "mt-1", "size-4", "shrink-0");
+      expect(marker).toHaveAttribute("aria-hidden", "true");
       expect(marker.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(marker.nextElementSibling?.contains(name)).toBe(true);
     }
@@ -61,20 +63,17 @@ describe("TagsSettingsView", () => {
     const coloredMarker = within(screen.getByTestId("tags-settings-row-tag-later")).getByTestId(
       "tags-settings-icon-tag-later",
     );
-    expect(coloredMarker.style.backgroundColor).toBe("rgb(207, 120, 104)");
-    expect(coloredMarker).not.toHaveClass("border");
+    expect(coloredMarker).toHaveAttribute("stroke", "#cf7868");
 
     const grayMarker = within(screen.getByTestId("tags-settings-row-tag-gray")).getByTestId(
       "tags-settings-icon-tag-gray",
     );
-    expect(grayMarker.style.backgroundColor).toBe("rgb(156, 163, 175)");
-    expect(grayMarker).not.toHaveClass("border");
+    expect(grayMarker).toHaveAttribute("stroke", "#9ca3af");
 
     const unsetMarker = within(screen.getByTestId("tags-settings-row-tag-snap")).getByTestId(
       "tags-settings-icon-tag-snap",
     );
-    expect(unsetMarker.style.backgroundColor).toBe("");
-    expect(unsetMarker).toHaveClass("border", "border-foreground-muted", "bg-transparent");
+    expect(unsetMarker).toHaveAttribute("stroke", "currentColor");
   });
 
   it("keeps the marker frame stable when a tag color is set or cleared", () => {
@@ -83,15 +82,13 @@ describe("TagsSettingsView", () => {
       <TagsSettingsView {...labels} tags={[{ ...base, color: "#cf7868" }]} onEdit={vi.fn()} onDelete={vi.fn()} />,
     );
     const coloredMarker = screen.getByTestId("tags-settings-icon-tag-later");
-    expect(coloredMarker.style.backgroundColor).toBe("rgb(207, 120, 104)");
-    expect(coloredMarker).toHaveClass("mt-1", "size-4", "shrink-0", "rounded-full");
-    expect(coloredMarker).not.toHaveClass("border");
+    expect(coloredMarker).toHaveAttribute("stroke", "#cf7868");
+    expect(coloredMarker).toHaveClass("lucide-bookmark", "mt-1", "size-4", "shrink-0");
 
     rerender(<TagsSettingsView {...labels} tags={[{ ...base, color: null }]} onEdit={vi.fn()} onDelete={vi.fn()} />);
     const unsetMarker = screen.getByTestId("tags-settings-icon-tag-later");
-    expect(unsetMarker.style.backgroundColor).toBe("");
-    expect(unsetMarker).toHaveClass("mt-1", "size-4", "shrink-0", "rounded-full");
-    expect(unsetMarker).toHaveClass("border", "border-foreground-muted", "bg-transparent");
+    expect(unsetMarker).toHaveAttribute("stroke", "currentColor");
+    expect(unsetMarker).toHaveClass("lucide-bookmark", "mt-1", "size-4", "shrink-0");
     expect(unsetMarker.nextElementSibling?.contains(screen.getByText("Later"))).toBe(true);
   });
 });
