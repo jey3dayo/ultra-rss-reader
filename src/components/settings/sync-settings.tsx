@@ -17,7 +17,6 @@ import { SettingsLoadingActionButton } from "@/components/settings/settings-load
 import { SettingsContentLayout } from "@/components/settings/shared/settings-content-layout";
 import { SettingsErrorCard } from "@/components/settings/shared/settings-error-card";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SETTINGS_SECTION_PADDING_CLASS } from "@/components/settings/shared/settings-surface";
 import { FOCUSABLE_HEADING_CLASS_NAME, PHRASE_AWARE_TEXT_CLASS_NAME } from "@/constants";
 import {
   ConfirmDialogView,
@@ -42,7 +41,7 @@ type CredentialStorageController = ReturnType<typeof useCredentialStorageSetting
 
 const ACTION_ROW_CLASS_NAME = "lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-6 [&>div:last-child]:lg:justify-end";
 const TRANSFER_ROW_HEADING_CLASS_NAME =
-  "mb-1.5 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground";
+  "mb-2 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground";
 
 function SettingsErrorAlert({ message }: { message?: string | null }) {
   if (!message) {
@@ -100,7 +99,7 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
       titleLayout="stacked-left"
       outerTestId="sync-settings-root"
     >
-      <div className="grid max-w-[820px] gap-3.5">
+      <div className="grid max-w-[820px] gap-4">
         <FolderSyncSection />
         <LocalAccountSyncSection />
         <BackupAndTransferSection controller={controller} profile={profile} />
@@ -119,13 +118,12 @@ function FolderSyncSection() {
   return (
     <SettingsSection heading={t("sync.folder_sync_heading")} headingControlId="sync-folder" surface="flat">
       <FolderSyncAccountSettings />
-      <div className="mt-4 border-t border-border pt-3">
-        <h4 className="mb-1.5 font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground">
-          {t("sync.synced_data_heading")}
-        </h4>
+      <div className="mt-4 border-t border-border pt-4">
+        <h4 className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-3")}>{t("sync.synced_data_heading")}</h4>
         <LabeledControlRow
           label={t("sync.synced_data_feed_tags")}
           description={t("sync.synced_data_feed_tags_description")}
+          className="py-0 lg:grid-cols-1 lg:gap-y-0"
         />
       </div>
     </SettingsSection>
@@ -216,7 +214,7 @@ function BackupAndTransferSection({
   const focusOpmlAccountId = firstRunIntent?.phase === "focus-opml" ? firstRunIntent.accountId : null;
 
   return (
-    <SettingsSection heading={t("data.safety")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+    <SettingsSection heading={t("data.safety")} surface="flat">
       <LabeledControlRow
         label={t("data.backup_target_database")}
         description={t("data.backup_row_description")}
@@ -244,11 +242,11 @@ function BackupAndTransferSection({
       </LabeledControlRow>
       <SettingsErrorAlert message={controller.actionFailures?.backup} />
 
-      <div className="pt-3">
+      <div className="pt-4">
         <SettingsProfileRow profile={profile} />
       </div>
 
-      <div className="mt-3 border-t border-border pt-3">
+      <div className="mt-4 border-t border-border pt-4">
         <h3
           data-settings-control="opml-transfer"
           tabIndex={-1}
@@ -256,7 +254,7 @@ function BackupAndTransferSection({
         >
           {t("data.opml_target")}
         </h3>
-        <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{t("data.opml_row_description")}</p>
+        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("data.opml_row_description")}</p>
         {!accounts.data ? (
           <p role="status" className="text-sm text-foreground-soft">
             {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
@@ -270,7 +268,7 @@ function BackupAndTransferSection({
         )}
       </div>
 
-      <div className="mt-3 border-t border-border pt-3">
+      <div className="mt-4 border-t border-border pt-4">
         <h3
           data-settings-control="feed-tag-transfer"
           tabIndex={-1}
@@ -278,7 +276,7 @@ function BackupAndTransferSection({
         >
           {t("data.feed_tag_transfer_target")}
         </h3>
-        <p className="mb-3 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.note")}</p>
+        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.note")}</p>
         {!accounts.data ? (
           <p role="status" className="text-sm text-foreground-soft">
             {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
@@ -315,52 +313,56 @@ function SettingsProfileRow({ profile }: { profile: SettingsProfileController })
 
   return (
     <>
-      <div className="mb-1.5 flex items-center gap-1.5">
-        <h3
-          data-settings-control="settings-profile"
-          tabIndex={-1}
-          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
-        >
-          {t("data.settings_profile")}
-        </h3>
-        <SettingsInfoPopover
-          title={t("data.settings_profile")}
-          content={t("data.settings_profile_description")}
-          ariaLabel={t("data.settings_profile_info_aria_label")}
-        />
-      </div>
-      <p className={cn(PHRASE_AWARE_TEXT_CLASS_NAME, "mb-3 text-sm leading-[1.5] text-foreground-soft")}>
-        {t("data.settings_profile_transfer_description")}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="sr-only"
-          tabIndex={-1}
-          aria-label={t("data.settings_profile_file_input")}
-          disabled={unavailable}
-          onChange={handleImportFileChange}
-        />
-        <SettingsLoadingActionButton
-          size="standalone"
-          disabled={unavailable}
-          loading={profile.exporting}
-          loadingLabel={t("data.settings_profile_exporting")}
-          onClick={() => void profile.handleExportSettingsProfile()}
-        >
-          {profile.exporting ? t("data.settings_profile_exporting") : t("data.settings_profile_export")}
-        </SettingsLoadingActionButton>
-        <SettingsLoadingActionButton
-          size="standalone"
-          disabled={unavailable}
-          loading={profile.importing}
-          loadingLabel={t("data.settings_profile_importing")}
-          onClick={handleImportClick}
-        >
-          {profile.importing ? t("data.settings_profile_importing") : t("data.settings_profile_import")}
-        </SettingsLoadingActionButton>
+      <div className="grid grid-cols-1 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-6">
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <h3
+              data-settings-control="settings-profile"
+              tabIndex={-1}
+              className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
+            >
+              {t("data.settings_profile")}
+            </h3>
+            <SettingsInfoPopover
+              title={t("data.settings_profile")}
+              content={t("data.settings_profile_description")}
+              ariaLabel={t("data.settings_profile_info_aria_label")}
+            />
+          </div>
+          <p className={cn(PHRASE_AWARE_TEXT_CLASS_NAME, "text-sm leading-[1.5] text-foreground-soft")}>
+            {t("data.settings_profile_transfer_description")}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label={t("data.settings_profile_file_input")}
+            disabled={unavailable}
+            onChange={handleImportFileChange}
+          />
+          <SettingsLoadingActionButton
+            size="standalone"
+            disabled={unavailable}
+            loading={profile.exporting}
+            loadingLabel={t("data.settings_profile_exporting")}
+            onClick={() => void profile.handleExportSettingsProfile()}
+          >
+            {profile.exporting ? t("data.settings_profile_exporting") : t("data.settings_profile_export")}
+          </SettingsLoadingActionButton>
+          <SettingsLoadingActionButton
+            size="standalone"
+            disabled={unavailable}
+            loading={profile.importing}
+            loadingLabel={t("data.settings_profile_importing")}
+            onClick={handleImportClick}
+          >
+            {profile.importing ? t("data.settings_profile_importing") : t("data.settings_profile_import")}
+          </SettingsLoadingActionButton>
+        </div>
       </div>
       <SettingsErrorAlert message={profile.actionFailures.exportProfile} />
       <SettingsErrorAlert message={profile.actionFailures.importProfile} />
@@ -453,9 +455,9 @@ function OpmlTransferRow({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {accountPicker}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:justify-end">
         <input
           ref={fileInputRef}
           data-testid="opml-import-input"
@@ -468,6 +470,15 @@ function OpmlTransferRow({
           onChange={handleImportFileChange}
         />
         <SettingsLoadingActionButton
+          size="standalone"
+          disabled={unavailable}
+          loading={transfer.exportingOpml}
+          loadingLabel={t("account.exporting_opml")}
+          onClick={() => void transfer.handleExportOpml()}
+        >
+          {transfer.exportingOpml ? t("account.exporting_opml") : t("account.export_opml")}
+        </SettingsLoadingActionButton>
+        <SettingsLoadingActionButton
           ref={importButtonRef}
           size="standalone"
           disabled={unavailable}
@@ -476,15 +487,6 @@ function OpmlTransferRow({
           onClick={handleImportClick}
         >
           {transfer.importingOpml ? t("account.importing_opml") : t("account.import_opml")}
-        </SettingsLoadingActionButton>
-        <SettingsLoadingActionButton
-          size="standalone"
-          disabled={unavailable}
-          loading={transfer.exportingOpml}
-          loadingLabel={t("account.exporting_opml")}
-          onClick={() => void transfer.handleExportOpml()}
-        >
-          {transfer.exportingOpml ? t("account.exporting_opml") : t("account.export_opml")}
         </SettingsLoadingActionButton>
       </div>
       <SettingsErrorAlert message={transfer.errorMessage} />
@@ -543,7 +545,11 @@ function ManualFeedTagTransferAccount({
       />
     );
 
-  return <FeedTagTransferContent {...transfer} accountPicker={accountPicker} />;
+  return (
+    <div className="space-y-4">
+      <FeedTagTransferContent {...transfer} accountPicker={accountPicker} actionsClassName="lg:justify-end" />
+    </div>
+  );
 }
 
 function OtherSettingsSection({
@@ -574,7 +580,7 @@ function OtherSettingsSection({
   const logActionLabel = openingLogDir ? t("history_and_logs.opening_log_dir") : t("history_and_logs.open_log_dir");
 
   return (
-    <SettingsSection heading={t("data.other")} surface="flat" className={SETTINGS_SECTION_PADDING_CLASS}>
+    <SettingsSection heading={t("data.other")} surface="flat">
       <div ref={credentialStorageRef}>
         <CredentialStorageRow credentialStorage={credentialStorage} />
       </div>
@@ -656,7 +662,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
   } = credentialStorage;
   if (loadErrorMessage) {
     return (
-      <div className="pb-3">
+      <div className="border-b border-border/60 pb-4">
         <SettingsErrorCard message={loadErrorMessage} />
       </div>
     );
@@ -666,7 +672,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
   }
   if (!configurable) {
     return (
-      <div className="pb-3">
+      <div className="border-b border-border/60 pb-4">
         <SurfaceCard variant="info" tone="warning" padding="compact">
           <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>
             {t("data.credential_storage_dev_file")}
@@ -682,7 +688,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
 
   return (
     <>
-      <div className="space-y-2 pb-3">
+      <div className="space-y-3 border-b border-border/60 pb-4">
         <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">
           {t("data.credential_storage_description")}
         </p>
@@ -693,6 +699,7 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
           options={options}
           onChange={(next) => void handleChange(next)}
           disabled={saving}
+          rowClassName="border-b-0 py-0"
           triggerClassName="sm:min-w-[220px]"
         />
         <SurfaceCard variant="info" tone={storage === "local_file" ? "warning" : "subtle"} padding="compact">
