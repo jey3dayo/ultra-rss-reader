@@ -10,6 +10,10 @@ export const contextMenuStyles = {
     popup,
     "min-w-[min(200px,var(--available-width))] max-w-[var(--available-width)] max-h-[var(--available-height)] overflow-y-auto overscroll-contain [overflow-wrap:anywhere]",
   ),
+  submenuPopup: cn(
+    popup,
+    "min-w-[min(200px,var(--available-width))] max-w-[min(18rem,var(--available-width))] max-h-[var(--available-height)] overflow-y-auto overscroll-contain",
+  ),
   item: "flex min-h-8 w-full cursor-default items-center rounded-md px-3 py-1.5 outline-none data-disabled:pointer-events-none data-disabled:text-foreground-soft data-highlighted:bg-surface-1/88 data-highlighted:text-foreground touch:min-h-11 [&_svg]:text-foreground-soft",
   destructiveItem:
     "flex min-h-8 w-full cursor-default items-center rounded-md px-3 py-1.5 text-state-danger-foreground outline-none data-disabled:pointer-events-none data-disabled:opacity-60 data-highlighted:bg-state-danger-surface touch:min-h-11",

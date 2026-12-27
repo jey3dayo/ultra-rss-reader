@@ -117,6 +117,23 @@ describe("ArticleContextMenuView", () => {
     expect(screen.queryByRole("menuitem", { name: "Open feed site" })).toBeNull();
   });
 
+  it("renders the feed tags submenu slot after the article tags menu", () => {
+    render(
+      <ContextMenu.Root open>
+        <ArticleContextMenuView
+          toggleReadLabel="Mark as Read"
+          toggleStarLabel="Star"
+          tagsMenu={<div data-testid="article-tags-menu" />}
+          feedTagsMenu={<div data-testid="feed-tags-menu" />}
+          onToggleRead={vi.fn()}
+          onToggleStar={vi.fn()}
+        />
+      </ContextMenu.Root>,
+    );
+
+    expect(screen.getByTestId("article-tags-menu").nextElementSibling).toBe(screen.getByTestId("feed-tags-menu"));
+  });
+
   it("omits source-feed editing when the source feed cannot be resolved", () => {
     render(
       <ContextMenu.Root open>

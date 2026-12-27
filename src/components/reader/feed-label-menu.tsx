@@ -7,6 +7,7 @@ import { useChangeFeedTags, useFeedTags } from "@/hooks/use-feed-tags";
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () => void }) {
   const { t } = useTranslation("reader");
@@ -45,10 +46,8 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
-        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-          <ContextMenu.Popup
-            className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
-          >
+        <ContextSubmenuPositioner>
+          <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
             {isPending || isError || !data?.length ? (
               <ContextMenu.Item disabled className={contextMenuStyles.item}>
                 {t(isPending ? "feed_tags.loading" : isError ? "feed_tags.unavailable" : "feed_tags.empty")}
@@ -83,7 +82,7 @@ export function FeedLabelMenu({ feed, onManage }: { feed: FeedDto; onManage: () 
               {t("feed_tags.edit_menu")}
             </ContextMenu.Item>
           </ContextMenu.Popup>
-        </ContextMenu.Positioner>
+        </ContextSubmenuPositioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
   );
