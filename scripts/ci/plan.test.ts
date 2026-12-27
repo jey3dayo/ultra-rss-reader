@@ -109,7 +109,12 @@ test("local-mcp feature surface selects the local-mcp preview check, unrelated n
     "src-tauri/src/local_mcp/write/organization.rs",
     "src-tauri/src/commands/local_mcp.rs",
     "src-tauri/src/lib.rs",
+    "src-tauri/src/commands/mod.rs",
+    "src-tauri/src/commands/feed_tag_sync.rs",
+    "src-tauri/src/domain/provider.rs",
+    "src-tauri/src/infra/db/sqlite_feed_tag.rs",
     "src-tauri/src/infra/keyring_store/local_mcp_pairing.rs",
+    "src-tauri/src/infra/provider/greader/stream_types.rs",
   ]) {
     const plan = planChanges("pull_request", [path]);
     assert.equal(plan.local_mcp, true, path);

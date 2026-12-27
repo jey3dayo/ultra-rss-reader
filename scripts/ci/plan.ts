@@ -70,11 +70,25 @@ function nativePath(path: string): boolean {
 }
 
 // Only the local-mcp feature surface needs the release-profile feature check:
-// the `local_mcp` module and its feature-gated command wiring, plus the
-// feature entry point in `lib.rs`. The feature-required `urr-mcp` bin and
-// `Cargo.toml` already fail conservatively to fullPlan.
+// the `local_mcp` module and its feature-gated command wiring, plus files that
+// carry `local-mcp-preview` / `local-mcp-direct` cfg blocks. The feature-required
+// `urr-mcp` bin and `Cargo.toml` already fail conservatively to fullPlan.
+const localMcpFeatureWiringPaths = new Set([
+  "src-tauri/src/lib.rs",
+  "src-tauri/src/commands/mod.rs",
+  "src-tauri/src/commands/feed_tag_sync.rs",
+  "src-tauri/src/commands/account_commands/mod.rs",
+  "src-tauri/src/domain/provider.rs",
+  "src-tauri/src/infra/db/sqlite_feed_tag.rs",
+  "src-tauri/src/infra/db/sqlite_feed_tag/inbox.rs",
+  "src-tauri/src/infra/keyring_store/mod.rs",
+  "src-tauri/src/infra/provider/greader/http/api_calls.rs",
+  "src-tauri/src/infra/provider/greader/stream_subscriptions.rs",
+  "src-tauri/src/infra/provider/greader/stream_types.rs",
+]);
+
 function localMcpPath(path: string): boolean {
-  return path.includes("local_mcp") || path === "src-tauri/src/lib.rs";
+  return path.includes("local_mcp") || localMcpFeatureWiringPaths.has(path);
 }
 
 function sharedOrPlatformPath(path: string): boolean {
