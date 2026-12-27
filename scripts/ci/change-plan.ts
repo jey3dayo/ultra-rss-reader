@@ -31,6 +31,7 @@ const outputs = {
   storybook: String(plan.storybook),
   native: String(plan.native),
   credentials: String(plan.credentials),
+  local_mcp: String(plan.local_mcp),
   full: String(plan.full),
   empty: String(plan.empty === true),
   frontend_os: JSON.stringify(frontendMatrixOperatingSystems(plan)),
