@@ -522,7 +522,7 @@ describe("executeAction node contracts", () => {
           context: { accountName: "Local" },
           actions: [
             { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
-            { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+            { label: "translated:sidebar:history_and_logs", onClick: expect.any(Function) },
           ],
         });
       });
@@ -578,7 +578,7 @@ describe("executeAction node contracts", () => {
           message: "translated:sidebar:sync_completed_with_warnings:FreshRSS",
           severity: "warning",
           context: { accountName: "FreshRSS" },
-          actions: [{ label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) }],
+          actions: [{ label: "translated:sidebar:history_and_logs", onClick: expect.any(Function) }],
         });
       });
 
@@ -612,7 +612,7 @@ describe("executeAction node contracts", () => {
           message: "translated:sidebar:sync_completed_with_retry_pending:FreshRSS",
           severity: "warning",
           context: { accountName: "FreshRSS" },
-          actions: [{ label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) }],
+          actions: [{ label: "translated:sidebar:history_and_logs", onClick: expect.any(Function) }],
         });
       });
 
@@ -635,7 +635,7 @@ describe("executeAction node contracts", () => {
           variant: "sync-recovery",
           actions: [
             { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
-            { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+            { label: "translated:sidebar:history_and_logs", onClick: expect.any(Function) },
           ],
         });
       });
@@ -672,7 +672,7 @@ describe("executeAction node contracts", () => {
         variant: "sync-recovery",
         actions: [
           { label: "translated:sidebar:account_settings", onClick: expect.any(Function) },
-          { label: "translated:settings:nav.history_and_logs", onClick: expect.any(Function) },
+          { label: "translated:sidebar:history_and_logs", onClick: expect.any(Function) },
         ],
       });
     });

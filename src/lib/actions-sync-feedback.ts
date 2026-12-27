@@ -22,7 +22,7 @@ function createAccountSettingsToastAction(label: string, accountId?: string | nu
 
 export function createHistoryAndLogsToastAction(): ToastAction {
   return {
-    label: i18n.t("settings:nav.history_and_logs"),
+    label: i18n.t("sidebar:history_and_logs"),
     onClick: () => {
       const store = useUiStore.getState();
       const dirtyState = getSettingsDirtyStateSnapshot();
