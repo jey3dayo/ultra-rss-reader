@@ -30,6 +30,7 @@ test("UI-only runs the complete Ubuntu frontend lane without native compilation"
     credentials: false,
     windows: false,
     storybook: true,
+    local_mcp: false,
   });
   assert.deepEqual(requiredJobs(ui), {
     toolchain: true,
@@ -84,6 +85,7 @@ test("Rust and native changes retain the full frontend baseline and native lanes
     credentials: false,
     windows: true,
     storybook: false,
+    local_mcp: false,
   });
   for (const path of [
     "src/api/tauri-commands.ts",
@@ -98,6 +100,35 @@ test("Rust and native changes retain the full frontend baseline and native lanes
     assert.equal(plan.windows, true, path);
     assert.equal(plan.credentials, false, path);
   }
+});
+
+test("local-mcp feature surface selects the local-mcp preview check, unrelated native changes do not", () => {
+  for (const path of [
+    "src-tauri/src/local_mcp.rs",
+    "src-tauri/src/local_mcp/access.rs",
+    "src-tauri/src/local_mcp/write/organization.rs",
+    "src-tauri/src/commands/local_mcp.rs",
+    "src-tauri/src/lib.rs",
+    "src-tauri/src/infra/keyring_store/local_mcp_pairing.rs",
+  ]) {
+    const plan = planChanges("pull_request", [path]);
+    assert.equal(plan.local_mcp, true, path);
+    assert.equal(plan.native, true, path);
+    assert.equal(plan.full, false, path);
+  }
+  for (const path of [
+    "src-tauri/src/domain/article.rs",
+    "src-tauri/src/commands/feed_commands.rs",
+    "src/api/tauri-commands.ts",
+    "src/components/reader/article.tsx",
+  ])
+    assert.equal(planChanges("pull_request", [path]).local_mcp, false, path);
+  assert.equal(
+    planChanges("pull_request", ["src-tauri/src/domain/article.rs", "src-tauri/src/local_mcp/access.rs"]).local_mcp,
+    true,
+  );
+  assert.deepEqual(planChanges("pull_request", ["src-tauri/src/bin/urr_mcp.rs"]), fullPlan());
+  assert.equal(fullPlan().local_mcp, true);
 });
 
 test("shared and indirect platform inputs select the full suite before UI classification", () => {
@@ -157,6 +188,7 @@ test("root task-tracking files run only the frontend lane and never widen a Rust
     credentials: false,
     windows: true,
     storybook: false,
+    local_mcp: false,
   });
 });
 
@@ -273,11 +305,13 @@ test("malformed or contradictory plans cannot bypass required checks", () => {
     { ...ui, frontend: "true" },
     { ...ui, storybook: "true" },
     { ...fullPlan(), storybook: false },
+    { ...fullPlan(), local_mcp: false },
     { ...ui, frontend: false },
     { ...ui, empty: true },
     { ...ui, empty: false },
     { ...ui, full: true },
     { ...ui, credentials: true },
+    { ...ui, local_mcp: true },
     { ...ui, unexpected: false },
   ]) {
     assert.throws(() => parsePlan(plan));
@@ -404,6 +438,13 @@ test("workflow connects every planned lane to the gate and keeps Windows/full re
   const changePlanJob = workflow.slice(workflow.indexOf("  change-plan:"), workflow.indexOf("  toolchain:"));
   assert.ok(changePlanJob.includes(`fetch-depth: ${expression("github.event_name == 'pull_request' && '0' || '1'")}`));
   assert.ok(workflow.includes("run: node scripts/ci/change-plan.ts"));
+  assert.ok(changePlanJob.includes(`local_mcp: ${expression("steps.plan.outputs.local_mcp")}`));
+  const testRustJob = workflow.slice(workflow.indexOf("  test-rust:"), workflow.indexOf("  test-jsdom:"));
+  const localMcpStep = testRustJob.slice(
+    testRustJob.indexOf("Validate local MCP preview separately from the release feature set"),
+  );
+  assert.ok(localMcpStep.includes("if: needs.change-plan.outputs.local_mcp == 'true'"));
+  assert.ok(localMcpStep.includes("run: mise run test:local-mcp-preview"));
   assert.ok(gate.includes("run: node scripts/ci/quality-gate.ts"));
   assert.ok(workflow.includes("run: mise run test:change-plan"));
   assert.ok(workflow.includes(`PR_BASE_SHA: ${expression("github.event.pull_request.base.sha")}`));

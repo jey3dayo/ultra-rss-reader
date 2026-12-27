@@ -21,6 +21,7 @@ export type Plan = {
   credentials: boolean;
   windows: boolean;
   storybook: boolean;
+  local_mcp: boolean;
 };
 
 export function frontendMatrixOperatingSystems(plan: Plan): string[] {
@@ -28,7 +29,15 @@ export function frontendMatrixOperatingSystems(plan: Plan): string[] {
 }
 
 export function fullPlan(): Plan {
-  return { full: true, frontend: true, native: true, credentials: true, windows: true, storybook: true };
+  return {
+    full: true,
+    frontend: true,
+    native: true,
+    credentials: true,
+    windows: true,
+    storybook: true,
+    local_mcp: true,
+  };
 }
 
 const credentialTokens = new Set([
@@ -58,6 +67,14 @@ function credentialPath(path: string): boolean {
 
 function nativePath(path: string): boolean {
   return path.startsWith("src-tauri/") || path.startsWith("src/api/");
+}
+
+// Only the local-mcp feature surface needs the release-profile feature check:
+// the `local_mcp` module and its feature-gated command wiring, plus the
+// feature entry point in `lib.rs`. The feature-required `urr-mcp` bin and
+// `Cargo.toml` already fail conservatively to fullPlan.
+function localMcpPath(path: string): boolean {
+  return path.includes("local_mcp") || path === "src-tauri/src/lib.rs";
 }
 
 function sharedOrPlatformPath(path: string): boolean {
@@ -128,6 +145,7 @@ function applyPathToPlan(plan: Plan, path: string, kind: PathKind): void {
     plan.windows = true;
   }
   if (credentialPath(path)) plan.credentials = true;
+  if (localMcpPath(path)) plan.local_mcp = true;
 }
 
 export function planChanges(event: string, paths: readonly string[]): Plan {
@@ -139,6 +157,7 @@ export function planChanges(event: string, paths: readonly string[]): Plan {
     credentials: false,
     windows: false,
     storybook: false,
+    local_mcp: false,
   };
   if (paths.length === 0) return { ...plan, empty: true };
   for (const path of paths) {

@@ -4,13 +4,14 @@ import { checkJobs, type Plan, requiredJobs } from "./plan.ts";
 export function parsePlan(value: unknown): Plan {
   if (
     !isRecord(value) ||
-    Object.keys(value).length !== (value.empty === true ? 7 : 6) ||
+    Object.keys(value).length !== (value.empty === true ? 8 : 7) ||
     typeof value.full !== "boolean" ||
     typeof value.frontend !== "boolean" ||
     typeof value.native !== "boolean" ||
     typeof value.credentials !== "boolean" ||
     typeof value.windows !== "boolean" ||
-    typeof value.storybook !== "boolean"
+    typeof value.storybook !== "boolean" ||
+    typeof value.local_mcp !== "boolean"
   ) {
     throw new Error("Missing or invalid CI plan");
   }
@@ -21,13 +22,16 @@ export function parsePlan(value: unknown): Plan {
     credentials: value.credentials,
     windows: value.windows,
     storybook: value.storybook,
+    local_mcp: value.local_mcp,
   };
   if (value.empty === true && Object.values(plan).every((flag) => !flag)) return { ...plan, empty: true };
   if (
     Object.hasOwn(value, "empty") ||
     !plan.frontend ||
-    (plan.full && !(plan.frontend && plan.native && plan.credentials && plan.windows && plan.storybook)) ||
+    (plan.full &&
+      !(plan.frontend && plan.native && plan.credentials && plan.windows && plan.storybook && plan.local_mcp)) ||
     (plan.credentials && !plan.native) ||
+    (plan.local_mcp && !plan.native) ||
     (plan.native && !plan.windows)
   ) {
     throw new Error("Inconsistent CI plan");

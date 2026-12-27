@@ -40,6 +40,7 @@ jobs:
       storybook: ${{ steps.plan.outputs.storybook }}
       native: ${{ steps.plan.outputs.native }}
       credentials: ${{ steps.plan.outputs.credentials }}
+      local_mcp: ${{ steps.plan.outputs.local_mcp }}
       frontend_os: ${{ steps.plan.outputs.frontend_os }}
 
     steps:
@@ -307,6 +308,7 @@ jobs:
         run: bash scripts/ci/run-logged.sh tmp/ci-artifacts/rust/test.log mise run test:rust
 
       - name: Validate local MCP preview separately from the release feature set
+        if: needs.change-plan.outputs.local_mcp == 'true'
         shell: bash
         run: mise run test:local-mcp-preview
 
