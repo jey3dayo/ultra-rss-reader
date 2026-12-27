@@ -587,13 +587,13 @@ it("a subscription refresh invalidates tag queries only when reconciliation chan
 it.each([
   [
     "ja",
-    /起動時.*スリープ復帰時.*通常の同期完了時.*購読一覧の更新時.*フィードタグの編集時.*MCP/u,
-    /一時停止中は.*フォルダを変更しても同期履歴と送信待ちの変更は引き継がれます/u,
+    /起動時や編集時などに自動で同期します。/u,
+    /フォルダ変更時は履歴を引き継ぎます。.*サーバーURLやユーザー名を変えた場合は先に同期を解除してください。/u,
   ],
   [
     "en",
-    /Syncs automatically when the app starts.*waking from sleep.*regular sync completes.*subscriptions refresh.*feed tags are edited.*MCP/u,
-    /While paused.*Changing folders keeps sync history and unsent changes/u,
+    /Syncs automatically on startup, edits, and regular syncs\./u,
+    /Changing folders keeps sync history and unsent changes\. Disconnect sync first if the server URL or username changed\./u,
   ],
 ] as const)("explains automatic sync timing and pause/folder impact in %s", async (language, timing, impact) => {
   const previous = i18n.language;

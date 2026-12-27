@@ -34,7 +34,6 @@ function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
     >
       <div className="min-w-0 space-y-4">
         <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_description")}</p>
-        <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_note")}</p>
         {children}
       </div>
     </SettingsSection>

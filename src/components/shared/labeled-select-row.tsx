@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { LabeledControlRow } from "@/components/shared/labeled-control-row";
 import { SelectOptionItems, SelectOptionValue } from "@/components/shared/select-option-content";
 import { createSelectValueChangeHandler } from "@/components/shared/select-value-change-handler";
@@ -11,6 +11,8 @@ export type LabeledSelectRowProps = {
   labelId?: string;
   settingsControlId?: string;
   label: string;
+  description?: string;
+  labelAccessory?: ReactNode;
   name: string;
   value: string;
   options: readonly OptionWithLabel[];
@@ -28,6 +30,8 @@ export function LabeledSelectRow({
   labelId,
   settingsControlId,
   label,
+  description,
+  labelAccessory,
   name,
   value,
   options,
@@ -50,6 +54,8 @@ export function LabeledSelectRow({
   return (
     <LabeledControlRow
       label={label}
+      description={description}
+      labelAccessory={labelAccessory}
       labelId={resolvedLabelId}
       className={rowClassName}
       labelClassName={cn("whitespace-nowrap", labelClassName)}

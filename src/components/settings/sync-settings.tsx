@@ -116,7 +116,18 @@ export function SyncSettings({ focusCredentialStorage = false, onCredentialStora
 function FolderSyncSection() {
   const { t } = useTranslation("settings");
   return (
-    <SettingsSection heading={t("sync.folder_sync_heading")} headingControlId="sync-folder" surface="flat">
+    <SettingsSection
+      heading={t("sync.folder_sync_heading")}
+      headingControlId="sync-folder"
+      headingAccessory={
+        <SettingsInfoPopover
+          title={t("sync.folder_sync_heading")}
+          content={t("tag_sync.folder_sync_info_description")}
+          ariaLabel={t("tag_sync.folder_sync_info_aria_label")}
+        />
+      }
+      surface="flat"
+    >
       <FolderSyncAccountSettings />
       <div className="mt-4 border-t border-border pt-4">
         <h4 className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-3")}>{t("sync.synced_data_heading")}</h4>
@@ -269,14 +280,21 @@ function BackupAndTransferSection({
       </div>
 
       <div className="mt-4 border-t border-border pt-4">
-        <h3
-          data-settings-control="feed-tag-transfer"
-          tabIndex={-1}
-          className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, FOCUSABLE_HEADING_CLASS_NAME)}
-        >
-          {t("data.feed_tag_transfer_target")}
-        </h3>
-        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.note")}</p>
+        <div className="flex items-center gap-1.5">
+          <h3
+            data-settings-control="feed-tag-transfer"
+            tabIndex={-1}
+            className={cn(TRANSFER_ROW_HEADING_CLASS_NAME, "mb-0", FOCUSABLE_HEADING_CLASS_NAME)}
+          >
+            {t("data.feed_tag_transfer_target")}
+          </h3>
+          <SettingsInfoPopover
+            title={t("data.feed_tag_transfer_target")}
+            content={t("feed_tag_file.note")}
+            ariaLabel={t("feed_tag_file.info_aria_label")}
+          />
+        </div>
+        <p className="mb-4 text-sm leading-[1.5] text-foreground-soft">{t("feed_tag_file.summary")}</p>
         {!accounts.data ? (
           <p role="status" className="text-sm text-foreground-soft">
             {accounts.isPending ? tc("loading") : t("labels.accounts_failed")}
@@ -689,11 +707,16 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
   return (
     <>
       <div className="space-y-3 border-b border-border/60 pb-4">
-        <p className="text-(length:--font-size-sm) leading-[1.5] text-foreground-soft">
-          {t("data.credential_storage_description")}
-        </p>
         <LabeledSelectRow
           label={t("data.credential_storage_label")}
+          description={t("data.credential_storage_description")}
+          labelAccessory={
+            <SettingsInfoPopover
+              title={t("data.credential_storage_label")}
+              content={t("data.credential_storage_info_description")}
+              ariaLabel={t("data.credential_storage_info_aria_label")}
+            />
+          }
           name="credential_storage"
           value={storage}
           options={options}
@@ -702,11 +725,13 @@ function CredentialStorageRow({ credentialStorage }: { credentialStorage: Creden
           rowClassName="border-b-0 py-0"
           triggerClassName="sm:min-w-[220px]"
         />
-        <SurfaceCard variant="info" tone={storage === "local_file" ? "warning" : "subtle"} padding="compact">
-          <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>
-            {t("data.credential_storage_local_file_warning")}
-          </p>
-        </SurfaceCard>
+        {storage === "local_file" ? (
+          <SurfaceCard variant="info" tone="warning" padding="compact">
+            <p className={cn("text-sm leading-[1.5]", PHRASE_AWARE_TEXT_CLASS_NAME)}>
+              {t("data.credential_storage_local_file_warning")}
+            </p>
+          </SurfaceCard>
+        ) : null}
         {errorMessage ? <SettingsErrorCard message={errorMessage} /> : null}
         {cleanupNotice ? (
           <SurfaceCard variant="info" tone="warning" padding="compact" role="status">

@@ -451,7 +451,12 @@ describe("SyncSettings", () => {
     const profile = within(section).getByText("Settings profile (JSON)");
     expect(
       within(section).getByText(
-        /This is a settings transfer file, not a backup of your article library or credentials/,
+        "Transfer settings only (no articles or credentials). Contains server URLs and usernames; keep private.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(section).getByText(
+        "Transfer feed tags manually via JSON. Feed tag names are stored in plain text; keep the file private.",
       ),
     ).toBeVisible();
     const opml = within(section).getByRole("heading", { name: "Subscription list (OPML)" });
@@ -596,6 +601,64 @@ describe("SyncSettings", () => {
         "保存先を変更しましたが、以前の保存先から認証情報を削除できませんでした。再度切り替えるか手動で削除してください。",
       severity: "warning",
     });
+  });
+
+  it("shows the local-file credential warning only when local file storage is selected", async () => {
+    await i18n.changeLanguage("en");
+    setupSync({ credentialStorage: { storage: "os_keychain", configurable: true } });
+    await screen.findByRole("combobox", { name: "Credential storage" });
+    expect(screen.queryByText(/Credentials are stored unencrypted/)).not.toBeInTheDocument();
+    expect(screen.getByText("Choose where credentials for all accounts are stored.")).toBeVisible();
+  });
+
+  it("shows the local-file credential warning when local file storage is selected", async () => {
+    await i18n.changeLanguage("en");
+    setupSync({ credentialStorage: { storage: "local_file", configurable: true } });
+    await screen.findByRole("combobox", { name: "Credential storage" });
+    expect(
+      screen.getByText(
+        "Credentials are stored unencrypted. Other apps running as your user can read them in plain text.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("opens credential storage details from the info button", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    setupSync();
+    await screen.findByRole("combobox", { name: "Credential storage" });
+    await user.click(screen.getByRole("button", { name: "Show credential storage details" }));
+    expect(
+      screen.getByText(
+        "Switching storage moves saved FreshRSS API passwords and Cloudflare Access tokens for all accounts. Local file storage avoids keychain prompts, but other apps running as your user can read them in plain text. OS keychain is recommended.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("opens folder sync details from the heading info button", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    setupSync();
+    await screen.findByRole("heading", { name: "Folder sync", level: 3 });
+    await user.click(screen.getByRole("button", { name: "Show folder sync details" }));
+    expect(
+      screen.getByText(
+        "Choose the same folder on every device using this FreshRSS account. Syncs automatically on startup, wake from sleep, regular sync completion, subscription refresh, and feed tag edits (including via MCP). While paused, edits on this device are not exchanged with other devices.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("opens feed tag JSON transfer details from the heading info button", async () => {
+    await i18n.changeLanguage("en");
+    const user = userEvent.setup();
+    setupSync();
+    await screen.findByRole("heading", { name: "Feed tags (JSON)" });
+    await user.click(screen.getByRole("button", { name: "Show feed tag JSON transfer details" }));
+    expect(
+      screen.getByText(
+        /For one-off manual transfers separate from folder sync\. Includes feed tags with no subscriptions\./,
+      ),
+    ).toBeVisible();
   });
 
   it("keeps the sync folder full path in the settings status and out of calls and logs", async () => {

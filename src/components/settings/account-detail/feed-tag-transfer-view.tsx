@@ -6,7 +6,7 @@ import type { useFeedTagTransfer } from "@/components/settings/hooks/account-det
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SurfaceCard } from "@/design-system";
+import { SettingsInfoPopover, SurfaceCard } from "@/design-system";
 
 type Props = ReturnType<typeof useFeedTagTransfer> & { accountPicker?: ReactNode; actionsClassName?: string };
 
@@ -75,7 +75,14 @@ export function FeedTagTransferView(props: Props) {
   return (
     <SettingsSection
       heading={t("feed_tag_file.heading")}
-      note={t("feed_tag_file.note")}
+      headingAccessory={
+        <SettingsInfoPopover
+          title={t("feed_tag_file.heading")}
+          content={t("feed_tag_file.note")}
+          ariaLabel={t("feed_tag_file.info_aria_label")}
+        />
+      }
+      note={t("feed_tag_file.summary")}
       surface="flat"
       contentClassName="flex flex-col gap-3 pt-1"
     >

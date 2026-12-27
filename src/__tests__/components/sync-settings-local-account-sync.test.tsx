@@ -181,8 +181,11 @@ describe("SyncSettings local account folder sync", () => {
     const syncHeading = await screen.findByRole("heading", { name: "Folder sync", level: 3 });
     const heading = await screen.findByRole("heading", { name: "Local account sync" });
     const backupHeading = screen.getByRole("heading", { name: "Backup and transfer" });
-    expect(screen.getByText("Sync subscriptions, article URLs, and article state with operation files.")).toBeVisible();
-    expect(screen.getByText("Choose a different folder from the one used for feed tag sync.")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Sync subscriptions and article state with operation files. Use a separate folder from feed tag sync.",
+      ),
+    ).toBeVisible();
 
     expect(syncHeading.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.compareDocumentPosition(backupHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -263,16 +266,18 @@ describe("SyncSettings local account folder sync", () => {
     expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(within(section).getByRole("status")).toHaveTextContent("On");
     expect(
-      within(section).getByText("Sync subscriptions, article URLs, and article state with operation files."),
+      within(section).getByText(
+        "Sync subscriptions and article state with operation files. Use a separate folder from feed tag sync.",
+      ),
     ).toBeVisible();
     expect(within(section).queryByText(/Stores private subscription URLs/)).not.toBeInTheDocument();
 
     await user.click(within(section).getByRole("button", { name: "Show local sync folder details" }));
     expect(screen.getByText(/Stores private subscription URLs/)).toBeVisible();
-    expect(screen.queryByText(/Import and export run automatically/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Automatically writes and reads operation files/)).not.toBeInTheDocument();
 
     await user.click(within(section).getByRole("button", { name: "Show automatic sync details" }));
-    expect(screen.getByText(/Import and export run automatically/)).toBeVisible();
+    expect(screen.getByText(/Automatically writes and reads operation files/)).toBeVisible();
 
     await user.click(toggle);
     await waitFor(() => {
