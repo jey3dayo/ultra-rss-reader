@@ -12,7 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserView } from "@/components/reader/browser-view";
 import type { BrowserOverlayToolbarAction } from "@/components/reader/browser-view.types";
 import type { UseBrowserViewControllerParams } from "@/components/reader/hooks/browser/use-browser-view-controller";
-import { BROWSER_WINDOW_EVENTS } from "@/constants/browser";
+import {
+  BROWSER_LOADING_PROGRESS_DELAY_MS,
+  BROWSER_WINDOW_EVENTS,
+  BROWSER_WINDOW_LOAD_TIMEOUT_MS,
+} from "@/constants/browser";
 import { APP_EVENTS } from "@/constants/events";
 import { MOTION_BROWSER_OVERLAY_CLASS_NAME, MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME } from "@/constants/motion";
 import { usePlatformStore } from "@/stores/platform-store";
@@ -158,6 +162,7 @@ function setReducedMotionPreference(matches: boolean) {
 
 type BrowserViewHarnessProps = {
   controllerParams?: Partial<UseBrowserViewControllerParams>;
+  loadingTitle?: string;
 };
 
 function buildBrowserViewControllerParams({
@@ -170,7 +175,7 @@ function buildBrowserViewControllerParams({
   };
 }
 
-function BrowserViewHarness({ controllerParams }: BrowserViewHarnessProps = {}) {
+function BrowserViewHarness({ controllerParams, loadingTitle }: BrowserViewHarnessProps = {}) {
   const contentMode = useUiStore((s) => s.contentMode);
   const { scope, onCloseOverlay } = buildBrowserViewControllerParams(controllerParams);
   return (
@@ -179,6 +184,7 @@ function BrowserViewHarness({ controllerParams }: BrowserViewHarnessProps = {}) 
         <BrowserView
           scope={scope}
           onCloseOverlay={onCloseOverlay}
+          loadingTitle={loadingTitle}
           labels={{
             closeWebPreview: "Close Web Preview",
           }}
@@ -1127,25 +1133,20 @@ describe("BrowserView", () => {
       browserUrl: "https://example.com/article",
     });
 
-    render(<BrowserViewHarness />, { wrapper: createWrapper() });
+    render(<BrowserViewHarness loadingTitle="Winter greenhouse" />, { wrapper: createWrapper() });
 
     const loadingState = screen.getByTestId("browser-loading-state");
-    const loadingBar = screen.getByTestId("browser-webview-loading-bar");
-    const loadingTitle = screen.getByText("Loading");
+    const loadingTitle = screen.getByText("Loading Winter greenhouse");
     const loadingHint = screen.getByText("If this takes too long, open it in your external browser.");
     const loadingHalo = loadingState.querySelector(".blur-2xl");
     const loadingSpinner = loadingState.querySelector(".animate-spin");
 
-    expectInlineStyles(loadingBar, {
-      left: "0px",
-      top: "48px",
-      right: "0px",
-    });
-    expect(loadingBar.firstElementChild).toHaveClass("animate-indeterminate");
-    expect(loadingBar.firstElementChild).toHaveClass("bg-[var(--tone-loading)]");
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
     expect(loadingState).toHaveAttribute("role", "status");
     expect(loadingState).toHaveAttribute("aria-live", "polite");
     expect(loadingState).toHaveAttribute("aria-atomic", "true");
+    expect(loadingState).toHaveAttribute("aria-label", "Loading Web Preview");
     expect(loadingState.className).not.toMatch(/\bborder\b/);
     expect(loadingState.className).not.toMatch(/\bshadow-/);
     expect(loadingHalo).toHaveClass("bg-browser-overlay-loading-halo");
@@ -1168,7 +1169,500 @@ describe("BrowserView", () => {
       });
     });
 
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the generic loading label when the article title is blank", () => {
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    useUiStore.setState({
+      selectedArticleId: "art-1",
+      contentMode: "browser",
+      browserUrl: "https://example.com/article",
+    });
+
+    render(<BrowserViewHarness loadingTitle="   " />, { wrapper: createWrapper() });
+
+    const loadingState = screen.getByTestId("browser-loading-state");
+    expect(loadingState).toHaveTextContent("Loading");
+    expect(loadingState).toHaveAttribute("aria-label", "Loading Web Preview");
+  });
+
+  it("keeps the previous page and shows delayed toolbar progress when switching articles", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        if (args.url === first) {
+          return {
+            url: first,
+            can_go_back: false,
+            can_go_forward: false,
+            is_loading: false,
+            load_generation: 1,
+          };
+        }
+        return {
+          url: second,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: true,
+          load_generation: 2,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    const { rerender } = render(<BrowserViewHarness loadingTitle="First article" />, {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    rerender(<BrowserViewHarness loadingTitle="Second article" />);
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS - 1);
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    const status = screen.getByTestId("browser-webview-loading-status");
+    const bar = screen.getByTestId("browser-webview-loading-bar");
+    expect(status).toHaveAttribute("role", "status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-atomic", "true");
+    expect(status).toHaveAttribute("aria-label", "Loading Web Preview");
+    expect(status).toHaveTextContent("Loading Second article");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expectInlineStyles(bar, {
+      left: "0px",
+      top: "46px",
+      right: "0px",
+    });
+    expect(bar.firstElementChild).toHaveClass("animate-indeterminate");
+    expect(bar.firstElementChild).toHaveClass("bg-[var(--tone-loading)]");
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url: second,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 2,
+        },
+      });
+    });
+
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+  });
+
+  it("keeps loading progress when a reload command returns a stale pre-navigation snapshot", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const url = "https://example.com/article";
+    const reloadResult = createDeferred<unknown>();
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url,
+          can_go_back: false,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 1,
+        };
+      }
+      if (cmd === "reload_browser_webview") {
+        return reloadResult.promise;
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(url);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload page" }));
+    await waitFor(() => {
+      expect(commands.some(({ cmd }) => cmd === "reload_browser_webview")).toBe(true);
+    });
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url,
+          can_go_back: false,
+          can_go_forward: false,
+          is_loading: true,
+          load_generation: 2,
+        },
+      });
+    });
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+
+    await act(async () => {
+      reloadResult.resolve({
+        url,
+        can_go_back: false,
+        can_go_forward: false,
+        is_loading: false,
+        load_generation: 1,
+      });
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("browser-webview-loading-status")).toHaveTextContent("Loading First article");
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url,
+          can_go_back: false,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 2,
+        },
+      });
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+  });
+
+  it("does not flash toolbar progress when a switch finishes before the delay", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url: args.url,
+          can_go_back: args.url === second,
+          can_go_forward: false,
+          is_loading: args.url === second,
+          load_generation: args.url === second ? 2 : 1,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url: second,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 2,
+        },
+      });
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS * 2);
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+  });
+
+  it("keeps the latest request's progress when earlier requests finish or fail", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    const third = "https://example.com/third";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        if (args.url === first) {
+          return {
+            url: first,
+            can_go_back: false,
+            can_go_forward: false,
+            is_loading: false,
+            load_generation: 1,
+          };
+        }
+        return {
+          url: args.url,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: true,
+          load_generation: args.url === second ? 2 : 3,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    const { rerender } = render(<BrowserViewHarness loadingTitle="First article" />, {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    rerender(<BrowserViewHarness loadingTitle="Second article" />);
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+    expect(screen.getByTestId("browser-webview-loading-status")).toHaveTextContent("Loading Second article");
+
+    rerender(<BrowserViewHarness loadingTitle="Third article" />);
+    await act(async () => {
+      useUiStore.getState().openBrowser(third);
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("browser-webview-loading-status")).toHaveTextContent("Loading Third article");
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url: second,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 2,
+        },
+      });
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("browser-webview-loading-status")).toHaveTextContent("Loading Third article");
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.fallback)?.({
+        payload: { url: second, opened_external: false, error_message: "Second article failed" },
+      });
+    });
+    expect(screen.queryByTestId("browser-surface-state")).not.toBeInTheDocument();
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("browser-webview-loading-status")).toHaveTextContent("Loading Third article");
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.stateChanged)?.({
+        payload: {
+          url: third,
+          can_go_back: true,
+          can_go_forward: false,
+          is_loading: false,
+          load_generation: 3,
+        },
+      });
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+  });
+
+  it("clears toolbar progress on failure and keeps the retry and external browser recovery actions", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url: args.url,
+          can_go_back: args.url === second,
+          can_go_forward: false,
+          is_loading: args.url === second,
+          load_generation: args.url === second ? 2 : 1,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+
+    await act(async () => {
+      registeredHandlers.get(BROWSER_WINDOW_EVENTS.fallback)?.({
+        payload: { url: second, opened_external: false, error_message: "Timed out waiting for the page" },
+      });
+    });
+
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+    const issue = within(await screen.findByTestId("browser-surface-state"));
+    expect(issue.getByRole("button", { name: "Retry Web Preview" })).toBeEnabled();
+    expect(issue.getByRole("button", { name: "Open original page in external browser" })).toBeEnabled();
+  });
+
+  it("clears toolbar progress when the load timeout elapses", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url: args.url,
+          can_go_back: args.url === second,
+          can_go_forward: false,
+          is_loading: args.url === second,
+          load_generation: args.url === second ? 2 : 1,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_WINDOW_LOAD_TIMEOUT_MS);
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+  });
+
+  it("clears toolbar progress when the preview closes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url: args.url,
+          can_go_back: args.url === second,
+          can_go_forward: false,
+          is_loading: args.url === second,
+          load_generation: args.url === second ? 2 : 1,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
+
+    act(() => {
+      useUiStore.getState().closeBrowser();
+    });
+    expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
+  });
+
+  it("keeps the toolbar progress and accessible label with reduced motion", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setReducedMotionPreference(true);
+    mockRootRect({ left: 0, top: 0, width: 1400, height: 900 });
+    const first = "https://example.com/first";
+    const second = "https://example.com/second";
+    setupTauriMocks((cmd, args) => {
+      commands.push({ cmd, args });
+      if (cmd === "create_or_update_browser_webview") {
+        return {
+          url: args.url,
+          can_go_back: args.url === second,
+          can_go_forward: false,
+          is_loading: args.url === second,
+          load_generation: args.url === second ? 2 : 1,
+        };
+      }
+      return null;
+    });
+    useUiStore.getState().selectArticle("art-1");
+    useUiStore.getState().openBrowser(first);
+
+    render(<BrowserViewHarness loadingTitle="First article" />, { wrapper: createWrapper() });
+    await waitFor(() => {
+      expect(screen.queryByTestId("browser-loading-state")).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      useUiStore.getState().openBrowser(second);
+    });
+    act(() => {
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS);
+    });
+
+    const status = screen.getByTestId("browser-webview-loading-status");
+    expect(status).toHaveAttribute("aria-label", "Loading Web Preview");
+    expect(status).toHaveTextContent("Loading First article");
+    expect(screen.getByTestId("browser-webview-loading-bar")).toBeInTheDocument();
   });
 
   it("keeps the fullscreen stage unchanged when debug hud is enabled", async () => {

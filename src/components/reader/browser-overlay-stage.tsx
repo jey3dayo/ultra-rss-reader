@@ -1,6 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { IndeterminateProgress, OverlayStageSurface } from "@/design-system";
+import { OverlayStageSurface } from "@/design-system";
 import { BrowserSurfaceStateCard } from "./browser-surface-state-card";
 import type { BrowserOverlayStageController } from "./browser-view.types";
 
@@ -8,13 +8,22 @@ type BrowserOverlayStageProps = {
   controller: BrowserOverlayStageController;
 };
 
-function BrowserOverlayLoadingState({ label, hint }: { label: string; hint: string }) {
+function BrowserOverlayLoadingState({
+  label,
+  hint,
+  accessibleLabel,
+}: {
+  label: string;
+  hint: string;
+  accessibleLabel: string;
+}) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6">
       <div
         role="status"
         aria-live="polite"
         aria-atomic="true"
+        aria-label={accessibleLabel}
         data-testid="browser-loading-state"
         className="flex max-w-sm flex-col items-center gap-4 text-center"
       >
@@ -100,19 +109,12 @@ export function BrowserOverlayStage({ controller }: BrowserOverlayStageProps) {
             marginBottom: "var(--browser-toast-inset, 0px)",
           }}
         />
-        {controller.isLoading ? (
-          <IndeterminateProgress
-            data-testid="browser-webview-loading-bar"
-            className="pointer-events-none absolute z-20"
-            style={{
-              left: `${controller.geometry.host.left}px`,
-              top: `${controller.geometry.host.top}px`,
-              right: `${controller.geometry.host.right}px`,
-            }}
+        {controller.showLoadingState ? (
+          <BrowserOverlayLoadingState
+            label={controller.loadingLabel}
+            hint={t("browser_loading_hint")}
+            accessibleLabel={controller.loadingAccessibleLabel}
           />
-        ) : null}
-        {controller.isLoading ? (
-          <BrowserOverlayLoadingState label={t("browser_loading")} hint={t("browser_loading_hint")} />
         ) : null}
         <BrowserOverlayIssueState
           issue={controller.activeSurfaceIssue}

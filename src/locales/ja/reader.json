@@ -177,6 +177,8 @@
   "browser_view": "Webプレビュー",
   "browser_loading": "読み込み中",
   "browser_loading_hint": "時間がかかる場合は、外部ブラウザで開いてください。",
+  "browser_loading_article": "読み込み中: {{title}}",
+  "browser_loading_accessible_label": "Webプレビューを読み込み中",
   "dialog_preview_close_failed": "Webプレビューを閉じられませんでした。プレビューを閉じてから、もう一度お試しください。",
   "dialog_preview_close_in_progress": "Webプレビューを閉じています。少し待ってから、もう一度お試しください。",
   "close_browser_overlay": "Webプレビューを閉じる",

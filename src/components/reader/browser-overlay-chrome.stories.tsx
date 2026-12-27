@@ -5,6 +5,7 @@ import { resolveBrowserViewerGeometry } from "@/lib/browser/browser-viewer-geome
 import { BrowserOverlayChrome } from "./browser-overlay-chrome";
 import type {
   BrowserOverlayChromeController,
+  BrowserOverlayLoadingFeedback,
   BrowserOverlayToolbarAction,
   BrowserViewSurfacePresentation,
 } from "./browser-view.types";
@@ -53,6 +54,7 @@ type BrowserOverlayChromeStoryProps = {
   presentation?: BrowserViewSurfacePresentation;
   closeWebPreviewLabel?: string;
   toolbarActions?: BrowserOverlayToolbarAction[];
+  loadingFeedback?: BrowserOverlayLoadingFeedback | null;
 };
 
 function BrowserOverlayChromeStory({
@@ -60,6 +62,7 @@ function BrowserOverlayChromeStory({
   presentation = createPresentation(),
   closeWebPreviewLabel = "Close WebView",
   toolbarActions,
+  loadingFeedback = null,
 }: BrowserOverlayChromeStoryProps) {
   return (
     <BrowserOverlayChrome
@@ -67,6 +70,7 @@ function BrowserOverlayChromeStory({
       presentation={presentation}
       closeWebPreviewLabel={closeWebPreviewLabel}
       toolbarActions={toolbarActions}
+      loadingFeedback={loadingFeedback}
     />
   );
 }
@@ -125,5 +129,14 @@ export const Compact: Story = {
     controller: createController({
       geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 640, diagnosticsVisible: false }),
     }),
+  },
+};
+
+export const SwitchingLoading: Story = {
+  args: {
+    loadingFeedback: {
+      label: "Loading Winter greenhouse",
+      accessibleLabel: "Loading Web Preview",
+    },
   },
 };

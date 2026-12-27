@@ -10,6 +10,7 @@ type UseBrowserWebviewStateChangedParams = {
   setBrowserState: Dispatch<SetStateAction<BrowserWebviewState | null>>;
   clearSurfaceIssue: () => void;
   getRequestedUrl: () => string;
+  onPageDisplayed?: () => void;
 };
 
 export function useBrowserWebviewStateChanged({
@@ -18,6 +19,7 @@ export function useBrowserWebviewStateChanged({
   setBrowserState,
   clearSurfaceIssue,
   getRequestedUrl,
+  onPageDisplayed,
 }: UseBrowserWebviewStateChangedParams) {
   return useCallback(
     (payload: BrowserWebviewState) => {
@@ -28,9 +30,12 @@ export function useBrowserWebviewStateChanged({
 
       const nextState = mergeBrowserState(browserStateRef.current, payload, requestedUrl);
       setBrowserStateWithRef(browserStateRef, setBrowserState, nextState);
+      if (!nextState.is_loading && nextState.url === requestedUrl) {
+        onPageDisplayed?.();
+      }
       clearSurfaceIssue();
       fallbackInFlightRef.current = false;
     },
-    [browserStateRef, clearSurfaceIssue, fallbackInFlightRef, getRequestedUrl, setBrowserState],
+    [browserStateRef, clearSurfaceIssue, fallbackInFlightRef, getRequestedUrl, onPageDisplayed, setBrowserState],
   );
 }

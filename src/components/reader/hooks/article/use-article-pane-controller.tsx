@@ -15,6 +15,7 @@ import type { BrowserOverlayToolbarAction } from "../../browser-view.types";
 type ArticlePaneBrowserOverlayState = {
   onCloseOverlay: () => void;
   onBrowserWebviewClosed: () => void;
+  loadingTitle?: string;
   showBrowserView?: boolean;
 };
 
@@ -122,6 +123,7 @@ export function useArticlePaneController({ article, feed }: ArticlePaneProps): A
     browserOverlayProps: {
       onCloseOverlay: handleCloseBrowserOverlay,
       onBrowserWebviewClosed: handleBrowserWebviewClosed,
+      loadingTitle: article.title,
       showBrowserView: isBrowserOpen,
     },
     browserOverlayToolbarActions: [
