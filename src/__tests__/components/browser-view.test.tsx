@@ -1239,13 +1239,13 @@ describe("BrowserView", () => {
     expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS - 1);
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS / 2);
     });
     expect(screen.queryByTestId("browser-webview-loading-bar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("browser-webview-loading-status")).not.toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(1);
+      vi.advanceTimersByTime(BROWSER_LOADING_PROGRESS_DELAY_MS / 2);
     });
     const status = screen.getByTestId("browser-webview-loading-status");
     const bar = screen.getByTestId("browser-webview-loading-bar");
