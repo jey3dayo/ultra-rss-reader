@@ -98,7 +98,11 @@ export function isRustTestStampCurrent(
 }
 
 export function hasUncommittedRustTestInputChanges(repoRoot: string, inputFiles: readonly string[]): boolean {
-  const output = execFileSync("git", ["diff", "--name-only", "HEAD", "--", ...inputFiles], {
+  if (inputFiles.length === 0) {
+    return false;
+  }
+  // git diff alone misses untracked files; --porcelain covers staged, unstaged, and untracked inputs.
+  const output = execFileSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ...inputFiles], {
     cwd: repoRoot,
     encoding: "utf8",
   });

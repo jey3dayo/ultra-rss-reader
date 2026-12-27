@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,10 +6,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   collectRustTestInputFiles,
   hashRustTestInputs,
+  hasUncommittedRustTestInputChanges,
   isRustTestInputFile,
   isRustTestStampCurrent,
+  isRustTestStampFresh,
   parseRustTestStamp,
   type RustTestStamp,
+  writeRustTestStamp,
 } from "../../../scripts/rust-test-stamp.ts";
 
 const tempRoots: string[] = [];
@@ -84,6 +88,32 @@ describe("rust-test-stamp", () => {
     expect(isRustTestStampCurrent(stamp, "def", "rustc 1.0")).toBe(false);
     expect(isRustTestStampCurrent(stamp, "abc", "rustc 2.0")).toBe(false);
     expect(isRustTestStampCurrent(undefined, "abc", "rustc 1.0")).toBe(false);
+  });
+
+  it("treats an untracked Rust file as an uncommitted input change", () => {
+    const repoRoot = makeRepoRoot({ "src-tauri/src/lib.rs": "pub fn lib() {}" });
+    const git = (...args: string[]): void => {
+      execFileSync("git", args, { cwd: repoRoot, stdio: "ignore" });
+    };
+    git("init", "-q");
+    git("config", "user.email", "test@example.com");
+    git("config", "user.name", "Test");
+    git("add", ".");
+    git("commit", "-q", "-m", "initial");
+
+    writeRustTestStamp(repoRoot);
+    expect(isRustTestStampFresh(repoRoot)).toBe(true);
+
+    const inputFiles = collectRustTestInputFiles(repoRoot);
+    expect(hasUncommittedRustTestInputChanges(repoRoot, inputFiles)).toBe(false);
+
+    writeFileSync(join(repoRoot, "src-tauri/src/new.rs"), "pub fn new() {}");
+    expect(hasUncommittedRustTestInputChanges(repoRoot, collectRustTestInputFiles(repoRoot))).toBe(true);
+    expect(isRustTestStampFresh(repoRoot)).toBe(false);
+
+    writeFileSync(join(repoRoot, "src-tauri/src/lib.rs"), "pub fn lib() { /* edited */ }");
+    rmSync(join(repoRoot, "src-tauri/src/new.rs"));
+    expect(hasUncommittedRustTestInputChanges(repoRoot, collectRustTestInputFiles(repoRoot))).toBe(true);
   });
 
   it("rejects malformed or version-mismatched stamps", () => {
