@@ -13,9 +13,21 @@ describe("tag order helpers", () => {
       orderedIds: ["alpha", "charlie", "bravo"],
       position: 3,
     });
+    expect(buildTagOrderAfterMove(ids, "alpha", "down")).toEqual({
+      orderedIds: ["bravo", "alpha", "charlie"],
+      position: 2,
+    });
     expect(buildTagOrderAfterMove(ids, "alpha", "up")).toBeNull();
     expect(buildTagOrderAfterMove(ids, "charlie", "down")).toBeNull();
     expect(buildTagOrderAfterMove(ids, "missing", "up")).toBeNull();
+    expect(buildTagOrderAfterMove(ids, "missing", "down")).toBeNull();
+  });
+
+  it("appends a tag dropped beyond the end and reports its actual position", () => {
+    expect(buildTagOrderAfterDrop(ids, "bravo", 4)).toEqual({
+      orderedIds: ["alpha", "charlie", "bravo"],
+      position: 3,
+    });
   });
 
   it("maps a drop insertion slot to the moved order and ignores no-op slots", () => {
