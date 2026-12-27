@@ -244,10 +244,11 @@ function BackupAndTransferSection({
             size="standalone"
             disabled={backupUnavailable}
             loading={controller.backingUp}
+            loadingDelayMs={200}
             loadingLabel={t("data.backing_up")}
             onClick={() => void controller.handleBackupDatabase()}
           >
-            {controller.backingUp ? t("data.backing_up") : t("data.backup_action")}
+            {t("data.backup_action")}
           </SettingsLoadingActionButton>
         )}
       </LabeledControlRow>
