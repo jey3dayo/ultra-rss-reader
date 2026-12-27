@@ -36,11 +36,11 @@ const settingsNavItemIds: readonly SettingsNavItemId[] = [
   "mute",
   "labels",
   "tags",
-  "mcp",
   "shortcuts",
   "actions",
   "sync",
   "history_and_logs",
+  "mcp",
   "debug",
   "info",
 ];

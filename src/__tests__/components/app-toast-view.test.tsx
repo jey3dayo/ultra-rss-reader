@@ -299,7 +299,7 @@ describe("AppToastView", () => {
     expect(onAccountSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("activates the sync warning History and logs action from the keyboard", async () => {
+  it("activates the sync warning Diagnostics and logs action from the keyboard", async () => {
     await i18n.changeLanguage("en");
     useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
     const user = userEvent.setup();
@@ -319,7 +319,7 @@ describe("AppToastView", () => {
       />,
     );
 
-    const button = screen.getByRole("button", { name: "History and logs" });
+    const button = screen.getByRole("button", { name: "Diagnostics and logs" });
     button.focus();
     expect(button).toHaveFocus();
 

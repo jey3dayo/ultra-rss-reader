@@ -1,23 +1,29 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   buildAccountNavItems,
   buildSettingsContentResetKey,
   buildSettingsNavItemModels,
+  settingsCategoryByNavId,
 } from "@/components/settings/lib/settings-modal-view-model";
+import i18n from "@/lib/i18n";
 
 describe("settings modal view model", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
   const labels: Record<string, string> = {
     "nav.general": "General",
     "nav.reading": "Reading",
     "nav.appearance": "Appearance",
     "nav.mute": "Mute",
-    "nav.tags": "Tags",
+    "nav.tags": "Article tags",
     "nav.labels": "Feed tags",
     "nav.mcp": "MCP",
     "nav.shortcuts": "Shortcuts",
     "nav.actions": "Actions & Sharing",
     "nav.sync": "Sync and data",
-    "nav.history_and_logs": "History and logs",
+    "nav.history_and_logs": "Diagnostics and logs",
     "nav.debug": "Development",
     "nav.info": "Information",
   };
@@ -37,15 +43,97 @@ describe("settings modal view model", () => {
       "Appearance",
       "Mute",
       "Feed tags",
-      "Tags",
-      "MCP",
+      "Article tags",
       "Shortcuts",
       "Actions & Sharing",
       "Sync and data",
-      "History and logs",
+      "Diagnostics and logs",
+      "MCP",
       "Development",
       "Information",
     ]);
+  });
+
+  it.each([
+    {
+      language: "ja",
+      expectedLabels: [
+        "一般",
+        "閲覧",
+        "外観",
+        "ミュート",
+        "フィードタグ",
+        "記事タグ",
+        "ショートカット",
+        "アクションと共有",
+        "同期とデータ",
+        "診断とログ",
+        "MCP",
+        "開発",
+        "情報",
+      ],
+    },
+    {
+      language: "en",
+      expectedLabels: [
+        "General",
+        "Reading",
+        "Appearance",
+        "Mute",
+        "Feed tags",
+        "Article tags",
+        "Shortcuts",
+        "Actions and sharing",
+        "Sync and data",
+        "Diagnostics and logs",
+        "MCP",
+        "Development",
+        "Information",
+      ],
+    },
+  ])("keeps nav ids and order with localized labels ($language)", async ({ language, expectedLabels }) => {
+    await i18n.changeLanguage(language);
+    const navItems = buildSettingsNavItemModels({
+      t: (key) => i18n.t(`settings:${key}`, { defaultValue: "" }),
+      settingsCategory: "general",
+      settingsAccountId: null,
+      settingsAddAccount: false,
+    });
+
+    expect(navItems.map((item) => item.id)).toEqual([
+      "general",
+      "reading",
+      "appearance",
+      "mute",
+      "labels",
+      "tags",
+      "shortcuts",
+      "actions",
+      "sync",
+      "history_and_logs",
+      "mcp",
+      "debug",
+      "info",
+    ]);
+    expect(navItems.map((item) => item.label)).toEqual(expectedLabels);
+  });
+
+  it("keeps category ids mapped to the same settings categories", () => {
+    expect(settingsCategoryByNavId).toEqual({
+      general: "general",
+      reading: "reading",
+      appearance: "appearance",
+      mute: "mute",
+      tags: "tags",
+      labels: "labels",
+      mcp: "mcp",
+      shortcuts: "shortcuts",
+      actions: "actions",
+      sync: "sync",
+      history_and_logs: "history_and_logs",
+      debug: "debug",
+      info: "info",
+    });
   });
 
   it("builds structured content reset keys for account ids containing delimiters", () => {

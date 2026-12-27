@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createDeferred } from "@tests/helpers/deferred";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TagsSettings } from "@/components/settings/tags-settings";
+import i18n from "@/lib/i18n";
 import { useUiStore } from "@/stores/ui-store";
 
 const tagHooks = vi.hoisted(() => ({
@@ -60,6 +61,22 @@ describe("TagsSettings", () => {
     tagHooks.reorderFailure = null;
     tagHooks.useRegisterSettingsDirtyState.mockReset();
     useUiStore.setState(useUiStore.getInitialState());
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("shows the article tags heading in English and Japanese", async () => {
+    render(<TagsSettings />);
+
+    expect(screen.getByRole("heading", { name: "Article tags" })).toBeInTheDocument();
+
+    await i18n.changeLanguage("ja");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "記事タグ" })).toBeInTheDocument();
+    });
   });
 
   it("creates new article tags and rejects blank or duplicate names", async () => {

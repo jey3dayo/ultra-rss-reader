@@ -1006,7 +1006,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("button", { name: "Tags" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Article tags" })).toBeInTheDocument();
   });
 
   it("renders the shortcuts category with an svg icon", async () => {
@@ -1153,8 +1153,9 @@ describe("SettingsModal", () => {
     setupTauriMocks((cmd) => (cmd === "list_tags" ? [] : undefined));
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Article tags" }));
 
+    expect(await screen.findByRole("heading", { name: "Article tags" })).toBeVisible();
     expect(await screen.findByText("No tags.")).toBeInTheDocument();
     expect(screen.getByText(/tags are for articles.*shared across accounts/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "New tag" })).toBeVisible();
@@ -1168,7 +1169,7 @@ describe("SettingsModal", () => {
 
     render(<SettingsModal />, { wrapper: createWrapper() });
 
-    await user.click(await screen.findByRole("button", { name: "Tags" }));
+    await user.click(await screen.findByRole("button", { name: "Article tags" }));
 
     expect(await screen.findByText("Tech")).toBeInTheDocument();
     expect(screen.getByText("Later")).toBeInTheDocument();
@@ -1465,6 +1466,22 @@ describe("SettingsModal", () => {
 
     expect(await screen.findByRole("switch", { name: "Show layout HUD" })).toBeInTheDocument();
     expect(screen.queryByText("Developer overlays")).not.toBeInTheDocument();
+  });
+
+  it("keeps MCP available outside development builds with developer mode off", async () => {
+    const user = userEvent.setup();
+    vi.stubEnv("DEV", false);
+    usePreferencesStore.setState({ prefs: { developer_mode: "false" }, loaded: true });
+
+    render(<SettingsModal />, { wrapper: createWrapper() });
+
+    const mcpButton = await screen.findByRole("button", { name: "MCP" });
+    const debugButton = screen.getByRole("button", { name: "Development" });
+    expect(mcpButton.compareDocumentPosition(debugButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await user.click(mcpButton);
+
+    expect(await screen.findByRole("heading", { name: "MCP" })).toBeVisible();
   });
 
   it("keeps direct debug selection on the debug page when developer mode is disabled", async () => {

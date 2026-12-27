@@ -23,14 +23,14 @@
     "mcp": "MCP",
     "general": "一般",
     "appearance": "外観",
-    "tags": "$t(common:terms.tags)",
+    "tags": "記事タグ",
     "labels": "$t(common:terms.labels)",
     "mute": "ミュート",
     "reading": "閲覧",
     "shortcuts": "ショートカット",
     "actions": "アクションと共有",
     "sync": "同期とデータ",
-    "history_and_logs": "履歴とログ",
+    "history_and_logs": "診断とログ",
     "debug": "開発",
     "info": "情報"
   },
@@ -176,7 +176,7 @@
     "deleted_resource_noop": "このミュートキーワードはすでに削除されています。"
   },
   "tags": {
-    "heading": "$t(common:terms.tags)",
+    "heading": "記事タグ",
     "feed_tags_hint": "$t(common:terms.tags)は記事に付けます。名前と色は全アカウントで共通です。",
     "new_name": "新しい$t(common:terms.tags)",
     "saved": "$t(common:terms.tags)一覧",
@@ -749,8 +749,8 @@
     "opml_import_summary": "追加 {{added}}件、重複でスキップ {{duplicates}}件"
   },
   "history_and_logs": {
-    "heading": "履歴とログ",
-    "failures_heading": "失敗した通知",
+    "heading": "診断とログ",
+    "failures_heading": "警告とエラーの記録",
     "description": "警告とエラーの通知を、発生した順に新しいものから表示します。成功や情報の通知は記録しません。",
     "loading": "失敗した通知を読み込んでいます…",
     "empty": "記録された失敗通知はありません。",

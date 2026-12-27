@@ -1805,7 +1805,7 @@ describe("AccountDetail", () => {
           message: "Sync completed with warnings.",
           severity: "warning",
           context: expect.objectContaining({ accountName: "FreshRSS" }),
-          actions: expect.arrayContaining([expect.objectContaining({ label: "History and logs" })]),
+          actions: expect.arrayContaining([expect.objectContaining({ label: "Diagnostics and logs" })]),
         }),
       );
     });
@@ -1869,7 +1869,7 @@ describe("AccountDetail", () => {
           message: "Some changes will retry on the next sync.",
           severity: "warning",
           context: expect.objectContaining({ accountName: "FreshRSS" }),
-          actions: expect.arrayContaining([expect.objectContaining({ label: "History and logs" })]),
+          actions: expect.arrayContaining([expect.objectContaining({ label: "Diagnostics and logs" })]),
         }),
       );
     });

@@ -12,7 +12,7 @@ describe("TagsSettingsView stories", () => {
     const firstRow = screen.getByTestId("tags-settings-row-tag-1");
     const secondRow = screen.getByTestId("tags-settings-row-tag-2");
 
-    expect(screen.getByRole("heading", { name: "Tags" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Article tags" })).toBeInTheDocument();
     expect(savedTagRows).toHaveLength(2);
     expect(firstRow).toBeInTheDocument();
     expect(secondRow).toBeInTheDocument();

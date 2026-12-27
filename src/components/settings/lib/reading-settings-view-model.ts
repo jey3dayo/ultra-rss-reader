@@ -158,23 +158,6 @@ export function buildReadingSettingsViewProps({
         ],
       },
       {
-        id: "history",
-        heading: t("reading.history"),
-        controls: [
-          {
-            id: "clear-recent-articles",
-            type: "action",
-            label: t("reading.recent_articles_history"),
-            actionLabel: t("reading.clear_recent_articles"),
-            actionAriaLabel: t("reading.clear_recent_articles_aria_label"),
-            actionLoading: clearHistory.isPending,
-            actionLoadingLabel: t("reading.clearing_recent_articles"),
-            onAction: handleClearRecentArticles,
-            disabled: !hasSelectedAccountId || clearHistory.isPending,
-          },
-        ],
-      },
-      {
         id: "original-article",
         heading: t("reading.original_article_and_web_preview"),
         note: supportsBackgroundBrowserOpen ? t("reading.open_links_background_note") : undefined,
@@ -210,6 +193,16 @@ export function buildReadingSettingsViewProps({
             ],
             onChange: (value) => setPref("open_links", value),
           },
+          ...backgroundBrowserControls,
+          {
+            id: "cmd-click-browser",
+            type: "switch",
+            label: t("reading.cmd_click_browser", {
+              modifier: browserShortcutModifier,
+            }),
+            checked: resolvePreferenceValue(prefs, "cmd_click_browser") === "true",
+            onChange: (checked) => setPref("cmd_click_browser", String(checked)),
+          },
           {
             ...getSettingControlCopy("web-preview-keep-focus", t),
             type: "switch",
@@ -222,15 +215,22 @@ export function buildReadingSettingsViewProps({
             checked: resolvePreferenceValue(prefs, "window_always_on_top") === "true",
             onChange: (checked) => setPref("window_always_on_top", String(checked)),
           },
-          ...backgroundBrowserControls,
+        ],
+      },
+      {
+        id: "history",
+        heading: t("reading.history"),
+        controls: [
           {
-            id: "cmd-click-browser",
-            type: "switch",
-            label: t("reading.cmd_click_browser", {
-              modifier: browserShortcutModifier,
-            }),
-            checked: resolvePreferenceValue(prefs, "cmd_click_browser") === "true",
-            onChange: (checked) => setPref("cmd_click_browser", String(checked)),
+            id: "clear-recent-articles",
+            type: "action",
+            label: t("reading.recent_articles_history"),
+            actionLabel: t("reading.clear_recent_articles"),
+            actionAriaLabel: t("reading.clear_recent_articles_aria_label"),
+            actionLoading: clearHistory.isPending,
+            actionLoadingLabel: t("reading.clearing_recent_articles"),
+            onAction: handleClearRecentArticles,
+            disabled: !hasSelectedAccountId || clearHistory.isPending,
           },
         ],
       },

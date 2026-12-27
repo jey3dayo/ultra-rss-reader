@@ -38,7 +38,7 @@ All entries here are manual operations and are available only from Settings → 
 | Entry | Use |
 | --- | --- |
 | Database backup | Save the current database while the app is running. Restore it outside the app after quitting. |
-| Settings profile (JSON) | Move settings, account info, tags, and mute keywords. Contains no articles or credentials, and is not a backup of the article library. |
+| Settings profile (JSON) | Move settings, account info, article tags, and mute keywords. Contains no articles or credentials, and is not a backup of the article library. |
 | Subscription list (OPML) | Export or import subscriptions only. Use this for one-off manual subscription migration. Feed tags are not included. |
 | Feed tags (JSON) | Move feed tags and assignments across accounts, including feed tags without subscriptions. A subscription that does not exist locally is never created. |
 
