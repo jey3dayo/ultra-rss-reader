@@ -30,6 +30,7 @@
   "settings": "設定",
   "theme_toggle": "テーマを切り替え",
   "account_settings": "アカウント設定",
+  "history_and_logs": "診断とログ",
   "open_subscriptions_index": "購読一覧を開く",
   "account_connection_attention": "{{account}}: 選択して同期を再開",
   "account_connection_check_prompt": "安全のための確認で同期を一時停止中です。キーチェーンの確認画面が出たら許可してください。",
