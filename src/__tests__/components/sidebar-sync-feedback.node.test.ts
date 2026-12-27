@@ -153,7 +153,7 @@ describe("sidebar-sync-feedback", () => {
         },
         { accountSettings: "Account settings", localFeedErrors: "View details" },
       ).map((action) => action.label),
-    ).toEqual(["Account settings", "View details", "History and logs"]);
+    ).toEqual(["Account settings", "View details", "Diagnostics and logs"]);
   });
 
   describe("history and logs toast action", () => {
@@ -167,7 +167,7 @@ describe("sidebar-sync-feedback", () => {
       useUiStore.setState({ settingsOpen: false, settingsCategory: "general" });
     });
 
-    it("adds the History and logs action to warning and error feedback", () => {
+    it("adds the Diagnostics and logs action to warning and error feedback", () => {
       const feedbacks: SyncFeedback[] = [
         { kind: "partial-failure", accounts: "FreshRSS" },
         { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
@@ -177,11 +177,11 @@ describe("sidebar-sync-feedback", () => {
 
       for (const feedback of feedbacks) {
         const actions = createSyncFeedbackToastActions(feedback, labels);
-        expect(actions.at(-1)?.label).toBe("History and logs");
+        expect(actions.at(-1)?.label).toBe("Diagnostics and logs");
       }
     });
 
-    it("omits the History and logs action for success and already-in-progress feedback", () => {
+    it("omits the Diagnostics and logs action for success and already-in-progress feedback", () => {
       expect(createSyncFeedbackToastActions({ kind: "success" }, labels)).toEqual([]);
       expect(createSyncFeedbackToastActions({ kind: "already-in-progress" }, labels)).toEqual([]);
     });
@@ -191,7 +191,7 @@ describe("sidebar-sync-feedback", () => {
         { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
         labels,
       );
-      const action = actions.find((candidate) => candidate.label === "History and logs");
+      const action = actions.find((candidate) => candidate.label === "Diagnostics and logs");
 
       action?.onClick();
 
@@ -199,9 +199,9 @@ describe("sidebar-sync-feedback", () => {
       expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
     });
 
-    it("adds the History and logs action to manual sync failure toasts", () => {
+    it("adds the Diagnostics and logs action to manual sync failure toasts", () => {
       const toast = buildManualSyncFailureToast("boom");
-      const action = toast.actions?.find((candidate) => candidate.label === "History and logs");
+      const action = toast.actions?.find((candidate) => candidate.label === "Diagnostics and logs");
 
       expect(action).toBeDefined();
       action?.onClick();
@@ -210,7 +210,23 @@ describe("sidebar-sync-feedback", () => {
       expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
     });
 
-    it("keeps dirty settings open instead of switching to History and Logs", () => {
+    it("labels the sync failure action in Japanese and opens diagnostics and logs", async () => {
+      await i18n.changeLanguage("ja");
+
+      const actions = createSyncFeedbackToastActions(
+        { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
+        labels,
+      );
+      const action = actions.at(-1);
+
+      expect(action?.label).toBe("診断とログ");
+      action?.onClick();
+
+      expect(useUiStore.getState().settingsOpen).toBe(true);
+      expect(useUiStore.getState().settingsCategory).toBe("history_and_logs");
+    });
+
+    it("keeps dirty settings open instead of switching to Diagnostics and Logs", () => {
       useUiStore.setState({ settingsOpen: true, settingsCategory: "general" });
       const registry = createSettingsDirtyStateRegistry();
       registry.setEntry({ owner: "preferences", dirty: true, pending: false, blockingReason: null });
@@ -219,7 +235,7 @@ describe("sidebar-sync-feedback", () => {
           { kind: "warnings", accounts: "FreshRSS", detail: null, remainingWarningCount: 0 },
           labels,
         );
-        actions.find((candidate) => candidate.label === "History and logs")?.onClick();
+        actions.find((candidate) => candidate.label === "Diagnostics and logs")?.onClick();
 
         expect(useUiStore.getState().settingsCategory).toBe("general");
       } finally {

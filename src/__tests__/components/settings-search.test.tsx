@@ -11,6 +11,7 @@ import { SettingsModal } from "@/components/settings/settings-modal";
 import { SettingsModalView } from "@/components/settings/settings-modal-view";
 import i18n from "@/lib/i18n";
 import { queryKeys } from "@/lib/query/query-invalidation";
+import { getSettingsSearchActionTarget } from "@/lib/settings/settings-search-catalog";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -391,5 +392,54 @@ describe("Settings search from the command palette", () => {
     );
     await waitFor(() => expect(onFocusResult).toHaveBeenCalledWith(request, false));
     expect(screen.getByRole("button", { name: "Theme" })).not.toHaveFocus();
+  });
+});
+
+describe("settings search target ids", () => {
+  it("keeps search target ids and their categories unchanged", () => {
+    const expectedTargets = {
+      language: "general",
+      "unread-badge": "general",
+      "show-sidebar-unread": "general",
+      "show-sidebar-starred": "general",
+      "show-sidebar-recent-articles": "general",
+      "show-sidebar-tags": "general",
+      "hide-empty-feed-tags": "general",
+      "hide-empty-article-tags": "general",
+      "mcp-account": "mcp",
+      "sync-folder": "sync",
+      "settings-profile": "sync",
+      "opml-transfer": "sync",
+      "feed-tag-transfer": "sync",
+      "manage-labels": "labels",
+      "startup-folder-expansion": "general",
+      theme: "appearance",
+      "font-style": "appearance",
+      "font-size": "appearance",
+      "sidebar-density": "appearance",
+      "opaque-sidebars": "appearance",
+      "display-favicons": "appearance",
+      "grayscale-favicons": "appearance",
+      "show-unread-count": "appearance",
+      "show-starred-count": "appearance",
+      "list-selection-style": "appearance",
+      "image-previews": "appearance",
+      "text-preview": "appearance",
+      "dim-archived": "appearance",
+      "reading-sort": "reading",
+      "group-by": "reading",
+      "open-first-article-on-feed-selection": "reading",
+      "scroll-to-top-on-change": "reading",
+      "after-reading": "reading",
+      "ask-before-mark-all": "reading",
+      "display-preset": "reading",
+      "open-links": "reading",
+      "web-preview-keep-focus": "reading",
+      "window-always-on-top": "reading",
+    } as const;
+
+    for (const [id, category] of Object.entries(expectedTargets)) {
+      expect(getSettingsSearchActionTarget(`setting:${id}`)).toEqual({ id, category });
+    }
   });
 });

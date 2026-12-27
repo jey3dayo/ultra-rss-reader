@@ -9,6 +9,7 @@ import {
   type HistoryAndLogsEntryViewModel,
   HistoryAndLogsSettingsView,
 } from "@/components/settings/history-and-logs-settings-view";
+import i18n from "@/lib/i18n";
 
 vi.mock("@/hooks/use-notification-history", () => ({
   useNotificationHistory: () => ({
@@ -23,8 +24,8 @@ vi.mock("@/hooks/use-notification-history", () => ({
 type ViewProps = ComponentProps<typeof HistoryAndLogsSettingsView>;
 
 const baseProps: ViewProps = {
-  title: "History and logs",
-  failuresHeading: "Failed notifications",
+  title: "Diagnostics and logs",
+  failuresHeading: "Warning and error records",
   description: "Warning and error notifications, newest first.",
   status: "ready",
   entries: [],
@@ -114,28 +115,38 @@ describe("HistoryAndLogsSettingsView", () => {
   it("renders the shared log directory section alongside notification history", () => {
     render(<HistoryAndLogsSettingsView {...baseProps} entries={entries} />);
 
-    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Warning and error records" })).toBeInTheDocument();
     expect(screen.getByTestId("log-directory-section")).toBeInTheDocument();
   });
 });
 
 describe("HistoryAndLogsSettings log directory", () => {
-  afterEach(() => {
+  afterEach(async () => {
     teardownTauriMocks();
     vi.restoreAllMocks();
+    await i18n.changeLanguage("en");
   });
 
-  it("keeps opening the log directory from History and logs", async () => {
+  it("keeps opening the log directory from Diagnostics and logs", async () => {
     const user = userEvent.setup();
     const recorder = createTauriMockCallRecorder((cmd) => (cmd === "open_log_dir" ? null : undefined));
     setupTauriMocks(recorder.handler);
     render(<HistoryAndLogsSettings />, { wrapper: createWrapper() });
 
-    expect(await screen.findByRole("heading", { name: "History and logs" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Failed notifications" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Diagnostics and logs" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Warning and error records" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Open log directory" }));
     await waitFor(() => {
       expect(recorder.calls).toContainEqual({ cmd: "open_log_dir", args: {} });
     });
+  });
+
+  it("shows the Japanese diagnostics heading and warning and error records heading", async () => {
+    await i18n.changeLanguage("ja");
+    setupTauriMocks();
+    render(<HistoryAndLogsSettings />, { wrapper: createWrapper() });
+
+    expect(await screen.findByRole("heading", { name: "診断とログ" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "警告とエラーの記録" })).toBeVisible();
   });
 });

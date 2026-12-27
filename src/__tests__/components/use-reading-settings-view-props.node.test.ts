@@ -209,6 +209,51 @@ describe("buildReadingSettingsViewProps", () => {
     expect(setPref).toHaveBeenCalledWith("cmd_click_browser", "false");
   });
 
+  it("places reading history last and orders display and link controls by dependency", () => {
+    const props = buildProps({ supportsBackgroundBrowserOpen: true });
+    const originalArticleSection = props.sections.find((section) => section.id === "original-article");
+
+    expect(props.sections.map((section) => section.id)).toEqual([
+      "article-list",
+      "read-state",
+      "original-article",
+      "history",
+    ]);
+    expect(originalArticleSection?.controls.map((control) => control.id)).toEqual([
+      "display-preset",
+      "open-links",
+      "open-links-background",
+      "cmd-click-browser",
+      "web-preview-keep-focus",
+      "window-always-on-top",
+    ]);
+  });
+
+  it("keeps background open controls off when the platform does not support them", () => {
+    const props = buildProps({ supportsBackgroundBrowserOpen: false });
+    const originalArticleSection = props.sections.find((section) => section.id === "original-article");
+
+    expect(originalArticleSection?.note).toBeUndefined();
+    expect(originalArticleSection?.controls.map((control) => control.id)).toEqual([
+      "display-preset",
+      "open-links",
+      "cmd-click-browser",
+      "web-preview-keep-focus",
+      "window-always-on-top",
+    ]);
+  });
+
+  it("disables background browser opening unless the default browser is selected", () => {
+    const props = buildProps({
+      prefs: { open_links: "in_app" },
+      supportsBackgroundBrowserOpen: true,
+    });
+
+    expect(getSwitchControl(props, "open-links-background")).toEqual(
+      expect.objectContaining({ checked: false, disabled: true }),
+    );
+  });
+
   it("opens the display preset control for the reading display mode dev intent", () => {
     const props = buildProps({
       devIntent: DEV_SCENARIO_ID.openSettingsReadingDisplayMode,

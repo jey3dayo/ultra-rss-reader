@@ -23,14 +23,14 @@
     "mcp": "MCP",
     "general": "General",
     "appearance": "Appearance",
-    "tags": "$t(common:terms.tags)",
+    "tags": "Article tags",
     "labels": "$t(common:terms.labels)",
     "mute": "Mute",
     "reading": "Reading",
     "shortcuts": "Shortcuts",
     "actions": "Actions and sharing",
     "sync": "Sync and data",
-    "history_and_logs": "History and logs",
+    "history_and_logs": "Diagnostics and logs",
     "debug": "Development",
     "info": "Information"
   },
@@ -176,7 +176,7 @@
     "deleted_resource_noop": "This mute keyword was already removed."
   },
   "tags": {
-    "heading": "$t(common:terms.tags)",
+    "heading": "Article tags",
     "feed_tags_hint": "$t(common:terms.tags) are for articles. Names and colors are shared across accounts.",
     "new_name": "New $t(common:terms.tag)",
     "saved": "All $t(common:terms.tags)",
@@ -749,8 +749,8 @@
     "opml_import_summary": "{{added}} added, {{duplicates}} duplicates skipped"
   },
   "history_and_logs": {
-    "heading": "History and logs",
-    "failures_heading": "Failed notifications",
+    "heading": "Diagnostics and logs",
+    "failures_heading": "Warning and error records",
     "description": "Shows warning and error notifications, newest first. Successful and informational notifications are not recorded.",
     "loading": "Loading failed notifications…",
     "empty": "No failed notifications have been recorded.",

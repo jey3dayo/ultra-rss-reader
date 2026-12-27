@@ -163,7 +163,7 @@ What the shipped v1 profile guarantees (`src-tauri/src/commands/settings_profile
 
 - a top-level schema version and source app identifier: `SETTINGS_PROFILE_VERSION` is `1`, and the source app identifier travels as the content type `application/vnd.ultra-rss-reader.settings-profile+json`
 - strict import behavior for unknown future schema versions and foreign content types: a profile whose version or content type does not match is rejected instead of partially applied
-- a bounded included set: preferences, account skeletons, tags, and mute keywords. Articles, feeds, folders, and read/star/sync history are not exported
+- a bounded included set: preferences, account skeletons, article tags, and mute keywords. Articles, feeds, folders, and read/star/sync history are not exported
 - exclusion of credentials, tokens, cookies, OS keyring references, local filesystem paths, account passwords, and provider session material
 - exclusion of quarantined accounts
 

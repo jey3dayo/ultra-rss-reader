@@ -24,7 +24,7 @@ owner: project-maintainers
 | `scope`  | `account`  | 選択中アカウント全体                 |
 | `scope`  | `folder`   | フォルダ配下                         |
 | `scope`  | `feed`     | フィード配下                         |
-| `scope`  | `tag`      | タグ付き記事                         |
+| `scope`  | `tag`      | 記事タグ付き記事                     |
 | `filter` | `unread`   | 現在未読の記事                       |
 | `filter` | `all`      | 現在の母集合の全件                   |
 | `filter` | `starred`  | 現在スター付きの記事                 |
@@ -43,12 +43,12 @@ owner: project-maintainers
 | `selection: all`               | `articles + account + viewMode` | 未読 / すべて / スター | 下部フィルターをそのまま使う                      |
 | 通常フォルダクリック           | `articles + folder + unread`    | 未読 / すべて / スター | `all` 表示中でも未読へ戻す                        |
 | 通常フィードクリック           | `articles + feed + unread`      | 未読 / すべて / スター | `all` 表示中でも未読へ戻す                        |
-| 通常タグクリック               | `articles + tag + all`          | 未読 / すべて / スター | タグを開くと「すべて」を選び、既読も表示する      |
+| 通常の記事タグクリック         | `articles + tag + all`          | 未読 / すべて / スター | 記事タグを開くと「すべて」を選び、既読も表示する  |
 | スター文脈からフォルダクリック | `articles + folder + starred`   | 未読 / すべて / スター | スター絞り込みを維持                              |
 | スター文脈からフィードクリック | `articles + feed + starred`     | 未読 / すべて / スター | スター絞り込みを維持                              |
-| スター文脈からタグクリック     | `articles + tag + all`          | 未読 / すべて / スター | スター絞り込みを維持せず「すべて」を選ぶ          |
+| スター文脈から記事タグクリック | `articles + tag + all`          | 未読 / すべて / スター | スター絞り込みを維持せず「すべて」を選ぶ          |
 
-サイドバーのラベルは、現在のアカウントでそのラベルを付けた全購読の記事をフォルダ横断で表示する。表示条件はフォルダと同じ。中央にラベルの絞り込みは置かない。
+サイドバーのフィードタグは、現在のアカウントでそのフィードタグを付けた全購読の記事をフォルダ横断で表示する。表示条件はフォルダと同じ。中央にフィードタグの絞り込みは置かない。
 
 ## API Matrix
 
@@ -59,7 +59,7 @@ owner: project-maintainers
 | `articles + account + starred`           | `sourceKind: account`, `accountMode: starred`                          | `useAccountArticles(accountId, { mode: "starred" })` | DB 側         | アカウント + スター適用後               |
 | `articles + folder + unread/all/starred` | `sourceKind: folder`, `folderMode: mode`                               | `useFolderArticles(folderId, { mode })`              | DB 側         | フォルダ + mode 適用後                  |
 | `articles + feed + unread/all/starred`   | `sourceKind: feed`, `feedMode: mode`                                   | `useArticles(feedId, { mode })`                      | DB 側         | フィード + mode 適用後                  |
-| `articles + tag + unread/all/starred`    | `sourceKind: tag`, `tagMode: mode`                                     | `useArticlesByTag(tagId, accountId, { mode })`       | DB 側         | タグ + account + mode 適用後            |
+| `articles + tag + unread/all/starred`    | `sourceKind: tag`, `tagMode: mode`                                     | `useArticlesByTag(tagId, accountId, { mode })`       | DB 側         | 記事タグ + account + mode 適用後        |
 | `recent + account + unread/all/starred`  | `sourceKind: recent`, `recentMode: mode`, `preservesRecentOrder: true` | `useRecentArticles(accountId, { mode })`             | DB 側         | account + mode 適用後、`viewed_at DESC` |
 
 `ReaderQuery -> API` は 1 対 1 にしない。`use-article-list-sources` は正規化されたクエリを、より少ない取得や DB 側フィルターに落とす最適化レイヤーとして扱う。
@@ -72,8 +72,8 @@ owner: project-maintainers
 - UI 表示名、フォーカス、履歴キー、空状態ラベルなど UI 固有の処理は `selection` を見てもよい。
 - `recent + unread/starred` は「最近見た時点」ではなく、現在の記事状態で判定する。
 - `recent` は常に `viewed_at DESC` を維持し、通常記事側の sort 設定を適用しない。
-- タグは `articles` source の scope として扱い、下部フィルターを DB 側で適用する。
-- フィード、フォルダ、タグでは、絞り込み前に account articles の先頭 50 件へ切り詰めない。
+- 記事タグは `articles` source の scope として扱い、下部フィルターを DB 側で適用する。
+- フィード、フォルダ、記事タグでは、絞り込み前に account articles の先頭 50 件へ切り詰めない。
 - フォルダは `sourceKind: folder` として扱う。`accountArticles` に混ぜて後段で folder filter しない。
 
 ## 読みかけに戻る
@@ -91,15 +91,15 @@ owner: project-maintainers
 
 ## Article Action Recovery Copy
 
-方針: 記事の既読・スター・タグ操作には、この契約の範囲では汎用的な undo スタックを必須としない。undo を導入しない限り、同じ記事操作を実行できるすべての画面で、元に戻す直接操作を一貫した文言で案内する。
+方針: 記事の既読・スター・記事タグ操作には、この契約の範囲では汎用的な undo スタックを必須としない。undo を導入しない限り、同じ記事操作を実行できるすべての画面で、元に戻す直接操作を一貫した文言で案内する。
 
 リカバリー文言の契約:
 
 - 既読・未読の切り替え文言は、行アクション、コマンドパレット、キーボードショートカットのフィードバック、トースト／ステータス表示で同じ戻し操作の表現を使う。
 - スター付与・解除の文言では、undo が利用できるかのように書かず、逆操作を明示する。
-- タグ追加・削除の文言では、記事名とタグ名の両方を安全に表示できる場合はそれらを明示し、そうでない場合は操作種別ごとの戻し操作を案内する。
+- 記事タグ追加・削除の文言では、記事名と記事タグ名の両方を安全に表示できる場合はそれらを明示し、そうでない場合は操作種別ごとの戻し操作を案内する。
 - 失敗時の文言は「変更が反映されなかった」のか、「変更は適用された可能性があるが再取得に失敗した」のかを区別する。
-- 通常の既読・スター・タグの誤操作に対して、バックアップからの復元を案内しない。バックアップ復元は破壊的なデータ復旧専用とする。
+- 通常の既読・スター・記事タグの誤操作に対して、バックアップからの復元を案内しない。バックアップ復元は破壊的なデータ復旧専用とする。
 - 「最近見た記事」履歴の移動は記事操作の undo 経路ではなく、状態復旧の手段として案内しない。
 
 ## Spoofable Label Handling
@@ -140,15 +140,15 @@ stale content banner のポリシー:
 | ----------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
 | サイドバーのフィード                | `selectFeedFromCurrentContext` が `viewMode: unread` を設定   | `selectFeedFromCurrentContext` が `viewMode: starred` を設定   |
 | サイドバーのフォルダ                | `selectFolderFromCurrentContext` が `viewMode: unread` を設定 | `selectFolderFromCurrentContext` が `viewMode: starred` を設定 |
-| サイドバーのタグ                    | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
+| サイドバーの記事タグ                | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
 | フィードキーボード遷移              | サイドバー選択処理に従う                                      | サイドバー選択処理に従う                                       |
 | コマンドパレットのフィード          | context-aware action に従う                                   | context-aware action に従う                                    |
-| コマンドパレットのタグ              | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
-| 履歴のタグ復元                      | `restoreSelectionFromHistory` が `viewMode: all` を設定       | `restoreSelectionFromHistory` が `viewMode: all` を設定        |
+| コマンドパレットの記事タグ          | `selectTagFromCurrentContext` が `viewMode: all` を設定       | `selectTagFromCurrentContext` が `viewMode: all` を設定        |
+| 履歴の記事タグ復元                  | `restoreSelectionFromHistory` が `viewMode: all` を設定       | `restoreSelectionFromHistory` が `viewMode: all` を設定        |
 | コマンドパレットの記事              | context-aware feed 遷移後に記事を選択                         | context-aware feed 遷移後に記事を選択                          |
 | 記事本文/記事リストからの feed 遷移 | context-aware action に従う                                   | context-aware action に従う                                    |
 
-`selectFeed` / `selectFolder` / `selectTag` は互換用の通常選択 action として残す。ユーザー操作で現在文脈を引き継ぐ経路は `selectFeedFromCurrentContext` / `selectFolderFromCurrentContext` / `selectTagFromCurrentContext` を正規ルートにする。タグを開いた後は下部フィルターを手動で切り替えられ、記事一覧の更新で選択したフィルターを上書きしない。
+`selectFeed` / `selectFolder` / `selectTag` は互換用の通常選択 action として残す。ユーザー操作で現在文脈を引き継ぐ経路は `selectFeedFromCurrentContext` / `selectFolderFromCurrentContext` / `selectTagFromCurrentContext` を正規ルートにする。記事タグを開いた後は下部フィルターを手動で切り替えられ、記事一覧の更新で選択したフィルターを上書きしない。
 
 ## Debugging Checklist
 
@@ -160,4 +160,4 @@ stale content banner のポリシー:
 - `selectedAccountId === null` で API が呼ばれていないか。
 - partial sync success、all failed、offline detected でアカウント・フィード・記事一覧の鮮度表示が同じ状態分類を使っているか。
 - stale content banner と error toast が別の役割として表示され、古い記事一覧を空状態に置き換えていないか。
-- 既読・スター・タグ操作の文言が undo ではなく直接の戻し操作を案内しているか。
+- 既読・スター・記事タグ操作の文言が undo ではなく直接の戻し操作を案内しているか。
