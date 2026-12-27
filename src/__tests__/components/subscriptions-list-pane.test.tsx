@@ -48,7 +48,7 @@ const latestArticleLabels = {
 } satisfies SubscriptionsLatestArticleLabels;
 
 const reasonTooltipLabels = {
-  no_articles_yet: "記事がまだ取れていないため、見直し候補にはしていません",
+  no_articles_yet: "記事がまだ取得できていないため、見直し候補にはしていません",
   attention_30d: "最終記事から30日以上たっているため注意表示です",
   stale_90d: "最後に取得した記事から90日以上経過しています",
   quiet_no_unread: "更新停止が続いていて、未読もありません",
@@ -711,7 +711,7 @@ describe("SubscriptionsListPane", () => {
 
     await user.hover(row);
 
-    expect(await screen.findByText("記事がまだ取れていないため、見直し候補にはしていません")).toHaveClass(
+    expect(await screen.findByText("記事がまだ取得できていないため、見直し候補にはしていません")).toHaveClass(
       "motion-popup-surface",
     );
   });

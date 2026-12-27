@@ -168,7 +168,7 @@ export function SubscriptionGroupDisclosureSpecimen() {
             no_articles: "記事なし",
           }}
           reasonTooltipLabels={{
-            no_articles_yet: "記事がまだ取れていないため、見直し候補にはしていません",
+            no_articles_yet: "記事がまだ取得できていないため、見直し候補にはしていません",
             no_articles: "登録から90日以上、記事を1件も取得できていません",
             attention_30d: "RSS上の最終記事から30日以上たっているため注意表示です",
             stale_90d: "RSS上の最終記事から90日以上経過しています",
