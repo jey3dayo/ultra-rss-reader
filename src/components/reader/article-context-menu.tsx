@@ -14,6 +14,7 @@ import { ArticleTagMenu } from "./article-tag-menu";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { useContextMenuTargetSnapshot } from "./context-menu-target";
 import { FeedEditDialog } from "./feed-edit-dialog";
+import { FeedLabelMenu } from "./feed-label-menu";
 
 type ArticleContextMenuProps = {
   menuBoundaryRef?: RefObject<HTMLElement | null>;
@@ -90,6 +91,14 @@ export function ArticleContextMenu({
             article={targetArticle}
             onCreateNew={() => openReaderDialog(() => setTagCreateTarget(targetArticle))}
           />
+        }
+        feedTagsMenu={
+          targetSourceFeed ? (
+            <FeedLabelMenu
+              feed={targetSourceFeed}
+              onManage={() => openReaderDialog(() => setFeedEditTarget(targetSourceFeed))}
+            />
+          ) : undefined
         }
         editSourceFeedLabel={targetSourceFeed ? t("edit_source_feed_ellipsis") : undefined}
         onEditSourceFeed={

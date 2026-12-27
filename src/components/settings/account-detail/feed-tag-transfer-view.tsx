@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedTagImportPreview } from "@/api/schemas";
@@ -5,9 +6,9 @@ import type { useFeedTagTransfer } from "@/components/settings/hooks/account-det
 import { SettingsLoadingActionButton } from "@/components/settings/settings-loading-action-button";
 import { SettingsActionButton } from "@/components/settings/shared/settings-action-button";
 import { SettingsSection } from "@/components/settings/shared/settings-section";
-import { SurfaceCard } from "@/design-system";
+import { SettingsInfoPopover, SurfaceCard } from "@/design-system";
 
-type Props = ReturnType<typeof useFeedTagTransfer> & { accountPicker?: ReactNode };
+type Props = ReturnType<typeof useFeedTagTransfer> & { accountPicker?: ReactNode; actionsClassName?: string };
 
 function summarize(rows: FeedTagImportPreview["rows"]) {
   const tags = { add: 0, existing: 0, conflict: 0 };
@@ -74,7 +75,14 @@ export function FeedTagTransferView(props: Props) {
   return (
     <SettingsSection
       heading={t("feed_tag_file.heading")}
-      note={t("feed_tag_file.note")}
+      headingAccessory={
+        <SettingsInfoPopover
+          title={t("feed_tag_file.heading")}
+          content={t("feed_tag_file.note")}
+          ariaLabel={t("feed_tag_file.info_aria_label")}
+        />
+      }
+      note={t("feed_tag_file.summary")}
       surface="flat"
       contentClassName="flex flex-col gap-3 pt-1"
     >
@@ -86,7 +94,7 @@ export function FeedTagTransferView(props: Props) {
 export function FeedTagTransferContent(props: Props) {
   const { t } = useTranslation("settings");
   const fileInput = useRef<HTMLInputElement>(null);
-  const { disabled, pending, preview, message, error, onSelect, onExport, accountPicker } = props;
+  const { disabled, pending, preview, message, error, onSelect, onExport, accountPicker, actionsClassName } = props;
   const locked = disabled || !!pending;
   const selectButton = useRef<HTMLButtonElement>(null);
   const hadReview = useRef(false);
@@ -100,7 +108,7 @@ export function FeedTagTransferContent(props: Props) {
   return (
     <>
       {accountPicker}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className={cn("flex flex-col gap-2 sm:flex-row sm:flex-wrap", actionsClassName)}>
         <input
           ref={fileInput}
           type="file"
@@ -116,6 +124,16 @@ export function FeedTagTransferContent(props: Props) {
         />
         <SettingsLoadingActionButton
           size="standalone"
+          onClick={onExport}
+          loading={pending === "export"}
+          loadingLabel={t("feed_tag_file.exporting")}
+          disabled={locked || !!preview}
+          focusableWhenDisabled
+        >
+          {t("feed_tag_file.export")}
+        </SettingsLoadingActionButton>
+        <SettingsLoadingActionButton
+          size="standalone"
           ref={selectButton}
           onClick={() => fileInput.current?.click()}
           loading={pending === "preview"}
@@ -124,16 +142,6 @@ export function FeedTagTransferContent(props: Props) {
           focusableWhenDisabled
         >
           {t("feed_tag_file.select")}
-        </SettingsLoadingActionButton>
-        <SettingsLoadingActionButton
-          size="standalone"
-          onClick={onExport}
-          loading={pending === "export"}
-          loadingLabel={t("feed_tag_file.exporting")}
-          disabled={locked || !!preview}
-          focusableWhenDisabled
-        >
-          {t("feed_tag_file.export")}
         </SettingsLoadingActionButton>
       </div>
       {preview ? <Review {...props} /> : null}

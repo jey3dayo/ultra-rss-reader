@@ -13,6 +13,7 @@ import {
 import { useUiStore } from "@/stores/ui-store";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 export function FeedDisplayPresetMenu({
   feed,
@@ -72,10 +73,8 @@ export function FeedDisplayPresetMenu({
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
-        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-          <ContextMenu.Popup
-            className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
-          >
+        <ContextSubmenuPositioner>
+          <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
             <ContextMenu.RadioGroup value={currentValue} onValueChange={handleValueChange}>
               {options.map((option) => (
                 <ContextMenu.RadioItem
@@ -100,7 +99,7 @@ export function FeedDisplayPresetMenu({
               ))}
             </ContextMenu.RadioGroup>
           </ContextMenu.Popup>
-        </ContextMenu.Positioner>
+        </ContextSubmenuPositioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
   );

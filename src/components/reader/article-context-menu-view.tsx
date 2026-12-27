@@ -13,6 +13,7 @@ type ArticleContextMenuViewProps = {
   openFeedSiteLabel?: string;
   editSourceFeedLabel?: string;
   tagsMenu?: ReactNode;
+  feedTagsMenu?: ReactNode;
   onToggleRead: () => void;
   onToggleStar: () => void;
   onOpenInBrowser?: () => void;
@@ -30,6 +31,7 @@ export function ArticleContextMenuView({
   openFeedSiteLabel,
   editSourceFeedLabel,
   tagsMenu,
+  feedTagsMenu,
   onToggleRead,
   onToggleStar,
   onOpenInBrowser,
@@ -61,6 +63,7 @@ export function ArticleContextMenuView({
             {toggleStarLabel}
           </ContextMenu.Item>
           {tagsMenu}
+          {feedTagsMenu}
           {hasSecondaryActions && (
             <>
               <ContextMenu.Separator className={contextMenuStyles.separator} />

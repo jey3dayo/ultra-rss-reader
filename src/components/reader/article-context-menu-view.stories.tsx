@@ -3,6 +3,8 @@ import { fn } from "storybook/test";
 import { CONTEXT_MENU_STORY_TRIGGER_CLASS } from "@/components/storybook/context-menu-story-trigger";
 import { ContextMenu } from "@/design-system/context-menu";
 import { ArticleContextMenuView } from "./article-context-menu-view";
+import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 const meta = {
   title: "Reader/Menu/ArticleContextMenuView",
@@ -39,5 +41,22 @@ export const WithoutBrowserAction: Story = {
   args: {
     openInBrowserLabel: undefined,
     onOpenInBrowser: undefined,
+  },
+};
+
+export const WithFeedTagsMenu: Story = {
+  args: {
+    feedTagsMenu: (
+      <ContextMenu.SubmenuRoot>
+        <ContextMenu.SubmenuTrigger className={contextMenuStyles.item}>Feed tags</ContextMenu.SubmenuTrigger>
+        <ContextMenu.Portal>
+          <ContextSubmenuPositioner>
+            <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
+              <ContextMenu.Item className={contextMenuStyles.item}>News</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextSubmenuPositioner>
+        </ContextMenu.Portal>
+      </ContextMenu.SubmenuRoot>
+    ),
   },
 };

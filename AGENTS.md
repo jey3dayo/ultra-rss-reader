@@ -68,6 +68,7 @@ and compatibility regex next to the parser or schema that owns the fallback.
 - `mise run report:knip` produces the Knip baseline drift report; humans triage the findings. `mise run quality:knip` (CI Toolchain job) fails only when findings exceed `knipBaseline`.
 - `mise run report:similarity` reports the similarity-ts TODO baseline; thresholds and false-positive triage live in the similarity rules listed under Rule Routing.
 - Before release validation or packaged-build handoff, follow [docs/release-manual-verification.md](docs/release-manual-verification.md).
+- Do not poll CI or PR status with `sleep` combined with `gh run view` / `gh pr view`. Wait on CI with `gh run watch --exit-status`, and on PRs with event-driven waits such as T3's `watch_pull_request`.
 
 ## High-Signal Rules
 
