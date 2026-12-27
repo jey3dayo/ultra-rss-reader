@@ -16,7 +16,7 @@ type SidebarSectionToggleProps = {
 export const sidebarSectionLabelClassName = "system-micro text-[var(--sidebar-foreground-tertiary)]";
 
 const toggleButtonClassName =
-  "motion-disclosure-trigger flex w-full items-center justify-between rounded-lg px-1.5 py-1.5 text-sidebar-foreground select-none transition-[background-color,color] duration-150 hover:bg-surface-1/72 hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-0 motion-reduce:transition-none";
+  "motion-disclosure-trigger flex w-full items-center justify-between rounded-lg px-1.5 py-1.5 text-sidebar-foreground select-none transition-[background-color,color] duration-150 hover:bg-surface-1/72 hover:text-sidebar-foreground focus-visible:bg-[var(--sidebar-hover-surface)] focus-visible:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none";
 
 function openContextMenuFromKeyboard(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {

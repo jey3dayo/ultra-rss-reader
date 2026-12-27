@@ -5,7 +5,7 @@ import { SidebarSectionToggle } from "@/design-system";
 import { ContextMenu } from "@/design-system/context-menu";
 
 describe("SidebarSectionToggle", () => {
-  it("uses the softened sidebar hover surface and toggles on click", () => {
+  it("uses the softened sidebar hover surface, the shared focus ring, and toggles on click", () => {
     const onToggle = vi.fn();
 
     render(<SidebarSectionToggle label="Feeds" isOpen={true} onToggle={onToggle} />);
@@ -13,8 +13,12 @@ describe("SidebarSectionToggle", () => {
     const button = screen.getByRole("button", { name: "Feeds" });
 
     expect(button).toHaveClass("motion-disclosure-trigger", "rounded-lg", "select-none", "hover:bg-surface-1/72");
-    expect(button).toHaveClass("focus-visible:bg-[var(--sidebar-hover-surface)]", "focus-visible:ring-0");
-    expect(button).not.toHaveClass("focus-visible:ring-focus-ring");
+    expect(button).toHaveClass(
+      "focus-visible:bg-[var(--sidebar-hover-surface)]",
+      "focus-visible:ring-2",
+      "focus-visible:ring-focus-ring",
+    );
+    expect(button).not.toHaveClass("focus-visible:ring-0");
     expect(button.querySelector("svg")?.parentElement).toHaveClass("min-w-8", "justify-end", "text-right");
     expect(button.querySelector("svg")).toHaveClass("size-3.5");
     expect(button.querySelector("svg")).toHaveClass("translate-x-[3px]");
