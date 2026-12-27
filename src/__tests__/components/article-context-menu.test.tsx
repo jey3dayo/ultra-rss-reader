@@ -99,6 +99,83 @@ describe("ArticleContextMenu", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
+  it("toggles feed tags on the article's source feed from the context menu", async () => {
+    const feedTag = { id: "ft-1", account_id: sampleFeeds[0].account_id, name: "News", feed_ids: [] as string[] };
+    const calls: MockTauriCommandCall[] = [];
+    setupTauriMocks((cmd, args) => {
+      calls.push({ cmd, args });
+
+      switch (cmd) {
+        case "list_feed_tags":
+          return [feedTag];
+        case "add_feed_tag_links":
+          feedTag.feed_ids = [sampleFeeds[0].id];
+          return null;
+        default:
+          return undefined;
+      }
+    });
+
+    render(
+      <ArticleContextMenu article={sampleArticles[0]} sourceFeed={sampleFeeds[0]}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+    const trigger = await screen.findByRole("menuitem", { name: "Feed tags" });
+    trigger.focus();
+    await user.keyboard("{ArrowRight}");
+
+    const feedTagItem = await screen.findByRole("menuitemcheckbox", { name: "News" });
+    expect(feedTagItem).not.toBeChecked();
+    await user.click(feedTagItem);
+
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        cmd: "add_feed_tag_links",
+        args: { accountId: sampleFeeds[0].account_id, tagIds: ["ft-1"], feedIds: [sampleFeeds[0].id] },
+      });
+    });
+    await waitFor(() => expect(feedTagItem).toBeChecked());
+  });
+
+  it("opens the source feed editor from the feed tags submenu", async () => {
+    setupTauriMocks((cmd) => (cmd === "list_feed_tags" ? [] : undefined));
+
+    render(
+      <ArticleContextMenu article={sampleArticles[0]} sourceFeed={sampleFeeds[0]}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    const user = userEvent.setup();
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+    const trigger = await screen.findByRole("menuitem", { name: "Feed tags" });
+    trigger.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitem", { name: "Edit feed tags…" }));
+
+    expect(await screen.findByRole("heading", { name: "Edit feed" })).toBeInTheDocument();
+  });
+
+  it("does not offer the feed tags submenu when the source feed is not resolved", async () => {
+    render(
+      <ArticleContextMenu article={sampleArticles[0]}>
+        <button type="button">Article row</button>
+      </ArticleContextMenu>,
+      { wrapper: createWrapper() },
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Article row" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Tags" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Feed tags" })).toBeNull();
+  });
+
   it("does not offer source-feed editing when the article feed is no longer resolved", async () => {
     render(
       <ArticleContextMenu article={sampleArticles[0]}>

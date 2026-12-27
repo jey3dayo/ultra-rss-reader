@@ -259,13 +259,13 @@ describe("Settings search from the command palette", () => {
           query: { ja: "OPML", en: "opml" },
           label: tSettings("data.opml_target"),
           control: "opml-transfer",
-          nextKeys: ["account.import_opml", "account.export_opml"],
+          nextKeys: ["account.export_opml", "account.import_opml"],
         },
         {
           query: { ja: "フィードタグ移行", en: "feed tag transfer" },
           label: tSettings("data.feed_tag_transfer_target"),
           control: "feed-tag-transfer",
-          nextKeys: ["feed_tag_file.select", "feed_tag_file.export"],
+          nextKeys: ["feed_tag_file.info_aria_label", "feed_tag_file.export", "feed_tag_file.select"],
         },
       ] as const;
 

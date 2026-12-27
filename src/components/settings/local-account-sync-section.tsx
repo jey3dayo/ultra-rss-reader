@@ -32,9 +32,8 @@ function LocalSyncSectionFrame({ children }: { children: ReactNode }) {
       }
       surface="flat"
     >
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-4">
         <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_description")}</p>
-        <p className="text-sm leading-[1.5] text-foreground-soft">{t("sync.local_note")}</p>
         {children}
       </div>
     </SettingsSection>
@@ -247,7 +246,7 @@ function LocalSyncOperations({
 }) {
   const { t } = useTranslation("settings");
   return (
-    <div className="space-y-2 border-t border-border pt-3">
+    <div className="space-y-3 border-t border-border pt-4">
       <h4 className="font-sans text-(length:--font-size-sm) leading-[1.35] font-semibold text-foreground">
         {t("account.local_sync_operations")}
       </h4>
@@ -313,7 +312,7 @@ function LocalAccountSyncBody({
   });
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {controls.localSyncErrorMessage ? (
         <SurfaceCard variant="info" tone="danger" padding="compact" role="alert">
           <p className="text-sm leading-[1.5]">{controls.localSyncErrorMessage}</p>
