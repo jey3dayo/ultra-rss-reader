@@ -3,10 +3,9 @@ import type { AccountSyncStatusDto } from "@/api/tauri-commands";
 import type { AccountSyncStatusRow } from "@/components/settings/account-detail/sync-section-view";
 import type { AccountDetailAccount } from "@/components/settings/account-detail/types";
 import type { AccountDetailViewProps } from "@/components/settings/account-detail/view";
+import { resolveAccountQuarantineReason } from "@/components/settings/lib/account-quarantine";
 import type { AccountSetupSessionState } from "@/lib/account/account-setup-session.types";
-import { isValidOptionalHttpServerUrl } from "@/lib/account/server-url";
 import { useCredentialStoreInfo } from "../use-credential-store-kind";
-import { isFreshRssAccount, isLocalAccount } from "./account-kind";
 import { buildAccountActionBar } from "./build-account-action-bar";
 import { buildCredentialsSection } from "./build-credentials-section";
 import { buildDangerZoneSection } from "./build-danger-zone-section";
@@ -33,18 +32,15 @@ type AccountDetailViewPropsResult = Pick<
   "title" | "subtitle" | "generalSection" | "credentialsSection" | "syncSection" | "dangerZone" | "footer"
 >;
 
-function resolveAccountQuarantineReason(account: AccountDetailAccount, t: TFunction<"settings">): string | null {
-  if (!isFreshRssAccount(account) && !isLocalAccount(account)) {
-    return t("account.quarantine_invalid_provider_kind", {
-      kind: account.kind,
-    });
+function resolveAccountQuarantineMessage(account: AccountDetailAccount, t: TFunction<"settings">): string | null {
+  const reason = resolveAccountQuarantineReason(account);
+  if (reason === null) {
+    return null;
   }
-
-  if (isFreshRssAccount(account) && !isValidOptionalHttpServerUrl(account.server_url)) {
-    return t("account.quarantine_invalid_server_url");
+  if (reason.type === "invalid_provider_kind") {
+    return t("account.quarantine_invalid_provider_kind", { kind: reason.kind });
   }
-
-  return null;
+  return t("account.quarantine_invalid_server_url");
 }
 
 export function useAccountDetailViewProps({
@@ -64,7 +60,7 @@ export function useAccountDetailViewProps({
   const isSetupSyncing = accountSetupState === "syncing";
   const isSetupFailed = accountSetupState === "failed";
   const isSetupActive = isSetupSyncing || isSetupFailed;
-  const quarantineReason = resolveAccountQuarantineReason(account, t);
+  const quarantineReason = resolveAccountQuarantineMessage(account, t);
   const isQuarantined = quarantineReason !== null;
 
   return {

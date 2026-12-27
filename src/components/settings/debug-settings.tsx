@@ -8,6 +8,7 @@ import { usePlatformStore } from "@/stores/platform-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 import { resetDevCredentialsStore } from "./debug-settings-actions";
+import { useCredentialStoreInfo } from "./hooks/use-credential-store-kind";
 import { useDebugSettingsViewProps } from "./hooks/use-debug-settings-view-props";
 
 export function DebugSettings() {
@@ -22,6 +23,7 @@ export function DebugSettings() {
   const platformLoaded = usePlatformStore((s) => s.loaded);
   const platformLoadError = usePlatformStore((s) => s.loadError);
   const usesDevFileCredentials = usePlatformStore((s) => s.platform.capabilities.uses_dev_file_credentials);
+  const credentialStoreInfo = useCredentialStoreInfo();
   const [resettingDevCredentials, setResettingDevCredentials] = useState(false);
 
   useEffect(() => {
@@ -97,9 +99,19 @@ export function DebugSettings() {
     ? t("debug.credentials_backend_load_failed")
     : !platformLoaded
       ? t("debug.credentials_backend_detecting")
-      : usesDevFileCredentials
-        ? t("debug.credentials_backend_dev")
-        : t("debug.credentials_backend_native");
+      : credentialStoreInfo.loadFailed
+        ? t("debug.credentials_backend_storage_load_failed")
+        : !credentialStoreInfo.loaded
+          ? t("debug.credentials_backend_detecting")
+          : usesDevFileCredentials
+            ? t("debug.credentials_backend_dev")
+            : credentialStoreInfo.kind === "local_file"
+              ? t("debug.credentials_backend_local_file")
+              : t("debug.credentials_backend_native");
+  const credentialsBackendNote =
+    platformLoaded && !platformLoadError && credentialStoreInfo.loaded && usesDevFileCredentials
+      ? t("debug.credentials_note")
+      : undefined;
 
   const viewProps = useDebugSettingsViewProps({
     t,
@@ -107,6 +119,7 @@ export function DebugSettings() {
     setPref,
     devBuild,
     credentialsBackendValue,
+    credentialsBackendNote,
     canResetDevCredentials: platformLoaded && usesDevFileCredentials,
     resetDevCredentials,
     resettingDevCredentials,

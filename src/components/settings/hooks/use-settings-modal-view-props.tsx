@@ -159,6 +159,7 @@ export function useSettingsModalViewProps({
         onSelectAccount={handleSelectAccount}
         onAddAccount={handleAddAccount}
         syncToggleLabel={onToggleAccountSync ? String(t("accounts_sync_toggle_label")) : undefined}
+        syncToggleDisabledReason={onToggleAccountSync ? String(t("accounts_sync_toggle_quarantined")) : undefined}
         onToggleAccountSync={onToggleAccountSync}
         disabled={setupLocked}
       />

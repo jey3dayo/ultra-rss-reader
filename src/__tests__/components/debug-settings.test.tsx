@@ -184,16 +184,91 @@ describe("DebugSettings", () => {
     expect(screen.getByRole("button", { name: "Open reading display mode check" })).toBeInTheDocument();
   });
 
-  it("shows the current credentials backend and restart hint", async () => {
+  it("shows OS keyring for the native backend without a dev restart hint", async () => {
     render(<DebugSettings />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("OS keyring")).toBeInTheDocument();
-    expect(screen.getByText("Restart the Dev app after changing credential backend.")).toBeInTheDocument();
+    expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
         name: "Reset oversized dev credential store",
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the normal local-file backend without a dev restart hint", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_credential_storage") {
+        return { storage: "local_file", configurable: true };
+      }
+      return undefined;
+    });
+
+    render(<DebugSettings />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText("Local file (unencrypted)")).toBeInTheDocument();
+    expect(screen.queryByText("OS keyring")).not.toBeInTheDocument();
+    expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
+  });
+
+  it("shows the dev file backend with the restart hint", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_platform_info") {
+        return {
+          kind: "macos",
+          capabilities: {
+            supports_reading_list: true,
+            supports_background_browser_open: true,
+            supports_runtime_window_icon_replacement: true,
+            supports_native_browser_navigation: true,
+            uses_dev_file_credentials: true,
+          },
+        };
+      }
+      return undefined;
+    });
+
+    render(<DebugSettings />, { wrapper: createWrapper() });
+
+    expect(await screen.findByText("Dev file credentials")).toBeInTheDocument();
+    expect(screen.getByText("Restart the Dev app after changing credential backend.")).toBeInTheDocument();
+  });
+
+  it("shows an explicit failure when credential storage cannot be loaded", async () => {
+    setupTauriMocks((cmd) => {
+      if (cmd === "get_credential_storage") {
+        throw new Error("keyring unavailable");
+      }
+      return undefined;
+    });
+
+    render(<DebugSettings />, { wrapper: createWrapper() });
+
+    expect(
+      await screen.findByText("Could not load the credential storage. The storage location is unconfirmed."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("OS keyring")).not.toBeInTheDocument();
+    expect(screen.queryByText("Restart the Dev app after changing credential backend.")).not.toBeInTheDocument();
+  });
+
+  it("shows the Japanese local-file backend copy", async () => {
+    const i18n = (await import("@tests/helpers/i18n-setup")).default;
+    await i18n.changeLanguage("ja");
+    try {
+      setupTauriMocks((cmd) => {
+        if (cmd === "get_credential_storage") {
+          return { storage: "local_file", configurable: true };
+        }
+        return undefined;
+      });
+
+      render(<DebugSettings />, { wrapper: createWrapper() });
+
+      expect(await screen.findByText("ローカルファイル（暗号化なし）")).toBeInTheDocument();
+      expect(screen.queryByText("保存先を切り替えたら Dev アプリを再起動してください。")).not.toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("shows dev credential reset only for dev file credentials and reports success", async () => {

@@ -41,6 +41,15 @@ describe("useCredentialStorageSetting", () => {
     return renderHook(() => useCredentialStorageSetting({ t: createT(), showToast }), { wrapper });
   }
 
+  async function loadKeychainSetting() {
+    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
+    const rendered = renderSettingHook();
+    await waitFor(() => {
+      expect(rendered.result.current.loaded).toBe(true);
+    });
+    return rendered;
+  }
+
   beforeEach(() => {
     const queryWrapper = createQueryWrapper();
     queryClient = queryWrapper.queryClient;
@@ -74,27 +83,84 @@ describe("useCredentialStorageSetting", () => {
   });
 
   it("has no load error after the storage setting loads", async () => {
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
-    await waitFor(() => {
-      expect(result.current.loaded).toBe(true);
-    });
     expect(result.current.loadErrorMessage).toBeNull();
   });
 
-  it("invalidates the root account sync status query after a successful storage switch", async () => {
+  it("does not start the plaintext migration when local_file is selected before confirmation", async () => {
+    const setCredentialStorageSpy = vi.spyOn(tauriCommands, "setCredentialStorage");
+    const { result } = await loadKeychainSetting();
+
+    act(() => {
+      result.current.handleChange("local_file");
+    });
+
+    expect(setCredentialStorageSpy).not.toHaveBeenCalled();
+    expect(result.current.pendingStorage).toBe("local_file");
+    expect(result.current.storage).toBe("os_keychain");
+  });
+
+  it("does not migrate when the plaintext confirmation is canceled", async () => {
+    const setCredentialStorageSpy = vi.spyOn(tauriCommands, "setCredentialStorage");
+    const { result } = await loadKeychainSetting();
+
+    act(() => {
+      result.current.handleChange("local_file");
+    });
+    act(() => {
+      result.current.cancelPendingChange();
+    });
+
+    expect(setCredentialStorageSpy).not.toHaveBeenCalled();
+    expect(result.current.pendingStorage).toBeNull();
+    expect(result.current.storage).toBe("os_keychain");
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("calls the migration once when the confirmation is triggered twice in flight", async () => {
+    const setCredentialStorageSpy = vi.spyOn(tauriCommands, "setCredentialStorage");
+    const inFlight = deferredSetCredentialStorageResult();
+    setCredentialStorageSpy.mockReturnValueOnce(inFlight.promise);
+    const { result } = await loadKeychainSetting();
+
+    act(() => {
+      result.current.handleChange("local_file");
+    });
+
+    let first: Promise<void> = Promise.resolve();
+    let second: Promise<void> = Promise.resolve();
+    act(() => {
+      first = result.current.confirmPendingChange();
+      second = result.current.confirmPendingChange();
+    });
+    expect(result.current.saving).toBe(true);
+    expect(result.current.pendingStorage).toBe("local_file");
+    expect(setCredentialStorageSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      inFlight.resolve(Result.succeed(localFileDto));
+      await Promise.all([first, second]);
+    });
+
+    expect(setCredentialStorageSpy).toHaveBeenCalledTimes(1);
+    expect(setCredentialStorageSpy).toHaveBeenCalledWith("local_file");
+    expect(result.current.pendingStorage).toBeNull();
+    expect(result.current.storage).toBe("local_file");
+  });
+
+  it("invalidates the root account sync status query after a confirmed storage switch", async () => {
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
     const setCredentialStorageSpy = vi
       .spyOn(tauriCommands, "setCredentialStorage")
       .mockResolvedValue(Result.succeed(localFileDto));
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
+    act(() => {
+      result.current.handleChange("local_file");
+    });
     await act(async () => {
-      await result.current.handleChange("local_file");
+      await result.current.confirmPendingChange();
     });
 
     expect(setCredentialStorageSpy).toHaveBeenCalledWith("local_file");
@@ -104,19 +170,21 @@ describe("useCredentialStorageSetting", () => {
     expect(result.current.saving).toBe(false);
     expect(result.current.errorMessage).toBeNull();
     expect(result.current.cleanupNotice).toBeNull();
+    expect(result.current.pendingStorage).toBeNull();
   });
 
   it("shows the cleanup_incomplete toast and still invalidates account sync status when cleanup is incomplete", async () => {
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
     const setCredentialStorageSpy = vi
       .spyOn(tauriCommands, "setCredentialStorage")
       .mockResolvedValue(Result.succeed({ ...localFileDto, cleanup_incomplete: true }));
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
+    act(() => {
+      result.current.handleChange("local_file");
+    });
     await act(async () => {
-      await result.current.handleChange("local_file");
+      await result.current.confirmPendingChange();
     });
 
     expect(setCredentialStorageSpy).toHaveBeenCalledWith("local_file");
@@ -132,44 +200,70 @@ describe("useCredentialStorageSetting", () => {
     expect(result.current.errorMessage).toBeNull();
   });
 
-  it("does not invalidate account sync status when the storage switch fails", async () => {
+  it("restores the previous selection and shows the error when the confirmed switch fails", async () => {
     const invalidateQueriesSpy = vi.spyOn(queryClient, "invalidateQueries");
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
     const setCredentialStorageSpy = vi
       .spyOn(tauriCommands, "setCredentialStorage")
       .mockResolvedValue(Result.fail({ type: "UserVisible", message: "keyring unavailable" }));
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
+    act(() => {
+      result.current.handleChange("local_file");
+    });
     await act(async () => {
-      await result.current.handleChange("local_file");
+      await result.current.confirmPendingChange();
     });
 
     expect(setCredentialStorageSpy).toHaveBeenCalledWith("local_file");
     expect(invalidateQueriesSpy).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith({ message: "data.credential_storage_failed", severity: "error" });
     expect(result.current.saving).toBe(false);
+    expect(result.current.pendingStorage).toBeNull();
+    expect(result.current.storage).toBe("os_keychain");
     expect(result.current.errorMessage).toBe("data.credential_storage_failed");
     expect(result.current.cleanupNotice).toBeNull();
   });
 
-  it("clears a previous failure as soon as the next storage change starts", async () => {
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
+  it("switches to the OS keychain immediately without a plaintext confirmation", async () => {
+    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(localFileDto));
+    const setCredentialStorageSpy = vi
+      .spyOn(tauriCommands, "setCredentialStorage")
+      .mockResolvedValue(Result.succeed(keychainDto));
+    const { result } = renderSettingHook();
+    await waitFor(() => {
+      expect(result.current.loaded).toBe(true);
+    });
+
+    await act(async () => {
+      result.current.handleChange("os_keychain");
+    });
+
+    expect(setCredentialStorageSpy).toHaveBeenCalledWith("os_keychain");
+    expect(result.current.storage).toBe("os_keychain");
+    expect(result.current.pendingStorage).toBeNull();
+  });
+
+  it("clears a previous failure as soon as the next confirmed change starts", async () => {
     const retry = deferredSetCredentialStorageResult();
     vi.spyOn(tauriCommands, "setCredentialStorage")
       .mockResolvedValueOnce(Result.fail({ type: "UserVisible", message: "keyring unavailable" }))
       .mockReturnValueOnce(retry.promise);
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
+    act(() => {
+      result.current.handleChange("local_file");
+    });
     await act(async () => {
-      await result.current.handleChange("local_file");
+      await result.current.confirmPendingChange();
     });
     expect(result.current.errorMessage).toBe("data.credential_storage_failed");
 
     let inFlight: Promise<void> = Promise.resolve();
-    await act(async () => {
-      inFlight = result.current.handleChange("local_file");
+    act(() => {
+      result.current.handleChange("local_file");
+    });
+    act(() => {
+      inFlight = result.current.confirmPendingChange();
     });
     expect(result.current.saving).toBe(true);
     expect(result.current.errorMessage).toBeNull();
@@ -181,16 +275,17 @@ describe("useCredentialStorageSetting", () => {
   });
 
   it("clears a previous cleanup notice as soon as the next storage change starts", async () => {
-    vi.spyOn(tauriCommands, "getCredentialStorage").mockResolvedValue(Result.succeed(keychainDto));
     const next = deferredSetCredentialStorageResult();
     vi.spyOn(tauriCommands, "setCredentialStorage")
       .mockResolvedValueOnce(Result.succeed({ ...localFileDto, cleanup_incomplete: true }))
       .mockReturnValueOnce(next.promise);
+    const { result } = await loadKeychainSetting();
 
-    const { result } = renderSettingHook();
-
+    act(() => {
+      result.current.handleChange("local_file");
+    });
     await act(async () => {
-      await result.current.handleChange("local_file");
+      await result.current.confirmPendingChange();
     });
     expect(result.current.cleanupNotice).toBe("data.credential_storage_cleanup_incomplete");
 

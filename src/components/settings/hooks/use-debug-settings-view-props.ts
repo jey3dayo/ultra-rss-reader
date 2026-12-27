@@ -6,6 +6,7 @@ import type { SettingsPreferenceViewPropsParams } from "../settings-preference";
 type UseDebugSettingsViewPropsParams = SettingsPreferenceViewPropsParams & {
   devBuild: boolean;
   credentialsBackendValue: string;
+  credentialsBackendNote?: string;
   canResetDevCredentials: boolean;
   resetDevCredentials: () => void;
   resettingDevCredentials: boolean;
@@ -23,6 +24,7 @@ export function useDebugSettingsViewProps({
   setPref,
   devBuild,
   credentialsBackendValue,
+  credentialsBackendNote,
   canResetDevCredentials,
   resetDevCredentials,
   resettingDevCredentials,
@@ -170,7 +172,7 @@ export function useDebugSettingsViewProps({
           {
             id: "debug-credentials",
             heading: t("debug.credentials"),
-            note: t("debug.credentials_note"),
+            note: credentialsBackendNote,
             motionPhase: "entering",
             controls: [
               {

@@ -258,4 +258,17 @@ describe("useDebugSettingsViewProps", () => {
 
     expect(credentialsSection?.controls.some((control) => control.id === "debug-credentials-reset")).toBe(false);
   });
+
+  it("shows the credentials restart note only when the caller provides it", () => {
+    const withNote = createProps({
+      prefs: { developer_mode: "true" },
+      credentialsBackendNote: "Restart the Dev app after changing credential backend.",
+    });
+    const withoutNote = createProps({ prefs: { developer_mode: "true" } });
+
+    expect(withNote.sections.find((section) => section.id === "debug-credentials")?.note).toBe(
+      "Restart the Dev app after changing credential backend.",
+    );
+    expect(withoutNote.sections.find((section) => section.id === "debug-credentials")?.note).toBeUndefined();
+  });
 });
