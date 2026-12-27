@@ -4,17 +4,17 @@
 
 Settings → Sync and data is the single entry point for backups, sync, and folder-based file operations. All of these live there, and account detail screens only link to it:
 
-- **Folder sync**: target account, feed tag sync folder, and status, with **Data to sync: Feed tags** under it. Choose a private sync folder for feed tag sync. Select the same folder for the same FreshRSS account on each device. This does not change your FreshRSS subscriptions, categories, or server data.
+- **Folder sync**: target account, feed tag sync folder, and status, with **Synced data: Feed tags** under it. Choose a private sync folder for feed tag sync. Select the same folder for the same FreshRSS account on each device. This does not change your FreshRSS subscriptions, categories, or server data.
 - **Local account sync**: a separate folder for local accounts, plus operation file import and export. Do not reuse the feed tag sync folder.
-- **Backup and migration**: app database backup, settings profile (JSON), subscription list (OPML), and feed tags (JSON).
-- **Other**: credential storage, database optimization, and logs (including opening the log folder).
+- **Backup and transfer**: database backup, settings profile (JSON), subscription list (OPML), and feed tags (JSON).
+- **Other**: credential storage, database optimization, and logs (including opening the log directory).
 
 Consolidating these operations into this screen does not change storage formats or sync processing. Folder layouts, operation file formats, backup files, and JSON/OPML formats remain as described below and in their owning contracts.
 
 ## Folder sync
 
 - Feed tags are one of the data types synchronized by folder sync, not part of settings profile sync. Feed tags already present on different devices are combined. If two feed tags have the same name, the app retains both sets of assignments and asks you to confirm a merge.
-- Sync runs automatically when the app starts, after waking from sleep, when a regular sync completes, when subscriptions refresh, and when feed tags are edited (including via MCP). You can also run it manually with Sync now.
+- Sync runs automatically when the app starts, after waking from sleep, when a regular sync completes, when subscriptions refresh, and when feed tags are edited (including via MCP). You can also run it manually with Sync feed tags now.
 - Pausing sync stops this app's access to the folder. When resuming, choose which edits made during the pause to share. Initially none are selected. A new feed tag must be selected before its assignments can be shared. A sync provider may continue copying files it already holds.
 - Change folder after moving the shared folder, or choose a new empty one on each device. Sync all devices first. Changing folders keeps the device ID, queue and pause status. The app republishes every shared operation stored on this device, including other devices’ edits, deletions and merges, under its original device ID and sequence. While enabled, it also carries over valid operations not yet seen in the old folder. A paused device does not read the old folder. Private and paused edits are never copied. If the server or username changed, disconnect first.
 - Disconnect removes this device’s sync ID, local sync log and queue, not feed tags or files. Reconnecting starts a new identity and shares all current feed tags, including any changes previously kept private.
@@ -31,13 +31,13 @@ Consolidating these operations into this screen does not change storage formats 
 - Choose the folder and run operation file import/export for local accounts from this section. The folder layout and operation file handling are unchanged.
 - Use it only for local accounts; do not point it at a feed tag sync folder.
 
-## Backup and migration
+## Backup and transfer
 
 All entries here are manual operations and are available only from Settings → Sync and data. Folder sync never changes your subscriptions automatically.
 
 | Entry | Use |
 | --- | --- |
-| App database | Save the current database while the app is running. Restore it outside the app after quitting. |
+| Database backup | Save the current database while the app is running. Restore it outside the app after quitting. |
 | Settings profile (JSON) | Move settings, account info, tags, and mute keywords. Contains no articles or credentials, and is not a backup of the article library. |
 | Subscription list (OPML) | Export or import subscriptions only. Use this for one-off manual subscription migration. Feed tags are not included. |
 | Feed tags (JSON) | Move feed tags and assignments across accounts, including feed tags without subscriptions. A subscription that does not exist locally is never created. |
@@ -48,4 +48,4 @@ All entries here are manual operations and are available only from Settings → 
 ## Agent intake and local MCP
 
 - Agent requests (JSON intake) have been removed. Existing files under `agents/` in a sync folder are not processed or deleted by this version; an older version on another device may still process them.
-- Local MCP uses only explicit read or organize permissions. Enabling one permission does not grant the other. See [Agent intake removal](./feed-tag-agent-inbox.md) for migration details.
+- Local MCP is configured in Settings → MCP and uses only explicit read or organize permissions. Enabling one permission does not grant the other. See [Local MCP](./local-mcp-preview.md) and [Agent intake removal](./feed-tag-agent-inbox.md) for details.
