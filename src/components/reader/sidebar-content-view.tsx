@@ -84,12 +84,7 @@ export function SidebarContentView({
         viewportRef={viewportRef}
         onKeyDown={(event) => handleSubscriptionListKeyDown(event, onFocusAccountList)}
       >
-        {labelSection ? (
-          <>
-            {labelSection}
-            <hr className="mx-3 border-0 border-t border-border/50" />
-          </>
-        ) : null}
+        {labelSection}
         <SidebarFeedSection
           title={subscriptionsLabel}
           panelId={feedsPanelId}
