@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { FeedDto } from "@/api/tauri-commands";
 import { ContextMenu } from "@/design-system/context-menu";
 import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 import { useFeedFolderMenu } from "./use-feed-folder-menu";
 
 export function FeedFolderMenu({ feed }: { feed: FeedDto }) {
@@ -16,10 +17,8 @@ export function FeedFolderMenu({ feed }: { feed: FeedDto }) {
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
-        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-          <ContextMenu.Popup
-            className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
-          >
+        <ContextSubmenuPositioner>
+          <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
             {status === "loading" ? (
               <ContextMenu.Item disabled className={contextMenuStyles.item}>
                 {t("folder_menu_loading")}
@@ -56,7 +55,7 @@ export function FeedFolderMenu({ feed }: { feed: FeedDto }) {
               </ContextMenu.RadioGroup>
             )}
           </ContextMenu.Popup>
-        </ContextMenu.Positioner>
+        </ContextSubmenuPositioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
   );

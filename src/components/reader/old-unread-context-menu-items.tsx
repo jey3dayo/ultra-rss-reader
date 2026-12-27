@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { ContextMenu } from "@/design-system/context-menu";
 import type { ContextMenuActionId } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 const OLD_UNREAD_DAY_PRESETS = [7, 30, 90] as const;
 
@@ -31,8 +32,8 @@ export function OldUnreadContextMenuItems({
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
-        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
-          <ContextMenu.Popup className={contextMenuStyles.popup}>
+        <ContextSubmenuPositioner>
+          <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
             {OLD_UNREAD_DAY_PRESETS.map((days) => (
               <ContextMenu.Item
                 key={days}
@@ -45,7 +46,7 @@ export function OldUnreadContextMenuItems({
               </ContextMenu.Item>
             ))}
           </ContextMenu.Popup>
-        </ContextMenu.Positioner>
+        </ContextSubmenuPositioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
   );

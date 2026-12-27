@@ -12,6 +12,7 @@ import { useUiStore } from "@/stores/ui-store";
 import { ArticleTagCreateDialog } from "./article-tag-create-dialog";
 import { CONTEXT_MENU_ACTION_IDS, createMenuActionHandler } from "./context-menu-action-policy";
 import { contextMenuStyles } from "./context-menu-styles";
+import { ContextSubmenuPositioner } from "./context-submenu-positioner";
 
 type ArticleTagMenuProps = { article: ArticleDto; onCreateNew: () => void };
 type ArticleTagMenuHandle = ReturnType<typeof Menu.createHandle>;
@@ -54,9 +55,7 @@ function ArticleTagMenuPopup({ article, onCreateNew }: ArticleTagMenuProps) {
     )();
 
   return (
-    <ContextMenu.Popup
-      className={`${contextMenuStyles.popup} max-h-[var(--available-height)] max-w-72 overflow-y-auto`}
-    >
+    <ContextMenu.Popup className={contextMenuStyles.submenuPopup}>
       {isPending || isError || !tags?.length ? (
         <ContextMenu.Item disabled className={contextMenuStyles.item}>
           {t(isPending ? "article_tags.loading" : isError ? "article_tags.unavailable" : "article_tags.empty")}
@@ -104,9 +103,9 @@ export function ArticleTagMenu({ article, onCreateNew }: ArticleTagMenuProps) {
         <ChevronRight aria-hidden="true" className="ml-3 size-4 text-foreground-soft" />
       </ContextMenu.SubmenuTrigger>
       <ContextMenu.Portal>
-        <ContextMenu.Positioner className={contextMenuStyles.positioner}>
+        <ContextSubmenuPositioner>
           <ArticleTagMenuPopup article={article} onCreateNew={onCreateNew} />
-        </ContextMenu.Positioner>
+        </ContextSubmenuPositioner>
       </ContextMenu.Portal>
     </ContextMenu.SubmenuRoot>
   );
