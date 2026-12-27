@@ -24,8 +24,8 @@ run = "node --test scripts/ci/plan.test.ts scripts/ci/matrix-jobs.test.ts"
 
 ["test:unit"]
 description = "Run Vitest unit tests"
-run = "vitest run --project node && vitest run --project jsdom"
-run_windows = "vitest run"
+# Single invocation: vitest.config.ts sequence.groupOrder already runs node before jsdom.
+run = "vitest run"
 
 ["test:unit:fast"]
 description = "Run fast Vitest unit tests without jsdom"
