@@ -22,6 +22,8 @@ function createController(overrides: Partial<FeedEditDialogController> = {}): Fe
     folders: [],
     setTitle: vi.fn(),
     setDisplayPreset: vi.fn(),
+    tagSelection: null,
+    setTagSelection: vi.fn(),
     handleSubmit: vi.fn(async () => {}),
     folderSelectProps: {
       folderSelectValue: "folder_1",

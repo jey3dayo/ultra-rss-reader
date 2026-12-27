@@ -23,6 +23,8 @@ function buildSaveSummaryLines(
         return t("folder");
       case "display":
         return t("display_mode");
+      case "tags":
+        return t("feed_tags.title");
     }
   };
 

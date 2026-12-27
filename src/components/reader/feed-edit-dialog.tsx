@@ -1,12 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import type { FeedDto } from "@/api/tauri-commands";
 import { useFeedEditDialogController } from "@/components/reader/hooks/feed-dialogs/use-feed-edit-dialog-controller";
 import { useFeedEditDialogViewProps } from "@/components/reader/hooks/feed-dialogs/use-feed-edit-dialog-view-props";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useDeleteFeed } from "@/hooks/use-delete-feed";
-import { useChangeFeedTags } from "@/hooks/use-feed-tags";
-import { queryKeys } from "@/lib/query/query-invalidation";
 import { useUiStore } from "@/stores/ui-store";
 import type { FeedEditDialogProps } from "./feed-edit-dialog.types";
 import { FeedEditDialogView } from "./feed-edit-dialog-view";
@@ -16,31 +12,11 @@ import { UnsubscribeDialog } from "./unsubscribe-feed-dialog";
 export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedEditDialogProps) {
   const folderLabelId = useId();
   const [unsubscribeOpen, setUnsubscribeOpen] = useState(false);
-  const [tagWritePending, setTagWritePending] = useState(false);
-  const tagBusy = useRef(false);
-  const queryClient = useQueryClient();
   const deleteFeedMutation = useDeleteFeed();
-  const changeTags = useChangeFeedTags();
   const selectedAccountId = useUiStore((s) =>
     accountScope === "subscriptions" ? (s.subscriptionsWorkspace?.accountId ?? null) : s.selectedAccountId,
   );
   const isStale = feed.account_id !== selectedAccountId;
-
-  function isTagTargetActive(target: FeedDto) {
-    const current = useUiStore.getState();
-    const workspace = current.subscriptionsWorkspace;
-    const accountId =
-      accountScope === "subscriptions" && workspace?.kind === "index"
-        ? workspace.accountId
-        : accountScope !== "subscriptions" && !workspace
-          ? current.selectedAccountId
-          : null;
-    const feeds = queryClient.getQueryData<FeedDto[]>(queryKeys.feeds.byAccount(target.account_id));
-    return (
-      target.account_id === accountId &&
-      !!feeds?.some(({ id, account_id }) => id === target.id && account_id === accountId)
-    );
-  }
 
   // Shared claim covering both save (handleSubmit, in the controller) and unsubscribe
   // (handleConfirmUnsubscribe, below), so the two mutually exclusive operations can
@@ -49,7 +25,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
   const [operationActive, setOperationActive] = useState(false);
 
   const claimOperation = (): boolean => {
-    if (operationActiveRef.current || tagBusy.current) {
+    if (operationActiveRef.current) {
       return false;
     }
     // Read the store at execution time rather than relying on the `selectedAccountId`
@@ -95,7 +71,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
   // is running against it. `operationActive` is in the dependency array so this
   // re-evaluates and closes as soon as an in-flight save or unsubscribe settles.
   useEffect(() => {
-    if (!isStale || operationActive || tagWritePending) {
+    if (!isStale || operationActive) {
       return;
     }
 
@@ -112,7 +88,7 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
       // react-doctor-disable-next-line react-doctor/no-prop-callback-in-effect -- accepted risk (owner-close request), .claude/rules/react-doctor-triage.md "Prop Callback In Effect Findings"
       onOpenChange(false);
     }
-  }, [open, isStale, operationActive, tagWritePending, onOpenChange]);
+  }, [open, isStale, operationActive, onOpenChange]);
 
   const handleConfirmUnsubscribe = async () => {
     if (!claimOperation()) {
@@ -147,26 +123,12 @@ export function FeedEditDialog({ feed, open, onOpenChange, accountScope }: FeedE
           accountId: feed.account_id,
           feedId: feed.id,
           disabled: isStale || operationActive,
-          pending: tagWritePending,
-          setLabel: async (tagId, assigned) => {
-            if (operationActiveRef.current || tagBusy.current || !isTagTargetActive(feed)) return;
-            tagBusy.current = true;
-            setTagWritePending(true);
-            try {
-              await changeTags.mutateAsync({
-                accountId: feed.account_id,
-                kind: assigned ? "add" : "remove",
-                tagIds: [tagId],
-                feedIds: [feed.id],
-              });
-            } finally {
-              tagBusy.current = false;
-              setTagWritePending(false);
-            }
-          },
+          pending: controller.loading && controller.tagSelection !== null,
+          selectedTagIds: controller.tagSelection?.selected,
+          onSelectedTagIdsChange: controller.setTagSelection,
         }}
         onRequestUnsubscribe={() => {
-          if (isStale || tagBusy.current) {
+          if (isStale) {
             return;
           }
           setUnsubscribeOpen(true);
