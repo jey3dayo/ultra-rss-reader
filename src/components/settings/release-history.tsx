@@ -75,8 +75,13 @@ export function ReleaseHistory({ onSelect, children }: { onSelect: () => void; c
   const others = data?.releases.filter(({ version }) => version !== appVersion);
   const releases = [installed ?? { version: appVersion, body: undefined }, ...(others ?? [])];
   return (
-    <div className="-mx-2 grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-2">
-      <ScrollArea key={page} keyboardScrollable contentClassName="space-y-2 p-0.5">
+    <div className="grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto]">
+      <ScrollArea
+        key={page}
+        keyboardScrollable
+        className="mx-1"
+        contentClassName="space-y-2 px-1.5 py-3 sm:px-3.5 sm:py-4"
+      >
         <ul>
           {releases.map(({ version, body }) => (
             <HistoryRow
@@ -99,7 +104,10 @@ export function ReleaseHistory({ onSelect, children }: { onSelect: () => void; c
           </div>
         )}
         {isError && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-1 p-3">
+          <div
+            role="alert"
+            className="mx-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-1 p-3"
+          >
             {t("history_error")}
             <Button variant="outline" onClick={() => void refetch()}>
               {t("retry")}
@@ -107,15 +115,15 @@ export function ReleaseHistory({ onSelect, children }: { onSelect: () => void; c
           </div>
         )}
         {data?.releases.length === 0 && (
-          <p role="status" className="px-3 text-foreground-soft">
+          <p role="status" className="mx-1.5 text-foreground-soft">
             {t("history_empty")}
           </p>
         )}
-        {children}
+        {children && <div className="mx-1.5">{children}</div>}
       </ScrollArea>
       <div
         className={cn(
-          "grid grid-cols-[1fr_auto_1fr] items-center gap-3 p-0.5",
+          "grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 pt-2 pb-3 sm:px-6",
           page === 1 && !data?.has_more && "invisible",
         )}
       >
