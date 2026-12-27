@@ -5,6 +5,7 @@ import { resolveBrowserViewerGeometry } from "@/lib/browser/browser-viewer-geome
 import { BrowserOverlayChrome } from "./browser-overlay-chrome";
 import type {
   BrowserOverlayChromeController,
+  BrowserOverlayLoadingFeedback,
   BrowserOverlayToolbarAction,
   BrowserViewSurfacePresentation,
 } from "./browser-view.types";
@@ -53,6 +54,7 @@ type BrowserOverlayChromeStoryProps = {
   presentation?: BrowserViewSurfacePresentation;
   closeWebPreviewLabel?: string;
   toolbarActions?: BrowserOverlayToolbarAction[];
+  loadingFeedback?: BrowserOverlayLoadingFeedback | null;
 };
 
 function BrowserOverlayChromeStory({
@@ -60,6 +62,7 @@ function BrowserOverlayChromeStory({
   presentation = createPresentation(),
   closeWebPreviewLabel = "Close WebView",
   toolbarActions,
+  loadingFeedback = null,
 }: BrowserOverlayChromeStoryProps) {
   return (
     <BrowserOverlayChrome
@@ -67,6 +70,7 @@ function BrowserOverlayChromeStory({
       presentation={presentation}
       closeWebPreviewLabel={closeWebPreviewLabel}
       toolbarActions={toolbarActions}
+      loadingFeedback={loadingFeedback}
     />
   );
 }
@@ -126,4 +130,38 @@ export const Compact: Story = {
       geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 640, diagnosticsVisible: false }),
     }),
   },
+};
+
+export const SwitchingLoading: Story = {
+  args: {
+    loadingFeedback: {
+      label: "Loading Winter greenhouse",
+      accessibleLabel: "Loading Web Preview",
+    },
+  },
+};
+
+export const SwitchingLoadingNarrowLongTitle: Story = {
+  args: {
+    controller: createController({
+      geometry: resolveBrowserViewerGeometry({ scope: "main-stage", viewportWidth: 380, diagnosticsVisible: false }),
+    }),
+    loadingFeedback: {
+      label: "Loading A very long article title that must truncate inside the toolbar without covering controls",
+      accessibleLabel: "Loading Web Preview",
+    },
+  },
+  render: (args) => (
+    <div className="relative h-[160px] w-[380px] overflow-hidden rounded-xl border border-border/35 bg-surface-1">
+      <div
+        className="absolute inset-x-0 top-0 border-b"
+        style={{
+          height: READER_CHROME_HEIGHT_PX,
+          backgroundImage: "var(--browser-overlay-rail)",
+          borderColor: "var(--color-browser-overlay-rail-border)",
+        }}
+      />
+      <BrowserOverlayChromeStory {...args} />
+    </div>
+  ),
 };

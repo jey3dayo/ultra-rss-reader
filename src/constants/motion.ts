@@ -20,6 +20,7 @@ export const MOTION_POPUP_DIALOG_CLASS_NAME = "motion-popup-dialog";
 export const POPUP_DIALOG_TOP_ANCHORED_CLASS_NAME = "popup-dialog-top-anchored";
 export const MOTION_BROWSER_OVERLAY_CLASS_NAME = "motion-browser-overlay-panel";
 export const MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME = "motion-browser-theme-wipe-overlay";
+export const MOTION_BROWSER_LOADING_BAR_CLASS_NAME = "motion-browser-loading-bar";
 export const MOTION_SETTINGS_MODAL_CLASS_NAME = "motion-settings-modal";
 export const MOTION_SETTINGS_ROUTE_CLASS_NAME = "motion-settings-route";
 export const MOTION_STATE_TOGGLE_CLASS_NAME = "motion-state-toggle";
@@ -72,6 +73,7 @@ export const MOTION_CLASS_NAMES = [
   MOTION_POPUP_DIALOG_CLASS_NAME,
   MOTION_BROWSER_OVERLAY_CLASS_NAME,
   MOTION_BROWSER_THEME_WIPE_OVERLAY_CLASS_NAME,
+  MOTION_BROWSER_LOADING_BAR_CLASS_NAME,
   MOTION_SETTINGS_MODAL_CLASS_NAME,
   MOTION_SETTINGS_ROUTE_CLASS_NAME,
   MOTION_STATE_TOGGLE_CLASS_NAME,

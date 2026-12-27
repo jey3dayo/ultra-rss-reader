@@ -13,6 +13,7 @@ type BrowserOverlaySurfaceProps = {
   children?: ReactNode;
   onCloseOverlay: () => void;
   onBrowserWebviewClosed?: () => void;
+  loadingTitle?: string;
   showBrowserView?: boolean;
   scope?: BrowserViewScope;
   toolbarActions?: BrowserOverlayToolbarAction[];
@@ -37,6 +38,7 @@ export function BrowserOverlaySurface({
   children,
   onCloseOverlay,
   onBrowserWebviewClosed,
+  loadingTitle,
   showBrowserView = true,
   scope = "content-pane",
   toolbarActions,
@@ -52,6 +54,7 @@ export function BrowserOverlaySurface({
             scope={scope}
             onCloseOverlay={onCloseOverlay}
             onBrowserWebviewClosed={onBrowserWebviewClosed}
+            loadingTitle={loadingTitle}
             labels={{
               closeWebPreview: t("close_webview"),
             }}

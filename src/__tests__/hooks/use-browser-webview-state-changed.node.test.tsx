@@ -272,6 +272,52 @@ describe("useBrowserWebviewStateChanged", () => {
     expect(clearSurfaceIssue).not.toHaveBeenCalled();
   });
 
+  it("ignores a late completion from an older request generation after the current page finished", () => {
+    const clearSurfaceIssue = vi.fn();
+    const onPageDisplayed = vi.fn();
+    const { result } = renderHook(() => {
+      const [browserState, setBrowserState] = useState<BrowserWebviewState | null>({
+        ...createState("https://example.com/third", false),
+        load_generation: 3,
+      });
+      const browserStateRef = useRef<BrowserWebviewState | null>(browserState);
+      browserStateRef.current = browserState;
+      const fallbackInFlightRef = useRef(false);
+
+      const handleStateChanged = useBrowserWebviewStateChanged({
+        browserStateRef,
+        fallbackInFlightRef,
+        setBrowserState,
+        clearSurfaceIssue,
+        getRequestedUrl: () => "https://example.com/third",
+        onPageDisplayed,
+      });
+
+      return { browserState, browserStateRef, handleStateChanged };
+    });
+
+    act(() => {
+      result.current.handleStateChanged({
+        url: "https://example.com/second",
+        can_go_back: true,
+        can_go_forward: true,
+        is_loading: false,
+        load_generation: 2,
+      });
+    });
+
+    expect(result.current.browserState).toEqual({
+      url: "https://example.com/third",
+      can_go_back: false,
+      can_go_forward: false,
+      is_loading: false,
+      load_generation: 3,
+    });
+    expect(result.current.browserStateRef.current).toEqual(result.current.browserState);
+    expect(clearSurfaceIssue).not.toHaveBeenCalled();
+    expect(onPageDisplayed).not.toHaveBeenCalled();
+  });
+
   it("treats a late loaded event as recovery after a load timeout surface failure", () => {
     const clearSurfaceIssue = vi.fn();
     const { result } = renderHook(() => {

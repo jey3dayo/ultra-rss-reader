@@ -37,11 +37,19 @@ export function shouldIgnoreBrowserWebviewStateChangedPayload(
     return true;
   }
 
-  if (!currentState?.is_loading || currentState.url !== requestedUrl) {
+  if (!currentState) {
     return false;
   }
 
-  return payload.url !== requestedUrl || payload.load_generation < currentState.load_generation;
+  if (payload.load_generation < currentState.load_generation) {
+    return true;
+  }
+
+  if (!currentState.is_loading || currentState.url !== requestedUrl) {
+    return false;
+  }
+
+  return payload.url !== requestedUrl;
 }
 
 export function isMissingEmbeddedBrowserWebviewError(error: AppError) {

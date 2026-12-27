@@ -15,6 +15,7 @@ type UseBrowserViewEventBridgeParams = BrowserWebviewStateBinding & {
   onCloseOverlay: () => void;
   onBrowserWebviewClosed?: () => void;
   onDiagnostics: (payload: BrowserWebviewDiagnosticsPayload) => void;
+  onPageDisplayed?: () => void;
 };
 
 type UseBrowserViewEventBridgeResult = {
@@ -34,6 +35,7 @@ export function useBrowserViewEventBridge({
   onCloseOverlay,
   onBrowserWebviewClosed,
   onDiagnostics,
+  onPageDisplayed,
 }: UseBrowserViewEventBridgeParams): UseBrowserViewEventBridgeResult {
   const {
     clearSurfaceIssue,
@@ -55,6 +57,7 @@ export function useBrowserViewEventBridge({
     setBrowserState,
     clearSurfaceIssue,
     getRequestedUrl: () => useUiStore.getState().browserUrl ?? "",
+    onPageDisplayed,
   });
 
   const waitForBrowserWebviewListeners = useBrowserWebviewEvents({
