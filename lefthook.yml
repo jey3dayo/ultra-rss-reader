@@ -36,6 +36,7 @@ pre-commit:
 pre-push:
   jobs:
     # format / lint / unit / build は PR CI の対応ジョブが担保する。Rust だけ macOS の手元で先に回す
+    # stamp の check は入力ハッシュ・rustc・HEAD SHA に bind されるため、HEAD と異なる ref の push ではスキップされない
     - name: test:rust
       glob:
         - "*.rs"
